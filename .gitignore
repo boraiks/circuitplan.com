@@ -1,0 +1,15 @@
+node_modules/
+dist/
+*.tsbuildinfo
+*.log
+coverage/
+
+# Keys and local settings stay on this machine.
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# OS clutter
+.DS_Store
+Thumbs.db

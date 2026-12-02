@@ -1,0 +1,25 @@
+{
+  "title": "NE555 astable LED blinker",
+  "parts": [
+    { "ref": "U1", "kind": "ic", "partNumber": "NE555", "x": 433, "y": 217, "sides": { "left": ["7", "6", "2"], "top": ["8", "4"], "bottom": ["1"], "right": ["3", "5"] } },
+    { "ref": "R1", "kind": "resistor", "value": "1k", "x": 217, "y": 83, "rotation": 90 },
+    { "ref": "R2", "kind": "resistor", "value": "47k", "x": 217, "y": 233, "rotation": 90 },
+    { "ref": "R3", "kind": "resistor", "value": "470", "x": 700, "y": 200 },
+    { "ref": "C1", "kind": "capacitor-polarized", "value": "10uF", "x": 217, "y": 350, "rotation": 90 },
+    { "ref": "C2", "kind": "capacitor", "value": "10nF", "x": 617, "y": 267, "rotation": 90 },
+    { "ref": "D1", "kind": "led", "value": "Red", "x": 750, "y": 267, "rotation": 90 }
+  ],
+  "nets": [
+    { "label": "VCC", "pins": [{ "ref": "U1", "number": 8, "label": "VCC" }, { "ref": "U1", "number": 4, "label": "RESET" }, { "ref": "R1" }] },
+    { "pins": [{ "ref": "R1" }, { "ref": "R2" }, { "ref": "U1", "number": 7, "label": "DIS" }] },
+    { "pins": [{ "ref": "U1", "number": 6, "label": "THR" }, { "ref": "U1", "number": 2, "label": "TRIG", "unsure": true }, { "ref": "R2" }, { "ref": "C1", "label": "+" }] },
+    { "pins": [{ "ref": "U1", "number": 5, "label": "CONT" }, { "ref": "C2" }] },
+    { "pins": [{ "ref": "U1", "number": 3, "label": "OUT" }, { "ref": "R3" }] },
+    { "pins": [{ "ref": "R3" }, { "ref": "D1", "label": "A" }] },
+    { "label": "GND", "pins": [{ "ref": "U1", "number": 1, "label": "GND" }, { "ref": "C1", "label": "-" }, { "ref": "C2" }, { "ref": "D1", "label": "K" }] }
+  ],
+  "supplies": [
+    { "label": "VCC", "volts": 9 },
+    { "label": "GND", "volts": 0 }
+  ]
+}

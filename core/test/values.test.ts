@@ -1,0 +1,41 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseValue } from '../src/values.ts';
+
+const close = (actual: number | undefined, expected: number) => {
+  assert.ok(actual !== undefined, `expected ${expected}, got undefined`);
+  assert.ok(Math.abs(actual - expected) <= Math.abs(expected) * 1e-9, `expected ${expected}, got ${actual}`);
+};
+
+test('reads resistor values', () => {
+  close(parseValue('470'), 470);
+  close(parseValue('1k'), 1000);
+  close(parseValue('47k'), 47000);
+  close(parseValue('4k7'), 4700);
+  close(parseValue('4.7k'), 4700);
+  close(parseValue('2R2'), 2.2);
+  close(parseValue('1M'), 1e6);
+  close(parseValue('470Ω'), 470);
+  close(parseValue('10 kohm'), 10000);
+});
+
+test('reads capacitor values', () => {
+  close(parseValue('10u'), 10e-6);
+  close(parseValue('10uF'), 10e-6);
+  close(parseValue('10µF'), 10e-6);
+  close(parseValue('100n'), 100e-9);
+  close(parseValue('22pF'), 22e-12);
+  close(parseValue('4n7'), 4.7e-9);
+});
+
+test('keeps mega and milli apart', () => {
+  close(parseValue('1M'), 1e6);
+  close(parseValue('1m'), 1e-3);
+});
+
+test('rejects what it cannot read', () => {
+  assert.equal(parseValue(''), undefined);
+  assert.equal(parseValue('red'), undefined);
+  assert.equal(parseValue('1kk'), undefined);
+  assert.equal(parseValue('k1'), undefined);
+});

@@ -1,0 +1,412 @@
+// Two reads of the same photo made into one circuit.
+//
+// Where both reads put pins on the same wire, the wire is kept as read. Where only one read
+// joined two groups of pins, the join is kept but doubted: the student keeps or removes it
+// on the Check screen, and removing it takes away exactly the pins that read added. A wire
+// one read was unsure of is settled when the other read saw it clearly. What a doubt can't
+// express (which part it is, a value, a pin read on two different supplies) follows the
+// main read, with a note asking the student to check it.
+
+import { CIRCUIT_FORMAT, GENERIC_PINS } from './circuit.ts';
+import type { Circuit, Doubt, Net, Part, PartKind, SchematicLayout, Supply } from './circuit.ts';
+import type { Catalog } from './catalog.ts';
+import { DOUBT_TWO_WIRES, DOUBT_UNSURE } from './reading.ts';
+import type { ReadingResult } from './reading.ts';
+import { validateCircuit } from './validate.ts';
+import { parseValue } from './values.ts';
+
+export const DOUBT_ONE_READ = 'Only one of the two reads saw this wire.';
+
+// How far apart (in schematic units) the same part may land in two reads: 150 of the
+// image's 1000.
+const NEAR = 90;
+
+const KIND_NAME: Record<PartKind, string> = {
+  resistor: 'resistor',
+  capacitor: 'capacitor',
+  'capacitor-polarized': 'electrolytic capacitor',
+  led: 'LED',
+  diode: 'diode',
+  ic: 'chip',
+};
+
+const refOf = (pin: string) => pin.slice(0, pin.indexOf('.'));
+const legOf = (pin: string) => pin.slice(pin.indexOf('.') + 1);
+const family = (kind: PartKind) => (kind === 'ic' ? 'ic' : 'two');
+
+function sameValue(x: string, y: string): boolean {
+  const u = parseValue(x);
+  const v = parseValue(y);
+  if (u !== undefined && v !== undefined) return Math.abs(u - v) <= 1e-9 * Math.max(Math.abs(u), Math.abs(v));
+  return x.toLowerCase() === y.toLowerCase();
+}
+
+// "U1 OUT", "U1 OUT and R3 1", "U1 OUT, R3 1 and C2 2", "5 pins".
+function pinList(pins: string[]): string {
+  const names = pins.map((p) => p.replace('.', ' '));
+  if (names.length > 3) return `${names.length} pins`;
+  return names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
+
+// A read is worth a second opinion when it left anything unclear: a doubt, a note about
+// something it couldn't make out, or a problem the normal validation finds.
+export function needsSecondRead(result: ReadingResult, catalog: Catalog): boolean {
+  return result.unclear > 0 || (result.circuit.doubts?.length ?? 0) > 0 || validateCircuit(result.circuit, catalog).length > 0;
+}
+
+interface Group {
+  pins: string[];
+  a?: number; // net index in the main read
+  b?: number; // net index in the other read
+}
+
+export function compareReadings(main: ReadingResult, other: ReadingResult, catalog: Catalog): ReadingResult {
+  const a = main.circuit;
+  const b = other.circuit;
+  const notes: string[] = [];
+  let unclear = 0;
+  const flag = (text: string) => {
+    notes.push(text);
+    unclear++;
+  };
+
+  // Which part of the other read is which part of the main read: the same ref in about the
+  // same spot, then the same kind in about the same spot, then the same ref anywhere.
+  const apart = (p: Part, q: Part) => {
+    const s = b.layout?.parts[p.ref];
+    const t = a.layout?.parts[q.ref];
+    return s && t ? Math.hypot(s.x - t.x, s.y - t.y) : Infinity;
+  };
+  const mainOf = new Map<string, Part>(); // other ref -> main part
+  const otherOf = new Map<string, Part>(); // main ref -> other part
+  const pairUp = (ok: (p: Part, q: Part) => boolean, score: (p: Part, q: Part) => number) => {
+    const pairs: { p: Part; q: Part; s: number }[] = [];
+    for (const p of b.parts) {
+      if (mainOf.has(p.ref)) continue;
+      for (const q of a.parts) if (!otherOf.has(q.ref) && ok(p, q)) pairs.push({ p, q, s: score(p, q) });
+    }
+    pairs.sort((x, y) => x.s - y.s);
+    for (const { p, q } of pairs) {
+      if (mainOf.has(p.ref) || otherOf.has(q.ref)) continue;
+      mainOf.set(p.ref, q);
+      otherOf.set(q.ref, p);
+    }
+  };
+  pairUp((p, q) => p.ref === q.ref && family(p.kind) === family(q.kind) && apart(p, q) <= NEAR, apart);
+  pairUp((p, q) => p.kind === q.kind && apart(p, q) <= NEAR, apart);
+  pairUp((p, q) => p.ref === q.ref && family(p.kind) === family(q.kind), () => 0);
+
+  // Parts. Refs in the result are the main read's; a part only the other read saw keeps its
+  // own ref unless the main read already uses it.
+  const refFor = new Map<string, string>(); // other ref -> ref in the result
+  const taken = new Set(a.parts.map((q) => q.ref));
+  for (const p of b.parts) {
+    const q = mainOf.get(p.ref);
+    if (q) {
+      refFor.set(p.ref, q.ref);
+      continue;
+    }
+    let ref = p.ref;
+    if (taken.has(ref)) {
+      const prefix = ref.replace(/\d+$/, '') || 'X';
+      let n = 1;
+      while (taken.has(`${prefix}${n}`)) n++;
+      ref = `${prefix}${n}`;
+    }
+    taken.add(ref);
+    refFor.set(p.ref, ref);
+  }
+
+  // Refs whose pins only one read can place: a part the other read didn't see, or a chip
+  // the two reads took for different parts (its pins then come from the read whose part is
+  // used). Those pins join the circuit as that read has them, without a doubt.
+  const onlyMain = new Set<string>();
+  const onlyOther = new Set<string>();
+  const parts: Part[] = [];
+  const verified = (id?: string) => !!id && !!catalog.entry(id);
+  for (const q of a.parts) {
+    const p = otherOf.get(q.ref);
+    if (!p) {
+      parts.push(q);
+      onlyMain.add(q.ref);
+      flag(`Only one of the two reads saw ${q.ref}. Remove it if it isn't on your schematic.`);
+      continue;
+    }
+    if (q.kind === 'ic') {
+      if (q.part === p.part) {
+        parts.push(q);
+        continue;
+      }
+      // A verified part beats an unverified one; otherwise the main read's part is used.
+      const useOther = !!p.part && (!q.part || (!verified(q.part) && verified(p.part)));
+      const part = useOther ? p.part : q.part;
+      parts.push({ ...q, part });
+      (useOther ? onlyOther : onlyMain).add(q.ref);
+      flag(`${q.ref} was read as ${q.part ?? 'no part number'} once and ${p.part ?? 'no part number'} once; it is shown as ${part}. Check it.`);
+      continue;
+    }
+    const out: Part = { ...q };
+    if (q.kind !== p.kind) {
+      flag(`One read took ${q.ref} for a ${KIND_NAME[q.kind]}, the other for a ${KIND_NAME[p.kind]}; it is shown as a ${KIND_NAME[q.kind]}. Check it.`);
+    }
+    if (!q.value && p.value) {
+      out.value = p.value;
+      flag(`Only one read made out the value of ${q.ref} (${p.value}). Check it.`);
+    } else if (q.value && p.value && !sameValue(q.value, p.value)) {
+      flag(`${q.ref} was read as ${q.value} once and ${p.value} once; ${q.value} is used. Check it.`);
+    }
+    parts.push(out);
+  }
+  for (const p of b.parts) {
+    if (mainOf.has(p.ref)) continue;
+    const ref = refFor.get(p.ref)!;
+    parts.push({ ...p, ref });
+    onlyOther.add(ref);
+    flag(`Only one of the two reads saw ${ref}. Remove it if it isn't on your schematic.`);
+  }
+
+  // The other read's pins in the result's names. A leg of a part the two reads took for
+  // different two-terminal kinds keeps its place (first leg to first leg).
+  const otherPart = new Map(b.parts.map((p) => [p.ref, p]));
+  const mapPin = (pin: string): string | undefined => {
+    const from = refOf(pin);
+    const ref = refFor.get(from);
+    if (!ref || (onlyMain.has(ref) && otherOf.has(ref))) return undefined;
+    const p = otherPart.get(from)!;
+    const q = a.parts.find((x) => x.ref === ref);
+    if (q && q.kind !== p.kind) {
+      const i = GENERIC_PINS[p.kind]?.indexOf(legOf(pin)) ?? -1;
+      const leg = GENERIC_PINS[q.kind]?.[i];
+      return leg ? `${ref}.${leg}` : undefined;
+    }
+    return `${ref}.${legOf(pin)}`;
+  };
+  const keepMain = (pin: string) => !(onlyOther.has(refOf(pin)) && otherOf.has(refOf(pin)));
+  const bNets = b.nets.map((n) => ({ name: n.name, pins: n.pins.map(mapPin).filter((p): p is string => !!p) }));
+  const netA = new Map<string, number>();
+  a.nets.forEach((n, i) => n.pins.filter(keepMain).forEach((p) => netA.set(p, i)));
+  const netB = new Map<string, number>();
+  bNets.forEach((n, i) => n.pins.forEach((p) => netB.set(p, i)));
+  const oneSided = (pin: string) => onlyMain.has(refOf(pin)) || onlyOther.has(refOf(pin));
+
+  // Groups: pins both reads can place, grouped by (main net, other net). A pin a read left
+  // unconnected is a group of its own. Within a group the reads agree; between groups on
+  // one net, exactly one read joined them.
+  const groups: Group[] = [];
+  const groupOf = new Map<string, number>();
+  const byKey = new Map<string, number>();
+  const pins = [...new Set([...netA.keys(), ...netB.keys()])];
+  for (const pin of pins) {
+    if (oneSided(pin)) continue;
+    const ga = netA.get(pin);
+    const gb = netB.get(pin);
+    const key = `${ga ?? pin}|${gb ?? pin}`;
+    let i = byKey.get(key);
+    if (i === undefined) {
+      i = groups.length;
+      byKey.set(key, i);
+      groups.push({ pins: [], a: ga, b: gb });
+    }
+    groups[i].pins.push(pin);
+    groupOf.set(pin, i);
+  }
+  // Pins only one read can place go with the biggest group on their net in that read.
+  for (const pin of pins) {
+    if (groupOf.has(pin)) continue;
+    const side = onlyOther.has(refOf(pin)) ? 'b' : 'a';
+    const net = side === 'a' ? netA.get(pin) : netB.get(pin);
+    let best = -1;
+    groups.forEach((g, i) => {
+      if (g[side] === net && (best < 0 || g.pins.length > groups[best].pins.length)) best = i;
+    });
+    if (best < 0) {
+      best = groups.length;
+      groups.push(side === 'a' ? { pins: [], a: net } : { pins: [], b: net });
+    }
+    groups[best].pins.push(pin);
+    groupOf.set(pin, best);
+  }
+
+  // Supplies. The other read's supply names in the main read's words (it may call the same
+  // net something else), then the supply each group is on.
+  const suppliesA = new Set(a.supplies.map((s) => s.net));
+  const suppliesB = new Set(b.supplies.map((s) => s.net));
+  const nameA = (i?: number) => (i === undefined ? undefined : a.nets[i].name);
+  const nameB = (i?: number) => (i === undefined ? undefined : bNets[i].name);
+  const votes = new Map<string, Map<string, number>>();
+  for (const g of groups) {
+    const s = nameA(g.a);
+    const t = nameB(g.b);
+    if (!s || !t || !suppliesA.has(s) || !suppliesB.has(t)) continue;
+    const tally = votes.get(t) ?? new Map<string, number>();
+    tally.set(s, (tally.get(s) ?? 0) + g.pins.length);
+    votes.set(t, tally);
+  }
+  const alias = (t: string) => (suppliesA.has(t) ? t : ([...(votes.get(t) ?? [])].sort((x, y) => y[1] - x[1])[0]?.[0] ?? t));
+  const supplyOf = groups.map((g) => {
+    const s = nameA(g.a);
+    if (s && suppliesA.has(s)) return s;
+    const t = nameB(g.b);
+    return t && suppliesB.has(t) ? alias(t) : undefined;
+  });
+
+  // Join the groups each read put on one wire, main read first. Two different supplies are
+  // never joined: that pin stays where the main read (or the first wire) put it.
+  const parent = groups.map((_, i) => i);
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  const power: (string | undefined)[] = [...supplyOf];
+  const wires = [
+    ...a.nets.map((n, i) => ({ supply: suppliesA.has(n.name) ? n.name : undefined, members: groups.flatMap((g, j) => (g.a === i ? [j] : [])) })),
+    ...bNets.map((n, i) => ({ supply: suppliesB.has(n.name) ? alias(n.name) : undefined, members: groups.flatMap((g, j) => (g.b === i ? [j] : [])) })),
+  ];
+  for (const wire of wires) {
+    if (wire.members.length < 2) continue;
+    const base = wire.members.find((j) => wire.supply && power[find(j)] === wire.supply) ?? wire.members[0];
+    for (const j of wire.members) {
+      const rb = find(base);
+      const rj = find(j);
+      if (rb === rj) continue;
+      if (power[rb] && power[rj] && power[rb] !== power[rj]) {
+        const list = groups[j].pins;
+        flag(
+          `The reads disagree on whether ${pinList(list)} ${list.length === 1 ? 'is' : 'are'} on ${power[rj]} or on ${power[rb]}; ${list.length === 1 ? 'it is' : 'they are'} shown on ${power[rj]}. Check it.`,
+        );
+        continue;
+      }
+      parent[rj] = rb;
+      power[rb] ??= power[rj];
+    }
+  }
+
+  // Each joined set becomes a net. Its biggest agreed group (on a supply: the biggest group
+  // on that supply) is the trunk; every other group hangs off a group it shares a wire with,
+  // by a doubted connection whose removal takes that branch away.
+  const sets = new Map<number, number[]>();
+  groups.forEach((_, i) => sets.set(find(i), [...(sets.get(find(i)) ?? []), i]));
+  const linked = (x: number, y: number) =>
+    (groups[x].a !== undefined && groups[x].a === groups[y].a) || (groups[x].b !== undefined && groups[x].b === groups[y].b);
+  const firstPin = (i: number) => [...groups[i].pins].sort((x, y) => Number(oneSided(x)) - Number(oneSided(y)) || x.localeCompare(y))[0];
+  const ordered = [...sets.entries()].sort(([r, x], [s, y]) => Number(!power[r]) - Number(!power[s]) || x[0] - y[0]);
+  const used = new Set<string>();
+  const supplyNames = new Set([...suppliesA, ...[...suppliesB].map(alias)]);
+  const fresh = () => {
+    let n = 1;
+    while (used.has(`N${n}`) || supplyNames.has(`N${n}`)) n++;
+    return `N${n}`;
+  };
+  const nets: (Net & { order: number })[] = [];
+  const doubts: Doubt[] = [];
+  let disagreements = 0;
+  for (const [root, members] of ordered) {
+    const supply = power[root];
+    const bySize = [...members].sort((x, y) => groups[y].pins.length - groups[x].pins.length || x - y);
+    const trunk = bySize.find((i) => supply && supplyOf[i] === supply) ?? bySize[0];
+    const order = [trunk];
+    const up = new Map<number, number>();
+    for (let k = 0; k < order.length; k++) {
+      for (const y of bySize) {
+        if (y === order[k] || up.has(y) || y === trunk || !linked(order[k], y)) continue;
+        up.set(y, order[k]);
+        order.push(y);
+      }
+    }
+    for (const y of bySize) {
+      if (order.includes(y)) continue;
+      up.set(y, trunk);
+      order.push(y);
+    }
+    const branch = (i: number): string[] => [...groups[i].pins, ...order.filter((y) => up.get(y) === i).flatMap(branch)];
+    const netPins = order.flatMap((i) => groups[i].pins);
+    if (netPins.length < 2 && !supply) continue;
+
+    let name = supply && !used.has(supply) ? supply : undefined;
+    for (const candidate of [nameA(groups[trunk].a), nameB(groups[trunk].b)]) {
+      if (name) break;
+      if (candidate && !used.has(candidate) && !supplyNames.has(candidate)) name = candidate;
+    }
+    name ??= fresh();
+    used.add(name);
+    nets.push({ name, pins: netPins, order: Math.min(...members) });
+    for (const y of order.slice(1)) {
+      doubts.push({ pins: [firstPin(up.get(y)!), firstPin(y)], note: DOUBT_ONE_READ, away: branch(y) });
+      disagreements++;
+    }
+  }
+  nets.sort((x, y) => x.order - y.order);
+
+  // Doubts each read raised on a wire both reads agree on. One read being unsure is settled
+  // when the other read saw the same wire without a doubt; a pin label that disagrees with
+  // the catalog stays, since both reads are reading the same label.
+  const mapDoubt = (d: Doubt): Doubt | undefined => {
+    const p = mapPin(d.pins[0]);
+    const q = mapPin(d.pins[1]);
+    return p && q ? { ...d, pins: [p, q], away: d.away?.map(mapPin).filter((x): x is string => !!x) } : undefined;
+  };
+  const doubtsA = (a.doubts ?? []).filter((d) => d.pins.every(keepMain));
+  const doubtsB = (b.doubts ?? []).map(mapDoubt).filter((d): d is Doubt => !!d);
+  const touches = (list: Doubt[], pin: string) => list.some((d) => d.pins.includes(pin));
+  const pairKey = (d: Doubt) => [...d.pins].sort().join(' ');
+  const seen = new Set(doubts.map(pairKey));
+  for (const [list, others] of [
+    [doubtsA, doubtsB],
+    [doubtsB, doubtsA],
+  ] as const) {
+    for (const d of list) {
+      const [p, q] = d.pins;
+      const g = groupOf.get(p);
+      if (g === undefined || g !== groupOf.get(q) || seen.has(pairKey(d))) continue;
+      const checkedByBoth = !oneSided(p) && !oneSided(q);
+      const settled = checkedByBoth && (d.note === DOUBT_UNSURE || d.note === DOUBT_TWO_WIRES) && !touches(others, p) && !touches(others, q);
+      if (settled) continue;
+      seen.add(pairKey(d));
+      const away = d.away?.filter((x) => groups[g].pins.includes(x));
+      doubts.push({ pins: d.pins, note: d.note, ...(away?.length ? { away } : {}) });
+    }
+  }
+
+  // Supplies on nets that made it, the main read's volts first.
+  const names = new Set(nets.map((n) => n.name));
+  const supplies: Supply[] = a.supplies.filter((s) => names.has(s.net));
+  for (const s of b.supplies) {
+    const net = alias(s.net);
+    if (!names.has(net)) continue;
+    const have = supplies.find((x) => x.net === net);
+    if (!have) supplies.push({ net, volts: s.volts });
+    else if (have.volts !== s.volts) flag(`${net} was read as ${have.volts} V once and ${s.volts} V once; ${have.volts} V is used. Check it.`);
+  }
+
+  // Layout: the main read's, plus where the other read saw what only it saw.
+  const layout: SchematicLayout = { parts: { ...(a.layout?.parts ?? {}) }, ...(a.layout?.sides ? { sides: { ...a.layout.sides } } : {}) };
+  const spots = new Set(Object.values(layout.parts).map((s) => `${s.x},${s.y}`));
+  for (const p of b.parts) {
+    const ref = refFor.get(p.ref)!;
+    const at = b.layout?.parts[p.ref];
+    if (at && !layout.parts[ref]) {
+      let y = at.y;
+      while (spots.has(`${at.x},${y}`)) y += 30;
+      spots.add(`${at.x},${y}`);
+      layout.parts[ref] = { ...at, y };
+    }
+    const sides = b.layout?.sides?.[p.ref];
+    if (sides && p.kind === 'ic' && !onlyMain.has(ref) && (onlyOther.has(ref) || !layout.sides?.[ref])) (layout.sides ??= {})[ref] = sides;
+  }
+
+  notes.unshift(
+    disagreements === 0
+      ? 'The two reads agree on every wire.'
+      : `The two reads disagree on ${disagreements} wire${disagreements === 1 ? '' : 's'}; decide on ${disagreements === 1 ? 'it' : 'each one'} below.`,
+  );
+  return {
+    circuit: {
+      format: CIRCUIT_FORMAT,
+      title: a.title === 'Your circuit' ? b.title : a.title,
+      supplies,
+      parts,
+      nets: nets.map(({ name, pins: p }) => ({ name, pins: p })),
+      layout,
+      ...(doubts.length ? { doubts } : {}),
+    },
+    notes: [...notes, ...main.notes.filter((n) => !notes.includes(n))],
+    unclear: unclear + disagreements,
+  };
+}

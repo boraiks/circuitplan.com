@@ -1,0 +1,158 @@
+// Structural checks on a circuit before it goes to the placer.
+// Every problem here is something a wrong reading or a wrong edit can produce,
+// so each one is reported, never silently fixed.
+
+import { CIRCUIT_FORMAT, GENERIC_PINS, parsePinRef } from './circuit.ts';
+import type { Circuit, Part } from './circuit.ts';
+import { parseValue } from './values.ts';
+
+export type IssueCode =
+  | 'BAD_FORMAT'
+  | 'DUPLICATE_REF'
+  | 'DUPLICATE_NET'
+  | 'BAD_PIN_REF'
+  | 'UNKNOWN_REF'
+  | 'UNKNOWN_PIN'
+  | 'PIN_IN_TWO_NETS'
+  | 'NET_TOO_SMALL'
+  | 'UNKNOWN_SUPPLY_NET'
+  | 'MISSING_VALUE'
+  | 'BAD_VALUE'
+  | 'UNVERIFIED_PART'
+  | 'UNCONNECTED_PIN'
+  | 'SHORTED_PART';
+
+export interface Issue {
+  code: IssueCode;
+  message: string;
+  ref?: string;
+  pin?: string;
+  net?: string;
+}
+
+// The verified parts catalog, as seen by the validator: the pin names of a catalog part,
+// or undefined when the part is not in the catalog.
+export interface PinCatalog {
+  pins(partId: string): readonly string[] | undefined;
+}
+
+const VALUE_KINDS = new Set(['resistor', 'capacitor', 'capacitor-polarized']);
+
+function pinsOf(part: Part, catalog: PinCatalog): readonly string[] | undefined {
+  if (part.kind === 'ic') return part.part ? catalog.pins(part.part) : undefined;
+  return GENERIC_PINS[part.kind];
+}
+
+export function validateCircuit(circuit: Circuit, catalog: PinCatalog): Issue[] {
+  const issues: Issue[] = [];
+
+  if (circuit.format !== CIRCUIT_FORMAT) {
+    issues.push({ code: 'BAD_FORMAT', message: `Expected format ${CIRCUIT_FORMAT}, got ${String(circuit.format)}.` });
+  }
+
+  const parts = new Map<string, Part>();
+  for (const part of circuit.parts) {
+    if (parts.has(part.ref)) {
+      issues.push({ code: 'DUPLICATE_REF', ref: part.ref, message: `${part.ref} is used for more than one part.` });
+      continue;
+    }
+    parts.set(part.ref, part);
+
+    if (VALUE_KINDS.has(part.kind)) {
+      if (!part.value) {
+        issues.push({ code: 'MISSING_VALUE', ref: part.ref, message: `${part.ref} has no value.` });
+      } else if (parseValue(part.value) === undefined) {
+        issues.push({ code: 'BAD_VALUE', ref: part.ref, message: `${part.ref} value "${part.value}" can't be read.` });
+      }
+    }
+
+    if (part.kind === 'ic' && pinsOf(part, catalog) === undefined) {
+      issues.push({
+        code: 'UNVERIFIED_PART',
+        ref: part.ref,
+        message: `${part.ref} (${part.part ?? 'no part number'}) is not in the verified catalog.`,
+      });
+    }
+  }
+
+  const netNames = new Set<string>();
+  const pinToNet = new Map<string, string>();
+  for (const net of circuit.nets) {
+    if (netNames.has(net.name)) {
+      issues.push({ code: 'DUPLICATE_NET', net: net.name, message: `Net ${net.name} is defined twice.` });
+    }
+    netNames.add(net.name);
+
+    const isSupply = circuit.supplies.some((s) => s.net === net.name);
+    if (net.pins.length < 2 && !isSupply) {
+      issues.push({ code: 'NET_TOO_SMALL', net: net.name, message: `Net ${net.name} connects fewer than two pins.` });
+    }
+
+    for (const text of net.pins) {
+      const pinRef = parsePinRef(text);
+      if (!pinRef) {
+        issues.push({ code: 'BAD_PIN_REF', net: net.name, message: `"${text}" is not a pin like R1.1 or U1.VCC.` });
+        continue;
+      }
+      const part = parts.get(pinRef.ref);
+      if (!part) {
+        issues.push({ code: 'UNKNOWN_REF', net: net.name, ref: pinRef.ref, message: `${text} refers to a part that doesn't exist.` });
+        continue;
+      }
+      const known = pinsOf(part, catalog);
+      if (known && !known.includes(pinRef.pin)) {
+        issues.push({
+          code: 'UNKNOWN_PIN',
+          net: net.name,
+          ref: pinRef.ref,
+          pin: pinRef.pin,
+          message: `${part.ref} has no pin "${pinRef.pin}". Its pins are ${known.join(', ')}.`,
+        });
+        continue;
+      }
+      const other = pinToNet.get(text);
+      if (other !== undefined) {
+        issues.push({
+          code: 'PIN_IN_TWO_NETS',
+          net: net.name,
+          ref: pinRef.ref,
+          pin: pinRef.pin,
+          message: `${text} is in both ${other} and ${net.name}.`,
+        });
+      } else {
+        pinToNet.set(text, net.name);
+      }
+    }
+  }
+
+  for (const supply of circuit.supplies) {
+    if (!netNames.has(supply.net)) {
+      issues.push({ code: 'UNKNOWN_SUPPLY_NET', net: supply.net, message: `Supply ${supply.net} has no net.` });
+    }
+  }
+
+  // A two-terminal part with a free leg is almost always a reading mistake.
+  // Unused IC pins are allowed here; the electrical checks decide which ones matter.
+  for (const part of parts.values()) {
+    const generic = GENERIC_PINS[part.kind];
+    if (!generic) continue;
+    for (const pin of generic) {
+      if (!pinToNet.has(`${part.ref}.${pin}`)) {
+        issues.push({ code: 'UNCONNECTED_PIN', ref: part.ref, pin, message: `${part.ref} pin ${pin} is not connected.` });
+      }
+    }
+  }
+
+  // A two-terminal part with both legs on one wire does nothing and can't go on a board
+  // (its legs would share a strip). Almost always a misread wire.
+  for (const part of parts.values()) {
+    const generic = GENERIC_PINS[part.kind];
+    if (!generic) continue;
+    const [a, b] = generic.map((pin) => pinToNet.get(`${part.ref}.${pin}`));
+    if (a !== undefined && a === b) {
+      issues.push({ code: 'SHORTED_PART', ref: part.ref, net: a, message: `Both legs of ${part.ref} are on the same wire, so it does nothing. Check its wires.` });
+    }
+  }
+
+  return issues;
+}

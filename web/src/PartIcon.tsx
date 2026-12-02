@@ -1,0 +1,111 @@
+// Small line drawings of parts, in the spirit of a flat-pack manual: outline first,
+// colour only where it carries meaning (resistor bands, LED colour, wire colour, rails).
+
+import type { KitItem } from '../../core/src/steps.ts';
+
+const BAND: Record<string, string> = {
+  black: '#1b1b1b', brown: '#7a4a1e', red: '#d22f27', orange: '#f28c28', yellow: '#f5d327', green: '#3c9a3c',
+  blue: '#2f63c9', violet: '#8a4fc9', grey: '#8c8c8c', white: '#f2f2f2', gold: '#c9a43a', silver: '#c0c0c0',
+};
+const WIRE: Record<string, string> = { red: '#d93b3b', black: '#222428', blue: '#2f6fd6', other: '#1d9e75' };
+const LED: Record<string, string> = { red: '#e0302a', green: '#3c9a3c', yellow: '#f0c419', blue: '#2f63c9', white: '#f4f4f0' };
+
+export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'bands' | 'colour'>; size?: number }) {
+  const s = { fill: 'none', stroke: 'var(--text)', strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+  const body = (() => {
+    switch (item.kind) {
+      case 'board':
+        return (
+          <>
+            <rect x={4} y={8} width={56} height={28} rx={2} {...s} fill="var(--card)" />
+            <path d="M7 12H57" stroke="#d93b3b" strokeWidth={1.2} />
+            <path d="M7 32H57" stroke="#2f6fd6" strokeWidth={1.2} />
+            {[16, 20, 24, 28].map((y) => (
+              <path key={y} d={`M10 ${y}H54`} stroke="var(--text-2)" strokeWidth={1.4} strokeDasharray="1.4 2.6" />
+            ))}
+          </>
+        );
+      case 'supply':
+        return (
+          <>
+            <rect x={10} y={8} width={44} height={28} rx={3} {...s} fill="var(--card)" />
+            <rect x={16} y={13} width={20} height={9} rx={1} {...s} />
+            <circle cx={22} cy={29} r={2.6} fill="#d93b3b" stroke="none" />
+            <circle cx={32} cy={29} r={2.6} fill="#222428" stroke="none" />
+            <circle cx={46} cy={20} r={4} {...s} />
+          </>
+        );
+      case 'ic':
+        return (
+          <>
+            {[18, 26, 34, 42].map((x) => (
+              <path key={x} d={`M${x} 10V5M${x} 34V39`} {...s} />
+            ))}
+            <rect x={12} y={10} width={36} height={24} rx={1.5} {...s} fill="#2b2d30" stroke="#2b2d30" />
+            <path d="M12 18a4 4 0 0 1 0 8" fill="var(--card)" stroke="none" />
+            <circle cx={17} cy={30} r={1.3} fill="#9aa0a6" />
+          </>
+        );
+      case 'resistor': {
+        const bands = item.bands ?? [];
+        return (
+          <>
+            <path d="M4 22H16M48 22H60" {...s} />
+            <path d="M16 16q0-3 4-3h5q2 2 7 2t7-2h5q4 0 4 3v12q0 3-4 3h-5q-2-2-7-2t-7 2h-5q-4 0-4-3z" {...s} fill="#efe0bd" />
+            {bands.map((b, i) => (
+              <rect key={i} x={i === 3 ? 41 : 21 + i * 5} y={i === 0 || i === 3 ? 13.5 : 15.5} width={2.6} height={i === 0 || i === 3 ? 17 : 13} fill={BAND[b]} />
+            ))}
+          </>
+        );
+      }
+      case 'capacitor':
+        return (
+          <>
+            <path d="M26 30L24 42M38 30L40 42" {...s} />
+            <ellipse cx={32} cy={18} rx={13} ry={12} {...s} fill="#f0b45a" />
+          </>
+        );
+      case 'capacitor-polarized':
+        return (
+          <>
+            <path d="M27 36V43M37 36V40" {...s} />
+            <rect x={21} y={4} width={22} height={32} rx={3} {...s} fill="#3a5a96" />
+            <rect x={36} y={5} width={5} height={30} fill="#d9dde3" />
+            <path d="M37 10h3M37 17h3M37 24h3M37 31h3" stroke="#3a5a96" strokeWidth={1.2} />
+          </>
+        );
+      case 'led': {
+        const c = LED[item.colour ?? 'red'] ?? LED.red;
+        return (
+          <>
+            <path d="M27 30V43M37 30V39" {...s} />
+            <path d="M22 30V16a10 10 0 0 1 20 0V30Z" {...s} fill={c} fillOpacity={0.85} />
+            <path d="M20 30H44" {...s} />
+          </>
+        );
+      }
+      case 'diode':
+        return (
+          <>
+            <path d="M4 22H20M44 22H60" {...s} />
+            <rect x={20} y={16} width={24} height={12} rx={4} {...s} fill="#2b2d30" />
+            <rect x={36} y={16} width={3} height={12} fill="#d9dde3" />
+          </>
+        );
+      case 'wire': {
+        const c = WIRE[item.colour ?? 'other'] ?? WIRE.other;
+        return (
+          <>
+            <path d="M12 36V30M52 36V30" stroke="#9aa0a6" strokeWidth={2} strokeLinecap="round" />
+            <path d="M12 30C12 6 52 6 52 30" fill="none" stroke={c} strokeWidth={4.5} strokeLinecap="round" />
+          </>
+        );
+      }
+    }
+  })();
+  return (
+    <svg width={size} height={(size * 44) / 64} viewBox="0 0 64 44" aria-hidden="true">
+      {body}
+    </svg>
+  );
+}

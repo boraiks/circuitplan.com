@@ -1,0 +1,79 @@
+// The solderless breadboard: geometry and naming.
+//
+// Seen from above with row a at the top:
+//   top rails     top+ (outer), top- (inner)
+//   rows a-e      each column's five holes a-e are one connected strip
+//   center channel (0.3 in wide, so a DIP chip's two pin rows land in e and f)
+//   rows f-j      each column's five holes f-j are one connected strip
+//   bottom rails  bottom+ (inner), bottom- (outer)
+//
+// Distances are in hole pitches (0.1 in, 2.54 mm).
+
+export type RowLetter = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j';
+export type Half = 'top' | 'bottom';
+
+export const TOP_ROWS: readonly RowLetter[] = ['a', 'b', 'c', 'd', 'e'];
+export const BOTTOM_ROWS: readonly RowLetter[] = ['f', 'g', 'h', 'i', 'j'];
+export const ALL_ROWS: readonly RowLetter[] = [...TOP_ROWS, ...BOTTOM_ROWS];
+
+const ROW_Y: Record<RowLetter, number> = { a: 0, b: 1, c: 2, d: 3, e: 4, f: 7, g: 8, h: 9, i: 10, j: 11 };
+
+export const rowY = (row: RowLetter): number => ROW_Y[row];
+export const halfOf = (row: RowLetter): Half => (ROW_Y[row] <= 4 ? 'top' : 'bottom');
+
+export type RailName = 'top+' | 'top-' | 'bottom+' | 'bottom-';
+export const RAILS: readonly RailName[] = ['top+', 'top-', 'bottom+', 'bottom-'];
+export const railHalf = (rail: RailName): Half => (rail.startsWith('top') ? 'top' : 'bottom');
+
+export interface Hole {
+  kind: 'hole';
+  col: number;
+  row: RowLetter;
+}
+
+// Rail holes are indexed by the column they sit next to. Real rails leave a gap after every
+// fifth hole; drawing them at their true positions is the renderer's job.
+export interface RailHole {
+  kind: 'rail';
+  rail: RailName;
+  col: number;
+}
+
+export type Point = Hole | RailHole;
+
+export const hole = (col: number, row: RowLetter): Hole => ({ kind: 'hole', col, row });
+export const railHole = (rail: RailName, col: number): RailHole => ({ kind: 'rail', rail, col });
+
+export const holeName = (h: Hole): string => `${h.row}${h.col}`;
+export const pointKey = (p: Point): string => (p.kind === 'hole' ? holeName(p) : `${p.rail}:${p.col}`);
+export const stripKey = (h: Hole): string => `${halfOf(h.row)}:${h.col}`;
+
+export const holeDistance = (a: Hole, b: Hole): number => Math.hypot(a.col - b.col, rowY(a.row) - rowY(b.row));
+
+export interface BoardProfile {
+  id: string;
+  name: string;
+  columns: number;
+}
+
+export const FULL_830: BoardProfile = { id: 'full-830', name: 'Full size, 830 holes', columns: 63 };
+export const HALF_400: BoardProfile = { id: 'half-400', name: 'Half size, 400 holes', columns: 30 };
+
+export const inBounds = (board: BoardProfile, p: Point): boolean =>
+  Number.isInteger(p.col) && p.col >= 1 && p.col <= board.columns && (p.kind === 'rail' || ALL_ROWS.includes(p.row));
+
+// Holes strictly between two holes on a straight line (same row or same column).
+// Returns undefined for a diagonal pair.
+export function holesBetween(a: Hole, b: Hole): Hole[] | undefined {
+  if (a.row === b.row) {
+    const [lo, hi] = a.col < b.col ? [a.col, b.col] : [b.col, a.col];
+    const out: Hole[] = [];
+    for (let c = lo + 1; c < hi; c++) out.push(hole(c, a.row));
+    return out;
+  }
+  if (a.col === b.col) {
+    const [lo, hi] = rowY(a.row) < rowY(b.row) ? [rowY(a.row), rowY(b.row)] : [rowY(b.row), rowY(a.row)];
+    return ALL_ROWS.filter((r) => rowY(r) > lo && rowY(r) < hi).map((r) => hole(a.col, r));
+  }
+  return undefined;
+}

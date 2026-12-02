@@ -1,0 +1,251 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "Two 555s, one driving the other",
+  "supplies": [
+    {
+      "net": "VCC",
+      "volts": 9
+    },
+    {
+      "net": "GND",
+      "volts": 0
+    }
+  ],
+  "parts": [
+    {
+      "ref": "U1",
+      "kind": "ic",
+      "part": "NE555P"
+    },
+    {
+      "ref": "U2",
+      "kind": "ic",
+      "part": "NE555P"
+    },
+    {
+      "ref": "R1",
+      "kind": "resistor",
+      "value": "1k"
+    },
+    {
+      "ref": "R2",
+      "kind": "resistor",
+      "value": "47k"
+    },
+    {
+      "ref": "C1",
+      "kind": "capacitor-polarized",
+      "value": "10u"
+    },
+    {
+      "ref": "C2",
+      "kind": "capacitor",
+      "value": "10n"
+    },
+    {
+      "ref": "R3",
+      "kind": "resistor",
+      "value": "10k"
+    },
+    {
+      "ref": "C3",
+      "kind": "capacitor-polarized",
+      "value": "10u"
+    },
+    {
+      "ref": "C4",
+      "kind": "capacitor",
+      "value": "10n"
+    },
+    {
+      "ref": "R4",
+      "kind": "resistor",
+      "value": "470"
+    },
+    {
+      "ref": "D1",
+      "kind": "led",
+      "value": "red"
+    }
+  ],
+  "nets": [
+    {
+      "name": "VCC",
+      "pins": [
+        "U1.VCC",
+        "U1.RESET",
+        "R1.1",
+        "U2.VCC",
+        "U2.RESET",
+        "R3.1"
+      ]
+    },
+    {
+      "name": "DISCH",
+      "pins": [
+        "R1.2",
+        "R2.1",
+        "U1.DISCH"
+      ]
+    },
+    {
+      "name": "TIMING",
+      "pins": [
+        "R2.2",
+        "U1.THRES",
+        "U1.TRIG",
+        "C1.+"
+      ]
+    },
+    {
+      "name": "CONT1",
+      "pins": [
+        "U1.CONT",
+        "C2.1"
+      ]
+    },
+    {
+      "name": "TRIG2",
+      "pins": [
+        "U1.OUT",
+        "U2.TRIG"
+      ]
+    },
+    {
+      "name": "T2",
+      "pins": [
+        "R3.2",
+        "U2.THRES",
+        "U2.DISCH",
+        "C3.+"
+      ]
+    },
+    {
+      "name": "CONT2",
+      "pins": [
+        "U2.CONT",
+        "C4.1"
+      ]
+    },
+    {
+      "name": "OUT",
+      "pins": [
+        "U2.OUT",
+        "R4.1"
+      ]
+    },
+    {
+      "name": "LED",
+      "pins": [
+        "R4.2",
+        "D1.A"
+      ]
+    },
+    {
+      "name": "GND",
+      "pins": [
+        "U1.GND",
+        "U2.GND",
+        "C1.-",
+        "C2.2",
+        "C3.-",
+        "C4.2",
+        "D1.K"
+      ]
+    }
+  ],
+  "layout": {
+    "parts": {
+      "U1": {
+        "x": 250,
+        "y": 230
+      },
+      "U2": {
+        "x": 520,
+        "y": 230
+      },
+      "R1": {
+        "x": 130,
+        "y": 150,
+        "rot": 90
+      },
+      "R2": {
+        "x": 130,
+        "y": 240,
+        "rot": 90
+      },
+      "C1": {
+        "x": 130,
+        "y": 310,
+        "rot": 90
+      },
+      "C2": {
+        "x": 340,
+        "y": 300,
+        "rot": 90
+      },
+      "R3": {
+        "x": 420,
+        "y": 140,
+        "rot": 90
+      },
+      "C3": {
+        "x": 420,
+        "y": 310,
+        "rot": 90
+      },
+      "C4": {
+        "x": 610,
+        "y": 300,
+        "rot": 90
+      },
+      "R4": {
+        "x": 650,
+        "y": 220
+      },
+      "D1": {
+        "x": 700,
+        "y": 260,
+        "rot": 90
+      }
+    },
+    "sides": {
+      "U1": {
+        "left": [
+          "DISCH",
+          "THRES",
+          "TRIG"
+        ],
+        "top": [
+          "VCC",
+          "RESET"
+        ],
+        "bottom": [
+          "GND"
+        ],
+        "right": [
+          "OUT",
+          "CONT"
+        ]
+      },
+      "U2": {
+        "left": [
+          "DISCH",
+          "THRES",
+          "TRIG"
+        ],
+        "top": [
+          "VCC",
+          "RESET"
+        ],
+        "bottom": [
+          "GND"
+        ],
+        "right": [
+          "OUT",
+          "CONT"
+        ]
+      }
+    }
+  }
+}

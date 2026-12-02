@@ -1,0 +1,217 @@
+import { strict as assert } from 'node:assert';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { createCatalog } from '../src/catalog.ts';
+import { CIRCUIT_FORMAT } from '../src/circuit.ts';
+import type { Circuit, Doubt, Net, Part, Supply } from '../src/circuit.ts';
+import { compareReadings, DOUBT_ONE_READ, needsSecondRead } from '../src/compare.ts';
+import { splitNet } from '../src/edit.ts';
+import { readSchematic, SECOND_READ_NOTE } from '../src/read-flow.ts';
+import type { ReadStep } from '../src/read-flow.ts';
+import { checkReading, ReadingError } from '../src/reading.ts';
+import type { Reading, ReadingResult } from '../src/reading.ts';
+import { validateCircuit } from '../src/validate.ts';
+import { loadCatalogEntries, loadFixture } from './helpers.ts';
+
+const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
+const reading = (name: string): Reading =>
+  JSON.parse(readFileSync(new URL(`../../fixtures/readings/${name}.json`, import.meta.url), 'utf8'));
+// The cheap first read (unsure of the wire to pin 2) and the stronger second read (sure of
+// everything, but it missed the wire to pin 7).
+const firstRead = () => reading('ne555-blinker');
+const secondRead = () => reading('ne555-blinker-second');
+const sure = (): Reading => {
+  const r = firstRead();
+  for (const n of r.nets) for (const p of n.pins) delete p.unsure;
+  return r;
+};
+
+const connectivity = (c: Circuit) => c.nets.map((n) => [...n.pins].sort().join(' ')).sort();
+const netWith = (c: Circuit, pin: string) => c.nets.find((n) => n.pins.includes(pin));
+
+// A checked read built by hand, for the edge cases. Parts sit 200 apart unless placed.
+function result(parts: Part[], nets: Net[], extra: { supplies?: Supply[]; at?: Record<string, number>; doubts?: Doubt[] } = {}): ReadingResult {
+  return {
+    circuit: {
+      format: CIRCUIT_FORMAT,
+      title: 'Your circuit',
+      supplies: extra.supplies ?? [],
+      parts,
+      nets,
+      layout: { parts: Object.fromEntries(parts.map((p, i) => [p.ref, { x: extra.at?.[p.ref] ?? 100 + i * 200, y: 100 }])) },
+      ...(extra.doubts ? { doubts: extra.doubts } : {}),
+    },
+    notes: [],
+    unclear: 0,
+  };
+}
+const resistors = (n: number): Part[] => Array.from({ length: n }, (_, i) => ({ ref: `R${i + 1}`, kind: 'resistor', value: '1k' }));
+
+test('a read that left nothing unclear needs no second read', () => {
+  assert.equal(needsSecondRead(checkReading(firstRead(), catalog), catalog), true);
+  assert.equal(needsSecondRead(checkReading(sure(), catalog), catalog), false);
+});
+
+test('two reads that agree give the same circuit and no doubts', () => {
+  const r = checkReading(sure(), catalog);
+  const merged = compareReadings(r, structuredClone(r), catalog);
+  assert.deepEqual(connectivity(merged.circuit), connectivity(r.circuit));
+  assert.equal(merged.circuit.doubts, undefined);
+  assert.equal(merged.notes[0], 'The two reads agree on every wire.');
+  assert.deepEqual(merged.circuit.supplies, r.circuit.supplies);
+  assert.deepEqual(merged.circuit.layout, r.circuit.layout);
+});
+
+test('the sure read settles the unsure wire, and the wire only one read saw is doubted', () => {
+  const merged = compareReadings(checkReading(secondRead(), catalog), checkReading(firstRead(), catalog), catalog);
+  assert.deepEqual(merged.circuit.doubts, [{ pins: ['R1.2', 'U1.DISCH'], note: DOUBT_ONE_READ, away: ['U1.DISCH'] }]);
+  assert.match(merged.notes[0], /disagree on 1 wire/);
+  assert.ok(merged.notes.some((n) => n.includes('NE555P')), 'the main read\'s own notes come along');
+
+  // Keeping it gives the checked circuit; removing it takes only pin 7 off.
+  const kept = { ...merged.circuit, doubts: undefined };
+  assert.deepEqual(connectivity(kept), connectivity(loadFixture('ne555-blinker')));
+  assert.deepEqual(validateCircuit(kept, catalog), []);
+  const removed = splitNet(merged.circuit, netWith(merged.circuit, 'U1.DISCH')!.name, merged.circuit.doubts![0].away!);
+  assert.equal(netWith(removed, 'U1.DISCH'), undefined);
+  assert.deepEqual(netWith(removed, 'R1.2')!.pins.sort(), ['R1.2', 'R2.1']);
+  assert.equal(removed.doubts, undefined);
+  assert.deepEqual(merged.circuit.layout?.parts.U1, { x: 360, y: 230 });
+});
+
+test('removing a doubted join takes away exactly what the one read added', () => {
+  const parts = resistors(4);
+  const joined = result(parts, [{ name: 'A', pins: ['R1.2', 'R2.1', 'R3.1', 'R4.1'] }]);
+  const apart = result(parts, [{ name: 'A', pins: ['R1.2', 'R2.1'] }, { name: 'B', pins: ['R3.1', 'R4.1'] }]);
+  for (const [main, other] of [[joined, apart], [apart, joined]]) {
+    const merged = compareReadings(main, other, catalog);
+    assert.deepEqual(connectivity(merged.circuit), ['R1.2 R2.1 R3.1 R4.1']);
+    assert.equal(merged.circuit.doubts?.length, 1);
+    const d = merged.circuit.doubts![0];
+    assert.deepEqual(d.away, ['R3.1', 'R4.1']);
+    const removed = splitNet(merged.circuit, merged.circuit.nets[0].name, d.away!);
+    assert.deepEqual(connectivity(removed), connectivity(apart.circuit));
+  }
+});
+
+test('a wire one read missed entirely is doubted, not dropped or taken as agreed', () => {
+  const parts = resistors(2);
+  const merged = compareReadings(result(parts, [{ name: 'X', pins: ['R1.2', 'R2.1'] }]), result(parts, []), catalog);
+  assert.deepEqual(connectivity(merged.circuit), ['R1.2 R2.1']);
+  assert.deepEqual(merged.circuit.doubts, [{ pins: ['R1.2', 'R2.1'], note: DOUBT_ONE_READ, away: ['R2.1'] }]);
+});
+
+test('a pin read on two different supplies never joins them', () => {
+  const parts = resistors(2);
+  const supplies = [{ net: 'GND', volts: 0 }, { net: 'VCC', volts: 9 }];
+  const main = result(parts, [{ name: 'GND', pins: ['R1.2', 'R2.2'] }, { name: 'VCC', pins: ['R1.1', 'R2.1'] }], { supplies });
+  const other = result(parts, [{ name: 'GND', pins: ['R1.2'] }, { name: 'VCC', pins: ['R1.1', 'R2.1', 'R2.2'] }], { supplies });
+  const merged = compareReadings(main, other, catalog);
+  assert.deepEqual(netWith(merged.circuit, 'R2.2')?.name, 'GND');
+  assert.deepEqual(netWith(merged.circuit, 'R1.1')?.pins.sort(), ['R1.1', 'R2.1']);
+  assert.ok(merged.notes.some((n) => /R2 2 is on GND or on VCC; it is shown on GND/.test(n)));
+  assert.deepEqual(merged.circuit.supplies, supplies);
+});
+
+test('parts are matched by where they sit when the two reads named them differently', () => {
+  const main = result(resistors(2), [{ name: 'A', pins: ['R1.2', 'R2.1'] }], { at: { R1: 100, R2: 300 } });
+  // The other read called the left resistor R2 and the right one R1.
+  const other = result(resistors(2), [{ name: 'A', pins: ['R2.2', 'R1.1'] }], { at: { R1: 300, R2: 100 } });
+  const merged = compareReadings(main, other, catalog);
+  assert.deepEqual(connectivity(merged.circuit), ['R1.2 R2.1']);
+  assert.equal(merged.circuit.doubts, undefined);
+});
+
+test('a part only one read saw is kept with a note, and its wires are not doubted', () => {
+  const main = result(resistors(3), [{ name: 'A', pins: ['R1.2', 'R2.1', 'R3.1'] }]);
+  const other = result(resistors(2), [{ name: 'A', pins: ['R1.2', 'R2.1'] }]);
+  const merged = compareReadings(main, other, catalog);
+  assert.deepEqual(connectivity(merged.circuit), ['R1.2 R2.1 R3.1']);
+  assert.equal(merged.circuit.doubts, undefined);
+  assert.ok(merged.notes.some((n) => n.includes('Only one of the two reads saw R3')));
+
+  const extra = compareReadings(other, main, catalog);
+  assert.ok(extra.circuit.parts.some((p) => p.ref === 'R3'));
+  assert.deepEqual(connectivity(extra.circuit), ['R1.2 R2.1 R3.1']);
+  assert.equal(extra.circuit.doubts, undefined);
+});
+
+test('values: the main read wins with a note, and a value only one read made out is used', () => {
+  const nets = [{ name: 'A', pins: ['R1.2', 'R2.1'] }];
+  const main = result([{ ref: 'R1', kind: 'resistor', value: '1k' }, { ref: 'R2', kind: 'resistor' }], nets);
+  const other = result([{ ref: 'R1', kind: 'resistor', value: '1.0k' }, { ref: 'R2', kind: 'resistor', value: '47k' }], nets);
+  const merged = compareReadings(main, other, catalog);
+  assert.deepEqual(merged.circuit.parts.map((p) => p.value), ['1k', '47k']);
+  assert.ok(!merged.notes.some((n) => n.includes('R1')), '1k and 1.0k are the same value');
+  assert.ok(merged.notes.some((n) => n.includes('value of R2 (47k)')));
+  const differ = compareReadings(main, result([{ ref: 'R1', kind: 'resistor', value: '10k' }, { ref: 'R2', kind: 'resistor' }], nets), catalog);
+  assert.equal(differ.circuit.parts[0].value, '1k');
+  assert.ok(differ.notes.some((n) => n.includes('R1 was read as 1k once and 10k once')));
+});
+
+test('a verified chip beats an unverified one, with its pins from the read that knew it', () => {
+  const r = { ref: 'R1', kind: 'resistor', value: '1k' } as const;
+  const main = result([{ ref: 'U1', kind: 'ic', part: 'NE556' }, r], [{ name: 'A', pins: ['U1.3', 'R1.1'] }]);
+  const other = result([{ ref: 'U1', kind: 'ic', part: 'NE555P' }, r], [{ name: 'A', pins: ['U1.OUT', 'R1.1'] }]);
+  const merged = compareReadings(main, other, catalog);
+  assert.equal(merged.circuit.parts[0].part, 'NE555P');
+  assert.deepEqual(connectivity(merged.circuit), ['R1.1 U1.OUT']);
+  assert.equal(merged.circuit.doubts, undefined);
+  assert.ok(merged.notes.some((n) => n.includes('NE556') && n.includes('shown as NE555P')));
+});
+
+test('doubts each read raised: unsure is settled by a sure read, a label mismatch stays', () => {
+  const both = compareReadings(checkReading(firstRead(), catalog), checkReading(firstRead(), catalog), catalog);
+  assert.deepEqual(both.circuit.doubts?.map((d) => d.pins), [['U1.THRES', 'U1.TRIG']], 'both unsure: still doubted, once');
+
+  const tiny = (): Reading => ({
+    parts: [{ ref: 'U1', kind: 'ic', partNumber: 'NE555P', x: 500, y: 500 }, { ref: 'R1', kind: 'resistor', value: '1k', x: 200, y: 500 }],
+    nets: [{ pins: [{ ref: 'R1' }, { ref: 'U1', number: 3, label: 'TRIG' }] }],
+    supplies: [],
+  });
+  const label = compareReadings(checkReading(tiny(), catalog), checkReading(tiny(), catalog), catalog);
+  assert.equal(label.circuit.doubts?.length, 1);
+  assert.match(label.circuit.doubts![0].note, /labelled TRIG/);
+});
+
+test('a clear first read is used alone', async () => {
+  const steps: ReadStep[] = [];
+  const out = await readSchematic(
+    { first: async () => sure(), second: async () => assert.fail('no second read was needed') },
+    catalog,
+    (s) => steps.push(s),
+  );
+  assert.equal(out.reads, 1);
+  assert.deepEqual(steps, ['reading', 'checking']);
+  assert.equal(out.circuit.doubts, undefined);
+});
+
+test('an unclear first read is read again and the two compared', async () => {
+  const steps: ReadStep[] = [];
+  const out = await readSchematic({ first: async () => firstRead(), second: async () => secondRead() }, catalog, (s) => steps.push(s));
+  assert.equal(out.reads, 2);
+  assert.deepEqual(steps, ['reading', 'checking', 'rereading', 'comparing']);
+  assert.equal(out.notes[0], SECOND_READ_NOTE);
+  assert.deepEqual(out.circuit.doubts?.map((d) => d.pins), [['R1.2', 'U1.DISCH']]);
+});
+
+test('when one read is unusable or fails, the other stands', async () => {
+  const fromSecond = await readSchematic({ first: async () => 'not a schematic', second: async () => sure() }, catalog);
+  assert.equal(fromSecond.reads, 2);
+  assert.notEqual(fromSecond.notes[0], SECOND_READ_NOTE);
+  assert.deepEqual(connectivity(fromSecond.circuit), connectivity(loadFixture('ne555-blinker')));
+
+  const offline = await readSchematic({ first: async () => firstRead(), second: () => Promise.reject(new Error('offline')) }, catalog);
+  assert.equal(offline.reads, 1);
+  assert.deepEqual(offline.circuit.doubts?.map((d) => d.pins), [['U1.THRES', 'U1.TRIG']]);
+
+  const garbled = await readSchematic({ first: async () => firstRead(), second: async () => ({ parts: [] }) }, catalog);
+  assert.equal(garbled.reads, 1);
+});
+
+test('cancelling stops the reading, and two unusable reads are refused', async () => {
+  const cancel = () => Promise.reject(new DOMException('Reading was cancelled.', 'AbortError'));
+  await assert.rejects(readSchematic({ first: async () => firstRead(), second: cancel }, catalog), { name: 'AbortError' });
+  await assert.rejects(readSchematic({ first: async () => 'x', second: async () => 'y' }, catalog), ReadingError);
+  await assert.rejects(readSchematic({ first: async () => 'x' }, catalog), ReadingError);
+});

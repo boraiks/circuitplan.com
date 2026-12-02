@@ -1,0 +1,92 @@
+// Top-view footprints of part bodies, so two parts never end up inside each other.
+//
+// Every two-legged part on the board lies along a row or across the channel, so its body
+// is either an axis-aligned box (resistors, diodes, ceramic discs) or a circle (LEDs and
+// electrolytic capacitors, seen from above). Chips are boxes over the channel.
+// Units are hole pitches; x is the column, z the row position (rowY).
+
+import { holeDistance, rowY } from './board.ts';
+import type { Hole } from './board.ts';
+import type { PartKind } from './circuit.ts';
+
+export type Footprint =
+  | { shape: 'box'; minX: number; maxX: number; minZ: number; maxZ: number }
+  | { shape: 'circle'; x: number; z: number; r: number };
+
+// Body sizes of common through-hole parts, in hole pitches (2.54 mm):
+// 1/4 W resistor 6.3 x 2.3 mm, small signal diode 4 x 2 mm, ceramic disc about 5 mm wide,
+// 5 mm LED (5.6 mm at the rim), small electrolytic 5 mm across. Rounded up a little for a
+// finger's clearance.
+const BODY: Partial<Record<PartKind, { kind: 'box'; length: number; width: number } | { kind: 'circle'; r: number }>> = {
+  resistor: { kind: 'box', length: 2.5, width: 0.95 },
+  diode: { kind: 'box', length: 1.7, width: 0.85 },
+  capacitor: { kind: 'box', length: 2.0, width: 0.55 },
+  'capacitor-polarized': { kind: 'circle', r: 1.0 },
+  // The rim at the base of a 5 mm LED is wider than the body: about 5.6 mm.
+  led: { kind: 'circle', r: 1.1 },
+};
+
+export function partFootprint(kind: PartKind, a: Hole, b: Hole): Footprint | undefined {
+  const body = BODY[kind];
+  if (!body) return undefined;
+  const x = (a.col + b.col) / 2;
+  const z = (rowY(a.row) + rowY(b.row)) / 2;
+  if (body.kind === 'circle') return { shape: 'circle', x, z, r: body.r };
+  const length = Math.min(body.length, holeDistance(a, b) - 0.3);
+  const alongX = a.row === b.row;
+  const hx = (alongX ? length : body.width) / 2;
+  const hz = (alongX ? body.width : length) / 2;
+  return { shape: 'box', minX: x - hx, maxX: x + hx, minZ: z - hz, maxZ: z + hz };
+}
+
+// A DIP body sits over the channel between rows e and f.
+export function chipFootprint(startCol: number, pinCount: number): Footprint {
+  return { shape: 'box', minX: startCol - 0.45, maxX: startCol + pinCount / 2 - 1 + 0.45, minZ: rowY('e') + 0.35, maxZ: rowY('f') - 0.35 };
+}
+
+// Gap between two footprints (negative when they overlap).
+export function footprintGap(p: Footprint, q: Footprint): number {
+  if (p.shape === 'circle' && q.shape === 'circle') return Math.hypot(p.x - q.x, p.z - q.z) - p.r - q.r;
+  if (p.shape === 'box' && q.shape === 'box') {
+    const dx = Math.max(p.minX - q.maxX, q.minX - p.maxX);
+    const dz = Math.max(p.minZ - q.maxZ, q.minZ - p.maxZ);
+    return dx > 0 && dz > 0 ? Math.hypot(dx, dz) : Math.max(dx, dz);
+  }
+  const c = (p.shape === 'circle' ? p : q) as Extract<Footprint, { shape: 'circle' }>;
+  const b = (p.shape === 'box' ? p : q) as Extract<Footprint, { shape: 'box' }>;
+  const dx = Math.max(b.minX - c.x, 0, c.x - b.maxX);
+  const dz = Math.max(b.minZ - c.z, 0, c.z - b.maxZ);
+  const inside = dx === 0 && dz === 0;
+  return inside ? -c.r : Math.hypot(dx, dz) - c.r;
+}
+
+// Does a straight line from (ax, az) to (bx, bz), seen from above, pass over a footprint?
+// margin widens the footprint (for the thickness of a wire, say).
+export function lineCrosses(fp: Footprint, ax: number, az: number, bx: number, bz: number, margin = 0): boolean {
+  const dx = bx - ax;
+  const dz = bz - az;
+  if (fp.shape === 'circle') {
+    const len2 = dx * dx + dz * dz;
+    const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((fp.x - ax) * dx + (fp.z - az) * dz) / len2));
+    return Math.hypot(ax + t * dx - fp.x, az + t * dz - fp.z) < fp.r + margin;
+  }
+  // Clip the line against the box, one axis at a time.
+  let t0 = 0;
+  let t1 = 1;
+  for (const [start, step, lo, hi] of [
+    [ax, dx, fp.minX - margin, fp.maxX + margin],
+    [az, dz, fp.minZ - margin, fp.maxZ + margin],
+  ]) {
+    if (step === 0) {
+      if (start <= lo || start >= hi) return false;
+      continue;
+    }
+    let ta = (lo - start) / step;
+    let tb = (hi - start) / step;
+    if (ta > tb) [ta, tb] = [tb, ta];
+    t0 = Math.max(t0, ta);
+    t1 = Math.min(t1, tb);
+    if (t0 >= t1) return false;
+  }
+  return true;
+}

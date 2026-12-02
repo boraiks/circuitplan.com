@@ -1,0 +1,272 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "Five LEDs on one chip pin",
+  "supplies": [
+    {
+      "net": "VCC",
+      "volts": 9
+    },
+    {
+      "net": "GND",
+      "volts": 0
+    }
+  ],
+  "parts": [
+    {
+      "ref": "U1",
+      "kind": "ic",
+      "part": "NE555P"
+    },
+    {
+      "ref": "R1",
+      "kind": "resistor",
+      "value": "1k"
+    },
+    {
+      "ref": "R2",
+      "kind": "resistor",
+      "value": "47k"
+    },
+    {
+      "ref": "C1",
+      "kind": "capacitor-polarized",
+      "value": "10u"
+    },
+    {
+      "ref": "C2",
+      "kind": "capacitor",
+      "value": "10n"
+    },
+    {
+      "ref": "R3",
+      "kind": "resistor",
+      "value": "470"
+    },
+    {
+      "ref": "R4",
+      "kind": "resistor",
+      "value": "470"
+    },
+    {
+      "ref": "R5",
+      "kind": "resistor",
+      "value": "470"
+    },
+    {
+      "ref": "R6",
+      "kind": "resistor",
+      "value": "470"
+    },
+    {
+      "ref": "R7",
+      "kind": "resistor",
+      "value": "470"
+    },
+    {
+      "ref": "D1",
+      "kind": "led",
+      "value": "red"
+    },
+    {
+      "ref": "D2",
+      "kind": "led",
+      "value": "red"
+    },
+    {
+      "ref": "D3",
+      "kind": "led",
+      "value": "red"
+    },
+    {
+      "ref": "D4",
+      "kind": "led",
+      "value": "red"
+    },
+    {
+      "ref": "D5",
+      "kind": "led",
+      "value": "red"
+    }
+  ],
+  "nets": [
+    {
+      "name": "VCC",
+      "pins": [
+        "U1.VCC",
+        "U1.RESET",
+        "R1.1"
+      ]
+    },
+    {
+      "name": "DISCH",
+      "pins": [
+        "R1.2",
+        "R2.1",
+        "U1.DISCH"
+      ]
+    },
+    {
+      "name": "TIMING",
+      "pins": [
+        "R2.2",
+        "U1.THRES",
+        "U1.TRIG",
+        "C1.+"
+      ]
+    },
+    {
+      "name": "CONT",
+      "pins": [
+        "U1.CONT",
+        "C2.1"
+      ]
+    },
+    {
+      "name": "OUT",
+      "pins": [
+        "U1.OUT",
+        "R3.1",
+        "R4.1",
+        "R5.1",
+        "R6.1",
+        "R7.1"
+      ]
+    },
+    {
+      "name": "LED1",
+      "pins": [
+        "R3.2",
+        "D1.A"
+      ]
+    },
+    {
+      "name": "LED2",
+      "pins": [
+        "R4.2",
+        "D2.A"
+      ]
+    },
+    {
+      "name": "LED3",
+      "pins": [
+        "R5.2",
+        "D3.A"
+      ]
+    },
+    {
+      "name": "LED4",
+      "pins": [
+        "R6.2",
+        "D4.A"
+      ]
+    },
+    {
+      "name": "LED5",
+      "pins": [
+        "R7.2",
+        "D5.A"
+      ]
+    },
+    {
+      "name": "GND",
+      "pins": [
+        "U1.GND",
+        "C1.-",
+        "C2.2",
+        "D1.K",
+        "D2.K",
+        "D3.K",
+        "D4.K",
+        "D5.K"
+      ]
+    }
+  ],
+  "layout": {
+    "parts": {
+      "U1": {
+        "x": 360,
+        "y": 230
+      },
+      "R1": {
+        "x": 230,
+        "y": 150,
+        "rot": 90
+      },
+      "R2": {
+        "x": 230,
+        "y": 240,
+        "rot": 90
+      },
+      "C1": {
+        "x": 230,
+        "y": 310,
+        "rot": 90
+      },
+      "C2": {
+        "x": 470,
+        "y": 300,
+        "rot": 90
+      },
+      "R3": {
+        "x": 500,
+        "y": 150
+      },
+      "R4": {
+        "x": 500,
+        "y": 200
+      },
+      "R5": {
+        "x": 500,
+        "y": 250
+      },
+      "R6": {
+        "x": 500,
+        "y": 300
+      },
+      "R7": {
+        "x": 500,
+        "y": 350
+      },
+      "D1": {
+        "x": 600,
+        "y": 150
+      },
+      "D2": {
+        "x": 600,
+        "y": 200
+      },
+      "D3": {
+        "x": 600,
+        "y": 250
+      },
+      "D4": {
+        "x": 600,
+        "y": 300
+      },
+      "D5": {
+        "x": 600,
+        "y": 350
+      }
+    },
+    "sides": {
+      "U1": {
+        "left": [
+          "DISCH",
+          "THRES",
+          "TRIG"
+        ],
+        "top": [
+          "VCC",
+          "RESET"
+        ],
+        "bottom": [
+          "GND"
+        ],
+        "right": [
+          "OUT",
+          "CONT"
+        ]
+      }
+    }
+  }
+}

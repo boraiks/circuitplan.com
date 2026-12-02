@@ -1,0 +1,48 @@
+{
+  "id": "NE555P",
+  "kind": "ic",
+  "description": "Precision timer",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "NE555P",
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "GND", "type": "ground" },
+    { "number": 2, "name": "TRIG", "type": "input" },
+    { "number": 3, "name": "OUT", "type": "output" },
+    { "number": 4, "name": "RESET", "type": "input" },
+    { "number": 5, "name": "CONT", "type": "input-output" },
+    { "number": 6, "name": "THRES", "type": "input" },
+    { "number": 7, "name": "DISCH", "type": "output" },
+    { "number": 8, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.5, "max": 16 },
+    "absoluteMaxSupplyVolts": 18,
+    "outputMilliamps": 200
+  },
+  "source": {
+    "title": "xx555 Precision Timers",
+    "document": "SLFS022K",
+    "revision": "K, revised March 2026",
+    "url": "https://www.ti.com/lit/ds/symlink/ne555.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 4, P package drawing and Table 4-1",
+    "limitsPage": 4,
+    "limitsReference": "Sections 5.1 and 5.3 (NE555 row)",
+    "packagePage": 21,
+    "packageReference": "Package option addendum: NE555P is PDIP (P), 8 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-02",
+      "method": "Read Table 4-1 and the top-view P package drawing on page 3, limits on page 4, and the NE555P ordering row on page 21 of the downloaded PDF."
+    },
+    {
+      "by": "boraiks",
+      "date": "2026-12-02",
+      "method": "Compared the pin list with Table 4-1 on page 3 of the TI datasheet."
+    }
+  ]
+}

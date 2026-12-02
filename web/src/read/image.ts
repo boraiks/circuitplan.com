@@ -1,0 +1,54 @@
+// Gets a photo or screenshot ready to be read: turned upright, shrunk to a size a vision
+// model reads well (and cheaply), flattened onto white and saved as a JPEG. Everything
+// happens in the browser.
+
+export interface PreparedImage {
+  blob: Blob;
+  url: string;
+  width: number;
+  height: number;
+}
+
+export class ImageError extends Error {}
+
+const MAX_SIDE = 1600;
+const MIN_SIDE = 240;
+const MAX_BYTES = 30 * 1024 * 1024;
+
+export async function prepareImage(file: Blob): Promise<PreparedImage> {
+  if (!file.type.startsWith('image/')) throw new ImageError('That file is not an image. Use a photo or a screenshot (JPG, PNG or WebP).');
+  if (file.size > MAX_BYTES) throw new ImageError('That image is over 30 MB. Try a smaller photo or a screenshot.');
+
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  } catch {
+    throw new ImageError(
+      /hei[cf]/i.test(file.type)
+        ? "HEIC photos can't be opened in this browser. Take a screenshot of the photo, or set the camera to JPG (Most Compatible)."
+        : "That image couldn't be opened. Try a JPG or PNG.",
+    );
+  }
+
+  const { width, height } = bitmap;
+  if (Math.min(width, height) < MIN_SIDE) {
+    bitmap.close();
+    throw new ImageError('That image is too small to read. Use a photo or a screenshot of at least a few hundred pixels.');
+  }
+  const scale = Math.min(1, MAX_SIDE / Math.max(width, height));
+  const w = Math.round(width * scale);
+  const h = Math.round(height * scale);
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(bitmap, 0, 0, w, h);
+  bitmap.close();
+
+  const blob = await new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new ImageError("That image couldn't be prepared. Try another one."))), 'image/jpeg', 0.88),
+  );
+  return { blob, url: URL.createObjectURL(blob), width: w, height: h };
+}

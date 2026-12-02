@@ -1,0 +1,156 @@
+import { useEffect, useRef, useState } from 'react';
+import { readSchematic } from '../../../core/src/read-flow.ts';
+import type { ReadStep } from '../../../core/src/read-flow.ts';
+import { ReadingError } from '../../../core/src/reading.ts';
+import type { ReadingResult } from '../../../core/src/reading.ts';
+import { catalog } from '../data.ts';
+import { useImageDrop } from './drop.ts';
+import type { PreparedImage } from './image.ts';
+import { readers } from './reader.ts';
+
+interface Props {
+  photo: PreparedImage;
+  imageError: string;
+  onImage: (file: File) => void;
+  onRead: (result: ReadingResult) => void;
+}
+
+type Phase = 'idle' | ReadStep | 'done';
+
+const STEPS: Record<ReadStep, string> = {
+  reading: 'Reading the schematic',
+  checking: 'Checking parts and pins against the verified catalog',
+  rereading: 'Some spots were unclear, so reading it a second time',
+  comparing: 'Comparing the two reads',
+};
+const ORDER: ReadStep[] = ['reading', 'checking', 'rereading', 'comparing'];
+
+// Stage 1, Snap: the photo the student chose, and one button to read it. The steps shown are
+// the real ones: the reader (a vision model, or the demo) reads the picture, the answer is
+// checked against the verified catalog here in the browser, and only if something was
+// unclear is it read a second time and the two reads compared.
+export function SnapScreen({ photo, imageError, onImage, onRead }: Props) {
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [twice, setTwice] = useState(false);
+  const [error, setError] = useState('');
+  const abort = useRef<AbortController | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const drop = useImageDrop(onImage);
+
+  // A new photo starts over; leaving the screen stops a reading in progress.
+  useEffect(() => {
+    abort.current?.abort();
+    setPhase('idle');
+    setError('');
+  }, [photo]);
+  useEffect(() => () => abort.current?.abort(), []);
+
+  const read = async () => {
+    const ctrl = new AbortController();
+    abort.current = ctrl;
+    setError('');
+    setTwice(false);
+    const at = (step: ReadStep) => {
+      if (ctrl.signal.aborted) return;
+      if (step === 'rereading') setTwice(true);
+      setPhase(step);
+    };
+    const { first, second } = readers;
+    try {
+      const result = await readSchematic(
+        { first: () => first.read(photo, ctrl.signal), second: second && (() => second.read(photo, ctrl.signal)) },
+        catalog,
+        at,
+      );
+      if (ctrl.signal.aborted) return;
+      // Long enough for the last step to register; checking and comparing are instant.
+      setPhase('done');
+      await new Promise((r) => setTimeout(r, 450));
+      if (!ctrl.signal.aborted) onRead(result);
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return;
+      setPhase('idle');
+      setError(
+        e instanceof ReadingError
+          ? "Couldn't make out a schematic in this photo. Try a sharper, straighter photo with the whole circuit in view, or a screenshot."
+          : 'Reading failed. Check your connection and try again.',
+      );
+    }
+  };
+
+  const cancel = () => {
+    abort.current?.abort();
+    setPhase('idle');
+  };
+
+  const shown = twice ? ORDER : ORDER.slice(0, 2);
+  const now = phase === 'done' ? shown.length : ORDER.indexOf(phase as ReadStep);
+
+  return (
+    <main className="main snap">
+      <section className={`panel photo-panel${drop.over ? ' over' : ''}`} aria-label="Your photo" {...drop.handlers}>
+        <img src={photo.url} alt="Your schematic" className="photo" />
+        {phase !== 'idle' && (
+          <div className="scan" aria-hidden="true">
+            <span className="scan-line" />
+          </div>
+        )}
+      </section>
+      <section className="panel step-panel">
+        <div>
+          <h1 className="title">Your schematic</h1>
+          <div className="detail">Check that the whole circuit is in the picture and the values are sharp enough to read.</div>
+        </div>
+
+        {readers.first.demo && (
+          <div className="demo-note">
+            <strong>Demo reading</strong>
+            <span>No reading model is connected yet, so reading shows the example NE555 circuit, not your photo. Your photo stays on this device.</span>
+          </div>
+        )}
+
+        {phase !== 'idle' && (
+          <ol className="read-steps" aria-live="polite">
+            {shown.map((step, i) => (
+              <li key={step} data-state={i < now ? 'done' : i === now ? 'now' : 'todo'}>
+                {STEPS[step]}
+              </li>
+            ))}
+          </ol>
+        )}
+
+        {(error || imageError) && (
+          <div className="field-error" role="alert">
+            {error || imageError}
+          </div>
+        )}
+
+        <div className="snap-actions">
+          {phase === 'idle' ? (
+            <button className="btn next" onClick={read}>
+              Read this schematic
+            </button>
+          ) : (
+            <button className="btn" onClick={cancel} disabled={phase === 'done'}>
+              Cancel
+            </button>
+          )}
+          <button className="btn" onClick={() => picker.current?.click()} disabled={phase !== 'idle'}>
+            Choose another
+          </button>
+          <input
+            ref={picker}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) onImage(file);
+            }}
+          />
+        </div>
+      </section>
+    </main>
+  );
+}
