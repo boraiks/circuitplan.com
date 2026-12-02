@@ -10,7 +10,6 @@ import { DebugScreen } from './DebugScreen.tsx';
 import { useImagePaste } from './read/drop.ts';
 import { ImageError, prepareImage } from './read/image.ts';
 import type { PreparedImage } from './read/image.ts';
-import { readers } from './read/reader.ts';
 import { SnapScreen } from './read/SnapScreen.tsx';
 import { StartScreen } from './StartScreen.tsx';
 import { Logo } from './Logo.tsx';
@@ -182,10 +181,10 @@ export function App() {
   }, []);
   useImagePaste(screen === 'start' || screen === 'snap', openImage);
 
-  const onRead = (result: ReadingResult) => {
+  const onRead = (result: ReadingResult, demo: boolean) => {
     forgetStep(result.circuit);
     setCircuit(result.circuit);
-    setReading({ notes: result.notes, demo: readers.first.demo });
+    setReading({ notes: result.notes, demo });
     setScreen('check');
   };
 

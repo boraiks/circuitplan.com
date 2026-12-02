@@ -6,13 +6,15 @@ import type { ReadingResult } from '../../../core/src/reading.ts';
 import { catalog } from '../data.ts';
 import { useImageDrop } from './drop.ts';
 import type { PreparedImage } from './image.ts';
+import { PastePanel } from './PastePanel.tsx';
 import { readers } from './reader.ts';
 
 interface Props {
   photo: PreparedImage;
   imageError: string;
   onImage: (file: File) => void;
-  onRead: (result: ReadingResult) => void;
+  // demo: the result is the example circuit, not what is in the photo.
+  onRead: (result: ReadingResult, demo: boolean) => void;
 }
 
 type Phase = 'idle' | ReadStep | 'done';
@@ -25,7 +27,9 @@ const STEPS: Record<ReadStep, string> = {
 };
 const ORDER: ReadStep[] = ['reading', 'checking', 'rereading', 'comparing'];
 
-// Stage 1, Snap: the photo the student chose, and one button to read it. The steps shown are
+// Stage 1, Snap: the photo the student chose, and one button to read it. While no reading
+// model is connected, that button opens copy prompt mode (PastePanel.tsx) and the demo
+// reading is the second choice. The steps shown are
 // the real ones: the reader (a vision model, or the demo) reads the picture, the answer is
 // checked against the verified catalog here in the browser, and only if something was
 // unclear is it read a second time and the two reads compared.
@@ -33,6 +37,7 @@ export function SnapScreen({ photo, imageError, onImage, onRead }: Props) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [twice, setTwice] = useState(false);
   const [error, setError] = useState('');
+  const [pasting, setPasting] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const drop = useImageDrop(onImage);
@@ -66,7 +71,7 @@ export function SnapScreen({ photo, imageError, onImage, onRead }: Props) {
       // Long enough for the last step to register; checking and comparing are instant.
       setPhase('done');
       await new Promise((r) => setTimeout(r, 450));
-      if (!ctrl.signal.aborted) onRead(result);
+      if (!ctrl.signal.aborted) onRead(result, first.demo);
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
       setPhase('idle');
@@ -96,61 +101,77 @@ export function SnapScreen({ photo, imageError, onImage, onRead }: Props) {
           </div>
         )}
       </section>
-      <section className="panel step-panel">
-        <div>
-          <h1 className="title">Your schematic</h1>
-          <div className="detail">Check that the whole circuit is in the picture and the values are sharp enough to read.</div>
-        </div>
-
-        {readers.first.demo && (
-          <div className="demo-note">
-            <strong>Demo reading</strong>
-            <span>No reading model is connected yet, so reading shows the example NE555 circuit, not your photo. Your photo stays on this device.</span>
-          </div>
-        )}
-
-        {phase !== 'idle' && (
-          <ol className="read-steps" aria-live="polite">
-            {shown.map((step, i) => (
-              <li key={step} data-state={i < now ? 'done' : i === now ? 'now' : 'todo'}>
-                {STEPS[step]}
-              </li>
-            ))}
-          </ol>
-        )}
-
-        {(error || imageError) && (
-          <div className="field-error" role="alert">
-            {error || imageError}
-          </div>
-        )}
-
-        <div className="snap-actions">
-          {phase === 'idle' ? (
-            <button className="btn next" onClick={read}>
-              Read this schematic
-            </button>
-          ) : (
-            <button className="btn" onClick={cancel} disabled={phase === 'done'}>
-              Cancel
-            </button>
+      {pasting ? (
+        <section className="panel step-panel">
+          <PastePanel key={photo.url} photo={photo} onRead={(result) => onRead(result, false)} onBack={() => setPasting(false)} />
+          {imageError && (
+            <div className="field-error" role="alert">
+              {imageError}
+            </div>
           )}
-          <button className="btn" onClick={() => picker.current?.click()} disabled={phase !== 'idle'}>
-            Choose another
-          </button>
-          <input
-            ref={picker}
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = '';
-              if (file) onImage(file);
-            }}
-          />
-        </div>
-      </section>
+        </section>
+      ) : (
+        <section className="panel step-panel">
+          <div>
+            <h1 className="title">Your schematic</h1>
+            <div className="detail">Check that the whole circuit is in the picture and the values are sharp enough to read.</div>
+          </div>
+
+          {readers.first.demo && (
+            <div className="demo-note">
+              <strong>No reading model is connected yet</strong>
+              <span>Your own AI chat can read the photo: copy a prompt, paste the answer back. The demo shows the example NE555 circuit, not your photo.</span>
+            </div>
+          )}
+
+          {phase !== 'idle' && (
+            <ol className="read-steps" aria-live="polite">
+              {shown.map((step, i) => (
+                <li key={step} data-state={i < now ? 'done' : i === now ? 'now' : 'todo'}>
+                  {STEPS[step]}
+                </li>
+              ))}
+            </ol>
+          )}
+
+          {(error || imageError) && (
+            <div className="field-error" role="alert">
+              {error || imageError}
+            </div>
+          )}
+
+          <div className="snap-actions">
+            {phase === 'idle' ? (
+              <>
+                <button className="btn next" onClick={readers.first.demo ? () => setPasting(true) : read}>
+                  {readers.first.demo ? 'Read with my AI chat' : 'Read this schematic'}
+                </button>
+                <button className="btn" onClick={readers.first.demo ? read : () => setPasting(true)}>
+                  {readers.first.demo ? 'Show the demo' : 'Read with my AI chat'}
+                </button>
+              </>
+            ) : (
+              <button className="btn" onClick={cancel} disabled={phase === 'done'}>
+                Cancel
+              </button>
+            )}
+            <button className="btn" onClick={() => picker.current?.click()} disabled={phase !== 'idle'}>
+              Choose another
+            </button>
+            <input
+              ref={picker}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) onImage(file);
+              }}
+            />
+          </div>
+        </section>
+      )}
     </main>
   );
 }

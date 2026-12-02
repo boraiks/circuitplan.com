@@ -51,6 +51,16 @@ test('a pin number and a label that disagree keep the number and doubt the wire'
   assert.match(circuit.doubts![0].note, /labelled TRIG.*pin 3 .* is OUT/);
 });
 
+test('a short pin name agrees with the printed number, but never decides the pin by itself', () => {
+  const wire = (pin: object) => checkReading(tiny([{ pins: [{ ref: 'R1' }, { ref: 'U1', ...pin }] }]), catalog).circuit;
+  for (const [number, label, name] of [[4, 'RST', 'RESET'], [4, 'R', 'RESET'], [5, 'CV', 'CONT'], [3, 'Q', 'OUT'], [2, 'TR', 'TRIG']] as const) {
+    assert.deepEqual(connectivity(wire({ number, label })), [`R1.1 U1.${name}`]);
+    assert.equal(wire({ number, label }).doubts, undefined, label);
+  }
+  assert.equal(wire({ number: 4, label: 'CV' }).doubts?.length, 1, 'the short name of another pin is still a doubt');
+  assert.deepEqual(wire({ label: 'RST' }).nets, [], 'no number, no guess');
+});
+
 test('a label alone is used only when it names exactly one pin', () => {
   const ok = checkReading(tiny([{ pins: [{ ref: 'U1', label: 'thr' }, { ref: 'R1' }] }]), catalog);
   assert.deepEqual(connectivity(ok.circuit), ['R1.1 U1.THRES']);

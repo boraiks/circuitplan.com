@@ -12,15 +12,18 @@ Parts
 - kind: resistor, capacitor (non-polarized), capacitor-polarized (electrolytic, a + mark or a curved plate), led, diode, ic.
 - value: exactly as printed ("4k7", "10uF", "100n", "470"). For an LED, its colour if printed. Leave it out if none is printed.
 - partNumber: chips only, exactly as printed ("NE555", "LM741").
-- x, y: the centre of the symbol, from 0 (left, top) to 1000 (right, bottom) of the image.
-- rotation: 0 if the symbol is drawn left to right, 90 if top to bottom.
-- sides: chips only, the pin numbers or labels drawn on each side of the symbol, top to bottom and left to right.
+- x, y: the centre of the symbol. Each runs from 0 (left, top) to 1000 (right, bottom), whatever the image's proportions.
+- rotation: 0 if the symbol is drawn left to right, 90 if top to bottom. For polarized parts, where the + or anode end is:
+  0 left, 90 top, 180 right, 270 bottom.
+- sides: chips only, the pins drawn on each side of the symbol, top to bottom and left to right. Use the printed pin
+  numbers, or the labels if there are no numbers.
 - unsure: true if the value or part number is hard to make out.
 
-Wires
+Wires (nets)
 - One entry per electrical node: every pin joined by lines, dots or the same net label belongs to one entry.
 - Each pin: the part ref, and for chips the pin number printed by the lead and/or the label inside the symbol.
-  For polarized parts give "+"/"-" or "A"/"K" where the schematic marks them. Never work out a chip pin number from
+  For polarized parts label the leg "+"/"-" or "A"/"K" from the printed mark or the shape of the symbol (the triangle of a
+  diode or LED points from A to K). For other two-legged parts the ref is enough. Never work out a chip pin number from
   your own knowledge of the chip: give only what is printed.
 - label: the net label if one is printed (VCC, GND, OUT).
 - unsure: true on a pin whose connection you cannot make out clearly.

@@ -113,6 +113,20 @@ function labelMatches(label: string, name: string): boolean {
   return Math.min(a.length, b.length) >= 3 && (a.startsWith(b) || b.startsWith(a));
 }
 
+// Short names that schematics and simulators print for a pin. Only used beside a printed pin
+// number, to tell that the label agrees with it. They never decide which pin is meant.
+const SHORT_NAMES: Record<string, readonly string[]> = {
+  VCC: ['VDD', 'V+'],
+  GND: ['VSS', '0V'],
+  OUT: ['Q'],
+  RESET: ['R', 'RST', 'MR'],
+  CONT: ['CV', 'CTRL', 'CTL'],
+  TRIG: ['TR', 'TRG'],
+  THRES: ['TH'],
+  DISCH: ['DC'],
+};
+const labelAgrees = (label: string, name: string) => labelMatches(label, name) || !!SHORT_NAMES[name]?.includes(normCode(label));
+
 // The printed part number to a catalog entry: exact, or the catalog part with only a
 // package suffix more ("NE555" -> "NE555P"). Two or more candidates means no match.
 function matchPart(printed: string, catalog: Catalog): { entry?: CatalogEntry; widened: boolean } {
@@ -141,7 +155,7 @@ function chipPin(ref: string, entry: CatalogEntry, number: number | undefined, l
     const pin = entry.pins.find((p) => p.number === number);
     if (!pin) return { problem: `${ref} has no pin ${number}; a wire to it was left out.` };
     if (pin.type === 'nc') return { problem: `Pin ${number} of ${ref} is not connected inside the chip; a wire to it was left out.` };
-    if (label && !labelMatches(label, pin.name)) {
+    if (label && !labelAgrees(label, pin.name)) {
       return { pin: pin.name, doubt: `Pin ${number} is labelled ${label} on the schematic, but pin ${number} of the ${entry.id} is ${pin.name}.` };
     }
     return { pin: pin.name };

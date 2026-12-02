@@ -104,7 +104,7 @@ export function StartScreen({ onExample, onImage, imageError }: Props) {
               {imageError}
             </div>
           )}
-          {readers.first.demo && <div className="start-drop-demo">Reading is a demo for now: it walks through the steps with the example circuit.</div>}
+          {readers.first.demo && <div className="start-drop-demo">Your own AI chat reads the photo for now: copy a prompt, paste the answer back.</div>}
         </div>
 
         <button className="example" onClick={onExample}>
