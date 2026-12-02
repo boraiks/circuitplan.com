@@ -9,7 +9,7 @@
 
 import { CIRCUIT_FORMAT } from './circuit.ts';
 import type { Circuit, Doubt, Net, Part, PartKind, SchematicLayout, Supply } from './circuit.ts';
-import type { Catalog, CatalogEntry } from './catalog.ts';
+import type { Catalog, CatalogEntry, CatalogPin } from './catalog.ts';
 import { parseValue } from './values.ts';
 
 export const READING_FORMAT = 'circuitplan/reading@0';
@@ -94,7 +94,13 @@ const POLARITY: Record<string, string> = {
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const normRef = (v: unknown) => text(v).toUpperCase().replace(/\s+/g, '');
-const normCode = (v: string) => v.toUpperCase().replace(/[\s_-]/g, '');
+// "-" at the end is part of the name ("IN-", "V-"); anywhere else it only separates.
+const normCode = (v: string) =>
+  v
+    .replace(/[µμ]/g, 'u')
+    .replace(/[\u2212\u2013]/g, '-')
+    .toUpperCase()
+    .replace(/[\s_]|-(?!$)/g, '');
 const normNet = (v: string) => v.toUpperCase().replace(/[^A-Z0-9_+-]/g, '');
 
 // "10uF" -> "10u", "4.7 kΩ" -> "4.7k", "10µ" -> "10u". Anything else is kept as printed so
@@ -118,6 +124,10 @@ function labelMatches(label: string, name: string): boolean {
 const SHORT_NAMES: Record<string, readonly string[]> = {
   VCC: ['VDD', 'V+'],
   GND: ['VSS', '0V'],
+  'V+': ['VCC', 'VCC+', 'VDD'],
+  'V-': ['VEE', 'VCC-', 'VSS', 'GND'],
+  'VCC+': ['V+', 'VCC', 'VDD'],
+  'VCC-': ['V-', 'VEE', 'VSS', 'GND'],
   OUT: ['Q'],
   RESET: ['R', 'RST', 'MR'],
   CONT: ['CV', 'CTRL', 'CTL'],
@@ -125,16 +135,26 @@ const SHORT_NAMES: Record<string, readonly string[]> = {
   THRES: ['TH'],
   DISCH: ['DC'],
 };
-const labelAgrees = (label: string, name: string) => labelMatches(label, name) || !!SHORT_NAMES[name]?.includes(normCode(label));
+const labelAgrees = (label: string, pin: CatalogPin) => labelNames(label, pin) || !!SHORT_NAMES[pin.name]?.includes(normCode(label));
 
-// The printed part number to a catalog entry: exact, or the catalog part with only a
-// package suffix more ("NE555" -> "NE555P"). Two or more candidates means no match.
+// A bare "+" or "-" inside an op-amp symbol marks its inputs, never its supply pins.
+function labelNames(label: string, pin: CatalogPin): boolean {
+  const sign = normCode(label);
+  if (sign === '+' || sign === '-') return pin.type === 'input' && pin.name.endsWith(sign);
+  return labelMatches(label, pin.name);
+}
+
+// The printed part number to a catalog entry: exact, one of the names it is also printed
+// as ("7400" -> "SN74LS00N"), or the catalog part with only a package suffix more
+// ("NE555" -> "NE555P"). Two or more candidates means no match.
 function matchPart(printed: string, catalog: Catalog): { entry?: CatalogEntry; widened: boolean } {
   const p = normCode(printed);
   if (!p) return { widened: false };
   const entries = catalog.entries();
   const exact = entries.find((e) => normCode(e.id) === p || normCode(e.partNumber) === p);
   if (exact) return { entry: exact, widened: false };
+  const named = entries.find((e) => e.printedAs?.some((n) => normCode(n) === p));
+  if (named) return { entry: named, widened: true };
   const near = entries.filter((e) => {
     const n = normCode(e.partNumber);
     return n.startsWith(p) && /^[A-Z]{1,3}$/.test(n.slice(p.length));
@@ -155,13 +175,13 @@ function chipPin(ref: string, entry: CatalogEntry, number: number | undefined, l
     const pin = entry.pins.find((p) => p.number === number);
     if (!pin) return { problem: `${ref} has no pin ${number}; a wire to it was left out.` };
     if (pin.type === 'nc') return { problem: `Pin ${number} of ${ref} is not connected inside the chip; a wire to it was left out.` };
-    if (label && !labelAgrees(label, pin.name)) {
+    if (label && !labelAgrees(label, pin)) {
       return { pin: pin.name, doubt: `Pin ${number} is labelled ${label} on the schematic, but pin ${number} of the ${entry.id} is ${pin.name}.` };
     }
     return { pin: pin.name };
   }
   if (label) {
-    const hits = entry.pins.filter((p) => p.type !== 'nc' && labelMatches(label, p.name));
+    const hits = entry.pins.filter((p) => p.type !== 'nc' && labelNames(label, p));
     if (hits.length === 1) return { pin: hits[0].name };
     return { problem: `Couldn't tell which pin of ${ref} "${label}" is; a wire to it was left out.` };
   }

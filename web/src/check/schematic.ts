@@ -108,7 +108,7 @@ function partGeometry(circuit: Circuit, catalog: Catalog, part: Part, index: num
     const placed = new Set(Object.values(sides).flat());
     for (const p of entry?.pins ?? []) {
       if (p.type === 'nc' || placed.has(p.name)) continue;
-      const side: Side = p.type === 'supply' ? 'top' : p.type === 'ground' ? 'bottom' : p.type === 'output' ? 'right' : 'left';
+      const side: Side = p.type === 'supply' ? 'top' : p.type === 'ground' || p.type === 'negative-supply' ? 'bottom' : p.type === 'output' ? 'right' : 'left';
       sides[side].push(p.name);
     }
     // Pins on the top and bottom sit 40 apart so their names fit side by side; the box is

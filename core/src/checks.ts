@@ -78,13 +78,13 @@ export function electricalChecks(c: Circuit, catalog: Catalog): CheckResult[] {
       if (!entry) continue;
       const pin = (name: string) => `${part.ref}.${name}`;
       const supplies = entry.pins.filter((p) => p.type === 'supply');
-      const grounds = entry.pins.filter((p) => p.type === 'ground');
+      const grounds = entry.pins.filter((p) => p.type === 'ground' || p.type === 'negative-supply');
       for (const p of [...supplies, ...grounds]) {
         if (voltsOf(pin(p.name)) === undefined) {
           out.push({
             severity: 'warning',
             code: 'CHIP_UNPOWERED',
-            message: `${part.ref} pin ${p.number} (${p.name}) isn't connected to the ${p.type === 'ground' ? 'ground' : 'supply'}. The chip won't work without it.`,
+            message: `${part.ref} pin ${p.number} (${p.name}) isn't connected to ${p.type === 'ground' ? 'the ground' : p.type === 'negative-supply' ? 'the negative supply or ground' : 'the supply'}. The chip won't work without it.`,
             refs: [part.ref],
           });
         }
@@ -111,7 +111,10 @@ export function electricalChecks(c: Circuit, catalog: Catalog): CheckResult[] {
           });
         }
       }
-      for (const p of entry.pins.filter((x) => x.type === 'input')) {
+      // A gate or op-amp nothing is wired to is simply spare; only its used neighbours count.
+      const inUse = (unit: number) => entry.pins.some((x) => x.unit === unit && netOf(pin(x.name)));
+      for (const p of entry.pins.filter((x) => x.type === 'input' && !x.optional)) {
+        if (p.unit !== undefined && !inUse(p.unit)) continue;
         if (!netOf(pin(p.name))) {
           out.push({
             severity: 'warning',

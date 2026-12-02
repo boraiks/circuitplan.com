@@ -1,0 +1,49 @@
+{
+  "id": "SN74LS90N",
+  "kind": "ic",
+  "description": "Decade counter",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74LS90N",
+  "printedAs": ["7490", "74LS90"],
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "CKB", "type": "input" },
+    { "number": 2, "name": "R0(1)", "type": "input" },
+    { "number": 3, "name": "R0(2)", "type": "input" },
+    { "number": 4, "name": "NC", "type": "nc" },
+    { "number": 5, "name": "VCC", "type": "supply" },
+    { "number": 6, "name": "R9(1)", "type": "input" },
+    { "number": 7, "name": "R9(2)", "type": "input" },
+    { "number": 8, "name": "QC", "type": "output" },
+    { "number": 9, "name": "QB", "type": "output" },
+    { "number": 10, "name": "GND", "type": "ground" },
+    { "number": 11, "name": "QD", "type": "output" },
+    { "number": 12, "name": "QA", "type": "output" },
+    { "number": 13, "name": "NC", "type": "nc" },
+    { "number": 14, "name": "CKA", "type": "input" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "Decade, Divide-by-Twelve and Binary Counters",
+    "document": "SDLS940A",
+    "revision": "A, revised March 1988",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74ls90.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The top-view N package drawing for '90A and 'LS90",
+    "limitsPage": 8,
+    "limitsReference": "Absolute maximum ratings and recommended operating conditions (SN74LS90 column)",
+    "packagePage": 12,
+    "packageReference": "Package option addendum: SN74LS90N is PDIP (N), 14 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-03",
+      "method": "Read the top-view N package drawing for '90A and 'LS90 on page 1, limits on page 8, and the SN74LS90N ordering row on page 12 of the PDF."
+    }
+  ]
+}

@@ -4,12 +4,18 @@
 
 import type { PinCatalog } from './validate.ts';
 
-export type PinType = 'supply' | 'ground' | 'input' | 'output' | 'input-output' | 'nc';
+// negative-supply is an op-amp's lower supply pin: -12 V, or ground on a single supply.
+export type PinType = 'supply' | 'negative-supply' | 'ground' | 'input' | 'output' | 'input-output' | 'nc';
 
 export interface CatalogPin {
   number: number;
   name: string;
   type: PinType;
+  // Chips with several gates, op-amps or flip-flops inside: which one this pin belongs to.
+  unit?: number;
+  // May be left open, so an open pin is no reason for a warning. source.openPinsReference
+  // says where the datasheet shows that.
+  optional?: true;
 }
 
 export interface CatalogSource {
@@ -22,6 +28,7 @@ export interface CatalogSource {
   // the classic way a pinout gets mirrored, so any other view is rejected.
   pinoutView: 'TOP_VIEW';
   pinoutReference: string;
+  openPinsReference?: string;
   limitsPage?: number;
   limitsReference?: string;
   packagePage?: number;
@@ -40,6 +47,8 @@ export interface CatalogEntry {
   description: string;
   manufacturer: string;
   partNumber: string;
+  // Other names schematics print for this chip ("7400", "74LS00" for the SN74LS00N).
+  printedAs?: string[];
   package: { type: 'DIP'; pins: number };
   pins: CatalogPin[];
   limits?: {
@@ -53,7 +62,7 @@ export interface CatalogEntry {
 
 export class CatalogError extends Error {}
 
-const PIN_TYPES = new Set<PinType>(['supply', 'ground', 'input', 'output', 'input-output', 'nc']);
+const PIN_TYPES = new Set<PinType>(['supply', 'negative-supply', 'ground', 'input', 'output', 'input-output', 'nc']);
 
 const fail = (id: string, why: string): never => {
   throw new CatalogError(`Catalog entry ${id}: ${why}`);
@@ -76,6 +85,10 @@ export function checkEntry(raw: unknown): CatalogEntry {
     fail(id, `package has ${count} pins but ${e.pins?.length ?? 0} are listed`);
   }
 
+  if (e.printedAs !== undefined && !(Array.isArray(e.printedAs) && e.printedAs.every((p) => typeof p === 'string' && p))) {
+    fail(id, 'printedAs must be a list of names');
+  }
+
   const numbers = new Set<number>();
   const names = new Set<string>();
   for (const pin of e.pins) {
@@ -83,6 +96,7 @@ export function checkEntry(raw: unknown): CatalogEntry {
     if (numbers.has(pin.number)) fail(id, `pin ${pin.number} is listed twice`);
     numbers.add(pin.number);
     if (!PIN_TYPES.has(pin.type)) fail(id, `pin ${pin.number} has unknown type "${String(pin.type)}"`);
+    if (pin.unit !== undefined && (!Number.isInteger(pin.unit) || pin.unit < 1)) fail(id, `pin ${pin.number} has a bad unit number`);
     if (pin.type !== 'nc') {
       if (typeof pin.name !== 'string' || !pin.name) fail(id, `pin ${pin.number} has no name`);
       if (names.has(pin.name)) fail(id, `pin name ${pin.name} is used twice`);
@@ -98,6 +112,8 @@ export function checkEntry(raw: unknown): CatalogEntry {
   if (!/^https:\/\//.test(s.url)) fail(id, 'source url must be https');
   if (!Number.isInteger(s.pinoutPage) || s.pinoutPage < 1) fail(id, 'source needs the pinout page number');
   if (s.pinoutView !== 'TOP_VIEW') fail(id, `pinout must be stored as TOP_VIEW, got "${String(s.pinoutView)}"`);
+
+  if (e.pins.some((p) => p.optional) && !s.openPinsReference) fail(id, 'pins that may be left open need openPinsReference');
 
   if (!Array.isArray(e.reviews)) fail(id, 'no reviews list');
   for (const r of e.reviews) {
@@ -119,10 +135,18 @@ export interface Catalog extends PinCatalog {
 // the app may use it. Production uses 2; tests may lower it to exercise unreviewed entries.
 export function createCatalog(rawEntries: unknown[], options: { minReviews: number }): Catalog {
   const all = new Map<string, CatalogEntry>();
+  const printed = new Map<string, string>();
   for (const raw of rawEntries) {
     const entry = checkEntry(raw);
     if (all.has(entry.id)) throw new CatalogError(`Catalog entry ${entry.id} is defined twice`);
     all.set(entry.id, entry);
+    // One printed name must never mean two chips.
+    for (const name of new Set([entry.id, entry.partNumber, ...(entry.printedAs ?? [])])) {
+      const key = name.toUpperCase();
+      const other = printed.get(key);
+      if (other) throw new CatalogError(`Catalog entries ${other} and ${entry.id} both use the name ${name}`);
+      printed.set(key, entry.id);
+    }
   }
 
   const reviewers = (e: CatalogEntry) => new Set(e.reviews.map((r) => r.by)).size;

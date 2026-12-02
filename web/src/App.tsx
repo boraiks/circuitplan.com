@@ -13,6 +13,8 @@ import type { PreparedImage } from './read/image.ts';
 import { SnapScreen } from './read/SnapScreen.tsx';
 import { StartScreen } from './StartScreen.tsx';
 import { Logo } from './Logo.tsx';
+import { PartsScreen } from './parts/PartsScreen.tsx';
+import { ReviewScreen } from './ReviewScreen.tsx';
 import { SceneView } from './SceneView.tsx';
 import { StepCard } from './StepCard.tsx';
 import type { ViewMode } from './scene/BoardScene.ts';
@@ -65,7 +67,7 @@ function useScreenAwake() {
   }, []);
 }
 
-type Screen = 'start' | 'snap' | 'check' | 'build';
+type Screen = 'start' | 'parts' | 'snap' | 'check' | 'build';
 
 
 // Laying the circuit out can still fail for a circuit the Check screen let through (a board
@@ -189,8 +191,12 @@ export function App() {
   };
 
   const snapTarget: Screen = photo ? 'snap' : 'start';
-  // ?debug swaps the start screen for the test circuits (DebugScreen.tsx).
-  const debug = useMemo(() => new URLSearchParams(window.location.search).has('debug'), []);
+  // ?debug swaps the start screen for the test circuits (DebugScreen.tsx), ?review for the
+  // chips waiting for a second review (ReviewScreen.tsx).
+  const { debug, review } = useMemo(() => {
+    const query = new URLSearchParams(window.location.search);
+    return { debug: query.has('debug'), review: query.has('review') };
+  }, []);
 
   return (
     <div className="app">
@@ -199,7 +205,12 @@ export function App() {
           <Logo />
           <span className="wordmark">CircuitPlan</span>
         </button>
-        {screen !== 'start' && (
+        {(screen === 'start' || screen === 'parts') && (
+          <button className="nav-link" aria-current={screen === 'parts' ? 'page' : undefined} onClick={() => setScreen('parts')}>
+            Parts
+          </button>
+        )}
+        {screen !== 'start' && screen !== 'parts' && (
           <nav className="stages" aria-label="Stage">
             <button aria-current={screen === 'snap' ? 'step' : undefined} onClick={() => setScreen(snapTarget)}>
               1 Snap
@@ -216,6 +227,10 @@ export function App() {
       </header>
       {screen === 'snap' && photo ? (
         <SnapScreen photo={photo} imageError={imageError} onImage={openImage} onRead={onRead} />
+      ) : screen === 'parts' ? (
+        <PartsScreen />
+      ) : screen === 'start' && review ? (
+        <ReviewScreen />
       ) : screen === 'start' && debug ? (
         <DebugScreen
           onCheck={(c) => {

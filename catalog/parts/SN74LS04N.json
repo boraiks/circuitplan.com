@@ -1,0 +1,49 @@
+{
+  "id": "SN74LS04N",
+  "kind": "ic",
+  "description": "Six inverters",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74LS04N",
+  "printedAs": ["7404", "74LS04"],
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "1A", "type": "input", "unit": 1 },
+    { "number": 2, "name": "1Y", "type": "output", "unit": 1 },
+    { "number": 3, "name": "2A", "type": "input", "unit": 2 },
+    { "number": 4, "name": "2Y", "type": "output", "unit": 2 },
+    { "number": 5, "name": "3A", "type": "input", "unit": 3 },
+    { "number": 6, "name": "3Y", "type": "output", "unit": 3 },
+    { "number": 7, "name": "GND", "type": "ground" },
+    { "number": 8, "name": "4Y", "type": "output", "unit": 4 },
+    { "number": 9, "name": "4A", "type": "input", "unit": 4 },
+    { "number": 10, "name": "5Y", "type": "output", "unit": 5 },
+    { "number": 11, "name": "5A", "type": "input", "unit": 5 },
+    { "number": 12, "name": "6Y", "type": "output", "unit": 6 },
+    { "number": 13, "name": "6A", "type": "input", "unit": 6 },
+    { "number": 14, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "Hex Inverters",
+    "document": "SDLS029C",
+    "revision": "C, revised January 2004",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74ls04.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The top-view N package drawing",
+    "limitsPage": 6,
+    "limitsReference": "Absolute maximum ratings on page 5, recommended operating conditions on page 6 (SN74LS04 column)",
+    "packagePage": 12,
+    "packageReference": "Package option addendum: SN74LS04N is PDIP (N), 14 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-03",
+      "method": "Read the top-view N package drawing on page 1, limits on pages 5 and 6, and the SN74LS04N ordering row on page 12 of the PDF."
+    }
+  ]
+}

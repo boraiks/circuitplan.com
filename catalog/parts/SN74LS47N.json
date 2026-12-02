@@ -1,0 +1,52 @@
+{
+  "id": "SN74LS47N",
+  "kind": "ic",
+  "description": "BCD to 7-segment decoder/driver",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74LS47N",
+  "printedAs": ["7447", "74LS47"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "B", "type": "input" },
+    { "number": 2, "name": "C", "type": "input" },
+    { "number": 3, "name": "LT'", "type": "input" },
+    { "number": 4, "name": "BI'/RBO'", "type": "input-output", "optional": true },
+    { "number": 5, "name": "RBI'", "type": "input", "optional": true },
+    { "number": 6, "name": "D", "type": "input" },
+    { "number": 7, "name": "A", "type": "input" },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "e", "type": "output" },
+    { "number": 10, "name": "d", "type": "output" },
+    { "number": 11, "name": "c", "type": "output" },
+    { "number": 12, "name": "b", "type": "output" },
+    { "number": 13, "name": "a", "type": "output" },
+    { "number": 14, "name": "g", "type": "output" },
+    { "number": 15, "name": "f", "type": "output" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "BCD-to-Seven-Segment Decoders/Drivers",
+    "document": "SDLS111",
+    "revision": "revised March 1988",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74ls47.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The top-view N package drawing for '47A and 'LS47",
+    "openPinsReference": "Page 3, note 1: BI' and RBI' may be open",
+    "limitsPage": 11,
+    "limitsReference": "Absolute maximum ratings and recommended operating conditions (SN74LS47 column)",
+    "packagePage": 14,
+    "packageReference": "Package option addendum: SN74LS47N is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-03",
+      "method": "Read the top-view N package drawing for '47A and 'LS47 on page 1, limits on page 11, and the SN74LS47N ordering row on page 14 of the PDF."
+    }
+  ]
+}

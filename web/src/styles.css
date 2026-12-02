@@ -421,6 +421,65 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @keyframes scan { from { top: 3%; } to { top: 97%; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* Parts library: the list of chips, one chip in 3D, and what is known about it. */
+.nav-link { margin-left: auto; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 5px 16px; font-size: 14px; }
+.nav-link[aria-current='page'] { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+.parts { flex: 1; min-height: 0; display: grid; grid-template-columns: 220px minmax(0, 1.5fr) minmax(300px, 1fr); gap: 12px; padding: 0 20px 20px; }
+.parts-list { display: flex; flex-direction: column; gap: 2px; padding: 8px; overflow-y: auto; }
+.parts-list button { flex: none; display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; text-align: left; padding: 8px 10px; border: 1px solid transparent; border-radius: 10px; background: transparent; }
+.parts-list button:hover { background: var(--bg); }
+.parts-list button[aria-pressed='true'] { border-color: var(--line); background: var(--bg); }
+.parts-name { font-size: 14px; font-weight: 600; white-space: nowrap; }
+.parts-desc { grid-column: 2; font-size: 12px; line-height: 1.3; color: var(--text-2); }
+.pin-label { position: absolute; display: flex; align-items: center; gap: 6px; padding: 2px 7px 2px 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-size: 13px; line-height: 1.2; white-space: nowrap; transform: translate(4px, -50%); }
+.pin-label[data-side='left'] { flex-direction: row-reverse; padding: 2px 3px 2px 7px; transform: translate(calc(-100% - 4px), -50%); }
+.pin-number { min-width: 19px; padding: 1px 4px; border-radius: 999px; background: var(--bg); text-align: center; font-family: var(--mono); font-size: 12px; }
+.pin-name { font-weight: 600; }
+.pin-label[data-type='supply'] .pin-number { background: var(--rail-plus); color: #fff; }
+.pin-label[data-type='negative-supply'] .pin-number { background: var(--rail-minus); color: #fff; }
+.pin-label[data-type='ground'] .pin-number { background: var(--text); color: #fff; }
+.pin-label[data-type='nc'] .pin-name { color: var(--text-2); font-weight: 400; }
+.pin-label[aria-pressed='true'] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); z-index: 1; }
+.part-state { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; font-size: 13.5px; line-height: 1.4; }
+.part-state[data-state='ready'] { background: var(--accent-soft); color: #0b5444; }
+.part-state[data-state='waiting'] { background: #fdf3d6; color: #6b4e00; }
+.part-state a { color: inherit; }
+.pin-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.pin-table th { text-align: left; font-size: 12px; font-weight: 600; color: var(--text-2); padding: 0 8px 4px; }
+.pin-table td { padding: 5px 8px; border-top: 1px solid var(--line); }
+.pin-table td:first-child { width: 44px; font-family: var(--mono); }
+.pin-table td:nth-child(2) { font-weight: 600; }
+.pin-table tbody tr { cursor: pointer; }
+.pin-table tbody tr:hover { background: var(--bg); }
+.pin-table tbody tr[data-on] { background: var(--accent-soft); }
+.part-facts { display: flex; flex-direction: column; gap: 8px; margin: 0; font-size: 14px; }
+.part-facts dt { font-size: 12px; font-weight: 600; color: var(--text-2); }
+.part-facts dd { margin: 0; overflow-wrap: anywhere; }
+.part-facts a { color: var(--accent); }
+.report { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
+.report-head { display: flex; align-items: center; justify-content: space-between; }
+.report-kinds { display: flex; flex-direction: column; gap: 6px; }
+.report-kinds label { display: flex; align-items: center; gap: 8px; }
+.report-kinds input { accent-color: var(--accent); }
+.report-text { display: flex; flex-direction: column; gap: 4px; }
+.snap-actions a.btn { text-align: center; text-decoration: none; }
+@media (max-width: 1040px) {
+  .parts { grid-template-columns: minmax(0, 1.5fr) minmax(290px, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .parts-list { grid-column: 1 / -1; flex-direction: row; overflow: auto hidden; }
+  .parts-desc { display: none; }
+}
+@media (max-width: 820px) {
+  .parts { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(340px, 50vh) auto; padding: 0 16px 16px; }
+  .pin-label { gap: 4px; padding-block: 0; font-size: 11.5px; line-height: 1.15; }
+  .pin-label[data-side='left'] { padding-block: 0; }
+  .pin-number { min-width: 16px; padding: 0 3px; font-size: 11px; }
+  .pin-name { max-width: 72px; overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* Review page (?review): one chip as the datasheet draws it, beside what to compare. */
+.review-panel { display: flex; align-items: center; justify-content: center; padding: 16px; min-height: 0; overflow: auto; }
+.review-chip { width: 100%; max-width: 460px; max-height: 100%; }
+
 /* Debug page (?debug): test circuits beside their finished board. */
 .debug-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-2); font-size: 14px; }
 .debug-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }

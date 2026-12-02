@@ -1,0 +1,49 @@
+{
+  "id": "SN74LS74AN",
+  "kind": "ic",
+  "description": "Two D flip-flops with preset and clear",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74LS74AN",
+  "printedAs": ["7474", "74LS74", "74LS74A"],
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "1CLR'", "type": "input", "unit": 1 },
+    { "number": 2, "name": "1D", "type": "input", "unit": 1 },
+    { "number": 3, "name": "1CLK", "type": "input", "unit": 1 },
+    { "number": 4, "name": "1PRE'", "type": "input", "unit": 1 },
+    { "number": 5, "name": "1Q", "type": "output", "unit": 1 },
+    { "number": 6, "name": "1Q'", "type": "output", "unit": 1 },
+    { "number": 7, "name": "GND", "type": "ground" },
+    { "number": 8, "name": "2Q'", "type": "output", "unit": 2 },
+    { "number": 9, "name": "2Q", "type": "output", "unit": 2 },
+    { "number": 10, "name": "2PRE'", "type": "input", "unit": 2 },
+    { "number": 11, "name": "2CLK", "type": "input", "unit": 2 },
+    { "number": 12, "name": "2D", "type": "input", "unit": 2 },
+    { "number": 13, "name": "2CLR'", "type": "input", "unit": 2 },
+    { "number": 14, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "Dual D-Type Positive-Edge-Triggered Flip-Flops With Preset and Clear",
+    "document": "SDLS119",
+    "revision": "revised March 1988",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74ls74a.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The top-view N package drawing",
+    "limitsPage": 5,
+    "limitsReference": "Absolute maximum ratings on page 3, recommended operating conditions on page 5 (SN74LS74A column)",
+    "packagePage": 10,
+    "packageReference": "Package option addendum: SN74LS74AN is PDIP (N), 14 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-03",
+      "method": "Read the top-view N package drawing on page 1, limits on pages 3 and 5, and the SN74LS74AN ordering row on page 10 of the PDF."
+    }
+  ]
+}

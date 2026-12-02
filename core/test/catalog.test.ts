@@ -20,7 +20,7 @@ test('NE555P matches TI SLFS022K Table 4-1', () => {
 test('NE555P has two independent reviews and is usable in production', () => {
   const production = createCatalog(entries, { minReviews: 2 });
   assert.ok(production.pins('NE555P'));
-  assert.deepEqual(production.awaitingReview(), []);
+  assert.ok(!production.awaitingReview().includes('NE555P'));
 });
 
 test('a part with fewer reviews than required is not usable', () => {

@@ -1,0 +1,51 @@
+{
+  "id": "SN74LS153N",
+  "kind": "ic",
+  "description": "Two 4-line to 1-line multiplexers",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74LS153N",
+  "printedAs": ["74153", "74LS153"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "1G'", "type": "input", "unit": 1 },
+    { "number": 2, "name": "B", "type": "input" },
+    { "number": 3, "name": "1C3", "type": "input", "unit": 1 },
+    { "number": 4, "name": "1C2", "type": "input", "unit": 1 },
+    { "number": 5, "name": "1C1", "type": "input", "unit": 1 },
+    { "number": 6, "name": "1C0", "type": "input", "unit": 1 },
+    { "number": 7, "name": "1Y", "type": "output", "unit": 1 },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "2Y", "type": "output", "unit": 2 },
+    { "number": 10, "name": "2C0", "type": "input", "unit": 2 },
+    { "number": 11, "name": "2C1", "type": "input", "unit": 2 },
+    { "number": 12, "name": "2C2", "type": "input", "unit": 2 },
+    { "number": 13, "name": "2C3", "type": "input", "unit": 2 },
+    { "number": 14, "name": "A", "type": "input" },
+    { "number": 15, "name": "2G'", "type": "input", "unit": 2 },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "Dual 4-Line to 1-Line Data Selectors/Multiplexers",
+    "document": "SDLS055A",
+    "revision": "A, revised May 2007",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74ls153.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The top-view N package drawing",
+    "limitsPage": 5,
+    "limitsReference": "Absolute maximum ratings on page 1, recommended operating conditions on page 5 (SN74LS153 column)",
+    "packagePage": 7,
+    "packageReference": "Package option addendum: SN74LS153N is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-03",
+      "method": "Read the top-view N package drawing on page 1, limits on pages 1 and 5, and the SN74LS153N ordering row on page 7 of the PDF."
+    }
+  ]
+}

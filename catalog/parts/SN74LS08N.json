@@ -1,0 +1,49 @@
+{
+  "id": "SN74LS08N",
+  "kind": "ic",
+  "description": "Four 2-input AND gates",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74LS08N",
+  "printedAs": ["7408", "74LS08"],
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "1A", "type": "input", "unit": 1 },
+    { "number": 2, "name": "1B", "type": "input", "unit": 1 },
+    { "number": 3, "name": "1Y", "type": "output", "unit": 1 },
+    { "number": 4, "name": "2A", "type": "input", "unit": 2 },
+    { "number": 5, "name": "2B", "type": "input", "unit": 2 },
+    { "number": 6, "name": "2Y", "type": "output", "unit": 2 },
+    { "number": 7, "name": "GND", "type": "ground" },
+    { "number": 8, "name": "3Y", "type": "output", "unit": 3 },
+    { "number": 9, "name": "3A", "type": "input", "unit": 3 },
+    { "number": 10, "name": "3B", "type": "input", "unit": 3 },
+    { "number": 11, "name": "4Y", "type": "output", "unit": 4 },
+    { "number": 12, "name": "4A", "type": "input", "unit": 4 },
+    { "number": 13, "name": "4B", "type": "input", "unit": 4 },
+    { "number": 14, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "Quadruple 2-Input Positive-AND Gates",
+    "document": "SDLS033",
+    "revision": "revised March 1988",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74ls08.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The top-view N package drawing",
+    "limitsPage": 4,
+    "limitsReference": "Absolute maximum ratings on page 2, recommended operating conditions on page 4 (SN74LS08 column)",
+    "packagePage": 9,
+    "packageReference": "Package option addendum: SN74LS08N is PDIP (N), 14 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-03",
+      "method": "Read the top-view N package drawing on page 1, limits on pages 2 and 4, and the SN74LS08N ordering row on page 9 of the PDF."
+    }
+  ]
+}

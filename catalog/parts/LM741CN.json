@@ -1,0 +1,44 @@
+{
+  "id": "LM741CN",
+  "kind": "ic",
+  "description": "Op-amp",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "LM741CN",
+  "printedAs": ["741"],
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "OFFSET NULL 1", "type": "input", "optional": true },
+    { "number": 2, "name": "IN-", "type": "input" },
+    { "number": 3, "name": "IN+", "type": "input" },
+    { "number": 4, "name": "V-", "type": "negative-supply" },
+    { "number": 5, "name": "OFFSET NULL 2", "type": "input", "optional": true },
+    { "number": 6, "name": "OUT", "type": "output" },
+    { "number": 7, "name": "V+", "type": "supply" },
+    { "number": 8, "name": "NC", "type": "nc" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 20, "max": 36 },
+    "absoluteMaxSupplyVolts": 36
+  },
+  "source": {
+    "title": "LM741 Operational Amplifier",
+    "document": "SNOSC25D",
+    "revision": "D, revised October 2015",
+    "url": "https://www.ti.com/lit/ds/symlink/lm741.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 5, top-view NAB (8-pin CDIP or PDIP) drawing and Pin Functions table",
+    "openPinsReference": "Page 1, Typical Application: the circuit uses no offset null pins",
+    "limitsPage": 4,
+    "limitsReference": "Sections 6.1 and 6.3 (LM741C rows); supply to supply, so +/-10 to +/-18 V is 20 to 36 V",
+    "packagePage": 13,
+    "packageReference": "Package option addendum: LM741CN/NOPB is PDIP (P), 8 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-03",
+      "method": "Read the NAB drawing and Pin Functions table on page 3, limits on page 4, and the LM741CN/NOPB ordering row on page 13 of the PDF. INVERTING INPUT is IN-, NON-INVERTING INPUT is IN+, OUTPUT is OUT, and the two OFFSET NULL pins are numbered."
+    }
+  ]
+}

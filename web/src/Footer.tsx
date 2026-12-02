@@ -4,7 +4,7 @@ import { Logo } from './Logo.tsx';
 
 // Who made it. The footer burns this name into the page with a soldering iron.
 const BUILT_BY = 'boraiks';
-const SOURCE_URL = 'https://github.com/boraiks/circuitplan.com';
+export const SOURCE_URL = 'https://github.com/boraiks/circuitplan.com';
 
 // The name as one hand-drawn stroke, the way a hand would write it in joined-up script:
 // upright, baseline at y = 0, x-height 13, ascenders about 29. It is drawn for BUILT_BY

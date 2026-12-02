@@ -17,6 +17,8 @@ import type { Placement, PlacedIc, PlacedJumper, PlacedPart } from '../../../cor
 import type { PartKind } from '../../../core/src/circuit.ts';
 import type { BuildStep } from '../../../core/src/steps.ts';
 import { parseValue } from '../../../core/src/values.ts';
+import { buildChip } from './chip.ts';
+import { ModelKit } from './kit.ts';
 
 export type ViewMode = 'top' | 'tilted' | 'free';
 
@@ -154,7 +156,7 @@ export class BoardScene {
   private controls: OrbitControls;
   private items = new Map<string, Item>();
   private rings = new THREE.Group();
-  private disposables: { dispose(): void }[] = [];
+  private kit: ModelKit;
   private resize: ResizeObserver;
   private bounds = { minX: 0, maxX: 10, minZ: -4.5, maxZ: 15.5 };
   // Every body on the board, seen from above, with its height: wires arch over them.
@@ -231,6 +233,7 @@ export class BoardScene {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     host.appendChild(this.renderer.domElement);
+    this.kit = new ModelKit(this.renderer);
     this.inset = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     this.inset.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.inset.outputColorSpace = THREE.SRGBColorSpace;
@@ -345,7 +348,7 @@ export class BoardScene {
     this.lastIndex = -1;
     this.partsByRef = new Map(placement.parts.map((p) => [p.ref, p]));
     const badge = (sign: '+' | '-', colour: string) =>
-      this.trackMat(
+      this.track(
         new THREE.MeshBasicMaterial({
           transparent: true,
           map: this.canvasTexture(96, 96, (ctx) => {
@@ -361,7 +364,7 @@ export class BoardScene {
       );
     this.marks = {
       ringGeo: this.track(new THREE.RingGeometry(0.32, 0.5, 32)),
-      ringMat: this.trackMat(new THREE.MeshBasicMaterial({ color: ACCENT, side: THREE.DoubleSide })),
+      ringMat: this.track(new THREE.MeshBasicMaterial({ color: ACCENT, side: THREE.DoubleSide })),
       badgeGeo: this.track(new THREE.PlaneGeometry(0.62, 0.62)),
       plus: badge('+', '#d93b3b'),
       minus: badge('-', '#2f6fd6'),
@@ -577,12 +580,7 @@ export class BoardScene {
   }
 
   private track<T extends { dispose(): void }>(thing: T): T {
-    this.disposables.push(thing);
-    return thing;
-  }
-
-  private trackMat<T extends THREE.Material>(m: T): T {
-    return this.track(m);
+    return this.kit.track(thing);
   }
 
   private clear(): void {
@@ -592,8 +590,7 @@ export class BoardScene {
     for (const obj of [...this.scene.children]) {
       if (obj.userData.board) this.scene.remove(obj);
     }
-    for (const d of this.disposables) d.dispose();
-    this.disposables = [];
+    this.kit.dispose();
   }
 
   private netColours(placement: Placement): (net: string) => number {
@@ -606,44 +603,16 @@ export class BoardScene {
     };
   }
 
-  // A texture drawn on a canvas, for the markings printed on parts.
   private canvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    draw(canvas.getContext('2d')!);
-    const tex = this.track(new THREE.CanvasTexture(canvas));
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
-    return tex;
+    return this.kit.canvasTexture(w, h, draw);
   }
 
-  // A flat label (transparent background) that sits on a part's surface.
   private printedLabel(text: string, width: number, height: number, color: string, materials: THREE.MeshStandardMaterial[]): THREE.Mesh {
-    const px = 128;
-    const tex = this.canvasTexture(Math.round(width * px), Math.round(height * px), (ctx) => {
-      ctx.fillStyle = color;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      let size = height * px * 0.62;
-      ctx.font = `700 ${size}px system-ui, sans-serif`;
-      while (ctx.measureText(text).width > width * px * 0.92 && size > 8) {
-        size -= 2;
-        ctx.font = `700 ${size}px system-ui, sans-serif`;
-      }
-      ctx.fillText(text, (width * px) / 2, (height * px) / 2);
-    });
-    const m = this.mat(0xffffff, { map: tex, transparent: true, roughness: 0.8 });
-    materials.push(m);
-    return new THREE.Mesh(this.track(new THREE.PlaneGeometry(width, height)), m);
+    return this.kit.printedLabel(text, width, height, color, materials);
   }
 
   private mat(color: number, opts: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
-    const m = this.trackMat(new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0, ...opts }));
-    // Remember see-through parts (the LED lens) so dimming can restore them.
-    m.userData.baseOpacity = m.opacity;
-    m.userData.alwaysTransparent = m.transparent;
-    return m;
+    return this.kit.mat(color, opts);
   }
 
   private addItem(key: string, tip: Tip, build: (materials: THREE.MeshStandardMaterial[]) => THREE.Group): void {
@@ -677,7 +646,7 @@ export class BoardScene {
     // are built separately so the channel runs out through both ends of the board.
     const THICK = 2.4;
     const side = this.mat(0xe4e5e0, { roughness: 0.95 });
-    const none = this.trackMat(new THREE.MeshBasicMaterial({ visible: false }));
+    const none = this.track(new THREE.MeshBasicMaterial({ visible: false }));
     const lower = THICK - CH.depth;
     const body = new THREE.Mesh(this.track(new THREE.BoxGeometry(cols + 2, lower, 20.5)), [side, side, none, side, side, side]);
     body.position.set((cols + 1) / 2, -CH.depth - lower / 2, 5.5);
@@ -824,7 +793,7 @@ export class BoardScene {
     tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
     const labels = new THREE.Mesh(
       this.track(new THREE.PlaneGeometry(wUnits, hUnits)),
-      this.trackMat(new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })),
+      this.track(new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })),
     );
     labels.rotation.x = -Math.PI / 2;
     labels.position.set(xmin + wUnits / 2, 0.008, zmin + hUnits / 2);
@@ -832,51 +801,14 @@ export class BoardScene {
   }
 
   private buildIc(ic: PlacedIc, materials: THREE.MeshStandardMaterial[]): THREE.Group {
-    const g = new THREE.Group();
-    const half = ic.pins.length / 2;
-    const x0 = ic.startCol;
-    const x1 = ic.startCol + half - 1;
-    const bodyMat = this.mat(0x2b2d30, { roughness: 0.75 });
-    const pinMat = this.mat(0xb8bcc2, { metalness: 0.6, roughness: 0.35 });
-    const markMat = this.mat(0x6b6e72);
-    materials.push(bodyMat, pinMat, markMat);
-
-    const body = new THREE.Mesh(this.track(new THREE.BoxGeometry(x1 - x0 + 0.9, 0.85, 2.3)), bodyMat);
-    body.position.set((x0 + x1) / 2, 0.88, 5.5);
-    g.add(body);
-
-    // Notch at the pin-1 end, dot next to pin 1.
-    const notch = new THREE.Mesh(this.track(new THREE.CircleGeometry(0.32, 20, -Math.PI / 2, Math.PI)), markMat);
-    notch.rotation.x = -Math.PI / 2;
-    notch.position.set(x0 - 0.45, 1.307, 5.5);
-    g.add(notch);
-    const dot = new THREE.Mesh(this.track(new THREE.CircleGeometry(0.15, 16)), markMat);
-    dot.rotation.x = -Math.PI / 2;
-    dot.position.set(x0, 1.307, 6.3);
-    g.add(dot);
-
-    // Part number printed on top, reading left to right with the notch on the left.
-    const marking = this.printedLabel(ic.part, x1 - x0 + 0.1, 0.62, '#c9ccd0', materials);
-    marking.rotation.x = -Math.PI / 2;
-    marking.position.set((x0 + x1) / 2 + 0.15, 1.31, 5.35);
-    g.add(marking);
-
-    const leg = this.track(new THREE.BoxGeometry(0.26, 0.85, 0.1));
-    const shoulder = this.track(new THREE.BoxGeometry(0.26, 0.1, 0.42));
-    for (const pin of ic.pins) {
-      const z = rowY(pin.hole.row);
-      const side = z < 5.5 ? 1 : -1;
-      const tip: Tip = { title: `Pin ${pin.number} · ${pin.name}`, sub: `${ic.ref}, ${ic.part}`, swatch: '#b8bcc2' };
-      const l = new THREE.Mesh(leg, pinMat);
-      l.position.set(pin.hole.col, 0.36, z);
-      l.userData.tip = tip;
-      g.add(l);
-      const s = new THREE.Mesh(shoulder, pinMat);
-      s.position.set(pin.hole.col, 0.76, z + side * 0.18);
-      s.userData.tip = tip;
-      g.add(s);
-    }
-    return g;
+    const pins = new Map(ic.pins.map((p) => [p.number, p]));
+    const legs = ic.pins.map((p) => ({ number: p.number, col: p.hole.col, z: rowY(p.hole.row) }));
+    return buildChip(this.kit, { marking: ic.part, startCol: ic.startCol, legs }, materials, {
+      mark: (mesh, leg) => {
+        const tip: Tip = { title: `Pin ${leg.number} · ${pins.get(leg.number)!.name}`, sub: `${ic.ref}, ${ic.part}`, swatch: '#b8bcc2' };
+        mesh.userData.tip = tip;
+      },
+    });
   }
 
   private lead(a: THREE.Vector3, b: THREE.Vector3, material: THREE.Material): THREE.Mesh {
