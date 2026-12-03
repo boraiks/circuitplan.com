@@ -24,6 +24,7 @@ import { buildChip } from './chip.ts';
 import { buildDevice, DEVICE_HEIGHT } from './device.ts';
 import { ModelKit } from './kit.ts';
 import { plainLegs } from './legs.ts';
+import { arch, wire } from './metal.ts';
 import { buildPart, capacitanceText, LED_HEX } from './part.ts';
 
 export type ViewMode = 'top' | 'tilted' | 'free';
@@ -814,10 +815,10 @@ export class BoardScene {
     const xa = [...xs].sort((p, q) => p - q);
     const za = [...zs].sort((p, q) => p - q);
     const pos: number[] = [];
-    const tri = (...v: number[]) => pos.push(...v);
+    // The trench, a little darker than the top, so that it reads as lower.
+    const trench: number[] = [];
     const up = (x0: number, x1: number, z0: number, z1: number, y: number) => {
-      tri(x0, y, z0, x0, y, z1, x1, y, z1);
-      tri(x0, y, z0, x1, y, z1, x1, y, z0);
+      (y < 0 ? trench : pos).push(x0, y, z0, x0, y, z1, x1, y, z1, x0, y, z0, x1, y, z1, x1, y, z0);
     };
     for (let i = 1; i < xa.length; i++) {
       for (let k = 1; k < za.length; k++) {
@@ -829,14 +830,14 @@ export class BoardScene {
     }
     // Channel walls along both sides; the ends stay open, as on a real board.
     const d = -CH.depth;
-    tri(xmin, 0, CH.z0, xmin, d, CH.z0, xmax, d, CH.z0);
-    tri(xmin, 0, CH.z0, xmax, d, CH.z0, xmax, 0, CH.z0);
-    tri(xmin, 0, CH.z1, xmax, 0, CH.z1, xmax, d, CH.z1);
-    tri(xmin, 0, CH.z1, xmax, d, CH.z1, xmin, d, CH.z1);
-    const surfaceGeo = this.track(new THREE.BufferGeometry());
-    surfaceGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    surfaceGeo.computeVertexNormals();
-    add(new THREE.Mesh(surfaceGeo, this.mat(0xfbfbf8, { roughness: 0.9, side: THREE.DoubleSide })));
+    trench.push(xmin, 0, CH.z0, xmin, d, CH.z0, xmax, d, CH.z0, xmin, 0, CH.z0, xmax, d, CH.z0, xmax, 0, CH.z0);
+    trench.push(xmin, 0, CH.z1, xmax, 0, CH.z1, xmax, d, CH.z1, xmin, 0, CH.z1, xmax, d, CH.z1, xmin, d, CH.z1);
+    for (const [points, color] of [[pos, 0xfbfbf8], [trench, 0xeeefeb]] as const) {
+      const geo = this.track(new THREE.BufferGeometry());
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+      geo.computeVertexNormals();
+      add(new THREE.Mesh(geo, this.mat(color, { roughness: 0.9, side: THREE.DoubleSide })));
+    }
 
     // One socket model, drawn at every hole in a single call: four sloped walls and a
     // dark floor, with the metal clip down at the bottom.
@@ -953,7 +954,7 @@ export class BoardScene {
     const g = new THREE.Group();
     const wireMat = this.mat(color, { roughness: 0.5 });
     materials.push(wireMat);
-    const tipMat = this.mat(0xc9ccd1, { metalness: 0.7, roughness: 0.3 });
+    const tipMat = this.mat(0xc9ccd1, { metalness: 0.5, roughness: 0.5 });
     materials.push(tipMat);
     const [ax, az] = this.xz(j.from);
     const [bx, bz] = this.xz(j.to);
@@ -981,32 +982,9 @@ export class BoardScene {
       if (!inTheWay.length) break;
       h = (Math.max(...inTheWay.map((o) => o.top)) + 0.3 + WIRE_RADIUS) / 0.85;
     }
-    const curve = new THREE.CatmullRomCurve3(
-      [
-        a.clone().setY(tip),
-        a.clone().setY(tip + h * 0.35),
-        a.clone().add(dir.clone().multiplyScalar(out)).setY(h * 0.85),
-        a.clone().add(dir.clone().multiplyScalar(len / 2)).setY(h),
-        b.clone().sub(dir.clone().multiplyScalar(out)).setY(h * 0.85),
-        b.clone().setY(tip + h * 0.35),
-        b.clone().setY(tip),
-      ],
-      false,
-      'centripetal',
-    );
-    g.add(new THREE.Mesh(this.track(new THREE.TubeGeometry(curve, 72, 0.17, 10, false)), wireMat));
-    // Insulation ends closed off, so the wire never looks hollow from any angle.
-    for (const p of [a, b]) {
-      const cap = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.17, 0.17, 0.08, 10)), wireMat);
-      cap.position.copy(p).setY(tip + 0.03);
-      g.add(cap);
-    }
+    g.add(arch(this.kit, a, b, tip, h, out, WIRE_RADIUS, wireMat));
     // Stripped metal ends going into the holes.
-    for (const p of [a, b]) {
-      const end = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.075, 0.075, tip + 0.05, 8)), tipMat);
-      end.position.copy(p).setY((tip + 0.05) / 2 - 0.05);
-      g.add(end);
-    }
+    for (const p of [a, b]) g.add(wire(this.kit, [p.clone().setY(-0.05), p.clone().setY(tip)], tipMat, { radius: 0.075 }));
     return g;
   }
 }

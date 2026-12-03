@@ -10,7 +10,7 @@ export type LegMaterial = (leg: number) => THREE.MeshStandardMaterial;
 
 const METAL = 0xb8bcc2;
 const ACCENT = 0x0e7a62;
-const metal = (kit: ModelKit) => kit.mat(METAL, { metalness: 0.6, roughness: 0.35 });
+const metal = (kit: ModelKit) => kit.mat(METAL, { metalness: 0.5, roughness: 0.5 });
 
 // On the breadboard all legs of a part are one metal, dimmed together with the part.
 export function plainLegs(kit: ModelKit, materials: THREE.MeshStandardMaterial[]): LegMaterial {

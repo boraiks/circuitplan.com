@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import type { ModelKit } from './kit.ts';
 import type { LegMaterial } from './legs.ts';
+import { strip, stripTurn } from './metal.ts';
 
 export interface ChipLeg {
   number: number;
@@ -46,19 +47,14 @@ export function buildChip(
   marking.position.set((x0 + x1) / 2 + 0.15, 1.31, 5.35);
   g.add(marking);
 
-  const legGeo = kit.track(new THREE.BoxGeometry(0.26, 0.85, 0.1));
-  const shoulderGeo = kit.track(new THREE.BoxGeometry(0.26, 0.1, 0.42));
+  // Out of the side of the body and down into the hole.
+  const legGeo = strip(kit, [[-0.45, 0.8], [0, 0.8], [0, -0.065]], 0.26, 0.1, 0.24);
   for (const l of chip.legs) {
-    const side = l.z < 5.5 ? 1 : -1;
-    const material = legMaterial(l.number);
-    const down = new THREE.Mesh(legGeo, material);
-    down.position.set(l.col, 0.36, l.z);
-    const shoulder = new THREE.Mesh(shoulderGeo, material);
-    shoulder.position.set(l.col, 0.76, l.z + side * 0.18);
-    for (const mesh of [down, shoulder]) {
-      mark(mesh, l);
-      g.add(mesh);
-    }
+    const leg = new THREE.Mesh(legGeo, legMaterial(l.number));
+    leg.rotation.y = stripTurn(l.z - 5.5);
+    leg.position.set(l.col, 0, l.z);
+    mark(leg, l);
+    g.add(leg);
   }
   return g;
 }

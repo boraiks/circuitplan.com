@@ -2,12 +2,15 @@
 // into the board at y = 0; one unit is one hole pitch (2.54 mm).
 
 import * as THREE from 'three';
+import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { resistorBands } from '../../../core/src/bands.ts';
 import type { BandColor } from '../../../core/src/bands.ts';
 import type { PartKind } from '../../../core/src/circuit.ts';
 import { parseValue } from '../../../core/src/values.ts';
+import { ceramicBody, DISC } from './ceramic.ts';
 import type { ModelKit } from './kit.ts';
 import type { LegMaterial } from './legs.ts';
+import { wire } from './metal.ts';
 
 export interface ModelLeg {
   pin: string;
@@ -53,16 +56,20 @@ function ceramicCode(value: string | undefined): string {
 // Lathe profiles (x = radius, y = position along the part) for axial bodies, in pitches.
 // A 1/4 W resistor: rounded end caps a little fatter than the middle.
 function resistorProfile(len: number): THREE.Vector2[] {
-  const h = len / 2;
   const cap: [number, number][] = [[0, 0], [0.22, 0.01], [0.36, 0.05], [0.44, 0.14], [0.47, 0.28], [0.46, 0.45], [0.41, 0.6], [0.385, 0.72]];
-  return [...cap.map(([r, d]) => new THREE.Vector2(r, -h + d)), ...[...cap].reverse().map(([r, d]) => new THREE.Vector2(r, h - d))];
+  return bothEnds(cap, len);
 }
 
 // A small signal diode: a plain rounded cylinder.
 function diodeProfile(len: number): THREE.Vector2[] {
-  const h = len / 2;
-  const cap: [number, number][] = [[0, 0], [0.2, 0.02], [0.3, 0.08], [0.33, 0.2]];
-  return [...cap.map(([r, d]) => new THREE.Vector2(r, -h + d)), ...[...cap].reverse().map(([r, d]) => new THREE.Vector2(r, h - d))];
+  return bothEnds([[0, 0], [0.16, 0.005], [0.25, 0.035], [0.31, 0.095], [0.33, 0.18], [0.33, 0.26]], len);
+}
+
+// A smooth line through the points of one end (radius, distance from that end), and the same
+// at the other end.
+function bothEnds(end: [number, number][], len: number): THREE.Vector2[] {
+  const line = new THREE.SplineCurve(end.map(([r, d]) => new THREE.Vector2(r, d - len / 2))).getPoints(40).map((p) => p.setX(Math.max(0, p.x)));
+  return [...line, ...[...line].reverse().map((p) => new THREE.Vector2(p.x, -p.y))];
 }
 
 // A colour band: the body's own surface between y0 and y1, lifted a hair so it shows.
@@ -81,30 +88,34 @@ function bandProfile(profile: THREE.Vector2[], y0: number, y1: number): THREE.Ve
   });
 }
 
-function lead(kit: ModelKit, a: THREE.Vector3, b: THREE.Vector3, material: THREE.Material): THREE.Mesh {
-  const len = a.distanceTo(b);
-  const mesh = new THREE.Mesh(kit.track(new THREE.CylinderGeometry(0.065, 0.065, len, 8)), material);
-  mesh.position.copy(a).add(b).multiplyScalar(0.5);
-  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-  return mesh;
-}
+const lead = (kit: ModelKit, from: THREE.Vector3, to: THREE.Vector3, material: THREE.Material): THREE.Mesh => wire(kit, [from, to], material);
 
 // A lead bent at a right angle with a rounded corner, as a resistor leg is bent by hand:
 // from inside the hole straight up to height y, then across to `end`.
-function bentLead(kit: ModelKit, hole: THREE.Vector3, end: THREE.Vector3, y: number, material: THREE.Material): THREE.Mesh {
-  const flat = end.clone().setY(y);
-  const corner = hole.clone().setY(y);
-  const run = corner.distanceTo(flat);
-  const r = Math.min(0.32, run * 0.5, y * 0.5);
-  const dir = flat.clone().sub(corner).normalize();
-  const path = new THREE.CurvePath<THREE.Vector3>();
-  const bottom = hole.clone().setY(-0.25);
-  const bendStart = hole.clone().setY(y - r);
-  const bendEnd = corner.clone().add(dir.clone().multiplyScalar(r));
-  path.add(new THREE.LineCurve3(bottom, bendStart));
-  path.add(new THREE.QuadraticBezierCurve3(bendStart, corner, bendEnd));
-  path.add(new THREE.LineCurve3(bendEnd, flat));
-  return new THREE.Mesh(kit.track(new THREE.TubeGeometry(path, 48, 0.065, 10, false)), material);
+const bentLead = (kit: ModelKit, hole: THREE.Vector3, end: THREE.Vector3, y: number, material: THREE.Material): THREE.Mesh =>
+  wire(kit, [hole.clone().setY(-0.25), hole.clone().setY(y), end.clone().setY(y)], material);
+
+// The rim around the bottom of an LED, cut flat towards +x. `inner` is the lens inside it.
+function ledRim(inner: number, outer: number, flat: number, height: number): THREE.BufferGeometry {
+  const n = 128;
+  const at = Array.from({ length: n + 1 }, (_, i) => {
+    const a = (i / n) * Math.PI * 2;
+    const far = Math.cos(a) > flat / outer ? flat / Math.cos(a) : outer;
+    return { x: Math.cos(a), z: Math.sin(a), far };
+  });
+  const v: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const [p, q] = [at[i], at[i + 1]];
+    const point = (s: typeof p, r: number, y: number) => v.push(s.x * r, y, s.z * r);
+    const quad = (...c: [typeof p, number, number][]) => {
+      for (const k of [0, 1, 2, 0, 2, 3]) point(...c[k]);
+    };
+    quad([p, p.far, 0], [p, p.far, height], [q, q.far, height], [q, q.far, 0]);
+    quad([p, inner, height], [q, inner, height], [q, q.far, height], [p, p.far, height]);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  return toCreasedNormals(geo, 0.5);
 }
 
 export function buildPart(kit: ModelKit, part: PartModel, materials: THREE.MeshStandardMaterial[], legMaterial: LegMaterial): THREE.Group {
@@ -131,7 +142,7 @@ export function buildPart(kit: ModelKit, part: PartModel, materials: THREE.MeshS
     // The familiar dog-bone shape: fat rounded end caps, a slimmer middle.
     const profile = part.kind === 'resistor' ? resistorProfile(len) : diodeProfile(len);
     const orient = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis);
-    const body = new THREE.Mesh(kit.track(new THREE.LatheGeometry(profile, 32)), bodyMat);
+    const body = new THREE.Mesh(kit.track(new THREE.LatheGeometry(profile, 64)), bodyMat);
     body.position.copy(mid).setY(y);
     body.quaternion.copy(orient);
     g.add(body);
@@ -148,7 +159,7 @@ export function buildPart(kit: ModelKit, part: PartModel, materials: THREE.MeshS
       const m = kit.mat(band.color, { roughness: 0.6 });
       materials.push(m);
       // Each band follows the body's surface, so it sits flush on the caps too.
-      const mesh = new THREE.Mesh(kit.track(new THREE.LatheGeometry(bandProfile(profile, band.at - 0.075, band.at + 0.075), 32)), m);
+      const mesh = new THREE.Mesh(kit.track(new THREE.LatheGeometry(bandProfile(profile, band.at - 0.075, band.at + 0.075), 64)), m);
       mesh.position.copy(mid).setY(y);
       mesh.quaternion.copy(orient);
       g.add(mesh);
@@ -189,21 +200,16 @@ export function buildPart(kit: ModelKit, part: PartModel, materials: THREE.MeshS
     ]);
     const bond = new THREE.Mesh(kit.track(new THREE.TubeGeometry(bondWire, 16, 0.018, 5, false)), metal);
 
-    const rimShape = new THREE.Shape();
-    const flat = Math.acos(0.82 / 1.05);
-    rimShape.absarc(0, 0, 1.05, flat, Math.PI * 2 - flat, false);
-    rimShape.closePath();
-    const rimGeo = kit.track(new THREE.ExtrudeGeometry(rimShape, { depth: 0.18, bevelEnabled: false, curveSegments: 32 }));
-    // Shape x points at the flat; lay it down so the flat faces the cathode leg.
-    rimGeo.rotateX(Math.PI / 2);
-    rimGeo.rotateY(turn - Math.PI / 2);
-    const rim = new THREE.Mesh(rimGeo, ledMat);
-    rim.position.copy(mid).setY(legTop + 0.18);
-    const body = new THREE.Mesh(kit.track(new THREE.CylinderGeometry(0.95, 0.95, 1.5, 32, 1, true)), ledMat);
-    body.position.copy(mid).setY(legTop + 0.93);
-    const dome = new THREE.Mesh(kit.track(new THREE.SphereGeometry(0.95, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2)), ledMat);
-    dome.position.copy(mid).setY(legTop + 1.68);
-    g.add(anvil, bond, rim, body, dome);
+    // The flat of the rim faces the cathode leg and lines up with the lens.
+    const r = 0.92;
+    const rim = new THREE.Mesh(kit.track(ledRim(r, 1.05, r + 0.005, 0.2)), ledMat);
+    rim.rotation.y = turn - Math.PI / 2;
+    rim.position.copy(mid).setY(legTop);
+    // The lens is one piece, from the bottom to the top of the dome.
+    const dome = Array.from({ length: 25 }, (_, i) => new THREE.Vector2(Math.cos((i / 24) * (Math.PI / 2)) * r, 1.7 + Math.sin((i / 24) * (Math.PI / 2)) * r));
+    const body = new THREE.Mesh(kit.track(new THREE.LatheGeometry([new THREE.Vector2(r, 0), ...dome], 64)), ledMat);
+    body.position.copy(mid).setY(legTop);
+    g.add(anvil, bond, rim, body);
   } else if (part.kind === 'capacitor-polarized') {
     // The sleeve as printed on a real electrolytic: a light stripe of minus signs over the
     // minus leg, the capacitance on the other side; a scored vent on top.
@@ -216,7 +222,8 @@ export function buildPart(kit: ModelKit, part: PartModel, materials: THREE.MeshS
       ctx.fillStyle = '#d9dde3';
       ctx.fillRect(256 - 48, 0, 96, 384);
       ctx.fillStyle = '#23417a';
-      for (let y = 36; y < 384 - 20; y += 62) ctx.fillRect(256 - 20, y, 40, 11);
+      // Down to the groove.
+      for (let y = 34; y < 310; y += 52) ctx.fillRect(256 - 20, y, 40, 11);
       ctx.fillStyle = '#e8ecf2';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -244,58 +251,59 @@ export function buildPart(kit: ModelKit, part: PartModel, materials: THREE.MeshS
       ctx.stroke();
     });
     const canMat = kit.mat(0xffffff, { map: sleeve, roughness: 0.45 });
-    const topMat = kit.mat(0xffffff, { map: vent, metalness: 0.4, roughness: 0.4 });
+    const topMat = kit.mat(0xffffff, { map: vent, metalness: 0.1, roughness: 0.7 });
     const baseMat = kit.mat(0x3a3d40, { roughness: 0.9 });
     materials.push(canMat, topMat, baseMat);
     const h = 4;
-    const can = new THREE.Mesh(kit.track(new THREE.CylinderGeometry(0.95, 0.95, h, 40, 1, true)), canMat);
-    can.position.copy(mid).setY(legTop + h / 2);
+    // The sleeve in one piece: rounded at the bottom, a groove above it, and over the top edge,
+    // where the aluminium shows through the middle.
+    const r = 0.95;
+    const lip = 0.08;
+    const round = (cx: number, cy: number, rad: number, from: number, to: number, n: number) =>
+      Array.from({ length: n + 1 }, (_, i) => {
+        const t = from + ((to - from) * i) / n;
+        return new THREE.Vector2(cx + Math.cos(t) * rad, cy + Math.sin(t) * rad);
+      });
+    const groove = Array.from({ length: 17 }, (_, i) => new THREE.Vector2(r - 0.045 * (0.5 - 0.5 * Math.cos((i / 16) * Math.PI * 2)), 0.3 + (i / 16) * 0.3));
+    const outline = [...round(r - 0.06, 0.06, 0.06, -Math.PI / 2, 0, 8), ...groove, ...round(r - lip, h - lip, lip, 0, Math.PI, 16)];
+    const canGeo = kit.track(new THREE.LatheGeometry(outline, 64));
+    // The print goes by height, and stays off the edge.
+    const at3 = canGeo.getAttribute('position');
+    const uv = canGeo.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) uv.setY(i, Math.min(0.995, at3.getY(i) / h));
+    const can = new THREE.Mesh(canGeo, canMat);
+    can.position.copy(mid).setY(legTop);
     // The stripe is drawn at the back of the texture (local -z); turn it toward the minus leg.
     const minus = leg('-');
     can.rotation.y = Math.atan2(-(minus.x - mid.x), -(minus.z - mid.z));
-    // The sleeve wraps over the top edge; the aluminium shows through the middle.
-    const lip = new THREE.Mesh(kit.track(new THREE.TorusGeometry(0.88, 0.07, 10, 40)), canMat);
-    lip.rotation.x = Math.PI / 2;
-    lip.position.copy(mid).setY(legTop + h - 0.02);
-    const top = new THREE.Mesh(kit.track(new THREE.CircleGeometry(0.9, 40)), topMat);
+    const top = new THREE.Mesh(kit.track(new THREE.CircleGeometry(r - lip, 64)), topMat);
     top.rotation.x = -Math.PI / 2;
-    top.position.copy(mid).setY(legTop + h - 0.03);
-    const base = new THREE.Mesh(kit.track(new THREE.CircleGeometry(0.95, 40)), baseMat);
+    top.position.copy(mid).setY(legTop + h - 0.05);
+    const base = new THREE.Mesh(kit.track(new THREE.CircleGeometry(r - 0.05, 64)), baseMat);
     base.rotation.x = Math.PI / 2;
-    base.position.copy(mid).setY(legTop);
-    g.add(can, lip, top, base);
+    base.position.copy(mid).setY(legTop + 0.002);
+    g.add(can, top, base);
   } else {
-    // Ceramic disc: leads kink in to meet the disc, and the dipped coating runs a little
-    // way down each lead where it leaves the body.
-    const discMat = kit.mat(0xe8a33c, { roughness: 0.55 });
+    // Ceramic disc: the leads kink in to meet it, and the dipped coating runs a little way down
+    // each of them.
+    const discMat = kit.mat(0xe8a33c, { roughness: 0.6 });
     materials.push(discMat);
-    const r = 0.8;
     const centreY = legTop + 0.75;
-    const disc = new THREE.Mesh(kit.track(new THREE.CylinderGeometry(r, r, 0.32, 32)), discMat);
-    disc.position.copy(mid).setY(centreY);
     const normal = new THREE.Vector3(-axis.z, 0, axis.x);
-    disc.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
+    const disc = new THREE.Mesh(kit.track(ceramicBody()), discMat);
+    disc.position.copy(mid).setY(centreY);
+    disc.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(axis, new THREE.Vector3(0, 1, 0), normal));
     g.add(disc);
-    const inset = 0.42;
-    const enterY = centreY - Math.sqrt(r * r - inset * inset);
     for (const [hole, side] of [[a, -1], [b, 1]] as [THREE.Vector3, number][]) {
-      const top = mid.clone().add(axis.clone().multiplyScalar(side * inset));
-      const path = new THREE.CatmullRomCurve3(
-        [hole.clone().setY(-0.25), hole.clone().setY(legTop - 0.45), top.clone().setY(enterY - 0.15), top.clone().setY(centreY)],
-        false,
-        'centripetal',
-      );
-      g.add(new THREE.Mesh(kit.track(new THREE.TubeGeometry(path, 24, 0.065, 8, false)), side < 0 ? first : second));
-      const drip = new THREE.Mesh(kit.track(new THREE.CylinderGeometry(0.17, 0.075, 0.34, 14)), discMat);
-      drip.position.copy(top).setY(enterY - 0.08);
-      g.add(drip);
+      const top = mid.clone().add(axis.clone().multiplyScalar(side * DISC.inset));
+      g.add(wire(kit, [hole.clone().setY(-0.25), hole.clone().setY(0.7), top.clone().setY(1.3), top.clone().setY(centreY - 0.5)], side < 0 ? first : second));
     }
     // The picofarad code printed on both faces ("103" for 10 nF).
     const code = ceramicCode(part.value);
     for (const side of [1, -1]) {
       const label = kit.printedLabel(code, 1.1, 0.6, '#5a3a0c', materials);
       const n = normal.clone().multiplyScalar(side);
-      label.position.copy(disc.position).add(n.clone().multiplyScalar(0.165));
+      label.position.copy(disc.position).add(n.clone().multiplyScalar(DISC.half + 0.006));
       label.lookAt(label.position.clone().add(n));
       g.add(label);
     }

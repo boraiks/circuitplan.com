@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type { ChipLeg } from './chip.ts';
 import type { ModelKit } from './kit.ts';
 import type { LegMaterial } from './legs.ts';
+import { strip, stripTurn } from './metal.ts';
 
 export const ADAPTER_HEIGHT = { bottom: 0, top: 2.35 };
 
@@ -35,7 +36,7 @@ export function buildAdapter(
   const green = own(0x1f7a4d, { roughness: 0.55 });
   const track = own(0x2f9a66, { roughness: 0.5 });
   const plastic = own(0x2b2d30, { roughness: 0.75 });
-  const gold = own(0xc9a24a, { metalness: 0.6, roughness: 0.35 });
+  const gold = own(0xc9a24a, { metalness: 0.3, roughness: 0.6 });
   const dotMat = own(0x8a8d91);
   const box = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number) => {
     const mesh = new THREE.Mesh(kit.track(new THREE.BoxGeometry(w, h, d)), m);
@@ -55,6 +56,8 @@ export function buildAdapter(
   for (const z of new Set(chip.legs.map((l) => l.z))) box(half, HEADER, 0.96, plastic, cx, HEADER / 2, z);
 
   const drop = chip.drop ?? 0.065;
+  // Out of the chip, down to the board and a little along it.
+  const wing = strip(kit, [[-0.5, 0.34], [-0.27, 0.34], [-0.17, 0.045], [0.02, 0.045]], 0.19, 0.07, 0.1);
   for (const l of chip.legs) {
     const bottom = l.z > MIDDLE;
     const side = bottom ? 1 : -1;
@@ -64,7 +67,7 @@ export function buildAdapter(
 
     // Pin 1 has a square pad, the others a round one.
     if (l.number === 1) flat(new THREE.PlaneGeometry(0.62, 0.62), gold, l.col, TOP + 0.004, l.z);
-    else flat(new THREE.CircleGeometry(0.31, 20), gold, l.col, TOP + 0.004, l.z);
+    else flat(new THREE.CircleGeometry(0.31, 40), gold, l.col, TOP + 0.004, l.z);
 
     const pin = box(0.25, TOP + 0.14 + drop, 0.25, material, l.col, (TOP + 0.14 - drop) / 2, l.z);
     // From the pin to the chip's leg.
@@ -72,9 +75,11 @@ export function buildAdapter(
     const line = flat(new THREE.PlaneGeometry(Math.hypot(dx, dz), 0.13), track, (legX + l.col) / 2, TOP + 0.002, (legZ + l.z) / 2);
     line.rotation.z = -Math.atan2(dz, dx);
 
-    const foot = box(0.18, 0.06, 0.3, material, legX, TOP + 0.04, legZ - side * 0.1);
-    const shoulder = box(0.18, 0.3, 0.08, material, legX, TOP + 0.17, legZ - side * 0.26);
-    for (const mesh of [pin, foot, shoulder]) mark(mesh, l);
+    const leg = new THREE.Mesh(wing, material);
+    leg.rotation.y = stripTurn(side);
+    leg.position.set(legX, TOP, legZ);
+    g.add(leg);
+    for (const mesh of [pin, leg]) mark(mesh, l);
   }
 
   // Numbers at the two ends of each row, the way these boards print them.
