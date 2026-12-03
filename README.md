@@ -19,6 +19,8 @@ Free, no account, nothing to install. Works on a phone or a computer.
 3. **Build.** Follow the steps: power, chips, wires, parts. Each one shows what to pick up and
    which holes it goes in. A checklist comes before you turn the power on.
 
+**Building with a partner?** Press Share and send the link. It opens the same circuit on their screen.
+
 ![Step 19 of a build: a red LED goes into holes i4 and i5, with its plus and minus legs marked](docs/build.png)
 
 > **Early version.** It works, but it has been tried on only a few real lab sheets so far.
@@ -68,11 +70,11 @@ Photos of printed schematics and hand drawings have been tried little, so check 
 ## Privacy
 
 No account and no tracking. Your photo and circuit stay in your browser and are gone when you close
-the tab. The photo only goes to the AI chat you paste it into.
+the tab. The photo only goes to the AI chat you paste it into. A share link holds the circuit itself,
+not the photo, and nothing is uploaded to make it.
 
 ## What's next
 
-- [ ] **Share link:** send a circuit to your lab partner or your whole class.
 - [ ] **Built-in reading:** no more copying to an AI chat and back.
 - [ ] **More boards:** half size, and boards with their power rails split in the middle.
 - [ ] **File imports:** LTspice `.asc`, Falstad and KiCad files, read without AI.

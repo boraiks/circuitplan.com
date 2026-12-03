@@ -24,6 +24,8 @@ interface Props {
   // What the reading step changed or couldn't use, and whether it was the demo reader.
   notes?: string[];
   demo?: boolean;
+  // It came from someone else's link.
+  shared?: boolean;
 }
 
 const KIND_NAME: Record<string, string> = {
@@ -73,7 +75,7 @@ function farSide(wires: Wire[], cut: Wire): string[] {
   return [...seen];
 }
 
-export function CheckScreen({ circuit, onChange, onBuild, photo, notes, demo }: Props) {
+export function CheckScreen({ circuit, onChange, onBuild, photo, notes, demo, shared }: Props) {
   const [showPhoto, setShowPhoto] = useState(false);
   const drawing = useMemo(() => drawSchematic(circuit, catalog), [circuit]);
   const separate = useMemo(() => circuitsIn(circuit), [circuit]);
@@ -217,8 +219,8 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, notes, demo }: 
       <section className="panel step-panel">
         <div className="check-head">
           <div>
-            <h1 className="title">Check what we read</h1>
-            <div className="detail">Compare it with your schematic. Tap a part, a wire or a supply mark to change it.</div>
+            <h1 className="title">{shared ? 'Check what you were sent' : 'Check what we read'}</h1>
+            <div className="detail">Compare it with your {shared ? 'own ' : ''}schematic. Tap a part, a wire or a supply mark to change it.</div>
           </div>
           <button className="btn small" onClick={undo} disabled={history.length === 0} aria-label="Undo the last change">
             Undo

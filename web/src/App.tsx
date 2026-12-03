@@ -4,8 +4,9 @@ import type { RailOrder } from '../../core/src/board.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
 import type { Placement } from '../../core/src/place.ts';
 import type { ReadingResult } from '../../core/src/reading.ts';
+import { ShareError, fromShareCode } from '../../core/src/share.ts';
 import type { BuildStep } from '../../core/src/steps.ts';
-import { prepare } from './data.ts';
+import { catalog, prepare } from './data.ts';
 import { CheckScreen } from './check/CheckScreen.tsx';
 import { DebugScreen } from './DebugScreen.tsx';
 import { useImagePaste } from './read/drop.ts';
@@ -20,6 +21,7 @@ import { PartPage } from './parts/PartPage.tsx';
 import { ALL, PartsGallery } from './parts/PartsGallery.tsx';
 import { ReviewScreen } from './ReviewScreen.tsx';
 import { SceneView } from './SceneView.tsx';
+import { ShareButton } from './ShareButton.tsx';
 import { Stages } from './Stages.tsx';
 import { StepCard } from './StepCard.tsx';
 import { currentRoute, scrolledTo, useRoute } from './route.ts';
@@ -160,6 +162,7 @@ function BuildBoard({ circuit, placement, steps, onNew }: { circuit: Circuit; pl
     <main className="main">
       <section className="panel scene-panel" aria-label="Breadboard">
         <SceneView placement={placement} steps={steps} index={shown} view={view} rails={rails} shot={shot} />
+        <ShareButton circuit={circuit} />
         {has3D && (
           <div className="views" role="group" aria-label="View">
             {VIEWS.map((v) => (
@@ -213,6 +216,15 @@ function flyInto(name: string, from: HTMLElement | null | undefined, show: () =>
   setTimeout(land, 500);
 }
 
+// A new circuit starts its build from the first step.
+function forgetStep(c: Circuit): void {
+  try {
+    sessionStorage.removeItem(`circuitplan:step:${c.title}`);
+  } catch {
+    // Storage blocked: nothing was remembered anyway.
+  }
+}
+
 export function App() {
   const { route, go, goBack } = useRoute();
   const [saved] = useState(keptWork);
@@ -233,6 +245,30 @@ export function App() {
     setReading(from);
   };
   const ready = !!circuit && passed;
+
+  // A link someone sent: the circuit in it goes to Check, like any other. From there on it is
+  // kept in the tab, and the address is the Check screen's.
+  useEffect(() => {
+    if (route.screen !== 'shared') return;
+    let gone = false;
+    fromShareCode(route.code ?? '', catalog).then(
+      (sent) => {
+        if (gone) return;
+        forgetStep(sent);
+        openCircuit(sent, { notes: [], demo: false, shared: true });
+        setImageError('');
+        go({ screen: 'check' }, true);
+      },
+      (e) => {
+        if (gone) return;
+        setImageError(e instanceof ShareError ? e.message : "This link couldn't be opened.");
+        go({ screen: 'start' }, true);
+      },
+    );
+    return () => {
+      gone = true;
+    };
+  }, [route, go]);
 
   // An address can ask for a screen that has nothing to show yet.
   const part = route.screen === 'part' ? library.find((i) => i.id === route.part) : undefined;
@@ -272,14 +308,6 @@ export function App() {
     if (how) how.scrollIntoView();
     else window.scrollTo(0, scrolledTo());
   }, [screen, part]);
-
-  const forgetStep = (c: Circuit) => {
-    try {
-      sessionStorage.removeItem(`circuitplan:step:${c.title}`);
-    } catch {
-      // Storage blocked: nothing was remembered anyway.
-    }
-  };
 
   const openExample = (example: Circuit) => {
     forgetStep(example);
@@ -349,7 +377,7 @@ export function App() {
         {PAGES.has(screen) && <GitHubStar />}
         {!PAGES.has(screen) && (
           <Stages
-            at={screen === 'check' ? 1 : screen === 'build' ? 2 : 0}
+            at={screen === 'check' || screen === 'shared' ? 1 : screen === 'build' ? 2 : 0}
             open={[true, !!circuit, ready]}
             onOpen={(i) => go({ screen: i === 2 ? 'build' : i === 1 ? 'check' : photo ? 'snap' : 'start' })}
           />
@@ -365,6 +393,8 @@ export function App() {
           onPasting={(on) => (on ? go({ screen: 'paste' }) : goBack({ screen: 'snap' }))}
           onRead={onRead}
         />
+      ) : screen === 'shared' ? (
+        <main className="main" aria-busy="true" />
       ) : screen === 'part' && part ? (
         <PartPage key={part.id} item={part} onBack={() => goBack({ screen: 'parts' })} onReview={() => go({ screen: 'review' })} />
       ) : screen === 'parts' ? (
@@ -387,9 +417,10 @@ export function App() {
             setCircuit(c);
             setPassed(false);
           }}
-          photo={reading ? photo?.url : undefined}
+          photo={reading && !reading.shared ? photo?.url : undefined}
           notes={reading?.notes}
           demo={reading?.demo}
+          shared={reading?.shared}
           onBuild={() => {
             // A circuit that was changed starts its build from the first step.
             if (!passed) forgetStep(circuit);

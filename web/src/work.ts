@@ -14,8 +14,9 @@ export interface Work {
   circuit: Circuit;
   // It went through the Check screen, so it may be built.
   passed: boolean;
-  // What the reading step had to say, and whether the circuit came from the demo reader.
-  reading: { notes: string[]; demo: boolean } | null;
+  // What the reading step had to say, and whether the circuit came from the demo reader or from
+  // someone else's link.
+  reading: { notes: string[]; demo: boolean; shared?: boolean } | null;
 }
 
 const WORK = 'circuitplan:work';

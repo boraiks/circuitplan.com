@@ -3,14 +3,16 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-export type Screen = 'start' | 'parts' | 'part' | 'review' | 'snap' | 'paste' | 'check' | 'build';
+export type Screen = 'start' | 'parts' | 'part' | 'review' | 'snap' | 'paste' | 'check' | 'build' | 'shared';
 
 export interface Route {
   screen: Screen;
   part?: string;
+  // A circuit someone sent, written in the address itself.
+  code?: string;
 }
 
-const PATHS: Record<Exclude<Screen, 'part'>, string> = {
+const PATHS: Record<Exclude<Screen, 'part' | 'shared'>, string> = {
   start: '',
   parts: 'parts',
   review: 'review',
@@ -21,7 +23,7 @@ const PATHS: Record<Exclude<Screen, 'part'>, string> = {
 };
 
 const hashOf = (r: Route): string => {
-  const path = r.screen === 'part' ? `parts/${encodeURIComponent(r.part ?? '')}` : PATHS[r.screen];
+  const path = r.screen === 'part' ? `parts/${encodeURIComponent(r.part ?? '')}` : r.screen === 'shared' ? `c/${r.code ?? ''}` : PATHS[r.screen];
   return path ? `#/${path}` : '';
 };
 
@@ -35,11 +37,16 @@ function routeOf(hash: string): Route {
       return { screen: 'parts' };
     }
   }
+  const code = /^c\/(.*)$/.exec(path)?.[1];
+  if (code !== undefined) return { screen: 'shared', code };
   const found = Object.entries(PATHS).find(([, p]) => p === path);
   return { screen: found ? (found[0] as Screen) : 'start' };
 }
 
 export const currentRoute = (): Route => routeOf(window.location.hash);
+
+// The link that opens a circuit. Nothing after the # is ever sent to a server.
+export const linkTo = (code: string): string => `${window.location.origin}${window.location.pathname}${hashOf({ screen: 'shared', code })}`;
 
 // Kept with every entry of the history: the screen it was opened from, and how far down it was
 // scrolled when it was left.
