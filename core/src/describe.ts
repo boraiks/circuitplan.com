@@ -48,6 +48,18 @@ export const pinInFull = (c: Circuit, catalog: Catalog, pin: string): string => 
 // Parts in a list come in the order of their numbers: R2 before R10.
 const byNumber = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
 
+// Everything on a wire: the names printed at it, then its pins. `not` is left out.
+export function netInWords(c: Circuit, catalog: Catalog, name: string, not?: string): string[] {
+  const pins = c.nets.find((n) => n.name === name)?.pins ?? [];
+  const named = (c.terminals ?? []).filter((t) => pins.includes(t.pin)).map((t) => t.name);
+  const mine = not && sameLegs(c, catalog, split(not)[0]) ? split(not)[0] : undefined;
+  const others = pins
+    .filter((p) => p !== not && split(p)[0] !== mine)
+    .map((p) => (sameLegs(c, catalog, split(p)[0]) ? split(p)[0] : pinInFull(c, catalog, p)))
+    .sort(byNumber);
+  return [...new Set([...named, ...others])];
+}
+
 export function pinsInWords(c: Circuit, catalog: Catalog, pins: string[]): PinWords[] {
   return pins.map((pin) => {
     const [ref] = split(pin);
@@ -57,13 +69,8 @@ export function pinsInWords(c: Circuit, catalog: Catalog, pins: string[]): PinWo
     const number = entry?.family ? undefined : entry?.pins.find((p) => `${ref}.${p.name}` === pin)?.number;
     const net = c.nets.find((n) => n.pins.includes(pin));
     const supply = c.supplies.find((s) => s.net === net?.name);
-    const named = (c.terminals ?? []).filter((t) => t.pin === pin || net?.pins.includes(t.pin)).map((t) => t.name);
-    const others = supply
-      ? [voltsName(supply.volts)]
-      : (net?.pins ?? [])
-          .filter((p) => p !== pin && !(sameLegs(c, catalog, ref) && split(p)[0] === ref))
-          .map((p) => (sameLegs(c, catalog, split(p)[0]) ? split(p)[0] : pinInFull(c, catalog, p)))
-          .sort(byNumber);
-    return { pin, name: sameLegs(c, catalog, ref) ? '' : pinName(c, catalog, pin), ...(number === undefined ? {} : { number }), to: [...new Set([...named, ...others])] };
+    const named = (c.terminals ?? []).filter((t) => (net ? net.pins.includes(t.pin) : t.pin === pin)).map((t) => t.name);
+    const to = supply ? [...new Set([...named, voltsName(supply.volts)])] : net ? netInWords(c, catalog, net.name, pin) : named;
+    return { pin, name: sameLegs(c, catalog, ref) ? '' : pinName(c, catalog, pin), ...(number === undefined ? {} : { number }), to };
   });
 }

@@ -18,6 +18,8 @@ interface Props {
   connectFrom?: string;
   // The part being asked about.
   asked?: string;
+  // Legs that are called 1 and 2, because nothing else tells them apart.
+  badges?: string[];
   onSelect: (s: Selection) => void;
   onPickPin: (pin: string) => void;
   // A part on its way to a new place, and dropped there. Without a place it goes back.
@@ -341,7 +343,7 @@ export function labelSide(drawing: Drawing, g: PartGeo): 1 | -1 {
   return busy(1) <= busy(-1) ? 1 : -1;
 }
 
-export function Schematic({ drawing, selection, connecting, connectFrom, asked, onSelect, onPickPin, onMove }: Props) {
+export function Schematic({ drawing, selection, connecting, connectFrom, asked, badges, onSelect, onPickPin, onMove }: Props) {
   const base = drawing.view;
   const [zoom, setZoom] = useState(1);
   const [centre, setCentre] = useState({ x: (base.minX + base.maxX) / 2, y: (base.minY + base.maxY) / 2 });
@@ -514,6 +516,17 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
             </g>
           );
         })}
+        {badges &&
+          drawing.pins
+            .filter((p) => badges.includes(p.id))
+            .map((p) => (
+              <g key={p.id} className="sch-badge">
+                <circle cx={p.at.x} cy={p.at.y} r={8} />
+                <text x={p.at.x} y={p.at.y + 3.6} textAnchor="middle">
+                  {p.name}
+                </text>
+              </g>
+            ))}
         {connecting &&
           drawing.pins.map((p) => (
             <g key={p.id} className="sch-hitable" onClick={() => onPickPin(p.id)}>

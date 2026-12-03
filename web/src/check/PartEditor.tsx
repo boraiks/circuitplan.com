@@ -1,0 +1,252 @@
+import { Fragment, useState } from 'react';
+import { checkedBy } from '../../../core/src/catalog.ts';
+import type { CatalogEntry } from '../../../core/src/catalog.ts';
+import type { Circuit, Part, PartKind } from '../../../core/src/circuit.ts';
+import { netInWords, pinInFull } from '../../../core/src/describe.ts';
+import type { PinWords } from '../../../core/src/describe.ts';
+import { changeKind, changePart, moveLeg, swapLegs, voltsName } from '../../../core/src/edit.ts';
+import { listed } from '../../../core/src/naming.ts';
+import { catalog } from '../data.ts';
+import { LED_COLORS, parseVolts } from './AddPart.tsx';
+
+export const KIND_NAME: Record<string, string> = {
+  resistor: 'Resistor',
+  capacitor: 'Ceramic capacitor',
+  'capacitor-polarized': 'Electrolytic capacitor',
+  led: 'LED',
+  diode: 'Diode',
+  ic: 'Chip',
+  zener: 'Zener diode',
+  transistor: 'Transistor',
+  potentiometer: 'Potentiometer',
+  button: 'Push button',
+  display: '7-segment display',
+  buzzer: 'Buzzer',
+};
+const EXAMPLE: Partial<Record<PartKind, string>> = { capacitor: '100n', 'capacitor-polarized': '10u', diode: '1N4148', zener: '5V1' };
+const TWO_LEGS: PartKind[] = ['resistor', 'capacitor', 'capacitor-polarized', 'led', 'diode', 'zener'];
+
+interface Props {
+  circuit: Circuit;
+  part: Part;
+  pins: PinWords[];
+  // Pins of other parts that are drawn, for a wire to one that has none yet.
+  drawn: string[];
+  draft: string;
+  error: string;
+  onDraft: (value: string) => void;
+  onEdit: (next: Circuit) => void;
+  // Leaves the value field, or is done with the part.
+  onKeep: () => void;
+  onSave: () => void;
+  // It turned out different from the schematic, so this puts it right.
+  fixing: boolean;
+  onTurn?: () => void;
+  onRemove: () => void;
+}
+
+// Chips and other catalog parts with the same pins, which can be meant instead.
+function alike(entry: CatalogEntry): CatalogEntry[] {
+  if (entry.gate) return [entry];
+  const same = (e: CatalogEntry) => e.pins.length === entry.pins.length && e.pins.every((p) => entry.pins.some((q) => q.name === p.name && (entry.family || q.number === p.number)));
+  return catalog.entries().filter((e) => e.family === entry.family && !e.gate && same(e));
+}
+
+// A part as a form: what it is, its value, and where each of its legs goes. Every choice is
+// made in the drawing at once.
+export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, onEdit, onKeep, onSave, fixing, onTurn, onRemove }: Props) {
+  const entry = part.part ? catalog.entry(part.part) : undefined;
+  const choices = entry ? alike(entry) : [];
+  const unnamed = pins.length === 2 && pins.every((p) => !p.name);
+  // Two legs that are not the same: the usual mistake is that they are the wrong way round.
+  const swaps = pins.length === 2 && !unnamed;
+  // The leg that goes to a voltage not in the list, while it is being typed.
+  const [typing, setTyping] = useState<{ pin: string; text: string; wrong?: boolean }>();
+  const addVolts = () => {
+    if (!typing) return;
+    const v = parseVolts(typing.text);
+    if (!v) return setTyping({ ...typing, wrong: true });
+    setTyping(undefined);
+    onEdit(moveLeg(circuit, typing.pin, { volts: v }));
+  };
+
+  return (
+    <div className="editor">
+      <div className="editor-title">
+        <strong>{part.ref}</strong>
+        {fixing && <span>Make it the same as on your schematic.</span>}
+      </div>
+
+      <label className="field">
+        <span>What it is</span>
+        {part.kind !== 'ic' ? (
+          <select value={part.kind} onChange={(e) => onEdit(changeKind(circuit, part.ref, e.target.value as PartKind))}>
+            {TWO_LEGS.map((k) => (
+              <option key={k} value={k}>
+                {KIND_NAME[k]}
+              </option>
+            ))}
+          </select>
+        ) : choices.length > 1 ? (
+          <select value={part.part} onChange={(e) => onEdit(changePart(circuit, part.ref, e.target.value))}>
+            {choices.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.id}, {e.description}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <b>{entry?.family && entry.family !== 'display' ? KIND_NAME[entry.family] : part.part}</b>
+        )}
+      </label>
+
+      {part.kind === 'led' ? (
+        <label className="field">
+          <span>Colour</span>
+          <select value={part.value ?? ''} onChange={(e) => onEdit({ ...circuit, parts: circuit.parts.map((p) => (p.ref === part.ref ? { ...p, value: e.target.value || undefined } : p)) })}>
+            {(LED_COLORS.includes(part.value ?? '') ? LED_COLORS : [part.value ?? '', ...LED_COLORS]).map((c) => (
+              <option key={c} value={c}>
+                {c || 'any'}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        (part.kind !== 'ic' || entry?.family === 'potentiometer') && (
+          <label className="field">
+            <span>{part.kind === 'diode' ? 'Type' : 'Value'}</span>
+            <input
+              className="mono"
+              value={draft}
+              placeholder={EXAMPLE[part.kind] ?? '10k'}
+              onChange={(e) => onDraft(e.target.value)}
+              onBlur={onKeep}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') onSave();
+                if (e.key === 'Escape') onDraft(part.value ?? '');
+              }}
+            />
+          </label>
+        )
+      )}
+      {error && <div className="field-error">{error}</div>}
+
+      <div className="legs" role="group" aria-label={`Where the legs of ${part.ref} go`}>
+        <div className="legs-name">{pins.length === 2 ? 'Its two legs go to' : 'Its legs go to'}</div>
+        {pins.map((p) => (
+          <Fragment key={p.pin}>
+            <Leg
+              circuit={circuit}
+              leg={p}
+              drawn={drawn}
+              typing={typing?.pin === p.pin}
+              onType={() => setTyping({ pin: p.pin, text: '' })}
+              onEdit={(next) => {
+                if (typing?.pin === p.pin) setTyping(undefined);
+                onEdit(next);
+              }}
+            />
+            {typing?.pin === p.pin && (
+              <div className="field field-more">
+                <span />
+                <input
+                  className="mono"
+                  value={typing.text}
+                  placeholder="5 V"
+                  aria-label="Voltage"
+                  autoFocus
+                  onChange={(e) => setTyping({ pin: p.pin, text: e.target.value })}
+                  onBlur={() => typing.text.trim() && addVolts()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') addVolts();
+                    if (e.key === 'Escape') setTyping(undefined);
+                  }}
+                />
+                {typing.wrong && <div className="field-error">Enter a voltage like 5, 9 or -12.</div>}
+              </div>
+            )}
+          </Fragment>
+        ))}
+      </div>
+
+      <button className="btn next" onClick={() => (typing ? addVolts() : onSave())}>
+        {fixing ? 'Save and continue' : 'Save'}
+      </button>
+      <div className="editor-more">
+        {swaps && (
+          <button onClick={() => onEdit(swapLegs(circuit, pins[0].pin, pins[1].pin))}>Swap the two legs</button>
+        )}
+        {onTurn && !fixing && <button onClick={onTurn}>Turn it</button>}
+        <button className="remove" onClick={onRemove}>
+          {fixing ? `My schematic has no ${part.ref}: remove it` : `Remove ${part.ref}`}
+        </button>
+      </div>
+      {part.kind === 'ic' && entry && checkedBy(entry) === 'ai' && <div className="editor-note">Its pins were compared with the datasheet by AI only so far.</div>}
+    </div>
+  );
+}
+
+// "R3, U1 OUT and 2 more": a list has to fit in one line.
+const inShort = (names: string[]) => listed(names.length > 4 ? [...names.slice(0, 3), `${names.length - 3} more`] : names);
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+function Leg({ circuit, leg, drawn, typing, onType, onEdit }: { circuit: Circuit; leg: PinWords; drawn: string[]; typing: boolean; onType: () => void; onEdit: (next: Circuit) => void }) {
+  const { pin } = leg;
+  const ref = pin.slice(0, pin.indexOf('.'));
+  const net = circuit.nets.find((n) => n.pins.includes(pin));
+  const supply = circuit.supplies.find((s) => s.net === net?.name);
+  const volts = [...new Set([...circuit.supplies.map((s) => s.volts), 0])].sort((a, b) => b - a);
+  const isSupply = (name: string) => circuit.supplies.some((s) => s.net === name);
+  const wires = circuit.nets.filter((n) => !isSupply(n.name)).map((n) => ({ name: n.name, words: inShort(netInWords(circuit, catalog, n.name, pin)) })).filter((w) => w.words);
+  const wired = new Set(circuit.nets.flatMap((n) => n.pins));
+  const free = drawn.filter((p) => !wired.has(p) && !p.startsWith(`${ref}.`));
+  const named = (p: string) => circuit.terminals?.find((t) => t.pin === p)?.name;
+
+  const choose = (value: string) => {
+    if (value === 'other') return onType();
+    const rest = value.slice(2);
+    onEdit(moveLeg(circuit, pin, value === '' ? undefined : value.startsWith('v:') ? { volts: Number(rest) } : value.startsWith('n:') ? { net: rest } : { pin: rest }));
+  };
+
+  return (
+    <label className="field">
+      <span className="leg-name">
+        {leg.name ? (
+          <>
+            {leg.number !== undefined && <i>{leg.number}</i>}
+            {leg.name}
+          </>
+        ) : (
+          <i className="leg-badge">{pin.slice(pin.indexOf('.') + 1)}</i>
+        )}
+      </span>
+      <select value={typing ? 'other' : supply ? `v:${supply.volts}` : wires.some((w) => w.name === net?.name) ? `n:${net?.name}` : ''} onChange={(e) => choose(e.target.value)}>
+        <optgroup label="Power">
+          {volts.map((v) => (
+            <option key={v} value={`v:${v}`}>
+              {capital(voltsName(v))}
+            </option>
+          ))}
+          <option value="other">Another voltage...</option>
+        </optgroup>
+        <optgroup label="Wires">
+          {wires.map((w) => (
+            <option key={w.name} value={`n:${w.name}`}>
+              {w.words}
+            </option>
+          ))}
+        </optgroup>
+        {free.length > 0 && (
+          <optgroup label="Legs without a wire">
+            {free.map((p) => (
+              <option key={p} value={`p:${p}`}>
+                {named(p) ?? pinInFull(circuit, catalog, p)}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        <option value="">Nothing</option>
+      </select>
+    </label>
+  );
+}

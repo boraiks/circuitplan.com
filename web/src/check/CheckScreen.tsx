@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Circuit } from '../../../core/src/circuit.ts';
-import { checkedBy } from '../../../core/src/catalog.ts';
 import { electricalChecks, wouldShortSupplies } from '../../../core/src/checks.ts';
 import { pinInFull, pinsInWords } from '../../../core/src/describe.ts';
 import { addPart, connectPins, connectSupply, disconnectPin, movePart, removePart, setSupplyVolts, splitNet, turnPart, voltsName } from '../../../core/src/edit.ts';
@@ -12,7 +11,8 @@ import { catalog } from '../data.ts';
 import { FinishTick } from '../FinishTick.tsx';
 import { AddPart, parseVolts, valueProblem } from './AddPart.tsx';
 import type { NewPart } from './AddPart.tsx';
-import { AskCard, PinTag } from './AskCard.tsx';
+import { AskCard } from './AskCard.tsx';
+import { KIND_NAME, PartEditor } from './PartEditor.tsx';
 import { PhotoSheet } from './PhotoSheet.tsx';
 import type { Photo } from './PhotoSheet.tsx';
 import { drawSchematic } from './schematic.ts';
@@ -37,21 +37,6 @@ interface Props {
   // It came from someone else's link.
   shared?: boolean;
 }
-
-const KIND_NAME: Record<string, string> = {
-  resistor: 'Resistor',
-  capacitor: 'Ceramic capacitor',
-  'capacitor-polarized': 'Electrolytic capacitor',
-  led: 'LED',
-  diode: 'Diode',
-  ic: 'Chip',
-  zener: 'Zener diode',
-  transistor: 'Transistor',
-  potentiometer: 'Potentiometer',
-  button: 'Push button',
-  display: '7-segment display',
-  buzzer: 'Buzzer',
-};
 
 const NUMBER: Record<number, string> = { 2: 'Two', 3: 'Three', 4: 'Four' };
 
@@ -113,8 +98,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const [history, setHistory] = useState<Circuit[]>([]);
   const [undone, setUndone] = useState<Circuit[]>([]);
   // A wire on its way: from a pin, or a supply looking for one.
-  // Afterwards it is back to the part it started from.
-  const [joining, setJoining] = useState<{ from?: string; volts?: number; back?: Selection }>();
+  const [joining, setJoining] = useState<{ from?: string; volts?: number }>();
   // The part that turned out different, while it is put right.
   const [fixing, setFixing] = useState<string>();
   const [askKey, setAskKey] = useState<string>();
@@ -249,6 +233,14 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const [least, most] = lookAt?.chip ? [0.1, 0.17] : lookAt?.gate ? [0.08, 0.13] : [0.05, 0.1];
   const look = spot && { ...spot, wide: Math.min(most, Math.max(least, (next / 1000) * 0.7)) };
 
+  // On a phone the sheet at the bottom must not cover the part it is about.
+  useEffect(() => {
+    if (selection?.kind !== 'part' || !window.matchMedia('(max-width: 820px)').matches) return;
+    const part = document.querySelector('.main.check .sch-selected')?.getBoundingClientRect();
+    const sheet = document.querySelector('.main.check .editor')?.getBoundingClientRect();
+    if (part && sheet && part.bottom + 24 > sheet.top) window.scrollBy({ top: part.bottom + 24 - sheet.top, behavior: 'smooth' });
+  }, [selection]);
+
   const part = selection?.kind === 'part' ? circuit.parts.find((p) => p.ref === selection.ref) : undefined;
   const wire = selection?.kind === 'wire' ? drawing.wires[selection.index] : undefined;
   const supplyPin = selection?.kind === 'supply' ? selection.pin : undefined;
@@ -261,10 +253,11 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const entryOf = part?.part ? catalog.entry(part.part) : undefined;
   const family = entryOf?.family;
   const geos = part ? drawing.parts.filter((g) => g.part.ref === part.ref) : [];
-  const partPins = pinsInWords(circuit, catalog, geos.flatMap((g) => g.pins.map((p) => p.id)));
+  // Every leg of a display, not only those that are drawn because they have wires.
+  const partPins = pinsInWords(circuit, catalog, part && family === 'display' ? entryOf!.pins.map((p) => `${part.ref}.${p.name}`) : geos.flatMap((g) => g.pins.map((p) => p.id))).sort((a, b) => (a.number ?? 0) - (b.number ?? 0));
   // A part drawn as a box stays as it is, and one with a symbol of its own turns by itself.
   const turnable = geos.find((g) => !g.chip && !g.symbol && (selection?.kind !== 'part' || !selection.key || g.key === selection.key));
-  const hasValue = part && (part.kind !== 'ic' || family === 'potentiometer');
+  const hasValue = part && part.kind !== 'led' && (part.kind !== 'ic' || family === 'potentiometer');
   // The circuit with the value that was typed, or nothing if it can't be used.
   const withValue = (): Circuit | undefined => {
     const value = draft.trim();
@@ -281,6 +274,8 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const savePart = () => {
     const next = withValue();
     if (!next) return;
+    // One that just became a resistor, for example. It can't be built without a value.
+    if (part && !draft.trim() && ['resistor', 'capacitor', 'capacitor-polarized'].includes(part.kind)) return setError('Enter a value first.');
     edit(next);
     const fixed = fixing ? drawing.parts.find((g) => g.key === fixing) : undefined;
     if (fixed) markSame(fixed, next);
@@ -313,14 +308,14 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     setSelection(undefined);
     setAdding(false);
     setConnectError('');
-    setJoining({ from, volts, back: selection?.kind === 'part' ? selection : undefined });
+    setJoining({ from, volts });
     // On a phone the drawing may be further up.
     if (window.matchMedia('(max-width: 820px)').matches) document.querySelector('.main.check .sch')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   };
   const pickPin = (pin: string) => {
     if (!joining) return;
     setConnectError('');
-    const { from, volts, back } = joining;
+    const { from, volts } = joining;
     if (volts !== undefined) return edit(connectSupply(circuit, pin, volts));
     if (!from || pin === from) return setJoining({ from: from ? undefined : pin });
     // A wire between two supplies is a short circuit: refuse it and say why.
@@ -329,7 +324,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     }
     const joined = connectPins(circuit, from, pin);
     if (joined === circuit) return setConnectError('Those two are joined already.');
-    edit(joined, back);
+    edit(joined);
   };
   // Every supply there is, and ground, which every circuit needs.
   const volts = [...new Set([...circuit.supplies.map((s) => s.volts), 0])].sort((a, b) => b - a);
@@ -402,6 +397,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
               connecting={!!joining}
               connectFrom={joining?.from}
               asked={asked?.key}
+              badges={partPins.length === 2 && partPins.every((p) => !p.name) ? partPins.map((p) => p.pin) : undefined}
               onSelect={select}
               onPickPin={pickPin}
               onMove={move}
@@ -528,14 +524,8 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           <div className="editor">
             <div className="editor-head">
               <div className="count">{joining.volts !== undefined ? capital(voltsName(joining.volts)) : joining.from ? pinLabel(joining.from) : 'Add a wire'}</div>
-              <button
-                className="btn small"
-                onClick={() => {
-                  setSelection(joining.back);
-                  setJoining(undefined);
-                }}
-              >
-                {joining.back ? 'Back' : 'Cancel'}
+              <button className="btn small" onClick={() => setJoining(undefined)}>
+                Cancel
               </button>
             </div>
             {joining.volts !== undefined ? (
@@ -550,7 +540,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
                 </div>
                 <div className="kinds" role="group" aria-label="Supplies">
                   {volts.map((v) => (
-                    <button key={v} onClick={() => edit(connectSupply(circuit, joining.from!, v), joining.back)}>
+                    <button key={v} onClick={() => edit(connectSupply(circuit, joining.from!, v))}>
                       {capital(voltsName(v))}
                     </button>
                   ))}
@@ -559,64 +549,35 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
             )}
             {connectError && <div className="field-error">{connectError}</div>}
             {joining.from && joinedTo.length > 0 && (
-              <button className="btn danger" onClick={() => edit(disconnectPin(circuit, joining.from!), joining.back)}>
+              <button className="btn danger" onClick={() => edit(disconnectPin(circuit, joining.from!))}>
                 Take {pinLabel(joining.from)} off its wire
               </button>
             )}
           </div>
         ) : part ? (
-          <div className="editor">
-            <div className="count">
-              {part.ref} · {KIND_NAME[family ?? part.kind] ?? part.kind}
-            </div>
-            {!hasValue ? (
-              <div className="detail">
-                <span className="mono">{part.part}</span>, {entryOf && checkedBy(entryOf) === 'ai' ? 'compared with its datasheet by AI only so far.' : 'compared with its datasheet by a person and by AI.'}
-              </div>
-            ) : (
-              <>
-                <div className="editor-row">
-                  <input
-                    key={part.ref}
-                    className="mono"
-                    value={draft}
-                    aria-label={`${part.ref} value`}
-                    onChange={(e) => {
-                      setDraft(e.target.value);
-                      setError('');
-                    }}
-                    onBlur={keepValue}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') savePart();
-                      if (e.key === 'Escape') setDraft(part.value ?? '');
-                    }}
-                  />
-                </div>
-                {error && <div className="field-error">{error}</div>}
-              </>
-            )}
-            <div className="pin-rows" role="group" aria-label={`Wires of ${part.ref}`}>
-              {partPins.map((p) => (
-                <button key={p.pin} onClick={() => join(p.pin)}>
-                  <PinTag p={p} />
-                  <span>{p.to.length ? listed(p.to) : 'no wire'}</span>
-                </button>
-              ))}
-            </div>
-            <div className="editor-row">
-              {turnable && (
-                <button className="btn" onClick={() => edit(turnPart(circuit, turnable.key, { x: turnable.x, y: turnable.y }), selection)}>
-                  Turn
-                </button>
-              )}
-              <button className="btn danger" onClick={() => edit(removePart(circuit, part.ref))}>
-                Remove {part.ref}
-              </button>
-            </div>
-            <button className="btn next" onClick={savePart}>
-              {fixing ? 'Save and continue' : 'Save'}
-            </button>
-          </div>
+          <PartEditor
+            key={part.ref}
+            circuit={circuit}
+            part={part}
+            pins={partPins}
+            drawn={drawing.pins.map((p) => p.id)}
+            draft={draft}
+            error={error}
+            onDraft={(value) => {
+              setDraft(value);
+              setError('');
+            }}
+            onEdit={(next) => {
+              edit(next, selection);
+              setDraft(next.parts.find((p) => p.ref === part.ref)?.value ?? '');
+              setError('');
+            }}
+            onKeep={keepValue}
+            onSave={savePart}
+            fixing={!!fixing}
+            onTurn={turnable && (() => edit(turnPart(circuit, turnable.key, { x: turnable.x, y: turnable.y }), selection))}
+            onRemove={() => edit(removePart(circuit, part.ref))}
+          />
         ) : wire ? (
           <div className="editor">
             <div className="count">Wire</div>

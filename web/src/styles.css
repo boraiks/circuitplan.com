@@ -228,13 +228,31 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .pin-list .pin-free { display: block; color: var(--text-2); font-size: 13px; }
 .pin-tag { font-family: var(--mono); font-size: 13px; color: var(--text-2); white-space: nowrap; }
 .pin-tag i { display: inline-block; min-width: 20px; font-style: normal; color: var(--text); font-weight: 600; }
+/* A part as a form: names on the left, choices on the right. */
+.editor-title strong { font-size: 18px; }
+.editor-title span { display: block; font-size: 14px; color: var(--text-2); }
+.field { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; align-items: center; font-size: 14px; }
+.field > span { color: var(--text-2); }
+.field b { font-weight: 600; }
+.field input, .field select { width: 100%; min-width: 0; height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background-color: var(--card); color: var(--text); font: inherit; font-size: 15px; }
+.field input.mono { font-family: var(--mono); }
+.field select { appearance: none; padding-right: 30px; text-overflow: ellipsis; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%235c6168' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; }
+.field input:focus, .field select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+.field-more .field-error { grid-column: 2; }
+.legs { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.legs-name { font-size: 14px; color: var(--text-2); }
+.leg-name { font-family: var(--mono); font-size: 13px; }
+.leg-name i { display: inline-block; min-width: 20px; font-style: normal; font-weight: 600; color: var(--text); }
+.leg-name .leg-badge { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-family: var(--sans); line-height: 24px; text-align: center; }
+.sch .sch-badge { pointer-events: none; }
+.sch .sch-badge circle { fill: var(--accent); stroke: var(--card); stroke-width: 1.5; }
+.sch .sch-badge text { fill: var(--on-accent); font-size: 10.5px; font-weight: 700; }
+.editor-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; }
+.editor-more button { border: 0; background: none; padding: 4px; font-size: 14px; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
+.editor-more button:hover { color: var(--text); }
+.editor-more .remove { color: var(--error); }
+.editor-note { font-size: 13px; color: var(--text-2); }
 .editor-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-/* Each leg with what it is joined to. A tap changes that. */
-.pin-rows { display: flex; flex-direction: column; }
-.pin-rows button { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 7px 4px; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; font-size: 14px; }
-.pin-rows button:first-child { border-top: 0; }
-.pin-rows button::after { content: 'Change'; color: var(--accent); font-size: 13px; }
-.pin-rows button:hover { background: var(--bg); }
 .kind-group { display: flex; flex-direction: column; gap: 6px; }
 .kind-name { font-size: 12px; color: var(--text-2); }
 .btn.small { padding: 6px 12px; font-size: 13px; flex: none; }
@@ -254,7 +272,10 @@ html:has(.app[data-page]) { overflow-y: scroll; }
   /* The question, or what is being changed, stays at the bottom of the screen, under the pictures. */
   .ask, .ask-done, .editor { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; padding: 12px var(--side) calc(12px + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px -12px rgba(22, 25, 29, 0.35); }
   .ask-body { min-height: 60px; max-height: 28vh; overflow-y: auto; }
-  .editor { border-width: 1px 0 0; background: var(--card); max-height: 44vh; overflow-y: auto; }
+  .editor { border-width: 1px 0 0; background: var(--card); max-height: 52vh; overflow-y: auto; }
+  .field input, .field select { font-size: 16px; }
+  .editor > .next { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 10px 0 16px var(--card); }
+  .editor-more, .editor-note { position: relative; z-index: 1; }
   .main.check:has(.ask, .ask-done, .editor) { padding-bottom: 262px; }
   .main.check:has(.ask, .editor) .actions { position: static; }
   .main.check:has(.ask-done) .actions { display: none; }

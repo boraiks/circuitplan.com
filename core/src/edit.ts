@@ -2,6 +2,7 @@
 // old one untouched, so the screen can keep a history for undo.
 
 import type { Family } from './catalog.ts';
+import { GENERIC_PINS } from './circuit.ts';
 import type { Circuit, Doubt, Net, Part, PartKind, SchematicLayout, Supply } from './circuit.ts';
 
 const isSupply = (c: Circuit, net: string) => c.supplies.some((s) => s.net === net);
@@ -103,7 +104,64 @@ export function setSupplyVolts(c: Circuit, net: string, volts: number): Circuit 
   };
 }
 
+// --- one leg ---
+
+// Where a leg is put: on a wire, on a pin that has none, on a supply, or nowhere.
+export type LegTarget = { net: string } | { pin: string } | { volts: number } | undefined;
+
+// Takes a leg off whatever it is on and puts it somewhere else. Nothing else moves with it.
+export function moveLeg(c: Circuit, pin: string, to: LegTarget): Circuit {
+  const now = netOf(c, pin);
+  if (to && 'net' in to && now?.name === to.net) return c;
+  if (to && 'volts' in to && c.supplies.some((s) => s.volts === to.volts && s.net === now?.name)) return c;
+  // A name printed at the old wire stays there, if anything is left of it.
+  const left = now?.pins.find((p) => p !== pin);
+  const terminals = c.terminals?.flatMap((t) => (t.pin !== pin ? [t] : left ? [{ ...t, pin: left }] : []));
+  const off: Circuit = { ...disconnectPin(c, pin), ...(terminals ? { terminals } : {}) };
+  if (!to) return off;
+  if ('volts' in to) return connectSupply(off, pin, to.volts);
+  if ('pin' in to) return connectPins(off, pin, to.pin);
+  return { ...off, nets: off.nets.map((n) => (n.name === to.net ? { ...n, pins: [...n.pins, pin] } : n)) };
+}
+
+const renamePins = (c: Circuit, name: (pin: string) => string): Circuit => ({
+  ...c,
+  nets: c.nets.map((n) => ({ ...n, pins: n.pins.map(name) })),
+  ...(c.terminals ? { terminals: c.terminals.map((t) => ({ ...t, pin: name(t.pin) })) } : {}),
+  ...(c.doubts ? { doubts: c.doubts.map((d) => ({ ...d, pins: [name(d.pins[0]), name(d.pins[1])] as [string, string], ...(d.away ? { away: d.away.map(name) } : {}) })) } : {}),
+});
+
+// The other way round: each of the two pins gets the other's wires.
+export const swapLegs = (c: Circuit, a: string, b: string): Circuit => renamePins(c, (pin) => (pin === a ? b : pin === b ? a : pin));
+
 // --- parts ---
+
+const STORES_VALUE: Partial<Record<PartKind, string>> = { capacitor: 'farads', 'capacitor-polarized': 'farads', resistor: 'ohms' };
+
+// A part with two legs that is really another kind: its wires stay where they are. The value
+// stays only where it means the same.
+export function changeKind(c: Circuit, ref: string, kind: PartKind): Circuit {
+  const part = c.parts.find((p) => p.ref === ref);
+  const [from, to] = [part && GENERIC_PINS[part.kind], GENERIC_PINS[kind]];
+  if (!part || !from || !to || part.kind === kind) return c;
+  const same = STORES_VALUE[kind] !== undefined && STORES_VALUE[kind] === STORES_VALUE[part.kind];
+  const value = same ? part.value : kind === 'led' ? 'red' : undefined;
+  const renamed = renamePins(c, (pin) => {
+    const i = from.findIndex((name) => pin === `${ref}.${name}`);
+    return i < 0 ? pin : `${ref}.${to[i]}`;
+  });
+  return { ...renamed, parts: c.parts.map((p) => (p === part ? { ref, kind, ...(value === undefined ? {} : { value }) } : p)) };
+}
+
+// Another catalog part in its place, with the same pin names. Drawn as that part is drawn.
+export function changePart(c: Circuit, ref: string, id: string): Circuit {
+  const { [ref]: _, ...symbols } = c.layout?.symbols ?? {};
+  return {
+    ...c,
+    parts: c.parts.map((p) => (p.ref === ref ? { ...p, part: id } : p)),
+    ...(c.layout ? { layout: { ...c.layout, ...(c.layout.symbols ? { symbols } : {}) } } : {}),
+  };
+}
 
 type Spot = { x: number; y: number };
 

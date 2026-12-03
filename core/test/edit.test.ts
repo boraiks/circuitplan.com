@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createCatalog } from '../src/catalog.ts';
-import { addPart, connectPins, connectSupply, disconnectPin, movePart, removePart, setSupplyVolts, splitNet, turnPart } from '../src/edit.ts';
+import { addPart, changeKind, changePart, connectPins, connectSupply, disconnectPin, moveLeg, movePart, removePart, setSupplyVolts, splitNet, swapLegs, turnPart } from '../src/edit.ts';
 import { validateCircuit } from '../src/validate.ts';
 import { loadCatalogEntries, loadFixture } from './helpers.ts';
 
@@ -165,4 +165,57 @@ test('removing a part forgets where it was in the photo', () => {
   const c = loadFixture('ne555-blinker');
   const read = { ...c, layout: { ...c.layout!, seen: { R1: [{ x: 1, y: 2 }], R2: [{ x: 3, y: 4 }] } } };
   assert.deepEqual(Object.keys(removePart(read, 'R1').layout!.seen!), ['R2']);
+});
+
+test('one leg moves to another wire, and nothing moves with it', () => {
+  const c = loadFixture('ne555-blinker');
+  const out = moveLeg(c, 'U1.TRIG', { net: 'GND' });
+  assert.equal(net(out, 'U1.TRIG'), 'GND');
+  assert.equal(net(out, 'U1.THRES'), 'TIMING');
+  // Off a supply, onto another one it did not have.
+  const five = moveLeg(c, 'U1.RESET', { volts: -5 });
+  assert.equal(net(five, 'U1.RESET'), '-5V');
+  assert.equal(net(five, 'U1.VCC'), 'VCC');
+  // A wire to a pin that has none, and no wire at all.
+  const free = moveLeg(c, 'U1.CONT', undefined);
+  assert.equal(net(free, 'U1.CONT'), undefined);
+  const again = moveLeg(free, 'U1.TRIG', { pin: 'U1.CONT' });
+  assert.equal(net(again, 'U1.TRIG'), net(again, 'U1.CONT'));
+  assert.deepEqual(validateCircuit(moveLeg(free, 'U1.CONT', { net: net(c, 'U1.CONT') ?? 'GND' }), catalog).filter((i) => i.code === 'PIN_IN_TWO_NETS'), []);
+  // Where it is already: nothing changes.
+  assert.equal(moveLeg(c, 'U1.TRIG', { net: 'TIMING' }), c);
+  assert.equal(moveLeg(c, 'U1.GND', { volts: 0 }), c);
+});
+
+test('a name printed at a wire stays with the wire when the leg leaves it', () => {
+  const c = { ...loadFixture('ne555-blinker'), terminals: [{ name: 'VOUT', pin: 'U1.OUT' }] };
+  assert.deepEqual(moveLeg(c, 'U1.OUT', { volts: 0 }).terminals, [{ name: 'VOUT', pin: 'R3.1' }]);
+});
+
+test('a part read the wrong way round is turned round with its wires', () => {
+  const c = loadFixture('ne555-blinker');
+  const out = swapLegs(c, 'D1.A', 'D1.K');
+  assert.equal(net(out, 'D1.K'), net(c, 'D1.A'));
+  assert.equal(net(out, 'D1.A'), 'GND');
+  assert.deepEqual(validateCircuit(out, catalog), []);
+});
+
+test('a part read as the wrong kind keeps its wires', () => {
+  const c = loadFixture('ne555-blinker');
+  const out = changeKind(c, 'C1', 'capacitor');
+  assert.equal(net(out, 'C1.1'), net(c, 'C1.+'));
+  assert.equal(out.parts.find((p) => p.ref === 'C1')!.value, c.parts.find((p) => p.ref === 'C1')!.value);
+  const led = changeKind(c, 'R1', 'led');
+  assert.deepEqual(led.parts.find((p) => p.ref === 'R1'), { ref: 'R1', kind: 'led', value: 'red' });
+  assert.equal(net(led, 'R1.K'), net(c, 'R1.2'));
+  assert.equal(changeKind(c, 'R1', 'diode').parts.find((p) => p.ref === 'R1')!.value, undefined);
+  assert.equal(changeKind(c, 'U1', 'led'), c);
+});
+
+test('another transistor in its place is drawn as that one', () => {
+  const { circuit, ref } = addPart(loadFixture('ne555-blinker'), 'ic', undefined, '2N3904', 'transistor');
+  const drawn = { ...circuit, layout: { ...circuit.layout!, symbols: { [ref]: 'npn' as const } } };
+  const out = changePart(drawn, ref, '2N3906');
+  assert.equal(out.parts.find((p) => p.ref === ref)!.part, '2N3906');
+  assert.deepEqual(out.layout!.symbols, {});
 });

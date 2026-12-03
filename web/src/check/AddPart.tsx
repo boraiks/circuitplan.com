@@ -11,11 +11,15 @@ export interface NewPart {
   entry?: CatalogEntry;
 }
 
+export const LED_COLORS = ['red', 'green', 'yellow', 'blue', 'white'];
+
 interface Item {
   id: string;
   label: string;
   // The value it is asked for, if it has one.
   example?: string;
+  // Or the ones to choose from.
+  values?: string[];
   part?: { kind: PartKind; entry?: CatalogEntry };
 }
 
@@ -23,7 +27,7 @@ const BASIC: Item[] = [
   { id: 'resistor', label: 'Resistor', example: '10k', part: { kind: 'resistor' } },
   { id: 'capacitor', label: 'Ceramic capacitor', example: '100n', part: { kind: 'capacitor' } },
   { id: 'capacitor-polarized', label: 'Electrolytic capacitor', example: '10u', part: { kind: 'capacitor-polarized' } },
-  { id: 'led', label: 'LED', example: 'red', part: { kind: 'led' } },
+  { id: 'led', label: 'LED', values: LED_COLORS, part: { kind: 'led' } },
   { id: 'diode', label: 'Diode', part: { kind: 'diode' } },
   { id: 'zener', label: 'Zener diode', example: '5V1', part: { kind: 'zener' } },
 ];
@@ -72,7 +76,7 @@ export function AddPart({ onAdd, onSupply, onCancel }: { onAdd: (p: NewPart) => 
   const pick = (i: Item) => {
     setError('');
     setValue('');
-    if (i.example) return setItem(item === i ? undefined : i);
+    if (i.example || i.values) return setItem(item === i ? undefined : i);
     if (i.part) onAdd(i.part);
     else onSupply(0);
   };
@@ -82,7 +86,7 @@ export function AddPart({ onAdd, onSupply, onCancel }: { onAdd: (p: NewPart) => 
       const volts = parseVolts(value);
       return volts ? onSupply(volts) : setError('Enter a voltage like 5, 9 or -12.');
     }
-    const problem = item.part.kind === 'led' && !value.trim() ? undefined : valueProblem(item.part.kind, value, item.part.entry);
+    const problem = valueProblem(item.part.kind, value, item.part.entry);
     if (problem) return setError(problem);
     onAdd({ ...item.part, value: value.trim() || undefined });
   };
@@ -100,12 +104,21 @@ export function AddPart({ onAdd, onSupply, onCancel }: { onAdd: (p: NewPart) => 
           <div className="kind-name">{g.name}</div>
           <div className="kinds" role="group" aria-label={g.name}>
             {g.items.map((i) => (
-              <button key={i.id} title={i.part?.entry?.description} aria-pressed={i.example ? item === i : undefined} onClick={() => pick(i)}>
+              <button key={i.id} title={i.part?.entry?.description} aria-pressed={i.example || i.values ? item === i : undefined} onClick={() => pick(i)}>
                 {i.label}
               </button>
             ))}
           </div>
-          {item && g.items.includes(item) && (
+          {item?.values && g.items.includes(item) && (
+            <div className="kinds" role="group" aria-label="Colour">
+              {item.values.map((v) => (
+                <button key={v} onClick={() => onAdd({ ...item.part!, value: v })}>
+                  {v}
+                </button>
+              ))}
+            </div>
+          )}
+          {item?.example && g.items.includes(item) && (
             <>
               <div className="editor-row">
                 <input

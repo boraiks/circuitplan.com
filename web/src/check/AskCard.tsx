@@ -39,7 +39,7 @@ export function PinList({ pins }: { pins: PinWords[] }) {
   );
 }
 
-export const PinTag = ({ p }: { p: PinWords }) => (
+const PinTag = ({ p }: { p: PinWords }) => (
   <span className="pin-tag">
     {p.number !== undefined && <i>{p.number}</i>}
     {p.name || `leg ${p.pin.slice(p.pin.indexOf('.') + 1)}`}
