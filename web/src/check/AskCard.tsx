@@ -62,10 +62,16 @@ export function AskCard({ name, pins, done, total, compare, onSame, onFix }: Pro
         <PinList pins={pins} />
       </div>
       <div className="doubt-actions">
-        <button className={compare ? 'btn next' : 'btn'} onClick={onSame}>
+        <button className="btn next" onClick={onSame}>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 8.6L6.4 12L13 4.6" />
+          </svg>
           {compare ? 'Same as mine' : 'Looks right'}
         </button>
         <button className="btn" onClick={onFix}>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 13L3.6 10.2L10.6 3.2A1.5 1.5 0 0 1 12.8 5.4L5.8 12.4Z" />
+          </svg>
           Fix it
         </button>
       </div>

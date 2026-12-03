@@ -197,7 +197,16 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .sch-zoom button { border: 0; background: transparent; min-width: 30px; height: 28px; border-radius: 999px; font-size: 15px; color: var(--text-2); }
 .sch-zoom button:disabled { color: var(--line); cursor: default; }
 .sch-zoom button:not(:disabled):hover { background: var(--bg); color: var(--text); }
-.check-head { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+/* What changes the drawing is at the drawing. The panel next to it asks the questions. */
+.sch-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; width: 100%; }
+.sch-tools { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.tool { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px 0 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--text); font-size: 14px; }
+.tool svg { color: var(--accent); }
+.tool:hover { border-color: var(--accent); }
+.tool[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.tool[aria-pressed='true'] svg { color: inherit; }
+.sch-hint { align-self: center; padding: 4px 12px; border-radius: 999px; font-size: 13px; color: var(--text-2); text-align: center; }
+.sch-hint[data-now] { background: var(--accent-soft); color: #0b5444; font-weight: 600; }
 .undo { display: flex; flex: none; gap: 2px; }
 .undo button { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 10px; background: transparent; color: var(--text-2); }
 .undo button:not(:disabled):hover { background: var(--bg); color: var(--text); }
@@ -214,7 +223,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .ask-body { min-height: 74px; }
 .ask-body strong { font-size: 17px; }
 .ask-text { font-size: 15px; }
-.ask .btn { flex: 1; padding: 10px; }
+.ask .btn { display: flex; align-items: center; justify-content: center; gap: 8px; flex: 1; padding: 10px; }
 .ask-done { padding: 16px; border-radius: 12px; background: var(--accent-soft); }
 .ask-done-head { display: flex; align-items: center; gap: 16px; }
 .ask-done-head strong { display: block; font-size: 19px; line-height: 1.25; }
@@ -253,8 +262,18 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .editor-more .remove { color: var(--error); }
 .editor-note { font-size: 13px; color: var(--text-2); }
 .editor-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.kind-group { display: flex; flex-direction: column; gap: 6px; }
-.kind-name { font-size: 12px; color: var(--text-2); }
+.editor-head strong { font-size: 18px; }
+.search { position: relative; }
+.search svg { position: absolute; left: 12px; top: 13px; color: var(--text-2); pointer-events: none; }
+.search input { width: 100%; height: 44px; padding: 0 10px 0 38px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); font: inherit; font-size: 16px; }
+.search input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+.kind-group { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.kind-name { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.tile { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); text-align: left; font-size: 14px; line-height: 1.25; }
+.tile:hover { border-color: var(--accent); background: var(--accent-soft); }
+.tile small { display: block; font-size: 12px; color: var(--text-2); }
+.sch.part-icon { flex: none; width: 40px; height: 38px; }
 .btn.small { padding: 6px 12px; font-size: 13px; flex: none; }
 .btn:disabled { color: var(--line); cursor: default; }
 .btn.next:disabled { color: var(--on-accent); opacity: 0.4; }
@@ -280,14 +299,14 @@ html:has(.app[data-page]) { overflow-y: scroll; }
   .main.check:has(.ask, .editor) .actions { position: static; }
   .main.check:has(.ask-done) .actions { display: none; }
   .ask-done-build { display: block; margin-top: 12px; }
-  .check-head .detail { display: none; }
+  /* As high with two results as with all of them, so that the search stays above the keyboard. */
+  .editor.add-part { height: 78vh; max-height: none; }
+  .sch-hint { display: none; }
   /* On narrow screens the page scrolls as a whole instead of each panel scrolling inside. */
   .app { height: auto; min-height: 100%; }
   .main { flex: none; }
   .sch-panel { overflow: visible; }
 }
-.add-row { display: flex; gap: 8px; }
-.add-row .btn { flex: 1; }
 .kinds { display: flex; flex-wrap: wrap; gap: 6px; }
 .kinds button { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 4px 11px; font-size: 13px; color: var(--text-2); }
 .kinds button:hover { border-color: var(--accent); color: var(--text); }

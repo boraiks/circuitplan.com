@@ -102,6 +102,8 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   // The part that turned out different, while it is put right.
   const [fixing, setFixing] = useState<string>();
   const [askKey, setAskKey] = useState<string>();
+  // The part that was just added.
+  const [added, setAdded] = useState<string>();
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
   const [blocked, setBlocked] = useState('');
@@ -172,6 +174,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     setSelection(s);
     setFixing(undefined);
     setAdding(false);
+    setAdded(undefined);
     setError('');
     if (s?.kind === 'part') setDraft(circuit.parts.find((p) => p.ref === s.ref)?.value ?? '');
     if (s?.kind === 'supply') setDraft(String(supplyAt(s.pin)?.volts ?? ''));
@@ -304,9 +307,13 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     return s ? voltsName(s.volts) : '';
   };
 
+  // The drawing has to be there to change it.
+  const toDrawing = () => {
+    if (views === 'photo') setViews('both');
+  };
   const join = (from?: string, volts?: number) => {
-    setSelection(undefined);
-    setAdding(false);
+    select(undefined);
+    toDrawing();
     setConnectError('');
     setJoining({ from, volts });
     // On a phone the drawing may be further up.
@@ -359,6 +366,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     const { circuit: next, ref } = addPart(circuit, kind, value, entry?.id, entry?.family);
     setAdding(false);
     setFixing(undefined);
+    setAdded(ref);
     setError('');
     setDraft(value ?? '');
     edit(next, { kind: 'part', ref, key: ref });
@@ -368,25 +376,73 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const buildButton = (
     <div style={{ flex: 1 }}>
       {blocked && <div className="field-error">{blocked}</div>}
-      <button className={editing || (asked && !example) ? 'btn' : 'btn next'} style={{ width: '100%' }} onClick={build}>
-        Looks right, build it
+      <button className={allSame ? 'btn next' : 'btn'} style={{ width: '100%' }} onClick={build}>
+        {allSame ? 'Build it' : 'Skip and build'}
       </button>
     </div>
   );
+  // What can be done in the drawing right now.
+  const hint = !joining
+    ? 'Tap anything to change it. Drag a part to move it.'
+    : joining.volts !== undefined
+      ? `Tap the leg that goes to ${voltsName(joining.volts)}.`
+      : joining.from
+        ? 'Now tap the leg it goes to.'
+        : 'Tap the leg where the wire starts.';
 
   const shownViews = photo ? views : 'drawing';
   return (
     <main className="main check">
       <section className="panel sch-panel" aria-label="Schematic">
-        {photo && (
-          <div className="views sch-views" role="group" aria-label="Show">
-            {VIEWS.map((v) => (
-              <button key={v.id} aria-pressed={views === v.id} onClick={() => setViews(v.id)}>
-                {v.label}
+        <div className="sch-bar">
+          {photo && (
+            <div className="views sch-views" role="group" aria-label="Show">
+              {VIEWS.map((v) => (
+                <button key={v.id} aria-pressed={views === v.id} onClick={() => setViews(v.id)}>
+                  {v.label}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="sch-tools" role="group" aria-label="Change the drawing">
+            <button
+              className="tool"
+              aria-pressed={adding}
+              onClick={() => {
+                const on = !adding;
+                setJoining(undefined);
+                select(undefined);
+                setAdding(on);
+                if (on) toDrawing();
+              }}
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                <path d="M8 3V13M3 8H13" />
+              </svg>
+              Add a part
+            </button>
+            <button className="tool" aria-pressed={!!joining} onClick={() => (joining ? setJoining(undefined) : join())}>
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 11.2V4H13V8.8" />
+                <circle cx="3" cy="12.8" r="1.6" />
+                <circle cx="13" cy="10.4" r="1.6" />
+              </svg>
+              Add a wire
+            </button>
+            <div className="undo">
+              <button onClick={undo} disabled={history.length === 0} aria-label="Undo" title="Undo">
+                <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M6.5 4L3 7.5 6.5 11M3.4 7.5H10a4 4 0 0 1 0 8H7.5" />
+                </svg>
               </button>
-            ))}
+              <button onClick={redo} disabled={undone.length === 0} aria-label="Redo" title="Redo">
+                <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M11.5 4L15 7.5 11.5 11M14.6 7.5H8a4 4 0 0 0 0 8h2.5" />
+                </svg>
+              </button>
+            </div>
           </div>
-        )}
+        </div>
         {/* Wide pictures are bigger one above the other. */}
         <div className="sheets" data-views={shownViews} data-stacked={photo && photo.width > photo.height * 1.45 ? '' : undefined}>
           {photo && shownViews !== 'drawing' && <PhotoSheet photo={photo} look={look} />}
@@ -404,24 +460,17 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
             />
           )}
         </div>
+        {shownViews !== 'photo' && (
+          <div className="sch-hint" data-now={joining ? '' : undefined}>
+            {hint}
+          </div>
+        )}
       </section>
       <section className="panel step-panel">
         <div className="check-head">
-          <div>
-            <h1 className="title">{example ? 'Check the circuit' : shared ? 'Check what you were sent' : 'Check what we read'}</h1>
-            <div className="detail">Tap a part, a wire or a supply mark to change it. Drag a part to move it.</div>
-          </div>
-          <div className="undo">
-            <button onClick={undo} disabled={history.length === 0} aria-label="Undo" title="Undo">
-              <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M6.5 4L3 7.5 6.5 11M3.4 7.5H10a4 4 0 0 1 0 8H7.5" />
-              </svg>
-            </button>
-            <button onClick={redo} disabled={undone.length === 0} aria-label="Redo" title="Redo">
-              <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M11.5 4L15 7.5 11.5 11M14.6 7.5H8a4 4 0 0 0 0 8h2.5" />
-              </svg>
-            </button>
+          <h1 className="title">{example ? 'Check the circuit' : shared ? 'Check what you were sent' : 'Check what we read'}</h1>
+          <div className="detail">
+            {circuit.parts.length} parts, {circuit.nets.length} connections
           </div>
         </div>
 
@@ -432,7 +481,8 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           </div>
         )}
 
-        {separate.length > 1 && !both && (
+        {/* One thing at a time: these come back when what is open is done. */}
+        {!editing && separate.length > 1 && !both && (
           <div className="choice" role="group" aria-label="Separate circuits">
             <div>
               <strong>{NUMBER[separate.length] ?? separate.length} separate circuits</strong>
@@ -449,7 +499,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           </div>
         )}
 
-        {missing.map((m) => (
+        {!editing && missing.map((m) => (
           <div key={m.refs.join()} className="choice" role="group" aria-label={`Instead of ${m.part}`}>
             <div>
               <strong>{m.part} isn't in our parts list</strong>
@@ -463,7 +513,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           </div>
         ))}
 
-        {adapters.map((a) => (
+        {!editing && adapters.map((a) => (
           <div key={a.chip.id} className="choice" role="group" aria-label={`${a.chip.partNumber} on a breadboard`}>
             <div>
               <strong>{a.chip.partNumber} needs an adapter board</strong>
@@ -501,7 +551,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           )
         )}
 
-        {doubts.map((d, i) => (
+        {!editing && doubts.map((d, i) => (
           <div key={d.pins.join()} className="doubt" role="alert">
             <div>
               <strong>Not sure about this wire</strong>
@@ -523,20 +573,20 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
         {joining ? (
           <div className="editor">
             <div className="editor-head">
-              <div className="count">{joining.volts !== undefined ? capital(voltsName(joining.volts)) : joining.from ? pinLabel(joining.from) : 'Add a wire'}</div>
+              <strong>{joining.volts !== undefined ? capital(voltsName(joining.volts)) : joining.from ? pinLabel(joining.from) : 'Add a wire'}</strong>
               <button className="btn small" onClick={() => setJoining(undefined)}>
                 Cancel
               </button>
             </div>
             {joining.volts !== undefined ? (
-              <div className="detail">Tap the pin it goes to.</div>
+              <div className="detail">{hint}</div>
             ) : !joining.from ? (
-              <div className="detail">Tap the first pin.</div>
+              <div className="detail">{hint}</div>
             ) : (
               <>
                 <div className="detail">
                   {joinedTo.length > 0 && `Now joined to ${listed(joinedTo)}. `}
-                  Tap the pin to join it to, or pick a supply.
+                  Now tap the leg it goes to, or pick a supply.
                 </div>
                 <div className="kinds" role="group" aria-label="Supplies">
                   {volts.map((v) => (
@@ -569,20 +619,25 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
             }}
             onEdit={(next) => {
               edit(next, selection);
-              setDraft(next.parts.find((p) => p.ref === part.ref)?.value ?? '');
+              // What is being typed stays, unless the value itself was changed.
+              const value = next.parts.find((p) => p.ref === part.ref)?.value;
+              if (value !== part.value) setDraft(value ?? '');
               setError('');
             }}
             onKeep={keepValue}
             onSave={savePart}
             fixing={!!fixing}
+            added={added === part.ref}
             onTurn={turnable && (() => edit(turnPart(circuit, turnable.key, { x: turnable.x, y: turnable.y }), selection))}
             onRemove={() => edit(removePart(circuit, part.ref))}
           />
         ) : wire ? (
           <div className="editor">
-            <div className="count">Wire</div>
-            <div className="detail">
-              {pinLabel(wire.pins[0])} to {pinLabel(wire.pins[1])}
+            <div className="editor-title">
+              <strong>Wire</strong>
+              <span>
+                {pinLabel(wire.pins[0])} to {pinLabel(wire.pins[1])}
+              </span>
             </div>
             <button className="btn danger" onClick={() => edit(splitNet(circuit, wire.net, farSide(drawing.wires, wire)))}>
               Remove this wire
@@ -593,7 +648,10 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           </div>
         ) : supplyPin && supply ? (
           <div className="editor">
-            <div className="count">{supply.volts === 0 ? 'Ground' : `${voltsName(supply.volts)} supply`}</div>
+            <div className="editor-title">
+              <strong>{supply.volts === 0 ? 'Ground' : `${voltsName(supply.volts)} supply`}</strong>
+              <span>{pinLabel(supplyPin)} is connected here.</span>
+            </div>
             {supply.volts !== 0 && (
               <>
                 <div className="editor-row">
@@ -615,7 +673,6 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
                 {error && <div className="field-error">{error}</div>}
               </>
             )}
-            <div className="detail">{pinLabel(supplyPin)} is connected here.</div>
             <button className="btn danger" onClick={() => edit(disconnectPin(circuit, supplyPin))}>
               Disconnect {pinLabel(supplyPin)}
             </button>
@@ -624,19 +681,10 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
             </button>
           </div>
         ) : adding ? (
-          <AddPart onAdd={addNew} onSupply={(v) => join(undefined, v)} onCancel={() => setAdding(false)} />
-        ) : (
-          <div className="add-row">
-            <button className="btn" onClick={() => join()}>
-              Add a wire
-            </button>
-            <button className="btn" onClick={() => setAdding(true)}>
-              Add a part
-            </button>
-          </div>
-        )}
+          <AddPart volts={volts} onAdd={addNew} onSupply={(v) => join(undefined, v)} onCancel={() => setAdding(false)} />
+        ) : null}
 
-        {shownNotes.length > 0 && (
+        {!editing && shownNotes.length > 0 && (
           <details className="read-notes" open>
             <summary>From the reading ({shownNotes.length})</summary>
             <ul>
@@ -667,13 +715,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           </ul>
         )}
 
-        <div className="count">
-          {circuit.parts.length} parts · {circuit.nets.length} connections
-        </div>
-
-        <div className="actions">
-          {buildButton}
-        </div>
+        {!editing && <div className="actions">{buildButton}</div>}
       </section>
     </main>
   );

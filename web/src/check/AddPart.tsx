@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import type { CatalogEntry } from '../../../core/src/catalog.ts';
 import type { PartKind } from '../../../core/src/circuit.ts';
+import { voltsName } from '../../../core/src/edit.ts';
 import { parseValue } from '../../../core/src/values.ts';
 import { catalog } from '../data.ts';
 import { groups } from '../parts/library.ts';
+import { PartIcon } from './PartIcon.tsx';
+import type { IconName } from './PartIcon.tsx';
 
 export interface NewPart {
   kind: PartKind;
@@ -16,42 +19,55 @@ export const LED_COLORS = ['red', 'green', 'yellow', 'blue', 'white'];
 interface Item {
   id: string;
   label: string;
-  // The value it is asked for, if it has one.
-  example?: string;
-  // Or the ones to choose from.
-  values?: string[];
-  part?: { kind: PartKind; entry?: CatalogEntry };
+  // A few words under the name.
+  about?: string;
+  icon: IconName;
+  // Other words people look for it with.
+  also?: string;
+  part?: NewPart;
+  // A supply.
+  volts?: number;
 }
 
 const BASIC: Item[] = [
-  { id: 'resistor', label: 'Resistor', example: '10k', part: { kind: 'resistor' } },
-  { id: 'capacitor', label: 'Ceramic capacitor', example: '100n', part: { kind: 'capacitor' } },
-  { id: 'capacitor-polarized', label: 'Electrolytic capacitor', example: '10u', part: { kind: 'capacitor-polarized' } },
-  { id: 'led', label: 'LED', values: LED_COLORS, part: { kind: 'led' } },
-  { id: 'diode', label: 'Diode', part: { kind: 'diode' } },
-  { id: 'zener', label: 'Zener diode', example: '5V1', part: { kind: 'zener' } },
+  { id: 'resistor', label: 'Resistor', icon: 'resistor', also: 'ohm', part: { kind: 'resistor' } },
+  { id: 'capacitor', label: 'Ceramic capacitor', icon: 'capacitor', also: 'cap condenser', part: { kind: 'capacitor' } },
+  { id: 'capacitor-polarized', label: 'Electrolytic capacitor', icon: 'capacitor-polarized', also: 'cap condenser polarized', part: { kind: 'capacitor-polarized' } },
+  { id: 'led', label: 'LED', icon: 'led', also: 'light lamp diode', part: { kind: 'led', value: 'red' } },
+  { id: 'diode', label: 'Diode', icon: 'diode', also: 'rectifier 1N4148 1N4007', part: { kind: 'diode' } },
+  { id: 'zener', label: 'Zener diode', icon: 'zener', also: 'regulator', part: { kind: 'zener' } },
 ];
 
+const ALSO: Record<string, string> = {
+  potentiometer: 'pot trimmer trimpot variable resistor knob',
+  button: 'switch pushbutton',
+  buzzer: 'beeper speaker sounder',
+  transistor: 'bjt',
+  display: 'seven segment digit led',
+  opamp: 'operational amplifier',
+  not: 'not gate',
+};
+// "SN74LS00N" is also the 7400.
+const alsoOf = (e: CatalogEntry): string => `${e.manufacturer} ${ALSO[e.family ?? ''] ?? ''} ${ALSO[e.gate ?? ''] ?? ''} ${e.partNumber.replace(/^SN74LS(\d+).*$/, '74$1 74LS$1')}`;
+
+const iconOf = (e: CatalogEntry): IconName => {
+  if (e.family === 'transistor') return /pnp/i.test(e.description) ? 'pnp' : 'npn';
+  return e.family ?? e.gate ?? 'chip';
+};
+
 // Everything in the catalog that may be built, in the groups of the parts page.
-const GROUPS: { name: string; items: Item[] }[] = [
-  ...groups.map((g) => ({
+const GROUPS: { name: string; items: Item[] }[] = groups
+  .map((g) => ({
     name: g.name,
     items: [
       ...(g.name === 'Basics' ? BASIC : []),
       ...g.items.flatMap((i): Item[] => {
         const entry = i.chip && catalog.entry(i.chip.id);
-        return entry ? [{ id: entry.id, label: i.name, ...(entry.family === 'potentiometer' ? { example: '10k' } : {}), part: { kind: 'ic', entry } }] : [];
+        return entry ? [{ id: entry.id, label: i.name, about: g.name === 'Basics' ? undefined : i.short, icon: iconOf(entry), also: alsoOf(entry), part: { kind: 'ic', entry } }] : [];
       }),
     ],
-  })),
-  {
-    name: 'Power',
-    items: [
-      { id: 'ground', label: 'Ground' },
-      { id: 'supply', label: 'Supply', example: '5' },
-    ],
-  },
-].filter((g) => g.items.length > 0);
+  }))
+  .filter((g) => g.items.length > 0);
 
 // "5", "+5 V", "-12v", "3,3" to volts.
 export function parseVolts(text: string): number | undefined {
@@ -68,80 +84,145 @@ export function valueProblem(kind: PartKind, value: string, entry?: CatalogEntry
   return kind === 'resistor' || kind === 'ic' ? 'Try a value like 470, 4k7 or 1M.' : 'Try a value like 100n, 10u or 22p.';
 }
 
-export function AddPart({ onAdd, onSupply, onCancel }: { onAdd: (p: NewPart) => void; onSupply: (volts: number) => void; onCancel: () => void }) {
-  const [item, setItem] = useState<Item>();
-  const [value, setValue] = useState('');
-  const [error, setError] = useState('');
+const bare = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+// Every word has to be in it somewhere: "op amp", "opamp" and "OP-AMP" find the same parts.
+// Names that begin with what was typed come first, then words that do: OR before NOR.
+function find(items: Item[], text: string): Item[] {
+  const words = text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  if (!words.length) return [];
+  const all = bare(text);
+  return items
+    .flatMap((i) => {
+      const name = bare(`${i.label} ${i.id}`);
+      const text = `${i.label} ${i.id} ${i.about ?? ''} ${i.part?.entry?.description ?? ''} ${i.also ?? ''}`.toLowerCase();
+      const everything = bare(text);
+      if (!everything.includes(all) && !words.every((w) => everything.includes(w))) return [];
+      return [{ i, rank: bare(i.label).startsWith(all) ? 0 : name.includes(all) ? 1 : words.every((w) => text.split(/[^a-z0-9]+/).some((x) => x.startsWith(w))) ? 2 : 3 }];
+    })
+    .sort((a, b) => a.rank - b.rank)
+    .map((x) => x.i);
+}
+
+interface Props {
+  // The supplies there are already.
+  volts: number[];
+  onAdd: (p: NewPart) => void;
+  onSupply: (volts: number) => void;
+  onCancel: () => void;
+}
+
+export function AddPart({ volts, onAdd, onSupply, onCancel }: Props) {
+  const [text, setText] = useState('');
+  // The voltage of a new supply, while it is being typed.
+  const [typed, setTyped] = useState<string>();
+  const [wrong, setWrong] = useState(false);
+
+  const power: Item[] = [
+    ...volts.map((v): Item => ({ id: `v${v}`, label: v === 0 ? 'Ground' : voltsName(v), icon: v === 0 ? 'ground' : v < 0 ? 'minus' : 'plus', also: v === 0 ? 'gnd earth 0v' : 'supply power vcc battery voltage', volts: v })),
+    { id: 'supply', label: 'Another supply', icon: 'plus', also: 'power vcc vdd battery voltage' },
+  ];
+  const all = [...GROUPS, { name: 'Power', items: power }];
+  const results = find(all.flatMap((g) => g.items), text);
+  const searching = text.trim() !== '';
 
   const pick = (i: Item) => {
-    setError('');
-    setValue('');
-    if (i.example || i.values) return setItem(item === i ? undefined : i);
     if (i.part) onAdd(i.part);
-    else onSupply(0);
+    else if (i.volts !== undefined) onSupply(i.volts);
+    else setTyped('');
   };
-  const add = () => {
-    if (!item) return;
-    if (!item.part) {
-      const volts = parseVolts(value);
-      return volts ? onSupply(volts) : setError('Enter a voltage like 5, 9 or -12.');
-    }
-    const problem = valueProblem(item.part.kind, value, item.part.entry);
-    if (problem) return setError(problem);
-    onAdd({ ...item.part, value: value.trim() || undefined });
+  const addSupply = () => {
+    const v = parseVolts(typed ?? '');
+    if (v === undefined) return setWrong(true);
+    onSupply(v);
   };
+  const tiles = (items: Item[]) => (
+    <div className="tiles">
+      {items.map((i) => (
+        <button key={i.id} className="tile" onClick={() => pick(i)}>
+          <PartIcon name={i.icon} />
+          <span>
+            {i.label}
+            {i.about && <small>{i.about}</small>}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+
+  if (typed !== undefined) {
+    return (
+      <div className="editor">
+        <div className="editor-title">
+          <strong>Another supply</strong>
+          <span>How many volts?</span>
+        </div>
+        <label className="field">
+          <span>Voltage</span>
+          <input
+            className="mono"
+            value={typed}
+            placeholder="5 V"
+            autoFocus
+            onChange={(e) => {
+              setTyped(e.target.value);
+              setWrong(false);
+            }}
+            onKeyDown={(e) => e.key === 'Enter' && addSupply()}
+          />
+        </label>
+        {wrong && <div className="field-error">Enter a voltage like 5, 9 or -12.</div>}
+        <button className="btn next" onClick={addSupply}>
+          Next
+        </button>
+        <div className="editor-more">
+          <button onClick={() => setTyped(undefined)}>Back to all parts</button>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="editor">
+    <div className="editor add-part">
       <div className="editor-head">
-        <div className="count">Add a part</div>
+        <strong>Add a part</strong>
         <button className="btn small" onClick={onCancel}>
           Cancel
         </button>
       </div>
-      {GROUPS.map((g) => (
-        <div key={g.name} className="kind-group">
-          <div className="kind-name">{g.name}</div>
-          <div className="kinds" role="group" aria-label={g.name}>
-            {g.items.map((i) => (
-              <button key={i.id} title={i.part?.entry?.description} aria-pressed={i.example || i.values ? item === i : undefined} onClick={() => pick(i)}>
-                {i.label}
-              </button>
-            ))}
+      <div className="search">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+          <circle cx="7.75" cy="7.75" r="4.75" />
+          <path d="M11.4 11.4L15.5 15.5" />
+        </svg>
+        <input
+          type="search"
+          value={text}
+          placeholder="Search, like 555 or op-amp"
+          aria-label="Search parts"
+          autoComplete="off"
+          // On a phone the keyboard would cover the list.
+          autoFocus={!window.matchMedia('(max-width: 820px)').matches}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && results[0] && pick(results[0])}
+        />
+      </div>
+      {searching ? (
+        results.length > 0 ? (
+          tiles(results)
+        ) : (
+          <div className="detail">
+            Nothing found for "{text.trim()}". Try a shorter word. A chip that isn't in our list can't be built yet.
           </div>
-          {item?.values && g.items.includes(item) && (
-            <div className="kinds" role="group" aria-label="Colour">
-              {item.values.map((v) => (
-                <button key={v} onClick={() => onAdd({ ...item.part!, value: v })}>
-                  {v}
-                </button>
-              ))}
-            </div>
-          )}
-          {item?.example && g.items.includes(item) && (
-            <>
-              <div className="editor-row">
-                <input
-                  className="mono"
-                  value={value}
-                  placeholder={item.example}
-                  aria-label={item.part ? `Value of the ${item.label.toLowerCase()}` : 'Voltage'}
-                  autoFocus
-                  onChange={(e) => {
-                    setValue(e.target.value);
-                    setError('');
-                  }}
-                  onKeyDown={(e) => e.key === 'Enter' && add()}
-                />
-                <button className="btn" onClick={add}>
-                  {item.part ? 'Add' : 'Next'}
-                </button>
-              </div>
-              {error && <div className="field-error">{error}</div>}
-            </>
-          )}
-        </div>
-      ))}
+        )
+      ) : (
+        all.map((g) => (
+          <div key={g.name} className="kind-group" role="group" aria-label={g.name}>
+            <div className="kind-name">{g.name}</div>
+            {tiles(g.items)}
+          </div>
+        ))
+      )}
     </div>
   );
 }

@@ -136,8 +136,18 @@ const GATE_SHAPE: Record<GateKind, { d: string; tip?: number; extra?: string }> 
   opamp: { d: 'M-24 -26L24 0L-24 26Z' },
 };
 
+export function GateShape({ gate }: { gate: GateKind }) {
+  const shape = GATE_SHAPE[gate];
+  return (
+    <>
+      <path d={shape.d} className="sch-fill" />
+      {shape.extra && <path d={shape.extra} />}
+      {shape.tip !== undefined && <circle cx={shape.tip + 4} cy={0} r={4} className="sch-fill" />}
+    </>
+  );
+}
+
 export function GateSymbol({ g }: { g: PartGeo }) {
-  const shape = GATE_SHAPE[g.gate!];
   return (
     <g>
       {g.pins.map((p) => {
@@ -145,9 +155,7 @@ export function GateSymbol({ g }: { g: PartGeo }) {
         return <path key={p.id} d={`M${p.at.x} ${p.at.y}L${p.at.x - p.out.x * (GATE_REACH - inner)} ${p.at.y - p.out.y * (GATE_REACH - inner)}`} />;
       })}
       <g transform={`translate(${g.x} ${g.y}) rotate(${g.rot})`}>
-        <path d={shape.d} className="sch-fill" />
-        {shape.extra && <path d={shape.extra} />}
-        {shape.tip !== undefined && <circle cx={shape.tip + 4} cy={0} r={4} className="sch-fill" />}
+        <GateShape gate={g.gate!} />
       </g>
       {g.pins.map((p) => {
         const num = { x: p.at.x - p.out.x * 8, y: p.at.y - p.out.y * 8 };
@@ -338,6 +346,8 @@ export function labelSide(drawing: Drawing, g: PartGeo): 1 | -1 {
       }
     }
     for (const o of drawing.parts) if (o !== g && o.box.maxX > x0 && o.box.minX < x1 && o.box.maxY > y0 && o.box.minY < y1) n += 10;
+    // Where the label of an upright part on the left usually is.
+    if (dir < 0) for (const o of drawing.parts) if (o !== g && !o.chip && o.rot % 180 === 90 && o.x < g.x && o.x + 58 > x0 && Math.abs(o.y - g.y) < 28) n += 10;
     return n;
   };
   return busy(1) <= busy(-1) ? 1 : -1;

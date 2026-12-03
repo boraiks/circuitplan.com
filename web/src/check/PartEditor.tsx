@@ -41,6 +41,8 @@ interface Props {
   onSave: () => void;
   // It turned out different from the schematic, so this puts it right.
   fixing: boolean;
+  // It is new in the drawing.
+  added: boolean;
   onTurn?: () => void;
   onRemove: () => void;
 }
@@ -54,7 +56,7 @@ function alike(entry: CatalogEntry): CatalogEntry[] {
 
 // A part as a form: what it is, its value, and where each of its legs goes. Every choice is
 // made in the drawing at once.
-export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, onEdit, onKeep, onSave, fixing, onTurn, onRemove }: Props) {
+export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, onEdit, onKeep, onSave, fixing, added, onTurn, onRemove }: Props) {
   const entry = part.part ? catalog.entry(part.part) : undefined;
   const choices = entry ? alike(entry) : [];
   const unnamed = pins.length === 2 && pins.every((p) => !p.name);
@@ -75,6 +77,7 @@ export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, 
       <div className="editor-title">
         <strong>{part.ref}</strong>
         {fixing && <span>Make it the same as on your schematic.</span>}
+        {added && <span>Choose what its legs go to.</span>}
       </div>
 
       <label className="field">
@@ -118,6 +121,7 @@ export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, 
             <input
               className="mono"
               value={draft}
+              autoFocus={added && !window.matchMedia('(max-width: 820px)').matches}
               placeholder={EXAMPLE[part.kind] ?? '10k'}
               onChange={(e) => onDraft(e.target.value)}
               onBlur={onKeep}
