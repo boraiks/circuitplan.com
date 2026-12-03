@@ -3,9 +3,11 @@
 
 import { useRef } from 'react';
 import type { ReactNode } from 'react';
+import type { Circuit } from '../../core/src/circuit.ts';
 import { SOURCE_URL } from './Footer.tsx';
 import { GitHubMark } from './GitHubStar.tsx';
 import { Logo } from './Logo.tsx';
+import { ShareItem } from './ShareButton.tsx';
 
 const icon = { width: 14, height: 14, viewBox: '0 0 14 14', 'aria-hidden': true, fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
@@ -39,13 +41,15 @@ interface Props {
   at?: 'start' | 'parts';
   // The circuit being worked on, while another page is open.
   circuit?: string;
+  // The circuit being built, while its board is on screen.
+  building?: Circuit;
   onCircuit: () => void;
   onNew: () => void;
   onHow: () => void;
   onParts: () => void;
 }
 
-export function Menu({ at, circuit, onCircuit, onNew, onHow, onParts }: Props) {
+export function Menu({ at, circuit, building, onCircuit, onNew, onHow, onParts }: Props) {
   const drawer = useRef<HTMLDialogElement>(null);
   const close = () => drawer.current?.close();
   const item = (mark: ReactNode, text: ReactNode, open: () => void, current = false) => (
@@ -90,6 +94,7 @@ export function Menu({ at, circuit, onCircuit, onNew, onHow, onParts }: Props) {
                 </>,
                 onCircuit,
               )}
+            {building && <ShareItem circuit={building} />}
             {item(<NewIcon />, 'New schematic', onNew, at === 'start')}
             {item(<HowIcon />, 'How it works', onHow)}
             {item(<PartsIcon />, 'Parts', onParts, at === 'parts')}

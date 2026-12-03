@@ -135,6 +135,8 @@ function softDisc(): THREE.Texture {
 
 // Where the tilted camera sits, seen from the middle of the board.
 const TILTED = new THREE.Vector3(-18, 38, 55);
+// The least room between a hole that is used and the edge of the picture.
+const EDGE = 1.2;
 
 export class BoardScene {
   private host: HTMLElement;
@@ -158,6 +160,8 @@ export class BoardScene {
   private partsByRef = new Map<string, PlacedPart>();
   // Where each item's feet are.
   private feet = new Map<string, Point[]>();
+  // Those feet again, and how high what stands on them reaches.
+  private used: THREE.Vector3[] = [];
   // The names of this step's holes, each beside its ring and always the same size on screen.
   // `from` is the middle of what goes in: a tag stands on the far side of its hole from it.
   private tags: { sprite: THREE.Sprite; at: THREE.Vector3; from: THREE.Vector3; width: number }[] = [];
@@ -464,6 +468,15 @@ export class BoardScene {
       ...placement.jumpers.flatMap((j) => [j.from.col, j.to.col]),
     ];
     this.bounds = { minX: Math.min(...cols) - 1.5, maxX: Math.max(...cols) + 1.5, minZ: -4.5, maxZ: 15.5 };
+    const top = new THREE.Box3();
+    this.used = [...this.feet].flatMap(([key, feet]) => {
+      const group = this.items.get(key)?.group;
+      const y = group ? top.setFromObject(group).max.y : 0;
+      return feet.flatMap((p) => {
+        const [x, z] = this.xz(p);
+        return [new THREE.Vector3(x, 0, z), new THREE.Vector3(x, y, z)];
+      });
+    });
     this.setView(this.view);
   }
 
@@ -575,15 +588,26 @@ export class BoardScene {
     const seenDepth = this.view === 'top' ? depth : depth * 0.55 + 5;
     let halfH = (Math.max(seenDepth, width * (h / w)) / 2) * 1.06;
     let [midX, midY] = [0, 0];
+    // What the tilted camera sees of some points on the board.
+    const turn = new THREE.Matrix4().lookAt(TILTED, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)).invert();
+    const [cx, cz] = [(this.bounds.minX + this.bounds.maxX) / 2, (this.bounds.minZ + this.bounds.maxZ) / 2];
+    const seen = new THREE.Box3();
     if (this.whole && this.columns) {
-      // The board's own corners, as this camera sees them, with air around them.
-      const turn = new THREE.Matrix4().lookAt(TILTED, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)).invert();
-      const [cx, cz] = [(this.bounds.minX + this.bounds.maxX) / 2, (this.bounds.minZ + this.bounds.maxZ) / 2];
-      const seen = new THREE.Box3();
+      // The board's own corners, with air around them.
       for (const x of [-0.5, this.columns + 1.5]) for (const z of [-4.75, 15.75]) for (const y of [-2.4, 2]) seen.expandByPoint(new THREE.Vector3(x - cx, y, z - cz).applyMatrix4(turn));
       halfH = Math.max((seen.max.y - seen.min.y) / 2, ((seen.max.x - seen.min.x) / 2) * (h / w)) * 1.1;
       midX = (seen.min.x + seen.max.x) / 2;
       midY = (seen.min.y + seen.max.y) / 2;
+    } else if (this.used.length) {
+      // On a small screen: nothing that is used is past an edge, or under the buttons at the top.
+      const shown = this.view === 'top' ? new THREE.Matrix4().makeRotationX(Math.PI / 2) : turn;
+      for (const p of this.used) seen.expandByPoint(new THREE.Vector3(p.x - cx, p.y, p.z - cz).applyMatrix4(shown));
+      const free = 1 - Number(getComputedStyle(this.host).getPropertyValue('--covered') || 0) / h;
+      halfH = Math.max(halfH, ((seen.max.x - seen.min.x) / 2 + EDGE) * (h / w));
+      if (free < 1) halfH = Math.max(halfH, ((seen.max.y - seen.min.y) / 2 + EDGE) / free);
+      const halfW = halfH * (w / h);
+      midX = Math.min(Math.max(0, seen.max.x + EDGE - halfW), seen.min.x - EDGE + halfW);
+      if (free < 1) midY = Math.max(0, seen.max.y + EDGE - halfH * (2 * free - 1));
     }
     const halfW = halfH * (w / h);
     Object.assign(this.camera, { left: midX - halfW, right: midX + halfW, top: midY + halfH, bottom: midY - halfH });

@@ -359,6 +359,7 @@ export function App() {
         <Menu
           at={screen === 'start' ? 'start' : screen === 'parts' || screen === 'part' ? 'parts' : undefined}
           circuit={circuit && screen !== 'check' && screen !== 'build' ? circuit.title : undefined}
+          building={circuit && screen === 'build' ? circuit : undefined}
           onCircuit={() => go({ screen: ready ? 'build' : 'check' })}
           onNew={openStart}
           onHow={openHow}

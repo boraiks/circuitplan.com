@@ -56,14 +56,17 @@ export function StepCard({ steps, index, onBack, onNext, rails, onRails, onPictu
         </div>
       </div>
 
-      {/* What to pick up and where it goes: on a phone in one row, so that nothing has to be scrolled. */}
+      {/* Where it goes and what to pick up: on a phone the picture stands beside the name. */}
       <div className="place">
         {step.at.length > 0 && (
           <div className="at">
             {step.at.map((a, i) => (
               <span key={a + i} style={{ display: 'contents' }}>
                 {i > 0 && step.at.length === 2 && step.item && step.group !== 'Chips' && <span className="to">→</span>}
-                <span className="chip">{a}</span>
+                <span className="chip">
+                {a.split(' (')[0]}
+                {a.includes(' (') && <span className="chip-more"> ({a.split(' (')[1]}</span>}
+              </span>
               </span>
             ))}
           </div>

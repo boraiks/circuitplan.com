@@ -45,7 +45,8 @@ it, so you only have to follow the steps.
   </tr>
 </table>
 
-**Building with a partner?** Press Share and send the link. It opens the same circuit on their screen.
+**Building with a partner?** Press Share (on a phone it is in the menu) and send the link. It opens the
+same circuit on their screen.
 
 ## Why you can trust the wiring
 
