@@ -277,6 +277,9 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .btn.small { padding: 6px 12px; font-size: 13px; flex: none; }
 .btn:disabled { color: var(--line); cursor: default; }
 .btn.next:disabled { color: var(--on-accent); opacity: 0.4; }
+/* A way past the check: there, but not asking to be pressed. */
+.btn.skip { background: #ebedea; border-color: transparent; color: var(--text); }
+.btn.skip:hover { background: var(--line); }
 .btn.danger { color: var(--error); border-color: #efc9c9; }
 @media (max-width: 820px) {
   .main.check .sch-wrap { height: auto; }

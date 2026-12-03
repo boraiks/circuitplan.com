@@ -376,7 +376,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const buildButton = (
     <div style={{ flex: 1 }}>
       {blocked && <div className="field-error">{blocked}</div>}
-      <button className={allSame ? 'btn next' : 'btn'} style={{ width: '100%' }} onClick={build}>
+      <button className={allSame ? 'btn next' : 'btn skip'} style={{ width: '100%' }} onClick={build}>
         {allSame ? 'Build it' : 'Skip and build'}
       </button>
     </div>
