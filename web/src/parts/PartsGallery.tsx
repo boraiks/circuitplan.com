@@ -1,4 +1,4 @@
-// Every part as a picture. A dot marks chips that still wait for their second check.
+// Every part as a picture. A dot marks parts no person has checked yet, only AI.
 
 import { planned } from '../data.ts';
 import { groups, library } from './library.ts';
@@ -24,9 +24,9 @@ function Card({ item, picture, onPart }: { item: LibraryItem; picture?: string; 
       <span className="part-picture">{picture && <img ref={image} src={picture} alt="" width={PICTURE.width} height={PICTURE.height} />}</span>
       <span className="part-name">{item.name}</span>
       <span className="part-sub">{item.short}</span>
-      {item.state === 'waiting' && (
+      {item.state === 'ai' && (
         <span className="part-dot">
-          <span className="sr-only">Waiting for a second check</span>
+          <span className="sr-only">Checked by AI only so far</span>
         </span>
       )}
     </button>
@@ -60,9 +60,9 @@ export function PartsGallery({ tab, onTab, onPart }: Props) {
               </li>
             ))}
       </ul>
-      {shown.some((i) => i.state === 'waiting') && tab !== NEXT && (
+      {shown.some((i) => i.state === 'ai') && tab !== NEXT && (
         <p className="part-legend">
-          <span className="part-dot" aria-hidden="true" /> Waiting for a second check
+          <span className="part-dot" aria-hidden="true" /> Checked by AI only so far
         </p>
       )}
     </main>

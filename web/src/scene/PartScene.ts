@@ -172,6 +172,8 @@ export class PartScene {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     host.appendChild(this.renderer.domElement);
+    // A phone can take the 3D away while the page is in the background, and give it back.
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => this.requestRender());
     this.kit = new ModelKit(this.renderer);
     light(this.scene);
 

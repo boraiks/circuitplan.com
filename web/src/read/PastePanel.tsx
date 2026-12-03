@@ -7,6 +7,7 @@ import type { ReadingResult } from '../../../core/src/reading.ts';
 import { catalog } from '../data.ts';
 import { copyImage, copyText } from './clipboard.ts';
 import type { PreparedImage } from './image.ts';
+import { keepAnswer, keptAnswer } from '../work.ts';
 
 interface Props {
   photo: PreparedImage;
@@ -31,7 +32,14 @@ export function PastePanel({ photo, onRead, onBack }: Props) {
   const [copied, setCopied] = useState<'prompt' | 'photo' | ''>('');
   const [showPrompt, setShowPrompt] = useState(false);
   const [cantCopyPhoto, setCantCopyPhoto] = useState(touch);
-  const [first, setFirst] = useState<First | null>(null);
+  const [first, setFirst] = useState<First | null>(() => {
+    const raw = keptAnswer();
+    try {
+      return raw ? { raw, result: checkReading(raw, catalog, photo) } : null;
+    } catch {
+      return null;
+    }
+  });
   const [second, setSecond] = useState(false);
   const promptBox = useRef<HTMLTextAreaElement>(null);
 
@@ -61,6 +69,7 @@ export function PastePanel({ photo, onRead, onBack }: Props) {
       if (!first) {
         if (!needsSecondRead(result, catalog)) return onRead(result);
         setFirst({ raw, result });
+        keepAnswer(raw);
         setAnswer('');
         return;
       }

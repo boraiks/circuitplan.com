@@ -1,5 +1,5 @@
-// The review page (open the app with ?review): chips that still need their second person to
-// compare them with the datasheet. It shows each chip the way datasheets draw it, with a
+// The review page (#/review): parts that no person has compared with the
+// datasheet yet, only AI. It shows each part the way datasheets draw it, with a
 // link to the right page. What the reviewer ticks stays in this browser; "Copy my answers"
 // gives the text to send along, and the review itself is added to the catalog file by hand.
 
@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { rowY } from '../../core/src/board.ts';
 import type { CatalogEntry, Family } from '../../core/src/catalog.ts';
 import { bodyOf, pinHole } from '../../core/src/packages.ts';
-import { awaitingReview } from './data.ts';
+import { awaitingPerson } from './data.ts';
 import { copyText } from './read/clipboard.ts';
 
 type Answer = 'same' | 'differs';
@@ -123,12 +123,12 @@ const SEEN: Record<Family, string> = {
 
 export function ReviewScreen() {
   const [answers, setAnswers] = useAnswers();
-  const [selected, setSelected] = useState(awaitingReview[0]?.id ?? '');
+  const [selected, setSelected] = useState(awaitingPerson[0]?.id ?? '');
   const [copied, setCopied] = useState(false);
   const [text, setText] = useState('');
-  const at = awaitingReview.findIndex((e) => e.id === selected);
-  const entry = awaitingReview[at];
-  const done = awaitingReview.filter((e) => answers[e.id]).length;
+  const at = awaitingPerson.findIndex((e) => e.id === selected);
+  const entry = awaitingPerson[at];
+  const done = awaitingPerson.filter((e) => answers[e.id]).length;
 
   if (!entry) {
     return (
@@ -145,11 +145,11 @@ export function ReviewScreen() {
     setAnswers(now);
     setCopied(false);
     setText('');
-    const next = [...awaitingReview.slice(at + 1), ...awaitingReview.slice(0, at)].find((e) => !now[e.id]);
+    const next = [...awaitingPerson.slice(at + 1), ...awaitingPerson.slice(0, at)].find((e) => !now[e.id]);
     if (next) setSelected(next.id);
   };
   const copy = async () => {
-    const list = (a: Answer) => awaitingReview.filter((e) => answers[e.id] === a).map((e) => e.id).join(', ') || 'none';
+    const list = (a: Answer) => awaitingPerson.filter((e) => answers[e.id] === a).map((e) => e.id).join(', ') || 'none';
     const result = `Same as the datasheet: ${list('same')}\nDiffers: ${list('differs')}`;
     if (await copyText(result)) setCopied(true);
     else setText(result);
@@ -164,7 +164,7 @@ export function ReviewScreen() {
         <div>
           <h1 className="title">{entry.partNumber}</h1>
           <div className="detail">
-            {entry.description}, {entry.manufacturer}. {done} of {awaitingReview.length} answered.
+            {entry.description}, {entry.manufacturer}. {done} of {awaitingPerson.length} answered.
           </div>
         </div>
         <ol className="paste-steps">
@@ -194,7 +194,7 @@ export function ReviewScreen() {
           </button>
         </div>
         <ul className="debug-list">
-          {awaitingReview.map((e) => (
+          {awaitingPerson.map((e) => (
             <li key={e.id}>
               <button aria-pressed={e.id === selected} onClick={() => setSelected(e.id)}>
                 <span className="debug-dot" data-state={answers[e.id] === 'same' ? 'ok' : answers[e.id] === 'differs' ? 'fail' : ''} aria-hidden="true" />

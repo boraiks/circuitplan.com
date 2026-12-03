@@ -8,7 +8,8 @@ interface Props {
   index: number;
   onBack: () => void;
   onNext: () => void;
-  onPicture: () => void;
+  // Not there when the board can't be shown.
+  onPicture?: () => void;
   onNew: () => void;
 }
 
@@ -112,9 +113,11 @@ export function StepCard({ steps, index, onBack, onNext, onPicture, onNew }: Pro
               ))}
             </ul>
           </details>
-          <button className="finish-picture" onClick={onPicture}>
-            Save a picture of the board
-          </button>
+          {onPicture && (
+            <button className="finish-picture" onClick={onPicture}>
+              Save a picture of the board
+            </button>
+          )}
         </div>
       )}
       <div className="actions">

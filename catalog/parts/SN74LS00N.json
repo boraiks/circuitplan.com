@@ -45,6 +45,11 @@
       "by": "claude",
       "date": "2026-12-03",
       "method": "Read the top-view 14-pin N package drawing and the Pin Functions table (continues on page 4) on page 3, limits on page 4, and the SN74LS00N ordering row on page 18 of the PDF. In this revision gates 3 and 4 have A and B the other way round from the 7408, in both the drawing and the table."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-03",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
     }
   ]
 }

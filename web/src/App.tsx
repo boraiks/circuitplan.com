@@ -4,8 +4,7 @@ import type { Circuit } from '../../core/src/circuit.ts';
 import type { Placement } from '../../core/src/place.ts';
 import type { ReadingResult } from '../../core/src/reading.ts';
 import type { BuildStep } from '../../core/src/steps.ts';
-import { validateCircuit } from '../../core/src/validate.ts';
-import { catalog, prepare } from './data.ts';
+import { prepare } from './data.ts';
 import { CheckScreen } from './check/CheckScreen.tsx';
 import { DebugScreen } from './DebugScreen.tsx';
 import { useImagePaste } from './read/drop.ts';
@@ -21,7 +20,12 @@ import { ALL, PartsGallery } from './parts/PartsGallery.tsx';
 import { ReviewScreen } from './ReviewScreen.tsx';
 import { SceneView } from './SceneView.tsx';
 import { StepCard } from './StepCard.tsx';
+import { currentRoute, scrolledTo, useRoute } from './route.ts';
+import type { Screen } from './route.ts';
 import type { ViewMode } from './scene/BoardScene.ts';
+import { has3D } from './scene/has3d.ts';
+import { keepAnswer, keepPhoto, keepWork, keptPhoto, keptWork } from './work.ts';
+import type { Work } from './work.ts';
 
 const VIEWS: { id: ViewMode; label: string }[] = [
   { id: 'top', label: 'Top' },
@@ -33,7 +37,7 @@ const VIEWS: { id: ViewMode; label: string }[] = [
 function useRememberedStep(key: string, count: number) {
   const [index, setIndex] = useState(() => {
     try {
-      const saved = Number(localStorage.getItem(key));
+      const saved = Number(sessionStorage.getItem(key));
       return Number.isInteger(saved) && saved >= 0 && saved < count ? saved : 0;
     } catch {
       return 0;
@@ -41,7 +45,7 @@ function useRememberedStep(key: string, count: number) {
   });
   useEffect(() => {
     try {
-      localStorage.setItem(key, String(index));
+      sessionStorage.setItem(key, String(index));
     } catch {
       // Private mode or blocked storage: the step just isn't remembered.
     }
@@ -71,10 +75,11 @@ function useScreenAwake() {
   }, []);
 }
 
-type Screen = 'start' | 'parts' | 'part' | 'snap' | 'check' | 'build';
-
 // The pages around a build; the other screens are its stages.
-const PAGES = new Set<Screen>(['start', 'parts', 'part']);
+const PAGES = new Set<Screen>(['start', 'parts', 'part', 'review']);
+
+// The review page used to be opened with ?review, and links to it still are.
+if (new URLSearchParams(window.location.search).has('review')) window.history.replaceState(null, '', `${window.location.pathname}#/review`);
 
 // Laying the circuit out can still fail for a circuit the Check screen let through (a board
 // too small, say). Then Build says so instead of breaking.
@@ -139,15 +144,25 @@ function BuildBoard({ circuit, placement, steps, onNew }: { circuit: Circuit; pl
     <main className="main">
       <section className="panel scene-panel" aria-label="Breadboard">
         <SceneView placement={placement} steps={steps} index={Math.min(index, steps.length - 1)} view={view} onPick={pick} shot={shot} />
-        <div className="views" role="group" aria-label="View">
-          {VIEWS.map((v) => (
-            <button key={v.id} aria-pressed={view === v.id} onClick={() => setView(v.id)}>
-              {v.label}
-            </button>
-          ))}
-        </div>
+        {has3D && (
+          <div className="views" role="group" aria-label="View">
+            {VIEWS.map((v) => (
+              <button key={v.id} aria-pressed={view === v.id} onClick={() => setView(v.id)}>
+                {v.label}
+              </button>
+            ))}
+          </div>
+        )}
       </section>
-      <StepCard key={index} steps={steps} index={Math.min(index, steps.length - 1)} onBack={back} onNext={next} onPicture={() => savePicture(shot.current, circuit.title)} onNew={startOver} />
+      <StepCard
+        key={index}
+        steps={steps}
+        index={Math.min(index, steps.length - 1)}
+        onBack={back}
+        onNext={next}
+        onPicture={has3D ? () => savePicture(shot.current, circuit.title) : undefined}
+        onNew={startOver}
+      />
     </main>
   );
 }
@@ -173,48 +188,76 @@ function flyInto(name: string, from: HTMLElement | null | undefined, show: () =>
     from.style.viewTransitionName = '';
     flushSync(show);
   };
-  document.startViewTransition(land);
+  // The browser may skip the flight (the next one has started, say). That is no problem.
+  const flight = document.startViewTransition(land);
+  for (const done of [flight.ready, flight.finished]) done.catch(() => {});
   // The flight waits for the browser to draw; the page must not.
   setTimeout(land, 500);
 }
 
 export function App() {
-  const [circuit, setCircuit] = useState<Circuit | null>(null);
-  const [screen, setScreen] = useState<Screen>('start');
-  const [photo, setPhoto] = useState<PreparedImage | null>(null);
+  const { route, go, goBack } = useRoute();
+  const [saved] = useState(keptWork);
+  const [circuit, setCircuit] = useState<Circuit | null>(saved?.circuit ?? null);
+  // Build only opens for a circuit that went through the Check screen. A change takes it back there.
+  const [passed, setPassed] = useState(saved?.passed ?? false);
+  const [reading, setReading] = useState<Work['reading']>(saved?.reading ?? null);
+  const [photo, setPhoto] = useState<PreparedImage | null>(keptPhoto);
   const [imageError, setImageError] = useState('');
-  // What the reading step had to say, and whether the circuit came from the demo reader.
-  const [reading, setReading] = useState<{ notes: string[]; demo: boolean } | null>(null);
   const opening = useRef(0);
-  const [partId, setPartId] = useState<string | undefined>();
   const [partTab, setPartTab] = useState(ALL);
-  const part = library.find((i) => i.id === partId);
-  const openParts = () => setScreen('parts');
-  const openPart = (id: string, picture: HTMLElement | null) =>
-    flyInto('part-stage', picture, () => {
-      setPartId(id);
-      setScreen('part');
-    });
+
+  useEffect(() => keepWork(circuit && { circuit, passed, reading }), [circuit, passed, reading]);
+
+  const openCircuit = (next: Circuit, from: Work['reading']) => {
+    setCircuit(next);
+    setPassed(false);
+    setReading(from);
+  };
+  const ready = !!circuit && passed;
+
+  // An address can ask for a screen that has nothing to show yet.
+  const part = route.screen === 'part' ? library.find((i) => i.id === route.part) : undefined;
+  const screen: Screen =
+    route.screen === 'part' && !part
+      ? 'parts'
+      : (route.screen === 'snap' || route.screen === 'paste') && !photo
+        ? 'start'
+        : route.screen === 'build' && circuit && !ready
+          ? 'check'
+          : (route.screen === 'check' || route.screen === 'build') && !circuit
+            ? 'start'
+            : route.screen;
+  useEffect(() => {
+    if (screen !== route.screen) go({ screen }, true);
+  }, [screen, route, go]);
+
+  useEffect(() => {
+    const on = screen === 'parts' ? 'Parts' : screen === 'part' ? part?.name : screen === 'check' || screen === 'build' ? circuit?.title : undefined;
+    document.title = on ? `${on} · CircuitPlan` : 'CircuitPlan';
+  }, [screen, part, circuit?.title]);
+
+  const openParts = () => go({ screen: 'parts' });
+  const openPart = (id: string, picture: HTMLElement | null) => flyInto('part-stage', picture, () => go({ screen: 'part', part: id }));
   // How it works is further down the start screen.
   const toHow = useRef(false);
   const openHow = () => {
     if (screen === 'start') return document.getElementById('how')?.scrollIntoView({ behavior: 'smooth' });
     toHow.current = true;
-    setScreen('start');
+    go({ screen: 'start' });
   };
-  // Every screen starts at its top, unless it was opened to show something lower down.
+  // Every screen starts at its top, unless it was opened to show something lower down. Going
+  // back to one finds it where it was left.
   useEffect(() => {
     const how = toHow.current ? document.getElementById('how') : null;
     toHow.current = false;
     if (how) how.scrollIntoView();
-    else window.scrollTo(0, 0);
-  }, [screen]);
-  // Build only opens for a circuit that has passed the Check screen.
-  const ready = !!circuit && !circuit.doubts?.length && validateCircuit(circuit, catalog).length === 0;
+    else window.scrollTo(0, scrolledTo());
+  }, [screen, part]);
 
   const forgetStep = (c: Circuit) => {
     try {
-      localStorage.removeItem(`circuitplan:step:${c.title}`);
+      sessionStorage.removeItem(`circuitplan:step:${c.title}`);
     } catch {
       // Storage blocked: nothing was remembered anyway.
     }
@@ -222,9 +265,8 @@ export function App() {
 
   const openExample = (example: Circuit) => {
     forgetStep(example);
-    setCircuit(example);
-    setReading(null);
-    setScreen('check');
+    openCircuit(example, null);
+    go({ screen: 'check' });
   };
 
   // A photo or screenshot from the camera, the file picker, a drop or the clipboard.
@@ -238,32 +280,30 @@ export function App() {
         if (old) URL.revokeObjectURL(old.url);
         return prepared;
       });
-      setScreen('snap');
+      keepPhoto(prepared);
+      keepAnswer(null);
+      if (currentRoute().screen !== 'paste') go({ screen: 'snap' });
     } catch (e) {
       if (ticket === opening.current) setImageError(e instanceof ImageError ? e.message : "That image couldn't be opened. Try a JPG or PNG.");
     }
-  }, []);
-  useImagePaste(screen === 'start' || screen === 'snap', openImage);
+  }, [go]);
+  useImagePaste(screen === 'start' || screen === 'snap' || screen === 'paste', openImage);
 
   const onRead = (result: ReadingResult, demo: boolean) => {
     forgetStep(result.circuit);
-    setCircuit(result.circuit);
-    setReading({ notes: result.notes, demo });
-    setScreen('check');
+    openCircuit(result.circuit, { notes: result.notes, demo });
+    keepAnswer(null);
+    // Back from Check is the photo, not the box the answer was pasted into.
+    go({ screen: 'check' }, screen === 'paste');
   };
 
-  const snapTarget: Screen = photo ? 'snap' : 'start';
-  // ?debug swaps the start screen for the test circuits (DebugScreen.tsx), ?review for the
-  // chips waiting for a second review (ReviewScreen.tsx).
-  const { debug, review } = useMemo(() => {
-    const query = new URLSearchParams(window.location.search);
-    return { debug: query.has('debug'), review: query.has('review') };
-  }, []);
+  // ?debug swaps the start screen for the test circuits (DebugScreen.tsx).
+  const debug = useMemo(() => new URLSearchParams(window.location.search).has('debug'), []);
 
   return (
-    <div className="app" data-screen={screen}>
+    <div className="app" data-page={PAGES.has(screen) ? '' : undefined}>
       <header className="topbar">
-        <button className="brand" onClick={() => setScreen('start')} aria-label="CircuitPlan, back to start">
+        <button className="brand" onClick={() => go({ screen: 'start' })} aria-label="CircuitPlan, back to start">
           <Logo />
           <span className="wordmark">CircuitPlan</span>
         </button>
@@ -280,33 +320,39 @@ export function App() {
         {PAGES.has(screen) && <GitHubStar />}
         {!PAGES.has(screen) && (
           <nav className="stages" aria-label="Stage">
-            <button aria-current={screen === 'snap' ? 'step' : undefined} onClick={() => setScreen(snapTarget)}>
+            <button aria-current={screen === 'snap' || screen === 'paste' ? 'step' : undefined} onClick={() => go({ screen: photo ? 'snap' : 'start' })}>
               1 Snap
             </button>
-            <button aria-current={screen === 'check' ? 'step' : undefined} onClick={() => circuit && setScreen('check')} aria-disabled={!circuit}>
+            <button aria-current={screen === 'check' ? 'step' : undefined} onClick={() => circuit && go({ screen: 'check' })} aria-disabled={!circuit}>
               2 Check
             </button>
-            <button aria-current={screen === 'build' ? 'step' : undefined} onClick={() => ready && setScreen('build')} aria-disabled={!ready}>
+            <button aria-current={screen === 'build' ? 'step' : undefined} onClick={() => ready && go({ screen: 'build' })} aria-disabled={!ready}>
               3 Build
             </button>
           </nav>
         )}
         {circuit && (screen === 'check' || screen === 'build') && <span className="circuit-title">{circuit.title}</span>}
       </header>
-      {screen === 'snap' && photo ? (
-        <SnapScreen photo={photo} imageError={imageError} onImage={openImage} onRead={onRead} />
+      {(screen === 'snap' || screen === 'paste') && photo ? (
+        <SnapScreen
+          photo={photo}
+          imageError={imageError}
+          onImage={openImage}
+          pasting={screen === 'paste'}
+          onPasting={(on) => (on ? go({ screen: 'paste' }) : goBack({ screen: 'snap' }))}
+          onRead={onRead}
+        />
       ) : screen === 'part' && part ? (
-        <PartPage key={part.id} item={part} onBack={() => setScreen('parts')} />
+        <PartPage key={part.id} item={part} onBack={() => goBack({ screen: 'parts' })} onReview={() => go({ screen: 'review' })} />
       ) : screen === 'parts' ? (
         <PartsGallery tab={partTab} onTab={setPartTab} onPart={openPart} />
-      ) : screen === 'start' && review ? (
+      ) : screen === 'review' ? (
         <ReviewScreen />
       ) : screen === 'start' && debug ? (
         <DebugScreen
           onCheck={(c) => {
-            setCircuit(c);
-            setReading(null);
-            setScreen('check');
+            openCircuit(c, null);
+            go({ screen: 'check' });
           }}
         />
       ) : screen === 'start' || !circuit ? (
@@ -314,18 +360,22 @@ export function App() {
       ) : screen === 'check' ? (
         <CheckScreen
           circuit={circuit}
-          onChange={setCircuit}
+          onChange={(c) => {
+            setCircuit(c);
+            setPassed(false);
+          }}
           photo={reading ? photo?.url : undefined}
           notes={reading?.notes}
           demo={reading?.demo}
           onBuild={() => {
-            // A confirmed circuit starts its build from the first step.
-            forgetStep(circuit);
-            setScreen('build');
+            // A circuit that was changed starts its build from the first step.
+            if (!passed) forgetStep(circuit);
+            setPassed(true);
+            go({ screen: 'build' });
           }}
         />
       ) : (
-        <BuildScreen circuit={circuit} onBack={() => setScreen('check')} onNew={() => setScreen('start')} />
+        <BuildScreen circuit={circuit} onBack={() => goBack({ screen: 'check' })} onNew={() => go({ screen: 'start' })} />
       )}
     </div>
   );

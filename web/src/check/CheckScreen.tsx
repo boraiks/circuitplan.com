@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Circuit } from '../../../core/src/circuit.ts';
 import type { PartKind } from '../../../core/src/circuit.ts';
+import { checkedBy } from '../../../core/src/catalog.ts';
 import { electricalChecks, wouldShortSupplies } from '../../../core/src/checks.ts';
 import { addPart, connectPins, disconnectPin, removePart, splitNet } from '../../../core/src/edit.ts';
 import { listed } from '../../../core/src/naming.ts';
@@ -126,7 +127,8 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, notes, demo }: 
   const supplyNet = supplyPin ? circuit.nets.find((n) => n.pins.includes(supplyPin))?.name : undefined;
   const supply = circuit.supplies.find((s) => s.net === supplyNet);
 
-  const family = part?.part ? catalog.entry(part.part)?.family : undefined;
+  const entryOf = part?.part ? catalog.entry(part.part) : undefined;
+  const family = entryOf?.family;
   const saveValue = () => {
     if (!part) return;
     const value = draft.trim();
@@ -314,7 +316,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, notes, demo }: 
             </div>
             {part.kind === 'ic' && family !== 'potentiometer' ? (
               <div className="detail">
-                <span className="mono">{part.part}</span>, from the verified parts list.
+                <span className="mono">{part.part}</span>, {entryOf && checkedBy(entryOf) === 'ai' ? 'compared with its datasheet by AI only so far.' : 'compared with its datasheet by a person and by AI.'}
               </div>
             ) : (
               <>

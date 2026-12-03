@@ -70,7 +70,7 @@ export function validateCircuit(circuit: Circuit, catalog: PinCatalog): Issue[] 
       issues.push({
         code: 'UNVERIFIED_PART',
         ref: part.ref,
-        message: `${part.ref} (${part.part ?? 'no part number'}) is not in the verified catalog.`,
+        message: `${part.ref} (${part.part ?? 'no part number'}) is not in our parts list.`,
       });
     }
   }

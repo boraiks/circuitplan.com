@@ -221,10 +221,10 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
   }
   for (const { refs, printed, entry } of shownAs.values()) {
     const one = refs.length === 1;
-    notes.push(`${listed(refs)} ${one ? 'was' : 'were'} read as ${printed}; ${one ? 'it is' : 'they are'} shown as the verified ${entry.id} (${entry.package.type}-${entry.package.pins}).`);
+    notes.push(`${listed(refs)} ${one ? 'was' : 'were'} read as ${printed}; ${one ? 'it is' : 'they are'} shown as the ${entry.id} (${entry.package.type}-${entry.package.pins}) from our parts list.`);
   }
   for (const [name, refs] of unknown) {
-    flag(`${listed(refs)} (${name}) ${refs.length === 1 ? 'is' : 'are'} not in the verified parts catalog yet, so ${refs.length === 1 ? 'it' : 'they'} can't be built.`);
+    flag(`${listed(refs)} (${name}) ${refs.length === 1 ? 'is' : 'are'} not in our parts list yet, so ${refs.length === 1 ? 'it' : 'they'} can't be built.`);
   }
   if (skipped) flag(`${skipped} part${skipped === 1 ? ' was' : 's were'} described too poorly to use and left out.`);
   if (parts.length === 0) throw new ReadingError('None of the parts could be used.');

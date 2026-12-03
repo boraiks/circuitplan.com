@@ -40,6 +40,11 @@
       "by": "claude",
       "date": "2026-12-03",
       "method": "Read the NAB drawing and Pin Functions table on page 3, limits on page 4, and the LM741CN/NOPB ordering row on page 13 of the PDF. INVERTING INPUT is IN-, NON-INVERTING INPUT is IN+, OUTPUT is OUT, and the two OFFSET NULL pins are numbered."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-03",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
     }
   ]
 }

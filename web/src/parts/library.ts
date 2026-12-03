@@ -1,8 +1,9 @@
 // Everything on the parts page as one list: basic parts, then chips by what they do. A new
 // part added to the catalog shows up here by itself.
 
+import { checkedBy } from '../../../core/src/catalog.ts';
 import type { CatalogEntry, Family, PinType } from '../../../core/src/catalog.ts';
-import { awaitingReview, basics, everyChip } from '../data.ts';
+import { basics, everyChip } from '../data.ts';
 import type { Basic } from '../data.ts';
 import type { Model } from '../scene/PartScene.ts';
 
@@ -21,8 +22,9 @@ export interface LibraryItem {
   // A few words for a card, and a sentence for the part's own page.
   short: string;
   about: string;
-  // Chips wait until two people have checked them; basic parts work with any maker's part.
-  state: 'basic' | 'ready' | 'waiting';
+  // Who compared it with its datasheet: a person, or only AI so far. Basic parts work with any
+  // maker's part.
+  state: 'basic' | 'person' | 'ai';
   model: Model;
   legs: LibraryLeg[];
   chip?: CatalogEntry;
@@ -39,8 +41,6 @@ const TYPE_WORDS: Record<PinType, string> = {
   terminal: 'Leg',
   nc: 'Not connected',
 };
-
-const waiting = new Set(awaitingReview.map((e) => e.id));
 
 // What each leg of a part that isn't a chip is for.
 const LEG_WORDS: Record<string, string> = { E: 'where the current comes out', B: 'the small current that switches it', C: 'where the large current goes in', W: 'the contact that moves', '+': 'the longer pin', '-': 'the shorter pin', dp: 'Decimal point', COM: 'Shared by all segments', COM2: 'Shared by all segments' };
@@ -72,7 +72,7 @@ function fromDevice(e: CatalogEntry, family: Family): LibraryItem {
     group: d.group,
     short: d.name ? e.partNumber : e.description,
     about: `${d.about} This one is the ${e.partNumber} from ${e.manufacturer}.`,
-    state: waiting.has(e.id) ? 'waiting' : 'ready',
+    state: checkedBy(e),
     model: { type: 'device', family, marking: e.partNumber, pack: e.package, names: [...e.pins].sort((a, b) => a.number - b.number).map((p) => p.name) },
     legs: e.pins.map((p) => ({ number: p.number, name: legName(e, p.name), about: legWords(e, p.name), tone: p.name === '+' ? 'plus' : p.name === '-' ? 'minus' : p.type })),
     chip: e,
@@ -85,7 +85,7 @@ const fromChip = (e: CatalogEntry): LibraryItem => ({
   group: e.partNumber.startsWith('SN74') ? 'Logic chips' : /timer/i.test(e.description) ? 'Timers' : 'Op-amps',
   short: e.description,
   about: `${e.description}. ${e.package.pins}-pin ${e.package.type} chip from ${e.manufacturer}.`,
-  state: waiting.has(e.id) ? 'waiting' : 'ready',
+  state: checkedBy(e),
   model: { type: 'chip', marking: e.partNumber, pins: e.package.pins },
   legs: e.pins.map((p) => ({ number: p.number, name: p.name, about: TYPE_WORDS[p.type], tone: p.type })),
   chip: e,

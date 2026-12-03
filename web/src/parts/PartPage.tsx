@@ -1,8 +1,10 @@
-// A part on its own page, with its legs named in 3D. Where the facts come from is one tap away, and so is reporting a
-// mistake. Chips that still wait for their second check are marked: the app does not build
-// with them yet.
+// A part on its own page, with its legs named in 3D. Where the facts come from is one tap away,
+// and so is reporting a mistake. It says who compared the part with its datasheet: a person, or
+// only AI so far.
 
 import { useState } from 'react';
+import { No3D } from '../No3D.tsx';
+import { has3D } from '../scene/has3d.ts';
 import type { PartView } from '../scene/PartScene.ts';
 import type { LibraryItem } from './library.ts';
 import { PartView3D } from './PartView3D.tsx';
@@ -18,8 +20,8 @@ const narrow = typeof window !== 'undefined' && window.matchMedia('(max-width: 8
 
 const STATE: Record<LibraryItem['state'], string> = {
   basic: "Any maker's part works.",
-  ready: 'Checked against the datasheet by two people.',
-  waiting: 'Checked by one person so far. Not used in builds yet.',
+  person: 'Compared with the datasheet by a person and by AI.',
+  ai: 'Only AI has compared it with the datasheet so far.',
 };
 
 // Where each fact comes from, folded away until asked for.
@@ -60,7 +62,7 @@ function Sources({ item }: { item: LibraryItem }) {
   );
 }
 
-export function PartPage({ item, onBack }: { item: LibraryItem; onBack: () => void }) {
+export function PartPage({ item, onBack, onReview }: { item: LibraryItem; onBack: () => void; onReview: () => void }) {
   const [view, setView] = useState<PartView>(narrow && item.chip ? 'top' : 'tilted');
   const [leg, setLeg] = useState<number | null>(null);
   const [reporting, setReporting] = useState(false);
@@ -85,14 +87,20 @@ export function PartPage({ item, onBack }: { item: LibraryItem; onBack: () => vo
   return (
     <main className="main">
       <section className="panel scene-panel part-stage" aria-label={`${item.name} in 3D`}>
-        <PartView3D item={item} view={view} leg={leg} onLeg={setLeg} />
-        <div className="views" role="group" aria-label="View">
-          {VIEWS.map((v) => (
-            <button key={v.id} aria-pressed={view === v.id} onClick={() => setView(v.id)}>
-              {v.label}
-            </button>
-          ))}
-        </div>
+        {has3D ? (
+          <>
+            <PartView3D item={item} view={view} leg={leg} onLeg={setLeg} />
+            <div className="views" role="group" aria-label="View">
+              {VIEWS.map((v) => (
+                <button key={v.id} aria-pressed={view === v.id} onClick={() => setView(v.id)}>
+                  {v.label}
+                </button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <No3D />
+        )}
       </section>
 
       <section className="panel step-panel part-info">
@@ -113,19 +121,21 @@ export function PartPage({ item, onBack }: { item: LibraryItem; onBack: () => vo
         )}
         {chip ? (
           <>
-            <p className="part-hint" role="status">
-              {chosen ? (
-                <>
-                  <strong>
-                    Pin {chosen.number}, {chosen.name}
-                  </strong>
-                  : {chosen.about.toLowerCase()}
-                </>
-              ) : (
-                'Tap a pin to see what it is.'
-              )}
-            </p>
-            <details className="fold">
+            {(chosen || has3D) && (
+              <p className="part-hint" role="status">
+                {chosen ? (
+                  <>
+                    <strong>
+                      Pin {chosen.number}, {chosen.name}
+                    </strong>
+                    : {chosen.about.toLowerCase()}
+                  </>
+                ) : (
+                  'Tap a pin to see what it is.'
+                )}
+              </p>
+            )}
+            <details className="fold" open={!has3D}>
               <summary>All {item.legs.length} pins</summary>
               {legList}
               {item.legs.some((l) => l.name.includes("'")) && <p>A ' means the datasheet draws a line over the name.</p>}
@@ -142,7 +152,7 @@ export function PartPage({ item, onBack }: { item: LibraryItem; onBack: () => vo
         ) : (
           <div className="part-foot">
             <span data-state={item.state}>{STATE[item.state]}</span>
-            {item.state === 'waiting' && <a href="?review">Help check it</a>}
+            {item.state === 'ai' && <button onClick={onReview}>Check it yourself</button>}
             <button onClick={() => setReporting(true)}>Report a problem</button>
           </div>
         )}

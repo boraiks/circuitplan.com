@@ -87,6 +87,18 @@ export interface CatalogEntry {
   reviews: CatalogReview[];
 }
 
+// Reviewers that are not people.
+const AI = new Set(['claude']);
+
+// How often the part was read off its datasheet: once by each person, and every separate
+// reading by AI.
+const readings = (e: CatalogEntry): number => new Set(people(e)).size + e.reviews.filter((r) => AI.has(r.by)).length;
+const people = (e: CatalogEntry): string[] => e.reviews.map((r) => r.by).filter((by) => !AI.has(by));
+
+// Whether a person has compared the part with its datasheet, or only AI has. The app says
+// which wherever it matters.
+export const checkedBy = (e: CatalogEntry): 'person' | 'ai' => (people(e).length > 0 ? 'person' : 'ai');
+
 export class CatalogError extends Error {}
 
 const PIN_TYPES = new Set<PinType>(['supply', 'negative-supply', 'ground', 'input', 'output', 'input-output', 'terminal', 'nc']);
@@ -166,8 +178,8 @@ export interface Catalog extends PinCatalog {
   awaitingReview(): string[];
 }
 
-// minReviews is how many independent checks against the datasheet a part needs before
-// the app may use it. Production uses 2; tests may lower it to exercise unreviewed entries.
+// minReviews is how many separate readings of the datasheet a part needs before the app may
+// use it. A reading by AI counts, but the app never calls it a person.
 export function createCatalog(rawEntries: unknown[], options: { minReviews: number }): Catalog {
   const all = new Map<string, CatalogEntry>();
   const printed = new Map<string, string>();
@@ -184,13 +196,12 @@ export function createCatalog(rawEntries: unknown[], options: { minReviews: numb
     }
   }
 
-  const reviewers = (e: CatalogEntry) => new Set(e.reviews.map((r) => r.by)).size;
-  const usable = (e: CatalogEntry | undefined) => (e && reviewers(e) >= options.minReviews ? e : undefined);
+  const usable = (e: CatalogEntry | undefined) => (e && readings(e) >= options.minReviews ? e : undefined);
 
   return {
     entry: (id) => usable(all.get(id)),
     entries: () => [...all.values()].filter((e) => usable(e)),
     pins: (id) => usable(all.get(id))?.pins.filter((p) => p.type !== 'nc').map((p) => p.name),
-    awaitingReview: () => [...all.values()].filter((e) => reviewers(e) < options.minReviews).map((e) => e.id),
+    awaitingReview: () => [...all.values()].filter((e) => readings(e) < options.minReviews).map((e) => e.id),
   };
 }

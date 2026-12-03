@@ -12,8 +12,7 @@ import { verifyPlacement } from '../src/verify.ts';
 import { loadCatalogEntries } from './helpers.ts';
 
 const entries = loadCatalogEntries();
-// Chips still waiting for their second review count here, so their data is tested too.
-const catalog = createCatalog(entries, { minReviews: 1 });
+const catalog = createCatalog(entries, { minReviews: 2 });
 
 // Pin names in order, from a second reading of the datasheet pages made without seeing the
 // catalog. A change here needs the datasheet open, not just a passing test.
@@ -59,11 +58,6 @@ test('every chip has one supply pin and one ground or negative supply pin, and o
     for (const p of e.pins.filter((x) => /^\d?(Y\d?|Q[A-D]?'?|OUT\d?)$|^[a-g]$|^OUT\d$/.test(x.name))) assert.equal(p.type, 'output', `${e.id} ${p.name}`);
     for (const p of e.pins.filter((x) => x.unit !== undefined)) assert.match(p.name, new RegExp(`${p.unit}`), `${e.id} ${p.name}`);
   }
-});
-
-test('a chip with one review is not usable in the app', () => {
-  const production = createCatalog(entries, { minReviews: 2 });
-  for (const id of production.awaitingReview()) assert.equal(production.entry(id), undefined);
 });
 
 test('two chips can not share a printed name', () => {

@@ -12,7 +12,7 @@ import { validateCircuit } from '../src/validate.ts';
 import { verifyPlacement } from '../src/verify.ts';
 import { loadCatalogEntries } from './helpers.ts';
 
-const catalog = createCatalog(loadCatalogEntries(), { minReviews: 1 });
+const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
 
 // Two op-amps without names or pin numbers; only the supply ends say which is which.
 const followers = (volts: number): Reading => ({

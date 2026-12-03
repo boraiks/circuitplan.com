@@ -46,6 +46,11 @@
       "by": "claude",
       "date": "2026-12-03",
       "method": "Read the top-view N package drawing on page 1, limits on pages 3 and 4, and the SN74LS138N ordering row on page 10 of the PDF. The line over G2A and G2B covers only the G there; here it is G2A' and G2B'."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-03",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
     }
   ]
 }

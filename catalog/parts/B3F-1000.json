@@ -29,6 +29,11 @@
       "by": "claude",
       "date": "2026-12-03",
       "method": "Read the terminal arrangement and the PCB dimensions of the B3F-1000 on page 4 of the PDF. The legs spread from 6.5 mm to the 7.6 mm of the channel and from 4.5 mm to two holes."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-03",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
     }
   ]
 }

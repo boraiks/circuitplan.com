@@ -15,6 +15,9 @@ interface Props {
   photo: PreparedImage;
   imageError: string;
   onImage: (file: File) => void;
+  // Copy prompt mode is open.
+  pasting: boolean;
+  onPasting: (on: boolean) => void;
   // demo: the result is the example circuit, not what is in the photo.
   onRead: (result: ReadingResult, demo: boolean) => void;
 }
@@ -23,7 +26,7 @@ type Phase = 'idle' | ReadStep | 'done';
 
 const STEPS: Record<ReadStep, string> = {
   reading: 'Reading the schematic',
-  checking: 'Checking parts and pins against the verified catalog',
+  checking: 'Checking parts and pins against our parts list',
   rereading: 'Some spots were unclear, so reading it a second time',
   comparing: 'Comparing the two reads',
 };
@@ -35,11 +38,10 @@ const ORDER: ReadStep[] = ['reading', 'checking', 'rereading', 'comparing'];
 // the real ones: the reader (a vision model, or the demo) reads the picture, the answer is
 // checked against the verified catalog here in the browser, and only if something was
 // unclear is it read a second time and the two reads compared.
-export function SnapScreen({ photo, imageError, onImage, onRead }: Props) {
+export function SnapScreen({ photo, imageError, onImage, pasting, onPasting, onRead }: Props) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [twice, setTwice] = useState(false);
   const [error, setError] = useState('');
-  const [pasting, setPasting] = useState(false);
   // Advice on the photo; undefined while it is being looked at.
   const [advice, setAdvice] = useState<string[] | undefined>();
   const abort = useRef<AbortController | null>(null);
@@ -129,7 +131,7 @@ export function SnapScreen({ photo, imageError, onImage, onRead }: Props) {
       </section>
       {pasting ? (
         <section className="panel step-panel">
-          <PastePanel key={photo.url} photo={photo} onRead={(result) => onRead(result, false)} onBack={() => setPasting(false)} />
+          <PastePanel key={photo.url} photo={photo} onRead={(result) => onRead(result, false)} onBack={() => onPasting(false)} />
           {imageError && (
             <div className="field-error" role="alert">
               {imageError}
@@ -169,7 +171,7 @@ export function SnapScreen({ photo, imageError, onImage, onRead }: Props) {
 
           <div className="snap-actions">
             {phase === 'idle' ? (
-              <button className="btn next" onClick={readers.first.demo ? () => setPasting(true) : read}>
+              <button className="btn next" onClick={readers.first.demo ? () => onPasting(true) : read}>
                 {readers.first.demo ? 'Read with my AI chat' : 'Read this schematic'}
               </button>
             ) : (
@@ -185,7 +187,7 @@ export function SnapScreen({ photo, imageError, onImage, onRead }: Props) {
             <button onClick={() => picker.current?.click()} disabled={phase !== 'idle'}>
               Choose another
             </button>
-            <button onClick={readers.first.demo ? read : () => setPasting(true)} disabled={phase !== 'idle'}>
+            <button onClick={readers.first.demo ? read : () => onPasting(true)} disabled={phase !== 'idle'}>
               {readers.first.demo ? 'Show a demo with the example' : 'Read with my AI chat'}
             </button>
             <input

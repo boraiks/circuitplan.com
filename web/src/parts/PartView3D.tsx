@@ -1,6 +1,7 @@
 // A part in 3D with its leg names around it. The names are buttons placed over the picture.
 
 import { useEffect, useRef, useState } from 'react';
+import { No3D } from '../No3D.tsx';
 import { PartScene } from '../scene/PartScene.ts';
 import type { LabelSpot, PartView } from '../scene/PartScene.ts';
 import type { LibraryItem } from './library.ts';
@@ -20,9 +21,15 @@ export function PartView3D({ item, view, leg, onLeg }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<PartScene | null>(null);
   const [spots, setSpots] = useState<LabelSpot[]>([]);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    const s = new PartScene(host.current!);
+    let s: PartScene;
+    try {
+      s = new PartScene(host.current!);
+    } catch {
+      return setFailed(true);
+    }
     s.onLabels = setSpots;
     scene.current = s;
     return () => {
@@ -43,6 +50,7 @@ export function PartView3D({ item, view, leg, onLeg }: Props) {
     scene.current?.highlight(leg);
   }, [leg, item]);
 
+  if (failed) return <No3D />;
   return (
     <>
       <div className="scene-host" ref={host} />

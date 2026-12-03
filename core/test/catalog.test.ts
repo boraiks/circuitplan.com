@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CatalogError, checkEntry, createCatalog } from '../src/catalog.ts';
+import { CatalogError, checkEntry, checkedBy, createCatalog } from '../src/catalog.ts';
 import { loadCatalogEntries } from './helpers.ts';
 
 const entries = loadCatalogEntries();
@@ -17,10 +17,10 @@ test('NE555P matches TI SLFS022K Table 4-1', () => {
   assert.deepEqual(pins, ['1:GND', '2:TRIG', '3:OUT', '4:RESET', '5:CONT', '6:THRES', '7:DISCH', '8:VCC']);
 });
 
-test('NE555P has two independent reviews and is usable in production', () => {
+test('every part in the catalog has been read twice and is usable in production', () => {
   const production = createCatalog(entries, { minReviews: 2 });
   assert.ok(production.pins('NE555P'));
-  assert.ok(!production.awaitingReview().includes('NE555P'));
+  assert.deepEqual(production.awaitingReview(), []);
 });
 
 test('a part with fewer reviews than required is not usable', () => {
@@ -32,13 +32,27 @@ test('a part with fewer reviews than required is not usable', () => {
   assert.deepEqual(production.awaitingReview(), ['NE555P']);
 });
 
-test('the same reviewer twice does not count as two reviews', () => {
+test('one person counts once, however often they look; every reading by AI counts', () => {
+  const usable = (...by: string[]) => {
+    const e = ne555();
+    e.reviews = by.map((name, i) => ({ by: name, date: '2026-12-03', method: `Reading ${i + 1}, page 3.` }));
+    return createCatalog([e], { minReviews: 2 }).pins('NE555P') !== undefined;
+  };
+  assert.equal(usable('ada', 'ada'), false);
+  assert.equal(usable('ada', 'grace'), true);
+  assert.equal(usable('claude'), false);
+  assert.equal(usable('claude', 'claude'), true);
+  assert.equal(usable('claude', 'ada'), true);
+});
+
+test('a part read only by AI is never said to be checked by a person', () => {
   const e = ne555();
-  e.reviews = e.reviews.slice(0, 1);
-  e.reviews.push({ ...e.reviews[0], date: '2026-12-03' });
-  assert.equal(createCatalog([e], { minReviews: 2 }).pins('NE555P'), undefined);
-  e.reviews.push({ by: 'second-reviewer', date: '2026-12-03', method: 'Checked page 3.' });
-  assert.ok(createCatalog([e], { minReviews: 2 }).pins('NE555P'));
+  assert.equal(checkedBy(e), 'person');
+  e.reviews = e.reviews.filter((r) => r.by === 'claude');
+  assert.equal(checkedBy(e), 'ai');
+  for (const x of createCatalog(entries, { minReviews: 2 }).entries()) {
+    assert.equal(checkedBy(x) === 'person', x.reviews.some((r) => r.by !== 'claude'), x.id);
+  }
 });
 
 test('rejects a pinout stored as a bottom view', () => {

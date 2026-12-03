@@ -3,6 +3,7 @@
 // check before the supply goes on.
 
 import type { Circuit } from './circuit.ts';
+import { checkedBy } from './catalog.ts';
 import type { Catalog, CatalogEntry, Family } from './catalog.ts';
 import { BOTTOM_ROWS, halfOf, hole, holeName, pointKey, railHalf, rowY, TOP_ROWS } from './board.ts';
 import type { Hole, Point, RailName } from './board.ts';
@@ -12,6 +13,7 @@ import { lineCrosses, partFootprint } from './bodies.ts';
 import { expected } from './expect.ts';
 import type { LedBehaviour } from './expect.ts';
 import { compareRefs, MOUNTS } from './mounting.ts';
+import { listed } from './naming.ts';
 import { bodyOf } from './packages.ts';
 import type { Placement, PlacedJumper } from './place.ts';
 import { formatFarads, formatOhms, parseValue } from './values.ts';
@@ -253,6 +255,8 @@ export function buildSteps(circuit: Circuit, catalog: Catalog, placement: Placem
 
   const checklist = ['The supply is switched off.'];
   for (const ic of placement.ics) checklist.push(`${ic.ref} ${FACES[catalog.entry(ic.part)!.family ?? 'chip']}.`);
+  const onlyAi = placement.ics.filter((ic) => checkedBy(catalog.entry(ic.part)!) === 'ai').map((ic) => `${ic.ref} (${ic.part})`);
+  if (onlyAi.length) checklist.push(`You compared ${listed(onlyAi)} with the datasheet: only AI has checked ${onlyAi.length === 1 ? 'its' : 'their'} pins so far.`);
   for (const part of placement.parts) {
     if (part.kind === 'led') checklist.push(`${part.ref} short leg is in ${holeName(part.legs.find((l) => l.pin === 'K')!.hole)}.`);
     if (part.kind === 'capacitor-polarized') {

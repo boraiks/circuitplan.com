@@ -276,6 +276,8 @@ export class BoardScene {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     host.appendChild(this.renderer.domElement);
+    // A phone can take the 3D away while the page is in the background, and give it back.
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => this.requestRender());
     this.kit = new ModelKit(this.renderer);
     this.inset = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     this.inset.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -283,6 +285,7 @@ export class BoardScene {
     this.inset.domElement.className = 'inset';
     this.inset.domElement.style.display = 'none';
     host.appendChild(this.inset.domElement);
+    this.inset.domElement.addEventListener('webglcontextrestored', () => this.requestRender());
 
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0xd9dcd6, 2.2));
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);

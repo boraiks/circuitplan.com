@@ -75,16 +75,16 @@ test('pin numbers the chip does not have are left out with a note', () => {
   assert.ok(notes.some((n) => n.includes('no pin 9')));
 });
 
-test('a chip that is not in the verified catalog stays unbuildable', () => {
+test('a chip that is not in the parts list stays unbuildable', () => {
   const reading: Reading = {
-    parts: [{ ref: 'U1', kind: 'ic', partNumber: 'LM741', x: 500, y: 500 }, { ref: 'R1', kind: 'resistor', value: '10k', x: 200, y: 500 }],
+    parts: [{ ref: 'U1', kind: 'ic', partNumber: 'CD4017', x: 500, y: 500 }, { ref: 'R1', kind: 'resistor', value: '10k', x: 200, y: 500 }],
     nets: [{ pins: [{ ref: 'U1', number: 2, label: 'IN-' }, { ref: 'R1' }] }],
     supplies: [],
   };
   const { circuit, notes } = checkReading(reading, catalog);
-  assert.equal(circuit.parts[0].part, 'LM741');
+  assert.equal(circuit.parts[0].part, 'CD4017');
   assert.ok(validateCircuit(circuit, catalog).some((i) => i.code === 'UNVERIFIED_PART'));
-  assert.ok(notes.some((n) => n.includes('LM741') && n.includes('not in the verified')));
+  assert.ok(notes.some((n) => n.includes('CD4017') && n.includes('not in our parts list')));
 });
 
 test('a part number is widened only to a single catalog part', () => {

@@ -13,7 +13,7 @@ import { validateCircuit } from '../src/validate.ts';
 import { verifyPlacement } from '../src/verify.ts';
 import { loadCatalogEntries } from './helpers.ts';
 
-const catalog = createCatalog(loadCatalogEntries(), { minReviews: 1 });
+const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
 
 // Two inverting amplifiers under each other, each op-amp with supplies of its own.
 function twoAmplifiers(): Reading {

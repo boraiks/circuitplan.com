@@ -10,8 +10,11 @@ the student as a note), `unit` (which gate or op-amp a pin belongs to, read off 
 (what each of those is, so schematics drawn gate by gate can be built with it), and shortened
 names where a review says so.
 
-A part can be used in the app only after two different people have compared it with its
-datasheet. Open the app with `?review` to see the parts that wait for a second person.
+A part can be used in the app after its datasheet has been read at least twice: by two people,
+by a person and AI, or by AI twice without seeing this catalog. Each person counts once. The app
+always says who checked a part. Where only AI has, it says so on the part's page, when you tap
+the part and before you power on. To be the person who checks one, open the part in the app and
+choose "Check it yourself".
 
 ## Which parts come first
 

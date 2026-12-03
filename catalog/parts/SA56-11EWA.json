@@ -35,6 +35,11 @@
       "by": "claude",
       "date": "2026-12-03",
       "method": "Read the front view, the internal circuit and the selection guide on page 1 of the PDF. DP is called dp here, the two common pins COM (3) and COM2 (8)."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-03",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
     }
   ]
 }

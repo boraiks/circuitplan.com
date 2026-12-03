@@ -3,7 +3,7 @@
 
 import type { BoardProfile, Point } from '../../core/src/board.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
-import { createCatalog } from '../../core/src/catalog.ts';
+import { checkedBy, createCatalog } from '../../core/src/catalog.ts';
 import { placeCircuit } from '../../core/src/place.ts';
 import type { Placement } from '../../core/src/place.ts';
 import { buildSteps } from '../../core/src/steps.ts';
@@ -19,11 +19,10 @@ const catalogFiles = import.meta.glob('../../catalog/parts/*.json', { eager: tru
 
 export const catalog = createCatalog(Object.values(catalogFiles), { minReviews: 2 });
 
-// Only for looking at: every chip, and the ones the app can't use yet because they wait for
-// their second review (the parts and review pages).
+// Every part there is a page for, and those only AI has compared with the datasheet so far
+// (the review page is where a person does).
 export const everyChip = createCatalog(Object.values(catalogFiles), { minReviews: 0 }).entries();
-const waiting = new Set(catalog.awaitingReview());
-export const awaitingReview = everyChip.filter((e) => waiting.has(e.id));
+export const awaitingPerson = everyChip.filter((e) => checkedBy(e) === 'ai');
 
 // JSON imports widen tuples to arrays; the fixture itself is checked by the core tests.
 export const sampleCircuit = blinker as unknown as Circuit;

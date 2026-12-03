@@ -16,8 +16,7 @@ import { validateCircuit } from '../src/validate.ts';
 import { verifyPlacement } from '../src/verify.ts';
 import { loadCatalogEntries } from './helpers.ts';
 
-// The gate chips still wait for their second review; one is enough to test with.
-const catalog = createCatalog(loadCatalogEntries(), { minReviews: 1 });
+const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
 
 type GateKind = NonNullable<ReadPart['gate']>;
 const gate = (ref: string, kind: GateKind, x: number, y: number, partNumber?: string): ReadPart => ({ ref, kind: 'gate', gate: kind, x, y, partNumber });
@@ -117,7 +116,7 @@ test('a gate no verified chip has is shown but not built', () => {
 });
 
 test('without a usable chip nothing is assumed', () => {
-  const none = createCatalog(loadCatalogEntries(), { minReviews: 2 });
+  const none = createCatalog(loadCatalogEntries(), { minReviews: 99 });
   const { circuit } = checkReading(halfAdder(), none);
   assert.ok(validateCircuit(circuit, none).some((x) => x.code === 'UNVERIFIED_PART'));
   assert.deepEqual(circuit.supplies, []);

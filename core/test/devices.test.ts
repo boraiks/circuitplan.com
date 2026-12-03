@@ -2,7 +2,7 @@
 
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { createCatalog } from '../src/catalog.ts';
+import { checkedBy, createCatalog } from '../src/catalog.ts';
 import { electricalChecks } from '../src/checks.ts';
 import type { Circuit } from '../src/circuit.ts';
 import { compareReadings } from '../src/compare.ts';
@@ -16,7 +16,7 @@ import { validateCircuit } from '../src/validate.ts';
 import { verifyPlacement } from '../src/verify.ts';
 import { loadCatalogEntries } from './helpers.ts';
 
-const catalog = createCatalog(loadCatalogEntries(), { minReviews: 1 });
+const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
 const part = (ref: string, kind: ReadPart['kind'], more: Partial<ReadPart> = {}): ReadPart => ({ ref, kind, x: 500, y: 500, ...more });
 const net = (c: Circuit, pin: string) => c.nets.find((n) => n.pins.includes(pin))?.name;
 
@@ -88,6 +88,9 @@ test('a transistor switch with a button is read, checked and built', () => {
   const steps = buildSteps(circuit, catalog, placement);
   const q = steps.find((s) => s.title === 'Place Q1 (2N3904)')!;
   assert.match(q.notes.join(' '), /emitter in f\d+, base in f\d+, collector in f\d+/);
+  // Said before the power goes on, for every part no person has checked yet.
+  const check = steps.find((s) => s.checklist)!.checklist!.join(' ');
+  for (const ic of placement.ics) assert.equal(check.includes(`${ic.ref} (${ic.part})`), checkedBy(catalog.entry(ic.part)!) === 'ai', ic.ref);
   const groups = steps.map((s) => s.group);
   assert.ok(groups.indexOf('Parts') > groups.lastIndexOf('Wires'));
 });

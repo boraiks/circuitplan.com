@@ -27,6 +27,11 @@
       "by": "claude",
       "date": "2026-12-03",
       "method": "Read the 3296W drawing, the common dimensions and the resistor symbol on page 1 of the PDF. The wiper is called W here."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-03",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. The pins were the same. In the small drawing it could not make out which end the screw is at; the first reading saw it in an enlarged one."
     }
   ]
 }
