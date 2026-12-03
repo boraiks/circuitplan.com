@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { STEP_GROUPS } from '../../core/src/steps.ts';
 import type { BuildStep } from '../../core/src/steps.ts';
+import { FinishTick } from './FinishTick.tsx';
 import { PartIcon } from './PartIcon.tsx';
 import { RailPicker } from './RailPicker.tsx';
 import type { RailOrder } from '../../core/src/board.ts';
@@ -42,13 +43,7 @@ export function StepCard({ steps, index, onBack, onNext, rails, onRails, onPictu
 
       <div className="step-head">
         {step.finish ? (
-          <svg className="finish-tick" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
-            <circle className="finish-wave" cx="32" cy="32" r="30" fill="none" stroke="var(--accent)" strokeWidth="3" />
-            <circle cx="32" cy="32" r="28" fill="none" stroke="var(--accent-soft)" strokeWidth="4" />
-            <circle className="finish-ring" cx="32" cy="32" r="28" pathLength={1} transform="rotate(-90 32 32)" fill="none" stroke="var(--accent)" strokeWidth="4" />
-            <circle className="finish-disc" cx="32" cy="32" r="30" fill="var(--accent)" />
-            <path className="finish-mark" d="M19 33l9 9 18-20" pathLength={1} fill="none" stroke="#fff" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <FinishTick />
         ) : (
           <div className="step-num" aria-label={`Step ${index + 1} of ${steps.length}`}>
             {index + 1}

@@ -215,7 +215,14 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .ask-body strong { font-size: 17px; }
 .ask-text { font-size: 15px; }
 .ask .btn { flex: 1; padding: 10px; }
-.ask-done { padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); color: #0b5444; font-size: 14px; font-weight: 600; }
+.ask-done { padding: 16px; border-radius: 12px; background: var(--accent-soft); }
+.ask-done-head { display: flex; align-items: center; gap: 16px; }
+.ask-done-head strong { display: block; font-size: 19px; line-height: 1.25; }
+.ask-done-head span { font-size: 14px; color: var(--text-2); }
+.ask-done .finish-track { stroke: #cde6dc; }
+/* On a phone it is at the bottom of the screen and takes the button with it. */
+.ask-done-build { display: none; }
+.editor > .btn { flex: none; }
 .pin-list { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 14px; }
 .pin-list li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; align-items: baseline; }
 .pin-list .pin-free { display: block; color: var(--text-2); font-size: 13px; }
@@ -241,14 +248,17 @@ html:has(.app[data-page]) { overflow-y: scroll; }
   .sheets[data-views='both'], .sheets[data-views='both'][data-stacked] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; }
   .sheets[data-views='both'] > * + * { border-left: 0; border-top: 1px solid var(--line); }
   .photo-view { padding-bottom: 8px; }
+  .main.check .sheets .sch { max-height: 56vh; }
   .photo-view svg { height: auto; }
   .sheets[data-views='both'] .photo-view svg, .main.check .sheets[data-views='both'] .sch { max-height: 27vh; }
   /* The question, or what is being changed, stays at the bottom of the screen, under the pictures. */
-  .ask, .editor { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; padding: 12px var(--side) calc(12px + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px -12px rgba(22, 25, 29, 0.35); }
+  .ask, .ask-done, .editor { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; padding: 12px var(--side) calc(12px + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px -12px rgba(22, 25, 29, 0.35); }
   .ask-body { min-height: 60px; max-height: 28vh; overflow-y: auto; }
   .editor { border-width: 1px 0 0; background: var(--card); max-height: 44vh; overflow-y: auto; }
-  .main.check:has(.ask, .editor) { padding-bottom: 262px; }
+  .main.check:has(.ask, .ask-done, .editor) { padding-bottom: 262px; }
   .main.check:has(.ask, .editor) .actions { position: static; }
+  .main.check:has(.ask-done) .actions { display: none; }
+  .ask-done-build { display: block; margin-top: 12px; }
   .check-head .detail { display: none; }
   /* On narrow screens the page scrolls as a whole instead of each panel scrolling inside. */
   .app { height: auto; min-height: 100%; }
@@ -315,6 +325,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
   .finish-wave { animation: finish-wave 0.8s cubic-bezier(0.1, 0.6, 0.3, 1) 0.74s; }
   .finish-tick + div { animation: finish-rise 0.35s ease-out 0.8s both; }
   .finish { animation: finish-rise 0.35s ease-out 0.92s both; }
+  .finish-tick[data-still], .finish-tick[data-still] *, .finish-tick[data-still] + div { animation: none; }
 }
 @keyframes finish-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes finish-fill { from { transform: scale(0); } }

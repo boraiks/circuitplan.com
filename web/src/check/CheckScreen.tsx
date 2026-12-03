@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Circuit } from '../../../core/src/circuit.ts';
 import { checkedBy } from '../../../core/src/catalog.ts';
 import { electricalChecks, wouldShortSupplies } from '../../../core/src/checks.ts';
@@ -9,6 +9,7 @@ import { circuitsIn, only } from '../../../core/src/split.ts';
 import { describeChoice, missingChips, needsAdapter, standIn, swapChip } from '../../../core/src/stand-in.ts';
 import { validateCircuit } from '../../../core/src/validate.ts';
 import { catalog } from '../data.ts';
+import { FinishTick } from '../FinishTick.tsx';
 import { AddPart, parseVolts, valueProblem } from './AddPart.tsx';
 import type { NewPart } from './AddPart.tsx';
 import { AskCard, PinTag } from './AskCard.tsx';
@@ -112,7 +113,10 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const [history, setHistory] = useState<Circuit[]>([]);
   const [undone, setUndone] = useState<Circuit[]>([]);
   // A wire on its way: from a pin, or a supply looking for one.
-  const [joining, setJoining] = useState<{ from?: string; volts?: number }>();
+  // Afterwards it is back to the part it started from.
+  const [joining, setJoining] = useState<{ from?: string; volts?: number; back?: Selection }>();
+  // The part that turned out different, while it is put right.
+  const [fixing, setFixing] = useState<string>();
   const [askKey, setAskKey] = useState<string>();
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
@@ -130,23 +134,31 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const show = (next: Circuit, after: Selection = undefined) => {
     onChange(next);
     setSelection(after);
+    if (!after) setFixing(undefined);
     setJoining(undefined);
     setBlocked('');
     setDangerOk(false);
+  };
+  // What was open stays open, if it is still there.
+  const goTo = (c: Circuit) => {
+    const still = selection?.kind === 'part' ? c.parts.find((p) => p.ref === selection.ref) : undefined;
+    setDraft(still?.value ?? '');
+    setError('');
+    show(c, still ? selection : undefined);
   };
   const undo = () => {
     const prev = history.at(-1);
     if (!prev) return;
     setHistory(history.slice(0, -1));
     setUndone([...undone, circuit]);
-    show(prev);
+    goTo(prev);
   };
   const redo = () => {
     const next = undone.at(-1);
     if (!next) return;
     setUndone(undone.slice(0, -1));
     setHistory([...history, circuit]);
-    show(next);
+    goTo(next);
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -174,6 +186,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
 
   const select = (s: Selection) => {
     setSelection(s);
+    setFixing(undefined);
     setAdding(false);
     setError('');
     if (s?.kind === 'part') setDraft(circuit.parts.find((p) => p.ref === s.ref)?.value ?? '');
@@ -182,22 +195,41 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
 
   // --- one part at a time ---
 
-  const textOf = (g: PartGeo) => pinsInWords(circuit, catalog, g.pins.map((p) => p.id));
+  const textOf = (g: PartGeo, c = circuit) => pinsInWords(c, catalog, g.pins.map((p) => p.id));
   // Changes as soon as anything about the part does, so that it is asked about again.
-  const stateOf = (g: PartGeo) => JSON.stringify([g.part.value, g.part.part, textOf(g).map((p) => [p.name, p.to])]);
+  const stateOf = (g: PartGeo, c = circuit) => {
+    const p = c.parts.find((x) => x.ref === g.part.ref);
+    return JSON.stringify([p?.value, p?.part, textOf(g, c).map((x) => [x.name, x.to])]);
+  };
   // The box with a chip's spare pins isn't on the student's schematic.
   const pieces = drawing.parts.filter((g) => !g.key.endsWith('/power')).sort(inOrder);
   const open = pieces.filter((g) => same[g.key] !== stateOf(g));
   // A question about what is being built at all comes first.
   const waiting = doubts.length > 0 || (separate.length > 1 && !both) || missing.length > 0 || adapters.length > 0;
   const asked = waiting || selection || joining || adding ? undefined : (open.find((g) => g.key === askKey) ?? open[0]);
-  const markSame = () => {
-    if (!asked) return;
-    onSame({ ...same, [asked.key]: stateOf(asked) });
-    const at = open.indexOf(asked);
-    setAskKey((open[at + 1] ?? open[0]).key);
+  const markSame = (g: PartGeo, c = circuit) => {
+    onSame({ ...same, [g.key]: stateOf(g, c) });
+    const at = open.indexOf(g);
+    setAskKey((open[at + 1] ?? open[0])?.key);
     setBlocked('');
   };
+  const fix = (g: PartGeo) => {
+    setAskKey(g.key);
+    select({ kind: 'part', ref: g.part.ref, key: g.key });
+    setFixing(g.key);
+  };
+  const allSame = !waiting && open.length === 0 && pieces.length > 0;
+  // The tick is drawn once, when the last part is done: not for a circuit that was done already.
+  const celebrated = useRef(allSame);
+  useEffect(() => {
+    if (!allSame) celebrated.current = false;
+    if (!allSame || celebrated.current) return;
+    const timer = setTimeout(() => {
+      celebrated.current = true;
+      navigator.vibrate?.(20);
+    }, 740);
+    return () => clearTimeout(timer);
+  }, [allSame]);
   const nameOf = (g: PartGeo) => {
     const family = g.part.part ? catalog.entry(g.part.part)?.family : undefined;
     const kind = (KIND_NAME[family ?? g.part.kind] ?? '').toLowerCase().replace('led', 'LED');
@@ -232,19 +264,44 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const partPins = pinsInWords(circuit, catalog, geos.flatMap((g) => g.pins.map((p) => p.id)));
   // A part drawn as a box stays as it is, and one with a symbol of its own turns by itself.
   const turnable = geos.find((g) => !g.chip && !g.symbol && (selection?.kind !== 'part' || !selection.key || g.key === selection.key));
-  const saveValue = () => {
-    if (!part) return;
+  const hasValue = part && (part.kind !== 'ic' || family === 'potentiometer');
+  // The circuit with the value that was typed, or nothing if it can't be used.
+  const withValue = (): Circuit | undefined => {
     const value = draft.trim();
+    if (!part || !hasValue || value === (part.value ?? '')) return circuit;
     const problem = valueProblem(part.kind, value, entryOf);
-    if (problem) return setError(problem);
-    edit({ ...circuit, parts: circuit.parts.map((p) => (p.ref === part.ref ? { ...p, value } : p)) }, selection);
+    if (problem) return void setError(problem);
+    return { ...circuit, parts: circuit.parts.map((p) => (p.ref === part.ref ? { ...p, value } : p)) };
+  };
+  // Leaving the field keeps what was typed.
+  const keepValue = () => {
+    const next = withValue();
+    if (next) edit(next, selection);
+  };
+  const savePart = () => {
+    const next = withValue();
+    if (!next) return;
+    edit(next);
+    const fixed = fixing ? drawing.parts.find((g) => g.key === fixing) : undefined;
+    if (fixed) markSame(fixed, next);
+    select(undefined);
   };
 
-  const saveVolts = () => {
-    if (!supply) return;
+  const withVolts = (): Circuit | undefined => {
+    if (!supply || supply.volts === 0) return circuit;
     const volts = parseVolts(draft);
-    if (!volts) return setError('Enter a voltage like 5, 9 or -12.');
-    edit(setSupplyVolts(circuit, supply.net, volts), selection);
+    if (!volts) return void setError('Enter a voltage like 5, 9 or -12.');
+    return setSupplyVolts(circuit, supply.net, volts);
+  };
+  const keepVolts = () => {
+    const next = withVolts();
+    if (next) edit(next, selection);
+  };
+  const saveSupply = () => {
+    const next = withVolts();
+    if (!next) return;
+    edit(next);
+    select(undefined);
   };
 
   const supplyName = (pin: string) => {
@@ -256,14 +313,14 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     setSelection(undefined);
     setAdding(false);
     setConnectError('');
-    setJoining({ from, volts });
+    setJoining({ from, volts, back: selection?.kind === 'part' ? selection : undefined });
     // On a phone the drawing may be further up.
     if (window.matchMedia('(max-width: 820px)').matches) document.querySelector('.main.check .sch')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   };
   const pickPin = (pin: string) => {
     if (!joining) return;
     setConnectError('');
-    const { from, volts } = joining;
+    const { from, volts, back } = joining;
     if (volts !== undefined) return edit(connectSupply(circuit, pin, volts));
     if (!from || pin === from) return setJoining({ from: from ? undefined : pin });
     // A wire between two supplies is a short circuit: refuse it and say why.
@@ -272,7 +329,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     }
     const joined = connectPins(circuit, from, pin);
     if (joined === circuit) return setConnectError('Those two are joined already.');
-    edit(joined);
+    edit(joined, back);
   };
   // Every supply there is, and ground, which every circuit needs.
   const volts = [...new Set([...circuit.supplies.map((s) => s.volts), 0])].sort((a, b) => b - a);
@@ -306,10 +363,21 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const addNew = ({ kind, value, entry }: NewPart) => {
     const { circuit: next, ref } = addPart(circuit, kind, value, entry?.id, entry?.family);
     setAdding(false);
+    setFixing(undefined);
     setError('');
     setDraft(value ?? '');
     edit(next, { kind: 'part', ref, key: ref });
   };
+
+  const editing = !!(selection || joining || adding);
+  const buildButton = (
+    <div style={{ flex: 1 }}>
+      {blocked && <div className="field-error">{blocked}</div>}
+      <button className={editing || (asked && !example) ? 'btn' : 'btn next'} style={{ width: '100%' }} onClick={build}>
+        Looks right, build it
+      </button>
+    </div>
+  );
 
   const shownViews = photo ? views : 'drawing';
   return (
@@ -420,9 +488,21 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
         ))}
 
         {asked ? (
-          <AskCard name={nameOf(asked)} pins={textOf(asked)} done={pieces.length - open.length} total={pieces.length} compare={!example} onSame={markSame} onFix={() => select({ kind: 'part', ref: asked.part.ref, key: asked.key })} />
+          <AskCard name={nameOf(asked)} pins={textOf(asked)} done={pieces.length - open.length} total={pieces.length} compare={!example} onSame={() => markSame(asked)} onFix={() => fix(asked)} />
         ) : (
-          open.length === 0 && pieces.length > 0 && !selection && !joining && !adding && <div className="ask-done">All {pieces.length} parts checked.</div>
+          allSame &&
+          !editing && (
+            <div className="ask-done" role="status">
+              <div className="ask-done-head">
+                <FinishTick still={celebrated.current} />
+                <div>
+                  <strong>{pieces.length === 1 ? 'Checked' : `All ${pieces.length} parts checked`}</strong>
+                  <span>{issues.length ? 'Fix the problems below, then build it.' : checks.some((x) => x.severity === 'danger') ? 'Look at the warning below before you build it.' : 'Ready to build.'}</span>
+                </div>
+              </div>
+              <div className="ask-done-build">{buildButton}</div>
+            </div>
+          )
         )}
 
         {doubts.map((d, i) => (
@@ -448,8 +528,14 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           <div className="editor">
             <div className="editor-head">
               <div className="count">{joining.volts !== undefined ? capital(voltsName(joining.volts)) : joining.from ? pinLabel(joining.from) : 'Add a wire'}</div>
-              <button className="btn small" onClick={() => setJoining(undefined)}>
-                Cancel
+              <button
+                className="btn small"
+                onClick={() => {
+                  setSelection(joining.back);
+                  setJoining(undefined);
+                }}
+              >
+                {joining.back ? 'Back' : 'Cancel'}
               </button>
             </div>
             {joining.volts !== undefined ? (
@@ -464,7 +550,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
                 </div>
                 <div className="kinds" role="group" aria-label="Supplies">
                   {volts.map((v) => (
-                    <button key={v} onClick={() => edit(connectSupply(circuit, joining.from!, v))}>
+                    <button key={v} onClick={() => edit(connectSupply(circuit, joining.from!, v), joining.back)}>
                       {capital(voltsName(v))}
                     </button>
                   ))}
@@ -473,22 +559,17 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
             )}
             {connectError && <div className="field-error">{connectError}</div>}
             {joining.from && joinedTo.length > 0 && (
-              <button className="btn danger" onClick={() => edit(disconnectPin(circuit, joining.from!))}>
+              <button className="btn danger" onClick={() => edit(disconnectPin(circuit, joining.from!), joining.back)}>
                 Take {pinLabel(joining.from)} off its wire
               </button>
             )}
           </div>
         ) : part ? (
           <div className="editor">
-            <div className="editor-head">
-              <div className="count">
-                {part.ref} · {KIND_NAME[family ?? part.kind] ?? part.kind}
-              </div>
-              <button className="btn small" onClick={() => select(undefined)}>
-                Done
-              </button>
+            <div className="count">
+              {part.ref} · {KIND_NAME[family ?? part.kind] ?? part.kind}
             </div>
-            {part.kind === 'ic' && family !== 'potentiometer' ? (
+            {!hasValue ? (
               <div className="detail">
                 <span className="mono">{part.part}</span>, {entryOf && checkedBy(entryOf) === 'ai' ? 'compared with its datasheet by AI only so far.' : 'compared with its datasheet by a person and by AI.'}
               </div>
@@ -496,6 +577,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
               <>
                 <div className="editor-row">
                   <input
+                    key={part.ref}
                     className="mono"
                     value={draft}
                     aria-label={`${part.ref} value`}
@@ -503,11 +585,12 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
                       setDraft(e.target.value);
                       setError('');
                     }}
-                    onKeyDown={(e) => e.key === 'Enter' && saveValue()}
+                    onBlur={keepValue}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') savePart();
+                      if (e.key === 'Escape') setDraft(part.value ?? '');
+                    }}
                   />
-                  <button className="btn" onClick={saveValue}>
-                    Save
-                  </button>
                 </div>
                 {error && <div className="field-error">{error}</div>}
               </>
@@ -530,30 +613,26 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
                 Remove {part.ref}
               </button>
             </div>
+            <button className="btn next" onClick={savePart}>
+              {fixing ? 'Save and continue' : 'Save'}
+            </button>
           </div>
         ) : wire ? (
           <div className="editor">
-            <div className="editor-head">
-              <div className="count">Wire</div>
-              <button className="btn small" onClick={() => select(undefined)}>
-                Done
-              </button>
-            </div>
+            <div className="count">Wire</div>
             <div className="detail">
               {pinLabel(wire.pins[0])} to {pinLabel(wire.pins[1])}
             </div>
             <button className="btn danger" onClick={() => edit(splitNet(circuit, wire.net, farSide(drawing.wires, wire)))}>
               Remove this wire
             </button>
+            <button className="btn" onClick={() => select(undefined)}>
+              Keep it
+            </button>
           </div>
         ) : supplyPin && supply ? (
           <div className="editor">
-            <div className="editor-head">
-              <div className="count">{supply.volts === 0 ? 'Ground' : `${voltsName(supply.volts)} supply`}</div>
-              <button className="btn small" onClick={() => select(undefined)}>
-                Done
-              </button>
-            </div>
+            <div className="count">{supply.volts === 0 ? 'Ground' : `${voltsName(supply.volts)} supply`}</div>
             {supply.volts !== 0 && (
               <>
                 <div className="editor-row">
@@ -565,11 +644,12 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
                       setDraft(e.target.value);
                       setError('');
                     }}
-                    onKeyDown={(e) => e.key === 'Enter' && saveVolts()}
+                    onBlur={keepVolts}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') saveSupply();
+                      if (e.key === 'Escape') setDraft(String(supply.volts));
+                    }}
                   />
-                  <button className="btn" onClick={saveVolts}>
-                    Save
-                  </button>
                 </div>
                 {error && <div className="field-error">{error}</div>}
               </>
@@ -577,6 +657,9 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
             <div className="detail">{pinLabel(supplyPin)} is connected here.</div>
             <button className="btn danger" onClick={() => edit(disconnectPin(circuit, supplyPin))}>
               Disconnect {pinLabel(supplyPin)}
+            </button>
+            <button className="btn next" onClick={saveSupply}>
+              Save
             </button>
           </div>
         ) : adding ? (
@@ -628,12 +711,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
         </div>
 
         <div className="actions">
-          <div style={{ flex: 1 }}>
-            {blocked && <div className="field-error">{blocked}</div>}
-            <button className={asked && !example ? 'btn' : 'btn next'} style={{ width: '100%' }} onClick={build}>
-              Looks right, build it
-            </button>
-          </div>
+          {buildButton}
         </div>
       </section>
     </main>
