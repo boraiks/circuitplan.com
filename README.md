@@ -1,34 +1,55 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+  <img src="docs/logo.svg" width="112" height="112" alt="">
+</picture>
+
 # CircuitPlan
 
-**Paper in. Breadboard out.**
+### Paper in. Breadboard out.
 
 Take a photo of your lab schematic and build it on a breadboard, one step at a time in 3D.
-Every chip's pins come from its datasheet. None is guessed.
+Every chip's pins come from its datasheet.
 
-### [Try it at circuitplan.com](https://circuitplan.com)
-
+**[Try it at circuitplan.com](https://circuitplan.com)**<br>
 Free, no account, nothing to install. Works on a phone or a computer.
 
-![A 555 timer schematic on paper next to the same circuit built on a breadboard](web/public/og.png)
+![A 555 timer schematic is scanned, then the same circuit is built on a 3D breadboard part by part, while each part lights up on the paper](docs/demo.gif)
 
-## How it works
+</div>
 
-1. **Snap.** Take a photo or a screenshot of your schematic. Copy our prompt and the photo into the
-   AI chat you already use, then paste its answer back.
-2. **Check.** CircuitPlan draws what was read next to your photo and goes through it with you, one
-   part at a time. Anything unsure is highlighted. Every part, wire and supply can be changed.
-3. **Build.** Follow the steps: power, chips, wires, parts. Each one shows what to pick up and
-   which holes it goes in. A checklist comes before you turn the power on.
-
-**Building with a partner?** Press Share and send the link. It opens the same circuit on their screen.
-
-![Step 19 of a build: a red LED goes into holes i4 and i5, with its plus and minus legs marked](docs/build.png)
+A schematic says what connects to what. It doesn't say which hole each leg goes in. Working that out
+is slow, and one leg in the wrong row can burn a chip. CircuitPlan works it out for you and checks
+it, so you only have to follow the steps.
 
 > **Early version.** It works, but it has been tried on only a few real lab sheets so far.
 
+## How it works
+
+<table>
+  <tr>
+    <th width="33%">1. Snap</th>
+    <th width="33%">2. Check</th>
+    <th width="33%">3. Build</th>
+  </tr>
+  <tr>
+    <td><img src="docs/snap.png" alt="The start page on a phone, with a button to take a photo of your schematic"></td>
+    <td><img src="docs/check.png" alt="A photo of a schematic above the redrawn one. Capacitor C1 is marked in both, with the question: same on your schematic?"></td>
+    <td><img src="docs/build.png" alt="Step 15 of 20: a capacitor stands over holes h7 and h8, with its plus and minus legs marked"></td>
+  </tr>
+  <tr>
+    <td valign="top">Take a photo or a screenshot. Copy our prompt and the photo into the AI chat you already use, then paste its answer back.</td>
+    <td valign="top">See what was read next to your photo, one part at a time. Same? Go on. Different? Fix it. You can change every part and wire.</td>
+    <td valign="top">Each step shows what to pick up and which holes it goes in. A checklist comes before you turn the power on.</td>
+  </tr>
+</table>
+
+**Building with a partner?** Press Share and send the link. It opens the same circuit on their screen.
+
 ## Why you can trust the wiring
 
-A wrong pin can burn a chip, so:
+No pin and no hole is guessed:
 
 - **AI only reads.** It says which parts are in the picture and what connects to what. Fixed rules
   in code pick the pins and the holes.
@@ -43,7 +64,11 @@ A wrong pin can burn a chip, so:
 - **Every board is checked again.** A separate check compares the finished board with your
   schematic. A board with a mistake is never shown.
 
+![The NE555P in 3D with all 8 pins named, and links to the datasheet pages they come from](docs/part.png)
+
 ## What it can build
+
+![Twelve of the parts in 3D, from a resistor to a logic chip](docs/parts.png)
 
 | | |
 | --- | --- |
