@@ -233,7 +233,7 @@ export function Footer({ onExample, onHow, onParts }: { onExample: () => void; o
         <div className="foot-top">
           <div className="foot-brand">
             <div className="brand">
-              <Logo size={34} />
+              <Logo size={42} />
               <span className="wordmark">CircuitPlan</span>
             </div>
             <p>Breadboard guides that never guess a pin. Snap your lab schematic, check it, build it step by step. Free and open source.</p>
