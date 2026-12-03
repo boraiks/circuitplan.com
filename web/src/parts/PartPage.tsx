@@ -104,8 +104,13 @@ export function PartPage({ item, onBack, onReview }: { item: LibraryItem; onBack
       </section>
 
       <section className="panel step-panel part-info">
-        <button className="back-link" onClick={onBack}>
-          ← All parts
+        <button className="nav-link back-link" onClick={onBack}>
+          <span className="nav-dot">
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M11.5 7h-9m3.7-3.7L2.5 7l3.7 3.7" />
+            </svg>
+          </span>
+          All parts
         </button>
         <div>
           <h1 className="part-title">{item.name}</h1>

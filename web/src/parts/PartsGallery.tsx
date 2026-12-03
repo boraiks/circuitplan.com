@@ -10,6 +10,18 @@ export const ALL = 'All';
 const NEXT = 'Coming next';
 const TABS = [ALL, ...groups.map((g) => g.name), ...(planned.length ? [NEXT] : [])];
 
+// How each kind is drawn in a schematic, or what it looks like.
+const ICONS: Record<string, string> = {
+  [ALL]: 'M2 2h4v4H2zM8 2h4v4H8zM2 8h4v4H2zM8 8h4v4H8z',
+  Basics: 'M1 7h1.6l1.2-3 2.1 6 2.2-6 2.1 6 1.2-3H13',
+  Transistors: 'M1.5 7H5M5 3v8M5 5.6l5.5-3.2M5 8.4l5.5 3.2',
+  Displays: 'M4 1.5h6V7H4zM4 7h6v5.5H4z',
+  Timers: 'M7 1.6a5.4 5.4 0 1 0 0 10.8a5.4 5.4 0 1 0 0-10.8M7 4.2V7.2l2.1 1.3',
+  'Op-amps': 'M2.8 1.8L12 7l-9.2 5.2z',
+  'Logic chips': 'M3.2 2.5h3.3a4.5 4.5 0 0 1 0 9H3.2zM1 5h2.2M1 9h2.2M11 7h2',
+  [NEXT]: 'M7 2.5v9M2.5 7h9',
+};
+
 interface Props {
   tab: string;
   onTab: (tab: string) => void;
@@ -41,7 +53,12 @@ export function PartsGallery({ tab, onTab, onPart }: Props) {
       <h1>Parts</h1>
       <div className="tabs" role="group" aria-label="Kind of part">
         {TABS.map((t) => (
-          <button key={t} aria-pressed={t === tab} onClick={() => onTab(t)}>
+          <button key={t} className="nav-link" aria-pressed={t === tab} onClick={() => onTab(t)}>
+            <span className="nav-dot">
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d={ICONS[t]} />
+              </svg>
+            </span>
             {t}
           </button>
         ))}
