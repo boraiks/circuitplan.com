@@ -200,8 +200,9 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 /* What changes the drawing is at the drawing. The panel next to it asks the questions. */
 .sch-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; width: 100%; }
 .sch-tools { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-.tool { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px 0 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--text); font-size: 14px; }
+.tool { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px 0 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--text); font-size: 14px; white-space: nowrap; }
 .tool svg { color: var(--accent); }
+@media (max-width: 350px) { .tool { padding: 0 8px; font-size: 13px; } .tool svg { display: none; } }
 .tool:hover { border-color: var(--accent); }
 .tool[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .tool[aria-pressed='true'] svg { color: inherit; }
