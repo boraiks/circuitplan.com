@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createCatalog } from '../src/catalog.ts';
 import { electricalChecks } from '../src/checks.ts';
@@ -54,3 +54,9 @@ for (const name of ['first-light', 'two-led-flasher']) {
     assert.deepEqual(verifyPlacement(circuit, catalog, placeCircuit(circuit, catalog)), []);
   });
 }
+
+test('the README says how many parts there are', () => {
+  const parts = json('basics.json').length + readdirSync(new URL('../../catalog/parts/', import.meta.url)).length;
+  const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8');
+  for (const said of readme.match(/\b\d+ parts\b/g) ?? ['none']) assert.equal(said, `${parts} parts`);
+});

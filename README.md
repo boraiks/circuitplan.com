@@ -9,19 +9,32 @@
 
 ### Paper in. Breadboard out.
 
-Take a photo of your lab schematic and build it on a breadboard, one step at a time in 3D.
-Every chip's pins come from its datasheet.
+**Take a photo of a schematic. Build it on a breadboard, hole by hole, in 3D.**
 
-**[Try it at circuitplan.com](https://circuitplan.com)**<br>
-Free, no account, nothing to install. Works on a phone or a computer.
+<a href="https://circuitplan.com"><img src="docs/hero.webp" width="960" alt="The app at work. A schematic on paper is scanned and its parts go into a 3D breadboard. Then three steps: 1 Snap, a photo of a schematic is taken and read. 2 Check, every part is compared with the photo. 3 Build, the parts go into the board one by one, each with its holes marked, and the LED blinks."></a>
 
-![A 555 timer schematic is scanned, then the same circuit is built on a 3D breadboard part by part, while each part lights up on the paper](docs/demo.gif)
+### [Try it at circuitplan.com](https://circuitplan.com)
+
+<table>
+  <tr>
+    <th width="25%">140 parts</th>
+    <th width="25%">Pins from datasheets</th>
+    <th width="25%">Checked twice</th>
+    <th width="25%">Free</th>
+  </tr>
+  <tr>
+    <td align="center" valign="top">From a resistor to a 7-segment display</td>
+    <td align="center" valign="top">Never guessed: each chip links to the page its pins were read on</td>
+    <td align="center" valign="top">A second check compares every board with your schematic</td>
+    <td align="center" valign="top">Open source, no account, on a phone or a computer</td>
+  </tr>
+</table>
 
 </div>
 
-A schematic says what connects to what. It doesn't say which hole each leg goes in. Working that out
-is slow, and one leg in the wrong row can burn a chip. CircuitPlan works it out for you and checks
-it, so you only have to follow the steps.
+**Your schematic says what connects. It doesn't say which of the 830 holes.** Working that out is
+slow, and one leg in the wrong row can burn a chip. CircuitPlan picks every hole, checks the board
+and shows you one step at a time. You only follow the steps.
 
 > **Early version.** It works, but it has been tried on only a few real lab sheets so far.
 
