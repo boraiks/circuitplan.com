@@ -5,13 +5,26 @@ interface Props {
   // "R1, 220"
   name: string;
   pins: PinWords[];
+  // Which one of them it is, from 0, and how many are done.
+  at: number;
   done: number;
   total: number;
   // Whether there is a schematic to compare it with.
   compare: boolean;
   onSame: () => void;
   onFix: () => void;
+  // To the one before it, if there is one.
+  onBack?: () => void;
 }
+
+export const BackButton = ({ onBack }: { onBack: () => void }) => (
+  <button className="ask-back" onClick={onBack}>
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M8.5 3L4.5 7L8.5 11" />
+    </svg>
+    Back
+  </button>
+);
 
 const where = (to: string[]) => (to.length ? listed(to) : 'nothing');
 
@@ -47,13 +60,14 @@ const PinTag = ({ p }: { p: PinWords }) => (
 );
 
 // One part at a time, ringed in both pictures: is it the same on the student's schematic?
-export function AskCard({ name, pins, done, total, compare, onSame, onFix }: Props) {
+export function AskCard({ name, pins, at, done, total, compare, onSame, onFix, onBack }: Props) {
   return (
     <div className="ask" role="group" aria-label="One part at a time">
       <div className="ask-head">
         <span>{compare ? 'Same on your schematic?' : 'One part at a time'}</span>
-        <span>
-          {done + 1} of {total}
+        <span className="ask-at">
+          {onBack && <BackButton onBack={onBack} />}
+          {at + 1} of {total}
         </span>
       </div>
       <progress className="ask-bar" value={done} max={total} aria-label="Parts checked" />

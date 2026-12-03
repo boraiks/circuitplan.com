@@ -11,7 +11,7 @@ import { catalog } from '../data.ts';
 import { FinishTick } from '../FinishTick.tsx';
 import { AddPart, parseVolts, valueProblem } from './AddPart.tsx';
 import type { NewPart } from './AddPart.tsx';
-import { AskCard } from './AskCard.tsx';
+import { AskCard, BackButton } from './AskCard.tsx';
 import { KIND_NAME, PartEditor } from './PartEditor.tsx';
 import { PhotoSheet } from './PhotoSheet.tsx';
 import type { Photo } from './PhotoSheet.tsx';
@@ -102,6 +102,8 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   // The part that turned out different, while it is put right.
   const [fixing, setFixing] = useState<string>();
   const [askKey, setAskKey] = useState<string>();
+  // A part that is looked at again.
+  const [againKey, setAgainKey] = useState<string>();
   // The part that was just added.
   const [added, setAdded] = useState<string>();
   const [draft, setDraft] = useState('');
@@ -193,11 +195,15 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const open = pieces.filter((g) => same[g.key] !== stateOf(g));
   // A question about what is being built at all comes first.
   const waiting = doubts.length > 0 || (separate.length > 1 && !both) || missing.length > 0 || adapters.length > 0;
-  const asked = waiting || selection || joining || adding ? undefined : (open.find((g) => g.key === askKey) ?? open[0]);
+  const asked = waiting || selection || joining || adding ? undefined : (pieces.find((g) => g.key === againKey) ?? open.find((g) => g.key === askKey) ?? open[0]);
+  // The one before it, or the last one when all are done.
+  const before = pieces[(asked ? pieces.indexOf(asked) : pieces.length) - 1];
+  const goBack = before && (() => setAgainKey(before.key));
   const markSame = (g: PartGeo, c = circuit) => {
     onSame({ ...same, [g.key]: stateOf(g, c) });
     const at = open.indexOf(g);
     setAskKey((open[at + 1] ?? open[0])?.key);
+    setAgainKey(undefined);
     setBlocked('');
   };
   const fix = (g: PartGeo) => {
@@ -376,7 +382,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const buildButton = (
     <div style={{ flex: 1 }}>
       {blocked && <div className="field-error">{blocked}</div>}
-      <button className={allSame ? 'btn next' : 'btn skip'} style={{ width: '100%' }} onClick={build}>
+      <button className={allSame && !asked ? 'btn next' : 'btn skip'} style={{ width: '100%' }} onClick={build}>
         {allSame ? 'Build it' : 'Skip and build'}
       </button>
     </div>
@@ -534,7 +540,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
         ))}
 
         {asked ? (
-          <AskCard name={nameOf(asked)} pins={textOf(asked)} done={pieces.length - open.length} total={pieces.length} compare={!example} onSame={() => markSame(asked)} onFix={() => fix(asked)} />
+          <AskCard name={nameOf(asked)} pins={textOf(asked)} at={pieces.indexOf(asked)} done={pieces.length - open.length} total={pieces.length} compare={!example} onSame={() => markSame(asked)} onFix={() => fix(asked)} onBack={goBack} />
         ) : (
           allSame &&
           !editing && (
@@ -545,6 +551,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
                   <strong>{pieces.length === 1 ? 'Checked' : `All ${pieces.length} parts checked`}</strong>
                   <span>{issues.length ? 'Fix the problems below, then build it.' : checks.some((x) => x.severity === 'danger') ? 'Look at the warning below before you build it.' : 'Ready to build.'}</span>
                 </div>
+                {goBack && <BackButton onBack={goBack} />}
               </div>
               <div className="ask-done-build">{buildButton}</div>
             </div>
