@@ -3,6 +3,9 @@ import type { Circuit } from '../../../core/src/circuit.ts';
 import type { PartKind } from '../../../core/src/circuit.ts';
 import { electricalChecks, wouldShortSupplies } from '../../../core/src/checks.ts';
 import { addPart, connectPins, disconnectPin, removePart, splitNet } from '../../../core/src/edit.ts';
+import { listed } from '../../../core/src/naming.ts';
+import { circuitsIn, only } from '../../../core/src/split.ts';
+import { describeChoice, missingChips, standIn } from '../../../core/src/stand-in.ts';
 import { validateCircuit } from '../../../core/src/validate.ts';
 import { parseValue } from '../../../core/src/values.ts';
 import { catalog } from '../data.ts';
@@ -29,6 +32,12 @@ const KIND_NAME: Record<string, string> = {
   led: 'LED',
   diode: 'Diode',
   ic: 'Chip',
+  zener: 'Zener diode',
+  transistor: 'Transistor',
+  potentiometer: 'Potentiometer',
+  button: 'Push button',
+  display: '7-segment display',
+  buzzer: 'Buzzer',
 };
 
 // "U1.TRIG" reads as "U1 TRIG", "R2.1" as "R2 leg 1".
@@ -36,6 +45,14 @@ const pinLabel = (pin: string) => {
   const [ref, name] = pin.split('.');
   return /^[0-9+-]$|^[AK]$/.test(name) ? `${ref} ${name === 'A' ? 'anode' : name === 'K' ? 'cathode' : `leg ${name}`}` : `${ref} ${name}`;
 };
+
+const NUMBER: Record<number, string> = { 2: 'Two', 3: 'Three', 4: 'Four' };
+
+// A circuit is known by its chips, or by its first parts if it has none.
+function named(refs: string[]): string {
+  const chips = refs.filter((r) => /^(U|IC)\d/.test(r));
+  return listed((chips.length ? chips : refs).slice(0, 3));
+}
 
 // Pins on the far side of a wire: removing it leaves the net in two pieces.
 function farSide(wires: Wire[], cut: Wire): string[] {
@@ -58,6 +75,14 @@ function farSide(wires: Wire[], cut: Wire): string[] {
 export function CheckScreen({ circuit, onChange, onBuild, photo, notes, demo }: Props) {
   const [showPhoto, setShowPhoto] = useState(false);
   const drawing = useMemo(() => drawSchematic(circuit, catalog), [circuit]);
+  const separate = useMemo(() => circuitsIn(circuit), [circuit]);
+  const [both, setBoth] = useState(false);
+  // A note about a part that is gone says nothing any more.
+  const shownNotes = (notes ?? []).filter((n) => {
+    const ref = /^([A-Z]+\d+)(?=[ ,])/.exec(n)?.[1];
+    return !ref || circuit.parts.some((p) => p.ref === ref);
+  });
+  const missing = useMemo(() => missingChips(circuit, catalog), [circuit]);
   const issues = useMemo(() => validateCircuit(circuit, catalog), [circuit]);
   const checks = useMemo(() => electricalChecks(circuit, catalog), [circuit]);
   const [adding, setAdding] = useState<PartKind>();
@@ -101,12 +126,13 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, notes, demo }: 
   const supplyNet = supplyPin ? circuit.nets.find((n) => n.pins.includes(supplyPin))?.name : undefined;
   const supply = circuit.supplies.find((s) => s.net === supplyNet);
 
+  const family = part?.part ? catalog.entry(part.part)?.family : undefined;
   const saveValue = () => {
     if (!part) return;
     const value = draft.trim();
     if (!value) return setError('Enter a value first.');
-    if (part.kind !== 'led' && part.kind !== 'ic' && parseValue(value) === undefined) {
-      return setError(part.kind === 'resistor' ? 'Try a value like 470, 4k7 or 1M.' : 'Try a value like 100n, 10u or 22p.');
+    if (part.kind !== 'led' && part.kind !== 'zener' && (part.kind !== 'ic' || family === 'potentiometer') && parseValue(value) === undefined) {
+      return setError(part.kind === 'resistor' || family === 'potentiometer' ? 'Try a value like 470, 4k7 or 1M.' : 'Try a value like 100n, 10u or 22p.');
     }
     edit({ ...circuit, parts: circuit.parts.map((p) => (p.ref === part.ref ? { ...p, value } : p)) }, selection);
   };
@@ -204,11 +230,42 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, notes, demo }: 
           </div>
         )}
 
-        {notes && notes.length > 0 && (
+        {separate.length > 1 && !both && (
+          <div className="choice" role="group" aria-label="Separate circuits">
+            <div>
+              <strong>{NUMBER[separate.length] ?? separate.length} separate circuits</strong>
+              <div>Nothing but the supply joins them. Which one are you building?</div>
+            </div>
+            {separate.map((refs, i) => (
+              <button key={refs.join()} className="btn" onClick={() => edit(only(circuit, refs))}>
+                Circuit {i + 1} <span>with {named(refs)}</span>
+              </button>
+            ))}
+            <button className="btn" onClick={() => setBoth(true)}>
+              All of them, on one board
+            </button>
+          </div>
+        )}
+
+        {missing.map((m) => (
+          <div key={m.refs.join()} className="choice" role="group" aria-label={`Instead of ${m.part}`}>
+            <div>
+              <strong>{m.part} isn't in our parts list</strong>
+              <div>You can build it with a chip that does the same job. It is a different chip, so it may behave differently.</div>
+            </div>
+            {m.choices.map((e) => (
+              <button key={e.id} className="btn" onClick={() => edit(standIn(circuit, catalog, m.refs, e.id).circuit)}>
+                {e.id} <span>{describeChoice(e)}</span>
+              </button>
+            ))}
+          </div>
+        ))}
+
+        {shownNotes.length > 0 && (
           <details className="read-notes" open>
-            <summary>From the reading ({notes.length})</summary>
+            <summary>From the reading ({shownNotes.length})</summary>
             <ul>
-              {notes.map((n) => (
+              {shownNotes.map((n) => (
                 <li key={n}>{n}</li>
               ))}
             </ul>
@@ -253,9 +310,9 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, notes, demo }: 
         ) : part ? (
           <div className="editor">
             <div className="count">
-              {part.ref} · {KIND_NAME[part.kind] ?? part.kind}
+              {part.ref} · {KIND_NAME[family ?? part.kind] ?? part.kind}
             </div>
-            {part.kind === 'ic' ? (
+            {part.kind === 'ic' && family !== 'potentiometer' ? (
               <div className="detail">
                 <span className="mono">{part.part}</span>, from the verified parts list.
               </div>
@@ -357,6 +414,7 @@ const ADDABLE: { kind: PartKind; label: string; example: string }[] = [
   { kind: 'capacitor-polarized', label: 'Electrolytic', example: '10u' },
   { kind: 'led', label: 'LED', example: 'red' },
   { kind: 'diode', label: 'Diode', example: '1N4148' },
+  { kind: 'zener', label: 'Zener', example: '5V1' },
 ];
 
 function AddPartPanel(props: {

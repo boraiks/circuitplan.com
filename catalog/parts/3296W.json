@@ -1,0 +1,32 @@
+{
+  "id": "3296W",
+  "kind": "ic",
+  "description": "Trimming potentiometer",
+  "manufacturer": "Bourns",
+  "partNumber": "3296W",
+  "family": "potentiometer",
+  "package": { "type": "TRIMMER", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "1", "type": "terminal" },
+    { "number": 2, "name": "W", "type": "terminal" },
+    { "number": 3, "name": "3", "type": "terminal" }
+  ],
+  "source": {
+    "title": "3296 - 3/8 Square Trimpot Trimming Potentiometer",
+    "document": "3296",
+    "revision": "PDF of 7 August 2019",
+    "url": "https://www.bourns.com/docs/Product-Datasheets/3296.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "PIN_1_AT_THE_SCREW",
+    "pinoutReference": "3296W drawing: pin 1 on the side of the adjusting screw, 2 in the middle. The resistor symbol: 1 counterclockwise end, 2 wiper, 3 clockwise end",
+    "packagePage": 1,
+    "packageReference": "Common dimensions and 3296W: 9.53 x 4.83 mm, three pins in line 2.54 mm apart"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-03",
+      "method": "Read the 3296W drawing, the common dimensions and the resistor symbol on page 1 of the PDF. The wiper is called W here."
+    }
+  ]
+}

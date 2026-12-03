@@ -2,6 +2,9 @@
 // A circuit is parts plus nets. A net is a set of pins that are electrically one node.
 // Pins are written "REF.PIN", for example "R1.1", "C1.+" or "U1.VCC".
 
+import type { Gate } from './catalog.ts';
+import type { DeviceSymbol } from './devices.ts';
+
 export const CIRCUIT_FORMAT = 'circuitplan/circuit@0';
 
 export type PartKind =
@@ -10,6 +13,7 @@ export type PartKind =
   | 'capacitor-polarized'
   | 'led'
   | 'diode'
+  | 'zener'
   | 'ic';
 
 export interface Part {
@@ -17,7 +21,8 @@ export interface Part {
   kind: PartKind;
   // Resistance or capacitance as written on the schematic ("4k7", "10u"). Colour for LEDs.
   value?: string;
-  // Catalog id for parts whose pins come from the verified catalog (ICs, transistors).
+  // Catalog id for parts whose pins come from the verified catalog: kind "ic" is every one of
+  // them, chips as well as transistors, buttons and displays.
   part?: string;
 }
 
@@ -38,6 +43,10 @@ export interface Supply {
 export interface SchematicLayout {
   parts: Record<string, { x: number; y: number; rot?: 0 | 90 | 180 | 270 }>;
   sides?: Record<string, Partial<Record<'left' | 'right' | 'top' | 'bottom', string[]>>>;
+  // Chips drawn one gate or op-amp at a time: where each piece sat.
+  // Parts with a symbol of their own (a transistor, a button).
+  symbols?: Record<string, DeviceSymbol>;
+  units?: Record<string, { unit: number; gate: Gate; x: number; y: number; rot?: 0 | 90 | 180 | 270 }[]>;
 }
 
 // A connection the reader was not sure about (for example, two reads disagreed).
@@ -56,6 +65,8 @@ export interface Circuit {
   supplies: Supply[];
   parts: Part[];
   nets: Net[];
+  // Names printed at wires (A, VIN, OUT) and a pin on that wire.
+  terminals?: { name: string; pin: string }[];
   layout?: SchematicLayout;
   doubts?: Doubt[];
 }
@@ -69,6 +80,7 @@ export const GENERIC_PINS: Partial<Record<PartKind, readonly string[]>> = {
   'capacitor-polarized': ['+', '-'],
   led: ['A', 'K'],
   diode: ['A', 'K'],
+  zener: ['A', 'K'],
 };
 
 export interface PinRef {

@@ -1,0 +1,34 @@
+{
+  "id": "B3F-1000",
+  "kind": "ic",
+  "description": "Push button, 6 x 6 mm",
+  "manufacturer": "Omron",
+  "partNumber": "B3F-1000",
+  "printedAs": ["B3F-1002", "B3F-1005", "B3F-1006"],
+  "family": "button",
+  "package": { "type": "BUTTON", "pins": 4 },
+  "pins": [
+    { "number": 1, "name": "1", "type": "terminal" },
+    { "number": 2, "name": "2", "type": "terminal" },
+    { "number": 3, "name": "3", "type": "terminal" },
+    { "number": 4, "name": "4", "type": "terminal" }
+  ],
+  "source": {
+    "title": "B3F Tactile Switch",
+    "document": "B3F",
+    "revision": "PDF of 18 September 2014",
+    "url": "https://omronfs.omron.com/en_US/ecb/products/pdf/en-b3f.pdf",
+    "pinoutPage": 4,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal arrangement and internal connections of the B3F-1000: 1 is joined to 2 and 3 to 4; pressing joins the two pairs",
+    "packagePage": 4,
+    "packageReference": "B3F-1000: 6 x 6 mm, legs 6.5 mm apart on the joined side and 4.5 mm apart on the other"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-03",
+      "method": "Read the terminal arrangement and the PCB dimensions of the B3F-1000 on page 4 of the PDF. The legs spread from 6.5 mm to the 7.6 mm of the channel and from 4.5 mm to two holes."
+    }
+  ]
+}

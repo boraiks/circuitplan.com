@@ -3,12 +3,16 @@
 // check before the supply goes on.
 
 import type { Circuit } from './circuit.ts';
-import type { Catalog } from './catalog.ts';
-import { halfOf, holeName, railHalf } from './board.ts';
+import type { Catalog, CatalogEntry, Family } from './catalog.ts';
+import { BOTTOM_ROWS, halfOf, hole, holeName, pointKey, railHalf, rowY, TOP_ROWS } from './board.ts';
 import type { Hole, Point, RailName } from './board.ts';
 import { resistorBands } from './bands.ts';
 import type { BandColor } from './bands.ts';
+import { lineCrosses, partFootprint } from './bodies.ts';
+import { expected } from './expect.ts';
+import type { LedBehaviour } from './expect.ts';
 import { compareRefs, MOUNTS } from './mounting.ts';
+import { bodyOf } from './packages.ts';
 import type { Placement, PlacedJumper } from './place.ts';
 import { formatFarads, formatOhms, parseValue } from './values.ts';
 
@@ -17,7 +21,7 @@ export const STEP_GROUPS: readonly StepGroup[] = ['Kit', 'Power', 'Chips', 'Wire
 
 // One line of the parts list: what it is, how many, and enough to draw it.
 export interface KitItem {
-  kind: 'board' | 'supply' | 'ic' | 'resistor' | 'capacitor' | 'capacitor-polarized' | 'led' | 'diode' | 'wire';
+  kind: 'board' | 'supply' | 'ic' | Family | 'resistor' | 'capacitor' | 'capacitor-polarized' | 'led' | 'diode' | 'zener' | 'wire';
   label: string;
   count: number;
   bands?: BandColor[];
@@ -38,6 +42,8 @@ export interface BuildStep {
   // The parts list (first step only), and what this step uses.
   kit?: KitItem[];
   need?: KitItem;
+  // The last step: what the finished circuit does, and what to look at if it doesn't.
+  finish?: { leds: Record<string, LedBehaviour>; see: string[]; look: string[] };
 }
 
 const railLabel = (rail: RailName, placement: Placement): string => {
@@ -71,7 +77,7 @@ function partItem(kind: string, value: string | undefined): KitItem {
     case 'led':
       return { kind, label: value ? `${value} LED` : 'LED', count: 1, colour: value };
     default:
-      return { kind: 'diode', label: value ?? 'Diode', count: 1 };
+      return kind === 'zener' ? { kind, label: value ? `${value} zener` : 'Zener diode', count: 1 } : { kind: 'diode', label: value ?? 'Diode', count: 1 };
   }
 }
 
@@ -90,7 +96,7 @@ export function buildSteps(circuit: Circuit, catalog: Catalog, placement: Placem
     if (same) same.count++;
     else kit.push({ ...item });
   };
-  for (const ic of placement.ics) add({ kind: 'ic', label: catalog.entry(ic.part)?.partNumber ?? ic.part, count: 1 });
+  for (const ic of placement.ics) add(icItem(catalog.entry(ic.part)!, ic.value));
   for (const part of [...placement.parts].sort((a, b) => compareRefs(a.ref, b.ref))) add(partItem(part.kind, part.value));
   for (const j of placement.jumpers) add(wireItem(j, placement));
   const supplyText = placement.supplies
@@ -134,11 +140,26 @@ export function buildSteps(circuit: Circuit, catalog: Catalog, placement: Placem
     });
   }
 
+  // Chips go in before the wires; the other parts with fixed feet after them.
+  const fixedFeet: BuildStep[] = [];
   for (const ic of placement.ics) {
     const entry = catalog.entry(ic.part)!;
     const half = ic.pins.length / 2;
     const last = ic.startCol + half - 1;
     const pin1 = ic.pins.find((p) => p.number === 1)!;
+    if (entry.family) {
+      fixedFeet.push({
+        group: 'Parts',
+        title: `Place ${ic.ref}${ic.value ? ` (${ic.value})` : entry.family === 'transistor' || entry.family === 'display' ? ` (${entry.partNumber})` : ''}`,
+        detail: entry.description,
+        at: footOf(ic.pins.map((p) => p.hole)),
+        notes: wayRound(entry, ic.pins),
+        item: { type: 'ic', id: ic.ref },
+        targets: ic.pins.map((p) => p.hole),
+        need: icItem(entry, ic.value),
+      });
+      continue;
+    }
     steps.push({
       group: 'Chips',
       title: `Place ${ic.ref} (${entry.partNumber})`,
@@ -180,7 +201,12 @@ export function buildSteps(circuit: Circuit, catalog: Catalog, placement: Placem
     const sb = MOUNTS[b.kind]?.style === 'axial' ? 0 : 1;
     return sa - sb || compareRefs(a.ref, b.ref);
   });
+  let feetDone = false;
   for (const part of parts) {
+    if (!feetDone && MOUNTS[part.kind]?.style !== 'axial') {
+      steps.push(...fixedFeet);
+      feetDone = true;
+    }
     const leg = (pin: string) => part.legs.find((l) => l.pin === pin)!.hole;
     let detail = '';
     let notes: string[] = [];
@@ -192,7 +218,8 @@ export function buildSteps(circuit: Circuit, catalog: Catalog, placement: Placem
         break;
       }
       case 'diode':
-        detail = 'Diode';
+      case 'zener':
+        detail = part.kind === 'zener' ? 'Zener diode' : 'Diode';
         notes = [`The stripe (cathode) goes in ${holeName(leg('K'))}.`];
         break;
       case 'led':
@@ -222,8 +249,10 @@ export function buildSteps(circuit: Circuit, catalog: Catalog, placement: Placem
     });
   }
 
+  if (!feetDone) steps.push(...fixedFeet);
+
   const checklist = ['The supply is switched off.'];
-  for (const ic of placement.ics) checklist.push(`${ic.ref} notch faces left.`);
+  for (const ic of placement.ics) checklist.push(`${ic.ref} ${FACES[catalog.entry(ic.part)!.family ?? 'chip']}.`);
   for (const part of placement.parts) {
     if (part.kind === 'led') checklist.push(`${part.ref} short leg is in ${holeName(part.legs.find((l) => l.pin === 'K')!.hole)}.`);
     if (part.kind === 'capacitor-polarized') {
@@ -251,5 +280,111 @@ export function buildSteps(circuit: Circuit, catalog: Catalog, placement: Placem
     need: { kind: 'supply', label: `Bench supply, ${supplyText}`, count: 1 },
   });
 
+  // Names printed on the schematic: where to connect a switch, a signal or a meter.
+  const given = new Set<string>();
+  const ends = (circuit.terminals ?? []).flatMap(({ name, pin }) => {
+    // Each gets a hole of its own while the strip has any left.
+    const spot = freeHole(pin, placement, given) ?? freeHole(pin, placement);
+    if (spot) given.add(pointKey(spot));
+    return spot ? [{ name, spot }] : [];
+  });
+  if (ends.length) {
+    steps.push({
+      group: 'Check',
+      title: 'Connect your signals',
+      detail: 'Switches, signal and meter',
+      at: ends.map((e) => `${e.name}: ${holeName(e.spot)}`),
+      notes: ['Use the ground rail as the ground of your signal and meter.'],
+      targets: ends.map((e) => e.spot),
+    });
+  }
+
+  const { leds, sentences } = expected(circuit);
+  const look = ['Switch the supply off first.'];
+  const families = new Set(placement.ics.map((ic) => catalog.entry(ic.part)!.family ?? 'chip'));
+  const chips = placement.ics.filter((ic) => !catalog.entry(ic.part)!.family).length;
+  if (chips) look.push(chips === 1 ? "The chip's notch faces left." : "Every chip's notch faces left.");
+  if (families.has('transistor')) look.push('The flat side of each transistor faces you.');
+  if (families.has('buzzer')) look.push('The longer pin of the buzzer is on the left.');
+  if (placement.parts.some((p) => p.kind === 'led')) look.push('The long leg of each LED is where its step says.');
+  if (placement.parts.some((p) => p.kind === 'capacitor-polarized')) look.push('The stripe of each tall capacitor is on its minus side.');
+  look.push('Every wire is pushed all the way in, and in the right hole.');
+  steps.push({
+    group: 'Check',
+    title: "It's built!",
+    detail: sentences.length ? 'What you should see' : 'Nicely done',
+    at: [],
+    notes: [],
+    targets: [],
+    finish: { leds, see: sentences, look },
+  });
+
   return steps;
+}
+
+// Which way round it goes, for the check before power on.
+const FACES: Record<Family | 'chip', string> = {
+  chip: 'notch faces left',
+  transistor: 'flat side faces you',
+  potentiometer: 'screw is on the left',
+  button: 'sits across the channel',
+  display: 'decimal point is at the bottom right',
+  buzzer: 'longer pin is on the left',
+};
+
+// Where its feet go: "f4, f5, f6", or the two rows of a part that has more.
+function footOf(holes: Hole[]): string[] {
+  const rows = [...new Set(holes.map((h) => h.row))].sort();
+  return rows.map((row) => {
+    const cols = holes.filter((h) => h.row === row).map((h) => h.col).sort((a, b) => a - b);
+    return cols.length > 3 ? `${row}${cols[0]}-${row}${cols.at(-1)}` : cols.map((c) => `${row}${c}`).join(', ');
+  });
+}
+
+function wayRound(entry: CatalogEntry, pins: { name: string; hole: Hole }[]): string[] {
+  const at = (name: string) => holeName(pins.find((p) => p.name === name)!.hole);
+  switch (entry.family) {
+    case 'transistor':
+      return ['The flat side faces you (towards row j). Spread the legs to three holes.', `From left to right: ${pins.map((p) => `${LEG[p.name]} in ${holeName(p.hole)}`).join(', ')}.`];
+    case 'potentiometer':
+      return ['The screw is on the left.', `The middle leg in ${at('W')} is the wiper.`];
+    case 'button':
+      return ['It sits across the channel.', 'The legs that face each other across the channel are always joined. Pressing joins left and right.'];
+    case 'display':
+      return ['The decimal point is at the bottom right.', `Pin 1 is at the bottom left, in ${at('e')}.`];
+    case 'buzzer':
+      return [`The longer pin is plus. It goes in ${at('+')}, on the left.`];
+    default:
+      return [];
+  }
+}
+const LEG: Record<string, string> = { B: 'base', C: 'collector', E: 'emitter' };
+
+// What one part with fixed feet looks like on the parts list.
+function icItem(entry: CatalogEntry, value?: string): KitItem {
+  const ohms = parseValue(value ?? '');
+  const label = entry.family === 'potentiometer' && value ? `${ohms !== undefined ? formatOhms(ohms) : value} potentiometer` : entry.family === 'button' ? 'Push button' : entry.family === 'buzzer' ? 'Buzzer' : entry.partNumber;
+  return { kind: entry.family ?? 'ic', label, count: 1 };
+}
+
+// A hole nothing is in, on the same strip as this pin: the one nearest the edge of the board.
+function freeHole(pin: string, placement: Placement, given = new Set<string>()): Hole | undefined {
+  const dot = pin.indexOf('.');
+  const [ref, name] = [pin.slice(0, dot), pin.slice(dot + 1)];
+  const at = placement.ics.find((i) => i.ref === ref)?.pins.find((p) => p.name === name)?.hole ?? placement.parts.find((p) => p.ref === ref)?.legs.find((l) => l.pin === name)?.hole;
+  if (!at) return undefined;
+  const taken = new Set([
+    ...given,
+    ...placement.ics.flatMap((i) => i.pins.map((p) => pointKey(p.hole))),
+    ...placement.parts.flatMap((p) => p.legs.map((l) => pointKey(l.hole))),
+    ...placement.jumpers.flatMap((j) => [pointKey(j.from), pointKey(j.to)]),
+  ]);
+  const bodies = [
+    ...placement.parts.flatMap((p) => (p.legs.length === 2 ? (partFootprint(p.kind, p.legs[0].hole, p.legs[1].hole) ?? []) : [])),
+    ...placement.ics.map((i) => bodyOf(i.package, i.startCol)),
+  ];
+  const rows = halfOf(at.row) === 'top' ? TOP_ROWS : [...BOTTOM_ROWS].reverse();
+  const free = rows.map((row) => hole(at.col, row)).filter((h) => !taken.has(pointKey(h)));
+  // A hole under a body can't be reached.
+  return free.find((h) => !bodies.some((b) => lineCrosses(b, h.col, rowY(h.row), h.col, rowY(h.row))));
 }

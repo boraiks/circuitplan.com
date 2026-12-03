@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import type { Placement } from '../../core/src/place.ts';
 import type { BuildStep } from '../../core/src/steps.ts';
 import { BoardScene } from './scene/BoardScene.ts';
@@ -10,13 +11,14 @@ interface Props {
   index: number;
   view: ViewMode;
   onPick: (key: string) => void;
-  // For the start screen's demo: no magnifier, and blink the LED when this flips to true.
+  // For the start screen's demo: no magnifier.
   inset?: boolean;
-  blink?: boolean;
   demo?: boolean;
+  // Filled with a way to take a picture of the board.
+  shot?: RefObject<(() => string) | null>;
 }
 
-export function SceneView({ placement, steps, index, view, onPick, inset = true, blink = false, demo = false }: Props) {
+export function SceneView({ placement, steps, index, view, onPick, inset = true, demo = false, shot }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<BoardScene | null>(null);
   const [hover, setHover] = useState<{ tip: Tip; x: number; y: number } | null>(null);
@@ -28,9 +30,11 @@ export function SceneView({ placement, steps, index, view, onPick, inset = true,
     s.onHover = setHover;
     s.onPick = (key) => pickRef.current(key);
     scene.current = s;
+    if (shot) shot.current = () => s.picture();
     return () => {
       s.dispose();
       scene.current = null;
+      if (shot) shot.current = null;
     };
   }, []);
 
@@ -56,10 +60,6 @@ export function SceneView({ placement, steps, index, view, onPick, inset = true,
   useEffect(() => {
     scene.current?.setDemoMode(demo);
   }, [demo]);
-
-  useEffect(() => {
-    if (blink) scene.current?.blinkLeds(3);
-  }, [blink]);
 
   return (
     <>

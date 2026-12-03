@@ -1,0 +1,23 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "First light",
+  "supplies": [
+    { "net": "VCC", "volts": 5 },
+    { "net": "GND", "volts": 0 }
+  ],
+  "parts": [
+    { "ref": "R1", "kind": "resistor", "value": "330" },
+    { "ref": "D1", "kind": "led", "value": "green" }
+  ],
+  "nets": [
+    { "name": "VCC", "pins": ["R1.1"] },
+    { "name": "LED", "pins": ["R1.2", "D1.A"] },
+    { "name": "GND", "pins": ["D1.K"] }
+  ],
+  "layout": {
+    "parts": {
+      "R1": { "x": 220, "y": 140, "rot": 90 },
+      "D1": { "x": 220, "y": 220, "rot": 90 }
+    }
+  }
+}

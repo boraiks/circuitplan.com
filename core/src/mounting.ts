@@ -19,6 +19,7 @@ export interface Mount {
 export const MOUNTS: Partial<Record<PartKind, Mount>> = {
   resistor: { style: 'axial', spans: [3, 4, 5, 6], preferred: 4 },
   diode: { style: 'axial', spans: [3, 4, 5, 6], preferred: 4 },
+  zener: { style: 'axial', spans: [3, 4, 5, 6], preferred: 4 },
   capacitor: { style: 'radial', spans: [1, 2], preferred: 1 },
   'capacitor-polarized': { style: 'radial', spans: [1], preferred: 1 },
   led: { style: 'radial', spans: [1], preferred: 1 },

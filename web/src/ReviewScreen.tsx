@@ -4,7 +4,9 @@
 // gives the text to send along, and the review itself is added to the catalog file by hand.
 
 import { useEffect, useState } from 'react';
-import type { CatalogEntry } from '../../core/src/catalog.ts';
+import { rowY } from '../../core/src/board.ts';
+import type { CatalogEntry, Family } from '../../core/src/catalog.ts';
+import { bodyOf, pinHole } from '../../core/src/packages.ts';
 import { awaitingReview } from './data.ts';
 import { copyText } from './read/clipboard.ts';
 
@@ -56,6 +58,69 @@ function ChipDrawing({ entry }: { entry: CatalogEntry }) {
   );
 }
 
+const STEP = 56;
+
+// The other parts, from above, the way they go into the board.
+function DeviceDrawing({ entry }: { entry: CatalogEntry }) {
+  const feet = entry.pins.map((p) => {
+    const h = pinHole(entry.package, p.number, 0);
+    return { ...p, x: h.col * STEP, y: rowY(h.row) * STEP };
+  });
+  const xs = feet.map((f) => f.x);
+  const ys = feet.map((f) => f.y);
+  const b = bodyOf(entry.package, 0);
+  const box = b.shape === 'circle' ? { x: b.x - b.r, y: b.z - b.r, w: b.r * 2, h: b.r * 2 } : { x: b.minX, y: b.minZ, w: b.maxX - b.minX, h: b.maxZ - b.minZ };
+  const [l, t, w, h] = [box.x, box.y, box.w, box.h].map((n) => n * STEP);
+  const [x0, y0] = [Math.min(...xs, l) - 60, Math.min(...ys, t) - 60];
+  const [x1, y1] = [Math.max(...xs, l + w) + 60, Math.max(...ys, t + h) + 60];
+  const middle = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const oneRow = new Set(ys).size === 1;
+  const line = { fill: 'none', stroke: 'var(--text)', strokeWidth: 2.4 };
+  const at = (n: number) => feet.find((f) => f.number === n)!;
+  return (
+    <svg className="review-chip" viewBox={`${x0} ${y0} ${x1 - x0} ${y1 - y0}`} role="img" aria-label={`${entry.partNumber} seen from above`}>
+      {b.shape === 'circle' ? (
+        <circle cx={b.x * STEP} cy={b.z * STEP} r={b.r * STEP} {...line} fill="var(--card)" />
+      ) : entry.family === 'transistor' ? (
+        <path d={`M${l} ${t + h}h${w}v${-h * 0.35}a${w / 2} ${h * 0.65} 0 0 0 ${-w} 0Z`} {...line} fill="var(--card)" />
+      ) : (
+        <rect x={l} y={t} width={w} height={h} rx={6} {...line} fill="var(--card)" />
+      )}
+      {entry.family === 'potentiometer' && <circle cx={l + 28} cy={t + 26} r={13} {...line} />}
+      {entry.family === 'button' && <path d={`M${at(1).x} ${at(1).y}V${at(2).y}M${at(3).x} ${at(3).y}V${at(4).y}`} {...line} strokeDasharray="5 5" />}
+      {entry.family === 'display' && (
+        <text x={l + w / 2} y={t + h / 2 + 64} fontSize="180" textAnchor="middle" fill="var(--line)" fontFamily="var(--mono)">
+          8
+        </text>
+      )}
+      {feet.map((f) => {
+        const below = oneRow || f.y > middle;
+        return (
+          <g key={f.number} fontSize="17" textAnchor="middle">
+            <circle cx={f.x} cy={f.y} r={7} fill="var(--text)" />
+            {f.name !== String(f.number) && (
+              <text x={f.x} y={f.y + (below ? -14 : 26)} fontFamily="var(--mono)">
+                {f.number}
+              </text>
+            )}
+            <text x={f.x} y={below ? Math.max(f.y + 8, t + h) + 24 : Math.min(f.y - 8, t) - 14} fontWeight="600">
+              {f.name}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+const SEEN: Record<Family, string> = {
+  transistor: 'The flat side is at the bottom here, towards you.',
+  potentiometer: 'The circle is the screw.',
+  button: 'The dashed lines are legs that are joined inside.',
+  display: 'Seen from the front, digit upright.',
+  buzzer: 'The longer pin is on the left here.',
+};
+
 export function ReviewScreen() {
   const [answers, setAnswers] = useAnswers();
   const [selected, setSelected] = useState(awaitingReview[0]?.id ?? '');
@@ -69,7 +134,7 @@ export function ReviewScreen() {
     return (
       <main className="main">
         <section className="panel step-panel">
-          <h1 className="title">Every chip has been reviewed</h1>
+          <h1 className="title">Every part has been reviewed</h1>
         </section>
       </main>
     );
@@ -93,13 +158,13 @@ export function ReviewScreen() {
   return (
     <main className="main">
       <section className="panel review-panel" aria-label={entry.partNumber}>
-        <ChipDrawing key={entry.id} entry={entry} />
+        {entry.family ? <DeviceDrawing key={entry.id} entry={entry} /> : <ChipDrawing key={entry.id} entry={entry} />}
       </section>
       <section className="panel step-panel">
         <div>
           <h1 className="title">{entry.partNumber}</h1>
           <div className="detail">
-            {entry.description}, {entry.manufacturer}. {done} of {awaitingReview.length} chips answered.
+            {entry.description}, {entry.manufacturer}. {done} of {awaitingReview.length} answered.
           </div>
         </div>
         <ol className="paste-steps">
@@ -115,7 +180,9 @@ export function ReviewScreen() {
             </span>
           </li>
           <li>
-            <span>Compare every pin number and name with the drawing here.</span>
+            <span>
+              Compare every pin number and name with the drawing here.{entry.family && ` ${SEEN[entry.family]}`}
+            </span>
           </li>
         </ol>
         <div className="snap-actions">

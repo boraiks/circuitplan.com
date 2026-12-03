@@ -9,16 +9,21 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { ALL_ROWS, BOTTOM_ROWS, TOP_ROWS, holeName, rowY } from '../../../core/src/board.ts';
 import type { Point, RailName } from '../../../core/src/board.ts';
-import { resistorBands } from '../../../core/src/bands.ts';
-import { chipFootprint, lineCrosses, partFootprint } from '../../../core/src/bodies.ts';
+import type { LedBehaviour } from '../../../core/src/expect.ts';
+import { lineCrosses, partFootprint } from '../../../core/src/bodies.ts';
+import type { Family } from '../../../core/src/catalog.ts';
+import { bodyOf } from '../../../core/src/packages.ts';
+import type { PackageType } from '../../../core/src/packages.ts';
 import type { Footprint } from '../../../core/src/bodies.ts';
-import type { BandColor } from '../../../core/src/bands.ts';
 import type { Placement, PlacedIc, PlacedJumper, PlacedPart } from '../../../core/src/place.ts';
 import type { PartKind } from '../../../core/src/circuit.ts';
 import type { BuildStep } from '../../../core/src/steps.ts';
 import { parseValue } from '../../../core/src/values.ts';
 import { buildChip } from './chip.ts';
+import { buildDevice, DEVICE_HEIGHT } from './device.ts';
 import { ModelKit } from './kit.ts';
+import { plainLegs } from './legs.ts';
+import { buildPart, capacitanceText } from './part.ts';
 
 export type ViewMode = 'top' | 'tilted' | 'free';
 
@@ -28,84 +33,32 @@ const ACCENT = 0x0e7a62;
 const POLARITY: Partial<Record<PlacedPart['kind'], Record<string, '+' | '-'>>> = {
   led: { A: '+', K: '-' },
   diode: { A: '+', K: '-' },
+  zener: { A: '+', K: '-' },
   'capacitor-polarized': { '+': '+', '-': '-' },
 };
 
 const DROP_HEIGHT = 6;
 const MOVE_MS = 360;
 
-const BAND_HEX: Record<BandColor, number> = {
-  black: 0x1b1b1b, brown: 0x7a4a1e, red: 0xd22f27, orange: 0xf28c28, yellow: 0xf5d327,
-  green: 0x3c9a3c, blue: 0x2f63c9, violet: 0x8a4fc9, grey: 0x8c8c8c, white: 0xf2f2f2,
-  gold: 0xc9a43a, silver: 0xc0c0c0,
-};
 const SIGNAL_WIRES = [0x1d9e75, 0xe8743b, 0x7f77dd, 0xf2f2ee, 0x3fa7d6];
 
 // Real rails leave a gap after every fifth hole.
 const isRailHoleColumn = (col: number) => (col - 1) % 6 !== 5;
-
-// How a capacitance is printed on a part: "10µF" on an electrolytic,
-// the three-digit picofarad code ("103" = 10 x 10^3 pF) on a ceramic disc.
-function capacitanceText(value: string | undefined): string {
-  const f = parseValue(value ?? '');
-  if (f === undefined) return value ?? '';
-  const trim = (n: number) => String(Number(n.toPrecision(3)));
-  if (f >= 1e-6) return `${trim(f * 1e6)}µF`;
-  if (f >= 1e-9) return `${trim(f * 1e9)}nF`;
-  return `${trim(f * 1e12)}pF`;
-}
-
-function ceramicCode(value: string | undefined): string {
-  const f = parseValue(value ?? '');
-  if (f === undefined) return value ?? '';
-  const pf = f * 1e12;
-  if (pf < 100) return String(Math.round(pf));
-  const exp = Math.floor(Math.log10(pf)) - 1;
-  return `${Math.round(pf / 10 ** exp)}${exp}`;
-}
 
 // Where each body starts and ends above the board, in pitches, as drawn below. A wire can
 // slip under a standing part held up on its legs; otherwise it arches over the top.
 const BODY_HEIGHT: Record<PartKind, { bottom: number; top: number }> = {
   resistor: { bottom: 0.45, top: 1.45 },
   diode: { bottom: 0.5, top: 1.35 },
+  zener: { bottom: 0.5, top: 1.35 },
   capacitor: { bottom: 1.75, top: 3.35 },
   'capacitor-polarized': { bottom: 1.5, top: 5.6 },
   led: { bottom: 1.5, top: 4.15 },
   ic: { bottom: 0.45, top: 1.32 },
 };
+// What is in each package that isn't a chip's.
+const FAMILY_OF: Record<PackageType, Family | undefined> = { DIP: undefined, 'TO-92': 'transistor', TRIMMER: 'potentiometer', BUTTON: 'button', DISPLAY: 'display', ROUND: 'buzzer' };
 const WIRE_RADIUS = 0.17;
-
-// Lathe profiles (x = radius, y = position along the part) for axial bodies, in pitches.
-// A 1/4 W resistor: rounded end caps a little fatter than the middle.
-function resistorProfile(len: number): THREE.Vector2[] {
-  const h = len / 2;
-  const cap: [number, number][] = [[0, 0], [0.22, 0.01], [0.36, 0.05], [0.44, 0.14], [0.47, 0.28], [0.46, 0.45], [0.41, 0.6], [0.385, 0.72]];
-  return [...cap.map(([r, d]) => new THREE.Vector2(r, -h + d)), ...[...cap].reverse().map(([r, d]) => new THREE.Vector2(r, h - d))];
-}
-
-// A small signal diode: a plain rounded cylinder.
-function diodeProfile(len: number): THREE.Vector2[] {
-  const h = len / 2;
-  const cap: [number, number][] = [[0, 0], [0.2, 0.02], [0.3, 0.08], [0.33, 0.2]];
-  return [...cap.map(([r, d]) => new THREE.Vector2(r, -h + d)), ...[...cap].reverse().map(([r, d]) => new THREE.Vector2(r, h - d))];
-}
-
-// A colour band: the body's own surface between y0 and y1, lifted a hair so it shows.
-function bandProfile(profile: THREE.Vector2[], y0: number, y1: number): THREE.Vector2[] {
-  const radiusAt = (y: number) => {
-    for (let i = 1; i < profile.length; i++) {
-      const p = profile[i - 1];
-      const q = profile[i];
-      if (y >= p.y && y <= q.y) return q.y === p.y ? Math.max(p.x, q.x) : p.x + ((q.x - p.x) * (y - p.y)) / (q.y - p.y);
-    }
-    return 0;
-  };
-  return Array.from({ length: 7 }, (_, i) => {
-    const y = y0 + ((y1 - y0) * i) / 6;
-    return new THREE.Vector2(radiusAt(y) + 0.012, y);
-  });
-}
 
 // What the hover card shows: a name, one short line, and a dot in the part's colour.
 export interface Tip {
@@ -138,6 +91,8 @@ function partTip(part: PlacedPart): Tip {
       return { title: part.ref, sub: `${cap} ceramic`, swatch: '#e8a33c' };
     case 'diode':
       return { title: part.ref, sub: 'Diode', swatch: '#2b2d30' };
+    case 'zener':
+      return { title: part.ref, sub: `${part.value ?? ''} zener diode`.trim(), swatch: '#c9622c' };
     default:
       return { title: part.ref, sub: part.kind };
   }
@@ -147,6 +102,23 @@ interface Item {
   group: THREE.Group;
   materials: THREE.MeshStandardMaterial[];
 }
+
+// A round spot that fades out, for the light around an LED.
+function softDisc(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  const fade = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  fade.addColorStop(0, 'rgba(255,255,255,0.9)');
+  fade.addColorStop(0.35, 'rgba(255,255,255,0.35)');
+  fade.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = fade;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+
+// Where the tilted camera sits, seen from the middle of the board.
+const TILTED = new THREE.Vector3(-18, 38, 55);
 
 export class BoardScene {
   private host: HTMLElement;
@@ -189,15 +161,19 @@ export class BoardScene {
   // Called with what is under the pointer (null when nothing), and with the item tapped.
   onHover: (hit: { tip: Tip; x: number; y: number } | null) => void = () => {};
   onPick: (key: string) => void = () => {};
-  private blinkTimers: number[] = [];
+  private ledTimers: number[] = [];
+  private glows: THREE.Sprite[] = [];
+  private haloMap?: THREE.Texture;
+  private swing = 0;
   private showInset = true;
   private dimDone = true;
-  private framing = 1;
+  private whole = false;
+  private columns = 0;
 
-  // For the start screen's demo: placed parts keep full colour, and the camera sits closer.
+  // For the start screen's demo: placed parts keep full colour, and the whole board is in view.
   setDemoMode(on: boolean): void {
     this.dimDone = !on;
-    this.framing = on ? 0.62 : 1;
+    this.whole = on;
     // The demo can't be dragged or zoomed, but hovering a part still shows what it is,
     // and a finger landing on it scrolls the page as usual.
     this.controls.enabled = !on;
@@ -211,20 +187,87 @@ export class BoardScene {
     if (!on) this.inset.domElement.style.display = 'none';
   }
 
-  // Blinks every LED a few times, the way the finished 555 circuit does.
-  blinkLeds(times = 3): void {
-    this.blinkTimers.forEach(clearTimeout);
-    this.blinkTimers = [];
-    const lenses = [...this.items.values()].flatMap((i) => i.materials.filter((m) => m.userData.ledLens));
-    const set = (on: boolean) => {
-      for (const m of lenses) {
-        m.emissive.setHex(on ? 0xff2a12 : 0x3a0806);
-        m.emissiveIntensity = on ? 1.8 : 1;
+  // Lights the LEDs the way the finished circuit does; without any, all go dark.
+  private runLeds(leds: Record<string, LedBehaviour>): void {
+    this.ledTimers.forEach(clearTimeout);
+    this.ledTimers = [];
+    for (const glow of this.glows) glow.removeFromParent();
+    this.glows = [];
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    for (const [key, item] of this.items) {
+      const lens = item.materials.find((m) => m.userData.ledLens);
+      if (!lens) continue;
+      const halo = this.halo(item.group, lens);
+      const set = (on: boolean) => {
+        lens.emissive.setHex(on ? lens.userData.ledGlow : lens.userData.ledRest);
+        lens.emissiveIntensity = on ? 1.8 : 1;
+        if (halo) halo.visible = on;
+        this.requestRender();
+      };
+      const does = key.startsWith('part:') ? leds[key.slice(5)] : undefined;
+      if (!does || does.kind === 'on' || still) {
+        set(!!does);
+        continue;
       }
-      this.requestRender();
+      // Never more than three flashes a second, however fast the real one is.
+      const stretch = Math.max(1, 1 / 3 / (does.lit + does.dark));
+      const turn = (on: boolean) => {
+        set(on);
+        this.ledTimers.push(window.setTimeout(() => turn(!on), (on ? does.lit : does.dark) * stretch * 1000));
+      };
+      turn(does.first);
+    }
+  }
+
+  // A soft light around a lit LED.
+  private halo(group: THREE.Group, lens: THREE.MeshStandardMaterial): THREE.Sprite | undefined {
+    const box = new THREE.Box3();
+    group.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.material === lens) box.expandByObject(o);
+    });
+    if (box.isEmpty()) return undefined;
+    this.haloMap ??= softDisc();
+    const material = new THREE.SpriteMaterial({ map: this.haloMap, color: lens.userData.ledGlow, transparent: true, opacity: 0.6, depthWrite: false });
+    const sprite = new THREE.Sprite(material);
+    sprite.position.copy(box.getCenter(new THREE.Vector3())).add(new THREE.Vector3(0, 0.4, 0));
+    sprite.scale.setScalar(7);
+    sprite.visible = false;
+    this.scene.add(sprite);
+    this.glows.push(sprite);
+    return sprite;
+  }
+
+  // Once around a little and back, to look the finished board over. Any touch ends it.
+  private lookAround(): void {
+    cancelAnimationFrame(this.swing);
+    if (this.whole || this.view === 'top' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const target = this.controls.target.clone();
+    const home = this.camera.position.clone().sub(target);
+    const began = performance.now();
+    const LENGTH = 6500;
+    const step = () => {
+      const t = Math.min(1, (performance.now() - began) / LENGTH);
+      const angle = 0.5 * Math.sin(2 * Math.PI * t) * Math.sin(Math.PI * t);
+      this.camera.position.copy(home.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), angle).add(target));
+      this.camera.lookAt(target);
+      this.renderer.render(this.scene, this.camera);
+      if (t < 1) this.swing = requestAnimationFrame(step);
     };
-    for (let k = 0; k < times * 2; k++) this.blinkTimers.push(window.setTimeout(() => set(k % 2 === 0), 250 + k * 330));
-    this.blinkTimers.push(window.setTimeout(() => set(false), 250 + times * 2 * 330));
+    this.swing = requestAnimationFrame(step);
+  }
+
+  // The board as a picture on white, for a report.
+  picture(): string {
+    this.renderer.render(this.scene, this.camera);
+    const from = this.renderer.domElement;
+    const page = document.createElement('canvas');
+    page.width = from.width;
+    page.height = from.height;
+    const g = page.getContext('2d')!;
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, page.width, page.height);
+    g.drawImage(from, 0, 0);
+    return page.toDataURL('image/png');
   }
 
   constructor(host: HTMLElement) {
@@ -251,6 +294,7 @@ export class BoardScene {
     this.controls.enableDamping = false;
     this.controls.screenSpacePanning = true;
     this.controls.addEventListener('change', () => this.requestRender());
+    this.controls.addEventListener('start', () => cancelAnimationFrame(this.swing));
 
     this.resize = new ResizeObserver(() => this.fit());
     this.resize.observe(host);
@@ -378,7 +422,10 @@ export class BoardScene {
     }
     for (const part of placement.parts) this.addItem(`part:${part.ref}`, partTip(part), (m) => this.buildPart(part, m));
     this.obstacles = [
-      ...placement.ics.map((ic) => ({ fp: chipFootprint(ic.startCol, ic.pins.length), ...BODY_HEIGHT.ic })),
+      ...placement.ics.map((ic) => {
+        const family = FAMILY_OF[ic.package.type];
+        return { fp: bodyOf(ic.package, ic.startCol), ...(family ? DEVICE_HEIGHT[family] : BODY_HEIGHT.ic) };
+      }),
       ...placement.parts.flatMap((p) => {
         const fp = partFootprint(p.kind, p.legs[0].hole, p.legs[1].hole);
         return fp ? [{ fp, ...BODY_HEIGHT[p.kind] }] : [];
@@ -405,7 +452,8 @@ export class BoardScene {
     const keyOf = (s: BuildStep | undefined) => (s?.item ? `${s.item.type}:${s.item.id}` : undefined);
     const done = new Set(steps.slice(0, index).flatMap((s) => keyOf(s) ?? []));
     const current = keyOf(steps[index]);
-    const showAll = !current && index >= steps.length - 2;
+    const showAll = !current && steps[index]?.group === 'Check';
+    const was = this.lastIndex;
 
     // Finish any move still running before the board changes again.
     this.finishAnimation();
@@ -482,6 +530,13 @@ export class BoardScene {
         this.rings.add(badge);
       }
     }
+
+    const finish = steps[index]?.finish;
+    this.runLeds(finish?.leds ?? {});
+    if (was !== index) {
+      if (finish) this.lookAround();
+      else if (steps[was]?.finish) this.setView(this.view);
+    }
     this.requestRender();
   }
 
@@ -491,6 +546,7 @@ export class BoardScene {
   }
 
   setView(view: ViewMode): void {
+    cancelAnimationFrame(this.swing);
     this.view = view;
     this.fit();
     const cx = (this.bounds.minX + this.bounds.maxX) / 2;
@@ -500,7 +556,7 @@ export class BoardScene {
     // for the tilted and free views, about 33 degrees up and a little from the left,
     // enough to read the parts' height without losing the rows.
     if (view === 'top') this.camera.position.set(cx, 80, cz + 0.05);
-    else this.camera.position.set(cx - 18, 38, cz + 55);
+    else this.camera.position.set(cx + TILTED.x, TILTED.y, cz + TILTED.z);
     this.camera.lookAt(cx, 0, cz);
     this.controls.enableRotate = view === 'free';
     this.camera.zoom = 1;
@@ -510,8 +566,10 @@ export class BoardScene {
   }
 
   dispose(): void {
-    this.blinkTimers.forEach(clearTimeout);
+    this.ledTimers.forEach(clearTimeout);
+    this.haloMap?.dispose();
     cancelAnimationFrame(this.frame);
+    cancelAnimationFrame(this.swing);
     cancelAnimationFrame(this.hoverFrame);
     this.finishAnimation();
     const canvas = this.renderer.domElement;
@@ -541,9 +599,20 @@ export class BoardScene {
     const depth = this.bounds.maxZ - this.bounds.minZ;
     // In the tilted view the board's depth is foreshortened by the camera angle.
     const seenDepth = this.view === 'top' ? depth : depth * 0.55 + 5;
-    const halfH = (Math.max(seenDepth, width * (h / w)) / 2) * 1.06 * this.framing;
+    let halfH = (Math.max(seenDepth, width * (h / w)) / 2) * 1.06;
+    let [midX, midY] = [0, 0];
+    if (this.whole && this.columns) {
+      // The board's own corners, as this camera sees them, with air around them.
+      const turn = new THREE.Matrix4().lookAt(TILTED, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)).invert();
+      const [cx, cz] = [(this.bounds.minX + this.bounds.maxX) / 2, (this.bounds.minZ + this.bounds.maxZ) / 2];
+      const seen = new THREE.Box3();
+      for (const x of [-0.5, this.columns + 1.5]) for (const z of [-4.75, 15.75]) for (const y of [-2.4, 2]) seen.expandByPoint(new THREE.Vector3(x - cx, y, z - cz).applyMatrix4(turn));
+      halfH = Math.max((seen.max.y - seen.min.y) / 2, ((seen.max.x - seen.min.x) / 2) * (h / w)) * 1.1;
+      midX = (seen.min.x + seen.max.x) / 2;
+      midY = (seen.min.y + seen.max.y) / 2;
+    }
     const halfW = halfH * (w / h);
-    Object.assign(this.camera, { left: -halfW, right: halfW, top: halfH, bottom: -halfH });
+    Object.assign(this.camera, { left: midX - halfW, right: midX + halfW, top: midY + halfH, bottom: midY - halfH });
     this.camera.updateProjectionMatrix();
     this.requestRender();
     return halfW;
@@ -626,6 +695,7 @@ export class BoardScene {
 
   private buildBoard(placement: Placement): void {
     const cols = placement.board.columns;
+    this.columns = cols;
     const add = (mesh: THREE.Object3D) => {
       mesh.userData.board = true;
       this.scene.add(mesh);
@@ -802,234 +872,26 @@ export class BoardScene {
 
   private buildIc(ic: PlacedIc, materials: THREE.MeshStandardMaterial[]): THREE.Group {
     const pins = new Map(ic.pins.map((p) => [p.number, p]));
+    const family = FAMILY_OF[ic.package.type];
+    if (family) {
+      const feet = ic.pins.map((p) => ({ number: p.number, name: p.name, col: p.hole.col, z: rowY(p.hole.row) }));
+      return buildDevice(this.kit, { family, marking: ic.part, value: ic.value, legs: feet }, materials, plainLegs(this.kit, materials), (mesh, leg) => {
+        mesh.userData.tip = { title: `Leg ${leg.name}`, sub: `${ic.ref}, ${ic.part}`, swatch: '#b8bcc2' } satisfies Tip;
+      });
+    }
     const legs = ic.pins.map((p) => ({ number: p.number, col: p.hole.col, z: rowY(p.hole.row) }));
-    return buildChip(this.kit, { marking: ic.part, startCol: ic.startCol, legs }, materials, {
-      mark: (mesh, leg) => {
-        const tip: Tip = { title: `Pin ${leg.number} · ${pins.get(leg.number)!.name}`, sub: `${ic.ref}, ${ic.part}`, swatch: '#b8bcc2' };
-        mesh.userData.tip = tip;
-      },
+    return buildChip(this.kit, { marking: ic.part, startCol: ic.startCol, legs }, materials, plainLegs(this.kit, materials), (mesh, leg) => {
+      const tip: Tip = { title: `Pin ${leg.number} · ${pins.get(leg.number)!.name}`, sub: `${ic.ref}, ${ic.part}`, swatch: '#b8bcc2' };
+      mesh.userData.tip = tip;
     });
   }
 
-  private lead(a: THREE.Vector3, b: THREE.Vector3, material: THREE.Material): THREE.Mesh {
-    const len = a.distanceTo(b);
-    const mesh = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.065, 0.065, len, 8)), material);
-    mesh.position.copy(a).add(b).multiplyScalar(0.5);
-    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-    return mesh;
-  }
-
-  // A lead bent at a right angle with a rounded corner, as a resistor leg is bent by hand:
-  // from inside the hole straight up to height y, then across to `end`.
-  private bentLead(hole: THREE.Vector3, end: THREE.Vector3, y: number, material: THREE.Material): THREE.Mesh {
-    const flat = end.clone().setY(y);
-    const corner = hole.clone().setY(y);
-    const run = corner.distanceTo(flat);
-    const r = Math.min(0.32, run * 0.5, y * 0.5);
-    const dir = flat.clone().sub(corner).normalize();
-    const path = new THREE.CurvePath<THREE.Vector3>();
-    const bottom = hole.clone().setY(-0.25);
-    const bendStart = hole.clone().setY(y - r);
-    const bendEnd = corner.clone().add(dir.clone().multiplyScalar(r));
-    path.add(new THREE.LineCurve3(bottom, bendStart));
-    path.add(new THREE.QuadraticBezierCurve3(bendStart, corner, bendEnd));
-    path.add(new THREE.LineCurve3(bendEnd, flat));
-    return new THREE.Mesh(this.track(new THREE.TubeGeometry(path, 48, 0.065, 10, false)), material);
-  }
-
   private buildPart(part: PlacedPart, materials: THREE.MeshStandardMaterial[]): THREE.Group {
-    const g = new THREE.Group();
-    const leadMat = this.mat(0xb8bcc2, { metalness: 0.6, roughness: 0.35 });
-    materials.push(leadMat);
-    const holes = part.legs.map((l) => l.hole);
-    const [ax, az] = this.xz(holes[0]);
-    const [bx, bz] = this.xz(holes[1]);
-    const a = new THREE.Vector3(ax, 0, az);
-    const b = new THREE.Vector3(bx, 0, bz);
-    const mid = a.clone().add(b).multiplyScalar(0.5);
-    const axis = b.clone().sub(a).normalize();
-
-    if (part.kind === 'resistor' || part.kind === 'diode') {
-      // Raised a little off the board, as a bent resistor really sits, so its legs show.
-      const y = 0.95;
-      const len = Math.min(part.kind === 'diode' ? 1.6 : 2.4, a.distanceTo(b) - 0.5);
-      // Each lead is one bent wire: up out of the hole, a rounded corner, into the end cap.
-      g.add(this.bentLead(a, mid.clone().sub(axis.clone().multiplyScalar(len / 2 - 0.12)), y, leadMat));
-      g.add(this.bentLead(b, mid.clone().add(axis.clone().multiplyScalar(len / 2 - 0.12)), y, leadMat));
-      const bodyMat = this.mat(part.kind === 'diode' ? 0x2b2d30 : 0xe7d3a8, { roughness: 0.65 });
-      materials.push(bodyMat);
-      // The familiar dog-bone shape: fat rounded end caps, a slimmer middle.
-      const profile = part.kind === 'diode' ? diodeProfile(len) : resistorProfile(len);
-      const orient = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis);
-      const body = new THREE.Mesh(this.track(new THREE.LatheGeometry(profile, 32)), bodyMat);
-      body.position.copy(mid).setY(y);
-      body.quaternion.copy(orient);
-      g.add(body);
-
-      const bands: { color: number; at: number }[] = [];
-      if (part.kind === 'resistor') {
-        const colours = resistorBands(parseValue(part.value ?? '') ?? NaN) ?? [];
-        const offsets = [-0.3, -0.15, 0, 0.3];
-        colours.forEach((c, i) => bands.push({ color: BAND_HEX[c], at: offsets[i] * len }));
-      } else {
-        const k = part.legs.find((l) => l.pin === 'K')!.hole;
-        bands.push({ color: 0xd9dde3, at: (k === holes[1] ? 1 : -1) * 0.3 * len });
-      }
-      for (const band of bands) {
-        const m = this.mat(band.color, { roughness: 0.6 });
-        materials.push(m);
-        // Each band follows the body's surface, so it sits flush on the caps too.
-        const mesh = new THREE.Mesh(this.track(new THREE.LatheGeometry(bandProfile(profile, band.at - 0.075, band.at + 0.075), 32)), m);
-        mesh.position.copy(mid).setY(y);
-        mesh.quaternion.copy(orient);
-        g.add(mesh);
-      }
-      return g;
-    }
-
-    // Standing parts, with enough leg showing to see which hole each leg goes into.
-    // Every lead runs on into the body, so nothing floats.
-    const legTop = part.kind === 'capacitor' ? 1.8 : 1.5;
-
-    if (part.kind === 'led') {
-      // Clear enough to see inside, as on a real LED: the cathode lead ends in the big
-      // flag-shaped plate, the anode in a thin post, joined by a hair-thin bond wire;
-      // the rim is cut flat on the cathode side.
-      const ledMat = this.mat(0xe0302a, { roughness: 0.2, transparent: true, opacity: 0.8, emissive: 0x3a0806 });
-      ledMat.userData.ledLens = true;
-      const metal = this.mat(0xa3a9af, { metalness: 0.6, roughness: 0.35 });
-      materials.push(ledMat, metal);
-      const kHole = part.legs.find((l) => l.pin === 'K')!.hole;
-      const aHole = part.legs.find((l) => l.pin === 'A')!.hole;
-      const k = new THREE.Vector3(...this.xzVec(kHole));
-      const an = new THREE.Vector3(...this.xzVec(aHole));
-      const toK = k.clone().sub(mid).normalize();
-      const turn = Math.atan2(toK.x, toK.z);
-
-      g.add(this.lead(k.clone().setY(-0.25), k.clone().setY(legTop + 0.5), metal));
-      g.add(this.lead(an.clone().setY(-0.25), an.clone().setY(legTop + 1.05), metal));
-      const anvil = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.46, 0.6, 0.07)), metal);
-      anvil.position.copy(k).sub(toK.clone().multiplyScalar(0.14)).setY(legTop + 0.78);
-      anvil.rotation.y = turn - Math.PI / 2;
-      const bondWire = new THREE.CatmullRomCurve3([
-        an.clone().setY(legTop + 1.05),
-        an.clone().lerp(k, 0.4).setY(legTop + 1.35),
-        k.clone().sub(toK.clone().multiplyScalar(0.3)).setY(legTop + 1.08),
-      ]);
-      const bond = new THREE.Mesh(this.track(new THREE.TubeGeometry(bondWire, 16, 0.018, 5, false)), metal);
-
-      const rimShape = new THREE.Shape();
-      const flat = Math.acos(0.82 / 1.05);
-      rimShape.absarc(0, 0, 1.05, flat, Math.PI * 2 - flat, false);
-      rimShape.closePath();
-      const rimGeo = this.track(new THREE.ExtrudeGeometry(rimShape, { depth: 0.18, bevelEnabled: false, curveSegments: 32 }));
-      // Shape x points at the flat; lay it down so the flat faces the cathode leg.
-      rimGeo.rotateX(Math.PI / 2);
-      rimGeo.rotateY(turn - Math.PI / 2);
-      const rim = new THREE.Mesh(rimGeo, ledMat);
-      rim.position.copy(mid).setY(legTop + 0.18);
-      const body = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.95, 0.95, 1.5, 32, 1, true)), ledMat);
-      body.position.copy(mid).setY(legTop + 0.93);
-      const dome = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.95, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2)), ledMat);
-      dome.position.copy(mid).setY(legTop + 1.68);
-      g.add(anvil, bond, rim, body, dome);
-    } else if (part.kind === 'capacitor-polarized') {
-      // The sleeve as printed on a real electrolytic: a light stripe of minus signs over the
-      // minus leg, the capacitance on the other side; a scored vent on top.
-      g.add(this.lead(a.clone().setY(-0.25), a.clone().setY(legTop + 0.3), leadMat));
-      g.add(this.lead(b.clone().setY(-0.25), b.clone().setY(legTop + 0.3), leadMat));
-      const value = capacitanceText(part.value);
-      const sleeve = this.canvasTexture(512, 384, (ctx) => {
-        ctx.fillStyle = '#23417a';
-        ctx.fillRect(0, 0, 512, 384);
-        ctx.fillStyle = '#d9dde3';
-        ctx.fillRect(256 - 48, 0, 96, 384);
-        ctx.fillStyle = '#23417a';
-        for (let y = 36; y < 384 - 20; y += 62) ctx.fillRect(256 - 20, y, 40, 11);
-        ctx.fillStyle = '#e8ecf2';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = '700 58px system-ui, sans-serif';
-        for (const x of [0, 512]) {
-          ctx.save();
-          ctx.translate(x, 192);
-          ctx.rotate(-Math.PI / 2);
-          ctx.fillText(value, 0, 0);
-          ctx.restore();
-        }
-      });
-      const vent = this.canvasTexture(128, 128, (ctx) => {
-        ctx.fillStyle = '#b4bac1';
-        ctx.fillRect(0, 0, 128, 128);
-        ctx.strokeStyle = '#7d848c';
-        ctx.lineWidth = 6;
-        ctx.beginPath();
-        ctx.moveTo(64, 64);
-        ctx.lineTo(64, 14);
-        ctx.moveTo(64, 64);
-        ctx.lineTo(21, 89);
-        ctx.moveTo(64, 64);
-        ctx.lineTo(107, 89);
-        ctx.stroke();
-      });
-      const canMat = this.mat(0xffffff, { map: sleeve, roughness: 0.45 });
-      const topMat = this.mat(0xffffff, { map: vent, metalness: 0.4, roughness: 0.4 });
-      const baseMat = this.mat(0x3a3d40, { roughness: 0.9 });
-      materials.push(canMat, topMat, baseMat);
-      const h = 4;
-      const can = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.95, 0.95, h, 40, 1, true)), canMat);
-      can.position.copy(mid).setY(legTop + h / 2);
-      // The stripe is drawn at the back of the texture (local -z); turn it toward the minus leg.
-      const [mx, mz] = this.xz(part.legs.find((l) => l.pin === '-')!.hole);
-      can.rotation.y = Math.atan2(-(mx - mid.x), -(mz - mid.z));
-      // The sleeve wraps over the top edge; the aluminium shows through the middle.
-      const lip = new THREE.Mesh(this.track(new THREE.TorusGeometry(0.88, 0.07, 10, 40)), canMat);
-      lip.rotation.x = Math.PI / 2;
-      lip.position.copy(mid).setY(legTop + h - 0.02);
-      const top = new THREE.Mesh(this.track(new THREE.CircleGeometry(0.9, 40)), topMat);
-      top.rotation.x = -Math.PI / 2;
-      top.position.copy(mid).setY(legTop + h - 0.03);
-      const base = new THREE.Mesh(this.track(new THREE.CircleGeometry(0.95, 40)), baseMat);
-      base.rotation.x = Math.PI / 2;
-      base.position.copy(mid).setY(legTop);
-      g.add(can, lip, top, base);
-    } else {
-      // Ceramic disc: leads kink in to meet the disc, and the dipped coating runs a little
-      // way down each lead where it leaves the body.
-      const discMat = this.mat(0xe8a33c, { roughness: 0.55 });
-      materials.push(discMat);
-      const r = 0.8;
-      const centreY = legTop + 0.75;
-      const disc = new THREE.Mesh(this.track(new THREE.CylinderGeometry(r, r, 0.32, 32)), discMat);
-      disc.position.copy(mid).setY(centreY);
-      const normal = new THREE.Vector3(-axis.z, 0, axis.x);
-      disc.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
-      g.add(disc);
-      const inset = 0.42;
-      const enterY = centreY - Math.sqrt(r * r - inset * inset);
-      for (const [hole, side] of [[a, -1], [b, 1]] as [THREE.Vector3, number][]) {
-        const top = mid.clone().add(axis.clone().multiplyScalar(side * inset));
-        const path = new THREE.CatmullRomCurve3(
-          [hole.clone().setY(-0.25), hole.clone().setY(legTop - 0.45), top.clone().setY(enterY - 0.15), top.clone().setY(centreY)],
-          false,
-          'centripetal',
-        );
-        g.add(new THREE.Mesh(this.track(new THREE.TubeGeometry(path, 24, 0.065, 8, false)), leadMat));
-        const drip = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.17, 0.075, 0.34, 14)), discMat);
-        drip.position.copy(top).setY(enterY - 0.08);
-        g.add(drip);
-      }
-      // The picofarad code printed on both faces ("103" for 10 nF).
-      const code = ceramicCode(part.value);
-      for (const side of [1, -1]) {
-        const label = this.printedLabel(code, 1.1, 0.6, '#5a3a0c', materials);
-        const n = normal.clone().multiplyScalar(side);
-        label.position.copy(disc.position).add(n.clone().multiplyScalar(0.165));
-        label.lookAt(label.position.clone().add(n));
-        g.add(label);
-      }
-    }
-    return g;
+    const legs = part.legs.map((l) => {
+      const [x, z] = this.xz(l.hole);
+      return { pin: l.pin, x, z };
+    });
+    return buildPart(this.kit, { kind: part.kind, value: part.value, legs }, materials, plainLegs(this.kit, materials));
   }
 
   private buildJumper(j: PlacedJumper, color: number, materials: THREE.MeshStandardMaterial[]): THREE.Group {

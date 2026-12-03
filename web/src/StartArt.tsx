@@ -175,12 +175,22 @@ export function CheckArt() {
       <circle className="ck-ripple" cx={92} cy={42} r={12} fill="none" stroke="var(--accent)" strokeWidth={2} />
       <g className="ck-pop">
         <rect x={60} y={50} width={64} height={22} rx={6} fill="var(--card)" stroke="var(--accent)" strokeWidth={2} />
-        {['47k', '4', '', '6', '68', '68k'].map((t, i) => (
-          <text key={i} x={70} y={65} className={`art-type ck-t${i + 1}`}>
-            {t}
+        <clipPath id="ck-box">
+          <rect x={61} y={51} width={62} height={20} />
+        </clipPath>
+        {/* The old value is selected, then the new one rolls in over it in one go. */}
+        <g clipPath="url(#ck-box)">
+          <rect className="ck-sel" x={67} y={53.5} width={30} height={15} rx={3} fill="var(--accent)" opacity={0.22} />
+          <text x={70} y={65} className="art-type ck-from">
+            47k
           </text>
-        ))}
-        <rect className="ck-caret" x={100} y={55} width={1.6} height={12} fill="var(--ink)" />
+          <text x={70} y={65} className="art-type ck-to">
+            68k
+          </text>
+          <g className="ck-ready">
+            <rect className="ck-caret" x={98} y={55} width={1.6} height={12} fill="var(--ink)" />
+          </g>
+        </g>
       </g>
       <g className="ck-key">
         <rect x={150} y={102} width={30} height={22} rx={5} fill="var(--card)" stroke="var(--ink)" strokeWidth={2} />
@@ -222,16 +232,6 @@ export function BuildArt() {
         <path d="M66 96l-7 -5M64 106h-8M130 96l7 -5M132 106h8" />
       </g>
       <CheckBadge className="bd-ok" x={98} y={58} r={10} />
-    </svg>
-  );
-}
-
-export function ExampleArt() {
-  return (
-    <svg viewBox="0 0 120 70" className="art example-svg" aria-hidden="true">
-      <Board x={6} y={62} w={92} d={30} rows={3} />
-      <Chip x={30} y={34} w={30} />
-      <Led x={84} y={40} s={0.7} />
     </svg>
   );
 }

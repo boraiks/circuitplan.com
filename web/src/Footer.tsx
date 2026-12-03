@@ -3,31 +3,26 @@ import { PinchHandBack, PinchHandFront } from './Hands.tsx';
 import { Logo } from './Logo.tsx';
 
 // Who made it. The footer burns this name into the page with a soldering iron.
-const BUILT_BY = 'boraiks';
+const BUILT_BY = 'bora';
 export const SOURCE_URL = 'https://github.com/boraiks/circuitplan.com';
 
 // The name as one hand-drawn stroke, the way a hand would write it in joined-up script:
 // upright, baseline at y = 0, x-height 13, ascenders about 29. It is drawn for BUILT_BY
-// above; a different name needs a new stroke. The dot of the i is a quick flick of the tip.
+// above; a different name needs a new stroke.
 const NAME_STROKE =
   'M-3 -2C2 -8 7 -20 7 -26C7 -30 3 -30 2.5 -26C2 -20 2 -8 2 0' +
   'C2.5 -8 9 -13 12 -10C15 -7 12 0 7 0C5 0 5 -1.5 7 -2C10 -3 14 -8 18 -10' +
   'C19.5 -11 21 -13 23 -13C19 -13 17 -6 18.5 -2.5C20 0.5 25 0 26 -5C27 -10 25 -14 22.5 -12.5C25 -11.5 28 -12 31 -13' +
   'C31.5 -9 31.5 -4 31.5 0C31.6 -5 33 -11 37 -12.5C39 -13 40 -12 40.5 -11C41 -11 42 -11.5 44 -12' +
-  'C45 -12.5 46 -12.5 47.5 -12C44 -14 40.5 -8 41.5 -3C42.5 0.5 47 0 48 -5L48.6 -12.5C48.4 -8 48 -2 50 -0.5C52 0.5 54 -4 55.5 -10' +
-  'C56 -12 56.5 -13 56.5 -12C56.4 -8 56 -2 58 -0.5C60 0.5 62 -5 63 -11' +
-  'C64 -18 66.5 -26 65.5 -28.5C64.5 -31 61.5 -28 61.5 -22C61.5 -15 61 -6 61 0C61.3 -5 63.5 -11 67 -12C69.5 -12.5 70 -9.5 67 -7.5' +
-  'C65.5 -6.5 64 -6.5 63.5 -6.5C66 -6 67.5 -1 70.5 -0.5C72.5 -0.2 74 -5 75.5 -11' +
-  'C76 -12 76.5 -13.5 77 -13C78.5 -10 81.5 -6.5 80 -2.5C79 0.3 75 0.3 74 -1.5C76 -0.5 80 -0.5 84 -2.5';
-const DOT_STROKE = 'M54.8 -17.6q1.9 -0.5 3.6 -2';
+  'C45 -12.5 46 -12.5 47.5 -12C44 -14 40.5 -8 41.5 -3C42.5 0.5 47 0 48 -5L48.6 -12.5C48.4 -8 48 -2 50 -0.5C52 0.6 54.5 -1.5 57 -5';
 
 // Where the writing sits in the drawing: scaled up, slanted like handwriting.
-const SCALE = 2.1;
+const SCALE = 2.7;
 const ORIGIN = { x: 14, y: 138 };
 const SLANT = Math.tan((-12 * Math.PI) / 180);
 const NAME_TRANSFORM = `translate(${ORIGIN.x} ${ORIGIN.y}) scale(${SCALE}) skewX(-12)`;
 // Where the iron waits, lifted off the page, before and after writing.
-const REST = { x: 214, y: 106 };
+const REST = { x: 196, y: 104 };
 const SPEED = 0.13; // stroke units per millisecond while burning
 const EMBER = 9; // length of the still-glowing line right behind the tip
 const FADE_LEAD = 500; // on a replay, how long the old name fades before the iron moves
@@ -81,21 +76,17 @@ function BurnedName() {
   const svg = useRef<SVGSVGElement>(null);
   const iron = useRef<SVGGElement>(null);
   const name = useRef<SVGGElement>(null);
-  const dot = useRef<SVGGElement>(null);
   const ember = useRef<SVGPathElement>(null);
 
   useEffect(() => {
     const el = svg.current;
     if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const namePaths = [...name.current!.querySelectorAll('path')];
-    const dotPaths = [...dot.current!.querySelectorAll('path')];
     const glow = ember.current!;
     const length = namePaths[0].getTotalLength();
-    const dotLength = dotPaths[0].getTotalLength();
 
     const toPage = (p: DOMPoint) => ({ x: ORIGIN.x + SCALE * (p.x + SLANT * p.y), y: ORIGIN.y + SCALE * p.y });
     const nameAt = (d: number) => toPage(namePaths[0].getPointAtLength(d));
-    const dotAt = (d: number) => toPage(dotPaths[0].getPointAtLength(d));
     // A dash of length zero still draws its round cap as a dot, so nothing burned yet
     // means hidden, not a zero dash.
     const burnTo = (paths: SVGPathElement[], d: number, total: number) => {
@@ -123,17 +114,12 @@ function BurnedName() {
 
     const start = nameAt(0);
     const end = nameAt(length);
-    const dotStart = dotAt(0);
     const toStart = 700;
     const writing = length / SPEED;
-    const hop = 320;
-    const dotting = 200;
     const toRest = 750;
     const t1 = toStart;
     const t2 = t1 + writing;
-    const t3 = t2 + hop;
-    const t4 = t3 + dotting;
-    const t5 = t4 + toRest;
+    const t3 = t2 + toRest;
 
     let frame = 0;
     let busy = false;
@@ -142,11 +128,9 @@ function BurnedName() {
 
     const clearBurn = () => {
       burnTo(namePaths, 0, length);
-      burnTo(dotPaths, 0, dotLength);
     };
     const fadeBurn = (opacity: number) => {
       name.current!.style.opacity = String(opacity);
-      dot.current!.style.opacity = String(opacity);
     };
 
     const play = () => {
@@ -180,18 +164,8 @@ function BurnedName() {
           holdIron(p.x, p.y, true);
         } else if (t < t3) {
           burnTo(namePaths, length, length);
-          glowAt(length, 1 - (t - t2) / (t5 - t2));
-          travel(end, dotStart, (t - t2) / hop, 10);
-        } else if (t < t4) {
-          const d = Math.min(dotLength, ((t - t3) / dotting) * dotLength);
-          const p = dotAt(d);
-          burnTo(dotPaths, d, dotLength);
-          glowAt(length, 1 - (t - t2) / (t5 - t2));
-          holdIron(p.x, p.y, true);
-        } else if (t < t5) {
-          burnTo(dotPaths, dotLength, dotLength);
-          glowAt(length, 1 - (t - t2) / (t5 - t2));
-          travel(dotAt(dotLength), REST, (t - t4) / toRest, 8);
+          glowAt(length, 1 - (t - t2) / (t3 - t2));
+          travel(end, REST, (t - t2) / toRest, 8);
         } else {
           glowAt(length, 0);
           holdIron(REST.x, REST.y, false);
@@ -238,9 +212,6 @@ function BurnedName() {
         <g ref={name}>
           <Burn d={NAME_STROKE} />
         </g>
-        <g ref={dot}>
-          <Burn d={DOT_STROKE} />
-        </g>
         <path ref={ember} d={NAME_STROKE} className="burn-ember" filter="url(#burn-glow)" />
       </g>
       <g ref={iron} transform={`translate(${REST.x} ${REST.y})`}>
@@ -255,7 +226,7 @@ function BurnedName() {
   );
 }
 
-export function Footer({ onExample }: { onExample: () => void }) {
+export function Footer({ onExample, onHow, onParts }: { onExample: () => void; onHow: () => void; onParts: () => void }) {
   return (
     <footer className="site-footer">
       <div className="foot-card">
@@ -271,15 +242,13 @@ export function Footer({ onExample }: { onExample: () => void }) {
             <div>
               <div className="foot-h">Build</div>
               <button onClick={onExample}>Try the example</button>
-              <a href="#how">How it works</a>
+              <button onClick={onHow}>How it works</button>
+              <button onClick={onParts}>Parts</button>
             </div>
             <div>
               <div className="foot-h">Project</div>
               <a href={SOURCE_URL} target="_blank" rel="noreferrer">
                 Source code ↗
-              </a>
-              <a href={`${SOURCE_URL}/blob/main/catalog`} target="_blank" rel="noreferrer">
-                Verified parts ↗
               </a>
               <span className="foot-muted">MIT license</span>
             </div>

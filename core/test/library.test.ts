@@ -1,0 +1,56 @@
+import { strict as assert } from 'node:assert';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { createCatalog } from '../src/catalog.ts';
+import { electricalChecks } from '../src/checks.ts';
+import { GENERIC_PINS } from '../src/circuit.ts';
+import type { PartKind } from '../src/circuit.ts';
+import { MOUNTS } from '../src/mounting.ts';
+import { placeCircuit } from '../src/place.ts';
+import { validateCircuit } from '../src/validate.ts';
+import { verifyPlacement } from '../src/verify.ts';
+import { loadCatalogEntries, loadFixture } from './helpers.ts';
+
+const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
+const json = (path: string) => JSON.parse(readFileSync(new URL(`../../catalog/${path}`, import.meta.url), 'utf8'));
+interface Basic {
+  id: string;
+  kind: PartKind;
+  span: number;
+  legs: { pin: string; tell: string }[];
+  source?: { url: string; page: number; reference: string };
+}
+const basics: Basic[] = json('basics.json');
+
+test('the parts page shows every basic part the app can build with, with the same legs', () => {
+  assert.deepEqual(basics.map((b) => b.kind).sort(), Object.keys(GENERIC_PINS).sort());
+  for (const b of basics) {
+    assert.deepEqual(b.legs.map((l) => l.pin), GENERIC_PINS[b.kind], b.id);
+    assert.ok(MOUNTS[b.kind]!.spans.includes(b.span), b.id);
+  }
+});
+
+test('a basic part with a direction says where its legs are told apart', () => {
+  for (const b of basics) {
+    const directed = b.legs[0].tell !== b.legs[1].tell;
+    assert.equal(!!b.source, directed, b.id);
+    if (b.source) {
+      assert.match(b.source.url, /^https:\/\//);
+      assert.ok(Number.isInteger(b.source.page) && b.source.reference);
+    }
+  }
+});
+
+test('planned parts are not parts the app already has', () => {
+  const have = new Set([...basics.map((b) => b.id), ...catalog.entries().map((e) => e.id)]);
+  for (const p of json('planned.json')) assert.ok(!have.has(p.id) && p.name && p.why && p.needs, p.id);
+});
+
+for (const name of ['first-light', 'two-led-flasher']) {
+  test(`example ${name} is clean from check to board`, () => {
+    const circuit = loadFixture(name);
+    assert.deepEqual(validateCircuit(circuit, catalog), []);
+    assert.deepEqual(electricalChecks(circuit, catalog), []);
+    assert.deepEqual(verifyPlacement(circuit, catalog, placeCircuit(circuit, catalog)), []);
+  });
+}

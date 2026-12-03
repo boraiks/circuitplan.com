@@ -1,0 +1,312 @@
+// One part on its own, for the parts page. Chips stand the way datasheets draw them: seen
+// from above, notch at the far end, pin 1 at the top left. The leg names are page text laid
+// over the picture, so they stay sharp and can be clicked. The camera can't go below the
+// part: from underneath every pin would look mirrored.
+
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { rowY } from '../../../core/src/board.ts';
+import type { Family } from '../../../core/src/catalog.ts';
+import type { PartKind } from '../../../core/src/circuit.ts';
+import { dipPinPosition } from '../../../core/src/dip.ts';
+import { pinHole } from '../../../core/src/packages.ts';
+import type { Package } from '../../../core/src/packages.ts';
+import { buildChip } from './chip.ts';
+import { buildDevice, DEVICE_HEIGHT } from './device.ts';
+import { ModelKit } from './kit.ts';
+import { LegPaint } from './legs.ts';
+import { buildPart } from './part.ts';
+
+export type PartView = 'top' | 'tilted';
+
+export type Model =
+  | { type: 'chip'; marking: string; pins: number }
+  | { type: 'device'; family: Family; marking: string; pack: Package; names: string[] }
+  | { type: 'basic'; kind: PartKind; value: string; span: number; legs: string[] };
+
+// Where a leg's label goes: the point it belongs to, and the side of that point it is on.
+export interface LabelSpot {
+  number: number;
+  x: number;
+  y: number;
+  side: 'left' | 'right' | 'up' | 'down';
+}
+
+// How tall the standing parts are, in hole pitches.
+const HEIGHT: Partial<Record<PartKind, number>> = { resistor: 1.4, diode: 1.4, zener: 1.4, capacitor: 3.4, 'capacitor-polarized': 5.6, led: 4.2 };
+
+// Half the depth of each basic part.
+const BASIC_DEPTH: Partial<Record<PartKind, number>> = { resistor: 0.5, diode: 0.45, zener: 0.45, capacitor: 0.35, 'capacitor-polarized': 1, led: 1.15 };
+
+interface Leg {
+  label: THREE.Vector3;
+  // The middle of the part next to this leg: which side of it the label is on.
+  middle: THREE.Vector3;
+  // Parts that aren't chips: the name hangs under the tip of the leg, wherever the part is
+  // turned. Legs in a row at the back have theirs above the part's back edge. Seen from above
+  // the tip is under the body, so the name moves out to the body's edge, this far.
+  hang?: { at: THREE.Vector3; side: 'up' | 'down'; depth: number };
+}
+
+interface Built {
+  group: THREE.Group;
+  legs: Map<number, Leg>;
+  paint: LegPaint;
+  height: number;
+  // Half the part's size on screen, names not counted.
+  reach: number;
+  // What the camera looks at, if it isn't half the height.
+  centre?: number;
+  // Half the width its names need: less when they are above and below it.
+  wide?: number;
+  // It has a front that stays in front, so the names of its two rows keep their places.
+  front?: boolean;
+}
+
+function build(kit: ModelKit, model: Model): Built {
+  const legs = new Map<number, Leg>();
+  const paint = new LegPaint(kit);
+  const group = new THREE.Group();
+
+  if (model.type === 'chip') {
+    const half = model.pins / 2;
+    const feet = Array.from({ length: model.pins }, (_, i) => {
+      const at = dipPinPosition(i + 1, model.pins);
+      return { number: i + 1, col: at.column, z: at.row === 'top' ? 4 : 7 };
+    });
+    const chip = buildChip(kit, { marking: model.marking, startCol: 0, legs: feet }, [], paint.material);
+    for (const f of feet) {
+      legs.set(f.number, {
+        label: new THREE.Vector3(f.col, 0.3, f.z + (f.z < 5.5 ? -0.55 : 0.55)),
+        middle: new THREE.Vector3(f.col, 0.3, 5.5),
+      });
+    }
+    // Centre the chip, then a quarter turn clockwise: the notch from the left to the far end.
+    chip.position.set(-(half - 1) / 2, 0, -5.5);
+    group.add(chip);
+    group.rotation.y = -Math.PI / 2;
+    group.updateMatrixWorld(true);
+    for (const leg of legs.values()) {
+      chip.localToWorld(leg.label);
+      chip.localToWorld(leg.middle);
+    }
+    return { group, legs, paint, height: 1.3, reach: Math.max(half / 2 + 1.2, 3.4) };
+  }
+
+  if (model.type === 'device') return buildDeviceView(kit, model, group, legs, paint);
+
+  const xs = [-model.span / 2, model.span / 2];
+  // The first leg of a part with a direction is its plus leg, the longer one when new.
+  group.add(buildPart(kit, { kind: model.kind, value: model.value, legs: model.legs.map((pin, i) => ({ pin, x: xs[i], z: 0, drop: i === 0 ? 1.1 : 0.5 })) }, [], paint.material));
+  model.legs.forEach((_, i) => {
+    const tip = paint.tip(group, i + 1);
+    legs.set(i + 1, { label: tip, middle: tip, hang: { at: tip, side: 'down', depth: BASIC_DEPTH[model.kind] ?? 0.6 } });
+  });
+  const height = HEIGHT[model.kind] ?? 2;
+  return { group, legs, paint, height, centre: (height - 1.6) / 2, wide: model.span / 2 + 2.2, reach: Math.max(model.span / 2 + 1, height / 2 + 1.9) };
+}
+
+// How far the legs reach below the part here, and half of each body's depth.
+const FOOT = 1.4;
+const HALF_DEPTH: Record<Family, number> = { transistor: 0.6, potentiometer: 0.95, button: 1.5, display: 3.75, buzzer: 2.36 };
+
+function buildDeviceView(kit: ModelKit, model: Extract<Model, { type: 'device' }>, group: THREE.Group, legs: Map<number, Leg>, paint: LegPaint): Built {
+  const feet = model.names.map((name, i) => {
+    const h = pinHole(model.pack, i + 1, 0);
+    return { number: i + 1, name, col: h.col, z: rowY(h.row) };
+  });
+  const mid = (ns: number[]) => (Math.min(...ns) + Math.max(...ns)) / 2;
+  const [cx, cz] = [mid(feet.map((f) => f.col)), mid(feet.map((f) => f.z))];
+  const centred = feet.map((f) => ({ ...f, col: f.col - cx, z: f.z - cz }));
+  group.add(buildDevice(kit, { family: model.family, marking: model.marking, legs: centred, drop: FOOT }, [], paint.material));
+  const oneRow = new Set(centred.map((f) => f.z)).size === 1;
+  for (const f of centred) {
+    const back = !oneRow && f.z < 0;
+    const depth = HALF_DEPTH[model.family];
+    // The top of a button's body is lower than its plunger, and its legs stick out behind it.
+    const edge = model.family === 'button' ? { y: 1.5, z: -1.18 } : { y: DEVICE_HEIGHT[model.family].top, z: -depth };
+    const at = back ? new THREE.Vector3(f.col, edge.y, edge.z) : paint.tip(group, f.number);
+    legs.set(f.number, { label: at, middle: at, hang: { at, side: back ? 'up' : 'down', depth: Math.max(0, depth - f.z) } });
+  }
+  const height = DEVICE_HEIGHT[model.family].top;
+  // The legs and their names need room underneath.
+  const centre = (height - FOOT - 0.6) / 2;
+  return { group, legs, paint, height, centre, front: !oneRow, wide: model.family === 'display' ? 4.6 : 3.4, reach: model.family === 'display' ? 7.3 : Math.max((height + FOOT) / 2 + 1.7, 3.8) };
+}
+
+// How far a part with a front turns to either side.
+const FRONT_TURN = Math.PI * 0.23;
+
+const VIEWPOINT = {
+  chip: new THREE.Vector3(-14, 30, 22),
+  device: new THREE.Vector3(-9, 22, 26),
+  basic: new THREE.Vector3(-9, 15, 26),
+};
+
+function light(scene: THREE.Scene): void {
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xd9dcd6, 2.2));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+  sun.position.set(-20, 40, 30);
+  scene.add(sun);
+}
+
+export class PartScene {
+  private host: HTMLElement;
+  private renderer: THREE.WebGLRenderer;
+  private kit: ModelKit;
+  private scene = new THREE.Scene();
+  private camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+  private controls: OrbitControls;
+  private resize: ResizeObserver;
+  private built: Built | undefined;
+  private type: Model['type'] = 'chip';
+  private frame = 0;
+  private view: PartView = 'tilted';
+
+  // Called after every drawing with where the labels now belong.
+  onLabels: (spots: LabelSpot[]) => void = () => {};
+
+  constructor(host: HTMLElement) {
+    this.host = host;
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    host.appendChild(this.renderer.domElement);
+    this.kit = new ModelKit(this.renderer);
+    light(this.scene);
+
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.enableDamping = false;
+    this.controls.enablePan = false;
+    this.controls.maxPolarAngle = Math.PI * 0.46;
+    this.controls.minZoom = 0.6;
+    this.controls.maxZoom = 3;
+    this.controls.addEventListener('change', () => this.requestRender());
+
+    this.resize = new ResizeObserver(() => this.fit());
+    this.resize.observe(host);
+  }
+
+  setModel(model: Model): void {
+    if (this.built) this.scene.remove(this.built.group);
+    this.kit.dispose();
+    this.built = build(this.kit, model);
+    this.type = model.type;
+    this.scene.add(this.built.group);
+    this.setView(this.view);
+  }
+
+  setView(view: PartView): void {
+    this.view = view;
+    this.camera.zoom = 1;
+    const middle = this.built?.centre ?? (this.built?.height ?? 1.2) / 2;
+    this.controls.target.set(0, middle, 0);
+    const turn = this.built?.front ? FRONT_TURN : Infinity;
+    this.controls.minAzimuthAngle = -turn;
+    this.controls.maxAzimuthAngle = turn;
+    // Not exactly overhead: there the camera would not know which way is up.
+    if (view === 'top') this.camera.position.set(0, 40, 0.01);
+    else this.camera.position.copy(VIEWPOINT[this.type]).setY(VIEWPOINT[this.type].y + middle);
+    this.controls.update();
+    this.fit();
+  }
+
+  // Marks one leg, or none.
+  highlight(number: number | null): void {
+    for (const n of this.built?.legs.keys() ?? []) this.built!.paint.paint(n, n === number);
+    this.requestRender();
+  }
+
+  dispose(): void {
+    cancelAnimationFrame(this.frame);
+    this.resize.disconnect();
+    this.controls.dispose();
+    this.kit.dispose();
+    this.renderer.dispose();
+    this.renderer.domElement.remove();
+  }
+
+  // Room for the part and for the names on both sides of it.
+  private fit(): void {
+    const w = this.host.clientWidth || 1;
+    const h = this.host.clientHeight || 1;
+    this.renderer.setSize(w, h, false);
+    this.renderer.domElement.style.width = `${w}px`;
+    this.renderer.domElement.style.height = `${h}px`;
+    const halfH = Math.max(this.built?.reach ?? 3.4, (this.built?.wide ?? (w < 420 ? 5.3 : 4.6)) * (h / w));
+    const halfW = halfH * (w / h);
+    Object.assign(this.camera, { left: -halfW, right: halfW, top: halfH, bottom: -halfH });
+    this.camera.updateProjectionMatrix();
+    this.requestRender();
+  }
+
+  private requestRender(): void {
+    if (this.frame) return;
+    this.frame = requestAnimationFrame(() => {
+      this.frame = 0;
+      this.renderer.render(this.scene, this.camera);
+      this.placeLabels();
+    });
+  }
+
+  private placeLabels(): void {
+    const w = this.host.clientWidth;
+    const h = this.host.clientHeight;
+    const px = (v: THREE.Vector3) => {
+      const p = v.clone().project(this.camera);
+      return { x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h };
+    };
+    // Towards the viewer along the ground, and how far from above the part is seen.
+    const towards = this.camera.position.clone().sub(this.controls.target);
+    const up = Math.atan2(towards.y, Math.hypot(towards.x, towards.z));
+    towards.setY(0).normalize();
+    const above = THREE.MathUtils.smoothstep(up, 0.95, 1.5);
+    this.onLabels(
+      [...(this.built?.legs ?? [])].map(([number, leg]): LabelSpot => {
+        // A name runs away from the part: which side that is, is judged at its own leg.
+        if (!leg.hang) return { number, ...px(leg.label), side: px(leg.label).x < px(leg.middle).x ? 'left' : 'right' };
+        const { at, side, depth } = leg.hang;
+        return { number, ...px(side === 'down' ? at.clone().addScaledVector(towards, depth * above) : at), side };
+      }),
+    );
+  }
+}
+
+// Draws small still pictures of parts. One renderer draws them all and is thrown away after:
+// a live 3D view per part would be far too heavy.
+export interface Painter {
+  paint(model: Model): string;
+  dispose(): void;
+}
+
+export function createPainter(width: number, height: number): Painter {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.setSize(width, height, false);
+  const kit = new ModelKit(renderer);
+  return {
+    paint(model) {
+      const scene = new THREE.Scene();
+      light(scene);
+      const { group, height: tall, reach } = build(kit, model);
+      scene.add(group);
+      // Standing parts hang a little lower than their middle, because of their legs.
+      const centre = tall > 2 ? tall / 2 - 0.5 : tall / 2;
+      const halfH = Math.max(reach * (tall > 2 ? 1.06 : 0.86), 2);
+      const halfW = halfH * (width / height);
+      const camera = new THREE.OrthographicCamera(-halfW, halfW, halfH, -halfH, 0.1, 200);
+      camera.position.copy(VIEWPOINT[model.type]).setY(VIEWPOINT[model.type].y + centre);
+      camera.lookAt(0, centre, 0);
+      renderer.render(scene, camera);
+      const url = renderer.domElement.toDataURL('image/png');
+      kit.dispose();
+      return url;
+    },
+    dispose() {
+      kit.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss();
+    },
+  };
+}

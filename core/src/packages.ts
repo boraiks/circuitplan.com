@@ -1,0 +1,108 @@
+// Where the pins of every package sit once it is on the breadboard, and the space its body
+// takes. Chips keep the rule in dip.ts; the other packages are described here, each from the
+// drawing in its maker's datasheet (the catalog entry says which page).
+//
+// Columns count from the left end of the part. Like chips, these parts always go in the same
+// way round, so one sentence can say which way that is.
+
+import { ALL_ROWS, hole, rowY } from './board.ts';
+import type { Hole, RowLetter } from './board.ts';
+import { chipFootprint } from './bodies.ts';
+import type { Footprint } from './bodies.ts';
+import { dipPinPosition } from './dip.ts';
+
+export const PACKAGES = {
+  // A chip with two rows of legs, 7.62 mm apart.
+  DIP: { pins: undefined },
+  // A transistor: flat side towards the bottom of the board, pins 1, 2, 3 from left to right.
+  // Its legs spread to 2.54 mm.
+  'TO-92': { pins: 3 },
+  // A trimming potentiometer, 9.5 x 4.8 mm, its three pins in line. Screw at the left end.
+  TRIMMER: { pins: 3 },
+  // A 6 x 6 mm push button over the channel. The two legs that face each other across the
+  // channel are joined inside.
+  BUTTON: { pins: 4 },
+  // A 7-segment display, 12.7 x 19 mm: two rows of five pins, 15.24 mm apart, digit upright.
+  DISPLAY: { pins: 10 },
+  // A round buzzer, 12 mm across, its two pins 7.6 mm apart. Plus on the left.
+  ROUND: { pins: 2 },
+} as const;
+
+export type PackageType = keyof typeof PACKAGES;
+export interface Package {
+  type: PackageType;
+  pins: number;
+}
+
+interface Shape {
+  columns: number;
+  at: (pin: number) => { column: number; row: RowLetter };
+  body: (startCol: number) => Footprint;
+}
+
+const F = rowY('f');
+const MIDDLE = (rowY('e') + rowY('f')) / 2;
+
+const SHAPES: Record<Exclude<PackageType, 'DIP'>, Shape> = {
+  // Body at most 5.2 x 4.19 mm, legs on the line between its flat and its round side.
+  'TO-92': {
+    columns: 3,
+    at: (pin) => ({ column: pin - 1, row: 'f' }),
+    body: (c) => ({ shape: 'box', minX: c + 1 - 1.02, maxX: c + 1 + 1.02, minZ: F - 0.95, maxZ: F + 0.6 }),
+  },
+  TRIMMER: {
+    columns: 5,
+    at: (pin) => ({ column: pin, row: 'f' }),
+    body: (c) => ({ shape: 'box', minX: c + 2 - 1.88, maxX: c + 2 + 1.88, minZ: F - 0.95, maxZ: F + 0.95 }),
+  },
+  BUTTON: {
+    columns: 3,
+    at: (pin) => ({ column: pin <= 2 ? 0 : 2, row: pin % 2 === 1 ? 'f' : 'e' }),
+    body: (c) => ({ shape: 'box', minX: c + 1 - 1.18, maxX: c + 1 + 1.18, minZ: MIDDLE - 1.18, maxZ: MIDDLE + 1.18 }),
+  },
+  DISPLAY: {
+    columns: 5,
+    at: (pin) => (pin <= 5 ? { column: pin - 1, row: 'g' } : { column: 10 - pin, row: 'c' }),
+    body: (c) => ({ shape: 'box', minX: c + 2 - 2.5, maxX: c + 2 + 2.5, minZ: rowY('c') - 0.75, maxZ: rowY('g') + 0.75 }),
+  },
+  ROUND: {
+    columns: 6,
+    at: (pin) => ({ column: pin === 1 ? 1 : 4, row: 'f' }),
+    body: (c) => ({ shape: 'circle', x: c + 2.5, z: F, r: 2.36 }),
+  },
+};
+
+export const columnsOf = (p: Package): number => (p.type === 'DIP' ? p.pins / 2 : SHAPES[p.type].columns);
+
+export function pinHole(p: Package, pin: number, startCol: number): Hole {
+  if (p.type === 'DIP') {
+    const at = dipPinPosition(pin, p.pins);
+    return hole(startCol + at.column, at.row === 'bottom' ? 'f' : 'e');
+  }
+  const count = PACKAGES[p.type].pins;
+  if (!Number.isInteger(pin) || pin < 1 || pin > count) throw new RangeError(`Pin ${pin} does not exist on a ${p.type}`);
+  const at = SHAPES[p.type].at(pin);
+  return hole(startCol + at.column, at.row);
+}
+
+export const bodyOf = (p: Package, startCol: number): Footprint => (p.type === 'DIP' ? chipFootprint(startCol, p.pins) : SHAPES[p.type].body(startCol));
+
+// Holes the body lies over, so nothing can be pushed in there.
+export function coveredHoles(p: Package, startCol: number): Hole[] {
+  if (p.type === 'DIP') return [];
+  const body = bodyOf(p, startCol);
+  const pins = new Set(Array.from({ length: p.pins }, (_, i) => key(pinHole(p, i + 1, startCol))));
+  const out: Hole[] = [];
+  // A hole half under the edge is no use either.
+  const EDGE = 0.2;
+  for (let c = startCol - 1; c <= startCol + columnsOf(p); c++) {
+    for (const row of ALL_ROWS) {
+      const z = rowY(row);
+      const under = body.shape === 'circle' ? Math.hypot(c - body.x, z - body.z) < body.r + EDGE : c > body.minX - EDGE && c < body.maxX + EDGE && z > body.minZ - EDGE && z < body.maxZ + EDGE;
+      if (under && !pins.has(`${row}${c}`)) out.push(hole(c, row));
+    }
+  }
+  return out;
+}
+
+const key = (h: Hole) => `${h.row}${h.col}`;

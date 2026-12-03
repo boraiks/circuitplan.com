@@ -33,22 +33,22 @@ export function PinchHandFront() {
   );
 }
 
-// A pointing hand: the fingertip at the origin, the finger up, the arm coming in from
-// below and to the right.
+// A pointing hand: the fingertip at the origin, the index finger up, the other three curled
+// in beside it, the thumb on the left. The glove is one outline, and hand and arm lie on one
+// line, tilted together so the arm comes in from below and to the right.
 export function PointingHand({ className }: { className?: string }) {
   return (
     <g className={className}>
-      <g transform="rotate(-25 6 48)">
-        <rect x={-8} y={44} width={28} height={SLEEVE} rx={4} {...glove} />
-        <path d="M-8 55h28" {...glove} />
+      <g transform="rotate(-24)">
+        <rect x={-3} y={42} width={28} height={SLEEVE} rx={4} {...glove} />
+        <path d="M-3 65h28" {...glove} />
+        <path
+          d="M-4.5 30V4.5a4.5 4.5 0 0 1 9 0V19.5a4 4 0 0 1 8 0V21a3.75 3.75 0 0 1 7.5 0V23.5a3.25 3.25 0 0 1 6.5 0V39C26.5 46 24.5 50 23.5 55H-1.5C-2.5 50 -4.5 46.5 -7.5 42.5L-14.5 33a4.2 4.2 0 0 1 6.5 -5.3Z"
+          {...glove}
+        />
+        <path d="M4.5 19.5V27M12.5 21V27.5M20 23.5V28.5" {...crease} />
+        <path d="M-4.5 14h9" {...crease} />
       </g>
-      <rect x={-9} y={22} width={27} height={30} rx={11} {...glove} />
-      <rect x={-16} y={30} width={8.5} height={19} rx={4.25} transform="rotate(-18 -12 40)" {...glove} />
-      <rect x={3} y={25} width={15} height={8} rx={4} {...glove} />
-      <rect x={4} y={32.5} width={14} height={8} rx={4} {...glove} />
-      <rect x={5} y={40} width={12} height={8} rx={4} {...glove} />
-      <rect x={-4.5} y={0} width={9} height={32} rx={4.5} {...glove} />
-      <path d="M-4.5 14h9" {...crease} />
     </g>
   );
 }

@@ -1,0 +1,33 @@
+{
+  "id": "2N3904",
+  "kind": "ic",
+  "description": "NPN transistor",
+  "manufacturer": "onsemi",
+  "partNumber": "2N3904",
+  "family": "transistor",
+  "polarity": "npn",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "E", "type": "terminal" },
+    { "number": 2, "name": "B", "type": "terminal" },
+    { "number": 3, "name": "C", "type": "terminal" }
+  ],
+  "source": {
+    "title": "General Purpose Transistors, NPN Silicon, 2N3903, 2N3904",
+    "document": "2N3903/D",
+    "revision": "Rev. 9, August 2021",
+    "url": "https://www.onsemi.com/pdf/datasheet/2n3903-d.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "Symbol with 1 emitter, 2 base, 3 collector, and the TO-92 drawing (case 29, style 1). Page 7 shows pin 1 on the left with the flat side in front",
+    "packagePage": 7,
+    "packageReference": "Case 29-11: body at most 5.20 mm wide and 4.19 mm deep; bent leads 2.4 to 2.8 mm apart"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-03",
+      "method": "Read the symbol and the TO-92 drawing on page 1 and the case outline on page 7 of the PDF."
+    }
+  ]
+}

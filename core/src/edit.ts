@@ -60,11 +60,13 @@ export function removePart(c: Circuit, ref: string): Circuit {
     c,
     c.nets.map((n) => ({ ...n, pins: n.pins.filter((p) => !mine(p)) })),
   );
-  const layout = c.layout ? { ...c.layout, parts: Object.fromEntries(Object.entries(c.layout.parts).filter(([r]) => r !== ref)) } : undefined;
-  return { ...c, parts: c.parts.filter((p) => p.ref !== ref), nets, layout, doubts: dropDoubts(c, (d) => d.pins.some(mine)) };
+  const without = <T>(of: Record<string, T>) => Object.fromEntries(Object.entries(of).filter(([r]) => r !== ref));
+  const layout = c.layout ? { ...c.layout, parts: without(c.layout.parts), ...(c.layout.units ? { units: without(c.layout.units) } : {}), ...(c.layout.symbols ? { symbols: without(c.layout.symbols) } : {}) } : undefined;
+  const terminals = c.terminals?.filter((t) => !mine(t.pin));
+  return { ...c, parts: c.parts.filter((p) => p.ref !== ref), nets, layout, ...(terminals ? { terminals } : {}), doubts: dropDoubts(c, (d) => d.pins.some(mine)) };
 }
 
-const PREFIX: Record<PartKind, string> = { resistor: 'R', capacitor: 'C', 'capacitor-polarized': 'C', led: 'D', diode: 'D', ic: 'U' };
+const PREFIX: Record<PartKind, string> = { resistor: 'R', capacitor: 'C', 'capacitor-polarized': 'C', led: 'D', diode: 'D', zener: 'D', ic: 'U' };
 
 // Adds a part the reader missed. It starts unconnected, drawn beside the rest, and gets
 // the next free reference for its kind (R4, C3, ...).

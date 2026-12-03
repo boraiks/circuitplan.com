@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Drawing, PartGeo, Pt } from './schematic.ts';
-
+import type { Gate as GateKind } from '../../../core/src/catalog.ts';
+import { GATE_REACH } from './schematic.ts';
+import type { Drawing, PartGeo, Pt, SupplyMark, TerminalMark } from './schematic.ts';
 
 export type Selection =
   | { kind: 'part'; ref: string }
@@ -19,7 +20,7 @@ interface Props {
 }
 
 // Symbols are drawn along +x around (0, 0) and rotated into place.
-function Symbol({ g }: { g: PartGeo }) {
+export function Symbol({ g }: { g: PartGeo }) {
   switch (g.part.kind) {
     case 'resistor':
       return (
@@ -44,13 +45,14 @@ function Symbol({ g }: { g: PartGeo }) {
           <path d="M-15 -15h6M-12 -18v6" />
         </>
       );
+    case 'zener':
     case 'led':
     case 'diode':
       return (
         <>
           <path d="M-20 0H-8M8 0H20" />
           <path d="M-8 -9L-8 9L8 0Z" className="sch-fill" />
-          <path d="M8 -9V9" className="sch-thick" />
+          <path d={g.part.kind === 'zener' ? 'M3 -13L8 -9V9L13 13' : 'M8 -9V9'} className="sch-thick" />
           {g.part.kind === 'led' && <path d="M1 -12l7 -7m-3 0h3v3M6 -9l7 -7m-3 0h3v3" />}
         </>
       );
@@ -59,7 +61,7 @@ function Symbol({ g }: { g: PartGeo }) {
   }
 }
 
-function Chip({ g }: { g: PartGeo }) {
+export function Chip({ g }: { g: PartGeo }) {
   const { w, h, sides } = g.chip!;
   const edge = (p: Pt) => ({ x: p.x === 0 ? 0 : (Math.sign(p.x) * w) / 2, y: p.y === 0 ? 0 : (Math.sign(p.y) * h) / 2 });
   return (
@@ -100,8 +102,179 @@ function Chip({ g }: { g: PartGeo }) {
   );
 }
 
+const AND = 'M-18 -18H0A18 18 0 0 1 0 18H-18Z';
+const OR = 'M-18 -18H-8Q10 -16 18 0Q10 16 -8 18H-18Q-9 0 -18 -18Z';
+const TRIANGLE = 'M-18 -18L16 0L-18 18Z';
+// Outline, and where the little circle of an inverted output starts.
+const GATE_SHAPE: Record<GateKind, { d: string; tip?: number; extra?: string }> = {
+  and: { d: AND },
+  nand: { d: AND, tip: 18 },
+  or: { d: OR },
+  nor: { d: OR, tip: 18 },
+  xor: { d: OR, extra: 'M-24 -18Q-15 0 -24 18' },
+  xnor: { d: OR, tip: 18, extra: 'M-24 -18Q-15 0 -24 18' },
+  buffer: { d: TRIANGLE },
+  not: { d: TRIANGLE, tip: 16 },
+  opamp: { d: 'M-24 -26L24 0L-24 26Z' },
+};
+
+export function GateSymbol({ g }: { g: PartGeo }) {
+  const shape = GATE_SHAPE[g.gate!];
+  return (
+    <g>
+      {g.pins.map((p) => {
+        const inner = g.gate === 'opamp' && p.out.y !== 0 && g.rot % 180 === 0 ? 14 : 8;
+        return <path key={p.id} d={`M${p.at.x} ${p.at.y}L${p.at.x - p.out.x * (GATE_REACH - inner)} ${p.at.y - p.out.y * (GATE_REACH - inner)}`} />;
+      })}
+      <g transform={`translate(${g.x} ${g.y}) rotate(${g.rot})`}>
+        <path d={shape.d} className="sch-fill" />
+        {shape.extra && <path d={shape.extra} />}
+        {shape.tip !== undefined && <circle cx={shape.tip + 4} cy={0} r={4} className="sch-fill" />}
+      </g>
+      {g.pins.map((p) => {
+        const num = { x: p.at.x - p.out.x * 8, y: p.at.y - p.out.y * 8 };
+        const sign = g.gate === 'opamp' && /[+-]$/.exec(p.name) && Math.abs(p.out.x) !== (g.rot % 180 === 0 ? 0 : 1) ? p.name.slice(-1) : '';
+        const s = { x: p.at.x - p.out.x * 23, y: p.at.y - p.out.y * 23 };
+        return (
+          <g key={p.id}>
+            {sign && <path d={sign === '+' ? `M${s.x - 3} ${s.y}h6m-3 -3v6` : `M${s.x - 3} ${s.y}h6`} />}
+            <text className="sch-num" x={num.x + (p.out.y !== 0 ? 4 : 0)} y={num.y + (p.out.x !== 0 ? -4 : 3)} textAnchor={p.out.y !== 0 ? 'start' : 'middle'}>
+              {p.number}
+            </text>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+export function Supply({ s }: { s: SupplyMark }) {
+  const d = s.dir;
+  if (s.kind === 'gnd') return <path d={`M${s.at.x} ${s.at.y}v${10 * d}m-9 0h18m-15 ${4 * d}h12m-9 ${4 * d}h6`} />;
+  return (
+    <>
+      <path d={`M${s.at.x} ${s.at.y}v${10 * d}m-8 0h16`} />
+      <text className="sch-supply" x={s.at.x} y={s.at.y + (d < 0 ? -15 : 24)} textAnchor="middle">
+        {s.label}
+      </text>
+    </>
+  );
+}
+
+// Parts with a symbol of their own, drawn around (0, 0) and rotated into place.
+export function DeviceDrawing({ g }: { g: PartGeo }) {
+  switch (g.symbol) {
+    case 'npn':
+    case 'pnp':
+      return (
+        <>
+          <circle cx={2} cy={0} r={18} className="sch-fill" />
+          <path d="M-30 0H-6" />
+          <path d="M-6 -12V12" className="sch-thick" />
+          <path d="M-6 -5L10 -16V-30M-6 5L10 16V30" />
+          {/* The arrow is on the emitter: outwards for NPN, inwards for PNP. */}
+          <path d={g.symbol === 'npn' ? 'M3 16.5L10 16L7 9.5' : 'M3 -4.5L-2 -8L3 -14'} />
+        </>
+      );
+    case 'potentiometer':
+      return (
+        <>
+          <path d="M-30 0H-20M20 0H30" />
+          <rect x={-20} y={-7} width={40} height={14} className="sch-fill" />
+          <path d="M0 30V9M-4 15L0 8L4 15" />
+        </>
+      );
+    case 'button':
+      return (
+        <>
+          <path d="M-30 0H-13M13 0H30" />
+          {g.pins.some((p) => p.name === '2') && <path d="M-30 10H-22V0" />}
+          {g.pins.some((p) => p.name === '4') && <path d="M30 10H22V0" />}
+          <circle cx={-10} cy={0} r={3} className="sch-fill" />
+          <circle cx={10} cy={0} r={3} className="sch-fill" />
+          <path d="M-13 -8H13M0 -8V-15" />
+        </>
+      );
+    case 'buzzer':
+      return (
+        <>
+          <path d="M-30 -10H-8M-30 10H-8" />
+          <path d="M-8 -18A18 18 0 0 1 -8 18Z" className="sch-fill" />
+          <path d="M-24 -18h6m-3 -3v6" />
+        </>
+      );
+    default:
+      return null;
+  }
+}
+
+export function Terminal({ t }: { t: TerminalMark }) {
+  const [a, b] = t.points;
+  const anchor = t.out.x < 0 ? 'end' : t.out.x > 0 ? 'start' : 'middle';
+  return (
+    <g>
+      <path d={`M${a.x} ${a.y}L${b.x} ${b.y}`} />
+      <circle cx={b.x} cy={b.y} r={3} className="sch-fill" />
+      {t.names.map((name, i) => {
+        // Several names are stacked, beside the end or away from it.
+        const line = t.out.y === 0 ? 4 + (i - (t.names.length - 1) / 2) * 14 : t.out.y < 0 ? -8 - (t.names.length - 1 - i) * 14 : 16 + i * 14;
+        return (
+          <text key={name} className="sch-terminal" x={b.x + t.out.x * 8} y={b.y + line} textAnchor={anchor}>
+            {name}
+          </text>
+        );
+      })}
+    </g>
+  );
+}
+
+// One part, or one piece of a chip, with its name and value.
+export function PartSymbol({ g, drawing }: { g: PartGeo; drawing: Drawing }) {
+  const vertical = g.rot === 90 || g.rot === 270;
+  const side = vertical && !g.chip ? labelSide(drawing, g) : 1;
+  const half = { x: (g.box.maxX - g.box.minX) / 2, y: (g.box.maxY - g.box.minY) / 2 };
+  const beside = { x: g.x + side * (g.gate ? half.x + 6 : g.part.kind === 'resistor' ? 20 : 25), y: g.y - 3, anchor: side > 0 ? ('start' as const) : ('end' as const) };
+  const name = g.chip
+    ? { x: g.x, y: g.y - 4, anchor: 'middle' as const }
+    : g.symbol === 'npn' || g.symbol === 'pnp'
+    ? { x: g.box.maxX + 6, y: g.y - 3, anchor: 'start' as const }
+    : vertical
+      ? beside
+      : g.gate === 'opamp'
+        ? { x: g.x + 10, y: g.y - half.y + 2, anchor: 'start' as const }
+        : { x: g.x, y: g.gate ? g.y - half.y - 5 : g.y - 31, anchor: 'middle' as const };
+  const valueY = g.gate && !vertical ? g.y + half.y + (g.gate === 'opamp' ? 4 : 13) : name.y + (g.chip ? 14 : 13);
+  return (
+    <>
+      {g.chip ? (
+        <Chip g={g} />
+      ) : g.gate ? (
+        <GateSymbol g={g} />
+      ) : g.symbol ? (
+        <g transform={`translate(${g.x} ${g.y}) rotate(${g.rot})`}>
+          <g transform={g.mirror ? 'scale(1 -1)' : undefined}>
+            <DeviceDrawing g={g} />
+          </g>
+        </g>
+      ) : (
+        <g transform={`translate(${g.x} ${g.y}) rotate(${g.rot})`}>
+          <Symbol g={g} />
+        </g>
+      )}
+      <text className="sch-ref" x={name.x} y={name.y} textAnchor={name.anchor}>
+        {g.name}
+      </text>
+      {g.value && (
+        <text className="sch-value" x={name.x} y={valueY} textAnchor={name.anchor}>
+          {g.value}
+        </text>
+      )}
+    </>
+  );
+}
+
 // For an upright part, put its label on whichever side has fewer wires and parts in the way.
-function labelSide(drawing: Drawing, g: PartGeo): 1 | -1 {
+export function labelSide(drawing: Drawing, g: PartGeo): 1 | -1 {
   const busy = (dir: 1 | -1) => {
     const x0 = dir > 0 ? g.x + 8 : g.x - 58;
     const x1 = x0 + 50;
@@ -204,54 +377,29 @@ export function Schematic({ drawing, selection, connecting, connectFrom, onSelec
         {drawing.dots.map((d, i) => (
           <circle key={i} cx={d.x} cy={d.y} r={3} className="sch-dot" />
         ))}
+        {drawing.terminals.map((t) => (
+          <Terminal key={t.pin} t={t} />
+        ))}
         {drawing.supplies.map((s, i) => {
           const sel = selection?.kind === 'supply' && selection.pin === s.pin;
           return (
             <g key={i} className={`sch-hitable${sel ? ' sch-selected' : ''}`} onClick={() => !connecting && onSelect({ kind: 'supply', pin: s.pin })}>
-              {s.kind === 'gnd' ? (
-                <path d={`M${s.at.x} ${s.at.y}v10m-9 0h18m-15 4h12m-9 4h6`} />
-              ) : (
-                <>
-                  <path d={`M${s.at.x} ${s.at.y}v${s.kind === 'pos' ? -10 : 10}m-8 0h16`} />
-                  <text className="sch-supply" x={s.at.x} y={s.at.y + (s.kind === 'pos' ? -15 : 24)} textAnchor="middle">
-                    {s.label}
-                  </text>
-                </>
-              )}
-              <rect className="sch-hit" x={s.at.x - 12} y={s.at.y + (s.kind === 'pos' ? -26 : -2)} width={24} height={28} />
+              <Supply s={s} />
+              <rect className="sch-hit" x={s.at.x - 12} y={s.at.y + (s.dir < 0 ? -26 : -2)} width={24} height={28} />
             </g>
           );
         })}
         {drawing.parts.map((g) => {
           const isSel = selPart === g.part.ref;
-          const vertical = g.rot === 90 || g.rot === 270;
-          const side = vertical && !g.chip ? labelSide(drawing, g) : 1;
-          const labelAt = g.chip
-            ? { x: g.x, y: g.y - 4, anchor: 'middle' as const }
-            : vertical
-              ? { x: g.x + side * 20, y: g.y - 3, anchor: side > 0 ? ('start' as const) : ('end' as const) }
-              : { x: g.x, y: g.y - 24, anchor: 'middle' as const };
           return (
             <g
-              key={g.part.ref}
+              key={g.key}
               className={`sch-part sch-hitable${isSel ? ' sch-selected' : ''}`}
               onClick={() => !connecting && onSelect({ kind: 'part', ref: g.part.ref })}
             >
-              {g.chip ? (
-                <Chip g={g} />
-              ) : (
-                <g transform={`translate(${g.x} ${g.y}) rotate(${g.rot})`}>
-                  <Symbol g={g} />
-                </g>
-              )}
+              <PartSymbol g={g} drawing={drawing} />
               {/* A generous invisible target, so a finger can hit small symbols. */}
               <rect className="sch-hit" x={g.box.minX - 8} y={g.box.minY - 8} width={g.box.maxX - g.box.minX + 16} height={g.box.maxY - g.box.minY + 16} />
-              <text className="sch-ref" x={labelAt.x} y={labelAt.y} textAnchor={labelAt.anchor}>
-                {g.part.ref}
-              </text>
-              <text className="sch-value" x={labelAt.x} y={labelAt.y + (g.chip ? 14 : 13)} textAnchor={labelAt.anchor}>
-                {g.part.kind === 'ic' ? g.part.part : g.part.value}
-              </text>
             </g>
           );
         })}

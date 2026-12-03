@@ -2,19 +2,26 @@
 // the provider so the same request works with whichever model reads the photo; the answer
 // always goes through checkReading() before the student sees it.
 
+import { GATES } from './catalog.ts';
 import type { Side } from './reading.ts';
 
 export const READING_PROMPT = `You are reading a photo or screenshot of a hand-drawn or printed electronics lab schematic.
 Report only what is printed on it. Never add parts, values, pin numbers or wires that are not drawn.
 
 Parts
-- ref: the reference as printed (R1, C2, D1, U1). If a part has no reference, make one up in that style.
-- kind: resistor, capacitor (non-polarized), capacitor-polarized (electrolytic, a + mark or a curved plate), led, diode, ic.
+- ref: the reference as printed (R1, C2, D1, U1). If a part has no reference, make one up in that style (G1, G2 for
+  gates).
+- kind: resistor, capacitor (non-polarized), capacitor-polarized (electrolytic, a + mark or a curved plate), led, diode, zener, transistor,
+  potentiometer, button (push button or switch), display (7-segment), buzzer, ic (a chip drawn as a box), gate (one logic
+  gate or one op-amp drawn as its own symbol).
+- gate: gates only, from the shape of the symbol: and, or, not, nand, nor, xor, xnor, buffer, opamp. A small circle at the
+  output makes and into nand, or into nor, xor into xnor, buffer into not. Keep the letter in references like U1A and U1B.
+- polarity: transistors only: npn if the arrow points away from the base, pnp if it points to it.
 - value: exactly as printed ("4k7", "10uF", "100n", "470"). For an LED, its colour if printed. Leave it out if none is printed.
-- partNumber: chips only, exactly as printed ("NE555", "LM741").
+- partNumber: chips, gates, transistors and displays, exactly as printed ("NE555", "LM741", "2N3904", "common anode").
 - x, y: the centre of the symbol. Each runs from 0 (left, top) to 1000 (right, bottom), whatever the image's proportions.
-- rotation: 0 if the symbol is drawn left to right, 90 if top to bottom. For polarized parts, where the + or anode end is:
-  0 left, 90 top, 180 right, 270 bottom.
+- rotation: 0 if the symbol lies flat, 90 if it stands upright. For polarized parts, where the + or anode end is:
+  0 left, 90 top, 180 right, 270 bottom. For gates, the side the inputs are on, in the same way.
 - sides: chips only, the pins drawn on each side of the symbol, top to bottom and left to right. Use the printed pin
   numbers, or the labels if there are no numbers.
 - unsure: true if the value or part number is hard to make out.
@@ -25,11 +32,23 @@ Wires (nets)
   For polarized parts label the leg "+"/"-" or "A"/"K" from the printed mark or the shape of the symbol (the triangle of a
   diode or LED points from A to K). For other two-legged parts the ref is enough. Never work out a chip pin number from
   your own knowledge of the chip: give only what is printed.
-- label: the net label if one is printed (VCC, GND, OUT).
+  For a gate label each end "in" or "out", for an op-amp "+", "-" or "out" and its supply ends "V+" or "V-" (the
+  higher and the lower voltage), and add the pin number if one is printed. Leave out pins with no wire. If
+  both inputs of a gate are on one wire, list that gate twice on it.
+  Transistor: "B", "C", "E". Potentiometer: "W" for the arrow, nothing for the two ends. Display: the segment ("a" to "g",
+  "dp") or "COM". Buzzer: "+" and "-". Add the pin number if one is printed.
+- Also give a node with a single pin when its wire ends at a name (A, B, OUT).
+- label: the net label if one is printed, or the name its wire ends at (VCC, +9V, A, OUT). For a ground symbol, GND.
+- marks: names of signal generators, probes and meters drawn on this wire ("ripple source", "Vout probe").
 - unsure: true on a pin whose connection you cannot make out clearly.
 
 Supplies
 - Every supply or battery symbol, with the net label it powers and its voltage (GND is 0).
+  In simulators this can be an arrow or tag at a pin with a name and a value ("U1(V+) VALUE=12").
+  A source without a printed voltage, or one that is not DC, is a mark on its wire instead.
+
+Leave out graphs, tables, formulas and measured values. If the picture holds several circuits, read all of them. Ground
+and each supply are one node in the whole picture; any other name printed in two circuits that share no wire is two nodes.
 
 If something is unreadable, mark it unsure rather than guessing.`;
 
@@ -51,7 +70,9 @@ export const READING_SCHEMA = {
         required: ['ref', 'kind', 'x', 'y'],
         properties: {
           ref: { type: 'string' },
-          kind: { type: 'string', enum: ['resistor', 'capacitor', 'capacitor-polarized', 'led', 'diode', 'ic'] },
+          kind: { type: 'string', enum: ['resistor', 'capacitor', 'capacitor-polarized', 'led', 'diode', 'zener', 'transistor', 'potentiometer', 'button', 'display', 'buzzer', 'ic', 'gate'] },
+          gate: { type: 'string', enum: GATES },
+          polarity: { type: 'string', enum: ['npn', 'pnp'] },
           value: { type: 'string' },
           partNumber: { type: 'string' },
           x: { type: 'number', minimum: 0, maximum: 1000 },
@@ -74,6 +95,7 @@ export const READING_SCHEMA = {
         required: ['pins'],
         properties: {
           label: { type: 'string' },
+          marks: { type: 'array', items: { type: 'string' } },
           pins: {
             type: 'array',
             items: {

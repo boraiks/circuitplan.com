@@ -166,5 +166,5 @@ test('two parts read with the same ref are told apart', () => {
 test('a reading with nothing usable is refused', () => {
   assert.throws(() => checkReading('hello', catalog), ReadingError);
   assert.throws(() => checkReading({ parts: [], nets: [] }, catalog), ReadingError);
-  assert.throws(() => checkReading({ parts: [{ ref: 'X1', kind: 'transistor' }], nets: [] }, catalog), ReadingError);
+  assert.throws(() => checkReading({ parts: [{ ref: 'X1', kind: 'inductor' }], nets: [] }, catalog), ReadingError);
 });

@@ -8,9 +8,9 @@
 import { GENERIC_PINS } from './circuit.ts';
 import type { Circuit } from './circuit.ts';
 import type { Catalog } from './catalog.ts';
-import { dipPinPosition } from './dip.ts';
+import { bodyOf, coveredHoles, pinHole } from './packages.ts';
 import { MOUNTS } from './mounting.ts';
-import { chipFootprint, footprintGap, partFootprint } from './bodies.ts';
+import { footprintGap, partFootprint } from './bodies.ts';
 import { halfOf, holeDistance, holeName, holesBetween, inBounds, pointKey } from './board.ts';
 import type { Point } from './board.ts';
 import type { Placement } from './place.ts';
@@ -82,7 +82,11 @@ export function verifyPlacement(circuit: Circuit, catalog: Catalog, placement: P
     if (!circuit.parts.some((p) => p.ref === ref)) add('PART_DUPLICATED', `${ref} is on the board but not in the circuit.`);
   }
 
-  // Chips: every pin exactly where the datasheet top view says, notch to the left.
+  // The catalog, not the placement, says which package a part is in.
+  const packageOf = (ic: Placement['ics'][number]) => catalog.entry(ic.part)?.package ?? ic.package;
+
+  // Chips: every pin exactly where the datasheet top view says, notch to the left. The same
+  // for the other parts with fixed feet.
   for (const ic of placement.ics) {
     const entry = catalog.entry(ic.part);
     if (!entry) {
@@ -99,8 +103,7 @@ export function verifyPlacement(circuit: Circuit, catalog: Catalog, placement: P
         add('WRONG_PINS', `${ic.ref} pin ${p.number} is labelled ${p.name}, the catalog says ${cat?.name ?? 'nothing'}.`);
         continue;
       }
-      const pos = dipPinPosition(p.number, count);
-      const expected = { col: ic.startCol + pos.column, row: pos.row === 'bottom' ? 'f' : 'e' };
+      const expected = pinHole(entry.package, p.number, ic.startCol);
       if (p.hole.col !== expected.col || p.hole.row !== expected.row) {
         add('IC_PIN_MISPLACED', `${ic.ref} pin ${p.number} (${p.name}) is at ${holeName(p.hole)}, it must be at ${expected.row}${expected.col}.`);
       }
@@ -153,7 +156,7 @@ export function verifyPlacement(circuit: Circuit, catalog: Catalog, placement: P
 
   // Bodies seen from above: no two parts may occupy the same space.
   const bodies = [
-    ...placement.ics.map((ic) => ({ ref: ic.ref, fp: chipFootprint(ic.startCol, ic.pins.length) })),
+    ...placement.ics.map((ic) => ({ ref: ic.ref, fp: bodyOf(packageOf(ic), ic.startCol) })),
     ...placement.parts.flatMap((p) => {
       const fp = p.legs.length === 2 ? partFootprint(p.kind, p.legs[0].hole, p.legs[1].hole) : undefined;
       return fp ? [{ ref: p.ref, fp }] : [];
@@ -167,6 +170,7 @@ export function verifyPlacement(circuit: Circuit, catalog: Catalog, placement: P
     }
   }
 
+  for (const ic of placement.ics) for (const h of coveredHoles(packageOf(ic), ic.startCol)) coveredBy.set(pointKey(h), ic.ref);
   for (const j of placement.jumpers) {
     inserted.push({ point: j.from, label: `jumper ${j.id}` }, { point: j.to, label: `jumper ${j.id}` });
   }
@@ -211,15 +215,17 @@ export function verifyPlacement(circuit: Circuit, catalog: Catalog, placement: P
     if (nets.length > 1) add('SHORT', `Nets ${nets.join(' and ')} are connected to each other on the board.`);
   }
 
-  // Chip pins that the circuit leaves unconnected must stay that way.
+  // Pins the circuit leaves unconnected must stay that way, also from each other.
   const connectedPins = new Set(circuit.nets.flatMap((n) => n.pins));
   const roots = new Set(netRoot.values());
-  for (const ic of placement.ics) {
-    for (const p of ic.pins) {
-      const name = `${ic.ref}.${p.name}`;
-      if (connectedPins.has(name)) continue;
-      if (roots.has(uf.find(nodeOf(p.hole)))) add('UNEXPECTED_CONNECTION', `${name} should be unconnected but is wired to a net.`);
-    }
+  const loose = new Map<string, string>();
+  for (const [name, point] of pinPoint) {
+    if (connectedPins.has(name)) continue;
+    const root = uf.find(nodeOf(point));
+    if (roots.has(root)) add('UNEXPECTED_CONNECTION', `${name} should be unconnected but is wired to a net.`);
+    const other = loose.get(root);
+    if (other) add('UNEXPECTED_CONNECTION', `${name} and ${other} should be unconnected but touch each other.`);
+    loose.set(root, name);
   }
 
   return issues;

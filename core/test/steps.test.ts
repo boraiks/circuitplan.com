@@ -55,9 +55,10 @@ test('polarized parts and the chip say which way round they go', () => {
   assert.match(note('C1'), /stripe marks the minus leg/);
 });
 
-test('the guide ends with a checklist, then power on', () => {
+test('the guide ends with a checklist, power on, and what to see', () => {
   const all = steps();
-  const [check, power] = all.slice(-2);
+  const [check, power, done] = all.slice(-3);
+  assert.deepEqual(done.finish?.see, ['D1 blinks about 1.5 times a second.']);
   assert.equal(check.title, 'Before you power on');
   assert.ok(check.checklist!.includes('The supply is switched off.'));
   assert.ok(check.checklist!.includes('The supply is set to +9 V.'));

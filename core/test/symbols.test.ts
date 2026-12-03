@@ -1,0 +1,247 @@
+// Schematics drawn gate by gate: the symbols must come together as the right chips.
+
+import { strict as assert } from 'node:assert';
+import { test } from 'node:test';
+import { halfOf } from '../src/board.ts';
+import { createCatalog } from '../src/catalog.ts';
+import { electricalChecks } from '../src/checks.ts';
+import type { Circuit } from '../src/circuit.ts';
+import { compareReadings } from '../src/compare.ts';
+import { removePart } from '../src/edit.ts';
+import { buildSteps } from '../src/steps.ts';
+import { placeCircuit } from '../src/place.ts';
+import { checkReading } from '../src/reading.ts';
+import type { Reading, ReadPart, ReadPin } from '../src/reading.ts';
+import { validateCircuit } from '../src/validate.ts';
+import { verifyPlacement } from '../src/verify.ts';
+import { loadCatalogEntries } from './helpers.ts';
+
+// The gate chips still wait for their second review; one is enough to test with.
+const catalog = createCatalog(loadCatalogEntries(), { minReviews: 1 });
+
+type GateKind = NonNullable<ReadPart['gate']>;
+const gate = (ref: string, kind: GateKind, x: number, y: number, partNumber?: string): ReadPart => ({ ref, kind: 'gate', gate: kind, x, y, partNumber });
+const i = (ref: string, number?: number): ReadPin => ({ ref, label: 'in', number });
+const o = (ref: string, number?: number): ReadPin => ({ ref, label: 'out', number });
+const wires = (c: Circuit) => c.nets.map((n) => [...n.pins].sort().join(' ')).sort();
+const part = (c: Circuit, ref: string) => c.parts.find((p) => p.ref === ref)?.part;
+
+const halfAdder = (): Reading => ({
+  parts: [gate('G1', 'xor', 500, 300), gate('G2', 'and', 500, 600)],
+  nets: [
+    { label: 'A', pins: [i('G1'), i('G2')] },
+    { label: 'B', pins: [i('G1'), i('G2')] },
+    { label: 'S', pins: [o('G1')] },
+    { label: 'C', pins: [o('G2')] },
+  ],
+  supplies: [],
+});
+
+test('a half adder with nothing printed becomes one 7486 and one 7408, with power', () => {
+  const { circuit, notes, unclear } = checkReading(halfAdder(), catalog);
+  assert.equal(unclear, 0);
+  assert.equal(part(circuit, 'U1'), 'SN74LS86AN');
+  assert.equal(part(circuit, 'U2'), 'SN74LS08N');
+  assert.deepEqual(wires(circuit), ['U1.1A U2.1A', 'U1.1B U2.1B', 'U1.GND U2.GND', 'U1.VCC U2.VCC']);
+  assert.deepEqual(circuit.supplies, [{ net: 'VCC', volts: 5 }, { net: 'GND', volts: 0 }]);
+  assert.deepEqual(circuit.terminals, [
+    { name: 'A', pin: 'U1.1A' },
+    { name: 'B', pin: 'U1.1B' },
+    { name: 'S', pin: 'U1.1Y' },
+    { name: 'C', pin: 'U2.1Y' },
+  ]);
+  assert.ok(notes.some((n) => n.includes('A is U1 pin 1') && n.includes('S is U1 pin 3')));
+  assert.ok(notes.some((n) => n.includes('power pins of U1 and U2')));
+  assert.deepEqual(circuit.layout?.units?.U1, [{ unit: 1, gate: 'xor', x: 400, y: 280 }]);
+  assert.deepEqual(validateCircuit(circuit, catalog), []);
+  assert.deepEqual(electricalChecks(circuit, catalog), []);
+  assert.deepEqual(verifyPlacement(circuit, catalog, placeCircuit(circuit, catalog)), []);
+});
+
+test('U1A and U1B with printed pins are one chip, and the printed pins decide', () => {
+  for (const [a, b] of [['U1A', 'U1B'], ['U1:A', 'U1:B'], ['u1.a', 'U1-B']]) {
+    const { circuit, unclear } = checkReading(
+      {
+        parts: [gate(a, 'nand', 300, 300, '74LS00'), gate(b, 'nand', 600, 300)],
+        nets: [
+          { label: 'X', pins: [i(a, 1)] },
+          { label: 'Y', pins: [i(a, 2)] },
+          { pins: [o(a, 3), i(b, 12), i(b, 13)] },
+          { label: 'F', pins: [o(b, 11)] },
+        ],
+        supplies: [],
+      },
+      catalog,
+    );
+    assert.equal(unclear, 0);
+    assert.equal(circuit.parts.length, 1);
+    assert.equal(part(circuit, 'U1'), 'SN74LS00N');
+    // B is usually the second gate, but the pins printed here are those of the fourth.
+    assert.ok(wires(circuit).includes('U1.1Y U1.4A U1.4B'));
+    assert.deepEqual(circuit.layout?.units?.U1.map((u) => u.unit), [1, 4]);
+  }
+});
+
+test('letters alone choose the gate', () => {
+  const { circuit } = checkReading(
+    { parts: [gate('U3C', 'nor', 300, 300, '74LS02'), gate('U3A', 'nor', 600, 300, '74LS02')], nets: [{ pins: [o('U3C'), i('U3A')] }, { label: 'B', pins: [i('U3A')] }], supplies: [] },
+    catalog,
+  );
+  assert.ok(wires(circuit).includes('U3.1A U3.3Y'));
+});
+
+test('more gates than one chip has, and gates of different kinds', () => {
+  const parts = Array.from({ length: 5 }, (_, n) => gate(`G${n + 1}`, 'and', 200 + n * 100, 300));
+  const nets = parts.flatMap((p) => [{ label: 'A', pins: [i(p.ref)] }]).concat(parts.map((p) => ({ label: `O${p.ref}`, pins: [o(p.ref)] })));
+  const { circuit } = checkReading({ parts, nets: [{ label: 'A', pins: parts.flatMap((p) => [i(p.ref), i(p.ref)]) }, ...nets.slice(5)], supplies: [] }, catalog);
+  assert.deepEqual(circuit.parts.map((p) => p.part), ['SN74LS08N', 'SN74LS08N']);
+  assert.equal(circuit.nets.find((n) => n.name === 'A')?.pins.length, 10);
+});
+
+test('gates each marked 7400 without a chip reference share a chip', () => {
+  const { circuit } = checkReading(
+    { parts: [gate('G1', 'nand', 200, 300, '7400'), gate('G2', 'nand', 500, 300, '7400')], nets: [{ pins: [o('G1'), i('G2'), i('G2')] }, { label: 'A', pins: [i('G1'), i('G1')] }], supplies: [] },
+    catalog,
+  );
+  assert.deepEqual(circuit.parts.map((p) => p.part), ['SN74LS00N']);
+});
+
+test('a gate no verified chip has is shown but not built', () => {
+  const { circuit, notes, unclear } = checkReading(
+    { parts: [gate('G1', 'nand', 500, 300)], nets: [{ label: 'A', pins: [i('G1')] }, { label: 'B', pins: [i('G1')] }, { label: 'C', pins: [i('G1')] }], supplies: [] },
+    catalog,
+  );
+  assert.ok(unclear > 0);
+  assert.ok(notes.some((n) => n.includes('3-input NAND gate')));
+  assert.ok(validateCircuit(circuit, catalog).some((x) => x.code === 'UNVERIFIED_PART'));
+});
+
+test('without a usable chip nothing is assumed', () => {
+  const none = createCatalog(loadCatalogEntries(), { minReviews: 2 });
+  const { circuit } = checkReading(halfAdder(), none);
+  assert.ok(validateCircuit(circuit, none).some((x) => x.code === 'UNVERIFIED_PART'));
+  assert.deepEqual(circuit.supplies, []);
+  // Still shown as drawn, with each input on its own wire.
+  assert.deepEqual(wires(circuit), ['G1.IN1 G2.IN1', 'G1.IN2 G2.IN2']);
+  assert.equal(circuit.layout?.units?.G1[0].gate, 'xor');
+});
+
+test('a symbol and a part number that disagree are flagged, and no pins are invented', () => {
+  const wrongKind = checkReading({ parts: [gate('U1A', 'and', 500, 300, '7400')], nets: [{ label: 'A', pins: [i('U1A', 1), i('U1A', 2)] }], supplies: [] }, catalog);
+  assert.ok(wrongKind.notes.some((n) => n.includes('AND gate') && n.includes('NAND gates')));
+  const noGate = checkReading({ parts: [gate('U1', 'and', 500, 300, 'NE555')], nets: [{ label: 'A', pins: [i('U1'), i('U1')] }], supplies: [] }, catalog);
+  assert.ok(noGate.unclear > 0);
+  assert.ok(!noGate.circuit.nets.some((n) => n.pins.some((p) => p === 'U1.TRIG' || p === 'U1.THRES')));
+  const swapped = checkReading({ parts: [gate('U1A', 'nand', 500, 300, '7400')], nets: [{ label: 'F', pins: [o('U1A', 1)] }], supplies: [] }, catalog);
+  assert.ok(swapped.notes.some((n) => n.includes('Pin 1 is drawn as an output')));
+});
+
+test('an inverting amplifier: inputs by sign, power by what is drawn', () => {
+  const amp = (partNumber: string, supplies: Reading['supplies']): Reading => ({
+    parts: [
+      gate('U1', 'opamp', 500, 400, partNumber),
+      { ref: 'R1', kind: 'resistor', value: '1k', x: 250, y: 380 },
+      { ref: 'R2', kind: 'resistor', value: '10k', x: 500, y: 200 },
+    ],
+    nets: [
+      { label: 'VIN', pins: [{ ref: 'R1' }] },
+      { pins: [{ ref: 'R1' }, { ref: 'R2' }, { ref: 'U1', label: '-' }] },
+      { label: 'GND', pins: [{ ref: 'U1', label: '+' }] },
+      { label: 'VOUT', pins: [{ ref: 'U1', label: 'out' }, { ref: 'R2' }] },
+      ...supplies.filter((s) => s.volts !== 0).map((s) => ({ label: s.label, pins: [] })),
+    ],
+    supplies,
+  });
+  const { circuit, notes, unclear } = checkReading(amp('LM741', [{ label: 'V+', volts: 12 }, { label: 'V-', volts: -12 }]), catalog);
+  assert.equal(unclear, 0);
+  assert.equal(part(circuit, 'U1'), 'LM741CN');
+  const net = (pin: string) => circuit.nets.find((n) => n.pins.includes(pin))?.name;
+  assert.equal(net('U1.V+'), 'V+');
+  assert.equal(net('U1.V-'), 'V-');
+  assert.equal(net('U1.IN+'), 'GND');
+  assert.ok(circuit.nets.some((n) => n.pins.includes('U1.IN-') && n.pins.includes('R2.2')) || circuit.nets.some((n) => n.pins.includes('U1.IN-') && n.pins.includes('R2.1')));
+  assert.ok(notes.some((n) => n.includes('VIN is the free leg of R1')));
+  assert.deepEqual(validateCircuit(circuit, catalog), []);
+  assert.deepEqual(verifyPlacement(circuit, catalog, placeCircuit(circuit, catalog)), []);
+
+  // The last step says which hole the signal goes into: on the strip of R1's free leg.
+  const placement = placeCircuit(circuit, catalog);
+  const step = buildSteps(circuit, catalog, placement).at(-2)!;
+  const leg = placement.parts.find((p) => p.ref === 'R1')!.legs.find((l) => l.pin === '1')!.hole;
+  const [vin] = step.targets;
+  assert.equal(step.title, 'Connect your signals');
+  assert.ok(vin.kind === 'hole' && vin.col === leg.col && halfOf(vin.row) === halfOf(leg.row) && vin.row !== leg.row);
+
+  // Two free legs on one strip are noticed.
+  const crowded = structuredClone(placement);
+  crowded.parts.find((p) => p.ref === 'R1')!.legs.find((l) => l.pin === '1')!.hole = { ...placement.ics[0].pins.find((p) => p.number === 1)!.hole, row: 'g' };
+  assert.ok(verifyPlacement(circuit, catalog, crowded).some((x) => x.code === 'UNEXPECTED_CONNECTION'));
+
+  // One supply: fine for an LM358, not enough to know for a 741.
+  const single = checkReading(amp('LM358', [{ label: 'VCC', volts: 9 }]), catalog).circuit;
+  assert.ok(single.nets.find((n) => n.name === 'GND')?.pins.includes('U1.V-'));
+  const low = checkReading(amp('LM741', [{ label: 'VCC', volts: 9 }]), catalog).circuit;
+  assert.ok(electricalChecks(low, catalog).some((c) => c.code === 'CHIP_UNPOWERED'));
+});
+
+test('a power piece drawn on its own belongs to the chip', () => {
+  const { circuit, unclear } = checkReading(
+    {
+      parts: [gate('U1A', 'nand', 300, 300, '74LS00'), { ref: 'U1E', kind: 'ic', partNumber: '74LS00', x: 800, y: 300 }],
+      nets: [
+        { label: 'A', pins: [i('U1A', 1), i('U1A', 2)] },
+        { label: 'VCC', pins: [{ ref: 'U1E', number: 14, label: 'VCC' }] },
+        { label: 'GND', pins: [{ ref: 'U1E', number: 7, label: 'GND' }] },
+      ],
+      supplies: [{ label: 'VCC', volts: 5 }],
+    },
+    catalog,
+  );
+  assert.equal(unclear, 0);
+  assert.equal(circuit.parts.length, 1);
+  assert.deepEqual(wires(circuit), ['U1.1A U1.1B', 'U1.GND', 'U1.VCC']);
+});
+
+test('two halves of a 7474 drawn as boxes are one chip', () => {
+  const { circuit, unclear } = checkReading(
+    {
+      parts: [
+        { ref: 'U1A', kind: 'ic', partNumber: '7474', x: 300, y: 300 },
+        { ref: 'U1B', kind: 'ic', partNumber: '7474', x: 700, y: 300 },
+      ],
+      nets: [
+        { pins: [{ ref: 'U1A', label: 'Q' }, { ref: 'U1B', label: 'D' }] },
+        { label: 'CLK', pins: [{ ref: 'U1A', label: 'CLK' }, { ref: 'U1B', label: 'CLK', number: 11 }] },
+      ],
+      supplies: [],
+    },
+    catalog,
+  );
+  assert.equal(unclear, 0);
+  assert.deepEqual(circuit.parts.map((p) => p.part), ['SN74LS74AN']);
+  assert.ok(wires(circuit).includes('U1.1Q U1.2D'));
+  assert.ok(wires(circuit).includes('U1.1CLK U1.2CLK'));
+});
+
+test('two reads that take the gates in a different order still agree', () => {
+  const parts = [gate('G1', 'nand', 300, 300), gate('G2', 'nand', 300, 305)];
+  const nets = [
+    { label: 'A', pins: [i('G1'), i('G1')] },
+    { label: 'B', pins: [i('G2'), i('G2')] },
+  ];
+  parts[1].x = 600;
+  const a = checkReading({ parts, nets, supplies: [] }, catalog);
+  const b = checkReading({ parts: [{ ...parts[0], y: 310 }, { ...parts[1], y: 300 }], nets, supplies: [] }, catalog);
+  assert.notDeepEqual(a.circuit.layout?.units, b.circuit.layout?.units);
+  const both = compareReadings(a, b, catalog);
+  assert.deepEqual(both.circuit.doubts ?? [], []);
+  assert.deepEqual(wires(both.circuit), wires(a.circuit));
+  assert.deepEqual(both.circuit.terminals, a.circuit.terminals);
+});
+
+test('removing the chip takes its gates and names with it', () => {
+  const { circuit } = checkReading(halfAdder(), catalog);
+  const after = removePart(circuit, 'U1');
+  assert.deepEqual(Object.keys(after.layout?.units ?? {}), ['U2']);
+  assert.deepEqual(after.terminals, [{ name: 'C', pin: 'U2.1Y' }]);
+});

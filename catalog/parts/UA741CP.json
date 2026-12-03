@@ -4,6 +4,7 @@
   "description": "Op-amp",
   "manufacturer": "Texas Instruments",
   "partNumber": "UA741CP",
+  "gate": "opamp",
   "package": { "type": "DIP", "pins": 8 },
   "pins": [
     { "number": 1, "name": "NC", "type": "nc" },

@@ -8,11 +8,13 @@ interface Props {
   index: number;
   onBack: () => void;
   onNext: () => void;
+  onPicture: () => void;
+  onNew: () => void;
 }
 
 // One step, read the way a flat-pack manual is read: the big number, the part you need
 // in your hand, where it goes, and as few words as possible.
-export function StepCard({ steps, index, onBack, onNext }: Props) {
+export function StepCard({ steps, index, onBack, onNext, onPicture, onNew }: Props) {
   const step = steps[index];
   const currentGroup = STEP_GROUPS.indexOf(step.group);
   const last = index === steps.length - 1;
@@ -32,10 +34,17 @@ export function StepCard({ steps, index, onBack, onNext }: Props) {
       </div>
 
       <div className="step-head">
-        <div className="step-num" aria-label={`Step ${index + 1} of ${steps.length}`}>
-          {index + 1}
-          <span>/{steps.length}</span>
-        </div>
+        {step.finish ? (
+          <svg className="finish-tick" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="30" fill="var(--accent)" />
+            <path d="M19 33l9 9 18-20" pathLength={1} fill="none" stroke="#fff" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        ) : (
+          <div className="step-num" aria-label={`Step ${index + 1} of ${steps.length}`}>
+            {index + 1}
+            <span>/{steps.length}</span>
+          </div>
+        )}
         <div>
           <h1 className="title">{step.title}</h1>
           <div className="detail">{step.detail}</div>
@@ -47,7 +56,7 @@ export function StepCard({ steps, index, onBack, onNext }: Props) {
         <div className="at">
           {step.at.map((a, i) => (
             <span key={a + i} style={{ display: 'contents' }}>
-              {i > 0 && step.at.length === 2 && step.group !== 'Chips' && <span className="to">→</span>}
+              {i > 0 && step.at.length === 2 && step.item && step.group !== 'Chips' && <span className="to">→</span>}
               <span className="chip">{a}</span>
             </span>
           ))}
@@ -92,21 +101,28 @@ export function StepCard({ steps, index, onBack, onNext }: Props) {
           ))}
         </div>
       )}
-      {last && (
-        <div className="done-mark" aria-hidden="true">
-          <svg width="44" height="44" viewBox="0 0 44 44">
-            <circle cx="22" cy="22" r="20" fill="var(--accent-soft)" />
-            <path d="M13 22.5l6 6 12-13" fill="none" stroke="var(--accent)" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          <span>That's the whole build.</span>
+      {step.finish && (
+        <div className="finish">
+          {step.finish.see.length > 0 ? step.finish.see.map((x) => <p key={x} className="finish-see">{x}</p>) : <p className="finish-see">Compare it with what your lab sheet says.</p>}
+          <details>
+            <summary>{step.finish.see.length > 0 ? "It doesn't do that?" : "It doesn't work?"}</summary>
+            <ul className="notes">
+              {step.finish.look.map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ul>
+          </details>
+          <button className="finish-picture" onClick={onPicture}>
+            Save a picture of the board
+          </button>
         </div>
       )}
       <div className="actions">
         <button className="btn back" onClick={onBack} disabled={index === 0}>
           Back
         </button>
-        <button className="btn next" onClick={onNext} disabled={last}>
-          {last ? 'Done' : index === 0 ? 'Start building' : 'Next'}
+        <button className="btn next" onClick={last ? onNew : onNext}>
+          {last ? 'New schematic' : index === 0 ? 'Start building' : 'Next'}
         </button>
       </div>
     </section>

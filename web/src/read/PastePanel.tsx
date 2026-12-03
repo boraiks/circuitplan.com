@@ -57,7 +57,7 @@ export function PastePanel({ photo, onRead, onBack }: Props) {
     setError('');
     try {
       const raw = parseAnswer(answer);
-      const result = checkReading(raw, catalog);
+      const result = checkReading(raw, catalog, photo);
       if (!first) {
         if (!needsSecondRead(result, catalog)) return onRead(result);
         setFirst({ raw, result });
@@ -66,7 +66,7 @@ export function PastePanel({ photo, onRead, onBack }: Props) {
       }
       // The same answer twice would look like two reads that agree.
       if (JSON.stringify(raw) === JSON.stringify(first.raw)) throw new PasteError("That's the first answer again. Ask in a new chat, or ask another AI.");
-      onRead(await readSchematic({ first: async () => first.raw, second: async () => raw }, catalog));
+      onRead(await readSchematic({ first: async () => first.raw, second: async () => raw, photo }, catalog));
     } catch (e) {
       if (e instanceof PasteError) setError(e.message);
       else if (e instanceof ReadingError) setError("The AI didn't find a circuit in the photo. Try a sharper photo, or another AI.");
@@ -100,7 +100,7 @@ export function PastePanel({ photo, onRead, onBack }: Props) {
         <div className="detail">
           {second
             ? 'Use a new chat or another AI, so it reads the photo fresh.'
-            : 'Works with any AI chat that can see images, like Claude, ChatGPT or Gemini. CircuitPlan sends nothing: your photo only goes to the chat you pick.'}
+            : 'Any AI chat that sees pictures works. Your photo only goes to the chat you pick.'}
         </div>
       </div>
 

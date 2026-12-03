@@ -5,8 +5,10 @@ import { ReadingError } from '../../../core/src/reading.ts';
 import type { ReadingResult } from '../../../core/src/reading.ts';
 import { catalog } from '../data.ts';
 import { useImageDrop } from './drop.ts';
+import { rotateImage } from './image.ts';
 import type { PreparedImage } from './image.ts';
 import { PastePanel } from './PastePanel.tsx';
+import { checkPhoto } from './quality.ts';
 import { readers } from './reader.ts';
 
 interface Props {
@@ -38,6 +40,8 @@ export function SnapScreen({ photo, imageError, onImage, onRead }: Props) {
   const [twice, setTwice] = useState(false);
   const [error, setError] = useState('');
   const [pasting, setPasting] = useState(false);
+  // Advice on the photo; undefined while it is being looked at.
+  const [advice, setAdvice] = useState<string[] | undefined>();
   const abort = useRef<AbortController | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const drop = useImageDrop(onImage);
@@ -49,6 +53,25 @@ export function SnapScreen({ photo, imageError, onImage, onRead }: Props) {
     setError('');
   }, [photo]);
   useEffect(() => () => abort.current?.abort(), []);
+
+  useEffect(() => {
+    let gone = false;
+    setAdvice(undefined);
+    checkPhoto(photo)
+      .then((found) => !gone && setAdvice(found))
+      .catch(() => !gone && setAdvice([]));
+    return () => {
+      gone = true;
+    };
+  }, [photo]);
+
+  const rotate = async () => {
+    try {
+      onImage(new File([await rotateImage(photo)], 'schematic.png', { type: 'image/png' }));
+    } catch {
+      setError("That image couldn't be turned.");
+    }
+  };
 
   const read = async () => {
     const ctrl = new AbortController();
@@ -94,7 +117,10 @@ export function SnapScreen({ photo, imageError, onImage, onRead }: Props) {
   return (
     <main className="main snap">
       <section className={`panel photo-panel${drop.over ? ' over' : ''}`} aria-label="Your photo" {...drop.handlers}>
-        <img src={photo.url} alt="Your schematic" className="photo" />
+        <div className="photo-frame">
+          <img src={photo.url} alt="Your schematic" className="photo" />
+          <span className="scan-corners" aria-hidden="true" />
+        </div>
         {phase !== 'idle' && (
           <div className="scan" aria-hidden="true">
             <span className="scan-line" />
@@ -113,15 +139,16 @@ export function SnapScreen({ photo, imageError, onImage, onRead }: Props) {
       ) : (
         <section className="panel step-panel">
           <div>
-            <h1 className="title">Your schematic</h1>
-            <div className="detail">Check that the whole circuit is in the picture and the values are sharp enough to read.</div>
+            <h1 className="part-title">Is the whole circuit in the picture?</h1>
           </div>
 
-          {readers.first.demo && (
-            <div className="demo-note">
-              <strong>No reading model is connected yet</strong>
-              <span>Your own AI chat can read the photo: copy a prompt, paste the answer back. The demo shows the example NE555 circuit, not your photo.</span>
-            </div>
+          {/* Only worth the space when there is something to do about it. */}
+          {!!advice?.length && (
+            <ul className="photo-advice">
+              {advice.map((a) => (
+                <li key={a}>{a}</li>
+              ))}
+            </ul>
           )}
 
           {phase !== 'idle' && (
@@ -142,21 +169,24 @@ export function SnapScreen({ photo, imageError, onImage, onRead }: Props) {
 
           <div className="snap-actions">
             {phase === 'idle' ? (
-              <>
-                <button className="btn next" onClick={readers.first.demo ? () => setPasting(true) : read}>
-                  {readers.first.demo ? 'Read with my AI chat' : 'Read this schematic'}
-                </button>
-                <button className="btn" onClick={readers.first.demo ? read : () => setPasting(true)}>
-                  {readers.first.demo ? 'Show the demo' : 'Read with my AI chat'}
-                </button>
-              </>
+              <button className="btn next" onClick={readers.first.demo ? () => setPasting(true) : read}>
+                {readers.first.demo ? 'Read with my AI chat' : 'Read this schematic'}
+              </button>
             ) : (
               <button className="btn" onClick={cancel} disabled={phase === 'done'}>
                 Cancel
               </button>
             )}
-            <button className="btn" onClick={() => picker.current?.click()} disabled={phase !== 'idle'}>
+          </div>
+          <div className="snap-links">
+            <button onClick={rotate} disabled={phase !== 'idle'}>
+              Rotate
+            </button>
+            <button onClick={() => picker.current?.click()} disabled={phase !== 'idle'}>
               Choose another
+            </button>
+            <button onClick={readers.first.demo ? read : () => setPasting(true)} disabled={phase !== 'idle'}>
+              {readers.first.demo ? 'Show a demo with the example' : 'Read with my AI chat'}
             </button>
             <input
               ref={picker}

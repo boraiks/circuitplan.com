@@ -15,6 +15,20 @@ const MAX_SIDE = 1600;
 const MIN_SIDE = 240;
 const MAX_BYTES = 30 * 1024 * 1024;
 
+// A quarter turn clockwise, for a photo taken sideways.
+export async function rotateImage(image: PreparedImage): Promise<Blob> {
+  const bitmap = await createImageBitmap(image.blob);
+  const canvas = document.createElement('canvas');
+  canvas.width = bitmap.height;
+  canvas.height = bitmap.width;
+  const ctx = canvas.getContext('2d')!;
+  ctx.translate(canvas.width, 0);
+  ctx.rotate(Math.PI / 2);
+  ctx.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new ImageError("That image couldn't be turned."))), 'image/png'));
+}
+
 export async function prepareImage(file: Blob): Promise<PreparedImage> {
   if (!file.type.startsWith('image/')) throw new ImageError('That file is not an image. Use a photo or a screenshot (JPG, PNG or WebP).');
   if (file.size > MAX_BYTES) throw new ImageError('That image is over 30 MB. Try a smaller photo or a screenshot.');

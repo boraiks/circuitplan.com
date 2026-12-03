@@ -15,6 +15,8 @@ export type ReadStep = 'reading' | 'checking' | 'rereading' | 'comparing';
 export interface Readers {
   first: () => Promise<unknown>;
   second?: () => Promise<unknown>;
+  // The size of the picture that is read.
+  photo?: { width: number; height: number };
 }
 
 export interface ReadOutcome extends ReadingResult {
@@ -25,9 +27,9 @@ export const SECOND_READ_NOTE = 'The first read was unclear in places, so the sc
 
 const isAbort = (e: unknown) => (e as Error)?.name === 'AbortError';
 
-function attempt(raw: unknown, catalog: Catalog): ReadingResult | ReadingError {
+function attempt(raw: unknown, catalog: Catalog, photo: Readers['photo']): ReadingResult | ReadingError {
   try {
-    return checkReading(raw, catalog);
+    return checkReading(raw, catalog, photo);
   } catch (e) {
     if (e instanceof ReadingError) return e;
     throw e;
@@ -38,7 +40,7 @@ export async function readSchematic(readers: Readers, catalog: Catalog, onStep: 
   onStep('reading');
   const raw = await readers.first();
   onStep('checking');
-  const first = attempt(raw, catalog);
+  const first = attempt(raw, catalog, readers.photo);
   const usable = first instanceof ReadingError ? undefined : first;
   if (usable && !needsSecondRead(usable, catalog)) return { ...usable, reads: 1 };
   if (!readers.second) {
@@ -55,7 +57,7 @@ export async function readSchematic(readers: Readers, catalog: Catalog, onStep: 
     if (isAbort(e) || !usable) throw e;
     return { ...usable, reads: 1 };
   }
-  const second = attempt(raw2, catalog);
+  const second = attempt(raw2, catalog, readers.photo);
   if (second instanceof ReadingError) {
     if (usable) return { ...usable, reads: 1 };
     throw second;

@@ -84,6 +84,54 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
           </>
         );
       }
+      case 'transistor':
+        return (
+          <>
+            <path d="M24 26L18 42M32 26V42M40 26L46 42" {...s} />
+            <path d="M20 26V14a12 10 0 0 1 24 0V26Z" {...s} fill="#2b2d30" stroke="#2b2d30" />
+            <path d="M25 17H39M25 21H35" stroke="#9aa0a6" strokeWidth={1.3} />
+          </>
+        );
+      case 'potentiometer':
+        return (
+          <>
+            <path d="M24 32V42M32 32V42M40 32V42" {...s} />
+            <rect x={17} y={8} width={30} height={24} rx={1.5} {...s} fill="#2158b8" />
+            <rect x={19} y={3} width={8} height={5} rx={1} {...s} fill="#c9a24a" />
+          </>
+        );
+      case 'button':
+        return (
+          <>
+            <path d="M14 14H8M14 30H8M50 14H56M50 30H56" {...s} />
+            <rect x={14} y={4} width={36} height={36} rx={3} {...s} fill="var(--card)" />
+            <circle cx={32} cy={22} r={10} {...s} fill="#2b2d30" />
+          </>
+        );
+      case 'display':
+        return (
+          <>
+            <rect x={18} y={2} width={28} height={40} rx={2} {...s} fill="#4b4f55" />
+            <path d="M27 8H39M27 22H39M27 36H39M26 10V20M40 10V20M26 24V34M40 24V34" stroke="#e8473d" strokeWidth={2.6} strokeLinecap="round" />
+          </>
+        );
+      case 'buzzer':
+        return (
+          <>
+            <path d="M26 34V43M38 34V40" {...s} />
+            <rect x={15} y={8} width={34} height={26} rx={4} {...s} fill="#2b2d30" stroke="#2b2d30" />
+            <path d="M20 14h6m-3-3v6" stroke="#f2f2ee" strokeWidth={1.6} />
+            <circle cx={35} cy={13} r={2} fill="#777" />
+          </>
+        );
+      case 'zener':
+        return (
+          <>
+            <path d="M4 22H20M44 22H60" {...s} />
+            <rect x={20} y={16} width={24} height={12} rx={4} {...s} fill="#c9622c" />
+            <rect x={36} y={16} width={3} height={12} fill="#1b1b1b" />
+          </>
+        );
       case 'diode':
         return (
           <>

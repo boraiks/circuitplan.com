@@ -16,7 +16,8 @@
 import { GENERIC_PINS } from './circuit.ts';
 import type { Circuit, Part, PartKind } from './circuit.ts';
 import type { Catalog } from './catalog.ts';
-import { dipPinPosition } from './dip.ts';
+import { bodyOf as packageBody, columnsOf, coveredHoles, pinHole } from './packages.ts';
+import type { Package } from './packages.ts';
 import { MOUNTS, compareRefs } from './mounting.ts';
 import type { Mount } from './mounting.ts';
 import {
@@ -36,12 +37,14 @@ import {
 } from './board.ts';
 import type { BoardProfile, Half, Hole, Point, RailName, RowLetter } from './board.ts';
 import { validateCircuit } from './validate.ts';
-import { chipFootprint, footprintGap, lineCrosses, partFootprint } from './bodies.ts';
+import { footprintGap, lineCrosses, partFootprint } from './bodies.ts';
 import type { Footprint } from './bodies.ts';
 
 export interface PlacedIc {
   ref: string;
   part: string;
+  package: Package;
+  value?: string;
   startCol: number;
   pins: { number: number; name: string; hole: Hole }[];
 }
@@ -234,7 +237,7 @@ function crossesChip(a: Point, b: Point, ics: PlacedIc[]): boolean {
   const mid = (rowY('e') + rowY('f')) / 2;
   if ((ya - mid) * (yb - mid) >= 0) return false;
   const x = a.col + ((b.col - a.col) * (mid - ya)) / (yb - ya);
-  return ics.some((ic) => x >= ic.startCol - 0.5 && x <= ic.startCol + ic.pins.length / 2 - 0.5);
+  return ics.some((ic) => ic.package.type === 'DIP' && x >= ic.startCol - 0.5 && x <= ic.startCol + ic.pins.length / 2 - 0.5);
 }
 
 // Things a flat wire would lie on top of: inserted leads and lying part bodies.
@@ -278,7 +281,7 @@ export function scorePlacement(p: Placement): number {
     taken.add(pointKey(j.to));
   }
 
-  const partBodies = p.parts.flatMap((x) => partFootprint(x.kind, x.legs[0].hole, x.legs[1].hole) ?? []);
+  const partBodies = [...p.parts.flatMap((x) => partFootprint(x.kind, x.legs[0].hole, x.legs[1].hole) ?? []), ...p.ics.flatMap((ic) => (ic.package.type === 'DIP' ? [] : [packageBody(ic.package, ic.startCol)]))];
   let score = 0;
   // A bridge between the rails is still one more wire to cut and place, but it runs along the
   // left edge, out of the way, so its length doesn't count.
@@ -290,7 +293,7 @@ export function scorePlacement(p: Placement): number {
     if (mount) score += W.span * Math.abs(holeDistance(part.legs[0].hole, part.legs[1].hole) - mount.preferred);
   }
   const bodies = [
-    ...p.ics.map((ic) => chipFootprint(ic.startCol, ic.pins.length)),
+    ...p.ics.map((ic) => packageBody(ic.package, ic.startCol)),
     ...p.parts.flatMap((x) => partFootprint(x.kind, x.legs[0].hole, x.legs[1].hole) ?? []),
   ];
   for (let i = 0; i < bodies.length; i++) {
@@ -307,6 +310,13 @@ export function scorePlacement(p: Placement): number {
 function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, strategy: Strategy): Placement {
   const netOfPin = new Map<string, string>();
   for (const net of circuit.nets) for (const pin of net.pins) netOfPin.set(pin, net.name);
+  // A leg left free for the student's own signal gets a strip to itself.
+  for (const part of circuit.parts) {
+    for (const pin of GENERIC_PINS[part.kind] ?? []) {
+      const id = `${part.ref}.${pin}`;
+      if (!netOfPin.has(id)) netOfPin.set(id, `~${id}`);
+    }
+  }
 
   const { rails, supplies } = assignRails(circuit);
   const supplyNets = new Set(supplies.map((s) => s.net));
@@ -320,24 +330,29 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
 
   // 2. Chips, left to right, notch facing left.
   let col = strategy.icStart;
-  const chips = circuit.parts.filter((p) => p.kind === 'ic').sort((a, b) => compareRefs(a.ref, b.ref));
+  // Chips first, then the other parts with fixed feet.
+  const other = (p: Part) => Number(catalog.entry(p.part!)!.family !== undefined);
+  const chips = circuit.parts.filter((p) => p.kind === 'ic').sort((a, b) => other(a) - other(b) || compareRefs(a.ref, b.ref));
   for (const chip of chips) {
     const entry = catalog.entry(chip.part!)!;
-    const count = entry.package.pins;
-    if (col + count / 2 - 1 > board.columns) {
+    const { package: pack } = entry;
+    if (col + columnsOf(pack) - 1 > board.columns) {
       throw new PlacementError('NO_ROOM', `${chip.ref} doesn't fit on a ${board.name} board.`);
     }
+    const startCol = col;
     const pins = entry.pins.map((p) => {
-      const pos = dipPinPosition(p.number, count);
-      const h = hole(col + pos.column, pos.row === 'bottom' ? 'f' : 'e');
+      const h = pinHole(pack, p.number, startCol);
       state.insert(h);
       // Pins with no connection still claim their strip, so nothing else lands on them.
       state.assignStrip(stripKey(h), netOfPin.get(`${chip.ref}.${p.name}`) ?? null);
       return { number: p.number, name: p.name, hole: h };
     });
-    ics.push({ ref: chip.ref, part: entry.id, startCol: col, pins });
-    state.bodies.push(chipFootprint(col, count));
-    col += count / 2 + IC_GAP;
+    ics.push({ ref: chip.ref, part: entry.id, package: pack, ...(chip.value ? { value: chip.value } : {}), startCol, pins });
+    for (const h of coveredHoles(pack, startCol)) if (inBounds(board, h)) state.covered.add(pointKey(h));
+    const body = packageBody(pack, startCol);
+    state.bodies.push(body);
+    if (pack.type !== 'DIP') state.partBodies.push(body);
+    col += columnsOf(pack) + IC_GAP;
   }
 
   // 3. Two-legged parts.
@@ -429,7 +444,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
       for (const key of state.strips(nets[i])) {
         const s = parseStrip(key);
         const across = s.half !== half;
-        const overChip = across && ics.some((ic) => s.col >= ic.startCol && s.col < ic.startCol + ic.pins.length / 2);
+        const overChip = across && ics.some((ic) => s.col >= ic.startCol && s.col < ic.startCol + columnsOf(ic.package));
         nearest = Math.min(nearest, Math.abs(s.col - legs[i].col) + (across ? 3 : 0) + (overChip ? 4 : 0));
       }
       if (nearest < Infinity) spread += nearest;

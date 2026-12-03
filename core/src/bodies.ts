@@ -20,9 +20,12 @@ export type Footprint =
 const BODY: Partial<Record<PartKind, { kind: 'box'; length: number; width: number } | { kind: 'circle'; r: number }>> = {
   resistor: { kind: 'box', length: 2.5, width: 0.95 },
   diode: { kind: 'box', length: 1.7, width: 0.85 },
+  zener: { kind: 'box', length: 1.7, width: 0.85 },
   capacitor: { kind: 'box', length: 2.0, width: 0.55 },
   'capacitor-polarized': { kind: 'circle', r: 1.0 },
-  // The rim at the base of a 5 mm LED is wider than the body: about 5.6 mm.
+  // The rim at the base of a 5 mm LED is wider than the body: 5.8 mm on the Vishay TLUR5400
+  // (document 83055, page 4). 5.6 mm is used here; the placer's smallest gap covers most of
+  // the rest. TODO: use 5.8 mm once the placer keeps wires off standing parts with it.
   led: { kind: 'circle', r: 1.1 },
 };
 

@@ -31,6 +31,13 @@ const PINS: Record<string, string> = {
   SN74LS138N: "A B C G2A' G2B' G1 Y7 GND Y6 Y5 Y4 Y3 Y2 Y1 Y0 VCC",
   SN74LS153N: "1G' B 1C3 1C2 1C1 1C0 1Y GND 2Y 2C0 2C1 2C2 2C3 A 2G' VCC",
   UA741CP: 'NC IN- IN+ VCC- NC OUT VCC+ NC',
+  '2N3904': 'E B C',
+  BC547: 'C B E',
+  '3296W': '1 W 3',
+  'B3F-1000': '1 2 3 4',
+  'AI-1223-TWT-5V-2-R': '+ -',
+  'SA56-11EWA': 'e d COM c dp b a COM2 f g',
+  'SC56-11EWA': 'e d COM c dp b a COM2 f g',
 };
 
 for (const [id, pins] of Object.entries(PINS)) {
@@ -46,7 +53,7 @@ test('LM741CN pins match the second reading of its datasheet', () => {
 });
 
 test('every chip has one supply pin and one ground or negative supply pin, and outputs are outputs', () => {
-  for (const e of catalog.entries()) {
+  for (const e of catalog.entries().filter((x) => !x.family)) {
     assert.equal(e.pins.filter((p) => p.type === 'supply').length, 1, e.id);
     assert.equal(e.pins.filter((p) => p.type === 'ground' || p.type === 'negative-supply').length, 1, e.id);
     for (const p of e.pins.filter((x) => /^\d?(Y\d?|Q[A-D]?'?|OUT\d?)$|^[a-g]$|^OUT\d$/.test(x.name))) assert.equal(p.type, 'output', `${e.id} ${p.name}`);

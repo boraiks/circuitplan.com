@@ -10,6 +10,7 @@
 import { CIRCUIT_FORMAT, GENERIC_PINS } from './circuit.ts';
 import type { Circuit, Doubt, Net, Part, PartKind, SchematicLayout, Supply } from './circuit.ts';
 import type { Catalog } from './catalog.ts';
+import { SAME_LEGS } from './devices.ts';
 import { DOUBT_TWO_WIRES, DOUBT_UNSURE } from './reading.ts';
 import type { ReadingResult } from './reading.ts';
 import { validateCircuit } from './validate.ts';
@@ -27,7 +28,8 @@ const KIND_NAME: Record<PartKind, string> = {
   'capacitor-polarized': 'electrolytic capacitor',
   led: 'LED',
   diode: 'diode',
-  ic: 'chip',
+  zener: 'zener diode',
+  ic: 'part',
 };
 
 const refOf = (pin: string) => pin.slice(0, pin.indexOf('.'));
@@ -165,9 +167,35 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
     flag(`Only one of the two reads saw ${ref}. Remove it if it isn't on your schematic.`);
   }
 
+  // A chip's gates are all alike, so the two reads may have used them in a different order.
+  // The gate drawn in the same place is the same gate.
+  const gatePin = new Map<string, string>(); // other read's pin -> the same pin of the gate in the main read
+  for (const p of b.parts) {
+    const q = mainOf.get(p.ref);
+    const entry = q?.part !== undefined && q.part === p.part ? catalog.entry(q.part) : undefined;
+    const from = b.layout?.units?.[p.ref] ?? [];
+    const to = q ? (a.layout?.units?.[q.ref] ?? []) : [];
+    if (!entry?.gate || from.length !== to.length) continue;
+    const pairs = from
+      .flatMap((f) => to.map((t) => ({ f, t, d: Math.hypot(f.x - t.x, f.y - t.y) })))
+      .filter(({ f, t, d }) => f.gate === t.gate && d <= NEAR)
+      .sort((x, y) => x.d - y.d);
+    const matched = new Map<number, number>();
+    for (const { f, t } of pairs) if (!matched.has(f.unit) && ![...matched.values()].includes(t.unit)) matched.set(f.unit, t.unit);
+    if (matched.size !== from.length) continue;
+    const bare = (name: string, unit: number) => name.replace(String(unit), '');
+    for (const [f, t] of matched) {
+      for (const x of entry.pins.filter((pin) => pin.unit === f)) {
+        const twin = entry.pins.find((pin) => pin.unit === t && bare(pin.name, t) === bare(x.name, f));
+        if (twin) gatePin.set(`${p.ref}.${x.name}`, twin.name);
+      }
+    }
+  }
+
   // The other read's pins in the result's names. A leg of a part the two reads took for
   // different two-terminal kinds keeps its place (first leg to first leg).
   const otherPart = new Map(b.parts.map((p) => [p.ref, p]));
+  const turned = new Map<string, Map<string, string>>(); // other ref -> its legs the other way round
   const mapPin = (pin: string): string | undefined => {
     const from = refOf(pin);
     const ref = refFor.get(from);
@@ -179,8 +207,45 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
       const leg = GENERIC_PINS[q.kind]?.[i];
       return leg ? `${ref}.${leg}` : undefined;
     }
-    return `${ref}.${legOf(pin)}`;
+    const leg = gatePin.get(pin) ?? legOf(pin);
+    return `${ref}.${turned.get(from)?.get(leg) ?? leg}`;
   };
+  // Which leg of a resistor is leg 1 is anyone's guess, and the two reads may guess
+  // differently. Each such part is turned the way that agrees best with the main read.
+  const swaps = (q: Part): [string, string][] | undefined => {
+    if (q.kind === 'resistor' || q.kind === 'capacitor') return [['1', '2']];
+    const family = q.part ? catalog.entry(q.part)?.family : undefined;
+    return family ? SAME_LEGS[family] : undefined;
+  };
+  const mainNet = new Map(a.nets.flatMap((n, i) => n.pins.map((p) => [p, i] as const)));
+  for (let pass = 0; pass < 4; pass++) {
+    let changed = false;
+    const nets = b.nets.map((n) => n.pins.map((p) => ({ from: p, to: mapPin(p) })));
+    for (const p of b.parts) {
+      const q = mainOf.get(p.ref);
+      const pairs = q && q.kind === p.kind && q.part === p.part ? swaps(q) : undefined;
+      if (!q || !pairs) continue;
+      // How many other pins would share its wires in both reads.
+      const agreement = (turn: boolean) => {
+        let n = 0;
+        for (const net of nets) {
+          for (const pin of net.filter((x) => refOf(x.from) === p.ref)) {
+            const leg = legOf(pin.from);
+            const pair = pairs.find((x) => x.includes(leg));
+            const here = mainNet.get(`${q.ref}.${turn && pair ? pair[1 - pair.indexOf(leg)] : leg}`);
+            n += net.filter((x) => x.to && refOf(x.from) !== p.ref && here !== undefined && mainNet.get(x.to) === here).length;
+          }
+        }
+        return n;
+      };
+      const isTurned = turned.has(p.ref);
+      if (agreement(!isTurned) <= agreement(isTurned)) continue;
+      changed = true;
+      if (isTurned) turned.delete(p.ref);
+      else turned.set(p.ref, new Map(pairs.flatMap(([x, y]) => [[x, y], [y, x]] as [string, string][])));
+    }
+    if (!changed) break;
+  }
   const keepMain = (pin: string) => !(onlyOther.has(refOf(pin)) && otherOf.has(refOf(pin)));
   const bNets = b.nets.map((n) => ({ name: n.name, pins: n.pins.map(mapPin).filter((p): p is string => !!p) }));
   const netA = new Map<string, number>();
@@ -376,7 +441,7 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
   }
 
   // Layout: the main read's, plus where the other read saw what only it saw.
-  const layout: SchematicLayout = { parts: { ...(a.layout?.parts ?? {}) }, ...(a.layout?.sides ? { sides: { ...a.layout.sides } } : {}) };
+  const layout: SchematicLayout = { parts: { ...(a.layout?.parts ?? {}) }, ...(a.layout?.sides ? { sides: { ...a.layout.sides } } : {}), ...(a.layout?.units ? { units: { ...a.layout.units } } : {}), ...(a.layout?.symbols ? { symbols: { ...a.layout.symbols } } : {}) };
   const spots = new Set(Object.values(layout.parts).map((s) => `${s.x},${s.y}`));
   for (const p of b.parts) {
     const ref = refFor.get(p.ref)!;
@@ -387,6 +452,10 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
       spots.add(`${at.x},${y}`);
       layout.parts[ref] = { ...at, y };
     }
+    const symbol = b.layout?.symbols?.[p.ref];
+    if (symbol && onlyOther.has(ref) && !layout.symbols?.[ref]) (layout.symbols ??= {})[ref] = symbol;
+    const units = b.layout?.units?.[p.ref];
+    if (units && onlyOther.has(ref) && !layout.units?.[ref]) (layout.units ??= {})[ref] = units;
     const sides = b.layout?.sides?.[p.ref];
     if (sides && p.kind === 'ic' && !onlyMain.has(ref) && (onlyOther.has(ref) || !layout.sides?.[ref])) (layout.sides ??= {})[ref] = sides;
   }
@@ -403,6 +472,7 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
       supplies,
       parts,
       nets: nets.map(({ name, pins: p }) => ({ name, pins: p })),
+      ...(a.terminals ? { terminals: a.terminals } : {}),
       layout,
       ...(doubts.length ? { doubts } : {}),
     },

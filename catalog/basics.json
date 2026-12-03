@@ -1,0 +1,124 @@
+[
+  {
+    "id": "resistor",
+    "kind": "resistor",
+    "name": "Resistor",
+    "group": "Basics",
+    "about": "Limits the current. The coloured bands give its value.",
+    "value": "470",
+    "span": 4,
+    "legs": [
+      { "pin": "1", "name": "Either leg", "tell": "No direction. Both legs are the same." },
+      { "pin": "2", "name": "Either leg", "tell": "No direction. Both legs are the same." }
+    ]
+  },
+  {
+    "id": "capacitor",
+    "kind": "capacitor",
+    "name": "Ceramic capacitor",
+    "group": "Basics",
+    "about": "Stores a little charge. The printed code gives its value: 103 is 10 nF.",
+    "value": "10n",
+    "span": 1,
+    "legs": [
+      { "pin": "1", "name": "Either leg", "tell": "No direction. Both legs are the same." },
+      { "pin": "2", "name": "Either leg", "tell": "No direction. Both legs are the same." }
+    ]
+  },
+  {
+    "id": "capacitor-polarized",
+    "kind": "capacitor-polarized",
+    "name": "Electrolytic capacitor",
+    "group": "Basics",
+    "about": "Stores more charge, but only one way round. A reversed one can burst.",
+    "value": "10u",
+    "span": 1,
+    "legs": [
+      { "pin": "+", "name": "Plus", "tell": "The longer leg." },
+      { "pin": "-", "name": "Minus", "tell": "The shorter leg." }
+    ],
+    "source": {
+      "maker": "Panasonic",
+      "part": "EB-A series",
+      "document": "Radial Lead Type, EB-A series",
+      "revision": "28 February 2020, copy kept by CERN",
+      "url": "https://sy-dep-epc-lpc.web.cern.ch/components/datasheets/epc-lpc%20(converters)/EB-A-Electrolytic-Capacitor-PANASONIC.pdf",
+      "page": 1,
+      "reference": "Dimensions drawing: the plus lead is at least 3 mm longer than the minus lead"
+    }
+  },
+  {
+    "id": "led",
+    "kind": "led",
+    "name": "LED, 5 mm",
+    "group": "Basics",
+    "about": "Lights up when current flows from the anode to the cathode. Needs a resistor.",
+    "value": "red",
+    "span": 1,
+    "legs": [
+      { "pin": "A", "name": "Anode (+)", "tell": "The longer leg." },
+      { "pin": "K", "name": "Cathode (-)", "tell": "The shorter leg, on the flat side of the rim." }
+    ],
+    "source": {
+      "maker": "Vishay",
+      "part": "TLUR5400",
+      "document": "83055",
+      "revision": "Rev. 2.3, 6 September 2022",
+      "url": "https://www.vishay.com/docs/83055/tlur540.pdf",
+      "page": 4,
+      "reference": "Package drawing: A and C marked, C on the flat side, the other lead at least 1 mm longer"
+    }
+  },
+  {
+    "id": "diode",
+    "kind": "diode",
+    "name": "Diode",
+    "group": "Basics",
+    "about": "Lets current through one way only, from the anode to the cathode.",
+    "value": "1N4148",
+    "span": 4,
+    "legs": [
+      { "pin": "A", "name": "Anode", "tell": "The end without the band." },
+      { "pin": "K", "name": "Cathode", "tell": "The end with the band." }
+    ],
+    "source": {
+      "maker": "Vishay",
+      "part": "1N4148",
+      "document": "81857",
+      "revision": "Rev. 1.6, 7 November 2024",
+      "url": "https://www.vishay.com/docs/81857/1n4148.pdf",
+      "page": 3,
+      "reference": "DO-35 package drawing: the band is marked cathode identification"
+    }
+  },
+  {
+    "id": "zener",
+    "kind": "zener",
+    "name": "Zener diode",
+    "group": "Basics",
+    "about": "Holds a steady voltage when it is used the wrong way round: cathode to plus, with a resistor.",
+    "value": "5V1",
+    "span": 4,
+    "legs": [
+      {
+        "pin": "A",
+        "name": "Anode",
+        "tell": "The end without the band."
+      },
+      {
+        "pin": "K",
+        "name": "Cathode",
+        "tell": "The end with the band."
+      }
+    ],
+    "source": {
+      "maker": "Vishay",
+      "part": "BZX55 series",
+      "document": "85604",
+      "revision": "Rev. 2.0, 7 November 2024",
+      "url": "https://www.vishay.com/docs/85604/bzx55.pdf",
+      "page": 5,
+      "reference": "DO-35 package drawing: the band is marked cathode identification"
+    }
+  }
+]

@@ -5,6 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "LM741CN",
   "printedAs": ["741"],
+  "gate": "opamp",
   "package": { "type": "DIP", "pins": 8 },
   "pins": [
     { "number": 1, "name": "OFFSET NULL 1", "type": "input", "optional": true },

@@ -1,0 +1,39 @@
+{
+  "id": "AI-1223-TWT-5V-2-R",
+  "kind": "ic",
+  "description": "Buzzer that sounds by itself, 12 mm",
+  "manufacturer": "PUI Audio",
+  "partNumber": "AI-1223-TWT-5V-2-R",
+  "family": "buzzer",
+  "package": { "type": "ROUND", "pins": 2 },
+  "pins": [
+    { "number": 1, "name": "+", "type": "terminal" },
+    { "number": 2, "name": "-", "type": "terminal" }
+  ],
+  "limits": {
+    "supplyVolts": {
+      "min": 3,
+      "max": 7
+    }
+  },
+  "source": {
+    "title": "Data Sheet AI-1223-TWT-5V-2-R",
+    "document": "AI-1223-TWT-5V-2-R",
+    "revision": "2024",
+    "url": "https://api.puiaudio.com/filename/AI-1223-TWT-5V-2-R.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "PIN_1_IS_THE_LONGER",
+    "pinoutReference": "Dimensions: the pin marked (+) is 5.5 mm long, the one marked (-) is 1.5 mm shorter",
+    "limitsPage": 1,
+    "limitsReference": "Specifications: operating voltage range 3 to 7 VDC, at most 30 mA at 5 V, continuous tone",
+    "packagePage": 3,
+    "packageReference": "Dimensions: 12 mm across, pins 7.6 mm apart"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-03",
+      "method": "Read the specifications on page 1 and the dimensions drawing on page 3 of the PDF. The drawing does not number the pins; plus is 1 here."
+    }
+  ]
+}

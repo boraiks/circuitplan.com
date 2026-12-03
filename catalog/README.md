@@ -1,14 +1,17 @@
 # Parts catalog
 
-One JSON file per chip in `parts/`. Pin numbers and limits come only from the
-manufacturer's datasheet, and each file says which page they were read on.
+One JSON file per part in `parts/`: chips, and parts with fixed feet (transistor, potentiometer,
+push button, 7-segment display, buzzer), which have a `family`. Pin numbers and limits come only
+from the manufacturer's datasheet, and each file says which page they were read on. Where the
+feet of each package go on the board is in `core/src/packages.ts`.
 
 Not from the datasheet: `printedAs` (other names schematics use for the chip, always shown to
-the student as a note), `unit` (which gate or op-amp a pin belongs to, read off its name), and
-shortened names where a review says so.
+the student as a note), `unit` (which gate or op-amp a pin belongs to, read off its name), `gate`
+(what each of those is, so schematics drawn gate by gate can be built with it), and shortened
+names where a review says so.
 
-A chip can be used in the app only after two different people have compared it with its
-datasheet. Open the app with `?review` to see the chips that wait for a second person.
+A part can be used in the app only after two different people have compared it with its
+datasheet. Open the app with `?review` to see the parts that wait for a second person.
 
 ## Which parts come first
 
@@ -18,7 +21,7 @@ Turkey, North America and South Asia. The number is how many of the 26 mention t
 | Part | Sources | In the catalog |
 | --- | --- | --- |
 | 7400 | 15 | SN74LS00N |
-| Potentiometer | 15 | not yet |
+| Potentiometer | 15 | 3296W |
 | 741 | 13 | LM741CN, UA741CP |
 | 7404 | 13 | SN74LS04N |
 | 7432 | 12 | SN74LS32N |
@@ -26,14 +29,14 @@ Turkey, North America and South Asia. The number is how many of the 26 mention t
 | 7408 | 10 | SN74LS08N |
 | 7486 | 10 | SN74LS86AN |
 | 7447 | 9 | SN74LS47N |
-| 7-segment display | 8 | not yet |
+| 7-segment display | 8 | SA56-11EWA, SC56-11EWA |
 | 7476 | 8 | not yet: TI no longer publishes a datasheet |
-| Zener diode | 8 | not yet |
+| Zener diode | 8 | basic part, any maker |
 | 555 | 7 | NE555P |
 | 7474 | 6 | SN74LS74AN |
 | 7490 | 5 | SN74LS90N |
 | 74138 | 5 | SN74LS138N |
 | 74153 | 5 | SN74LS153N |
-| Push button | 5 | not yet |
-| 2N3904 | 4 | not yet: three-legged parts are not supported |
+| Push button | 5 | B3F-1000 |
+| 2N3904 | 4 | 2N3904 |
 | LM358 | 4 | LM358P |

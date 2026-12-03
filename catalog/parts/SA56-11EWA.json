@@ -1,0 +1,40 @@
+{
+  "id": "SA56-11EWA",
+  "kind": "ic",
+  "description": "7-segment display, common anode",
+  "manufacturer": "Kingbright",
+  "partNumber": "SA56-11EWA",
+  "family": "display",
+  "common": "anode",
+  "package": { "type": "DISPLAY", "pins": 10 },
+  "pins": [
+    { "number": 1, "name": "e", "type": "terminal" },
+    { "number": 2, "name": "d", "type": "terminal" },
+    { "number": 3, "name": "COM", "type": "terminal" },
+    { "number": 4, "name": "c", "type": "terminal" },
+    { "number": 5, "name": "dp", "type": "terminal" },
+    { "number": 6, "name": "b", "type": "terminal" },
+    { "number": 7, "name": "a", "type": "terminal" },
+    { "number": 8, "name": "COM2", "type": "terminal" },
+    { "number": 9, "name": "f", "type": "terminal" },
+    { "number": 10, "name": "g", "type": "terminal" }
+  ],
+  "source": {
+    "title": "SA56-11EWA, 14.22 mm (0.56 inch) Single Digit Numeric Display",
+    "document": "DSAP8372",
+    "revision": "V.1A, 9 March 2020",
+    "url": "https://www.kingbrightusa.com/images/catalog/SPEC/SA56-11EWA.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Package dimensions, front view with pins 1, 5, 6 and 10 marked, and the internal circuit: a 7, b 6, c 4, d 2, e 1, f 9, g 10, DP 5, common 3 and 8",
+    "packagePage": 1,
+    "packageReference": "Package dimensions: 12.7 x 19.05 mm, two rows of five pins 15.24 mm apart"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-03",
+      "method": "Read the front view, the internal circuit and the selection guide on page 1 of the PDF. DP is called dp here, the two common pins COM (3) and COM2 (8)."
+    }
+  ]
+}

@@ -5,6 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "SN74LS32N",
   "printedAs": ["7432", "74LS32"],
+  "gate": "or",
   "package": { "type": "DIP", "pins": 14 },
   "pins": [
     { "number": 1, "name": "1A", "type": "input", "unit": 1 },

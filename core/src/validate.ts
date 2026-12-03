@@ -131,13 +131,15 @@ export function validateCircuit(circuit: Circuit, catalog: PinCatalog): Issue[] 
     }
   }
 
-  // A two-terminal part with a free leg is almost always a reading mistake.
+  // A two-terminal part with a free leg is almost always a reading mistake, unless the
+  // schematic has a name there (VIN).
+  const named = new Set(circuit.terminals?.map((t) => t.pin));
   // Unused IC pins are allowed here; the electrical checks decide which ones matter.
   for (const part of parts.values()) {
     const generic = GENERIC_PINS[part.kind];
     if (!generic) continue;
     for (const pin of generic) {
-      if (!pinToNet.has(`${part.ref}.${pin}`)) {
+      if (!pinToNet.has(`${part.ref}.${pin}`) && !named.has(`${part.ref}.${pin}`)) {
         issues.push({ code: 'UNCONNECTED_PIN', ref: part.ref, pin, message: `${part.ref} pin ${pin} is not connected.` });
       }
     }

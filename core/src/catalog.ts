@@ -2,10 +2,32 @@
 // and every entry must say exactly where in the manufacturer's datasheet they were read.
 // A part becomes usable once enough people have checked it against that datasheet.
 
+import { PACKAGES } from './packages.ts';
+import type { Package, PackageType } from './packages.ts';
 import type { PinCatalog } from './validate.ts';
 
 // negative-supply is an op-amp's lower supply pin: -12 V, or ground on a single supply.
-export type PinType = 'supply' | 'negative-supply' | 'ground' | 'input' | 'output' | 'input-output' | 'nc';
+// terminal is a leg of a part that isn't a chip: a base, a wiper, a segment.
+export type PinType = 'supply' | 'negative-supply' | 'ground' | 'input' | 'output' | 'input-output' | 'terminal' | 'nc';
+
+// Parts with their own symbol. Everything else in the catalog is a chip.
+export const FAMILIES = ['transistor', 'potentiometer', 'button', 'display', 'buzzer'] as const;
+export type Family = (typeof FAMILIES)[number];
+
+// How the pinout is seen in the source. Chips are always stored as the datasheet's top view.
+// The others by the mark that tells their ends apart on the part itself.
+const VIEWS: Record<PackageType, string> = {
+  DIP: 'TOP_VIEW',
+  DISPLAY: 'TOP_VIEW',
+  BUTTON: 'TOP_VIEW',
+  'TO-92': 'FLAT_SIDE_TOWARDS_YOU',
+  TRIMMER: 'PIN_1_AT_THE_SCREW',
+  ROUND: 'PIN_1_IS_THE_LONGER',
+};
+
+// What each piece of a chip is, for chips drawn one symbol at a time.
+export const GATES = ['and', 'or', 'not', 'nand', 'nor', 'xor', 'xnor', 'buffer', 'opamp'] as const;
+export type Gate = (typeof GATES)[number];
 
 export interface CatalogPin {
   number: number;
@@ -24,9 +46,9 @@ export interface CatalogSource {
   revision: string;
   url: string;
   pinoutPage: number;
-  // Pinouts are always stored as the datasheet's top view. Bottom-view mix-ups are
-  // the classic way a pinout gets mirrored, so any other view is rejected.
-  pinoutView: 'TOP_VIEW';
+  // Bottom-view mix-ups are the classic way a pinout gets mirrored, so each package has one
+  // view (VIEWS above) and any other is rejected.
+  pinoutView: string;
   pinoutReference: string;
   openPinsReference?: string;
   limitsPage?: number;
@@ -49,7 +71,12 @@ export interface CatalogEntry {
   partNumber: string;
   // Other names schematics print for this chip ("7400", "74LS00" for the SN74LS00N).
   printedAs?: string[];
-  package: { type: 'DIP'; pins: number };
+  gate?: Gate;
+  family?: Family;
+  // Transistors: npn or pnp. Displays: which side all segments share.
+  polarity?: 'npn' | 'pnp';
+  common?: 'anode' | 'cathode';
+  package: Package;
   pins: CatalogPin[];
   limits?: {
     supplyVolts?: { min: number; max: number };
@@ -62,7 +89,7 @@ export interface CatalogEntry {
 
 export class CatalogError extends Error {}
 
-const PIN_TYPES = new Set<PinType>(['supply', 'negative-supply', 'ground', 'input', 'output', 'input-output', 'nc']);
+const PIN_TYPES = new Set<PinType>(['supply', 'negative-supply', 'ground', 'input', 'output', 'input-output', 'terminal', 'nc']);
 
 const fail = (id: string, why: string): never => {
   throw new CatalogError(`Catalog entry ${id}: ${why}`);
@@ -78,9 +105,15 @@ export function checkEntry(raw: unknown): CatalogEntry {
     if (typeof e[key] !== 'string' || !e[key]) fail(id, `missing ${key}`);
   }
 
-  if (e.package?.type !== 'DIP') fail(id, 'only DIP packages are supported so far');
+  if (!e.package || !(e.package.type in PACKAGES)) fail(id, `unknown package "${String(e.package?.type)}"`);
   const count = e.package.pins;
-  if (!Number.isInteger(count) || count < 4 || count % 2 !== 0) fail(id, `a DIP needs an even pin count, got ${count}`);
+  const fixed = PACKAGES[e.package.type].pins;
+  if (fixed !== undefined && count !== fixed) fail(id, `a ${e.package.type} has ${fixed} pins, got ${count}`);
+  if (fixed === undefined && (!Number.isInteger(count) || count < 4 || count % 2 !== 0)) fail(id, `a DIP needs an even pin count, got ${count}`);
+  if (e.family !== undefined && !FAMILIES.includes(e.family)) fail(id, `unknown family "${String(e.family)}"`);
+  if ((e.family === undefined) !== (e.package.type === 'DIP')) fail(id, 'a chip is a DIP, and the other packages need a family');
+  if (e.family === 'transistor' && e.polarity !== 'npn' && e.polarity !== 'pnp') fail(id, 'a transistor is npn or pnp');
+  if (e.family === 'display' && e.common !== 'anode' && e.common !== 'cathode') fail(id, 'a display has a common anode or cathode');
   if (!Array.isArray(e.pins) || e.pins.length !== count) {
     fail(id, `package has ${count} pins but ${e.pins?.length ?? 0} are listed`);
   }
@@ -88,6 +121,8 @@ export function checkEntry(raw: unknown): CatalogEntry {
   if (e.printedAs !== undefined && !(Array.isArray(e.printedAs) && e.printedAs.every((p) => typeof p === 'string' && p))) {
     fail(id, 'printedAs must be a list of names');
   }
+
+  if (e.gate !== undefined && !GATES.includes(e.gate)) fail(id, `unknown gate "${String(e.gate)}"`);
 
   const numbers = new Set<number>();
   const names = new Set<string>();
@@ -111,7 +146,7 @@ export function checkEntry(raw: unknown): CatalogEntry {
   }
   if (!/^https:\/\//.test(s.url)) fail(id, 'source url must be https');
   if (!Number.isInteger(s.pinoutPage) || s.pinoutPage < 1) fail(id, 'source needs the pinout page number');
-  if (s.pinoutView !== 'TOP_VIEW') fail(id, `pinout must be stored as TOP_VIEW, got "${String(s.pinoutView)}"`);
+  if (s.pinoutView !== VIEWS[e.package.type]) fail(id, `pinout must be stored as ${VIEWS[e.package.type]}, got "${String(s.pinoutView)}"`);
 
   if (e.pins.some((p) => p.optional) && !s.openPinsReference) fail(id, 'pins that may be left open need openPinsReference');
 

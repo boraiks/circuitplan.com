@@ -1,0 +1,156 @@
+// 3D models of the parts with fixed feet that aren't chips: transistor, trimming
+// potentiometer, push button, 7-segment display and buzzer. Sizes are those of core/src/
+// packages.ts. Built where they stand on the board: x is the column, z the row position.
+
+import * as THREE from 'three';
+import type { Family } from '../../../core/src/catalog.ts';
+import type { ModelKit } from './kit.ts';
+import type { LegMaterial } from './legs.ts';
+
+export interface DeviceLeg {
+  number: number;
+  name: string;
+  col: number;
+  z: number;
+}
+
+// How far each body reaches above the board, for wires that arch over it.
+export const DEVICE_HEIGHT: Record<Family, { bottom: number; top: number }> = {
+  transistor: { bottom: 1.5, top: 3.5 },
+  potentiometer: { bottom: 0.15, top: 4.5 },
+  button: { bottom: 0.25, top: 2.1 },
+  display: { bottom: 0.05, top: 2.75 },
+  buzzer: { bottom: 0.7, top: 3.7 },
+};
+
+const tube = (kit: ModelKit, points: THREE.Vector3[], material: THREE.Material) =>
+  new THREE.Mesh(kit.track(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.2), 24, 0.075, 8, false)), material);
+
+export function buildDevice(
+  kit: ModelKit,
+  device: { family: Family; marking: string; value?: string; legs: DeviceLeg[]; drop?: number },
+  materials: THREE.MeshStandardMaterial[],
+  legMaterial: LegMaterial,
+  mark: (mesh: THREE.Object3D, leg: DeviceLeg) => void = () => {},
+): THREE.Group {
+  const g = new THREE.Group();
+  // How far the legs go below the board; longer when the part is shown on its own.
+  const foot = -(device.drop ?? 0.4);
+  const dark = kit.mat(0x26282b, { roughness: 0.7 });
+  materials.push(dark);
+  const of = (l: DeviceLeg) => legMaterial(l.number);
+  const cols = device.legs.map((l) => l.col);
+  const zs = device.legs.map((l) => l.z);
+  const x = (Math.min(...cols) + Math.max(...cols)) / 2;
+  const z = (Math.min(...zs) + Math.max(...zs)) / 2;
+  const add = (mesh: THREE.Mesh, leg?: DeviceLeg) => {
+    if (leg) mark(mesh, leg);
+    g.add(mesh);
+    return mesh;
+  };
+  const straightLegs = (top: number) => {
+    for (const l of device.legs) add(tube(kit, [new THREE.Vector3(l.col, foot, l.z), new THREE.Vector3(l.col, top, l.z)], of(l)), l);
+  };
+
+  switch (device.family) {
+    case 'transistor': {
+      // Seen from above: round at the back, flat towards row j.
+      const outline = new THREE.Shape();
+      const r = 0.98;
+      const flat = 0.42;
+      const edge = Math.sqrt(r * r - flat * flat);
+      outline.moveTo(-edge, -flat);
+      outline.lineTo(edge, -flat);
+      outline.absarc(0, 0, r, -Math.asin(flat / r), Math.PI + Math.asin(flat / r), false);
+      const body = add(new THREE.Mesh(kit.track(new THREE.ExtrudeGeometry(outline, { depth: 1.95, bevelEnabled: false, curveSegments: 32 })), dark));
+      // The shape's y points away from row j once it lies flat.
+      body.rotation.x = -Math.PI / 2;
+      body.position.set(x, 1.55, z);
+      const label = kit.printedLabel(device.marking, 1.6, 0.8, '#c9ccd0', materials);
+      label.position.set(x, 2.6, z + flat + 0.01);
+      g.add(label);
+      device.legs.forEach((l, i) => {
+        const near = x + (i - 1) * 0.5;
+        add(tube(kit, [new THREE.Vector3(l.col, foot, l.z), new THREE.Vector3(l.col, 0.5, l.z), new THREE.Vector3(near, 1.15, l.z), new THREE.Vector3(near, 1.6, l.z)], of(l)), l);
+      });
+      break;
+    }
+    case 'potentiometer': {
+      const blue = kit.mat(0x2158b8, { roughness: 0.45 });
+      const brass = kit.mat(0xc9a24a, { metalness: 0.7, roughness: 0.35 });
+      materials.push(blue, brass);
+      const body = add(new THREE.Mesh(kit.track(new THREE.BoxGeometry(3.75, 3.95, 1.9)), blue));
+      body.position.set(x, 0.15 + 3.95 / 2, z);
+      const screw = add(new THREE.Mesh(kit.track(new THREE.CylinderGeometry(0.43, 0.43, 0.5, 24)), brass));
+      screw.position.set(x - 1.37, 4.3, z);
+      const slot = add(new THREE.Mesh(kit.track(new THREE.BoxGeometry(0.75, 0.06, 0.16)), dark));
+      slot.position.set(x - 1.37, 4.54, z);
+      const label = kit.printedLabel(device.value ?? device.marking, 2.6, 1.1, '#ffffff', materials);
+      label.position.set(x + 0.1, 2.2, z + 0.96);
+      g.add(label);
+      straightLegs(0.4);
+      break;
+    }
+    case 'button': {
+      const plate = kit.mat(0xc7cace, { metalness: 0.5, roughness: 0.4 });
+      materials.push(plate);
+      const body = add(new THREE.Mesh(kit.track(new THREE.BoxGeometry(2.36, 1.2, 2.36)), dark));
+      body.position.set(x, 0.85, z);
+      const top = add(new THREE.Mesh(kit.track(new THREE.BoxGeometry(2.3, 0.1, 2.3)), plate));
+      top.position.set(x, 1.5, z);
+      const plunger = add(new THREE.Mesh(kit.track(new THREE.CylinderGeometry(0.69, 0.69, 0.55, 32)), dark));
+      plunger.position.set(x, 1.8, z);
+      for (const l of device.legs) {
+        const side = Math.sign(l.z - z);
+        const from = new THREE.Vector3(x + Math.sign(l.col - x) * 0.89, 0.8, z + side * 1.18);
+        add(tube(kit, [new THREE.Vector3(l.col, foot, l.z), new THREE.Vector3(l.col, 0.25, l.z), from.clone().add(new THREE.Vector3(0, 0, side * 0.2)), from], of(l)), l);
+      }
+      break;
+    }
+    case 'display': {
+      const shell = kit.mat(0xe9e9e6, { roughness: 0.7 });
+      const tex = kit.canvasTexture(400, 600, (ctx) => {
+        ctx.fillStyle = '#4b4f55';
+        ctx.fillRect(0, 0, 400, 600);
+        ctx.translate(200, 300);
+        ctx.transform(1, 0, -0.14, 1, 0, 0);
+        ctx.fillStyle = '#e8473d';
+        const bar = (bx: number, by: number, w: number, h: number) => {
+          ctx.beginPath();
+          ctx.roundRect(bx - w / 2, by - h / 2, w, h, 12);
+          ctx.fill();
+        };
+        for (const y of [-200, 0, 200]) bar(0, y, 170, 34);
+        for (const bx of [-105, 105]) for (const y of [-100, 100]) bar(bx, y, 34, 160);
+        ctx.beginPath();
+        ctx.arc(165, 205, 20, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      const face = kit.mat(0xffffff, { map: tex, roughness: 0.6 });
+      materials.push(shell, face);
+      const body = add(new THREE.Mesh(kit.track(new THREE.BoxGeometry(5, 2.65, 7.5)), shell));
+      body.position.set(x, 0.08 + 2.65 / 2, z);
+      const front = add(new THREE.Mesh(kit.track(new THREE.PlaneGeometry(4.96, 7.44)), face));
+      front.rotation.x = -Math.PI / 2;
+      front.position.set(x, 2.74, z);
+      straightLegs(0.1);
+      break;
+    }
+    case 'buzzer': {
+      const inside = kit.mat(0x0c0d0e);
+      materials.push(inside);
+      const body = add(new THREE.Mesh(kit.track(new THREE.CylinderGeometry(2.36, 2.36, 2.95, 48)), dark));
+      body.position.set(x, 0.7 + 2.95 / 2, z);
+      const hole = add(new THREE.Mesh(kit.track(new THREE.CircleGeometry(0.4, 32)), inside));
+      hole.rotation.x = -Math.PI / 2;
+      hole.position.set(x, 3.66, z);
+      const plus = kit.printedLabel('+', 0.8, 0.8, '#f2f2ee', materials);
+      plus.rotation.x = -Math.PI / 2;
+      plus.position.set(x - 1.5, 3.67, z);
+      g.add(plus);
+      straightLegs(0.8);
+      break;
+    }
+  }
+  return g;
+}

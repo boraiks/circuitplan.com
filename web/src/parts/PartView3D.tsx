@@ -1,0 +1,76 @@
+// A part in 3D with its leg names around it. The names are buttons placed over the picture.
+
+import { useEffect, useRef, useState } from 'react';
+import { PartScene } from '../scene/PartScene.ts';
+import type { LabelSpot, PartView } from '../scene/PartScene.ts';
+import type { LibraryItem } from './library.ts';
+
+// The widest a name gets on a narrow screen before it is cut short, as in the styles.
+// The list next to the picture always has the whole name.
+const MAX_NAME = 72;
+
+interface Props {
+  item: LibraryItem;
+  view: PartView;
+  leg: number | null;
+  onLeg: (leg: number | null) => void;
+}
+
+export function PartView3D({ item, view, leg, onLeg }: Props) {
+  const host = useRef<HTMLDivElement>(null);
+  const scene = useRef<PartScene | null>(null);
+  const [spots, setSpots] = useState<LabelSpot[]>([]);
+
+  useEffect(() => {
+    const s = new PartScene(host.current!);
+    s.onLabels = setSpots;
+    scene.current = s;
+    return () => {
+      s.dispose();
+      scene.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    scene.current?.setModel(item.model);
+  }, [item]);
+
+  useEffect(() => {
+    scene.current?.setView(view);
+  }, [view]);
+
+  useEffect(() => {
+    scene.current?.highlight(leg);
+  }, [leg, item]);
+
+  return (
+    <>
+      <div className="scene-host" ref={host} />
+      {spots.map((s) => {
+        const l = item.legs.find((x) => x.number === s.number);
+        if (!l) return null;
+        // On a narrow screen a long name beside a leg moves inwards rather than off the edge.
+        const width = host.current?.clientWidth ?? 0;
+        const room = Math.min(width < 420 ? MAX_NAME : Infinity, l.name.length * 8) + 42;
+        const x = s.side === 'left' ? Math.max(s.x, room) : s.side === 'right' ? Math.min(s.x, width - room) : s.x;
+        return (
+          <button
+            key={s.number}
+            className="pin-label"
+            data-type={l.tone}
+            data-side={s.side}
+            data-tight={item.legs.length > 6 && item.model.type === 'device' ? '' : undefined}
+            aria-pressed={leg === s.number}
+            style={{ left: x, top: s.y }}
+            title={l.name}
+            onClick={() => onLeg(leg === s.number ? null : s.number)}
+          >
+            {/* Only chips have pin numbers; a basic part's leg gets a plain dot. */}
+            <span className={item.chip ? 'pin-number' : 'pin-dot'}>{item.chip ? s.number : ''}</span>
+            <span className="pin-name">{l.name}</span>
+          </button>
+        );
+      })}
+    </>
+  );
+}
