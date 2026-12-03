@@ -1,113 +1,92 @@
 # CircuitPlan
 
-**Snap your schematic. Build it on a breadboard, step by step.**
+**Paper in. Breadboard out.**
 
-*The breadboard guide that never guesses a pin.*
+Take a photo of your lab schematic and build it on a breadboard, one step at a time in 3D.
+Every chip's pins come from its datasheet. None is guessed.
 
-CircuitPlan reads a photo or screenshot of a circuit schematic and turns it into a
-step-by-step breadboard build guide, like flat-pack furniture instructions for electronics.
-Made for students who finished the pre-lab on paper and now have to wire it for real.
+### [Try it at circuitplan.com](https://circuitplan.com)
 
-[Try it at circuitplan.com](https://circuitplan.com)
+Free, no account, nothing to install. Works on a phone or a computer.
 
 ![A 555 timer schematic on paper next to the same circuit built on a breadboard](web/public/og.png)
 
-> **Status:** early version. It works, but it has been tried on few real lab sheets so far.
-
----
-
 ## How it works
 
-1. **Snap** - upload a photo or a screenshot of your schematic (lab sheet, textbook, LTspice, Proteus, Multisim...).
-   Copy the ready-made prompt and your photo into the AI chat you already use, then paste its answer back.
-2. **Check** - CircuitPlan draws what was read: every part and every connection, with your photo one tap away.
-   Anything unsure is highlighted. Fix mistakes with a tap before going on.
-3. **Place** - a layout engine puts every part on a real breadboard. No AI is involved in this step.
-4. **Build** - follow the guide one step at a time: power rails, chips, passives, wires.
-   Before you power it on there is a checklist.
+1. **Snap.** Take a photo or a screenshot of your schematic. Copy our prompt and the photo into the
+   AI chat you already use, then paste its answer back.
+2. **Check.** CircuitPlan draws what was read. Anything unsure is highlighted, and a tap fixes it.
+3. **Build.** Follow the steps: power, chips, wires, parts. Each one shows what to pick up and
+   which holes it goes in. A checklist comes before you turn the power on.
 
-Works in the browser of a phone or a computer, with nothing to install and no account.
+![Step 19 of a build: a red LED goes into holes i4 and i5, with its plus and minus legs marked](docs/build.png)
+
+> **Early version.** It works, but it has been tried on only a few real lab sheets so far.
 
 ## Why you can trust the wiring
 
-A wrong pin can burn a chip. CircuitPlan is built around that:
+A wrong pin can burn a chip, so:
 
-- **AI reads, it never wires.** AI reads your image: which parts are there (`LM741`, `1k`, `100n`)
-  and what connects to what. Pins come from the parts catalog and holes from the layout engine.
-- **Parts from datasheets only.** Every chip in the catalog links to the manufacturer's datasheet
-  and the exact page its pins were read on, and says whether a person has checked it or only AI.
-  A chip that is not in the catalog can't be built. Its pins are never guessed.
-- **No mirrored pinouts.** Every package is stored in one fixed orientation, and pin positions come
-  from one tested place. Mixing up the top and bottom view is an easy way to wire a chip wrong;
-  the tests watch for it.
-- **Physically buildable.** Leg spans stay within what a real part can reach, chips straddle the
-  center channel, and no strip gets more than its five holes.
-- **Hidden connections shown.** Schematics often leave out a chip's power pins. CircuitPlan adds
-  them where there is only one thing they can mean, and tells you.
-- **Checked twice.** A separate check compares every finished board with your schematic. A board
-  with a mistake is never shown.
+- **AI only reads.** It says which parts are in the picture and what connects to what. Fixed rules
+  in code pick the pins and the holes.
+- **Pins come from datasheets.** Every chip links to its maker's datasheet and the page its pins
+  were read on. A chip that isn't in the catalog can't be built.
+- **You see who checked it.** The app says if a person has compared a chip with its datasheet, or
+  only AI so far.
+- **Nothing is hidden.** Schematics often leave out a chip's power pins. CircuitPlan adds them only
+  when they can mean one thing, and tells you.
+- **It can really be built.** Legs reach their holes, chips sit across the middle, and no hole is
+  used twice.
+- **Every board is checked again.** A separate check compares the finished board with your
+  schematic. A board with a mistake is never shown.
 
-## What it supports
+## What it can build
 
-| Input | How well |
+| | |
 | --- | --- |
-| Screenshot from a simulator (LTspice, Proteus, Multisim, Falstad) | Works best |
-| Clean photo or scan of a printed schematic | Tried little so far |
-| Hand-drawn schematic | Tried little so far, check carefully |
+| **Basics** | resistors, capacitors, diodes, zener diodes, LEDs, potentiometer, push button, buzzer |
+| **Transistors** | 2N3904, BC547, 2N3906 |
+| **Displays** | 7-segment |
+| **Timers** | 555 |
+| **Op-amps** | 741, LM358 |
+| **Logic chips** | 74LS00, 02, 04, 08, 32, 47, 74, 86, 90, 138, 153 |
+| **Board** | full size, 830 holes |
+| **Supply** | one (`+V`, `GND`) or two (`+V`, `GND`, `-V`) |
 
-It also depends on the AI chat you use.
+If your chip is missing, CircuitPlan offers one that does the same job, when there is one.
+The full list, with datasheets, is in [`catalog/`](catalog/).
 
-**Parts:** resistors, ceramic and electrolytic capacitors, diodes, zener diodes, LEDs,
-a potentiometer, a push button, a buzzer, 7-segment displays, NPN transistors (2N3904, BC547),
-the 555 timer, op-amps (741, LM358) and 74LS logic chips. The exact list is in
-[`catalog/`](catalog/), each part with its datasheet. If your chip is missing, CircuitPlan offers
-one from the list that does the same job.
-
-**Board and supply:** a full size breadboard (830 holes), with one supply (`+V`, `GND`) or two
-(`+V`, `GND`, `-V`).
+**Which pictures work?** Simulator screenshots (LTspice, Proteus, Multisim, Falstad) work best.
+Photos of printed schematics and hand drawings have been tried little, so check those carefully.
 
 ## What it is not
 
-CircuitPlan does one job: getting a schematic onto a breadboard without mistakes.
-
-- **Not a simulator.** It does not tell you if your design is right.
-  It makes sure your breadboard matches your schematic.
-- **Not a schematic editor or a PCB tool.** Use LTspice, KiCad or Falstad for that, then bring the result here.
-- **Not a course.** It explains each step, but it is a lab companion, not a tutor.
-
-## Limits
-
-- It cannot read every image. Blurry photos and messy drawings will need fixing on the check screen.
-- It does not replace your own eyes. Compare the build with the schematic before you power it on.
+- **Not a simulator.** It makes sure your board matches your schematic, not that your schematic is right.
+- **Not a drawing tool.** Draw in LTspice, KiCad or Falstad and bring the picture here.
+- **Not a replacement for your eyes.** Compare the board with the schematic before you power it on.
 
 ## Privacy
 
-No account and no tracking. Your photo and your circuit stay in your browser and are gone when you
-close the tab. The photo only goes to the AI chat you paste it into.
+No account and no tracking. Your photo and circuit stay in your browser and are gone when you close
+the tab. The photo only goes to the AI chat you paste it into.
 
-## Roadmap
+## What's next
 
-- **Reading built in** - no more copying to an AI chat and back.
-- **Share link** - send a circuit to your lab partner or your whole class.
-- **Half size breadboard** - and boards with their power rails split in the middle.
-- **File imports** - LTspice `.asc`, Falstad, KiCad schematics: read directly, no AI needed.
-- **"I have these parts"** - pick a board and sensors (STM32, ESP32, Arduino, Raspberry Pi Pico,
-  BMP280, MPU6050...) and get the wiring: I2C/SPI/UART pin assignment, voltage level checks,
-  and module variants (the same sensor module ships with different pin orders from different makers).
-- **MCP server** - let AI assistants place and check circuits through the same parts catalog.
+- [ ] **Share link:** send a circuit to your lab partner or your whole class.
+- [ ] **Built-in reading:** no more copying to an AI chat and back.
+- [ ] **More boards:** half size, and boards with their power rails split in the middle.
+- [ ] **File imports:** LTspice `.asc`, Falstad and KiCad files, read without AI.
+- [ ] **"I have these parts":** pick a board and sensors (STM32, ESP32, Arduino, Pico...) and get the wiring.
+- [ ] **MCP server:** your AI chat hands the circuit to CircuitPlan and gives you a link to the build.
 
-## Contributing
+## Help out
 
-The most useful contributions:
-
-- **Add a part.** One JSON file in `catalog/` with the manufacturer, part number, package,
-  datasheet link and pinout page. Its datasheet has to be read twice before the part is used.
-- **Be the person who checks a part.** Many parts have only been compared with their datasheet by
-  AI so far, and the app says so. Open a part and choose "Check it yourself".
-- **Share a real pre-lab.** Schematic images (with names and student numbers removed) become
-  test cases, so the reader gets better on the circuits students actually build.
-- **Report a wrong build.** If CircuitPlan ever placed something wrong, open an issue with the
-  image. These are treated as the most serious bugs.
+- **Check a part.** Open one in the app and choose "Check it yourself". It takes a datasheet and a
+  few minutes.
+- **Add a part.** One JSON file with its datasheet. [How it works](catalog/README.md).
+- **Share a real lab schematic.** Remove names and student numbers first. It becomes a test.
+- **Report a wrong build.** [Open an issue](https://github.com/boraiks/circuitplan.com/issues) with
+  the picture. Nothing is more urgent than these.
 
 ## Run it yourself
 
@@ -118,7 +97,14 @@ npm install
 npm run dev
 ```
 
-`npm test` runs the tests, `npm run build` makes the site in `web/dist`.
+`npm test` runs the tests. `npm run build` makes the site in `web/dist`.
+
+| Folder | What is in it |
+| --- | --- |
+| `catalog/` | the parts and their datasheet sources |
+| `core/` | reading, checking, placing and steps, with no dependencies |
+| `web/` | the site: React and Three.js |
+| `fixtures/` | example circuits for the app and the tests |
 
 ## License
 
