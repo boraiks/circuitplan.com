@@ -16,6 +16,7 @@ import { SnapScreen } from './read/SnapScreen.tsx';
 import { GitHubStar } from './GitHubStar.tsx';
 import { StartScreen } from './StartScreen.tsx';
 import { Logo } from './Logo.tsx';
+import { HowIcon, Menu, PartsIcon } from './Menu.tsx';
 import { library } from './parts/library.ts';
 import { PartPage } from './parts/PartPage.tsx';
 import { ALL, PartsGallery } from './parts/PartsGallery.tsx';
@@ -159,7 +160,7 @@ function BuildBoard({ circuit, placement, steps, onNew }: { circuit: Circuit; pl
   }, [back, next]);
 
   return (
-    <main className="main">
+    <main className="main build">
       <section className="panel scene-panel" aria-label="Breadboard">
         <SceneView placement={placement} steps={steps} index={shown} view={view} rails={rails} shot={shot} />
         <ShareButton circuit={circuit} />
@@ -293,6 +294,10 @@ export function App() {
     document.title = on ? `${on} · CircuitPlan` : 'CircuitPlan';
   }, [screen, part, circuit?.title]);
 
+  const openStart = () => {
+    if (screen === 'start') return window.scrollTo({ top: 0, behavior: 'smooth' });
+    go({ screen: 'start' });
+  };
   const openParts = () => go({ screen: 'parts' });
   const openPart = (id: string, picture: HTMLElement | null) => flyInto('part-stage', picture, () => go({ screen: 'part', part: id }));
   // How it works is further down the start screen.
@@ -351,7 +356,15 @@ export function App() {
   return (
     <div className="app" data-page={PAGES.has(screen) ? '' : undefined}>
       <header className="topbar">
-        <button className="brand" onClick={() => go({ screen: 'start' })} aria-label="CircuitPlan, back to start">
+        <Menu
+          at={screen === 'start' ? 'start' : screen === 'parts' || screen === 'part' ? 'parts' : undefined}
+          circuit={circuit && screen !== 'check' && screen !== 'build' ? circuit.title : undefined}
+          onCircuit={() => go({ screen: ready ? 'build' : 'check' })}
+          onNew={openStart}
+          onHow={openHow}
+          onParts={openParts}
+        />
+        <button className="brand" onClick={openStart} aria-label="CircuitPlan, back to start">
           <Logo />
           <span className="wordmark">CircuitPlan</span>
         </button>
@@ -359,18 +372,13 @@ export function App() {
           <nav className="pages" aria-label="Pages">
             <button className="nav-link" onClick={openHow}>
               <span className="nav-dot">
-                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M4.3 4.6a2.7 2.7 0 1 1 4.1 2.3C7.5 7.5 7 7.9 7 8.7M7 11.6v.01" />
-                </svg>
+                <HowIcon />
               </span>
               How it works
             </button>
             <button className="nav-link" aria-current={screen === 'parts' || screen === 'part' ? 'page' : undefined} onClick={openParts}>
               <span className="nav-dot">
-                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-                  <rect x="3.4" y="2.2" width="7.2" height="9.6" rx="1.4" />
-                  <path d="M1.2 4.8h2.2M1.2 9.2h2.2M10.6 4.8h2.2M10.6 9.2h2.2" />
-                </svg>
+                <PartsIcon />
               </span>
               Parts
             </button>

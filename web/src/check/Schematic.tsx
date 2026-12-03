@@ -375,7 +375,7 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
   const zoomBy = (f: number) =>
     setZoom((z) => {
       if (z === 1) setCentre(ask ? { x: ask.x, y: ask.y } : { x: (base.minX + base.maxX) / 2, y: (base.minY + base.maxY) / 2 });
-      return Math.min(5, Math.max(1, z * f));
+      return z * f < 1.01 ? 1 : Math.min(5, z * f);
     });
 
   // Zoomed in, the view goes along with the questions.
@@ -547,8 +547,8 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
       </svg>
       <div className="sch-zoom" role="group" aria-label="Zoom">
         <button onClick={() => zoomBy(1.4)} aria-label="Zoom in">+</button>
-        <button onClick={() => zoomBy(1 / 1.4)} aria-label="Zoom out">−</button>
-        <button onClick={fit}>Fit</button>
+        <button onClick={() => zoomBy(1 / 1.4)} disabled={zoom === 1} aria-label="Zoom out">−</button>
+        <button onClick={fit} disabled={zoom === 1}>Fit</button>
       </div>
     </div>
   );

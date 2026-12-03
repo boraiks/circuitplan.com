@@ -29,7 +29,7 @@ export function StepCard({ steps, index, onBack, onNext, rails, onRails, onPictu
   const [checked, setChecked] = useState<Record<string, boolean>>({});
 
   return (
-    <section className="panel step-panel" aria-live="polite">
+    <section className="panel step-panel step-card" aria-live="polite">
       <div className="groups">
         {STEP_GROUPS.map((g, i) => (
           <span key={g} className={`group${i === currentGroup ? ' current' : i < currentGroup ? ' done' : ''}`}>
@@ -56,26 +56,28 @@ export function StepCard({ steps, index, onBack, onNext, rails, onRails, onPictu
         </div>
       </div>
 
-      {/* Where it goes comes first: on a phone it must be visible without scrolling. */}
-      {step.at.length > 0 && (
-        <div className="at">
-          {step.at.map((a, i) => (
-            <span key={a + i} style={{ display: 'contents' }}>
-              {i > 0 && step.at.length === 2 && step.item && step.group !== 'Chips' && <span className="to">→</span>}
-              <span className="chip">{a}</span>
-            </span>
-          ))}
-        </div>
-      )}
-      {step.need && step.need.kind !== 'supply' && (
-        <div className="need">
-          <PartIcon item={step.need} size={64} />
-          <div>
-            <div className="need-count">1×</div>
-            <div className="need-label">{step.need.kind === 'wire' && step.need.colour !== 'other' ? `${step.need.colour} jumper wire` : step.need.label}</div>
+      {/* What to pick up and where it goes: on a phone in one row, so that nothing has to be scrolled. */}
+      <div className="place">
+        {step.at.length > 0 && (
+          <div className="at">
+            {step.at.map((a, i) => (
+              <span key={a + i} style={{ display: 'contents' }}>
+                {i > 0 && step.at.length === 2 && step.item && step.group !== 'Chips' && <span className="to">→</span>}
+                <span className="chip">{a}</span>
+              </span>
+            ))}
           </div>
-        </div>
-      )}
+        )}
+        {step.need && step.need.kind !== 'supply' && (
+          <div className="need">
+            <PartIcon item={step.need} size={64} />
+            <div>
+              <div className="need-count">1×</div>
+              <div className="need-label">{step.need.kind === 'wire' && step.need.colour !== 'other' ? `${step.need.colour} jumper wire` : step.need.label}</div>
+            </div>
+          </div>
+        )}
+      </div>
 
       {index === 0 && <RailPicker chosen={rails} onChoose={onRails} />}
       {step.kit && (

@@ -1,0 +1,107 @@
+// On a phone the pages are behind one button in the top bar, on every screen. What is needed all
+// the time while checking or building stays where it is used, not in here.
+
+import { useRef } from 'react';
+import type { ReactNode } from 'react';
+import { SOURCE_URL } from './Footer.tsx';
+import { GitHubMark } from './GitHubStar.tsx';
+import { Logo } from './Logo.tsx';
+
+const icon = { width: 14, height: 14, viewBox: '0 0 14 14', 'aria-hidden': true, fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+
+export const HowIcon = () => (
+  <svg {...icon} strokeWidth="1.8">
+    <path d="M4.3 4.6a2.7 2.7 0 1 1 4.1 2.3C7.5 7.5 7 7.9 7 8.7M7 11.6v.01" />
+  </svg>
+);
+
+export const PartsIcon = () => (
+  <svg {...icon} strokeWidth="1.5">
+    <rect x="3.4" y="2.2" width="7.2" height="9.6" rx="1.4" />
+    <path d="M1.2 4.8h2.2M1.2 9.2h2.2M10.6 4.8h2.2M10.6 9.2h2.2" />
+  </svg>
+);
+
+const NewIcon = () => (
+  <svg {...icon} strokeWidth="1.8">
+    <path d="M7 2.2v9.6M2.2 7h9.6" />
+  </svg>
+);
+
+const BackIcon = () => (
+  <svg {...icon} strokeWidth="1.8">
+    <path d="M11.5 7h-9m3.7-3.7L2.5 7l3.7 3.7" />
+  </svg>
+);
+
+interface Props {
+  // The page on screen, if it is one of these.
+  at?: 'start' | 'parts';
+  // The circuit being worked on, while another page is open.
+  circuit?: string;
+  onCircuit: () => void;
+  onNew: () => void;
+  onHow: () => void;
+  onParts: () => void;
+}
+
+export function Menu({ at, circuit, onCircuit, onNew, onHow, onParts }: Props) {
+  const drawer = useRef<HTMLDialogElement>(null);
+  const close = () => drawer.current?.close();
+  const item = (mark: ReactNode, text: ReactNode, open: () => void, current = false) => (
+    <button
+      className="menu-item"
+      aria-current={current ? 'page' : undefined}
+      onClick={() => {
+        close();
+        open();
+      }}
+    >
+      <span className="nav-dot">{mark}</span>
+      <span>{text}</span>
+    </button>
+  );
+  return (
+    <>
+      <button className="menu-button" aria-label="Menu" aria-haspopup="dialog" onClick={() => drawer.current?.showModal()}>
+        <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <path d="M3 5.5h16M3 11h16M3 16.5h16" />
+        </svg>
+      </button>
+      {/* A tap beside it closes it, and so do Escape and a phone's own back button. */}
+      <dialog className="menu" ref={drawer} aria-label="Menu" onClick={(e) => e.target === e.currentTarget && close()}>
+        <div className="menu-inside">
+          <div className="menu-head">
+            <Logo />
+            <span className="wordmark">CircuitPlan</span>
+            <button className="menu-close" aria-label="Close the menu" onClick={close}>
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <path d="M5 5l10 10M15 5L5 15" />
+              </svg>
+            </button>
+          </div>
+          <nav className="menu-list" aria-label="Pages">
+            {circuit !== undefined &&
+              item(
+                <BackIcon />,
+                <>
+                  Back to your circuit
+                  <small>{circuit}</small>
+                </>,
+                onCircuit,
+              )}
+            {item(<NewIcon />, 'New schematic', onNew, at === 'start')}
+            {item(<HowIcon />, 'How it works', onHow)}
+            {item(<PartsIcon />, 'Parts', onParts, at === 'parts')}
+          </nav>
+          <a className="menu-item menu-star" href={SOURCE_URL} target="_blank" rel="noreferrer" onClick={close}>
+            <span className="nav-dot">
+              <GitHubMark size={15} />
+            </span>
+            <span>Star on GitHub</span>
+          </a>
+        </div>
+      </dialog>
+    </>
+  );
+}

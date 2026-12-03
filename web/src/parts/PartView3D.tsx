@@ -1,6 +1,7 @@
 // A part in 3D with its leg names around it. The names are buttons placed over the picture.
 
 import { useEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { No3D } from '../No3D.tsx';
 import { PartScene } from '../scene/PartScene.ts';
 import type { LabelSpot, PartView } from '../scene/PartScene.ts';
@@ -50,6 +51,12 @@ export function PartView3D({ item, view, leg, onLeg }: Props) {
     scene.current?.highlight(leg);
   }, [leg, item]);
 
+  // How far above and below a name a finger may land: halfway to the next one.
+  const reach = (s: LabelSpot) => {
+    const next = Math.min(...spots.filter((o) => o !== s && o.side === s.side && (s.side === 'left' || s.side === 'right')).map((o) => Math.abs(o.y - s.y)), 44);
+    return Math.max(0, Math.round((next - 18) / 2));
+  };
+
   if (failed) return <No3D />;
   return (
     <>
@@ -69,7 +76,7 @@ export function PartView3D({ item, view, leg, onLeg }: Props) {
             data-side={s.side}
             data-tight={item.legs.length > 6 && item.model.type === 'device' ? '' : undefined}
             aria-pressed={leg === s.number}
-            style={{ left: x, top: s.y }}
+            style={{ left: x, top: s.y, '--reach': reach(s) } as CSSProperties}
             title={l.name}
             onClick={() => onLeg(leg === s.number ? null : s.number)}
           >

@@ -23,6 +23,14 @@ function Drawn({ name }: { name: IconName }) {
 }
 
 // How a part is drawn on a schematic, small.
+export const WireIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3 11.2V4H13V8.8" />
+    <circle cx="3" cy="12.8" r="1.6" />
+    <circle cx="13" cy="10.4" r="1.6" />
+  </svg>
+);
+
 export function PartIcon({ name }: { name: IconName }) {
   return (
     <svg className="sch part-icon" viewBox="-34 -32 68 64" aria-hidden="true">

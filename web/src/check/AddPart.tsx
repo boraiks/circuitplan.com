@@ -5,7 +5,8 @@ import { voltsName } from '../../../core/src/edit.ts';
 import { parseValue } from '../../../core/src/values.ts';
 import { catalog } from '../data.ts';
 import { groups } from '../parts/library.ts';
-import { PartIcon } from './PartIcon.tsx';
+import { isPhone } from '../phone.ts';
+import { PartIcon, WireIcon } from './PartIcon.tsx';
 import type { IconName } from './PartIcon.tsx';
 
 export interface NewPart {
@@ -109,10 +110,12 @@ interface Props {
   volts: number[];
   onAdd: (p: NewPart) => void;
   onSupply: (volts: number) => void;
+  // A phone has one button for parts and wires.
+  onWire: () => void;
   onCancel: () => void;
 }
 
-export function AddPart({ volts, onAdd, onSupply, onCancel }: Props) {
+export function AddPart({ volts, onAdd, onSupply, onWire, onCancel }: Props) {
   const [text, setText] = useState('');
   // The voltage of a new supply, while it is being typed.
   const [typed, setTyped] = useState<string>();
@@ -202,7 +205,7 @@ export function AddPart({ volts, onAdd, onSupply, onCancel }: Props) {
           aria-label="Search parts"
           autoComplete="off"
           // On a phone the keyboard would cover the list.
-          autoFocus={!window.matchMedia('(max-width: 820px)').matches}
+          autoFocus={!isPhone()}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && results[0] && pick(results[0])}
         />
@@ -216,12 +219,21 @@ export function AddPart({ volts, onAdd, onSupply, onCancel }: Props) {
           </div>
         )
       ) : (
-        all.map((g) => (
-          <div key={g.name} className="kind-group" role="group" aria-label={g.name}>
-            <div className="kind-name">{g.name}</div>
-            {tiles(g.items)}
-          </div>
-        ))
+        <>
+          <button className="tile add-wire" onClick={onWire}>
+            <WireIcon />
+            <span>
+              A wire
+              <small>From one leg to another</small>
+            </span>
+          </button>
+          {all.map((g) => (
+            <div key={g.name} className="kind-group" role="group" aria-label={g.name}>
+              <div className="kind-name">{g.name}</div>
+              {tiles(g.items)}
+            </div>
+          ))}
+        </>
       )}
     </div>
   );

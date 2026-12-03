@@ -7,6 +7,7 @@ import type { PinWords } from '../../../core/src/describe.ts';
 import { changeKind, changePart, moveLeg, swapLegs, voltsName } from '../../../core/src/edit.ts';
 import { listed } from '../../../core/src/naming.ts';
 import { catalog } from '../data.ts';
+import { isPhone } from '../phone.ts';
 import { LED_COLORS, parseVolts } from './AddPart.tsx';
 
 export const KIND_NAME: Record<string, string> = {
@@ -121,7 +122,7 @@ export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, 
             <input
               className="mono"
               value={draft}
-              autoFocus={added && !window.matchMedia('(max-width: 820px)').matches}
+              autoFocus={added && !isPhone()}
               placeholder={EXAMPLE[part.kind] ?? '10k'}
               onChange={(e) => onDraft(e.target.value)}
               onBlur={onKeep}

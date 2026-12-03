@@ -9,10 +9,12 @@ import { describeChoice, missingChips, needsAdapter, standIn, swapChip } from '.
 import { validateCircuit } from '../../../core/src/validate.ts';
 import { catalog } from '../data.ts';
 import { FinishTick } from '../FinishTick.tsx';
+import { isUpright } from '../phone.ts';
 import { AddPart, parseVolts, valueProblem } from './AddPart.tsx';
 import type { NewPart } from './AddPart.tsx';
 import { AskCard, BackButton } from './AskCard.tsx';
 import { KIND_NAME, PartEditor } from './PartEditor.tsx';
+import { WireIcon } from './PartIcon.tsx';
 import { PhotoSheet } from './PhotoSheet.tsx';
 import type { Photo } from './PhotoSheet.tsx';
 import { drawSchematic } from './schematic.ts';
@@ -244,7 +246,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
 
   // On a phone the sheet at the bottom must not cover the part it is about.
   useEffect(() => {
-    if (selection?.kind !== 'part' || !window.matchMedia('(max-width: 820px)').matches) return;
+    if (selection?.kind !== 'part' || !isUpright()) return;
     const part = document.querySelector('.main.check .sch-selected')?.getBoundingClientRect();
     const sheet = document.querySelector('.main.check .editor')?.getBoundingClientRect();
     if (part && sheet && part.bottom + 24 > sheet.top) window.scrollBy({ top: part.bottom + 24 - sheet.top, behavior: 'smooth' });
@@ -323,7 +325,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     setConnectError('');
     setJoining({ from, volts });
     // On a phone the drawing may be further up.
-    if (window.matchMedia('(max-width: 820px)').matches) document.querySelector('.main.check .sch')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (isUpright()) document.querySelector('.main.check .sch')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   };
   const pickPin = (pin: string) => {
     if (!joining) return;
@@ -425,14 +427,12 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
               <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
                 <path d="M8 3V13M3 8H13" />
               </svg>
-              Add a part
+              <span>
+                Add<span className="tool-more"> a part</span>
+              </span>
             </button>
-            <button className="tool" aria-pressed={!!joining} onClick={() => (joining ? setJoining(undefined) : join())}>
-              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M3 11.2V4H13V8.8" />
-                <circle cx="3" cy="12.8" r="1.6" />
-                <circle cx="13" cy="10.4" r="1.6" />
-              </svg>
+            <button className="tool tool-wire" aria-pressed={!!joining} onClick={() => (joining ? setJoining(undefined) : join())}>
+              <WireIcon />
               Add a wire
             </button>
             <div className="undo">
@@ -688,7 +688,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
             </button>
           </div>
         ) : adding ? (
-          <AddPart volts={volts} onAdd={addNew} onSupply={(v) => join(undefined, v)} onCancel={() => setAdding(false)} />
+          <AddPart volts={volts} onAdd={addNew} onSupply={(v) => join(undefined, v)} onWire={() => join()} onCancel={() => setAdding(false)} />
         ) : null}
 
         {!editing && shownNotes.length > 0 && (

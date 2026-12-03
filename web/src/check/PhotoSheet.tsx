@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { isPhone } from '../phone.ts';
 
 export interface Photo {
   url: string;
@@ -14,7 +15,7 @@ export function PhotoSheet({ photo, look }: { photo: Photo; look?: { x: number; 
   const r = look && look.wide * Math.min(W, H * 1.4);
   // A phone starts close up, as soon as there is something to look at.
   const [chosen, setClose] = useState<boolean>();
-  const close = chosen ?? (!!at && window.matchMedia('(max-width: 820px)').matches);
+  const close = chosen ?? (!!at && isPhone());
   const [centre, setCentre] = useState({ x: W / 2, y: H / 2 });
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<{ x: number; y: number; cx: number; cy: number; scale: number } | null>(null);
@@ -25,8 +26,18 @@ export function PhotoSheet({ photo, look }: { photo: Photo; look?: { x: number; 
     if (close && ax !== undefined && ay !== undefined) setCentre({ x: ax, y: ay });
   }, [close, ax, ay]);
 
+  // Close up, it fills the room there is, whatever the shape of the photo.
+  const [shape, setShape] = useState(W / H);
+  useEffect(() => {
+    const el = svg.current!;
+    const watch = new ResizeObserver(() => el.clientHeight && setShape(el.clientWidth / el.clientHeight));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+
   const zoom = close ? 1.8 : 1;
-  const [w, h] = [W / zoom, H / zoom];
+  const w = close ? Math.min(W, Math.max(W / zoom, (H / zoom) * shape)) : W;
+  const h = close ? Math.min(H, Math.max(H / zoom, W / zoom / shape)) : H;
   const keep = (v: number, size: number, all: number) => Math.min(all - size / 2, Math.max(size / 2, v));
   const [cx, cy] = [keep(centre.x, w, W), keep(centre.y, h, H)];
 
@@ -34,6 +45,7 @@ export function PhotoSheet({ photo, look }: { photo: Photo; look?: { x: number; 
     <div className="photo-view">
       <svg
         ref={svg}
+        style={{ aspectRatio: W / H }}
         viewBox={`${cx - w / 2} ${cy - h / 2} ${w} ${h}`}
         role="img"
         aria-label="Your photo of the schematic"

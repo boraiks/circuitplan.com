@@ -4,6 +4,7 @@
 
 import { useState } from 'react';
 import { No3D } from '../No3D.tsx';
+import { isUpright } from '../phone.ts';
 import { has3D } from '../scene/has3d.ts';
 import type { PartView } from '../scene/PartScene.ts';
 import type { LibraryItem } from './library.ts';
@@ -16,7 +17,7 @@ const VIEWS: { id: PartView; label: string }[] = [
 ];
 
 // On a phone the names have the most room in the top view.
-const narrow = typeof window !== 'undefined' && window.matchMedia('(max-width: 820px)').matches;
+const narrow = isUpright();
 
 const STATE: Record<LibraryItem['state'], string> = {
   basic: "Any maker's part works.",
