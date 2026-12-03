@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-export type Screen = 'start' | 'parts' | 'part' | 'review' | 'snap' | 'paste' | 'check' | 'build' | 'shared';
+export type Screen = 'start' | 'parts' | 'part' | 'review' | 'snap' | 'paste' | 'check' | 'draw' | 'build' | 'shared';
 
 export interface Route {
   screen: Screen;
@@ -19,6 +19,7 @@ const PATHS: Record<Exclude<Screen, 'part' | 'shared'>, string> = {
   snap: 'photo',
   paste: 'photo/chat',
   check: 'check',
+  draw: 'draw',
   build: 'build',
 };
 

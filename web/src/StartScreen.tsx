@@ -7,20 +7,21 @@ import { PaperToBoard } from './PaperToBoard.tsx';
 interface Props {
   onExample: (circuit: Circuit) => void;
   onImage: (file: File) => void;
+  onDraw: () => void;
   onHow: () => void;
   onParts: () => void;
   imageError: string;
 }
 
 // The first screen is the whole idea: the paper and the board. How it works comes under it.
-export function StartScreen({ onExample, onImage, onHow, onParts, imageError }: Props) {
+export function StartScreen({ onExample, onImage, onDraw, onHow, onParts, imageError }: Props) {
   return (
     <main className="start">
       <section className="start-screen">
         <h1>
           <span>Paper in.</span> <span>Breadboard out.</span>
         </h1>
-        <PaperToBoard onImage={onImage} />
+        <PaperToBoard onImage={onImage} onDraw={onDraw} />
         {imageError && (
           <div className="field-error" role="alert">
             {imageError}
@@ -36,7 +37,7 @@ export function StartScreen({ onExample, onImage, onHow, onParts, imageError }: 
         </div>
       </section>
       <HowItWorks />
-      <Footer onExample={() => onExample(sampleCircuit)} onHow={onHow} onParts={onParts} />
+      <Footer onExample={() => onExample(sampleCircuit)} onDraw={onDraw} onHow={onHow} onParts={onParts} />
     </main>
   );
 }

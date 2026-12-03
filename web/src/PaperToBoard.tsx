@@ -16,7 +16,7 @@ const SCAN = -1;
 // schematic goes. Right: the real 3D guide building what is on it. They run together:
 // the part going into the board lights up on the paper. It pauses when scrolled out of view,
 // and stays on the finished board for viewers who prefer less motion.
-export function PaperToBoard({ onImage }: { onImage: (file: File) => void }) {
+export function PaperToBoard({ onImage, onDraw }: { onImage: (file: File) => void; onDraw: () => void }) {
   const { placement, steps } = useMemo(() => prepare(sampleCircuit, { board: HALF_400, centred: true }), []);
   const last = steps.length - 1;
   const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -72,13 +72,16 @@ export function PaperToBoard({ onImage }: { onImage: (file: File) => void }) {
             </svg>
             {touch ? 'Take a photo of yours' : 'Use your schematic'}
           </button>
-          {touch ? (
-            <button className="sheet-hint" onClick={() => picker.current?.click()}>
-              or choose a picture
-            </button>
-          ) : (
-            <span className="sheet-hint">or drop it here</span>
-          )}
+          <span className="sheet-hint">
+            {touch ? (
+              <>
+                or <button onClick={() => picker.current?.click()}>choose a picture</button>
+              </>
+            ) : (
+              'or drop it here'
+            )}
+            , or <button onClick={onDraw}>draw it</button>
+          </span>
         </div>
         {drop.over && <div className="sheet-drop">Let go to open it</div>}
         <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={pick} />

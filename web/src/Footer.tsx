@@ -226,7 +226,7 @@ function BurnedName() {
   );
 }
 
-export function Footer({ onExample, onHow, onParts }: { onExample: () => void; onHow: () => void; onParts: () => void }) {
+export function Footer({ onExample, onDraw, onHow, onParts }: { onExample: () => void; onDraw: () => void; onHow: () => void; onParts: () => void }) {
   return (
     <footer className="site-footer">
       <div className="foot-card">
@@ -242,6 +242,7 @@ export function Footer({ onExample, onHow, onParts }: { onExample: () => void; o
             <div>
               <div className="foot-h">Build</div>
               <button onClick={onExample}>Try the example</button>
+              <button onClick={onDraw}>Draw a circuit</button>
               <button onClick={onHow}>How it works</button>
               <button onClick={onParts}>Parts</button>
             </div>

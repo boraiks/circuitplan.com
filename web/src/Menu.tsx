@@ -30,6 +30,12 @@ const NewIcon = () => (
   </svg>
 );
 
+export const DrawIcon = () => (
+  <svg {...icon} strokeWidth="1.6">
+    <path d="M2.2 11.8l.6-2.7 6.5-6.5a1.4 1.4 0 0 1 2 2L4.9 11.2z" />
+  </svg>
+);
+
 const BackIcon = () => (
   <svg {...icon} strokeWidth="1.8">
     <path d="M11.5 7h-9m3.7-3.7L2.5 7l3.7 3.7" />
@@ -38,18 +44,19 @@ const BackIcon = () => (
 
 interface Props {
   // The page on screen, if it is one of these.
-  at?: 'start' | 'parts';
+  at?: 'start' | 'draw' | 'parts';
   // The circuit being worked on, while another page is open.
   circuit?: string;
   // The circuit being built, while its board is on screen.
   building?: Circuit;
   onCircuit: () => void;
   onNew: () => void;
+  onDraw: () => void;
   onHow: () => void;
   onParts: () => void;
 }
 
-export function Menu({ at, circuit, building, onCircuit, onNew, onHow, onParts }: Props) {
+export function Menu({ at, circuit, building, onCircuit, onNew, onDraw, onHow, onParts }: Props) {
   const drawer = useRef<HTMLDialogElement>(null);
   const close = () => drawer.current?.close();
   const item = (mark: ReactNode, text: ReactNode, open: () => void, current = false) => (
@@ -96,6 +103,7 @@ export function Menu({ at, circuit, building, onCircuit, onNew, onHow, onParts }
               )}
             {building && <ShareItem circuit={building} />}
             {item(<NewIcon />, 'New schematic', onNew, at === 'start')}
+            {item(<DrawIcon />, 'Draw a circuit', onDraw, at === 'draw')}
             {item(<HowIcon />, 'How it works', onHow)}
             {item(<PartsIcon />, 'Parts', onParts, at === 'parts')}
           </nav>

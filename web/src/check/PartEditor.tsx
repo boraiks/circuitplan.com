@@ -25,6 +25,15 @@ export const KIND_NAME: Record<string, string> = {
   buzzer: 'Buzzer',
 };
 const EXAMPLE: Partial<Record<PartKind, string>> = { capacitor: '100n', 'capacitor-polarized': '10u', diode: '1N4148', zener: '5V1' };
+// Values that are in most kits, to pick instead of typing.
+const USUAL: Partial<Record<PartKind, string[]>> = {
+  resistor: ['220', '330', '1k', '4k7', '10k', '100k'],
+  capacitor: ['10n', '100n', '1u'],
+  'capacitor-polarized': ['1u', '10u', '100u', '470u'],
+  diode: ['1N4148', '1N4007'],
+  zener: ['3V3', '5V1'],
+  ic: ['1k', '10k', '100k'],
+};
 const TWO_LEGS: PartKind[] = ['resistor', 'capacitor', 'capacitor-polarized', 'led', 'diode', 'zener'];
 
 interface Props {
@@ -40,6 +49,8 @@ interface Props {
   // Leaves the value field, or is done with the part.
   onKeep: () => void;
   onSave: () => void;
+  // The student draws it. A usual value was picked.
+  onValue?: (value: string) => void;
   // It turned out different from the schematic, so this puts it right.
   fixing: boolean;
   // It is new in the drawing.
@@ -57,7 +68,7 @@ function alike(entry: CatalogEntry): CatalogEntry[] {
 
 // A part as a form: what it is, its value, and where each of its legs goes. Every choice is
 // made in the drawing at once.
-export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, onEdit, onKeep, onSave, fixing, added, onTurn, onRemove }: Props) {
+export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, onEdit, onKeep, onSave, onValue, fixing, added, onTurn, onRemove }: Props) {
   const entry = part.part ? catalog.entry(part.part) : undefined;
   const choices = entry ? alike(entry) : [];
   const unnamed = pins.length === 2 && pins.every((p) => !p.name);
@@ -73,15 +84,51 @@ export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, 
     onEdit(moveLeg(circuit, typing.pin, { volts: v }));
   };
 
+  const legs = pins.map((p) => (
+    <Fragment key={p.pin}>
+      <Leg
+        circuit={circuit}
+        leg={p}
+        drawn={drawn}
+        typing={typing?.pin === p.pin}
+        onType={() => setTyping({ pin: p.pin, text: '' })}
+        onEdit={(next) => {
+          if (typing?.pin === p.pin) setTyping(undefined);
+          onEdit(next);
+        }}
+      />
+      {typing?.pin === p.pin && (
+        <div className="field field-more">
+          <span />
+          <input
+            className="mono"
+            value={typing.text}
+            placeholder="5 V"
+            aria-label="Voltage"
+            autoFocus
+            onChange={(e) => setTyping({ pin: p.pin, text: e.target.value })}
+            onBlur={() => typing.text.trim() && addVolts()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') addVolts();
+              if (e.key === 'Escape') setTyping(undefined);
+            }}
+          />
+          {typing.wrong && <div className="field-error">Enter a voltage like 5, 9 or -12.</div>}
+        </div>
+      )}
+    </Fragment>
+  ));
+  const usual = onValue && (part.kind !== 'ic' || entry?.family === 'potentiometer') ? USUAL[part.kind] : undefined;
+
   return (
     <div className="editor">
       <div className="editor-title">
-        <strong>{part.ref}</strong>
+        <strong>{onValue && part.kind !== 'ic' ? `${part.ref}, ${KIND_NAME[part.kind].replace(/^(?!LED)./, (a) => a.toLowerCase())}` : part.ref}</strong>
         {fixing && <span>Make it the same as on your schematic.</span>}
-        {added && <span>Choose what its legs go to.</span>}
+        {added && !onValue && <span>Choose what its legs go to.</span>}
       </div>
 
-      <label className="field">
+      {(!onValue || part.kind === 'ic') && <label className="field">
         <span>What it is</span>
         {part.kind !== 'ic' ? (
           <select value={part.kind} onChange={(e) => onEdit(changeKind(circuit, part.ref, e.target.value as PartKind))}>
@@ -102,7 +149,7 @@ export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, 
         ) : (
           <b>{entry?.family && entry.family !== 'display' ? KIND_NAME[entry.family] : part.part}</b>
         )}
-      </label>
+      </label>}
 
       {part.kind === 'led' ? (
         <label className="field">
@@ -134,48 +181,34 @@ export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, 
           </label>
         )
       )}
+      {usual && (
+        <div className="kinds usual" role="group" aria-label="Usual values">
+          {usual.map((v) => (
+            <button key={v} className="mono" aria-pressed={part.value === v} onClick={() => onValue!(v)}>
+              {v}
+            </button>
+          ))}
+        </div>
+      )}
       {error && <div className="field-error">{error}</div>}
 
-      <div className="legs" role="group" aria-label={`Where the legs of ${part.ref} go`}>
-        <div className="legs-name">{pins.length === 2 ? 'Its two legs go to' : 'Its legs go to'}</div>
-        {pins.map((p) => (
-          <Fragment key={p.pin}>
-            <Leg
-              circuit={circuit}
-              leg={p}
-              drawn={drawn}
-              typing={typing?.pin === p.pin}
-              onType={() => setTyping({ pin: p.pin, text: '' })}
-              onEdit={(next) => {
-                if (typing?.pin === p.pin) setTyping(undefined);
-                onEdit(next);
-              }}
-            />
-            {typing?.pin === p.pin && (
-              <div className="field field-more">
-                <span />
-                <input
-                  className="mono"
-                  value={typing.text}
-                  placeholder="5 V"
-                  aria-label="Voltage"
-                  autoFocus
-                  onChange={(e) => setTyping({ pin: p.pin, text: e.target.value })}
-                  onBlur={() => typing.text.trim() && addVolts()}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') addVolts();
-                    if (e.key === 'Escape') setTyping(undefined);
-                  }}
-                />
-                {typing.wrong && <div className="field-error">Enter a voltage like 5, 9 or -12.</div>}
-              </div>
-            )}
-          </Fragment>
-        ))}
-      </div>
+      {onValue ? (
+        // The wires are made in the drawing, so this is only another way to do it.
+        <details className="fold legs-fold">
+          <summary>Where its legs go</summary>
+          <div className="legs" role="group" aria-label={`Where the legs of ${part.ref} go`}>
+            {legs}
+          </div>
+        </details>
+      ) : (
+        <div className="legs" role="group" aria-label={`Where the legs of ${part.ref} go`}>
+          <div className="legs-name">{pins.length === 2 ? 'Its two legs go to' : 'Its legs go to'}</div>
+          {legs}
+        </div>
+      )}
 
       <button className="btn next" onClick={() => (typing ? addVolts() : onSave())}>
-        {fixing ? 'Save and continue' : 'Save'}
+        {fixing ? 'Save and continue' : onValue ? 'Done' : 'Save'}
       </button>
       <div className="editor-more">
         {swaps && (

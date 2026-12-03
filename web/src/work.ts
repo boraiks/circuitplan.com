@@ -14,14 +14,15 @@ export interface Work {
   circuit: Circuit;
   // It went through the Check screen, so it may be built.
   passed: boolean;
-  // What the reading step had to say, and whether the circuit came from the demo reader or from
-  // someone else's link.
-  reading: { notes: string[]; demo: boolean; shared?: boolean } | null;
+  // What the reading step had to say, and whether the circuit came from the demo reader, from
+  // someone else's link or is drawn by the student. Nothing for one of our own.
+  reading: { notes: string[]; demo: boolean; shared?: boolean; drawn?: boolean } | null;
   // The parts found the same as on the student's schematic, and what they were joined to then.
   same?: Record<string, string>;
 }
 
 const WORK = 'circuitplan:work';
+const DRAWING = 'circuitplan:drawing';
 const PHOTO = 'circuitplan:photo';
 const ANSWER = 'circuitplan:answer';
 const RAILS = 'circuitplan:rails';
@@ -62,6 +63,20 @@ export function keptWork(): Work | null {
   }
 }
 
+// The drawing stays when another circuit is opened.
+export const keepDrawing = (circuit: Circuit): void => keep(DRAWING, circuit);
+
+export function keptDrawing(): Circuit | null {
+  const circuit = kept(DRAWING) as Circuit | null;
+  if (circuit?.format !== CIRCUIT_FORMAT) return null;
+  try {
+    validateCircuit(circuit, catalog);
+    return circuit;
+  } catch {
+    return null;
+  }
+}
+
 interface KeptPhoto {
   data: string;
   width: number;
@@ -95,5 +110,5 @@ export const keepRails = (order: RailOrder): void => keep(RAILS, railOrderId(ord
 export const keptRails = (): RailOrder | undefined => RAIL_ORDERS.find((o) => railOrderId(o) === kept(RAILS));
 
 export function forgetWork(): void {
-  for (const key of [WORK, PHOTO, ANSWER]) keep(key, null);
+  for (const key of [WORK, DRAWING, PHOTO, ANSWER]) keep(key, null);
 }

@@ -45,6 +45,11 @@ it, so you only have to follow the steps.
   </tr>
 </table>
 
+**No schematic yet?** Draw one. Pick parts, pull wires from leg to leg, and build it the same way,
+with the same checks. Works with a finger too.
+
+![A 555 circuit on the drawing sheet, with a wire being pulled from the chip to a resistor, and the list of parts next to it](docs/draw.png)
+
 **Building with a partner?** Press Share (on a phone it is in the menu) and send the link. It opens the
 same circuit on their screen.
 
@@ -52,7 +57,7 @@ same circuit on their screen.
 
 No pin and no hole is guessed:
 
-- **AI only reads.** It says which parts are in the picture and what connects to what. Fixed rules
+- **AI only reads.** It says which parts are in your photo and what connects to what. Fixed rules
   in code pick the pins and the holes.
 - **Pins come from datasheets.** Every chip links to its maker's datasheet and the page its pins
   were read on. A chip that isn't in the catalog can't be built.
@@ -91,7 +96,6 @@ Photos of printed schematics and hand drawings have been tried little, so check 
 ## What it is not
 
 - **Not a simulator.** It makes sure your board matches your schematic, not that your schematic is right.
-- **Not a drawing tool.** Draw in LTspice, KiCad or Falstad and bring the picture here.
 - **Not a replacement for your eyes.** Compare the board with the schematic before you power it on.
 
 ## Privacy

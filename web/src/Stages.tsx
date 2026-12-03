@@ -1,8 +1,7 @@
 // The three stages of a build in the top bar: what is done, where you are, what is next.
 
-const NAMES = ['Snap', 'Check', 'Build'];
-
 interface Props {
+  names: string[];
   // The stage on screen.
   at: number;
   // The ones that can be opened.
@@ -10,11 +9,11 @@ interface Props {
   onOpen: (stage: number) => void;
 }
 
-export function Stages({ at, open, onOpen }: Props) {
+export function Stages({ names, at, open, onOpen }: Props) {
   return (
     <nav className="stages" aria-label="Stage">
       <ol>
-        {NAMES.map((name, i) => (
+        {names.map((name, i) => (
           <li key={name} data-state={i < at ? 'done' : i === at ? 'now' : 'next'}>
             <button aria-current={i === at ? 'step' : undefined} aria-disabled={!open[i]} onClick={() => open[i] && onOpen(i)}>
               <span className="stage-dot">

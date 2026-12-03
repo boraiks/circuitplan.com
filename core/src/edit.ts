@@ -104,6 +104,16 @@ export function setSupplyVolts(c: Circuit, net: string, volts: number): Circuit 
   };
 }
 
+// --- names ---
+
+// A name at a wire (IN, OUT): where a signal or a meter goes. One name for a wire; without a
+// name it has none any more.
+export function nameWire(c: Circuit, pin: string, name?: string): Circuit {
+  const mine = netOf(c, pin)?.pins ?? [pin];
+  const rest = (c.terminals ?? []).filter((t) => !mine.includes(t.pin) && t.name !== name);
+  return { ...c, terminals: name ? [...rest, { name, pin }] : rest };
+}
+
 // --- one leg ---
 
 // Where a leg is put: on a wire, on a pin that has none, on a supply, or nowhere.
@@ -203,9 +213,9 @@ export function removePart(c: Circuit, ref: string): Circuit {
 const PREFIX: Record<PartKind, string> = { resistor: 'R', capacitor: 'C', 'capacitor-polarized': 'C', led: 'D', diode: 'D', zener: 'D', ic: 'U' };
 const FAMILY_PREFIX: Record<Family, string> = { transistor: 'Q', potentiometer: 'RV', button: 'SW', display: 'DS', buzzer: 'BZ' };
 
-// Adds a part the reader missed. It starts unconnected, drawn beside the rest, and gets
-// the next free reference for its kind (R4, C3, ...).
-export function addPart(c: Circuit, kind: PartKind, value?: string, partId?: string, family?: Family): { circuit: Circuit; ref: string } {
+// Adds a part the reader missed. It starts unconnected, drawn beside the rest unless it is
+// given a place, and gets the next free reference for its kind (R4, C3, ...).
+export function addPart(c: Circuit, kind: PartKind, value?: string, partId?: string, family?: Family, at?: Spot): { circuit: Circuit; ref: string } {
   const prefix = family ? FAMILY_PREFIX[family] : PREFIX[kind];
   const used = new Set(c.parts.map((p) => p.ref));
   let n = 1;
@@ -215,8 +225,8 @@ export function addPart(c: Circuit, kind: PartKind, value?: string, partId?: str
   // A chip's box is wider than a part with two legs, whichever of the two is new.
   const box = kind === 'ic' && (!family || family === 'display');
   const boxes = c.parts.some((p) => p.kind === 'ic');
-  const x = spots.length ? Math.max(...spots.map((s) => s.x)) + (box || boxes ? 170 : 90) : 100;
-  const y = spots.length ? Math.round(spots.reduce((t, s) => t + s.y, 0) / spots.length / 10) * 10 : 100;
+  const x = at ? at.x : spots.length ? Math.max(...spots.map((s) => s.x)) + (box || boxes ? 170 : 90) : 100;
+  const y = at ? at.y : spots.length ? Math.round(spots.reduce((t, s) => t + s.y, 0) / spots.length / 10) * 10 : 100;
   const part: Part = kind === 'ic' ? { ref, kind, part: partId, ...(value ? { value } : {}) } : { ref, kind, value };
   const rot: 0 | 90 = kind === 'ic' ? 0 : 90;
   const layout: SchematicLayout = { ...(c.layout ?? { parts: {} }), parts: { ...(c.layout?.parts ?? {}), [ref]: { x, y, rot } } };

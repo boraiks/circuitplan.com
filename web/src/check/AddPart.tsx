@@ -111,11 +111,20 @@ interface Props {
   onAdd: (p: NewPart) => void;
   onSupply: (volts: number) => void;
   // A phone has one button for parts and wires.
-  onWire: () => void;
-  onCancel: () => void;
+  onWire?: () => void;
+  // Without it, the list is always there.
+  onCancel?: () => void;
+  // A part or a supply that the mouse takes out of the list.
+  onGrab?: (grabbed: Grabbed, e: React.PointerEvent) => void;
 }
 
-export function AddPart({ volts, onAdd, onSupply, onWire, onCancel }: Props) {
+export interface Grabbed {
+  icon: IconName;
+  part?: NewPart;
+  volts?: number;
+}
+
+export function AddPart({ volts, onAdd, onSupply, onWire, onCancel, onGrab }: Props) {
   const [text, setText] = useState('');
   // The voltage of a new supply, while it is being typed.
   const [typed, setTyped] = useState<string>();
@@ -142,7 +151,7 @@ export function AddPart({ volts, onAdd, onSupply, onWire, onCancel }: Props) {
   const tiles = (items: Item[]) => (
     <div className="tiles">
       {items.map((i) => (
-        <button key={i.id} className="tile" onClick={() => pick(i)}>
+        <button key={i.id} className="tile" onClick={() => pick(i)} onPointerDown={(e) => onGrab && e.pointerType === 'mouse' && e.button === 0 && (i.part || i.volts !== undefined) && onGrab(i, e)}>
           <PartIcon name={i.icon} />
           <span>
             {i.label}
@@ -189,9 +198,11 @@ export function AddPart({ volts, onAdd, onSupply, onWire, onCancel }: Props) {
     <div className="editor add-part">
       <div className="editor-head">
         <strong>Add a part</strong>
-        <button className="btn small" onClick={onCancel}>
-          Cancel
-        </button>
+        {onCancel && (
+          <button className="btn small" onClick={onCancel}>
+            Cancel
+          </button>
+        )}
       </div>
       <div className="search">
         <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
@@ -220,13 +231,15 @@ export function AddPart({ volts, onAdd, onSupply, onWire, onCancel }: Props) {
         )
       ) : (
         <>
-          <button className="tile add-wire" onClick={onWire}>
-            <WireIcon />
-            <span>
-              A wire
-              <small>From one leg to another</small>
-            </span>
-          </button>
+          {onWire && (
+            <button className="tile add-wire" onClick={onWire}>
+              <WireIcon />
+              <span>
+                A wire
+                <small>From one leg to another</small>
+              </span>
+            </button>
+          )}
           {all.map((g) => (
             <div key={g.name} className="kind-group" role="group" aria-label={g.name}>
               <div className="kind-name">{g.name}</div>
