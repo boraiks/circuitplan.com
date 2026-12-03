@@ -91,6 +91,7 @@ function layoutOf(x: unknown, refs: Set<string>): SchematicLayout {
       ? {}
       : { sides: byRef(l.sides, (v) => Object.fromEntries(SIDES.flatMap((s) => (object(v)[s] === undefined ? [] : [[s, list(object(v)[s], 60).map((p) => word(p))] as const])))) }),
     ...(l.symbols === undefined ? {} : { symbols: byRef(l.symbols, (v) => oneOf(v, SYMBOLS)) }),
+    ...(l.power === undefined ? {} : { power: byRef(l.power, (v) => ({ x: number(object(v).x, 100_000), y: number(object(v).y, 100_000) })) }),
     ...(l.units === undefined
       ? {}
       : { units: byRef(l.units, (v) => list(v, 20).map((u) => ({ unit: number(object(u).unit, 20), gate: oneOf<Gate>(object(u).gate, GATES), ...place(u) }))) }),
@@ -124,9 +125,11 @@ function circuitOf(x: unknown): Circuit {
 
 // --- the two ways ---
 
-// Doubts stay behind: a circuit is shared once they are settled.
+// Doubts stay behind: a circuit is shared once they are settled. So does where things were in the
+// photo, which isn't sent.
 export async function toShareCode(circuit: Circuit): Promise<string> {
   const { doubts: _, ...settled } = circuit;
+  if (settled.layout) settled.layout = { ...settled.layout, seen: undefined };
   const bytes = new TextEncoder().encode(JSON.stringify(settled));
   if (typeof CompressionStream === 'undefined') return `0${toBase64Url(bytes)}`;
   return `1${toBase64Url(await through(bytes, new CompressionStream('deflate-raw'), Infinity))}`;

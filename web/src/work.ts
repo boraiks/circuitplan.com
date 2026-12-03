@@ -17,6 +17,8 @@ export interface Work {
   // What the reading step had to say, and whether the circuit came from the demo reader or from
   // someone else's link.
   reading: { notes: string[]; demo: boolean; shared?: boolean } | null;
+  // The parts found the same as on the student's schematic, and what they were joined to then.
+  same?: Record<string, string>;
 }
 
 const WORK = 'circuitplan:work';
@@ -54,7 +56,7 @@ export function keptWork(): Work | null {
   try {
     // It may be from before an update of the site.
     const sound = validateCircuit(work.circuit, catalog).length === 0 && !work.circuit.doubts?.length;
-    return { circuit: work.circuit, passed: work.passed && sound, reading: work.reading ?? null };
+    return { circuit: work.circuit, passed: work.passed && sound, reading: work.reading ?? null, same: work.same ?? {} };
   } catch {
     return null;
   }

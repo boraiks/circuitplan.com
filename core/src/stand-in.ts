@@ -133,15 +133,18 @@ export function standIn(c: Circuit, catalog: Catalog, refs: string[], id: string
     how ||= plan.how;
   }
 
-  const layout: SchematicLayout = { ...c.layout, parts: { ...c.layout?.parts }, units: { ...c.layout?.units } };
+  const layout: SchematicLayout = { ...c.layout, parts: { ...c.layout?.parts }, units: { ...c.layout?.units }, seen: { ...c.layout?.seen } };
   for (const ref of refs) {
     delete layout.parts[ref];
     delete layout.units![ref];
+    delete layout.seen![ref];
   }
   for (const chip of chips) {
     const at = chip.members.map((r) => place(c, r));
     layout.parts[chip.ref] = { x: mean(at.map((p) => p.x)), y: mean(at.map((p) => p.y)) };
     layout.units![chip.ref] = chip.members.map((r, i) => ({ ...c.layout!.units![r][0], unit: units[i][0] }));
+    const spots = chip.members.flatMap((r) => c.layout?.seen?.[r]?.[0] ?? []);
+    if (spots.length === chip.members.length) layout.seen![chip.ref] = spots;
   }
   const doubts = c.doubts?.flatMap((d) => {
     const ends = d.pins.map(move);

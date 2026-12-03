@@ -168,3 +168,8 @@ test('a reading with nothing usable is refused', () => {
   assert.throws(() => checkReading({ parts: [], nets: [] }, catalog), ReadingError);
   assert.throws(() => checkReading({ parts: [{ ref: 'X1', kind: 'inductor' }], nets: [] }, catalog), ReadingError);
 });
+
+test('where each part was in the photo is kept, unless the reading gave no place', () => {
+  const { circuit } = checkReading(tiny([{ pins: [{ ref: 'U1', number: 2 }, { ref: 'R1' }] }]), catalog);
+  assert.deepEqual(circuit.layout?.seen, { R1: [{ x: 200, y: 500 }] });
+});

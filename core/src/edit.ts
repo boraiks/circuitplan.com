@@ -1,7 +1,8 @@
 // Edits the student makes on the Check screen. Each returns a new circuit and leaves the
 // old one untouched, so the screen can keep a history for undo.
 
-import type { Circuit, Doubt, Net, Part, PartKind, SchematicLayout } from './circuit.ts';
+import type { Family } from './catalog.ts';
+import type { Circuit, Doubt, Net, Part, PartKind, SchematicLayout, Supply } from './circuit.ts';
 
 const isSupply = (c: Circuit, net: string) => c.supplies.some((s) => s.net === net);
 
@@ -53,6 +54,80 @@ export function disconnectPin(c: Circuit, pin: string): Circuit {
   return net ? splitNet(c, net.name, [pin]) : c;
 }
 
+// --- supplies ---
+
+// "+5 V", "-12 V" or "ground".
+export const voltsName = (volts: number): string => (volts === 0 ? 'ground' : `${volts > 0 ? '+' : ''}${volts} V`);
+
+function supplyName(c: Circuit, volts: number, not?: string): string {
+  const name = volts === 0 ? 'GND' : `${volts > 0 ? '+' : ''}${volts}V`;
+  const taken = new Set(c.nets.map((n) => n.name).filter((n) => n !== not));
+  let free = name;
+  for (let i = 2; taken.has(free); i++) free = `${name}_${i}`;
+  return free;
+}
+
+// Joins a pin to a supply, which is made if the circuit has none like it. A pin that is on
+// another supply moves from there; any other wires of the pin come along.
+export function connectSupply(c: Circuit, pin: string, volts: number): Circuit {
+  const have = c.supplies.find((s) => s.volts === volts);
+  const now = netOf(c, pin);
+  if (have && now?.name === have.net) return c;
+  if (now && isSupply(c, now.name)) return connectSupply(disconnectPin(c, pin), pin, volts);
+  const supply: Supply = have ?? { net: supplyName(c, volts), volts };
+  const start = have ? c : { ...c, supplies: [...c.supplies, supply] };
+  const pins = [...(c.nets.find((n) => n.name === supply.net)?.pins ?? []), ...(now?.pins ?? [pin])];
+  const rest = start.nets.filter((n) => n.name !== supply.net && n !== now);
+  return { ...start, nets: [...rest, { name: supply.net, pins }] };
+}
+
+// Two supplies with the same voltage become one.
+export function setSupplyVolts(c: Circuit, net: string, volts: number): Circuit {
+  const supply = c.supplies.find((s) => s.net === net);
+  if (!supply || supply.volts === volts) return c;
+  const same = c.supplies.find((s) => s.volts === volts);
+  if (same) {
+    const moving = c.nets.find((n) => n.name === net)?.pins ?? [];
+    return {
+      ...c,
+      supplies: c.supplies.filter((s) => s !== supply),
+      nets: c.nets.filter((n) => n.name !== net).map((n) => (n.name === same.net ? { ...n, pins: [...n.pins, ...moving] } : n)),
+    };
+  }
+  // A name that says the old voltage would be wrong now.
+  const name = /^[+-]?\d/.test(net) ? supplyName(c, volts, net) : net;
+  return {
+    ...c,
+    supplies: c.supplies.map((s) => (s === supply ? { net: name, volts } : s)),
+    nets: c.nets.map((n) => (n.name === net ? { ...n, name } : n)),
+  };
+}
+
+// --- parts ---
+
+type Spot = { x: number; y: number };
+
+// Moves a part on the drawing. `key` is the part's reference; with "/2" it is the second piece
+// of a chip drawn piece by piece, with "/power" the box with the rest of such a chip's pins.
+export function movePart(c: Circuit, key: string, to: Spot): Circuit {
+  const [ref, piece] = key.split('/');
+  const layout: SchematicLayout = c.layout ?? { parts: {} };
+  if (piece === 'power') return { ...c, layout: { ...layout, power: { ...layout.power, [ref]: to } } };
+  const units = layout.units?.[ref];
+  if (piece !== undefined && units) return { ...c, layout: { ...layout, units: { ...layout.units, [ref]: units.map((u) => (String(u.unit) === piece ? { ...u, ...to } : u)) } } };
+  return { ...c, layout: { ...layout, parts: { ...layout.parts, [ref]: { ...layout.parts[ref], ...to } } } };
+}
+
+// A quarter turn clockwise on the drawing, for a part that isn't a box.
+export function turnPart(c: Circuit, key: string, from: Spot): Circuit {
+  const [ref, piece] = key.split('/');
+  const layout: SchematicLayout = c.layout ?? { parts: {} };
+  const turned = <T extends { rot?: 0 | 90 | 180 | 270 }>(p: T): T => ({ ...p, rot: (((p.rot ?? 0) + 90) % 360) as 0 | 90 | 180 | 270 });
+  const units = layout.units?.[ref];
+  if (piece !== undefined && units) return { ...c, layout: { ...layout, units: { ...layout.units, [ref]: units.map((u) => (String(u.unit) === piece ? turned(u) : u)) } } };
+  return { ...c, layout: { ...layout, parts: { ...layout.parts, [ref]: turned(layout.parts[ref] ?? { ...from }) } } };
+}
+
 // Removes a part the reader saw by mistake, with every connection to its pins.
 export function removePart(c: Circuit, ref: string): Circuit {
   const mine = (pin: string) => pin.startsWith(`${ref}.`);
@@ -61,25 +136,30 @@ export function removePart(c: Circuit, ref: string): Circuit {
     c.nets.map((n) => ({ ...n, pins: n.pins.filter((p) => !mine(p)) })),
   );
   const without = <T>(of: Record<string, T>) => Object.fromEntries(Object.entries(of).filter(([r]) => r !== ref));
-  const layout = c.layout ? { ...c.layout, parts: without(c.layout.parts), ...(c.layout.units ? { units: without(c.layout.units) } : {}), ...(c.layout.symbols ? { symbols: without(c.layout.symbols) } : {}) } : undefined;
+  const l = c.layout;
+  const layout = l && { ...l, parts: without(l.parts), ...(l.units ? { units: without(l.units) } : {}), ...(l.symbols ? { symbols: without(l.symbols) } : {}), ...(l.power ? { power: without(l.power) } : {}), ...(l.seen ? { seen: without(l.seen) } : {}) };
   const terminals = c.terminals?.filter((t) => !mine(t.pin));
   return { ...c, parts: c.parts.filter((p) => p.ref !== ref), nets, layout, ...(terminals ? { terminals } : {}), doubts: dropDoubts(c, (d) => d.pins.some(mine)) };
 }
 
 const PREFIX: Record<PartKind, string> = { resistor: 'R', capacitor: 'C', 'capacitor-polarized': 'C', led: 'D', diode: 'D', zener: 'D', ic: 'U' };
+const FAMILY_PREFIX: Record<Family, string> = { transistor: 'Q', potentiometer: 'RV', button: 'SW', display: 'DS', buzzer: 'BZ' };
 
 // Adds a part the reader missed. It starts unconnected, drawn beside the rest, and gets
 // the next free reference for its kind (R4, C3, ...).
-export function addPart(c: Circuit, kind: PartKind, value?: string, partId?: string): { circuit: Circuit; ref: string } {
-  const prefix = PREFIX[kind];
+export function addPart(c: Circuit, kind: PartKind, value?: string, partId?: string, family?: Family): { circuit: Circuit; ref: string } {
+  const prefix = family ? FAMILY_PREFIX[family] : PREFIX[kind];
   const used = new Set(c.parts.map((p) => p.ref));
   let n = 1;
   while (used.has(`${prefix}${n}`)) n++;
   const ref = `${prefix}${n}`;
-  const spots = Object.values(c.layout?.parts ?? {});
-  const x = spots.length ? Math.max(...spots.map((s) => s.x)) + 90 : 100;
+  const spots: Spot[] = [...Object.values(c.layout?.parts ?? {}), ...Object.values(c.layout?.units ?? {}).flat()];
+  // A chip's box is wider than a part with two legs, whichever of the two is new.
+  const box = kind === 'ic' && (!family || family === 'display');
+  const boxes = c.parts.some((p) => p.kind === 'ic');
+  const x = spots.length ? Math.max(...spots.map((s) => s.x)) + (box || boxes ? 170 : 90) : 100;
   const y = spots.length ? Math.round(spots.reduce((t, s) => t + s.y, 0) / spots.length / 10) * 10 : 100;
-  const part: Part = kind === 'ic' ? { ref, kind, part: partId } : { ref, kind, value };
+  const part: Part = kind === 'ic' ? { ref, kind, part: partId, ...(value ? { value } : {}) } : { ref, kind, value };
   const rot: 0 | 90 = kind === 'ic' ? 0 : 90;
   const layout: SchematicLayout = { ...(c.layout ?? { parts: {} }), parts: { ...(c.layout?.parts ?? {}), [ref]: { x, y, rot } } };
   return { circuit: { ...c, parts: [...c.parts, part], layout }, ref };

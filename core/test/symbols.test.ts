@@ -244,3 +244,9 @@ test('removing the chip takes its gates and names with it', () => {
   assert.deepEqual(Object.keys(after.layout?.units ?? {}), ['U2']);
   assert.deepEqual(after.terminals, [{ name: 'C', pin: 'U2.1Y' }]);
 });
+
+test('every piece of a chip keeps its own place in the photo', () => {
+  const { circuit } = checkReading({ parts: [gate('U1A', 'nand', 300, 300, '74LS00'), gate('U1B', 'nand', 600, 350)], nets: [{ pins: [o('U1A'), i('U1B')] }], supplies: [] }, catalog);
+  assert.deepEqual(circuit.layout?.units?.U1.map((u) => u.unit), [1, 2]);
+  assert.deepEqual(circuit.layout?.seen?.U1, [{ x: 300, y: 300 }, { x: 600, y: 350 }]);
+});

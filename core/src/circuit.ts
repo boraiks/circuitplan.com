@@ -43,10 +43,15 @@ export interface Supply {
 export interface SchematicLayout {
   parts: Record<string, { x: number; y: number; rot?: 0 | 90 | 180 | 270 }>;
   sides?: Record<string, Partial<Record<'left' | 'right' | 'top' | 'bottom', string[]>>>;
-  // Chips drawn one gate or op-amp at a time: where each piece sat.
   // Parts with a symbol of their own (a transistor, a button).
   symbols?: Record<string, DeviceSymbol>;
+  // Chips drawn one gate or op-amp at a time: where each piece sat.
   units?: Record<string, { unit: number; gate: Gate; x: number; y: number; rot?: 0 | 90 | 180 | 270 }[]>;
+  // Where the student moved the box with the rest of such a chip's pins.
+  power?: Record<string, { x: number; y: number }>;
+  // Roughly where each part was in the photo, 0 to 1000 across and down. One place for each
+  // piece, in the order of `units`. Says where to look; nothing else depends on it.
+  seen?: Record<string, { x: number; y: number }[]>;
 }
 
 // A connection the reader was not sure about (for example, two reads disagreed).

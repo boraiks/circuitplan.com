@@ -232,17 +232,19 @@ export function App() {
   // Build only opens for a circuit that went through the Check screen. A change takes it back there.
   const [passed, setPassed] = useState(saved?.passed ?? false);
   const [reading, setReading] = useState<Work['reading']>(saved?.reading ?? null);
+  const [same, setSame] = useState<Record<string, string>>(saved?.same ?? {});
   const [photo, setPhoto] = useState<PreparedImage | null>(keptPhoto);
   const [imageError, setImageError] = useState('');
   const opening = useRef(0);
   const [partTab, setPartTab] = useState(ALL);
 
-  useEffect(() => keepWork(circuit && { circuit, passed, reading }), [circuit, passed, reading]);
+  useEffect(() => keepWork(circuit && { circuit, passed, reading, same }), [circuit, passed, reading, same]);
 
   const openCircuit = (next: Circuit, from: Work['reading']) => {
     setCircuit(next);
     setPassed(false);
     setReading(from);
+    setSame({});
   };
   const ready = !!circuit && passed;
 
@@ -417,7 +419,10 @@ export function App() {
             setCircuit(c);
             setPassed(false);
           }}
-          photo={reading && !reading.shared ? photo?.url : undefined}
+          photo={reading && !reading.shared ? (photo ?? undefined) : undefined}
+          same={same}
+          onSame={setSame}
+          example={!reading}
           notes={reading?.notes}
           demo={reading?.demo}
           shared={reading?.shared}

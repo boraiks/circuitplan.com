@@ -115,3 +115,11 @@ test('a small link that unpacks to something huge is refused', async () => {
   assert.ok(code.length < 20_000);
   await refused(code);
 });
+
+test('where things were in the photo stays behind, where the student moved a box goes along', async () => {
+  const c = loadFixture('ne555-blinker');
+  const layout = { ...c.layout!, seen: { R1: [{ x: 1, y: 2 }] }, power: { U1: { x: 10, y: 20 } } };
+  const back = await fromShareCode(await toShareCode({ ...c, layout }), catalog);
+  assert.equal(back.layout!.seen, undefined);
+  assert.deepEqual(back.layout!.power, { U1: { x: 10, y: 20 } });
+});

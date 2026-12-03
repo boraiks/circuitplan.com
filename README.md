@@ -15,7 +15,8 @@ Free, no account, nothing to install. Works on a phone or a computer.
 
 1. **Snap.** Take a photo or a screenshot of your schematic. Copy our prompt and the photo into the
    AI chat you already use, then paste its answer back.
-2. **Check.** CircuitPlan draws what was read. Anything unsure is highlighted, and a tap fixes it.
+2. **Check.** CircuitPlan draws what was read next to your photo and goes through it with you, one
+   part at a time. Anything unsure is highlighted. Every part, wire and supply can be changed.
 3. **Build.** Follow the steps: power, chips, wires, parts. Each one shows what to pick up and
    which holes it goes in. A checklist comes before you turn the power on.
 

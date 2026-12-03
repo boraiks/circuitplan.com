@@ -122,7 +122,23 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .stages li[data-state='now'] .stage-dot { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 4px var(--accent-soft); }
 
 /* Check screen: the redrawn schematic and the side panel. */
-.sch-panel { display: flex; align-items: center; justify-content: center; padding: 12px; overflow: auto; }
+.sch-panel { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px; overflow: hidden; }
+/* The photo and our drawing, next to each other, or one above the other. */
+.sheets { flex: 1; min-height: 0; width: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.sheets[data-views='both'] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.sheets[data-views='both'] > * + * { border-left: 1px solid var(--line); }
+.sheets[data-views='both'][data-stacked] { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+.sheets[data-views='both'][data-stacked] > * + * { border-left: 0; border-top: 1px solid var(--line); }
+.photo-view { position: relative; min-height: 0; }
+.photo-view svg { display: block; width: 100%; height: 100%; }
+.photo-view svg[data-close] { touch-action: none; cursor: grab; }
+/* Where to look: a wide ring, with a light edge so that it shows on any photo. */
+.look, .look-edge { fill: none; vector-effect: non-scaling-stroke; transition: cx 0.25s, cy 0.25s, r 0.25s; }
+.look { stroke: var(--accent); stroke-width: 3; }
+.look-edge { stroke: #fff; stroke-width: 7; opacity: 0.8; }
+.sch .sch-ask { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2.5; vector-effect: non-scaling-stroke; transition: x 0.25s, y 0.25s, width 0.25s, height 0.25s; }
+.sch-moving .sch-ask { transition: none; }
+@media (prefers-reduced-motion: reduce) { .look, .look-edge, .sch .sch-ask { transition: none; } }
 .sch { width: 100%; height: 100%; max-height: 100%; }
 .sch path, .sch polyline, .sch rect { fill: none; stroke: var(--text); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .sch .sch-fill { fill: var(--card); }
@@ -166,7 +182,11 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 
 /* Check screen editing. */
 .sch-wrap { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
-.sch { touch-action: none; }
+/* One finger moves a part, or the page where there is none. */
+.sch { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.sch[data-zoomed] { touch-action: none; }
+.sch .sch-part { display: block; touch-action: none; }
+.sch-moving, .sch-moving * { cursor: grabbing !important; }
 .sch .sch-wire-hit { stroke: transparent; stroke-width: 14; }
 .sch .sch-wire-sel { stroke: var(--accent); stroke-width: 2.6; }
 .sch-hitable { cursor: pointer; }
@@ -175,14 +195,61 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .sch .sch-pin-from { fill: var(--accent); }
 .sch-zoom { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
 .sch-zoom button { border: 0; background: transparent; min-width: 30px; height: 28px; border-radius: 999px; font-size: 15px; color: var(--text-2); }
-.sch-zoom button:hover { background: var(--bg); color: var(--text); }
+.sch-zoom button:disabled { color: var(--line); cursor: default; }
+.sch-zoom button:not(:disabled):hover { background: var(--bg); color: var(--text); }
 .check-head { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.undo { display: flex; flex: none; gap: 2px; }
+.undo button { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 10px; background: transparent; color: var(--text-2); }
+.undo button:not(:disabled):hover { background: var(--bg); color: var(--text); }
+.undo button:disabled { color: #c6cac3; cursor: default; }
+/* One part at a time: is it the same on the student's schematic? */
+.ask { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; background: var(--accent-soft); }
+.ask-head { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: #0b5444; }
+.ask-head span:first-child { font-weight: 600; }
+.ask-bar { appearance: none; display: block; width: 100%; height: 4px; border: 0; border-radius: 2px; overflow: hidden; background: #cde6dc; }
+.ask-bar::-webkit-progress-bar { background: #cde6dc; }
+.ask-bar::-webkit-progress-value { background: var(--accent); transition: inline-size 0.25s; }
+.ask-bar::-moz-progress-bar { background: var(--accent); }
+/* Room for the longest question that is usual, so that the buttons stay where they are. */
+.ask-body { min-height: 74px; }
+.ask-body strong { font-size: 17px; }
+.ask-text { font-size: 15px; }
+.ask .btn { flex: 1; padding: 10px; }
+.ask-done { padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); color: #0b5444; font-size: 14px; font-weight: 600; }
+.pin-list { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 14px; }
+.pin-list li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.pin-list .pin-free { display: block; color: var(--text-2); font-size: 13px; }
+.pin-tag { font-family: var(--mono); font-size: 13px; color: var(--text-2); white-space: nowrap; }
+.pin-tag i { display: inline-block; min-width: 20px; font-style: normal; color: var(--text); font-weight: 600; }
+.editor-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+/* Each leg with what it is joined to. A tap changes that. */
+.pin-rows { display: flex; flex-direction: column; }
+.pin-rows button { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 7px 4px; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; font-size: 14px; }
+.pin-rows button:first-child { border-top: 0; }
+.pin-rows button::after { content: 'Change'; color: var(--accent); font-size: 13px; }
+.pin-rows button:hover { background: var(--bg); }
+.kind-group { display: flex; flex-direction: column; gap: 6px; }
+.kind-name { font-size: 12px; color: var(--text-2); }
 .btn.small { padding: 6px 12px; font-size: 13px; flex: none; }
 .btn:disabled { color: var(--line); cursor: default; }
 .btn.next:disabled { color: var(--on-accent); opacity: 0.4; }
 .btn.danger { color: var(--error); border-color: #efc9c9; }
 @media (max-width: 820px) {
   .main.check .sch-wrap { height: auto; }
+  /* The photo above, our drawing below. */
+  .sheets { grid-auto-flow: row; }
+  .sheets[data-views='both'], .sheets[data-views='both'][data-stacked] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; }
+  .sheets[data-views='both'] > * + * { border-left: 0; border-top: 1px solid var(--line); }
+  .photo-view { padding-bottom: 8px; }
+  .photo-view svg { height: auto; }
+  .sheets[data-views='both'] .photo-view svg, .main.check .sheets[data-views='both'] .sch { max-height: 27vh; }
+  /* The question, or what is being changed, stays at the bottom of the screen, under the pictures. */
+  .ask, .editor { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; padding: 12px var(--side) calc(12px + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px -12px rgba(22, 25, 29, 0.35); }
+  .ask-body { min-height: 60px; max-height: 28vh; overflow-y: auto; }
+  .editor { border-width: 1px 0 0; background: var(--card); max-height: 44vh; overflow-y: auto; }
+  .main.check:has(.ask, .editor) { padding-bottom: 262px; }
+  .main.check:has(.ask, .editor) .actions { position: static; }
+  .check-head .detail { display: none; }
   /* On narrow screens the page scrolls as a whole instead of each panel scrolling inside. */
   .app { height: auto; min-height: 100%; }
   .main { flex: none; }
@@ -192,7 +259,8 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .add-row .btn { flex: 1; }
 .kinds { display: flex; flex-wrap: wrap; gap: 6px; }
 .kinds button { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 4px 11px; font-size: 13px; color: var(--text-2); }
-.kinds button[aria-checked="true"] { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.kinds button:hover { border-color: var(--accent); color: var(--text); }
+.kinds button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
 .checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .checks button { width: 100%; text-align: left; border: 1px solid; border-radius: 10px; padding: 9px 11px; font-size: 13px; line-height: 1.4; }
 .checks .warning button { background: #fdf3d6; border-color: #f1d98c; color: #6b4d00; }
@@ -533,7 +601,7 @@ button.part-card:hover img { transform: translateY(-5px) scale(1.05); }
    reads, a green line sweeps the photo; with reduced motion it just sits across it. */
 .photo { display: block; max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 10px; }
 .photo-panel { position: relative; display: flex; align-items: center; justify-content: center; padding: 16px; overflow: hidden; background-image: radial-gradient(circle, #d6d9d3 1px, transparent 1.4px); background-size: 12px 12px; }
-.photo-panel .photo, .sch-panel .photo { border: 1px solid var(--line); background: #fff; box-shadow: 0 12px 30px -20px rgba(22, 25, 29, 0.5); }
+.photo-panel .photo { border: 1px solid var(--line); background: #fff; box-shadow: 0 12px 30px -20px rgba(22, 25, 29, 0.5); }
 .scan { position: absolute; inset: 0; pointer-events: none; overflow: hidden; background: rgba(14, 122, 98, 0.05); }
 .scan-line { position: absolute; left: 0; right: 0; top: 50%; height: 3px; background: var(--accent); box-shadow: 0 0 18px 6px rgba(14, 122, 98, 0.3); opacity: 0.85; }
 .demo-note { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); color: #0b5444; font-size: 13.5px; line-height: 1.4; }
@@ -557,8 +625,7 @@ button.part-card:hover img { transform: translateY(-5px) scale(1.05); }
 .read-notes { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; color: var(--text-2); }
 .read-notes summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--text); }
 .read-notes ul { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 0; padding-left: 18px; }
-.sch-panel { position: relative; }
-.sch-views { top: 12px; bottom: auto; z-index: 1; }
+.views.sch-views { position: static; flex: none; }
 @media (prefers-reduced-motion: no-preference) {
   .scan-line { animation: scan 1.6s ease-in-out infinite alternate; }
   .read-steps li[data-state='now']::before { animation: spin 0.8s linear infinite; }

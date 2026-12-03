@@ -4,7 +4,8 @@ import { GATE_REACH } from './schematic.ts';
 import type { Drawing, PartGeo, Pt, SupplyMark, TerminalMark } from './schematic.ts';
 
 export type Selection =
-  | { kind: 'part'; ref: string }
+  // The piece of it that was tapped, when it is drawn in pieces.
+  | { kind: 'part'; ref: string; key?: string }
   | { kind: 'wire'; index: number }
   | { kind: 'supply'; pin: string }
   | undefined;
@@ -15,8 +16,23 @@ interface Props {
   // While joining two pins, pins become the things to tap.
   connecting: boolean;
   connectFrom?: string;
+  // The part being asked about.
+  asked?: string;
   onSelect: (s: Selection) => void;
   onPickPin: (pin: string) => void;
+  // A part on its way to a new place, and dropped there. Without a place it goes back.
+  onMove: (key: string, to: Pt | undefined, dropped: boolean) => void;
+}
+
+const GRID = 10;
+const snap = (v: number) => Math.round(v / GRID) * GRID;
+
+// A part with its legs, and a little room around it.
+function around(g: PartGeo, room: number): { x: number; y: number; width: number; height: number } {
+  const xs = [g.box.minX, g.box.maxX, ...g.pins.map((p) => p.at.x)];
+  const ys = [g.box.minY, g.box.maxY, ...g.pins.map((p) => p.at.y)];
+  const [x, y] = [Math.min(...xs) - room, Math.min(...ys) - room];
+  return { x, y, width: Math.max(...xs) + room - x, height: Math.max(...ys) + room - y };
 }
 
 // Symbols are drawn along +x around (0, 0) and rotated into place.
@@ -254,6 +270,9 @@ function transistorName(drawing: Drawing, g: PartGeo): { x: number; y: number; a
   return spots.reduce((best, s) => (busy(s) < busy(best) ? s : best));
 }
 
+// Then its name goes underneath.
+const wiperUp = (g: PartGeo) => g.symbol === 'potentiometer' && g.pins.some((p) => p.name === 'W' && p.out.y < 0);
+
 // One part, or one piece of a chip, with its name and value.
 export function PartSymbol({ g, drawing }: { g: PartGeo; drawing: Drawing }) {
   const vertical = g.rot === 90 || g.rot === 270;
@@ -268,7 +287,7 @@ export function PartSymbol({ g, drawing }: { g: PartGeo; drawing: Drawing }) {
       ? beside
       : g.gate === 'opamp'
         ? { x: g.x + 10, y: g.y - half.y + 2, anchor: 'start' as const }
-        : { x: g.x, y: g.gate ? g.y - half.y - 5 : g.y - 31, anchor: 'middle' as const };
+        : { x: g.x, y: g.gate ? g.y - half.y - 5 : wiperUp(g) ? g.y + 22 : g.y - 31, anchor: 'middle' as const };
   const valueY = g.gate && !vertical ? g.y + half.y + (g.gate === 'opamp' ? 4 : 13) : name.y + (g.chip ? 14 : 13);
   return (
     <>
@@ -322,16 +341,20 @@ export function labelSide(drawing: Drawing, g: PartGeo): 1 | -1 {
   return busy(1) <= busy(-1) ? 1 : -1;
 }
 
-export function Schematic({ drawing, selection, connecting, connectFrom, onSelect, onPickPin }: Props) {
+export function Schematic({ drawing, selection, connecting, connectFrom, asked, onSelect, onPickPin, onMove }: Props) {
   const base = drawing.view;
   const [zoom, setZoom] = useState(1);
   const [centre, setCentre] = useState({ x: (base.minX + base.maxX) / 2, y: (base.minY + base.maxY) / 2 });
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<{ x: number; y: number; cx: number; cy: number; moved: boolean } | null>(null);
-  const w = (base.maxX - base.minX) / zoom;
-  const h = (base.maxY - base.minY) / zoom;
+  const grip = useRef<{ key: string; x: number; y: number; from: Pt; part: Pt; to?: Pt } | null>(null);
+  const dropped = useRef(false);
+  // The paper stays still under a part that is being moved.
+  const [held, setHeld] = useState<{ x: number; y: number; w: number; h: number }>();
+  const w = held?.w ?? (base.maxX - base.minX) / zoom;
+  const h = held?.h ?? (base.maxY - base.minY) / zoom;
   // Fully zoomed out, the view always follows the drawing (so a newly added part shows).
-  const view = zoom === 1 ? { x: (base.minX + base.maxX) / 2, y: (base.minY + base.maxY) / 2 } : centre;
+  const view = held ?? (zoom === 1 ? { x: (base.minX + base.maxX) / 2, y: (base.minY + base.maxY) / 2 } : centre);
 
   const fit = () => {
     setZoom(1);
@@ -339,9 +362,16 @@ export function Schematic({ drawing, selection, connecting, connectFrom, onSelec
   };
   const zoomBy = (f: number) =>
     setZoom((z) => {
-      if (z === 1) setCentre({ x: (base.minX + base.maxX) / 2, y: (base.minY + base.maxY) / 2 });
+      if (z === 1) setCentre(ask ? { x: ask.x, y: ask.y } : { x: (base.minX + base.maxX) / 2, y: (base.minY + base.maxY) / 2 });
       return Math.min(5, Math.max(1, z * f));
     });
+
+  // Zoomed in, the view goes along with the questions.
+  const ask = drawing.parts.find((g) => g.key === asked);
+  const [askX, askY] = [ask?.x, ask?.y];
+  useEffect(() => {
+    if (askX !== undefined && askY !== undefined) setCentre({ x: askX, y: askY });
+  }, [asked, askX, askY]);
 
   // Wheel zoom on desktop (not passive, so the page doesn't scroll instead).
   useEffect(() => {
@@ -355,20 +385,60 @@ export function Schematic({ drawing, selection, connecting, connectFrom, onSelec
     return () => el.removeEventListener('wheel', onWheel);
   }, []);
 
-  // Drag on empty paper to move around once zoomed in.
+  const onPaper = (e: React.PointerEvent): Pt => {
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svgRef.current!.getScreenCTM()!.inverse());
+    return { x: p.x, y: p.y };
+  };
+
+  // Drag a part to move it. Drag on empty paper to move around once zoomed in.
   const onPointerDown = (e: React.PointerEvent) => {
+    dropped.current = false;
+    if (e.button !== 0) return;
+    const key = connecting ? undefined : (e.target as Element).closest('[data-key]')?.getAttribute('data-key');
+    const part = drawing.parts.find((g) => g.key === key);
+    if (part) {
+      grip.current = { key: part.key, x: e.clientX, y: e.clientY, from: onPaper(e), part: { x: part.x, y: part.y } };
+      return;
+    }
     if (zoom === 1 || (e.target as Element).closest('.sch-hitable')) return;
     drag.current = { x: e.clientX, y: e.clientY, cx: centre.x, cy: centre.y, moved: false };
     (e.target as Element).setPointerCapture?.(e.pointerId);
   };
   const onPointerMove = (e: React.PointerEvent) => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const g = grip.current;
+    if (g) {
+      if (!g.to) {
+        // A finger that taps moves a little too.
+        if (Math.hypot(e.clientX - g.x, e.clientY - g.y) < 7) return;
+        svg.setPointerCapture(e.pointerId);
+        setHeld({ ...view, w, h });
+      }
+      const p = onPaper(e);
+      const to = { x: snap(g.part.x + p.x - g.from.x), y: snap(g.part.y + p.y - g.from.y) };
+      if (to.x === g.to?.x && to.y === g.to?.y) return;
+      g.to = to;
+      onMove(g.key, to, false);
+      return;
+    }
     const d = drag.current;
-    if (!d || !svgRef.current) return;
-    const scale = w / svgRef.current.clientWidth;
+    if (!d) return;
+    const scale = 1 / (svg.getScreenCTM()?.a || 1);
     d.moved = true;
     setCentre({ x: d.cx - (e.clientX - d.x) * scale, y: d.cy - (e.clientY - d.y) * scale });
   };
+  const letGo = (keep: boolean) => {
+    const g = grip.current;
+    grip.current = null;
+    if (!g?.to) return;
+    setHeld(undefined);
+    // The click that comes next is the end of the move.
+    dropped.current = true;
+    onMove(g.key, keep ? g.to : undefined, true);
+  };
   const onPointerUp = () => {
+    letGo(true);
     const d = drag.current;
     drag.current = null;
     if (d && !d.moved) onSelect(undefined);
@@ -379,17 +449,31 @@ export function Schematic({ drawing, selection, connecting, connectFrom, onSelec
     <div className="sch-wrap">
       <svg
         ref={svgRef}
-        className={`sch${connecting ? ' sch-connecting' : ''}`}
+        className={`sch${connecting ? ' sch-connecting' : ''}${held ? ' sch-moving' : ''}`}
+        data-zoomed={zoom > 1 ? '' : undefined}
         viewBox={`${view.x - w / 2} ${view.y - h / 2} ${w} ${h}`}
         role="img"
         aria-label="Schematic as read from your image"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
+        onPointerCancel={() => {
+          letGo(false);
+          drag.current = null;
+        }}
+        onClickCapture={(e) => {
+          if (dropped.current) e.stopPropagation();
+          dropped.current = false;
+        }}
         onClick={(e) => {
           if (zoom === 1 && e.target === svgRef.current) onSelect(undefined);
         }}
       >
+        {drawing.parts
+          .filter((g) => g.key === asked)
+          .map((g) => (
+            <rect key="asked" className="sch-ask" rx={14} {...around(g, 10)} />
+          ))}
         {drawing.wires.map((wire, i) => {
           const sel = selection?.kind === 'wire' && selection.index === i;
           const pts = wire.points.map((p) => `${p.x},${p.y}`).join(' ');
@@ -420,8 +504,9 @@ export function Schematic({ drawing, selection, connecting, connectFrom, onSelec
           return (
             <g
               key={g.key}
+              data-key={g.key}
               className={`sch-part sch-hitable${isSel ? ' sch-selected' : ''}`}
-              onClick={() => !connecting && onSelect({ kind: 'part', ref: g.part.ref })}
+              onClick={() => !connecting && onSelect({ kind: 'part', ref: g.part.ref, key: g.key })}
             >
               <PartSymbol g={g} drawing={drawing} />
               {/* A generous invisible target, so a finger can hit small symbols. */}

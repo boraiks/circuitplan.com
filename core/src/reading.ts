@@ -470,7 +470,8 @@ function spread(symbols: { x: number; y: number; w: number; h: number }[], tall:
 // Image positions (0 to 1000) to schematic units on a 10-unit grid, keeping the student's
 // arrangement. Two parts never land on the same spot.
 function layoutFrom(parts: WholePart[], entries: Map<string, CatalogEntry>, units: Map<string, DrawnUnit[]>, symbols: Map<string, DeviceSymbol>, tall: number): SchematicLayout {
-  const layout: SchematicLayout = { parts: {} };
+  const seen: NonNullable<SchematicLayout['seen']> = {};
+  const layout: SchematicLayout = { parts: {}, seen };
   const taken = new Set<string>();
   const drawnSizes = parts.flatMap((p) => units.get(p.ref)?.map((u) => ({ x: u.x, y: u.y, ...ROOM.gate })) ?? [{ x: p.x, y: p.y, ...(symbols.has(p.ref) && symbols.get(p.ref) !== 'display' ? ROOM.gate : p.kind === 'ic' ? ROOM.chip : p.rotation === 90 || p.rotation === 270 ? ROOM.upright : ROOM.flat) }]);
   const size = 0.6 * spread(drawnSizes, tall);
@@ -483,6 +484,9 @@ function layoutFrom(parts: WholePart[], entries: Map<string, CatalogEntry>, unit
   };
   for (const part of parts) {
     const drawn = units.get(part.ref);
+    // The middle of the photo is what a part without a position was given.
+    const spots = drawn ?? [part];
+    if (spots.every((p) => p.x !== 500 || p.y !== 500)) seen[part.ref] = spots.map(({ x, y }) => ({ x, y }));
     if (drawn) {
       // Drawn piece by piece; the chip itself is in the middle of them.
       (layout.units ??= {})[part.ref] = drawn.map((d) => ({ unit: d.unit, gate: d.gate, ...spot(d, 60), ...(d.rotation ? { rot: d.rotation } : {}) }));

@@ -426,22 +426,12 @@ function router(parts: PartGeo[], netOf: Map<string, string>) {
   }));
   const take = (net: string, points: Pt[]) => void used.push(...lines(points).map((line) => ({ net, line })));
 
-  const cost = (net: string, a: PinGeo, b: PinGeo, points: Pt[]) => {
+  // Stops as soon as it can't be less than `least` any more.
+  const cost = (net: string, a: PinGeo, b: PinGeo, points: Pt[], least: number) => {
     let c = 0;
     const path = lines(points);
     c += path.length * 4;
-    for (const line of path) {
-      c += (Math.abs(line[0].x - line[1].x) + Math.abs(line[0].y - line[1].y)) / 20;
-      c += boxes.filter((box) => crosses(line[0], line[1], box)).length * 60;
-      c += parts.filter((g) => hugs(line, g.box) && !g.pins.some((p) => isOn(p.at, line))).length * 20;
-      for (const s of soft) if (crosses(line[0], line[1], s.box)) c += s.weight;
-      c += pins.filter((p) => p !== a && p !== b && netOf.get(p.id) !== net && isOn(p.at, line)).length * 60;
-      for (const u of used) {
-        const over = shared(line, u.line);
-        if (u.net !== net) c += over > 0 ? 50 + over : crossing(line, u.line) ? 4 : 0;
-        else if (over > 0) c -= over / 40;
-      }
-    }
+    for (const line of path) c += (Math.abs(line[0].x - line[1].x) + Math.abs(line[0].y - line[1].y)) / 20;
     // Wires leave a pin the way it points.
     const ends: [PinGeo, Pt][] = [
       [a, points[1]],
@@ -451,7 +441,24 @@ function router(parts: PartGeo[], netOf: Map<string, string>) {
       const along = Math.sign(next.x - pin.at.x) * pin.out.x + Math.sign(next.y - pin.at.y) * pin.out.y;
       c += along < 0 ? 40 : along === 0 ? 1 : 0;
     }
-    return c;
+    // Lying on a wire of its own net is the only thing that makes it less.
+    let saved = 0;
+    for (const line of path) {
+      for (const u of used) if (u.net === net) saved += shared(line, u.line) / 40;
+    }
+    for (const line of path) {
+      if (c - saved >= least) return Infinity;
+      c += boxes.filter((box) => crosses(line[0], line[1], box)).length * 60;
+      c += parts.filter((g) => hugs(line, g.box) && !g.pins.some((p) => isOn(p.at, line))).length * 20;
+      for (const s of soft) if (crosses(line[0], line[1], s.box)) c += s.weight;
+      c += pins.filter((p) => p !== a && p !== b && netOf.get(p.id) !== net && isOn(p.at, line)).length * 60;
+      for (const u of used) {
+        if (u.net === net) continue;
+        const over = shared(line, u.line);
+        c += over > 0 ? 50 + over : crossing(line, u.line) ? 4 : 0;
+      }
+    }
+    return c - saved;
   };
 
   const between = (net: string, a: PinGeo, b: PinGeo): Pt[] => {
@@ -480,7 +487,7 @@ function router(parts: PartGeo[], netOf: Map<string, string>) {
     let best = ways[0];
     let least = Infinity;
     for (const way of ways) {
-      const c = cost(net, a, b, way);
+      const c = cost(net, a, b, way, least);
       if (c < least - 1e-9) [best, least] = [way, c];
     }
     take(net, best);
@@ -552,10 +559,11 @@ export function drawSchematic(circuit: Circuit, catalog: Catalog): Drawing {
       parts.find((g) => g.part === part)!.value = part.part;
       continue;
     }
-    const box = chipGeometry(part, entry, { x, y: low + 110 }, {}, left, { w: 100, h: 70 });
+    const moved = circuit.layout?.power?.[part.ref];
+    const box = chipGeometry(part, entry, moved ?? { x, y: low + 110 }, {}, left, { w: 100, h: 70 });
     box.key = `${part.ref}/power`;
     parts.push(box);
-    x += box.box.maxX - box.box.minX + 60;
+    if (!moved) x += box.box.maxX - box.box.minX + 60;
   }
   const pinAt = new Map(parts.flatMap((g) => g.pins.map((p) => [p.id, p] as const)));
   const boxes = parts.map((g) => g.box);

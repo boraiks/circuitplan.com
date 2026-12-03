@@ -441,7 +441,7 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
   }
 
   // Layout: the main read's, plus where the other read saw what only it saw.
-  const layout: SchematicLayout = { parts: { ...(a.layout?.parts ?? {}) }, ...(a.layout?.sides ? { sides: { ...a.layout.sides } } : {}), ...(a.layout?.units ? { units: { ...a.layout.units } } : {}), ...(a.layout?.symbols ? { symbols: { ...a.layout.symbols } } : {}) };
+  const layout: SchematicLayout = { parts: { ...(a.layout?.parts ?? {}) }, ...(a.layout?.sides ? { sides: { ...a.layout.sides } } : {}), ...(a.layout?.units ? { units: { ...a.layout.units } } : {}), ...(a.layout?.symbols ? { symbols: { ...a.layout.symbols } } : {}), seen: { ...a.layout?.seen } };
   const spots = new Set(Object.values(layout.parts).map((s) => `${s.x},${s.y}`));
   for (const p of b.parts) {
     const ref = refFor.get(p.ref)!;
@@ -452,6 +452,8 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
       spots.add(`${at.x},${y}`);
       layout.parts[ref] = { ...at, y };
     }
+    const seen = b.layout?.seen?.[p.ref];
+    if (seen && !layout.seen![ref]) layout.seen![ref] = seen;
     const symbol = b.layout?.symbols?.[p.ref];
     if (symbol && onlyOther.has(ref) && !layout.symbols?.[ref]) (layout.symbols ??= {})[ref] = symbol;
     const units = b.layout?.units?.[p.ref];
