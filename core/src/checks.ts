@@ -23,7 +23,11 @@ export interface CheckResult {
     | 'TRANSISTOR_UPSIDE_DOWN'
     | 'DISPLAY_NO_RESISTOR'
     | 'BUZZER_VOLTAGE'
-    | 'ZENER_NO_RESISTOR';
+    | 'ZENER_NO_RESISTOR'
+    | 'REGULATOR_REVERSED'
+    | 'SUPPLY_ON_OUTPUT'
+    | 'PULLUP_MISSING'
+    | 'PIN_OPEN';
   message: string;
   refs: string[];
 }
@@ -34,10 +38,30 @@ const LAB_RESISTOR_WATTS = 0.25;
 export function electricalChecks(c: Circuit, catalog: Catalog): CheckResult[] {
   const out: CheckResult[] = [];
   const netOf = (pin: string) => c.nets.find((n) => n.pins.includes(pin));
+  // What a regulator puts on its wire: volts, or undefined for one that can be set.
+  const made = new Map<string, number | undefined>();
+  for (const p of c.parts) {
+    const entry = p.part ? catalog.entry(p.part) : undefined;
+    const net = entry?.family === 'regulator' ? netOf(`${p.ref}.${entry.pins.find((x) => x.type === 'output')?.name}`) : undefined;
+    if (net && !c.supplies.some((s) => s.net === net.name)) made.set(net.name, entry!.outputVolts);
+  }
   const voltsOf = (pin: string) => {
     const net = netOf(pin);
-    return net ? c.supplies.find((s) => s.net === net.name)?.volts : undefined;
+    return net ? (c.supplies.find((s) => s.net === net.name)?.volts ?? made.get(net.name)) : undefined;
   };
+  // On a supply, on a regulator's output, or fed through a switch or the like.
+  const isFed = (pin: string): boolean => {
+    const net = netOf(pin);
+    if (!net) return false;
+    return voltsOf(pin) !== undefined || made.has(net.name) || net.pins.some((p) => p !== pin && feeds(p));
+  };
+  const feeds = (pin: string): boolean => {
+    const part = c.parts.find((x) => x.ref === pin.slice(0, pin.indexOf('.')));
+    if (part?.kind === 'diode' || part?.kind === 'inductor') return true;
+    const family = part?.part ? catalog.entry(part.part)?.family : undefined;
+    return family === 'switch' || family === 'button' || family === 'transistor' || family === 'mosfet';
+  };
+  const signed = (v: number) => `${v > 0 ? '+' : ''}${v} V`;
   const hasResistor = (pin: string) => {
     const net = netOf(pin);
     if (!net) return false;
@@ -48,6 +72,24 @@ export function electricalChecks(c: Circuit, catalog: Catalog): CheckResult[] {
   };
 
   function deviceChecks(ref: string, entry: CatalogEntry, pin: (name: string) => string): void {
+    if (entry.family === 'mosfet') {
+      const vs = voltsOf(pin('S'));
+      const all = c.supplies.map((s) => s.volts);
+      const [high, low] = [Math.max(...all), Math.min(...all)];
+      const n = entry.polarity === 'n';
+      if (vs !== undefined && high > low && vs === (n ? high : low)) {
+        out.push({
+          severity: 'danger',
+          code: 'TRANSISTOR_UPSIDE_DOWN',
+          message: `${ref} looks upside down: the source of ${n ? 'an N-channel' : 'a P-channel'} MOSFET goes to the ${n ? 'lower' : 'higher'} voltage side, and here it is on ${signed(vs)}. Built like this it is always on and can burn out.`,
+          refs: [ref],
+        });
+      }
+      if (!netOf(pin('G')) && !c.terminals?.some((t) => t.pin === pin('G'))) {
+        out.push({ severity: 'warning', code: 'INPUT_FLOATING', message: `The gate of ${ref} has nothing connected. It can switch on by itself.`, refs: [ref] });
+      }
+    }
+    if (entry.family === 'regulator') regulatorChecks(ref, entry, pin);
     if (entry.family === 'transistor') {
       const [vb, ve] = [voltsOf(pin('B')), voltsOf(pin('E'))];
       if (vb !== undefined && ve !== undefined && Math.abs(vb - ve) > 1) {
@@ -83,6 +125,45 @@ export function electricalChecks(c: Circuit, catalog: Catalog): CheckResult[] {
       else if (v > range.max) out.push({ severity: 'danger', code: 'BUZZER_VOLTAGE', message: `${ref} takes ${range.min} to ${range.max} V, and this circuit gives it ${v} V.`, refs: [ref] });
       else if (v > 0 && v < range.min) out.push({ severity: 'warning', code: 'BUZZER_VOLTAGE', message: `${ref} needs at least ${range.min} V, and this circuit gives it ${v} V.`, refs: [ref] });
     }
+  }
+
+  // Too much, too little or the wrong way round between a part's supply pins.
+  function supplyCheck(ref: string, entry: CatalogEntry, v: number, what: string): void {
+    const range = entry.limits?.supplyVolts;
+    const most = entry.limits?.absoluteMaxSupplyVolts;
+    if (range ? v > range.max : most !== undefined && v > most) {
+      out.push({
+        severity: most !== undefined && v > most ? 'danger' : 'warning',
+        code: 'CHIP_OVERVOLTAGE',
+        message: `${ref} (${entry.partNumber}) is rated for ${range ? `${range.min} to ${range.max}` : `at most ${most}`} V${what}, and this circuit gives it ${v} V.`,
+        refs: [ref],
+      });
+    } else if (range && v < range.min) {
+      out.push({ severity: 'warning', code: 'CHIP_UNDERVOLTAGE', message: `${ref} (${entry.partNumber}) needs at least ${range.min} V${what}, and this circuit gives it ${v} V.`, refs: [ref] });
+    }
+  }
+
+  function regulatorChecks(ref: string, entry: CatalogEntry, pin: (name: string) => string): void {
+    const input = entry.pins.find((p) => p.type === 'supply' || p.type === 'negative-supply')!;
+    const ground = entry.pins.find((p) => p.type === 'ground');
+    const output = entry.pins.find((p) => p.type === 'output')!;
+    if (!isFed(pin(input.name))) {
+      out.push({ severity: 'warning', code: 'CHIP_UNPOWERED', message: `${ref} pin ${input.number} (${input.name}) isn't connected to the supply. Nothing comes out of it without that.`, refs: [ref] });
+    }
+    for (const p of entry.pins.filter((x) => x.type === 'ground' || x.type === 'terminal')) {
+      if (!netOf(pin(p.name))) out.push({ severity: 'warning', code: 'PIN_OPEN', message: `${ref} pin ${p.number} (${p.name}) has no wire. Without it the voltage that comes out is wrong.`, refs: [ref] });
+    }
+    const net = netOf(pin(output.name));
+    const supply = c.supplies.find((s) => s.net === net?.name);
+    if (supply) {
+      out.push({ severity: 'danger', code: 'SUPPLY_ON_OUTPUT', message: `${ref} pin ${output.number} (${output.name}) is an output, and ${supply.volts === 0 ? 'it goes straight to ground' : `the ${signed(supply.volts)} supply goes straight to it`}. Both can be damaged.`, refs: [ref] });
+    }
+    const [vin, vgnd] = [voltsOf(pin(input.name)), ground && voltsOf(pin(ground.name))];
+    if (vin === undefined || vgnd === undefined) return;
+    const v = input.type === 'negative-supply' ? vgnd - vin : vin - vgnd;
+    if (v < 0) {
+      out.push({ severity: 'danger', code: 'REGULATOR_REVERSED', message: `${ref} (${entry.partNumber}) is made for a ${input.type === 'negative-supply' ? 'negative' : 'positive'} voltage, and its input is on ${signed(vin)}. It will be damaged.`, refs: [ref] });
+    } else supplyCheck(ref, entry, v, ' at its input');
   }
 
   for (const part of c.parts) {
@@ -145,44 +226,25 @@ export function electricalChecks(c: Circuit, catalog: Catalog): CheckResult[] {
       const entry = catalog.entry(part.part);
       if (!entry) continue;
       const pin = (name: string) => `${part.ref}.${name}`;
-      if (entry.family) {
+      if (entry.family && entry.family !== 'sensor') {
         deviceChecks(part.ref, entry, pin);
         continue;
       }
       const supplies = entry.pins.filter((p) => p.type === 'supply');
       const grounds = entry.pins.filter((p) => p.type === 'ground' || p.type === 'negative-supply');
       for (const p of [...supplies, ...grounds]) {
-        if (voltsOf(pin(p.name)) === undefined) {
+        if (!isFed(pin(p.name))) {
           out.push({
             severity: 'warning',
             code: 'CHIP_UNPOWERED',
-            message: `${part.ref} pin ${p.number} (${p.name}) isn't connected to ${p.type === 'ground' ? 'the ground' : p.type === 'negative-supply' ? 'the negative supply or ground' : 'the supply'}. The chip won't work without it.`,
+            message: `${part.ref} pin ${p.number} (${p.name}) isn't connected to ${p.type === 'ground' ? 'the ground' : p.type === 'negative-supply' ? 'the negative supply or ground' : 'the supply'}. The ${entry.family ?? 'chip'} won't work without it.`,
             refs: [part.ref],
           });
         }
       }
       const vTop = supplies.map((p) => voltsOf(pin(p.name))).find((v) => v !== undefined);
       const vBottom = grounds.map((p) => voltsOf(pin(p.name))).find((v) => v !== undefined);
-      const range = entry.limits?.supplyVolts;
-      if (vTop !== undefined && vBottom !== undefined && range) {
-        const v = vTop - vBottom;
-        const abs = entry.limits?.absoluteMaxSupplyVolts;
-        if (v > range.max) {
-          out.push({
-            severity: abs !== undefined && v > abs ? 'danger' : 'warning',
-            code: 'CHIP_OVERVOLTAGE',
-            message: `${part.ref} (${entry.partNumber}) is rated for ${range.min} to ${range.max} V, and this circuit gives it ${v} V.`,
-            refs: [part.ref],
-          });
-        } else if (v < range.min) {
-          out.push({
-            severity: 'warning',
-            code: 'CHIP_UNDERVOLTAGE',
-            message: `${part.ref} (${entry.partNumber}) needs at least ${range.min} V, and this circuit gives it ${v} V.`,
-            refs: [part.ref],
-          });
-        }
-      }
+      if (vTop !== undefined && vBottom !== undefined) supplyCheck(part.ref, entry, vTop - vBottom, '');
       // A gate or op-amp nothing is wired to is simply spare; only its used neighbours count.
       const named = new Set(c.terminals?.map((t) => t.pin));
       const inUse = (unit: number) => entry.pins.some((x) => x.unit === unit && (netOf(pin(x.name)) || named.has(pin(x.name))));
@@ -195,6 +257,29 @@ export function electricalChecks(c: Circuit, catalog: Catalog): CheckResult[] {
             message: `${part.ref} pin ${p.number} (${p.name}) is an input with nothing connected. Floating inputs make chips behave randomly.`,
             refs: [part.ref],
           });
+        }
+      }
+      // Legs that are no inputs but do nothing without a wire: an emitter, a compensation pin.
+      const used = entry.pins.some((p) => p.type !== 'nc' && netOf(pin(p.name)));
+      for (const p of entry.pins.filter((x) => x.type === 'terminal' && !x.optional)) {
+        if (!used || netOf(pin(p.name)) || named.has(pin(p.name))) continue;
+        out.push({ severity: 'warning', code: 'PIN_OPEN', message: `${part.ref} pin ${p.number} (${p.name}) has no wire. Check where it goes: the ${entry.partNumber} needs it.`, refs: [part.ref] });
+      }
+      // An output that only pulls down leaves its wire in the air when it is off.
+      if (entry.openOutput) {
+        for (const p of entry.pins.filter((x) => x.type === 'output')) {
+          const net = netOf(pin(p.name));
+          if (!net || voltsOf(pin(p.name)) !== undefined) continue;
+          const others = net.pins.filter((x) => x !== pin(p.name));
+          const onlyInputs = others.every((x) => {
+            const other = c.parts.find((y) => y.ref === x.slice(0, x.indexOf('.')));
+            const e = other?.part ? catalog.entry(other.part) : undefined;
+            const t = e && !e.family ? e.pins.find((y) => y.name === x.slice(x.indexOf('.') + 1))?.type : undefined;
+            return t === 'input' || t === 'output';
+          });
+          if (others.length && onlyInputs) {
+            out.push({ severity: 'warning', code: 'PULLUP_MISSING', message: `${part.ref} pin ${p.number} (${p.name}) can only pull down. Its wire needs a resistor to the supply, or it never goes high.`, refs: [part.ref] });
+          }
         }
       }
     }

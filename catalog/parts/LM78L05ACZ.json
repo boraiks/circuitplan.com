@@ -1,0 +1,45 @@
+{
+  "id": "LM78L05ACZ",
+  "kind": "ic",
+  "description": "5 V regulator, small",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "LM78L05ACZ",
+  "printedAs": ["78L05", "LM78L05", "LM78L05A", "UA78L05", "L78L05"],
+  "family": "regulator",
+  "outputVolts": 5,
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "OUT", "type": "output" },
+    { "number": 2, "name": "GND", "type": "ground" },
+    { "number": 3, "name": "IN", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 7, "max": 20 },
+    "absoluteMaxSupplyVolts": 35
+  },
+  "source": {
+    "title": "LM78L 100-mA Fixed Output Linear Regulator",
+    "document": "SNVS754O",
+    "revision": "O, revised August 2026",
+    "url": "https://www.ti.com/lit/ds/symlink/lm78l.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "LP package (TO-92), bottom view, and the pin table",
+    "limitsPage": 5,
+    "limitsReference": "Absolute Maximum Ratings on page 4; LM78L05 output voltage, 7 V to 20 V in, on page 5",
+    "packagePage": 33,
+    "packageReference": "Package option addendum: LM78L05ACZ is TO-92 (LP), 3 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 3, the limits on pages 4 and 5, and the package on page 33 of the PDF. VIN and VOUT are IN and OUT here."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

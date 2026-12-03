@@ -7,19 +7,14 @@ import type { DeviceSymbol } from './devices.ts';
 
 export const CIRCUIT_FORMAT = 'circuitplan/circuit@0';
 
-export type PartKind =
-  | 'resistor'
-  | 'capacitor'
-  | 'capacitor-polarized'
-  | 'led'
-  | 'diode'
-  | 'zener'
-  | 'ic';
+export const PART_KINDS = ['resistor', 'capacitor', 'capacitor-polarized', 'inductor', 'led', 'diode', 'zener', 'photoresistor', 'thermistor', 'ic'] as const;
+export type PartKind = (typeof PART_KINDS)[number];
 
 export interface Part {
   ref: string;
   kind: PartKind;
-  // Resistance or capacitance as written on the schematic ("4k7", "10u"). Colour for LEDs.
+  // Resistance, capacitance or inductance as written on the schematic ("4k7", "10u"). Colour for
+  // LEDs.
   value?: string;
   // Catalog id for parts whose pins come from the verified catalog: kind "ic" is every one of
   // them, chips as well as transistors, buttons and displays.
@@ -83,10 +78,16 @@ export const GENERIC_PINS: Partial<Record<PartKind, readonly string[]>> = {
   resistor: ['1', '2'],
   capacitor: ['1', '2'],
   'capacitor-polarized': ['+', '-'],
+  inductor: ['1', '2'],
   led: ['A', 'K'],
   diode: ['A', 'K'],
   zener: ['A', 'K'],
+  photoresistor: ['1', '2'],
+  thermistor: ['1', '2'],
 };
+
+// Either way round is the same.
+export const SAME_ENDS: ReadonlySet<PartKind> = new Set<PartKind>(['resistor', 'capacitor', 'inductor', 'photoresistor', 'thermistor']);
 
 export interface PinRef {
   ref: string;

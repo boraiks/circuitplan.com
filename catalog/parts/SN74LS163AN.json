@@ -1,0 +1,56 @@
+{
+  "id": "SN74LS163AN",
+  "kind": "ic",
+  "description": "4-bit counter, clears on the clock",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74LS163AN",
+  "printedAs": ["74163", "74LS163", "74LS163A"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "CLR'", "type": "input" },
+    { "number": 2, "name": "CLK", "type": "input" },
+    { "number": 3, "name": "A", "type": "input" },
+    { "number": 4, "name": "B", "type": "input" },
+    { "number": 5, "name": "C", "type": "input" },
+    { "number": 6, "name": "D", "type": "input" },
+    { "number": 7, "name": "ENP", "type": "input" },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "LOAD'", "type": "input" },
+    { "number": 10, "name": "ENT", "type": "input" },
+    { "number": 11, "name": "QD", "type": "output" },
+    { "number": 12, "name": "QC", "type": "output" },
+    { "number": 13, "name": "QB", "type": "output" },
+    { "number": 14, "name": "QA", "type": "output" },
+    { "number": 15, "name": "RCO", "type": "output" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "Synchronous 4-Bit Counters",
+    "document": "SDLS060",
+    "revision": "revised March 1988",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74ls161a.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The top-view drawing for '160 to '163 (SN74LS163A: D or N package)",
+    "limitsPage": 14,
+    "limitsReference": "Absolute maximum ratings and recommended operating conditions (SN74LS column)",
+    "packagePage": 25,
+    "packageReference": "Package option addendum: SN74LS163AN is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 1, the limits on page 14, and the package on page 25 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

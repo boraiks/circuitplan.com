@@ -107,11 +107,11 @@ test('gates each marked 7400 without a chip reference share a chip', () => {
 
 test('a gate no verified chip has is shown but not built', () => {
   const { circuit, notes, unclear } = checkReading(
-    { parts: [gate('G1', 'nand', 500, 300)], nets: [{ label: 'A', pins: [i('G1')] }, { label: 'B', pins: [i('G1')] }, { label: 'C', pins: [i('G1')] }], supplies: [] },
+    { parts: [gate('G1', 'xnor', 500, 300)], nets: [{ label: 'A', pins: [i('G1')] }, { label: 'B', pins: [i('G1')] }, { label: 'C', pins: [i('G1')] }], supplies: [] },
     catalog,
   );
   assert.ok(unclear > 0);
-  assert.ok(notes.some((n) => n.includes('3-input NAND gate')));
+  assert.ok(notes.some((n) => n.includes('3-input XNOR gate')));
   assert.ok(validateCircuit(circuit, catalog).some((x) => x.code === 'UNVERIFIED_PART'));
 });
 

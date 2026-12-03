@@ -8,8 +8,8 @@
 // Which of four equal gates is used when nothing is printed makes no difference to the
 // circuit; which pins that gate has always comes from the catalog.
 
-import { GATES } from './catalog.ts';
-import type { Catalog, CatalogEntry, CatalogPin, Gate } from './catalog.ts';
+import { drawnAs, GATES } from './catalog.ts';
+import type { Catalog, CatalogEntry, CatalogPin, Gate, Inside } from './catalog.ts';
 import { inputsOf, inUnit, isPower, unitsOf } from './chip-units.ts';
 import { isObject, labelAgrees, listed, matchPart, normCode, normNet, normRef, text } from './naming.ts';
 import { powerFor } from './power.ts';
@@ -72,7 +72,7 @@ const OUT = new Set(['OUT', 'OUTPUT', 'Y', 'Q', 'F', 'O']);
 // References that name a whole chip; any other one (G1, A1) names a single gate.
 const CHIP_REF = /^(U|IC)\d+$/;
 
-const GATE_NAME: Record<Gate, string> = {
+const GATE_NAME: Record<Inside, string> = {
   and: 'AND gate',
   or: 'OR gate',
   not: 'inverter',
@@ -82,6 +82,8 @@ const GATE_NAME: Record<Gate, string> = {
   xnor: 'XNOR gate',
   buffer: 'buffer',
   opamp: 'op-amp',
+  comparator: 'comparator',
+  amplifier: 'amplifier',
 };
 
 const a = (name: string) => `${/^[AEIOX]/i.test(name) ? 'an' : 'a'} ${name}`;
@@ -203,8 +205,10 @@ function formChips(symbols: Symbol[], rest: unknown[], catalog: Catalog, tell: T
     const printed = s.printed || symbols.find((o) => s.base && o.base === s.base && o.printed)?.printed || '';
     if (printed) {
       const { entry } = matchPart(printed, catalog);
-      if (!entry || !s.gate || entry.gate === s.gate) return entry;
-      if (!entry.gate || (entry.gate === 'opamp') !== (s.gate === 'opamp')) {
+      if (!entry || !s.gate) return entry;
+      const inside = entry.gate && drawnAs(entry.gate);
+      if (inside === s.gate) return entry;
+      if (!entry.gate || (inside === 'opamp') !== (s.gate === 'opamp')) {
         tell.flag(`${s.ref} is drawn as ${a(GATE_NAME[s.gate])}, but the ${entry.id} isn't one, so it was left out.`);
         return undefined;
       }
@@ -212,8 +216,10 @@ function formChips(symbols: Symbol[], rest: unknown[], catalog: Catalog, tell: T
       return entry;
     }
     if (!s.gate) return undefined;
-    const fits = catalog.entries().filter((e) => e.gate === s.gate && (s.gate === 'opamp' || inputsOf(e) === gateInputs(s)));
-    return fits.length === 1 ? fits[0] : undefined;
+    // An open output needs a resistor the schematic doesn't show.
+    const fits = catalog.entries().filter((e) => e.gate === s.gate && !e.openOutput && (s.gate === 'opamp' || inputsOf(e) === gateInputs(s)));
+    const usual = fits.filter((e) => e.usual || !fits.some((o) => o.usual));
+    return usual.length === 1 ? usual[0] : undefined;
   };
 
   const chips: Chip[] = [];
@@ -322,7 +328,7 @@ function connect(s: Symbol, unit: number, chip: Chip, tell: Tell): void {
 }
 
 // Connects power pins that are not drawn. Says what was done.
-function addPower(chip: Chip, nets: unknown[], supplies: unknown[]): string {
+export function addPower(chip: { ref: string; entry: CatalogEntry }, nets: unknown[], supplies: unknown[]): string {
   type RawNet = { label?: unknown; pins: unknown[] };
   const list = nets.filter((n): n is RawNet => isObject(n) && Array.isArray(n.pins));
   const known = supplies.filter(isObject).flatMap((s) => (typeof s.volts === 'number' && normNet(text(s.label)) ? [{ net: normNet(text(s.label)), volts: s.volts }] : []));

@@ -16,7 +16,7 @@ const VIEWS: { id: PartView; label: string }[] = [
   { id: 'tilted', label: 'Tilted' },
 ];
 
-// On a phone the names have the most room in the top view.
+// On a phone the names of many legs have the most room in the top view.
 const narrow = isUpright();
 
 const STATE: Record<LibraryItem['state'], string> = {
@@ -64,11 +64,13 @@ function Sources({ item }: { item: LibraryItem }) {
 }
 
 export function PartPage({ item, onBack, onReview }: { item: LibraryItem; onBack: () => void; onReview: () => void }) {
-  const [view, setView] = useState<PartView>(narrow && item.chip ? 'top' : 'tilted');
+  const [view, setView] = useState<PartView>(narrow && item.legs.length > 4 ? 'top' : 'tilted');
   const [leg, setLeg] = useState<number | null>(null);
   const [reporting, setReporting] = useState(false);
   const chip = item.chip;
   const volts = chip?.limits?.supplyVolts;
+  // A negative regulator: its input is below ground.
+  const below = (chip?.outputVolts ?? 0) < 0;
   const chosen = item.legs.find((l) => l.number === leg);
 
   const legList = (
@@ -120,11 +122,12 @@ export function PartPage({ item, onBack, onReview }: { item: LibraryItem; onBack
         {volts && (
           <p className="part-volts">
             <strong>
-              {volts.min} to {volts.max} V
+              {below ? `-${volts.max} to -${volts.min} V` : `${volts.min} to ${volts.max} V`}
             </strong>
-            {chip.pins.some((p) => p.type === 'negative-supply') ? ' between its two power pins' : ' supply'}
+            {chip.family === 'regulator' ? ' at its input' : chip.pins.some((p) => p.type === 'negative-supply') ? ' between its two power pins' : ' supply'}
           </p>
         )}
+        {item.note && <p className="part-note">{item.note}</p>}
         {chip ? (
           <>
             {(chosen || has3D) && (

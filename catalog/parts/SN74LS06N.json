@@ -1,0 +1,56 @@
+{
+  "id": "SN74LS06N",
+  "kind": "ic",
+  "description": "Six inverting drivers, open collector",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74LS06N",
+  "printedAs": ["7406", "74LS06"],
+  "gate": "not",
+  "openOutput": true,
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "1A", "type": "input", "unit": 1 },
+    { "number": 2, "name": "1Y", "type": "output", "unit": 1 },
+    { "number": 3, "name": "2A", "type": "input", "unit": 2 },
+    { "number": 4, "name": "2Y", "type": "output", "unit": 2 },
+    { "number": 5, "name": "3A", "type": "input", "unit": 3 },
+    { "number": 6, "name": "3Y", "type": "output", "unit": 3 },
+    { "number": 7, "name": "GND", "type": "ground" },
+    { "number": 8, "name": "4Y", "type": "output", "unit": 4 },
+    { "number": 9, "name": "4A", "type": "input", "unit": 4 },
+    { "number": 10, "name": "5Y", "type": "output", "unit": 5 },
+    { "number": 11, "name": "5A", "type": "input", "unit": 5 },
+    { "number": 12, "name": "6Y", "type": "output", "unit": 6 },
+    { "number": 13, "name": "6A", "type": "input", "unit": 6 },
+    { "number": 14, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "SNx4LS06 Hex Inverter Buffers and Drivers With Open-Collector High-Voltage Outputs",
+    "document": "SDLS020F",
+    "revision": "F, revised July 2016",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74ls06.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 5: D, DB, J, N and NS package top view, and the Pin Functions table",
+    "limitsPage": 4,
+    "limitsReference": "Sections 6.1 and 6.3 (SN74LS06)",
+    "packagePage": 13,
+    "packageReference": "Package option addendum: SN74LS06N is PDIP (N), 14 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 13 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

@@ -2,9 +2,10 @@
 // with real hands: rails, chips, flat wires, then parts from lowest to tallest, then a
 // check before the supply goes on.
 
-import type { Circuit } from './circuit.ts';
+import type { Circuit, PartKind } from './circuit.ts';
 import { checkedBy } from './catalog.ts';
 import type { Catalog, CatalogEntry, Family } from './catalog.ts';
+import { isThreeLegged } from './devices.ts';
 import { BOTTOM_ROWS, halfOf, hole, holeName, pointKey, railHalf, rowY, TOP_ROWS } from './board.ts';
 import type { Hole, Point, RailName } from './board.ts';
 import { resistorBands } from './bands.ts';
@@ -15,15 +16,18 @@ import type { LedBehaviour } from './expect.ts';
 import { compareRefs, MOUNTS } from './mounting.ts';
 import { listed } from './naming.ts';
 import { bodyOf } from './packages.ts';
+import type { PackageType } from './packages.ts';
 import type { Placement, PlacedJumper } from './place.ts';
-import { formatFarads, formatOhms, parseValue } from './values.ts';
+import { formatFarads, formatHenries, formatOhms, parseValue } from './values.ts';
 
 export type StepGroup = 'Kit' | 'Power' | 'Chips' | 'Wires' | 'Parts' | 'Check';
 export const STEP_GROUPS: readonly StepGroup[] = ['Kit', 'Power', 'Chips', 'Wires', 'Parts', 'Check'];
 
 // One line of the parts list: what it is, how many, and enough to draw it.
 export interface KitItem {
-  kind: 'board' | 'supply' | 'ic' | 'adapter' | Family | 'resistor' | 'capacitor' | 'capacitor-polarized' | 'led' | 'diode' | 'zener' | 'wire';
+  kind: 'board' | 'supply' | 'adapter' | Family | PartKind | 'wire';
+  // Parts with fixed feet: the shape to draw.
+  pack?: PackageType;
   label: string;
   count: number;
   bands?: BandColor[];
@@ -76,6 +80,12 @@ function partItem(kind: string, value: string | undefined): KitItem {
     case 'capacitor':
     case 'capacitor-polarized':
       return { kind, label: v !== undefined ? formatFarads(v) : (value ?? ''), count: 1 };
+    case 'inductor':
+      return { kind, label: v !== undefined ? formatHenries(v) : (value ?? ''), count: 1 };
+    case 'photoresistor':
+      return { kind, label: 'Photoresistor', count: 1 };
+    case 'thermistor':
+      return { kind, label: `${v !== undefined ? `${formatOhms(v)} thermistor` : 'Thermistor'}`, count: 1 };
     case 'led':
       return { kind, label: value ? `${value} LED` : 'LED', count: 1, colour: value };
     default:
@@ -152,10 +162,10 @@ export function buildSteps(circuit: Circuit, catalog: Catalog, placement: Placem
     if (entry.family) {
       fixedFeet.push({
         group: 'Parts',
-        title: `Place ${ic.ref}${ic.value ? ` (${ic.value})` : entry.family === 'transistor' || entry.family === 'display' ? ` (${entry.partNumber})` : ''}`,
+        title: `Place ${ic.ref}${ic.value ? ` (${ic.value})` : BY_NUMBER.has(entry.family) ? ` (${entry.partNumber})` : ''}`,
         detail: entry.description,
         at: footOf(ic.pins.map((p) => p.hole)),
-        notes: wayRound(entry, ic.pins),
+        notes: [...wayRound(entry, ic.pins), ...(entry.note ? [entry.note] : [])],
         item: { type: 'ic', id: ic.ref },
         targets: ic.pins.map((p) => p.hole),
         need: icItem(entry, ic.value),
@@ -222,6 +232,18 @@ export function buildSteps(circuit: Circuit, catalog: Catalog, placement: Placem
         notes = ['Either direction works.'];
         break;
       }
+      case 'inductor':
+        detail = 'Inductor';
+        notes = ['Either direction works.'];
+        break;
+      case 'photoresistor':
+        detail = 'Photoresistor (LDR)';
+        notes = ['Either direction works.'];
+        break;
+      case 'thermistor':
+        detail = 'Thermistor (NTC)';
+        notes = ['Either direction works.'];
+        break;
       case 'diode':
       case 'zener':
         detail = part.kind === 'zener' ? 'Zener diode' : 'Diode';
@@ -257,7 +279,7 @@ export function buildSteps(circuit: Circuit, catalog: Catalog, placement: Placem
   if (!feetDone) steps.push(...fixedFeet);
 
   const checklist = ['The supply is switched off.'];
-  for (const ic of placement.ics) checklist.push(`${ic.ref} ${FACES[catalog.entry(ic.part)!.family ?? 'chip']}.`);
+  for (const ic of placement.ics) checklist.push(`${ic.ref} ${FACES[catalog.entry(ic.part)!.package.type]}.`);
   const onlyAi = placement.ics.filter((ic) => checkedBy(catalog.entry(ic.part)!) === 'ai').map((ic) => `${ic.ref} (${ic.part})`);
   if (onlyAi.length) checklist.push(`You compared ${listed(onlyAi)} with the datasheet: only AI has checked ${onlyAi.length === 1 ? 'its' : 'their'} pins so far.`);
   for (const part of placement.parts) {
@@ -309,9 +331,11 @@ export function buildSteps(circuit: Circuit, catalog: Catalog, placement: Placem
   const { leds, sentences } = expected(circuit);
   const look = ['Switch the supply off first.'];
   const families = new Set(placement.ics.map((ic) => catalog.entry(ic.part)!.family ?? 'chip'));
+  const flat = placement.ics.map((ic) => catalog.entry(ic.part)!).filter((e) => e.package.type === 'TO-92');
   const chips = placement.ics.filter((ic) => !catalog.entry(ic.part)!.family).length;
   if (chips) look.push(chips === 1 ? "The chip's notch faces left." : "Every chip's notch faces left.");
-  if (families.has('transistor')) look.push('The flat side of each transistor faces you.');
+  if (flat.length) look.push(`The flat side of each ${flat.every((e) => isThreeLegged(e.family)) ? 'transistor' : 'small part with three legs'} faces you.`);
+  if (placement.ics.some((ic) => ic.package.type === 'TO-220' || ic.package.type === 'TO-225')) look.push('The printed side of each power part faces you, with the metal at the back.');
   if (families.has('buzzer')) look.push('The longer pin of the buzzer is on the left.');
   if (placement.parts.some((p) => p.kind === 'led')) look.push('The long leg of each LED is where its step says.');
   if (placement.parts.some((p) => p.kind === 'capacitor-polarized')) look.push('The stripe of each tall capacitor is on its minus side.');
@@ -329,14 +353,21 @@ export function buildSteps(circuit: Circuit, catalog: Catalog, placement: Placem
   return steps;
 }
 
+// Parts whose number says which one it is, so it is in the title of their step.
+const BY_NUMBER = new Set<Family>(['transistor', 'mosfet', 'jfet', 'regulator', 'sensor', 'display']);
+
 // Which way round it goes, for the check before power on.
-const FACES: Record<Family | 'chip', string> = {
-  chip: 'notch faces left',
-  transistor: 'flat side faces you',
-  potentiometer: 'screw is on the left',
-  button: 'sits across the channel',
-  display: 'decimal point is at the bottom right',
-  buzzer: 'longer pin is on the left',
+const FACES: Record<PackageType, string> = {
+  DIP: 'notch faces left',
+  SOIC: 'notch faces left',
+  'TO-92': 'flat side faces you',
+  'TO-220': 'printed side faces you, metal tab at the back',
+  'TO-225': 'printed side faces you, metal at the back',
+  TRIMMER: 'screw is on the left',
+  SLIDE: 'is pushed all the way in',
+  BUTTON: 'sits across the channel',
+  DISPLAY: 'decimal point is at the bottom right',
+  ROUND: 'longer pin is on the left',
 };
 
 // Where its feet go: "f4, f5, f6", or the two rows of a part that has more.
@@ -352,7 +383,13 @@ function wayRound(entry: CatalogEntry, pins: { name: string; hole: Hole }[]): st
   const at = (name: string) => holeName(pins.find((p) => p.name === name)!.hole);
   switch (entry.family) {
     case 'transistor':
-      return ['The flat side faces you (towards row j). Spread the legs to three holes.', `From left to right: ${pins.map((p) => `${LEG[p.name]} in ${holeName(p.hole)}`).join(', ')}.`];
+    case 'mosfet':
+    case 'jfet':
+    case 'regulator':
+    case 'sensor':
+      return [STANDS[entry.package.type]!, `From left to right: ${pins.map((p) => `${LEG[p.name] ?? p.name} in ${holeName(p.hole)}`).join(', ')}.`];
+    case 'switch':
+      return ['Either way round is the same.', `The middle pin in ${at('COM')} is joined to the one on the side of the lever.`];
     case 'potentiometer':
       return ['The screw is on the left.', `The middle leg in ${at('W')} is the wiper.`];
     case 'button':
@@ -365,14 +402,19 @@ function wayRound(entry: CatalogEntry, pins: { name: string; hole: Hole }[]): st
       return [];
   }
 }
-const LEG: Record<string, string> = { B: 'base', C: 'collector', E: 'emitter' };
+const LEG: Record<string, string> = { B: 'base', C: 'collector', E: 'emitter', G: 'gate', D: 'drain', S: 'source', IN: 'input', INPUT: 'input', OUT: 'output', OUTPUT: 'output', VOUT: 'output', '+VS': 'supply', GND: 'ground', ADJUST: 'adjust' };
+const STANDS: Partial<Record<PackageType, string>> = {
+  'TO-92': 'The flat side faces you (towards row j). Spread the legs to three holes.',
+  'TO-220': 'The printed side faces you (towards row j), and the metal tab is at the back.',
+  'TO-225': 'The printed side faces you (towards row j), and the metal is at the back.',
+};
 
 // What one chip, or part with fixed feet, looks like on the parts list.
 function icItem(entry: CatalogEntry, value?: string): KitItem {
   if (entry.package.type === 'SOIC') return { kind: 'adapter', label: `${entry.partNumber} on an adapter board`, count: 1 };
   const ohms = parseValue(value ?? '');
-  const label = entry.family === 'potentiometer' && value ? `${ohms !== undefined ? formatOhms(ohms) : value} potentiometer` : entry.family === 'button' ? 'Push button' : entry.family === 'buzzer' ? 'Buzzer' : entry.partNumber;
-  return { kind: entry.family ?? 'ic', label, count: 1 };
+  const label = entry.family === 'potentiometer' && value ? `${ohms !== undefined ? formatOhms(ohms) : value} potentiometer` : entry.family === 'button' ? 'Push button' : entry.family === 'switch' ? 'Slide switch' : entry.family === 'buzzer' ? 'Buzzer' : entry.partNumber;
+  return { kind: entry.family ?? 'ic', ...(entry.family ? { pack: entry.package.type } : {}), label, count: 1 };
 }
 
 // A hole nothing is in, on the same strip as this pin: the one nearest the edge of the board.

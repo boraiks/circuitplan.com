@@ -1,0 +1,48 @@
+{
+  "id": "LF353N",
+  "kind": "ic",
+  "description": "Two op-amps, FET inputs",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "LF353N",
+  "printedAs": ["LF353"],
+  "gate": "opamp",
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "OUT A", "type": "output", "unit": 1 },
+    { "number": 2, "name": "IN A-", "type": "input", "unit": 1 },
+    { "number": 3, "name": "IN A+", "type": "input", "unit": 1 },
+    { "number": 4, "name": "V-", "type": "negative-supply" },
+    { "number": 5, "name": "IN B+", "type": "input", "unit": 2 },
+    { "number": 6, "name": "IN B-", "type": "input", "unit": 2 },
+    { "number": 7, "name": "OUT B", "type": "output", "unit": 2 },
+    { "number": 8, "name": "V+", "type": "supply" }
+  ],
+  "limits": {
+    "absoluteMaxSupplyVolts": 36
+  },
+  "source": {
+    "title": "LF353-N Wide Bandwidth Dual JFET Input Operational Amplifier",
+    "document": "SNOSBH3F",
+    "revision": "F, revised March 2013",
+    "url": "https://www.ti.com/lit/ds/symlink/lf353-n.pdf",
+    "pinoutPage": 2,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Figure 2: 8-pin SOIC or PDIP, top view",
+    "limitsPage": 3,
+    "limitsReference": "Absolute Maximum Ratings",
+    "packagePage": 17,
+    "packageReference": "Package option addendum: LF353N is PDIP (P), 8 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 2, the limits on page 3, and the package on page 17 of the PDF. OUTPUT A is OUT A here, INVERTING INPUT A is IN A-, NON-INVERTING INPUT A is IN A+, and the same for B."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

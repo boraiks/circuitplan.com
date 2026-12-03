@@ -1,0 +1,54 @@
+{
+  "id": "CD4007UBE",
+  "kind": "ic",
+  "description": "Three N and three P MOSFETs",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4007UBE",
+  "printedAs": ["4007", "CD4007", "CD4007UB", "4007UB", "HEF4007", "HEF4007UB", "MC14007", "MC14007UB", "HCF4007"],
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "Q2(P) D", "type": "input-output" },
+    { "number": 2, "name": "Q2(P) S", "type": "input-output" },
+    { "number": 3, "name": "Q2 G", "type": "input-output" },
+    { "number": 4, "name": "Q2(N) S", "type": "input-output" },
+    { "number": 5, "name": "Q2(N) D", "type": "input-output" },
+    { "number": 6, "name": "Q1 G", "type": "input-output" },
+    { "number": 7, "name": "VSS", "type": "ground" },
+    { "number": 8, "name": "Q1(N) D", "type": "input-output" },
+    { "number": 9, "name": "Q3(N) S", "type": "input-output" },
+    { "number": 10, "name": "Q3 G", "type": "input-output" },
+    { "number": 11, "name": "Q3(P)", "type": "input-output" },
+    { "number": 12, "name": "Q3(N) D, Q3(P)", "type": "input-output" },
+    { "number": 13, "name": "Q1(P)", "type": "input-output" },
+    { "number": 14, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS Dual Complementary Pair Plus Inverter, CD4007UB Types",
+    "document": "SCHS018C",
+    "revision": "C, revised September 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4007ub.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal diagram (top view) and functional diagram with the pin numbers",
+    "limitsPage": 1,
+    "limitsReference": "Recommended operating conditions; 20-volt rating in the heading",
+    "packagePage": 5,
+    "packageReference": "Package option addendum: CD4007UBE is PDIP (N), 14 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 1, the limits on page 1, and the package on page 5 of the PDF. The names are short here: D, S and G for drain, source and gates. Pins 11 and 13 are named after their transistor only, because the page calls the same end of the P transistors drain on one and source on another."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pins and the supply range were the same."
+    }
+  ]
+}

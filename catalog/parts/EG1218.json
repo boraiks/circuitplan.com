@@ -1,0 +1,37 @@
+{
+  "id": "EG1218",
+  "kind": "ic",
+  "description": "Slide switch, two ways",
+  "manufacturer": "E-Switch",
+  "partNumber": "EG1218",
+  "family": "switch",
+  "package": { "type": "SLIDE", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "1", "type": "terminal" },
+    { "number": 2, "name": "COM", "type": "terminal" },
+    { "number": 3, "name": "3", "type": "terminal" }
+  ],
+  "source": {
+    "title": "EG Series, Slide Switches",
+    "document": "EG Series",
+    "revision": "undated, catalog pages 186 and 187",
+    "url": "https://sten-eswitch-13110800-production.s3.amazonaws.com/system/asset/product_line/data_sheet/119/EG.pdf",
+    "pinoutPage": 2,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "EG1218, schematic: 1, 2 (common) and 3",
+    "packagePage": 2,
+    "packageReference": "EG1218, drawing and P.C. mounting: three pins in a row, 2.5 mm apart; body 11.6 x 4.0 mm"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the schematic, the drawing and the mounting holes of the EG1218 on page 2 of the PDF. Pin 2, Comm. there, is COM here."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the page named above, without seeing this file. Three pins, 2.5 mm apart, with 2 as the common one: the same."
+    }
+  ]
+}

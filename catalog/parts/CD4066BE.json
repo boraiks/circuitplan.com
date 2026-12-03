@@ -1,0 +1,54 @@
+{
+  "id": "CD4066BE",
+  "kind": "ic",
+  "description": "Four analog switches",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4066BE",
+  "printedAs": ["4066", "CD4066", "CD4066B", "4066B", "HEF4066", "HEF4066B", "MC14066", "MC14066B", "HCF4066"],
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "SIG A IN/OUT", "type": "input-output", "unit": 1 },
+    { "number": 2, "name": "SIG A OUT/IN", "type": "input-output", "unit": 1 },
+    { "number": 3, "name": "SIG B OUT/IN", "type": "input-output", "unit": 2 },
+    { "number": 4, "name": "SIG B IN/OUT", "type": "input-output", "unit": 2 },
+    { "number": 5, "name": "CONTROL B", "type": "input", "unit": 2 },
+    { "number": 6, "name": "CONTROL C", "type": "input", "unit": 3 },
+    { "number": 7, "name": "VSS", "type": "ground" },
+    { "number": 8, "name": "SIG C IN/OUT", "type": "input-output", "unit": 3 },
+    { "number": 9, "name": "SIG C OUT/IN", "type": "input-output", "unit": 3 },
+    { "number": 10, "name": "SIG D OUT/IN", "type": "input-output", "unit": 4 },
+    { "number": 11, "name": "SIG D IN/OUT", "type": "input-output", "unit": 4 },
+    { "number": 12, "name": "CONTROL D", "type": "input", "unit": 4 },
+    { "number": 13, "name": "CONTROL A", "type": "input", "unit": 1 },
+    { "number": 14, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CD4066B CMOS Quad Bilateral Switch",
+    "document": "SCHS051J",
+    "revision": "J, revised August 2024",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4066b.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Top view of the N package, and the Pin Functions table",
+    "limitsPage": 4,
+    "limitsReference": "Absolute Maximum Ratings and Recommended Operating Conditions",
+    "packagePage": 19,
+    "packageReference": "Package option addendum: CD4066BE is PDIP (N), 14 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 19 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

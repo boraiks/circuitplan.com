@@ -11,14 +11,12 @@ import { ALL_ROWS, BOTTOM_ROWS, DEFAULT_RAIL_ORDER, RAILS, TOP_ROWS, holeName, r
 import type { Hole, Point, RailOrder } from '../../../core/src/board.ts';
 import type { LedBehaviour } from '../../../core/src/expect.ts';
 import { lineCrosses, partFootprint } from '../../../core/src/bodies.ts';
-import type { Family } from '../../../core/src/catalog.ts';
-import { bodyOf } from '../../../core/src/packages.ts';
-import type { PackageType } from '../../../core/src/packages.ts';
+import { bodyOf, isDevice } from '../../../core/src/packages.ts';
 import type { Footprint } from '../../../core/src/bodies.ts';
 import type { Placement, PlacedIc, PlacedJumper, PlacedPart } from '../../../core/src/place.ts';
 import type { PartKind } from '../../../core/src/circuit.ts';
 import type { BuildStep } from '../../../core/src/steps.ts';
-import { parseValue } from '../../../core/src/values.ts';
+import { formatHenries, parseValue } from '../../../core/src/values.ts';
 import { ADAPTER_HEIGHT, buildAdapter } from './adapter.ts';
 import { buildChip } from './chip.ts';
 import { buildDevice, DEVICE_HEIGHT } from './device.ts';
@@ -58,13 +56,14 @@ const BODY_HEIGHT: Record<PartKind, { bottom: number; top: number }> = {
   resistor: { bottom: 0.45, top: 1.45 },
   diode: { bottom: 0.5, top: 1.35 },
   zener: { bottom: 0.5, top: 1.35 },
+  inductor: { bottom: 0.4, top: 1.5 },
   capacitor: { bottom: 1.75, top: 3.35 },
+  photoresistor: { bottom: 1.5, top: 2.3 },
+  thermistor: { bottom: 1.75, top: 3.15 },
   'capacitor-polarized': { bottom: 1.5, top: 5.6 },
   led: { bottom: 1.5, top: 4.15 },
   ic: { bottom: 0.45, top: 1.32 },
 };
-// What is in each package that isn't a chip's.
-const FAMILY_OF: Record<PackageType, Family | undefined> = { DIP: undefined, SOIC: undefined, 'TO-92': 'transistor', TRIMMER: 'potentiometer', BUTTON: 'button', DISPLAY: 'display', ROUND: 'buzzer' };
 const WIRE_RADIUS = 0.17;
 
 // What the hover card shows: a name, one short line, and a dot in the part's colour.
@@ -83,6 +82,11 @@ function resistanceText(value: string | undefined): string {
   return `${trim(ohms)} Ω`;
 }
 
+const inductanceText = (value: string | undefined): string => {
+  const henries = parseValue(value ?? '');
+  return henries === undefined ? (value ?? '') : formatHenries(henries);
+};
+
 function partTip(part: PlacedPart): Tip {
   const cap = capacitanceText(part.value).replace(/(\d)([µnp]F)/, '$1 $2');
   switch (part.kind) {
@@ -96,6 +100,12 @@ function partTip(part: PlacedPart): Tip {
       return { title: part.ref, sub: `${cap} electrolytic`, swatch: '#23417a' };
     case 'capacitor':
       return { title: part.ref, sub: `${cap} ceramic`, swatch: '#e8a33c' };
+    case 'inductor':
+      return { title: part.ref, sub: `${inductanceText(part.value)} inductor`.trim(), swatch: '#4fa89c' };
+    case 'photoresistor':
+      return { title: part.ref, sub: part.value ? `${resistanceText(part.value)} photoresistor` : 'Photoresistor', swatch: '#c2452f' };
+    case 'thermistor':
+      return { title: part.ref, sub: part.value ? `${resistanceText(part.value)} thermistor` : 'Thermistor', swatch: '#8b9094' };
     case 'diode':
       return { title: part.ref, sub: 'Diode', swatch: '#2b2d30' };
     case 'zener':
@@ -447,8 +457,8 @@ export class BoardScene {
     for (const part of placement.parts) this.addItem(`part:${part.ref}`, partTip(part), (m) => this.buildPart(part, m));
     this.obstacles = [
       ...placement.ics.map((ic) => {
-        const family = FAMILY_OF[ic.package.type];
-        return { fp: bodyOf(ic.package, ic.startCol), ...(family ? DEVICE_HEIGHT[family] : ic.package.type === 'SOIC' ? ADAPTER_HEIGHT : BODY_HEIGHT.ic) };
+        const { type } = ic.package;
+        return { fp: bodyOf(ic.package, ic.startCol), ...(isDevice(type) ? DEVICE_HEIGHT[type] : type === 'SOIC' ? ADAPTER_HEIGHT : BODY_HEIGHT.ic) };
       }),
       ...placement.parts.flatMap((p) => {
         const fp = partFootprint(p.kind, p.legs[0].hole, p.legs[1].hole);
@@ -951,15 +961,15 @@ export class BoardScene {
 
   private buildIc(ic: PlacedIc, materials: THREE.MeshStandardMaterial[]): THREE.Group {
     const pins = new Map(ic.pins.map((p) => [p.number, p]));
-    const family = FAMILY_OF[ic.package.type];
-    if (family) {
+    const pack = ic.package.type;
+    if (isDevice(pack)) {
       const feet = ic.pins.map((p) => ({ number: p.number, name: p.name, col: p.hole.col, z: rowY(p.hole.row) }));
-      return buildDevice(this.kit, { family, marking: ic.part, value: ic.value, legs: feet }, materials, plainLegs(this.kit, materials), (mesh, leg) => {
+      return buildDevice(this.kit, { pack, marking: ic.part, value: ic.value, legs: feet }, materials, plainLegs(this.kit, materials), (mesh, leg) => {
         mesh.userData.tip = { title: `Leg ${leg.name}`, sub: `${ic.ref}, ${ic.part}`, swatch: '#b8bcc2' } satisfies Tip;
       });
     }
     const legs = ic.pins.map((p) => ({ number: p.number, col: p.hole.col, z: rowY(p.hole.row) }));
-    const build = ic.package.type === 'SOIC' ? buildAdapter : buildChip;
+    const build = pack === 'SOIC' ? buildAdapter : buildChip;
     return build(this.kit, { marking: ic.part, startCol: ic.startCol, legs }, materials, plainLegs(this.kit, materials), (mesh, leg) => {
       const tip: Tip = { title: `Pin ${leg.number} · ${pins.get(leg.number)!.name}`, sub: `${ic.ref}, ${ic.part}`, swatch: '#b8bcc2' };
       mesh.userData.tip = tip;

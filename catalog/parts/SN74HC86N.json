@@ -1,0 +1,55 @@
+{
+  "id": "SN74HC86N",
+  "kind": "ic",
+  "description": "Four 2-input XOR gates",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74HC86N",
+  "printedAs": ["74HC86"],
+  "gate": "xor",
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "1A", "type": "input", "unit": 1 },
+    { "number": 2, "name": "1B", "type": "input", "unit": 1 },
+    { "number": 3, "name": "1Y", "type": "output", "unit": 1 },
+    { "number": 4, "name": "2A", "type": "input", "unit": 2 },
+    { "number": 5, "name": "2B", "type": "input", "unit": 2 },
+    { "number": 6, "name": "2Y", "type": "output", "unit": 2 },
+    { "number": 7, "name": "GND", "type": "ground" },
+    { "number": 8, "name": "3Y", "type": "output", "unit": 3 },
+    { "number": 9, "name": "3A", "type": "input", "unit": 3 },
+    { "number": 10, "name": "3B", "type": "input", "unit": 3 },
+    { "number": 11, "name": "4Y", "type": "output", "unit": 4 },
+    { "number": 12, "name": "4A", "type": "input", "unit": 4 },
+    { "number": 13, "name": "4B", "type": "input", "unit": 4 },
+    { "number": 14, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 6 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "SNx4HC86 Quadruple 2-Input XOR Gates",
+    "document": "SCLS100F",
+    "revision": "F, revised April 2021",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74hc86.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 5: N package top view, and the Pin Functions table",
+    "limitsPage": 4,
+    "limitsReference": "Absolute Maximum Ratings and Recommended Operating Conditions (SN74HC column)",
+    "packagePage": 15,
+    "packageReference": "Package option addendum: SN74HC86N is PDIP (N), 14 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 15 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "id": "SN74LS148N",
+  "kind": "ic",
+  "description": "8 to 3 priority encoder",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74LS148N",
+  "printedAs": ["74148", "74LS148"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "I4", "type": "input" },
+    { "number": 2, "name": "I5", "type": "input" },
+    { "number": 3, "name": "I6", "type": "input" },
+    { "number": 4, "name": "I7", "type": "input" },
+    { "number": 5, "name": "EI", "type": "input" },
+    { "number": 6, "name": "A2", "type": "output" },
+    { "number": 7, "name": "A1", "type": "output" },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "A0", "type": "output" },
+    { "number": 10, "name": "I0", "type": "input" },
+    { "number": 11, "name": "I1", "type": "input" },
+    { "number": 12, "name": "I2", "type": "input" },
+    { "number": 13, "name": "I3", "type": "input" },
+    { "number": 14, "name": "GS", "type": "output" },
+    { "number": 15, "name": "EO", "type": "output" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "10-Line to 4-Line and 8-Line to 3-Line Priority Encoders",
+    "document": "SDLS053B",
+    "revision": "B, revised May 2004",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74ls148.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The top-view drawing for the SN74LS148 (D or N package)",
+    "limitsPage": 7,
+    "limitsReference": "Absolute maximum ratings and recommended operating conditions (SN74LS column)",
+    "packagePage": 14,
+    "packageReference": "Package option addendum: SN74LS148N is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 1, the limits on page 7, and the package on page 14 of the PDF. The inputs 0 to 7 are I0 to I7 here."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin numbers and the supply range were the same. Pin 15 was read as E0; the function table on page 3 calls it EO."
+    }
+  ]
+}

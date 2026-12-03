@@ -1,0 +1,40 @@
+{
+  "id": "BC557",
+  "kind": "ic",
+  "description": "PNP transistor",
+  "manufacturer": "onsemi",
+  "partNumber": "BC557",
+  "printedAs": ["BC557A", "BC557B", "BC557C", "BC556", "BC556B", "BC558", "BC558B"],
+  "usual": true,
+  "family": "transistor",
+  "polarity": "pnp",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "C", "type": "terminal" },
+    { "number": 2, "name": "B", "type": "terminal" },
+    { "number": 3, "name": "E", "type": "terminal" }
+  ],
+  "source": {
+    "title": "Amplifier Transistors, PNP Silicon, BC556B, BC557A, B, C, BC558B",
+    "document": "BC556B/D",
+    "revision": "Rev. 3, March 2007",
+    "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "Symbol with 1 collector, 2 base, 3 emitter, and the TO-92 drawing (case 29, style 17)",
+    "packagePage": 7,
+    "packageReference": "Case 29 outline"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 1, and the package on page 7 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

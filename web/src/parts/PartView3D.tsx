@@ -57,6 +57,10 @@ export function PartView3D({ item, view, leg, onLeg }: Props) {
     return Math.max(0, Math.round((next - 18) / 2));
   };
 
+  // Legs that are close together on screen: many of them, or a tall body above them.
+  const { model } = item;
+  const tight = model.type === 'device' && (item.legs.length > 6 || model.pack.type === 'TO-220' || model.pack.type === 'TO-225');
+
   if (failed) return <No3D />;
   return (
     <>
@@ -74,7 +78,7 @@ export function PartView3D({ item, view, leg, onLeg }: Props) {
             className="pin-label"
             data-type={l.tone}
             data-side={s.side}
-            data-tight={item.legs.length > 6 && item.model.type === 'device' ? '' : undefined}
+            data-tight={tight ? '' : undefined}
             aria-pressed={leg === s.number}
             style={{ left: x, top: s.y, '--reach': reach(s) } as CSSProperties}
             title={l.name}

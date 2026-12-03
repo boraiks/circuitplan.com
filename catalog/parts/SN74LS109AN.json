@@ -1,0 +1,56 @@
+{
+  "id": "SN74LS109AN",
+  "kind": "ic",
+  "description": "Two J-K' flip-flops with preset and clear",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74LS109AN",
+  "printedAs": ["74109", "74LS109", "74LS109A"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "1CLR'", "type": "input", "unit": 1 },
+    { "number": 2, "name": "1J", "type": "input", "unit": 1 },
+    { "number": 3, "name": "1K'", "type": "input", "unit": 1 },
+    { "number": 4, "name": "1CLK", "type": "input", "unit": 1 },
+    { "number": 5, "name": "1PRE'", "type": "input", "unit": 1 },
+    { "number": 6, "name": "1Q", "type": "output", "unit": 1 },
+    { "number": 7, "name": "1Q'", "type": "output", "unit": 1 },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "2Q'", "type": "output", "unit": 2 },
+    { "number": 10, "name": "2Q", "type": "output", "unit": 2 },
+    { "number": 11, "name": "2PRE'", "type": "input", "unit": 2 },
+    { "number": 12, "name": "2CLK", "type": "input", "unit": 2 },
+    { "number": 13, "name": "2K'", "type": "input", "unit": 2 },
+    { "number": 14, "name": "2J", "type": "input", "unit": 2 },
+    { "number": 15, "name": "2CLR'", "type": "input", "unit": 2 },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "Dual J-K' Positive-Edge-Triggered Flip-Flops With Preset and Clear",
+    "document": "SDLS037",
+    "revision": "revised March 1988",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74ls109a.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The top-view drawing for the SN74LS109A (D or N package)",
+    "limitsPage": 5,
+    "limitsReference": "Absolute maximum ratings on page 3 and recommended operating conditions on page 5 (SN74LS column)",
+    "packagePage": 7,
+    "packageReference": "Package option addendum: SN74LS109AN is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 1, the limits on pages 3 and 5, and the package on page 7 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

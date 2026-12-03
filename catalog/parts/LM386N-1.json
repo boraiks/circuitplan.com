@@ -1,0 +1,50 @@
+{
+  "id": "LM386N-1",
+  "kind": "ic",
+  "description": "Audio power amplifier",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "LM386N-1",
+  "printedAs": ["LM386", "LM386N", "LM386N1"],
+  "gate": "amplifier",
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "GAIN 1", "type": "terminal", "optional": true },
+    { "number": 2, "name": "IN-", "type": "input" },
+    { "number": 3, "name": "IN+", "type": "input" },
+    { "number": 4, "name": "GND", "type": "ground" },
+    { "number": 5, "name": "VOUT", "type": "output" },
+    { "number": 6, "name": "VS", "type": "supply" },
+    { "number": 7, "name": "BYPASS", "type": "terminal", "optional": true },
+    { "number": 8, "name": "GAIN 8", "type": "terminal", "optional": true }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4, "max": 12 },
+    "absoluteMaxSupplyVolts": 15
+  },
+  "source": {
+    "title": "LM386 Low Voltage Audio Power Amplifier",
+    "document": "SNAS545D",
+    "revision": "D, revised August 2023",
+    "url": "https://www.ti.com/lit/ds/symlink/lm386.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 5, Figure 5-1 (top view) and the Pin Functions table",
+    "openPinsReference": "Page 3, Pin Functions: gain setting and bypass pins",
+    "limitsPage": 4,
+    "limitsReference": "Absolute Maximum Ratings and Recommended Operating Conditions (LM386N-1)",
+    "packagePage": 22,
+    "packageReference": "Package option addendum: LM386N-1 is PDIP (P), 8 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 22 of the PDF. The inputs are IN- and IN+ here, and the two GAIN pins are GAIN 1 and GAIN 8, after their numbers."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

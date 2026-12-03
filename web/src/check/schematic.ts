@@ -4,8 +4,10 @@
 // gate by gate keep their gates; the pins that belong to no gate go in a box underneath.
 // Units are schematic units: one grid step = 10.
 
-import type { DeviceSymbol } from '../../../core/src/devices.ts';
+import { SAME_ENDS } from '../../../core/src/circuit.ts';
 import type { Circuit, Part, SchematicLayout } from '../../../core/src/circuit.ts';
+import { symbolOf } from '../../../core/src/devices.ts';
+import type { DeviceSymbol } from '../../../core/src/devices.ts';
 import type { Catalog, CatalogEntry, Gate } from '../../../core/src/catalog.ts';
 
 export interface Pt {
@@ -87,6 +89,9 @@ const TWO_PIN: Record<string, { names: [string, string]; half: number; body: Box
   resistor: { names: ['1', '2'], half: 30, body: { minX: -20, maxX: 20, minY: -8, maxY: 8 } },
   capacitor: { names: ['1', '2'], half: 20, body: { minX: -5, maxX: 5, minY: -12, maxY: 12 } },
   'capacitor-polarized': { names: ['+', '-'], half: 20, body: { minX: -6, maxX: 6, minY: -12, maxY: 12 } },
+  inductor: { names: ['1', '2'], half: 30, body: { minX: -20, maxX: 20, minY: -7, maxY: 4 } },
+  photoresistor: { names: ['1', '2'], half: 30, body: { minX: -20, maxX: 20, minY: -18, maxY: 8 } },
+  thermistor: { names: ['1', '2'], half: 30, body: { minX: -20, maxX: 20, minY: -14, maxY: 14 } },
   led: { names: ['A', 'K'], half: 20, body: { minX: -9, maxX: 9, minY: -10, maxY: 10 } },
   diode: { names: ['A', 'K'], half: 20, body: { minX: -9, maxX: 9, minY: -10, maxY: 10 } },
   zener: { names: ['A', 'K'], half: 20, body: { minX: -9, maxX: 13, minY: -13, maxY: 13 } },
@@ -158,14 +163,25 @@ function chipGeometry(part: Part, entry: CatalogEntry | undefined, place: Pt, gi
 
 // Legs of the parts with a symbol of their own, before rotation.
 const leg = (x: number, y: number, ox: number, oy: number) => ({ at: { x, y }, out: { x: ox, y: oy } });
+const ROUND = { minX: -18, maxX: 20, minY: -18, maxY: 18 };
 const DEVICE: Record<Exclude<DeviceSymbol, 'display'>, { pins: Record<string, { at: Pt; out: Pt }>; body: Box }> = {
-  npn: { pins: { B: leg(-30, 0, -1, 0), C: leg(10, -30, 0, -1), E: leg(10, 30, 0, 1) }, body: { minX: -18, maxX: 20, minY: -18, maxY: 18 } },
+  npn: { pins: { B: leg(-30, 0, -1, 0), C: leg(10, -30, 0, -1), E: leg(10, 30, 0, 1) }, body: ROUND },
   // Drawn with its emitter up, towards plus.
-  pnp: { pins: { B: leg(-30, 0, -1, 0), E: leg(10, -30, 0, -1), C: leg(10, 30, 0, 1) }, body: { minX: -18, maxX: 20, minY: -18, maxY: 18 } },
+  pnp: { pins: { B: leg(-30, 0, -1, 0), E: leg(10, -30, 0, -1), C: leg(10, 30, 0, 1) }, body: ROUND },
+  // The same for the others: source down, or up for a P-channel one.
+  nmos: { pins: { G: leg(-30, 0, -1, 0), D: leg(10, -30, 0, -1), S: leg(10, 30, 0, 1) }, body: ROUND },
+  pmos: { pins: { G: leg(-30, 0, -1, 0), S: leg(10, -30, 0, -1), D: leg(10, 30, 0, 1) }, body: ROUND },
+  // The gate of a JFET is drawn nearer to its source.
+  njf: { pins: { G: leg(-30, 10, -1, 0), D: leg(10, -30, 0, -1), S: leg(10, 30, 0, 1) }, body: ROUND },
+  pjf: { pins: { G: leg(-30, -10, -1, 0), S: leg(10, -30, 0, -1), D: leg(10, 30, 0, 1) }, body: ROUND },
   potentiometer: { pins: { 1: leg(-30, 0, -1, 0), 3: leg(30, 0, 1, 0), W: leg(0, 30, 0, 1) }, body: { minX: -20, maxX: 20, minY: -8, maxY: 8 } },
   button: { pins: { 1: leg(-30, 0, -1, 0), 3: leg(30, 0, 1, 0), 2: leg(-30, 10, -1, 0), 4: leg(30, 10, 1, 0) }, body: { minX: -16, maxX: 16, minY: -16, maxY: 5 } },
+  switch: { pins: { COM: leg(-30, 0, -1, 0), 1: leg(30, -10, 1, 0), 3: leg(30, 10, 1, 0) }, body: { minX: -16, maxX: 18, minY: -14, maxY: 14 } },
   buzzer: { pins: { '+': leg(-30, -10, -1, 0), '-': leg(-30, 10, -1, 0) }, body: { minX: -14, maxX: 14, minY: -18, maxY: 18 } },
 };
+
+// Three legs that only the part number tells apart.
+export const isTransistor = (symbol: DeviceSymbol | undefined): boolean => !!symbol && /^(npn|pnp|[np]mos|[np]jf)$/.test(symbol);
 
 // Such a part is drawn the way its legs point at their wires: turned as it was read, unless
 // another way is clearly better, and mirrored if need be. One that the student placed stays
@@ -174,8 +190,10 @@ function deviceGeometry(circuit: Circuit, part: Part, symbol: Exclude<DeviceSymb
   const def = DEVICE[symbol];
   const read = place.rot ?? 0;
   const wired = new Set([...circuit.nets.flatMap((n) => n.pins), ...(circuit.terminals ?? []).map((t) => t.pin)]);
-  // A button's second leg on each side is only drawn when it has a wire.
-  const names = Object.keys(def.pins).filter((name) => symbol !== 'button' || name === '1' || name === '3' || wired.has(`${part.ref}.${name}`));
+  // A button's second leg on each side is only drawn when it has a wire. So is the second way of
+  // a switch, unless it is there to be wired.
+  const always = (name: string) => (symbol === 'button' ? name === '1' || name === '3' : symbol !== 'switch' || drawn || name !== '3');
+  const names = Object.keys(def.pins).filter((name) => always(name) || wired.has(`${part.ref}.${name}`));
   const others = Object.entries(circuit.layout?.parts ?? {}).filter(([ref]) => ref !== part.ref).map(([, at]) => at);
   const point = (p: Pt, rot: number, mirror: boolean) => rotate({ x: p.x, y: mirror ? -p.y : p.y }, rot);
 
@@ -216,7 +234,7 @@ function deviceGeometry(circuit: Circuit, part: Part, symbol: Exclude<DeviceSymb
   const pins = names.map((name): PinGeo => ({ id: `${part.ref}.${name}`, at: at(point(def.pins[name].at, best.rot, best.mirror)), out: point(def.pins[name].out, best.rot, best.mirror), name }));
   const b = def.body;
   const corners = [b.minX, b.maxX].flatMap((x) => [b.minY, b.maxY].map((y) => at(point({ x, y }, best.rot, best.mirror))));
-  const value = symbol === 'npn' || symbol === 'pnp' ? part.part : symbol === 'potentiometer' ? part.value : undefined;
+  const value = isTransistor(symbol) ? part.part : symbol === 'potentiometer' ? part.value : undefined;
   return { key: part.ref, part, name: part.ref, value, x: place.x, y: place.y, rot: best.rot, mirror: best.mirror, pins, box: boxOf(corners), symbol };
 }
 
@@ -296,10 +314,10 @@ function wireHeight(circuit: Circuit, catalog: Catalog): (pin: string) => number
   };
 }
 
-// Resistors and ceramic capacitors work either way round, so each is drawn with its legs
-// towards the wires they belong to.
+// Resistors, ceramic capacitors and the like work either way round, so each is drawn with its
+// legs towards the wires they belong to.
 function betterTurned(circuit: Circuit, part: Part, rot: number, place: Pt, whereIs: (pin: string) => Pt | undefined): boolean {
-  if (part.kind !== 'resistor' && part.kind !== 'capacitor') return false;
+  if (!SAME_ENDS.has(part.kind)) return false;
   const half = TWO_PIN[part.kind].half;
   const reach = (turn: number) =>
     TWO_PIN[part.kind].names.reduce((sum, name, i) => {
@@ -323,7 +341,7 @@ function partGeometry(circuit: Circuit, catalog: Catalog, part: Part, index: num
 
   if (part.kind === 'ic') {
     const entry = part.part ? catalog.entry(part.part) : undefined;
-    const symbol = circuit.layout?.symbols?.[part.ref] ?? (entry?.family === 'transistor' ? entry.polarity : entry?.family);
+    const symbol = circuit.layout?.symbols?.[part.ref] ?? (entry && symbolOf(entry));
     if (symbol && symbol !== 'display') return deviceGeometry(circuit, part, symbol, place, whereIs, drawn);
     if (symbol === 'display') {
       const used = new Set([...circuit.nets.flatMap((n) => n.pins), ...(circuit.terminals ?? []).map((t) => t.pin)]);
@@ -334,7 +352,10 @@ function partGeometry(circuit: Circuit, catalog: Catalog, part: Part, index: num
       if (!entry) for (const p of box.pins) delete p.number;
       return box;
     }
-    return chipGeometry(part, entry, place, circuit.layout?.sides?.[part.ref] ?? {}, () => true, { w: 140, h: 80 });
+    const given = circuit.layout?.sides?.[part.ref] ?? {};
+    // A regulator passes the current on from left to right.
+    if (entry?.family === 'regulator') return chipGeometry(part, entry, place, { left: ['IN', 'INPUT'], right: ['OUT', 'OUTPUT'], bottom: ['GND', 'ADJUST'], ...given }, () => true, { w: 140, h: 60 });
+    return chipGeometry(part, entry, place, given, () => true, entry?.family ? { w: 120, h: 60 } : { w: 140, h: 80 });
   }
 
   const def = TWO_PIN[part.kind];

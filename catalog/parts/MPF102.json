@@ -1,0 +1,40 @@
+{
+  "id": "MPF102",
+  "kind": "ic",
+  "description": "N-channel JFET",
+  "manufacturer": "onsemi",
+  "partNumber": "MPF102",
+  "printedAs": ["MPF102G"],
+  "usual": true,
+  "family": "jfet",
+  "polarity": "n",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "D", "type": "terminal" },
+    { "number": 2, "name": "S", "type": "terminal" },
+    { "number": 3, "name": "G", "type": "terminal" }
+  ],
+  "source": {
+    "title": "JFET VHF Amplifier, N-Channel Depletion, MPF102",
+    "document": "MPF102/D",
+    "revision": "Rev. 3, January 2006",
+    "url": "https://www.onsemi.com/pdf/datasheet/mpf102-d.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "Symbol with 1 drain, 2 source, 3 gate, and the TO-92 drawing (case 29, style 5)",
+    "packagePage": 7,
+    "packageReference": "Case 29-11 outline"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 1, and the package on page 7 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

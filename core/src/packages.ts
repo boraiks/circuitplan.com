@@ -21,8 +21,15 @@ export const PACKAGES = {
   // A transistor: flat side towards the bottom of the board, pins 1, 2, 3 from left to right.
   // Its legs spread to 2.54 mm.
   'TO-92': { pins: 3 },
+  // A power transistor or a regulator with a metal tab: front with the marking towards the
+  // bottom of the board, pins 1, 2, 3 from left to right. The tab is towards the channel.
+  'TO-220': { pins: 3 },
+  // A small power transistor without a tab that sticks out. Same way round.
+  'TO-225': { pins: 3 },
   // A trimming potentiometer, 9.5 x 4.8 mm, its three pins in line. Screw at the left end.
   TRIMMER: { pins: 3 },
+  // A slide switch, 11.6 x 4 mm, its three pins in line. Either way round is the same.
+  SLIDE: { pins: 3 },
   // A 6 x 6 mm push button over the channel. The two legs that face each other across the
   // channel are joined inside.
   BUTTON: { pins: 4 },
@@ -50,6 +57,10 @@ const MIDDLE = (rowY('e') + rowY('f')) / 2;
 // Chips, whichever way they get into the board: over the channel, pins numbered as in dip.ts.
 export const isChip = (p: Package): boolean => p.type === 'DIP' || p.type === 'SOIC';
 
+// The others, each with a body of its own.
+export type DevicePackage = Exclude<PackageType, 'DIP' | 'SOIC'>;
+export const isDevice = (type: PackageType): type is DevicePackage => type !== 'DIP' && type !== 'SOIC';
+
 const ADAPTER = { length: 11 / 2.54, width: 10 / 2.54 };
 
 // Where a chip's body, or its adapter board, lies.
@@ -59,12 +70,29 @@ function chipBody(p: Package, c: number): Footprint {
   return { shape: 'box', minX: x - ADAPTER.length / 2, maxX: x + ADAPTER.length / 2, minZ: MIDDLE - ADAPTER.width / 2, maxZ: MIDDLE + ADAPTER.width / 2 };
 }
 
-const SHAPES: Record<Exclude<PackageType, 'DIP' | 'SOIC'>, Shape> = {
+const SHAPES: Record<DevicePackage, Shape> = {
   // Body at most 5.2 x 4.19 mm, legs on the line between its flat and its round side.
   'TO-92': {
     columns: 3,
     at: (pin) => ({ column: pin - 1, row: 'f' }),
     body: (c) => ({ shape: 'box', minX: c + 1 - 1.02, maxX: c + 1 + 1.02, minZ: F - 0.95, maxZ: F + 0.6 }),
+  },
+  // Body at most 10.67 mm wide, legs at most 2.8 mm from its back and its front.
+  'TO-220': {
+    columns: 5,
+    at: (pin) => ({ column: pin, row: 'f' }),
+    body: (c) => ({ shape: 'box', minX: c + 2 - 2.1, maxX: c + 2 + 2.1, minZ: F - 1.1, maxZ: F + 1.1 }),
+  },
+  // Body at most 7.8 x 3 mm.
+  'TO-225': {
+    columns: 3,
+    at: (pin) => ({ column: pin - 1, row: 'f' }),
+    body: (c) => ({ shape: 'box', minX: c + 1 - 1.54, maxX: c + 1 + 1.54, minZ: F - 0.6, maxZ: F + 0.6 }),
+  },
+  SLIDE: {
+    columns: 5,
+    at: (pin) => ({ column: pin, row: 'f' }),
+    body: (c) => ({ shape: 'box', minX: c + 2 - 2.28, maxX: c + 2 + 2.28, minZ: F - 0.79, maxZ: F + 0.79 }),
   },
   TRIMMER: {
     columns: 5,

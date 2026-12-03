@@ -7,7 +7,7 @@
 // express (which part it is, a value, a pin read on two different supplies) follows the
 // main read, with a note asking the student to check it.
 
-import { CIRCUIT_FORMAT, GENERIC_PINS } from './circuit.ts';
+import { CIRCUIT_FORMAT, GENERIC_PINS, SAME_ENDS } from './circuit.ts';
 import type { Circuit, Doubt, Net, Part, PartKind, SchematicLayout, Supply } from './circuit.ts';
 import type { Catalog } from './catalog.ts';
 import { SAME_LEGS } from './devices.ts';
@@ -26,9 +26,12 @@ const KIND_NAME: Record<PartKind, string> = {
   resistor: 'resistor',
   capacitor: 'capacitor',
   'capacitor-polarized': 'electrolytic capacitor',
+  inductor: 'inductor',
   led: 'LED',
   diode: 'diode',
   zener: 'zener diode',
+  photoresistor: 'photoresistor',
+  thermistor: 'thermistor',
   ic: 'part',
 };
 
@@ -213,7 +216,7 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
   // Which leg of a resistor is leg 1 is anyone's guess, and the two reads may guess
   // differently. Each such part is turned the way that agrees best with the main read.
   const swaps = (q: Part): [string, string][] | undefined => {
-    if (q.kind === 'resistor' || q.kind === 'capacitor') return [['1', '2']];
+    if (SAME_ENDS.has(q.kind)) return [['1', '2']];
     const family = q.part ? catalog.entry(q.part)?.family : undefined;
     return family ? SAME_LEGS[family] : undefined;
   };

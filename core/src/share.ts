@@ -7,14 +7,12 @@
 
 import { GATES } from './catalog.ts';
 import type { Gate } from './catalog.ts';
-import { CIRCUIT_FORMAT } from './circuit.ts';
-import type { Circuit, PartKind, SchematicLayout } from './circuit.ts';
-import type { DeviceSymbol } from './devices.ts';
+import { CIRCUIT_FORMAT, PART_KINDS } from './circuit.ts';
+import type { Circuit, SchematicLayout } from './circuit.ts';
+import { DEVICE_SYMBOLS } from './devices.ts';
 import { validateCircuit } from './validate.ts';
 import type { IssueCode, PinCatalog } from './validate.ts';
 
-const KINDS: readonly PartKind[] = ['resistor', 'capacitor', 'capacitor-polarized', 'led', 'diode', 'zener', 'ic'];
-const SYMBOLS: readonly DeviceSymbol[] = ['npn', 'pnp', 'potentiometer', 'button', 'display', 'buzzer'];
 const SIDES = ['left', 'right', 'top', 'bottom'] as const;
 const TURNS = [0, 90, 180, 270] as const;
 
@@ -90,7 +88,7 @@ function layoutOf(x: unknown, refs: Set<string>): SchematicLayout {
     ...(l.sides === undefined
       ? {}
       : { sides: byRef(l.sides, (v) => Object.fromEntries(SIDES.flatMap((s) => (object(v)[s] === undefined ? [] : [[s, list(object(v)[s], 60).map((p) => word(p))] as const])))) }),
-    ...(l.symbols === undefined ? {} : { symbols: byRef(l.symbols, (v) => oneOf(v, SYMBOLS)) }),
+    ...(l.symbols === undefined ? {} : { symbols: byRef(l.symbols, (v) => oneOf(v, DEVICE_SYMBOLS)) }),
     ...(l.power === undefined ? {} : { power: byRef(l.power, (v) => ({ x: number(object(v).x, 100_000), y: number(object(v).y, 100_000) })) }),
     ...(l.units === undefined
       ? {}
@@ -105,7 +103,7 @@ function circuitOf(x: unknown): Circuit {
     const p = object(y);
     return {
       ref: word(p.ref),
-      kind: oneOf(p.kind, KINDS),
+      kind: oneOf(p.kind, PART_KINDS),
       ...(p.value === undefined ? {} : { value: word(p.value) }),
       ...(p.part === undefined ? {} : { part: word(p.part) }),
     };

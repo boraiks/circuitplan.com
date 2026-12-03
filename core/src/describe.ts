@@ -1,7 +1,9 @@
 // What each pin of a part is joined to, in words, so that the student can compare it with the
 // schematic on paper.
 
+import { isBox } from './catalog.ts';
 import type { Catalog } from './catalog.ts';
+import { SAME_ENDS } from './circuit.ts';
 import type { Circuit } from './circuit.ts';
 import { voltsName } from './edit.ts';
 
@@ -17,6 +19,9 @@ export interface PinWords {
 const LEG: Record<string, string> = { A: 'anode', K: 'cathode' };
 const DEVICE_LEG: Record<string, Record<string, string>> = {
   transistor: { B: 'base', C: 'collector', E: 'emitter' },
+  mosfet: { G: 'gate', D: 'drain', S: 'source' },
+  jfet: { G: 'gate', D: 'drain', S: 'source' },
+  switch: { 1: 'side 1', 3: 'side 2', COM: 'middle' },
   potentiometer: { 1: 'end 1', 3: 'end 2', W: 'wiper' },
   button: { 1: 'side 1', 2: 'side 1', 3: 'side 2', 4: 'side 2' },
 };
@@ -36,7 +41,7 @@ export function pinName(c: Circuit, catalog: Catalog, pin: string): string {
 // Either way round is the same, so its legs need no names.
 const sameLegs = (c: Circuit, catalog: Catalog, ref: string): boolean => {
   const part = c.parts.find((p) => p.ref === ref);
-  if (part?.kind === 'resistor' || part?.kind === 'capacitor') return true;
+  if (part && SAME_ENDS.has(part.kind)) return true;
   return !!part?.part && catalog.entry(part.part)?.family === 'button';
 };
 
@@ -65,8 +70,8 @@ export function pinsInWords(c: Circuit, catalog: Catalog, pins: string[]): PinWo
     const [ref] = split(pin);
     const part = c.parts.find((p) => p.ref === ref);
     const entry = part?.part ? catalog.entry(part.part) : undefined;
-    // Only chips have their pin numbers on a schematic.
-    const number = entry?.family ? undefined : entry?.pins.find((p) => `${ref}.${p.name}` === pin)?.number;
+    // Only boxes have their pin numbers on a schematic.
+    const number = !isBox(entry) ? undefined : entry?.pins.find((p) => `${ref}.${p.name}` === pin)?.number;
     const net = c.nets.find((n) => n.pins.includes(pin));
     const supply = c.supplies.find((s) => s.net === net?.name);
     const named = (c.terminals ?? []).filter((t) => (net ? net.pins.includes(t.pin) : t.pin === pin)).map((t) => t.name);

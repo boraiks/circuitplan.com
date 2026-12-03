@@ -1,0 +1,56 @@
+{
+  "id": "SN74LS174N",
+  "kind": "ic",
+  "description": "Six D flip-flops with clear",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74LS174N",
+  "printedAs": ["74174", "74LS174"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "CLR'", "type": "input" },
+    { "number": 2, "name": "1Q", "type": "output" },
+    { "number": 3, "name": "1D", "type": "input" },
+    { "number": 4, "name": "2D", "type": "input" },
+    { "number": 5, "name": "2Q", "type": "output" },
+    { "number": 6, "name": "3D", "type": "input" },
+    { "number": 7, "name": "3Q", "type": "output" },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "CLK", "type": "input" },
+    { "number": 10, "name": "4Q", "type": "output" },
+    { "number": 11, "name": "4D", "type": "input" },
+    { "number": 12, "name": "5Q", "type": "output" },
+    { "number": 13, "name": "5D", "type": "input" },
+    { "number": 14, "name": "6D", "type": "input" },
+    { "number": 15, "name": "6Q", "type": "output" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "Hex/Quadruple D-Type Flip-Flops With Clear",
+    "document": "SDLS068A",
+    "revision": "A, revised October 2001",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74ls174.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The top-view drawing for the SN74LS174 (D or N package)",
+    "limitsPage": 5,
+    "limitsReference": "Absolute maximum ratings and recommended operating conditions (SN74LS column)",
+    "packagePage": 8,
+    "packageReference": "Package option addendum: SN74LS174N is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 1, the limits on page 5, and the package on page 8 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

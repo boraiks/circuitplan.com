@@ -11,6 +11,7 @@ export const normCode = (v: string) =>
   v
     .replace(/[µμ]/g, 'u')
     .replace(/[\u2212\u2013]/g, '-')
+    .replace(/[\u03a3\u2211]/g, 'S')
     .toUpperCase()
     .replace(/[\s_]|-(?!$)/g, '');
 // The point of "2.5 V" must not turn it into 25 V.
@@ -30,23 +31,88 @@ export function labelMatches(label: string, name: string): boolean {
   return Math.min(a.length, b.length) >= 3 && (a.startsWith(b) || b.startsWith(a));
 }
 
-// Short names that schematics and simulators print for a pin. Only used beside a printed pin
-// number, to tell that the label agrees with it. They never decide which pin is meant.
-const SHORT_NAMES: Record<string, readonly string[]> = {
-  VCC: ['VDD', 'V+'],
-  GND: ['VSS', '0V'],
-  'V+': ['VCC', 'VCC+', 'VDD'],
-  'V-': ['VEE', 'VCC-', 'VSS', 'GND'],
-  'VCC+': ['V+', 'VCC', 'VDD'],
-  'VCC-': ['V-', 'VEE', 'VSS', 'GND'],
-  OUT: ['Q'],
-  RESET: ['R', 'RST', 'MR'],
-  CONT: ['CV', 'CTRL', 'CTL'],
-  TRIG: ['TR', 'TRG'],
-  THRES: ['TH'],
-  DISCH: ['DC'],
+// A line over a name means it is active low. It is printed, or typed, in many ways: CLR', /CLR,
+// ~CLR, !CLR, nCLR, CLR_BAR. Here it is always a mark at the end.
+const barred = (code: string): string => {
+  const m = /^[/~!*](.+)$/.exec(code) ?? /^(.+?)(?:['*#\u0305\u0304]|BAR|\(BAR\))$/.exec(code);
+  return m ? `${m[1]}'` : code;
 };
-export const labelAgrees = (label: string, pin: CatalogPin) => labelNames(label, pin) || !!SHORT_NAMES[pin.name]?.includes(normCode(label));
+const bare = (code: string): string => barred(code).replace(/'$/, '');
+
+// Other names that schematics and simulators print for a pin. On a chip they only tell that the
+// label agrees with the pin number printed beside it. They never decide which pin is meant.
+const SHORT_NAMES: Record<string, readonly string[]> = {
+  VCC: ['VDD', 'V+', 'VS', '+VS', '+VCC', '5V', '+5V'],
+  VDD: ['VCC', 'V+', 'VS'],
+  VS: ['VCC', 'V+', 'VDD', '+VS'],
+  '+VS': ['VCC', 'V+', 'VS', 'VDD', 'IN', 'VIN'],
+  GND: ['VSS', '0V', 'GROUND', 'COM', 'COMMON', 'VEE', 'V-'],
+  VSS: ['GND', '0V', 'VEE'],
+  VEE: ['V-', 'VCC-', 'VSS'],
+  'V+': ['VCC', 'VCC+', 'VDD', 'VS', 'VS+', '+VS', '+VCC'],
+  'V-': ['VEE', 'VCC-', 'VSS', 'GND', 'VS-', '-VS', '-VCC'],
+  'VCC+': ['V+', 'VCC', 'VDD', 'VS', 'VS+', '+VS', '+VCC'],
+  'VCC-': ['V-', 'VEE', 'VSS', 'GND', 'VS-', '-VS', '-VCC'],
+  IN: ['VIN', 'VI', 'I', 'INPUT', 'VREG', 'LINEVREG'],
+  INPUT: ['VIN', 'VI', 'IN', 'I'],
+  OUT: ['Q', 'VOUT', 'VO', 'O', 'OUTPUT', 'VREGOUT'],
+  OUTPUT: ['VOUT', 'VO', 'OUT', 'O'],
+  VOUT: ['OUT', 'VO', 'OUTPUT', 'O'],
+  ADJUST: ['ADJ', 'A'],
+  RESET: ['R', 'RST', 'MR', 'CLR', 'CD'],
+  SET: ['S', 'SD', 'PRE', 'PR'],
+  CLOCK: ['CLK', 'CK', 'CP', 'C'],
+  CLOCKINHIBIT: ['CLKINH', 'CKEN', 'CE', 'INH', 'E', 'ENA', 'EN'],
+  CARRYOUT: ['CO', 'COUT', 'TC', 'Q5-9'],
+  CLK: ['CP', 'CK', 'CLOCK', 'C', 'CKA'],
+  CP: ['CLK', 'CK', 'CLOCK', 'C'],
+  CLR: ['R', 'RST', 'RESET', 'MR', 'CD', 'RD', 'CL', 'CLEAR'],
+  CD: ['CLR', 'R', 'RESET', 'CLEAR', 'RD', 'CL'],
+  PRE: ['S', 'SD', 'SET', 'PR', 'PRESET'],
+  SD: ['PRE', 'S', 'SET', 'PR', 'PRESET'],
+  G: ['E', 'EN', 'OE', 'CE', 'STROBE', 'ST', 'ENABLE'],
+  OE: ['G', 'E', 'EN', 'OC', 'CE'],
+  OC: ['OE', 'G', 'E'],
+  LOAD: ['LD', 'PE', 'PL', 'L'],
+  UP: ['CPU', 'CU'],
+  DOWN: ['CPD', 'CD', 'DN'],
+  CO: ['TCU', 'C', 'CARRY'],
+  BO: ['TCD', 'B', 'BORROW'],
+  RCO: ['TC', 'CO', 'CARRY'],
+  SER: ['DS', 'SI', 'DIN', 'DSA', 'SDI'],
+  SRCLK: ['SHCP', 'SCK', 'SHCLK'],
+  RCLK: ['STCP', 'RCK', 'LATCH'],
+  SRCLR: ['MR', 'SCLR', 'RST'],
+  C0: ['CI', 'CIN'],
+  C4: ['CO', 'COUT'],
+  CONT: ['CV', 'CTRL', 'CTL', 'CTRLV'],
+  TRIG: ['TR', 'TRG'],
+  THRES: ['TH', 'THR'],
+  DISCH: ['DC', 'DIS'],
+  COLOUT: ['OUT', 'O', 'COLLECTOR'],
+  EMITOUT: ['EMIT', 'EMITTER', 'E', 'GND'],
+};
+
+// A chip's pieces number their names: 1CLK, 2CLK, or CLOCK1, CLOCK2. The number stays apart.
+function split(code: string, pin: CatalogPin): { unit: string; name: string } {
+  const front = /^([1-8])(?=[A-Z])(.+)$/.exec(code);
+  if (front) return { unit: front[1], name: front[2] };
+  const back = pin.unit !== undefined && pin.name.endsWith(String(pin.unit)) ? /^([A-Z]+)([1-8])$/.exec(code) : null;
+  return back ? { unit: back[2], name: back[1] } : { unit: '', name: code };
+}
+
+// The label is another name for this pin.
+export function otherName(label: string, pin: CatalogPin): boolean {
+  const said = split(bare(normCode(label)), pin);
+  const mine = split(bare(normCode(pin.name)), pin);
+  if (said.unit !== mine.unit) return false;
+  return said.name === mine.name || !!SHORT_NAMES[mine.name]?.includes(said.name) || !!SHORT_NAMES[normCode(pin.name)]?.includes(normCode(label));
+}
+
+export const labelAgrees = (label: string, pin: CatalogPin) => labelNames(label, pin) || otherName(label, pin);
+
+// Same name, whichever way the line over it is printed.
+export const sameName = (label: string, pin: CatalogPin): boolean => barred(normCode(label)) === barred(normCode(pin.name));
 
 // A bare "+" or "-" inside an op-amp symbol marks its inputs, never its supply pins.
 export function labelNames(label: string, pin: CatalogPin): boolean {
@@ -70,7 +136,29 @@ export function matchPart(printed: string, catalog: Catalog): { entry?: CatalogE
     const n = normCode(e.partNumber);
     return n.startsWith(p) && /^[A-Z]{1,3}$/.test(n.slice(p.length));
   });
-  return near.length === 1 ? { entry: near[0], widened: true } : { widened: false };
+  if (near.length === 1) return { entry: near[0], widened: true };
+  if (near.length > 1) return { widened: false };
+  // Another maker's letters in front, another package's at the end. Not for transistors: there
+  // the letters can mean another order of the legs.
+  const stem = stemOf(p);
+  const same = stem ? entries.filter((e) => !LEGS_DIFFER.has(e.family ?? '') && [e.partNumber, ...(e.printedAs ?? [])].some((n) => stemOf(normCode(n)) === stem)) : [];
+  return same.length === 1 ? { entry: same[0], widened: true } : { widened: false };
+}
+
+const LEGS_DIFFER = new Set(['transistor', 'mosfet', 'jfet']);
+
+// What a chip is called whoever makes it: "DM74LS00N" and "SN74LS00D" are 74LS00, "HEF4011BP"
+// is 4011, "L7805CV" is 7805. Any other name only loses the letters at its end,
+// unless they start with L: an LM317LZ is a smaller part than an LM317.
+function stemOf(p: string): string | undefined {
+  const ttl = /^(?:SN|DM|HD|MC|MM|CD|GD|IN|M|N|T|F|U)?(74(?:LS|HC)?\d{2,3})A?[A-Z]{0,3}$/.exec(p);
+  if (ttl) return ttl[1];
+  const cmos = /^(?:CD|HEF|HCF|MC1|TC|MM|GD|M|K)?(4[05]\d{2})(?:UB|B|A)?[A-Z]{0,2}$/.exec(p);
+  if (cmos) return cmos[1];
+  const regulator = /^(?:LM|MC|UA|KA|L|NCP|NJM|TS)?(7[89](?:L|M)?\d{2})[A-Z]{0,3}$/.exec(p);
+  if (regulator) return regulator[1];
+  const other = /^([A-Z]{1,3}\d{2,4})(?!L)[A-Z]{1,3}$/.exec(p);
+  return other?.[1] ?? p;
 }
 
 // "U1", "U1 and U2", "U1, U2 and U3".

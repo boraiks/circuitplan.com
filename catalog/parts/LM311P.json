@@ -1,0 +1,51 @@
+{
+  "id": "LM311P",
+  "kind": "ic",
+  "description": "One comparator, open collector",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "LM311P",
+  "printedAs": ["LM311", "LM311N"],
+  "gate": "comparator",
+  "openOutput": true,
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "EMIT OUT", "type": "terminal" },
+    { "number": 2, "name": "IN+", "type": "input" },
+    { "number": 3, "name": "IN-", "type": "input" },
+    { "number": 4, "name": "VCC-", "type": "negative-supply" },
+    { "number": 5, "name": "BALANCE", "type": "terminal", "optional": true },
+    { "number": 6, "name": "BAL/STRB", "type": "terminal", "optional": true },
+    { "number": 7, "name": "COL OUT", "type": "output" },
+    { "number": 8, "name": "VCC+", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3.5, "max": 30 },
+    "absoluteMaxSupplyVolts": 36
+  },
+  "source": {
+    "title": "LM111, LM211, LM311 Differential Comparators",
+    "document": "SLCS007K",
+    "revision": "K, revised March 2017",
+    "url": "https://www.ti.com/lit/ds/symlink/lm311.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "P package, top view, and the Pin Functions table",
+    "openPinsReference": "Page 3, Pin Functions: the balance and strobe pins are for adjusting the offset and switching the output off",
+    "limitsPage": 4,
+    "limitsReference": "Sections 6.1 and 6.3 (LM311)",
+    "packagePage": 25,
+    "packageReference": "Package option addendum: LM311P is PDIP (P), 8 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 25 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

@@ -33,7 +33,7 @@ test('the parts page shows every basic part the app can build with, with the sam
 test('a basic part with a direction says where its legs are told apart', () => {
   for (const b of basics) {
     const directed = b.legs[0].tell !== b.legs[1].tell;
-    assert.equal(!!b.source, directed, b.id);
+    if (directed) assert.ok(b.source, b.id);
     if (b.source) {
       assert.match(b.source.url, /^https:\/\//);
       assert.ok(Number.isInteger(b.source.page) && b.source.reference);

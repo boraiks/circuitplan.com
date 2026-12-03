@@ -19,6 +19,9 @@ interface Props {
   onNew: () => void;
 }
 
+// A name that would not fit in a narrow box, or only cut in two.
+const isWide = (label: string) => label.length > 20 || label.split(/[ ,]+/).some((word) => word.length > 7);
+
 // One step, read the way a flat-pack manual is read: the big number, the part you need
 // in your hand, where it goes, and as few words as possible.
 export function StepCard({ steps, index, onBack, onNext, rails, onRails, onPicture, onNew }: Props) {
@@ -86,7 +89,7 @@ export function StepCard({ steps, index, onBack, onNext, rails, onRails, onPictu
       {step.kit && (
         <ul className="kit">
           {step.kit.map((k) => (
-            <li key={k.kind + k.label + (k.colour ?? '')} data-wide={k.label.length > 20 ? '' : undefined}>
+            <li key={k.kind + k.label + (k.colour ?? '')} data-wide={isWide(k.label) ? '' : undefined}>
               <PartIcon item={k} size={52} />
               <span className="kit-count">{k.count}×</span>
               <span className="kit-label">{k.kind === 'wire' ? `${k.colour === 'other' ? 'Other colour' : k.colour![0].toUpperCase() + k.colour!.slice(1)} wire` : k.label}</span>

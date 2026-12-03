@@ -1,0 +1,54 @@
+{
+  "id": "SN74HC74N",
+  "kind": "ic",
+  "description": "Two D flip-flops with preset and clear",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74HC74N",
+  "printedAs": ["74HC74"],
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "1CLR'", "type": "input", "unit": 1 },
+    { "number": 2, "name": "1D", "type": "input", "unit": 1 },
+    { "number": 3, "name": "1CLK", "type": "input", "unit": 1 },
+    { "number": 4, "name": "1PRE'", "type": "input", "unit": 1 },
+    { "number": 5, "name": "1Q", "type": "output", "unit": 1 },
+    { "number": 6, "name": "1Q'", "type": "output", "unit": 1 },
+    { "number": 7, "name": "GND", "type": "ground" },
+    { "number": 8, "name": "2Q'", "type": "output", "unit": 2 },
+    { "number": 9, "name": "2Q", "type": "output", "unit": 2 },
+    { "number": 10, "name": "2PRE'", "type": "input", "unit": 2 },
+    { "number": 11, "name": "2CLK", "type": "input", "unit": 2 },
+    { "number": 12, "name": "2D", "type": "input", "unit": 2 },
+    { "number": 13, "name": "2CLR'", "type": "input", "unit": 2 },
+    { "number": 14, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 6 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "SNx4HC74 Dual D-Type Positive-Edge-Triggered Flip-Flops With Clear and Preset",
+    "document": "SCLS094F",
+    "revision": "F, revised June 2021",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74hc74.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 5: N package top view, and the Pin Functions table",
+    "limitsPage": 4,
+    "limitsReference": "Absolute Maximum Ratings and Recommended Operating Conditions (SN74HC column)",
+    "packagePage": 19,
+    "packageReference": "Package option addendum: SN74HC74N is PDIP (N), 14 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 19 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

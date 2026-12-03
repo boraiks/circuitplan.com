@@ -1,0 +1,55 @@
+{
+  "id": "CD4081BE",
+  "kind": "ic",
+  "description": "Four 2-input AND gates",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4081BE",
+  "printedAs": ["4081", "CD4081", "CD4081B", "4081B", "HEF4081", "HEF4081B", "MC14081", "MC14081B", "HCF4081"],
+  "gate": "and",
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "A", "type": "input", "unit": 1 },
+    { "number": 2, "name": "B", "type": "input", "unit": 1 },
+    { "number": 3, "name": "J", "type": "output", "unit": 1 },
+    { "number": 4, "name": "K", "type": "output", "unit": 2 },
+    { "number": 5, "name": "C", "type": "input", "unit": 2 },
+    { "number": 6, "name": "D", "type": "input", "unit": 2 },
+    { "number": 7, "name": "VSS", "type": "ground" },
+    { "number": 8, "name": "E", "type": "input", "unit": 3 },
+    { "number": 9, "name": "F", "type": "input", "unit": 3 },
+    { "number": 10, "name": "L", "type": "output", "unit": 3 },
+    { "number": 11, "name": "M", "type": "output", "unit": 4 },
+    { "number": 12, "name": "G", "type": "input", "unit": 4 },
+    { "number": 13, "name": "H", "type": "input", "unit": 4 },
+    { "number": 14, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS AND Gates, CD4073B, CD4081B, CD4082B Types",
+    "document": "SCHS057C",
+    "revision": "C, revised September 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4081b.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Functional diagram of the CD4081B with the pin numbers",
+    "limitsPage": 1,
+    "limitsReference": "Maximum ratings and recommended operating conditions",
+    "packagePage": 16,
+    "packageReference": "Package option addendum: CD4081BE is PDIP (N), 14 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 1, the limits on page 1, and the package on page 16 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

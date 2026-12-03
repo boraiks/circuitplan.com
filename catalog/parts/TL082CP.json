@@ -1,0 +1,50 @@
+{
+  "id": "TL082CP",
+  "kind": "ic",
+  "description": "Two op-amps, FET inputs",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "TL082CP",
+  "printedAs": ["TL082", "TL082C"],
+  "gate": "opamp",
+  "usual": true,
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "1OUT", "type": "output", "unit": 1 },
+    { "number": 2, "name": "1IN-", "type": "input", "unit": 1 },
+    { "number": 3, "name": "1IN+", "type": "input", "unit": 1 },
+    { "number": 4, "name": "VCC-", "type": "negative-supply" },
+    { "number": 5, "name": "2IN+", "type": "input", "unit": 2 },
+    { "number": 6, "name": "2IN-", "type": "input", "unit": 2 },
+    { "number": 7, "name": "2OUT", "type": "output", "unit": 2 },
+    { "number": 8, "name": "VCC+", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.5, "max": 40 },
+    "absoluteMaxSupplyVolts": 42
+  },
+  "source": {
+    "title": "TL08xx FET-Input Operational Amplifiers",
+    "document": "SLOS081O",
+    "revision": "O, revised September 2025",
+    "url": "https://www.ti.com/lit/ds/symlink/tl081.pdf",
+    "pinoutPage": 5,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 4, Figure 4-5 (top view) and the pin table",
+    "limitsPage": 9,
+    "limitsReference": "Absolute Maximum Ratings and Recommended Operating Conditions",
+    "packagePage": 31,
+    "packageReference": "Package option addendum: TL082CP is PDIP (P), 8 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 5, the limits on page 9, and the package on page 31 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

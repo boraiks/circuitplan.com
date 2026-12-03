@@ -6,6 +6,7 @@
   "partNumber": "SN74LS86AN",
   "printedAs": ["7486", "74LS86", "74LS86A"],
   "gate": "xor",
+  "usual": true,
   "package": { "type": "DIP", "pins": 14 },
   "pins": [
     { "number": 1, "name": "1A", "type": "input", "unit": 1 },

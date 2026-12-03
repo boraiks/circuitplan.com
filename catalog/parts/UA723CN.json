@@ -1,0 +1,54 @@
+{
+  "id": "UA723CN",
+  "kind": "ic",
+  "description": "Adjustable voltage regulator",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "UA723CN",
+  "printedAs": ["UA723", "LM723", "723", "LM723CN", "MC1723", "UA723C"],
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "NC", "type": "nc" },
+    { "number": 2, "name": "CURR LIM", "type": "terminal" },
+    { "number": 3, "name": "CURR SENS", "type": "terminal" },
+    { "number": 4, "name": "IN-", "type": "input" },
+    { "number": 5, "name": "IN+", "type": "input" },
+    { "number": 6, "name": "REF", "type": "output" },
+    { "number": 7, "name": "VCC-", "type": "negative-supply" },
+    { "number": 8, "name": "NC", "type": "nc" },
+    { "number": 9, "name": "VZ", "type": "output" },
+    { "number": 10, "name": "OUTPUT", "type": "output" },
+    { "number": 11, "name": "VC", "type": "terminal" },
+    { "number": 12, "name": "VCC+", "type": "supply" },
+    { "number": 13, "name": "FREQ COMP", "type": "terminal" },
+    { "number": 14, "name": "NC", "type": "nc" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 9.5, "max": 40 },
+    "absoluteMaxSupplyVolts": 40
+  },
+  "source": {
+    "title": "uA723 Precision Voltage Regulators",
+    "document": "SLVS057D",
+    "revision": "D, revised July 1999",
+    "url": "https://www.ti.com/lit/ds/symlink/ua723.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The top-view drawing (D or N package)",
+    "limitsPage": 3,
+    "limitsReference": "Absolute maximum ratings on page 2 and recommended operating conditions on page 3",
+    "packagePage": 12,
+    "packageReference": "Package option addendum: UA723CN is PDIP (N), 14 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 1, the limits on pages 2 and 3, and the package on page 12 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

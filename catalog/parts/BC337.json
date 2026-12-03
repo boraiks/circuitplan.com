@@ -1,0 +1,39 @@
+{
+  "id": "BC337",
+  "kind": "ic",
+  "description": "NPN transistor",
+  "manufacturer": "Diotec",
+  "partNumber": "BC337",
+  "printedAs": ["BC337-16", "BC337-25", "BC337-40", "BC338", "BC338-16", "BC338-25", "BC338-40"],
+  "family": "transistor",
+  "polarity": "npn",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "C", "type": "terminal" },
+    { "number": 2, "name": "B", "type": "terminal" },
+    { "number": 3, "name": "E", "type": "terminal" }
+  ],
+  "source": {
+    "title": "BC337 / BC338 NPN General Purpose Transistors",
+    "document": "BC337, BC338",
+    "revision": "version 2026-03-30",
+    "url": "https://diotec.com/request/datasheet/bc337.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "The TO-92 drawing with 1 = C, 2 = B, 3 = E",
+    "packagePage": 1,
+    "packageReference": "TO-92 drawing on the same page"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 1, and the package on page 1 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

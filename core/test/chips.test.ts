@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { CatalogError, createCatalog } from '../src/catalog.ts';
+import { CatalogError, createCatalog, drawnAs } from '../src/catalog.ts';
+import { unitsOf } from '../src/chip-units.ts';
 import { electricalChecks } from '../src/checks.ts';
 import type { Circuit } from '../src/circuit.ts';
 import { placeCircuit } from '../src/place.ts';
@@ -10,6 +11,7 @@ import { buildSteps } from '../src/steps.ts';
 import { validateCircuit } from '../src/validate.ts';
 import { verifyPlacement } from '../src/verify.ts';
 import { loadCatalogEntries } from './helpers.ts';
+import { SECOND_READING } from './second-reading.ts';
 
 const entries = loadCatalogEntries();
 const catalog = createCatalog(entries, { minReviews: 2 });
@@ -47,17 +49,49 @@ for (const [id, pins] of Object.entries(PINS)) {
   });
 }
 
+test('the pins of the parts added later match the second reading of their datasheets', () => {
+  for (const [id, pins] of Object.entries(SECOND_READING)) {
+    const entry = catalog.entry(id)!;
+    assert.deepEqual([...entry.pins].sort((a, b) => a.number - b.number).map((p) => p.name.replaceAll(' ', '_')), pins.split(' '), id);
+  }
+});
+
 test('LM741CN pins match the second reading of its datasheet', () => {
   const names = catalog.entry('LM741CN')!.pins.map((p) => p.name);
   assert.deepEqual(names, ['OFFSET NULL 1', 'IN-', 'IN+', 'V-', 'OFFSET NULL 2', 'OUT', 'V+', 'NC']);
 });
 
+// Two grounds (analog and digital), a ground and a negative supply, or no supply at all: as their
+// datasheets have them.
+const OTHER_POWER: Record<string, [number, number]> = { ADC0804LCN: [1, 2], DAC0808LCN: [1, 2], '4N35': [0, 0] };
+// Their pieces have letters instead of numbers in the pin names.
+const LETTERED = /^CD40|^LF353/;
+
 test('every chip has one supply pin and one ground or negative supply pin, and outputs are outputs', () => {
   for (const e of catalog.entries().filter((x) => !x.family)) {
-    assert.equal(e.pins.filter((p) => p.type === 'supply').length, 1, e.id);
-    assert.equal(e.pins.filter((p) => p.type === 'ground' || p.type === 'negative-supply').length, 1, e.id);
-    for (const p of e.pins.filter((x) => /^\d?(Y\d?|Q[A-D]?'?|OUT\d?)$|^[a-g]$|^OUT\d$/.test(x.name))) assert.equal(p.type, 'output', `${e.id} ${p.name}`);
-    for (const p of e.pins.filter((x) => x.unit !== undefined)) assert.match(p.name, new RegExp(`${p.unit}`), `${e.id} ${p.name}`);
+    const [supplies, grounds] = OTHER_POWER[e.id] ?? [1, 1];
+    assert.equal(e.pins.filter((p) => p.type === 'supply').length, supplies, e.id);
+    assert.equal(e.pins.filter((p) => p.type === 'ground' || p.type === 'negative-supply').length, grounds, e.id);
+    for (const p of e.pins.filter((x) => /^\d?(Y\d?|Q[A-H]?'?|OUT\d?)$|^[a-g]$|^OUT\d$/.test(x.name))) assert.equal(p.type, 'output', `${e.id} ${p.name}`);
+    for (const p of e.pins.filter((x) => x.unit !== undefined)) if (!LETTERED.test(e.id)) assert.match(p.name, new RegExp(`${p.unit}`), `${e.id} ${p.name}`);
+  }
+});
+
+test('the pieces of a chip are alike: the same kinds of pins', () => {
+  for (const e of catalog.entries().filter((x) => !x.family && x.pins.some((p) => p.unit !== undefined))) {
+    const kinds = new Map<number, string[]>();
+    for (const p of e.pins) if (p.unit !== undefined) kinds.set(p.unit, [...(kinds.get(p.unit) ?? []), p.type]);
+    const [first, ...rest] = [...kinds.values()].map((k) => k.sort().join(' '));
+    assert.ok(rest.length > 0 && rest.every((k) => k === first), `${e.id}: ${[first, ...rest].join(' | ')}`);
+  }
+});
+
+test('a gate chip has gates with one output, and op-amps and comparators a plus and a minus input', () => {
+  for (const e of catalog.entries().filter((x) => x.gate)) {
+    for (const [unit, pins] of unitsOf(e)) {
+      assert.equal(pins.filter((p) => p.type === 'output').length, 1, `${e.id} ${unit}`);
+      if (drawnAs(e.gate!) === 'opamp') assert.deepEqual(pins.filter((p) => p.type === 'input').map((p) => p.name.at(-1)).sort(), ['+', '-'], `${e.id} ${unit}`);
+    }
   }
 });
 
@@ -94,8 +128,17 @@ test('the names schematics print lead to the right chip, with a note', () => {
     assert.equal(r.circuit.parts[0].part, id, printed);
     assert.ok(r.notes.some((n) => n.includes(printed) && n.includes(id)), printed);
   }
+  // Another maker's letters in front and another package's at the end are the same chip.
+  const more = {
+    DM74LS00N: 'SN74LS00N', SN7400N: 'SN74LS00N', HD74LS47P: 'SN74LS47N', '74LS76': 'SN74LS76AN', '7483': 'DM74LS83AN', '74HC00': 'SN74HC00N', '74HC595': 'SN74HC595N',
+    CD4011: 'CD4011BE', HEF4011BP: 'CD4011BE', '4017': 'CD4017BE', CD4007: 'CD4007UBE', TL071: 'TL071CP', TL084CN: 'TL084CN', LM324: 'LM324N', LF411: 'LF411CP', LM311N: 'LM311P', NE555N: 'NE555P',
+    LM386: 'LM386N-1', '7805': 'LM7805CT', L7805CV: 'LM7805CT', LM7912: 'LM7912CT', LM317T: 'LM317KCS', '78L05': 'LM78L05ACZ', LM35: 'LM35DZ', LM723: 'UA723CN', ADC0804: 'ADC0804LCN', LM741H: 'LM741CN',
+  };
+  for (const [printed, id] of Object.entries(more)) assert.equal(read(printed, [{ number: 1 }]).circuit.parts[0].part, id, printed);
   // A different family is a different chip with other limits, so it is not swapped in.
-  assert.equal(read('74HC00', [{ number: 1 }]).circuit.parts[0].part, '74HC00');
+  assert.equal(read('74HCT00', [{ number: 1 }]).circuit.parts[0].part, '74HCT00');
+  // The letters of a transistor can mean another order of its legs.
+  assert.equal(read('BC547X', [{ number: 1 }]).circuit.parts[0].part, 'BC547X');
 });
 
 test('+ and - inside an op-amp are its inputs, never its supply pins', () => {

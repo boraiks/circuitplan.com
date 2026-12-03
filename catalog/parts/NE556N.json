@@ -1,0 +1,54 @@
+{
+  "id": "NE556N",
+  "kind": "ic",
+  "description": "Two 555 timers",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "NE556N",
+  "printedAs": ["NE556", "556", "LM556"],
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "1DISCH", "type": "output", "unit": 1 },
+    { "number": 2, "name": "1THRES", "type": "input", "unit": 1 },
+    { "number": 3, "name": "1CONT", "type": "input-output", "unit": 1 },
+    { "number": 4, "name": "1RESET", "type": "input", "unit": 1 },
+    { "number": 5, "name": "1OUT", "type": "output", "unit": 1 },
+    { "number": 6, "name": "1TRIG", "type": "input", "unit": 1 },
+    { "number": 7, "name": "GND", "type": "ground" },
+    { "number": 8, "name": "2TRIG", "type": "input", "unit": 2 },
+    { "number": 9, "name": "2OUT", "type": "output", "unit": 2 },
+    { "number": 10, "name": "2RESET", "type": "input", "unit": 2 },
+    { "number": 11, "name": "2CONT", "type": "input-output", "unit": 2 },
+    { "number": 12, "name": "2THRES", "type": "input", "unit": 2 },
+    { "number": 13, "name": "2DISCH", "type": "output", "unit": 2 },
+    { "number": 14, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.5, "max": 16 },
+    "absoluteMaxSupplyVolts": 18
+  },
+  "source": {
+    "title": "Nx556, Sx556 Dual Precision Timers",
+    "document": "SLFS023I",
+    "revision": "I, revised March 2025",
+    "url": "https://www.ti.com/lit/ds/symlink/ne556.pdf",
+    "pinoutPage": 2,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "N package, top view, and the pin table",
+    "limitsPage": 3,
+    "limitsReference": "Absolute Maximum Ratings and Recommended Operating Conditions (NE556)",
+    "packagePage": 15,
+    "packageReference": "Package option addendum: NE556N is PDIP (N), 14 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 2, the limits on page 3, and the package on page 15 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

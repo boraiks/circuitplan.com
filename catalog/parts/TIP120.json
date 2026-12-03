@@ -1,0 +1,39 @@
+{
+  "id": "TIP120",
+  "kind": "ic",
+  "description": "NPN Darlington transistor",
+  "manufacturer": "onsemi",
+  "partNumber": "TIP120",
+  "printedAs": ["TIP120G", "TIP121", "TIP122"],
+  "family": "transistor",
+  "polarity": "npn",
+  "package": { "type": "TO-220", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "B", "type": "terminal" },
+    { "number": 2, "name": "C", "type": "terminal" },
+    { "number": 3, "name": "E", "type": "terminal" }
+  ],
+  "source": {
+    "title": "Plastic Medium-Power Complementary Silicon Transistors, TIP120, TIP121, TIP122",
+    "document": "TIP120/D",
+    "revision": "Rev. 10, June 2024",
+    "url": "https://www.onsemi.com/pdf/datasheet/tip120-d.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "MARKING_TOWARDS_YOU",
+    "pinoutReference": "Symbol with 1 base, 2 and 4 collector, 3 emitter, and the TO-220 drawing (style 1)",
+    "packagePage": 8,
+    "packageReference": "Case 221A outline"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 1, and the package on page 8 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

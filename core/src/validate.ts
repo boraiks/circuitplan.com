@@ -4,6 +4,7 @@
 
 import { CIRCUIT_FORMAT, GENERIC_PINS, parsePinRef } from './circuit.ts';
 import type { Circuit, Part } from './circuit.ts';
+import { isUnnamed } from './devices.ts';
 import { parseValue } from './values.ts';
 
 export type IssueCode =
@@ -36,7 +37,8 @@ export interface PinCatalog {
   pins(partId: string): readonly string[] | undefined;
 }
 
-const VALUE_KINDS = new Set(['resistor', 'capacitor', 'capacitor-polarized']);
+// Can't be built without a value.
+export const NEEDS_VALUE: ReadonlySet<string> = new Set(['resistor', 'capacitor', 'capacitor-polarized', 'inductor']);
 
 function pinsOf(part: Part, catalog: PinCatalog): readonly string[] | undefined {
   if (part.kind === 'ic') return part.part ? catalog.pins(part.part) : undefined;
@@ -58,7 +60,7 @@ export function validateCircuit(circuit: Circuit, catalog: PinCatalog): Issue[] 
     }
     parts.set(part.ref, part);
 
-    if (VALUE_KINDS.has(part.kind)) {
+    if (NEEDS_VALUE.has(part.kind)) {
       if (!part.value) {
         issues.push({ code: 'MISSING_VALUE', ref: part.ref, message: `${part.ref} has no value.` });
       } else if (parseValue(part.value) === undefined) {
@@ -70,7 +72,7 @@ export function validateCircuit(circuit: Circuit, catalog: PinCatalog): Issue[] 
       issues.push({
         code: 'UNVERIFIED_PART',
         ref: part.ref,
-        message: `${part.ref} (${part.part ?? 'no part number'}) is not in our parts list.`,
+        message: !part.part || isUnnamed(part.part) ? `${part.ref} has no part number.` : `${part.ref} (${part.part}) is not in our parts list.`,
       });
     }
   }

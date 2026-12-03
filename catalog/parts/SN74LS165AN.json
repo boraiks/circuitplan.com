@@ -1,0 +1,56 @@
+{
+  "id": "SN74LS165AN",
+  "kind": "ic",
+  "description": "8-bit shift register, parallel in, serial out",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74LS165AN",
+  "printedAs": ["74165", "74LS165", "74LS165A"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "SH/LD'", "type": "input" },
+    { "number": 2, "name": "CLK", "type": "input" },
+    { "number": 3, "name": "E", "type": "input" },
+    { "number": 4, "name": "F", "type": "input" },
+    { "number": 5, "name": "G", "type": "input" },
+    { "number": 6, "name": "H", "type": "input" },
+    { "number": 7, "name": "QH'", "type": "output" },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "QH", "type": "output" },
+    { "number": 10, "name": "SER", "type": "input" },
+    { "number": 11, "name": "A", "type": "input" },
+    { "number": 12, "name": "B", "type": "input" },
+    { "number": 13, "name": "C", "type": "input" },
+    { "number": 14, "name": "D", "type": "input" },
+    { "number": 15, "name": "CLK INH", "type": "input" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "Parallel-Load 8-Bit Shift Registers",
+    "document": "SDLS062D",
+    "revision": "D, revised February 2002",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74ls165a.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The top-view drawing for the SN74LS165A (D or N package)",
+    "limitsPage": 5,
+    "limitsReference": "Absolute maximum ratings and recommended operating conditions (SN74LS column)",
+    "packagePage": 12,
+    "packageReference": "Package option addendum: SN74LS165AN is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 1, the limits on page 5, and the package on page 12 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

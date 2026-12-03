@@ -3,6 +3,8 @@
 // always goes through checkReading() before the student sees it.
 
 import { GATES } from './catalog.ts';
+import { PART_KINDS } from './circuit.ts';
+import { DRAWN } from './devices.ts';
 import type { Side } from './reading.ts';
 
 export const READING_PROMPT = `You are reading a photo or screenshot of a hand-drawn or printed electronics lab schematic.
@@ -11,14 +13,17 @@ Report only what is printed on it. Never add parts, values, pin numbers or wires
 Parts
 - ref: the reference as printed (R1, C2, D1, U1). If a part has no reference, make one up in that style (G1, G2 for
   gates).
-- kind: resistor, capacitor (non-polarized), capacitor-polarized (electrolytic, a + mark or a curved plate), led, diode, zener, transistor,
-  potentiometer, button (push button or switch), display (7-segment), buzzer, ic (a chip drawn as a box), gate (one logic
-  gate or one op-amp drawn as its own symbol).
-- gate: gates only, from the shape of the symbol: and, or, not, nand, nor, xor, xnor, buffer, opamp. A small circle at the
-  output makes and into nand, or into nor, xor into xnor, buffer into not. Keep the letter in references like U1A and U1B.
-- polarity: transistors only: npn if the arrow points away from the base, pnp if it points to it.
-- value: exactly as printed ("4k7", "10uF", "100n", "470"). For an LED, its colour if printed. Leave it out if none is printed.
-- partNumber: chips, gates, transistors and displays, exactly as printed ("NE555", "LM741", "2N3904", "common anode").
+- kind: resistor, capacitor (non-polarized), capacitor-polarized (electrolytic, a + mark or a curved plate), inductor, led, diode, zener,
+  photoresistor (LDR), thermistor, transistor (BJT), mosfet, jfet, potentiometer, button (push button), switch (slide or toggle switch),
+  display (7-segment), buzzer, ic (a chip drawn as a box, also a voltage regulator or a sensor), gate (one logic gate, one op-amp
+  or one comparator drawn as its own symbol).
+- gate: gates only, from the shape of the symbol: and, or, not, nand, nor, xor, xnor, buffer, opamp (any triangle with a + and a -
+  input). A small circle at the output makes and into nand, or into nor, xor into xnor, buffer into not. Keep the letter in
+  references like U1A and U1B.
+- polarity: transistor: npn if the arrow points away from the base, pnp if it points to it. mosfet and jfet: n or p. A circle at the
+  gate of a mosfet makes it p.
+- value: exactly as printed ("4k7", "10uF", "100n", "1mH", "470"). For an LED, its colour if printed. Leave it out if none is printed.
+- partNumber: chips, gates, transistors, FETs and displays, exactly as printed ("NE555", "LM741", "2N3904", "common anode").
 - x, y: the centre of the symbol. Each runs from 0 (left, top) to 1000 (right, bottom), whatever the image's proportions.
 - rotation: 0 if the symbol lies flat, 90 if it stands upright. For polarized parts, where the + or anode end is:
   0 left, 90 top, 180 right, 270 bottom. For gates, the side the inputs are on, in the same way.
@@ -35,7 +40,8 @@ Wires (nets)
   For a gate label each end "in" or "out", for an op-amp "+", "-" or "out" and its supply ends "V+" or "V-" (the
   higher and the lower voltage), and add the pin number if one is printed. Leave out pins with no wire. If
   both inputs of a gate are on one wire, list that gate twice on it.
-  Transistor: "B", "C", "E". Potentiometer: "W" for the arrow, nothing for the two ends. Display: the segment ("a" to "g",
+  Keep a line over a name as a mark at its end (CLR'). Transistor: "B", "C", "E". FET: "G", "D", "S". Switch with three ends:
+  "COM" for the one the lever starts at, nothing for the others. Potentiometer: "W" for the arrow, nothing for the two ends. Display: the segment ("a" to "g",
   "dp") or "COM". Buzzer: "+" and "-". Add the pin number if one is printed.
 - Also give a node with a single pin when its wire ends at a name (A, B, OUT).
 - label: the net label if one is printed, or the name its wire ends at (VCC, +9V, A, OUT). For a ground symbol, GND.
@@ -70,9 +76,9 @@ export const READING_SCHEMA = {
         required: ['ref', 'kind', 'x', 'y'],
         properties: {
           ref: { type: 'string' },
-          kind: { type: 'string', enum: ['resistor', 'capacitor', 'capacitor-polarized', 'led', 'diode', 'zener', 'transistor', 'potentiometer', 'button', 'display', 'buzzer', 'ic', 'gate'] },
+          kind: { type: 'string', enum: [...PART_KINDS, ...DRAWN, 'gate'] },
           gate: { type: 'string', enum: GATES },
-          polarity: { type: 'string', enum: ['npn', 'pnp'] },
+          polarity: { type: 'string', enum: ['npn', 'pnp', 'n', 'p'] },
           value: { type: 'string' },
           partNumber: { type: 'string' },
           x: { type: 'number', minimum: 0, maximum: 1000 },

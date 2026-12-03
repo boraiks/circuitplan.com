@@ -7,13 +7,13 @@
 // never a guess. Whatever comes out still goes through the normal validation and the
 // Check screen before anything is built.
 
-import { CIRCUIT_FORMAT } from './circuit.ts';
+import { CIRCUIT_FORMAT, GENERIC_PINS, PART_KINDS } from './circuit.ts';
 import type { Circuit, Doubt, Net, Part, PartKind, SchematicLayout, Supply } from './circuit.ts';
 import { GATES } from './catalog.ts';
-import type { Catalog, CatalogEntry, Family, Gate } from './catalog.ts';
-import { resolveDevices } from './devices.ts';
-import type { DeviceSymbol } from './devices.ts';
-import { isObject, labelAgrees, labelNames, listed, matchPart, normNet, normRef, text } from './naming.ts';
+import type { Catalog, CatalogEntry, Gate } from './catalog.ts';
+import { isUnnamed, resolveDevices } from './devices.ts';
+import type { DeviceSymbol, Drawn } from './devices.ts';
+import { isObject, labelAgrees, labelNames, listed, matchPart, normNet, normRef, otherName, sameName, text } from './naming.ts';
 import { groupSymbols } from './symbols.ts';
 import type { DrawnUnit } from './symbols.ts';
 import { parseValue } from './values.ts';
@@ -37,10 +37,10 @@ export interface ReadPin {
 export interface ReadPart {
   ref: string;
   // "gate": a logic gate or op-amp drawn as its own symbol.
-  kind: PartKind | 'gate' | Family;
+  kind: PartKind | 'gate' | Drawn;
   gate?: Gate;
-  // Transistors: which way the arrow points.
-  polarity?: 'npn' | 'pnp';
+  // Transistors and FETs: which way the arrow points.
+  polarity?: 'npn' | 'pnp' | 'n' | 'p';
   value?: string;
   partNumber?: string;
   // Centre of the symbol in the image, 0 to 1000 across and down.
@@ -89,15 +89,7 @@ export class ReadingError extends Error {}
 export const DOUBT_UNSURE = "The reading wasn't sure about this wire.";
 export const DOUBT_TWO_WIRES = 'The reading put this pin on two different wires.';
 
-const KINDS = new Set<PartKind>(['resistor', 'capacitor', 'capacitor-polarized', 'led', 'diode', 'zener', 'ic']);
-const TWO_TERMINAL: Partial<Record<PartKind, [string, string]>> = {
-  resistor: ['1', '2'],
-  capacitor: ['1', '2'],
-  'capacitor-polarized': ['+', '-'],
-  led: ['A', 'K'],
-  diode: ['A', 'K'],
-  zener: ['A', 'K'],
-};
+const KINDS = new Set<PartKind>(PART_KINDS);
 const POLARIZED = new Set<PartKind>(['capacitor-polarized', 'led', 'diode', 'zener']);
 
 // How marks on a polarized part's legs are written.
@@ -108,10 +100,10 @@ const POLARITY: Record<string, string> = {
   K: 'K', C: 'K', CATHODE: 'K',
 };
 
-// "10uF" -> "10u", "4.7 kΩ" -> "4.7k", "10µ" -> "10u". Anything else is kept as printed so
+// "10uF" -> "10u", "4.7 kΩ" -> "4.7k", "10µ" -> "10u", "1 mH" -> "1m". Anything else is kept as printed so
 // the Check screen shows exactly what was read.
 export function normalizeValue(raw: string): string {
-  const s = raw.trim().replace(/\s+/g, '').replace(/[µμ]/g, 'u').replace(/(ohms?|Ω|F)$/i, '');
+  const s = raw.trim().replace(/\s+/g, '').replace(/[µμ]/g, 'u').replace(/(ohms?|Ω|F|H)$/i, '');
   return parseValue(s) === undefined ? raw.trim() : s;
 }
 
@@ -134,8 +126,14 @@ function chipPin(ref: string, entry: CatalogEntry, number: number | undefined, l
     return { pin: pin.name };
   }
   if (label) {
-    const hits = entry.pins.filter((p) => p.type !== 'nc' && labelNames(label, p));
+    const pins = entry.pins.filter((p) => p.type !== 'nc');
+    const same = pins.filter((p) => sameName(label, p));
+    if (same.length === 1) return { pin: same[0].name };
+    const hits = pins.filter((p) => labelNames(label, p));
     if (hits.length === 1) return { pin: hits[0].name };
+    // Three legs have so few names that another one for the same leg (VIN for IN) is clear.
+    const other = entry.family ? pins.filter((p) => otherName(label, p)) : [];
+    if (other.length === 1) return { pin: other[0].name };
     return { problem: `Couldn't tell which pin of ${ref} "${label}" is; a wire to it was left out.` };
   }
   return { problem: `A wire to ${ref} had no pin number or label; it was left out.` };
@@ -173,11 +171,13 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
   const unknown = new Map<string, string[]>();
   let skipped = 0;
   for (const item of shape.parts) {
-    if (!isObject(item) || !KINDS.has(item.kind as PartKind) || !normRef(item.ref)) {
+    // A regulator or a sensor is drawn as a box, like a chip.
+    const said = isObject(item) ? item.kind : undefined;
+    const kind = (said === 'regulator' || said === 'sensor' ? 'ic' : said) as PartKind;
+    if (!isObject(item) || !KINDS.has(kind) || !normRef(item.ref)) {
       skipped++;
       continue;
     }
-    const kind = item.kind as PartKind;
     let ref = normRef(item.ref);
     if (read.has(ref)) {
       const prefix = ref.replace(/\d+$/, '') || 'X';
@@ -224,7 +224,8 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
     notes.push(`${listed(refs)} ${one ? 'was' : 'were'} read as ${printed}; ${one ? 'it is' : 'they are'} shown as the ${entry.id} (${entry.package.type}-${entry.package.pins}) from our parts list.`);
   }
   for (const [name, refs] of unknown) {
-    flag(`${listed(refs)} (${name}) ${refs.length === 1 ? 'is' : 'are'} not in our parts list yet, so ${refs.length === 1 ? 'it' : 'they'} can't be built.`);
+    if (isUnnamed(name)) flag(`${listed(refs)} ${refs.length === 1 ? 'has' : 'have'} no part number on the schematic. Each type of ${name} has its own leg order, so pick the one you have.`);
+    else flag(`${listed(refs)} (${name}) ${refs.length === 1 ? 'is' : 'are'} not in our parts list yet, so ${refs.length === 1 ? 'it' : 'they'} can't be built.`);
   }
   if (skipped) flag(`${skipped} part${skipped === 1 ? ' was' : 's were'} described too poorly to use and left out.`);
   if (parts.length === 0) throw new ReadingError('None of the parts could be used.');
@@ -272,7 +273,7 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
   }
   for (const [ref, list] of twoLegged) {
     const kind = read.get(ref)!.kind;
-    const legs = TWO_TERMINAL[kind]!;
+    const legs = GENERIC_PINS[kind]!;
     const taken = new Set<string>();
     // Ends on the same net are the same leg twice; keep one.
     const unique = list.filter((e, i) => list.findIndex((o) => o.net === e.net) === i);
@@ -367,6 +368,18 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
       continue;
     }
     if (!supplies.some((s) => s.net === label)) supplies.push({ net: label, volts });
+  }
+  // What a regulator makes is not a supply of its own, even when its wire has a voltage printed
+  // on it.
+  for (const s of [...supplies]) {
+    const from = nets.find((n) => n.name === s.net)?.pins.find((id) => {
+      const ref = id.slice(0, id.indexOf('.'));
+      const entry = entries.get(ref);
+      return entry?.family === 'regulator' && entry.pins.some((p) => p.type === 'output' && `${ref}.${p.name}` === id);
+    });
+    if (!from || s.volts === 0) continue;
+    supplies.splice(supplies.indexOf(s), 1);
+    notes.push(`${s.net} comes out of ${from.slice(0, from.indexOf('.'))}, so it needs no supply of its own.`);
   }
   for (const ground of ['GND', 'VSS', '0V']) {
     if (nets.some((n) => n.name === ground) && !supplies.some((s) => s.net === ground)) supplies.push({ net: ground, volts: 0 });

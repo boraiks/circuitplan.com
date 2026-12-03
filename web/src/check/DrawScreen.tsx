@@ -3,6 +3,7 @@ import { electricalChecks } from '../../../core/src/checks.ts';
 import type { Circuit } from '../../../core/src/circuit.ts';
 import { emptyCircuit, stillToDo, withoutIdleSupplies } from '../../../core/src/draw.ts';
 import { addPart, connectSupply, movePart, removePart, splitNet, turnPart } from '../../../core/src/edit.ts';
+import { NEEDS_VALUE } from '../../../core/src/validate.ts';
 import { catalog } from '../data.ts';
 import { isPhone, useUpright } from '../phone.ts';
 import { AddPart } from './AddPart.tsx';
@@ -28,7 +29,7 @@ const USUAL_VOLTS = [9, 5];
 // So many are listed, unless they are in one row to swipe.
 const MOST_TODO = 5;
 
-const wantsValue = ({ kind, entry }: NewPart) => ['resistor', 'capacitor', 'capacitor-polarized', 'zener'].includes(kind) || entry?.family === 'potentiometer';
+const wantsValue = ({ kind, entry }: NewPart) => NEEDS_VALUE.has(kind) || kind === 'zener' || kind === 'thermistor' || entry?.family === 'potentiometer';
 const onGrid = (p: Pt): Pt => ({ x: Math.round(p.x / 10) * 10, y: Math.round(p.y / 10) * 10 });
 
 // A circuit drawn from nothing: parts from the list, wires from leg to leg. What is drawn is

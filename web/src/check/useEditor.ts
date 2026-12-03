@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import type { Circuit } from '../../../core/src/circuit.ts';
+import { NEEDS_VALUE } from '../../../core/src/validate.ts';
 import { wouldShortSupplies } from '../../../core/src/checks.ts';
 import { pinInFull, pinsInWords } from '../../../core/src/describe.ts';
 import { connectPins, connectSupply, movePart, setSupplyVolts, voltsName } from '../../../core/src/edit.ts';
@@ -153,7 +154,7 @@ export function useEditor({ circuit, onChange, drawn = false, tidy, onShown, onW
     const next = withValue();
     if (!next) return;
     // One that just became a resistor, for example. It can't be built without a value.
-    if (part && !draft.trim() && ['resistor', 'capacitor', 'capacitor-polarized'].includes(part.kind)) return setError('Enter a value first.');
+    if (part && !draft.trim() && NEEDS_VALUE.has(part.kind)) return setError('Enter a value first.');
     edit(next);
     saved?.(next);
     select(undefined);

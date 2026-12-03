@@ -1,0 +1,56 @@
+{
+  "id": "SN74LS75N",
+  "kind": "ic",
+  "description": "Four D latches",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74LS75N",
+  "printedAs": ["7475", "74LS75"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "1Q'", "type": "output" },
+    { "number": 2, "name": "1D", "type": "input" },
+    { "number": 3, "name": "2D", "type": "input" },
+    { "number": 4, "name": "3C,4C", "type": "input" },
+    { "number": 5, "name": "VCC", "type": "supply" },
+    { "number": 6, "name": "3D", "type": "input" },
+    { "number": 7, "name": "4D", "type": "input" },
+    { "number": 8, "name": "4Q'", "type": "output" },
+    { "number": 9, "name": "4Q", "type": "output" },
+    { "number": 10, "name": "3Q", "type": "output" },
+    { "number": 11, "name": "3Q'", "type": "output" },
+    { "number": 12, "name": "GND", "type": "ground" },
+    { "number": 13, "name": "1C,2C", "type": "input" },
+    { "number": 14, "name": "2Q'", "type": "output" },
+    { "number": 15, "name": "2Q", "type": "output" },
+    { "number": 16, "name": "1Q", "type": "output" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "4-Bit Bistable Latches",
+    "document": "SDLS120",
+    "revision": "revised March 1988",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74ls75.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The top-view drawing for the SN74LS75 (D or N package)",
+    "limitsPage": 4,
+    "limitsReference": "Absolute maximum ratings on page 1 and recommended operating conditions on page 4 (SN74LS column)",
+    "packagePage": 6,
+    "packageReference": "Package option addendum: SN74LS75N is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 1, the limits on pages 1 and 4, and the package on page 6 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

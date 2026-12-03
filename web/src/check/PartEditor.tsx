@@ -1,9 +1,10 @@
 import { Fragment, useState } from 'react';
 import { checkedBy } from '../../../core/src/catalog.ts';
-import type { CatalogEntry } from '../../../core/src/catalog.ts';
+import type { CatalogEntry, Family } from '../../../core/src/catalog.ts';
 import type { Circuit, Part, PartKind } from '../../../core/src/circuit.ts';
 import { netInWords, pinInFull } from '../../../core/src/describe.ts';
 import type { PinWords } from '../../../core/src/describe.ts';
+import { isThreeLegged } from '../../../core/src/devices.ts';
 import { changeKind, changePart, moveLeg, swapLegs, voltsName } from '../../../core/src/edit.ts';
 import { listed } from '../../../core/src/naming.ts';
 import { catalog } from '../data.ts';
@@ -14,27 +15,40 @@ export const KIND_NAME: Record<string, string> = {
   resistor: 'Resistor',
   capacitor: 'Ceramic capacitor',
   'capacitor-polarized': 'Electrolytic capacitor',
+  inductor: 'Inductor',
+  photoresistor: 'Photoresistor',
+  thermistor: 'Thermistor',
   led: 'LED',
   diode: 'Diode',
   ic: 'Chip',
   zener: 'Zener diode',
   transistor: 'Transistor',
+  mosfet: 'MOSFET',
+  jfet: 'JFET',
+  regulator: 'Regulator',
+  sensor: 'Sensor',
+  switch: 'Slide switch',
   potentiometer: 'Potentiometer',
   button: 'Push button',
   display: '7-segment display',
   buzzer: 'Buzzer',
 };
-const EXAMPLE: Partial<Record<PartKind, string>> = { capacitor: '100n', 'capacitor-polarized': '10u', diode: '1N4148', zener: '5V1' };
+export const kindInWords = (kind: string): string => (KIND_NAME[kind] ?? '').replace(/^(?!LED|MOSFET|JFET)./, (a) => a.toLowerCase());
+const EXAMPLE: Partial<Record<PartKind, string>> = { capacitor: '100n', 'capacitor-polarized': '10u', inductor: '10m', diode: '1N4148', zener: '5V1' };
 // Values that are in most kits, to pick instead of typing.
 const USUAL: Partial<Record<PartKind, string[]>> = {
   resistor: ['220', '330', '1k', '4k7', '10k', '100k'],
   capacitor: ['10n', '100n', '1u'],
   'capacitor-polarized': ['1u', '10u', '100u', '470u'],
+  inductor: ['100u', '1m', '10m'],
+  thermistor: ['10k'],
   diode: ['1N4148', '1N4007'],
   zener: ['3V3', '5V1'],
   ic: ['1k', '10k', '100k'],
 };
-const TWO_LEGS: PartKind[] = ['resistor', 'capacitor', 'capacitor-polarized', 'led', 'diode', 'zener'];
+const TWO_LEGS: PartKind[] = ['resistor', 'capacitor', 'capacitor-polarized', 'inductor', 'led', 'diode', 'zener', 'photoresistor', 'thermistor'];
+// Their part number says what they are. Of the others there is one kind each.
+export const byNumber = (family: Family | undefined): boolean => isThreeLegged(family) || family === 'regulator' || family === 'sensor';
 
 interface Props {
   circuit: Circuit;
@@ -123,7 +137,7 @@ export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, 
   return (
     <div className="editor">
       <div className="editor-title">
-        <strong>{onValue && part.kind !== 'ic' ? `${part.ref}, ${KIND_NAME[part.kind].replace(/^(?!LED)./, (a) => a.toLowerCase())}` : part.ref}</strong>
+        <strong>{onValue && part.kind !== 'ic' ? `${part.ref}, ${kindInWords(part.kind)}` : part.ref}</strong>
         {fixing && <span>Make it the same as on your schematic.</span>}
         {added && !onValue && <span>Choose what its legs go to.</span>}
       </div>
@@ -147,7 +161,7 @@ export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, 
             ))}
           </select>
         ) : (
-          <b>{entry?.family && entry.family !== 'display' ? KIND_NAME[entry.family] : part.part}</b>
+          <b>{entry?.family && entry.family !== 'display' && !byNumber(entry.family) ? KIND_NAME[entry.family] : part.part}</b>
         )}
       </label>}
 

@@ -1,0 +1,60 @@
+{
+  "id": "SN74LS245N",
+  "kind": "ic",
+  "description": "8-bit bus transceiver",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74LS245N",
+  "printedAs": ["74245", "74LS245"],
+  "package": { "type": "DIP", "pins": 20 },
+  "pins": [
+    { "number": 1, "name": "DIR", "type": "input" },
+    { "number": 2, "name": "A1", "type": "input-output" },
+    { "number": 3, "name": "A2", "type": "input-output" },
+    { "number": 4, "name": "A3", "type": "input-output" },
+    { "number": 5, "name": "A4", "type": "input-output" },
+    { "number": 6, "name": "A5", "type": "input-output" },
+    { "number": 7, "name": "A6", "type": "input-output" },
+    { "number": 8, "name": "A7", "type": "input-output" },
+    { "number": 9, "name": "A8", "type": "input-output" },
+    { "number": 10, "name": "GND", "type": "ground" },
+    { "number": 11, "name": "B8", "type": "input-output" },
+    { "number": 12, "name": "B7", "type": "input-output" },
+    { "number": 13, "name": "B6", "type": "input-output" },
+    { "number": 14, "name": "B5", "type": "input-output" },
+    { "number": 15, "name": "B4", "type": "input-output" },
+    { "number": 16, "name": "B3", "type": "input-output" },
+    { "number": 17, "name": "B2", "type": "input-output" },
+    { "number": 18, "name": "B1", "type": "input-output" },
+    { "number": 19, "name": "OE'", "type": "input" },
+    { "number": 20, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "SNx4LS245 Octal Bus Transceivers With 3-State Outputs",
+    "document": "SDLS146B",
+    "revision": "B, revised September 2016",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74ls245.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 6: J, W, DB, DW, N or NS package top view, and the Pin Functions table",
+    "limitsPage": 4,
+    "limitsReference": "Sections 7.1 and 7.3 (SN74LS245)",
+    "packagePage": 15,
+    "packageReference": "Package option addendum: SN74LS245N is PDIP (N), 20 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 15 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

@@ -7,7 +7,7 @@ import { resistorBands } from '../../../core/src/bands.ts';
 import type { BandColor } from '../../../core/src/bands.ts';
 import type { PartKind } from '../../../core/src/circuit.ts';
 import { parseValue } from '../../../core/src/values.ts';
-import { ceramicBody, DISC } from './ceramic.ts';
+import { BEAD, DISC, dippedBody } from './ceramic.ts';
 import type { ModelKit } from './kit.ts';
 import type { LegMaterial } from './legs.ts';
 import { wire } from './metal.ts';
@@ -31,6 +31,7 @@ const BAND_HEX: Record<BandColor, number> = {
   green: 0x3c9a3c, blue: 0x2f63c9, violet: 0x8a4fc9, grey: 0x8c8c8c, white: 0xf2f2f2,
   gold: 0xc9a43a, silver: 0xc0c0c0,
 };
+const COIL_HEX = 0x4fa89c;
 export const LED_HEX: Record<string, number> = { red: 0xe0302a, green: 0x2fa84a, yellow: 0xf0c419, blue: 0x2f63c9, white: 0xf0f0ea };
 
 // How a capacitance is printed on a part: "10µF" on an electrolytic,
@@ -58,6 +59,11 @@ function ceramicCode(value: string | undefined): string {
 function resistorProfile(len: number): THREE.Vector2[] {
   const cap: [number, number][] = [[0, 0], [0.22, 0.01], [0.36, 0.05], [0.44, 0.14], [0.47, 0.28], [0.46, 0.45], [0.41, 0.6], [0.385, 0.72]];
   return bothEnds(cap, len);
+}
+
+// A small inductor: short and fat, the same all along (7.11 x 2.79 mm, Bourns 78F series).
+function coilProfile(len: number): THREE.Vector2[] {
+  return bothEnds([[0, 0], [0.26, 0.01], [0.42, 0.06], [0.51, 0.16], [0.545, 0.3], [0.55, 0.5]], len);
 }
 
 // A small signal diode: a plain rounded cylinder.
@@ -130,17 +136,17 @@ export function buildPart(kit: ModelKit, part: PartModel, materials: THREE.MeshS
   const mid = a.clone().add(b).multiplyScalar(0.5);
   const axis = b.clone().sub(a).normalize();
 
-  if (part.kind === 'resistor' || part.kind === 'diode' || part.kind === 'zener') {
+  if (part.kind === 'resistor' || part.kind === 'inductor' || part.kind === 'diode' || part.kind === 'zener') {
     // Raised a little off the board, as a bent resistor really sits, so its legs show.
     const y = 0.95;
-    const len = Math.min(part.kind === 'resistor' ? 2.4 : 1.6, a.distanceTo(b) - 0.5);
+    const len = Math.min(part.kind === 'resistor' ? 2.4 : part.kind === 'inductor' ? 2.8 : 1.6, a.distanceTo(b) - 0.5);
     // Each lead is one bent wire: up out of the hole, a rounded corner, into the end cap.
     g.add(bentLead(kit, a, mid.clone().sub(axis.clone().multiplyScalar(len / 2 - 0.12)), y, first));
     g.add(bentLead(kit, b, mid.clone().add(axis.clone().multiplyScalar(len / 2 - 0.12)), y, second));
-    const bodyMat = kit.mat(part.kind === 'diode' ? 0x2b2d30 : part.kind === 'zener' ? 0xc9622c : 0xe7d3a8, { roughness: 0.65 });
+    const bodyMat = kit.mat(part.kind === 'diode' ? 0x2b2d30 : part.kind === 'zener' ? 0xc9622c : part.kind === 'inductor' ? COIL_HEX : 0xe7d3a8, { roughness: 0.65 });
     materials.push(bodyMat);
     // The familiar dog-bone shape: fat rounded end caps, a slimmer middle.
-    const profile = part.kind === 'resistor' ? resistorProfile(len) : diodeProfile(len);
+    const profile = part.kind === 'resistor' ? resistorProfile(len) : part.kind === 'inductor' ? coilProfile(len) : diodeProfile(len);
     const orient = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis);
     const body = new THREE.Mesh(kit.track(new THREE.LatheGeometry(profile, 64)), bodyMat);
     body.position.copy(mid).setY(y);
@@ -148,12 +154,15 @@ export function buildPart(kit: ModelKit, part: PartModel, materials: THREE.MeshS
     g.add(body);
 
     const bands: { color: number; at: number }[] = [];
-    if (part.kind === 'resistor') {
-      const colours = resistorBands(parseValue(part.value ?? '') ?? NaN) ?? [];
+    if (part.kind === 'resistor' || part.kind === 'inductor') {
+      // An inductor has the same bands, in microhenries.
+      const value = parseValue(part.value ?? '') ?? NaN;
+      const colours = resistorBands(part.kind === 'inductor' ? value * 1e6 : value) ?? [];
+      if (part.kind === 'inductor' && colours.length) colours[3] = 'silver';
       const offsets = [-0.3, -0.15, 0, 0.3];
       colours.forEach((c, i) => bands.push({ color: BAND_HEX[c], at: offsets[i] * len }));
     } else {
-            bands.push({ color: 0xd9dde3, at: (leg('K') === part.legs[1] ? 1 : -1) * 0.3 * len });
+      bands.push({ color: 0xd9dde3, at: (leg('K') === part.legs[1] ? 1 : -1) * 0.3 * len });
     }
     for (const band of bands) {
       const m = kit.mat(band.color, { roughness: 0.6 });
@@ -169,7 +178,7 @@ export function buildPart(kit: ModelKit, part: PartModel, materials: THREE.MeshS
 
   // Standing parts, with enough leg showing to see which hole each leg goes into.
   // Every lead runs on into the body, so nothing floats.
-  const legTop = part.kind === 'capacitor' ? 1.8 : 1.5;
+  const legTop = part.kind === 'capacitor' || part.kind === 'thermistor' ? 1.8 : 1.5;
 
   if (part.kind === 'led') {
     // Clear enough to see inside, as on a real LED: the cathode lead ends in the big
@@ -283,27 +292,95 @@ export function buildPart(kit: ModelKit, part: PartModel, materials: THREE.MeshS
     base.rotation.x = Math.PI / 2;
     base.position.copy(mid).setY(legTop + 0.002);
     g.add(can, top, base);
+  } else if (part.kind === 'photoresistor') {
+    // A flat disc with its face up: a line of the sensitive material winds between two metal
+    // halves (5.10 x 4.30 mm, 2.00 mm thick, legs 3.40 mm apart, PDV-P8103).
+    const [rx, rz] = [5.1 / 2.54 / 2, 4.3 / 2.54 / 2];
+    const thick = 2 / 2.54;
+    for (const [hole, side, material] of [[a, -1, first], [b, 1, second]] as [THREE.Vector3, number, THREE.Material][]) {
+      const top = mid.clone().add(axis.clone().multiplyScalar(side * 0.67));
+      g.add(wire(kit, [hole.clone().setY(foot(part.legs[side < 0 ? 0 : 1])), hole.clone().setY(0.6), top.clone().setY(1.1), top.clone().setY(legTop + 0.1)], material));
+    }
+    // Cut straight on the two long sides.
+    const outline = new THREE.Shape();
+    const cut = Math.acos(rz / rx);
+    outline.moveTo(Math.sin(cut) * rx, rz);
+    outline.absarc(0, 0, rx, Math.PI / 2 - cut, -Math.PI / 2 + cut, true);
+    outline.lineTo(-Math.sin(cut) * rx, -rz);
+    outline.absarc(0, 0, rx, -Math.PI / 2 - cut, -Math.PI * 1.5 + cut, true);
+    const shell = kit.mat(0xd9c9a3, { roughness: 0.7 });
+    const face = kit.mat(0xffffff, {
+      map: kit.canvasTexture(400, 400, (ctx) => {
+        ctx.fillStyle = '#c9c4b4';
+        ctx.fillRect(0, 0, 400, 400);
+        // Where the legs come up.
+        ctx.fillStyle = '#8f9398';
+        for (const x of [66, 334]) {
+          ctx.beginPath();
+          ctx.arc(x, 200, 17, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.strokeStyle = '#c2452f';
+        ctx.lineWidth = 17;
+        ctx.lineCap = ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(122, 92);
+        [128, 164, 200, 236, 272].forEach((y, i) => {
+          const [from, to] = i % 2 ? [268, 132] : [132, 268];
+          ctx.lineTo(from, y);
+          ctx.lineTo(to, y);
+        });
+        ctx.lineTo(278, 308);
+        ctx.stroke();
+      }),
+      roughness: 0.5,
+    });
+    materials.push(shell, face);
+    const turn = Math.atan2(-axis.z, axis.x);
+    const body = new THREE.Mesh(kit.track(toCreasedNormals(new THREE.ExtrudeGeometry(outline, { depth: thick, bevelEnabled: false, curveSegments: 48 }), 0.5)), shell);
+    const top = new THREE.ShapeGeometry(outline, 48);
+    const uv = top.getAttribute('uv');
+    const at3 = top.getAttribute('position');
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 + at3.getX(i) / (2 * rx), 0.5 + at3.getY(i) / (2 * rx));
+    const cover = new THREE.Mesh(kit.track(top), face);
+    for (const [mesh, y] of [[body, legTop], [cover, legTop + thick + 0.004]] as [THREE.Mesh, number][]) {
+      mesh.rotation.set(-Math.PI / 2, 0, turn);
+      mesh.position.copy(mid).setY(y);
+      g.add(mesh);
+    }
   } else {
-    // Ceramic disc: the leads kink in to meet it, and the dipped coating runs a little way down
-    // each of them.
-    const discMat = kit.mat(0xe8a33c, { roughness: 0.6 });
+    // Ceramic disc, or a thermistor's bead: the leads kink in to meet it, and the dipped coating
+    // runs a little way down each of them.
+    const heat = part.kind === 'thermistor';
+    const shape = heat ? BEAD : DISC;
+    const discMat = kit.mat(heat ? 0x8b9094 : 0xe8a33c, { roughness: 0.6 });
     materials.push(discMat);
-    const centreY = legTop + 0.75;
+    const centreY = legTop + shape.radius - 0.05;
     const normal = new THREE.Vector3(-axis.z, 0, axis.x);
-    const disc = new THREE.Mesh(kit.track(ceramicBody()), discMat);
+    const disc = new THREE.Mesh(kit.track(dippedBody(shape)), discMat);
     disc.position.copy(mid).setY(centreY);
     disc.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(axis, new THREE.Vector3(0, 1, 0), normal));
     g.add(disc);
     for (const [hole, side] of [[a, -1], [b, 1]] as [THREE.Vector3, number][]) {
-      const top = mid.clone().add(axis.clone().multiplyScalar(side * DISC.inset));
+      const top = mid.clone().add(axis.clone().multiplyScalar(side * shape.inset));
       g.add(wire(kit, [hole.clone().setY(-0.25), hole.clone().setY(0.7), top.clone().setY(1.3), top.clone().setY(centreY - 0.5)], side < 0 ? first : second));
+    }
+    if (heat) {
+      // Its value as a dot of colour on top.
+      const blue = kit.mat(0x2f63c9, { roughness: 0.5 });
+      materials.push(blue);
+      const dot = new THREE.Mesh(kit.track(new THREE.SphereGeometry(0.2, 24, 12)), blue);
+      dot.scale.set(1, 0.4, 1);
+      dot.position.copy(disc.position).setY(centreY + shape.radius - 0.03);
+      g.add(dot);
+      return g;
     }
     // The picofarad code printed on both faces ("103" for 10 nF).
     const code = ceramicCode(part.value);
     for (const side of [1, -1]) {
       const label = kit.printedLabel(code, 1.1, 0.6, '#5a3a0c', materials);
       const n = normal.clone().multiplyScalar(side);
-      label.position.copy(disc.position).add(n.clone().multiplyScalar(DISC.half + 0.006));
+      label.position.copy(disc.position).add(n.clone().multiplyScalar(shape.half + 0.006));
       label.lookAt(label.position.clone().add(n));
       g.add(label);
     }

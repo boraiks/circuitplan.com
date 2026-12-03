@@ -6,11 +6,10 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { rowY } from '../../../core/src/board.ts';
-import type { Family } from '../../../core/src/catalog.ts';
 import type { PartKind } from '../../../core/src/circuit.ts';
 import { dipPinPosition } from '../../../core/src/dip.ts';
 import { pinHole } from '../../../core/src/packages.ts';
-import type { Package } from '../../../core/src/packages.ts';
+import type { DevicePackage, Package } from '../../../core/src/packages.ts';
 import { ADAPTER_HEIGHT, buildAdapter } from './adapter.ts';
 import { buildChip } from './chip.ts';
 import { buildDevice, DEVICE_HEIGHT } from './device.ts';
@@ -22,7 +21,7 @@ export type PartView = 'top' | 'tilted';
 
 export type Model =
   | { type: 'chip'; marking: string; pack: Package }
-  | { type: 'device'; family: Family; marking: string; pack: Package; names: string[] }
+  | { type: 'device'; marking: string; pack: Package & { type: DevicePackage }; names: string[] }
   | { type: 'basic'; kind: PartKind; value: string; span: number; legs: string[] };
 
 // Where a leg's label goes: the point it belongs to, and the side of that point it is on.
@@ -34,10 +33,10 @@ export interface LabelSpot {
 }
 
 // How tall the standing parts are, in hole pitches.
-const HEIGHT: Partial<Record<PartKind, number>> = { resistor: 1.4, diode: 1.4, zener: 1.4, capacitor: 3.4, 'capacitor-polarized': 5.6, led: 4.2 };
+const HEIGHT: Partial<Record<PartKind, number>> = { resistor: 1.4, diode: 1.4, zener: 1.4, capacitor: 3.4, 'capacitor-polarized': 5.6, led: 4.2, inductor: 1.5, photoresistor: 2.3, thermistor: 3.1 };
 
 // Half the depth of each basic part.
-const BASIC_DEPTH: Partial<Record<PartKind, number>> = { resistor: 0.5, diode: 0.45, zener: 0.45, capacitor: 0.35, 'capacitor-polarized': 1, led: 1.15 };
+const BASIC_DEPTH: Partial<Record<PartKind, number>> = { resistor: 0.5, diode: 0.45, zener: 0.45, capacitor: 0.35, 'capacitor-polarized': 1, led: 1.15, inductor: 0.6, photoresistor: 0.85, thermistor: 0.6 };
 
 interface Leg {
   label: THREE.Vector3;
@@ -114,7 +113,7 @@ function build(kit: ModelKit, model: Model): Built {
 
 // How far the legs reach below the part here, and half of each body's depth.
 const FOOT = 1.4;
-const HALF_DEPTH: Record<Family, number> = { transistor: 0.6, potentiometer: 0.95, button: 1.5, display: 3.75, buzzer: 2.36 };
+const HALF_DEPTH: Record<DevicePackage, number> = { 'TO-92': 0.6, 'TO-220': 1, 'TO-225': 0.6, TRIMMER: 0.95, SLIDE: 0.8, BUTTON: 1.5, DISPLAY: 3.75, ROUND: 2.36 };
 
 function buildDeviceView(kit: ModelKit, model: Extract<Model, { type: 'device' }>, group: THREE.Group, legs: Map<number, Leg>, paint: LegPaint): Built {
   const feet = model.names.map((name, i) => {
@@ -124,20 +123,21 @@ function buildDeviceView(kit: ModelKit, model: Extract<Model, { type: 'device' }
   const mid = (ns: number[]) => (Math.min(...ns) + Math.max(...ns)) / 2;
   const [cx, cz] = [mid(feet.map((f) => f.col)), mid(feet.map((f) => f.z))];
   const centred = feet.map((f) => ({ ...f, col: f.col - cx, z: f.z - cz }));
-  group.add(buildDevice(kit, { family: model.family, marking: model.marking, legs: centred, drop: FOOT }, [], paint.material));
+  const pack = model.pack.type;
+  group.add(buildDevice(kit, { pack, marking: model.marking, legs: centred, drop: FOOT }, [], paint.material));
   const oneRow = new Set(centred.map((f) => f.z)).size === 1;
   for (const f of centred) {
     const back = !oneRow && f.z < 0;
-    const depth = HALF_DEPTH[model.family];
+    const depth = HALF_DEPTH[pack];
     // The top of a button's body is lower than its plunger, and its legs stick out behind it.
-    const edge = model.family === 'button' ? { y: 1.5, z: -1.18 } : { y: DEVICE_HEIGHT[model.family].top, z: -depth };
+    const edge = pack === 'BUTTON' ? { y: 1.5, z: -1.18 } : { y: DEVICE_HEIGHT[pack].top, z: -depth };
     const at = back ? new THREE.Vector3(f.col, edge.y, edge.z) : paint.tip(group, f.number);
     legs.set(f.number, { label: at, middle: at, hang: { at, side: back ? 'up' : 'down', depth: Math.max(0, depth - f.z) } });
   }
-  const height = DEVICE_HEIGHT[model.family].top;
+  const height = DEVICE_HEIGHT[pack].top;
   // The legs and their names need room underneath.
   const centre = (height - FOOT - 0.6) / 2;
-  return { group, legs, paint, height, centre, front: !oneRow, wide: model.family === 'display' ? 4.6 : 3.4, reach: model.family === 'display' ? 7.3 : Math.max((height + FOOT) / 2 + 1.7, 3.8) };
+  return { group, legs, paint, height, centre, front: !oneRow, wide: pack === 'DISPLAY' ? 4.6 : 3.4, reach: pack === 'DISPLAY' ? 7.3 : Math.max((height + FOOT) / 2 + 1.7, 3.8) };
 }
 
 // How far a part with a front turns to either side.

@@ -1,6 +1,6 @@
 // Reads component values the way they are written on schematics:
-// "470", "4k7", "4.7k", "1M", "2R2", "10u", "10µF", "100n", "22pF", "470Ω".
-// Returns the value in base units (ohms or farads), or undefined if it can't be read.
+// "470", "4k7", "4.7k", "1M", "2R2", "10u", "10µF", "100n", "22pF", "470Ω", "1mH".
+// Returns the value in base units (ohms, farads or henries), or undefined if it can't be read.
 
 const MULTIPLIERS: Record<string, number> = {
   p: 1e-12,
@@ -33,9 +33,16 @@ export function formatFarads(f: number): string {
   return `${trim3(f * 1e12)} pF`;
 }
 
+// "100 µH", "10 mH", "1 H"
+export function formatHenries(h: number): string {
+  if (h >= 1) return `${trim3(h)} H`;
+  if (h >= 1e-3) return `${trim3(h * 1e3)} mH`;
+  return `${trim3(h * 1e6)} µH`;
+}
+
 export function parseValue(text: string): number | undefined {
   let s = text.trim().replace(/\s+/g, '');
-  s = s.replace(/(ohms?|Ω|F)$/i, '');
+  s = s.replace(/(ohms?|Ω|F|H)$/i, '');
   if (s === '') return undefined;
 
   // "4k7" style: the multiplier letter stands where the decimal point would be.

@@ -10,7 +10,7 @@ const BAND: Record<string, string> = {
 const WIRE: Record<string, string> = { red: '#d93b3b', black: '#222428', blue: '#2f6fd6', other: '#1d9e75' };
 const LED: Record<string, string> = { red: '#e0302a', green: '#3c9a3c', yellow: '#f0c419', blue: '#2f63c9', white: '#f4f4f0' };
 
-export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'bands' | 'colour'>; size?: number }) {
+export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'bands' | 'colour' | 'pack'>; size?: number }) {
   const s = { fill: 'none', stroke: 'var(--text)', strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   const body = (() => {
     switch (item.kind) {
@@ -73,6 +73,30 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
           </>
         );
       }
+      case 'inductor':
+        return (
+          <>
+            <path d="M4 22H17M47 22H60" {...s} />
+            <rect x={17} y={14} width={30} height={16} rx={6} {...s} fill="#7cc4ba" />
+            <path d="M24 14.5V29.5M30 14.5V29.5M36 14.5V29.5" stroke="var(--text)" strokeWidth={1.4} />
+          </>
+        );
+      case 'photoresistor':
+        return (
+          <>
+            <path d="M27 30L26 42M37 30L38 42" {...s} />
+            <ellipse cx={32} cy={18} rx={15} ry={12.5} {...s} fill="#e6dcc0" />
+            <path d="M22 11H39V15H25V19H39V23H25" fill="none" stroke="#c2452f" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          </>
+        );
+      case 'thermistor':
+        return (
+          <>
+            <path d="M28 27L26 42M36 27L38 42" {...s} />
+            <ellipse cx={32} cy={18} rx={10} ry={11} {...s} fill="#a3a8ac" />
+            <circle cx={32} cy={11} r={3} fill="#2f63c9" />
+          </>
+        );
       case 'capacitor':
         return (
           <>
@@ -100,6 +124,23 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
         );
       }
       case 'transistor':
+      case 'mosfet':
+      case 'jfet':
+      case 'regulator':
+      case 'sensor':
+        if (item.pack === 'TO-220' || item.pack === 'TO-225') {
+          const tab = item.pack === 'TO-220';
+          return (
+            <>
+              <path d="M25 31V42M32 31V42M39 31V42" {...s} />
+              {tab && <rect x={20} y={2} width={24} height={14} rx={1.5} {...s} fill="#c3c7cc" />}
+              {tab && <circle cx={32} cy={8.5} r={3.2} {...s} fill="var(--card)" />}
+              <rect x={20} y={tab ? 14 : 6} width={24} height={tab ? 17 : 25} rx={1} {...s} fill="#2b2d30" stroke="#2b2d30" />
+              {!tab && <circle cx={32} cy={13} r={3.2} fill="var(--card)" />}
+              <path d={tab ? 'M25 20H39M25 24H35' : 'M26 22H38M26 26H34'} stroke="#9aa0a6" strokeWidth={1.3} />
+            </>
+          );
+        }
         return (
           <>
             <path d="M24 26L18 42M32 26V42M40 26L46 42" {...s} />
@@ -113,6 +154,14 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
             <path d="M24 32V42M32 32V42M40 32V42" {...s} />
             <rect x={17} y={8} width={30} height={24} rx={1.5} {...s} fill="#2158b8" />
             <rect x={19} y={3} width={8} height={5} rx={1} {...s} fill="#c9a24a" />
+          </>
+        );
+      case 'switch':
+        return (
+          <>
+            <path d="M24 32V42M32 32V42M40 32V42" {...s} />
+            <rect x={25} y={5} width={7} height={11} rx={1} fill="#2b2d30" />
+            <rect x={14} y={15} width={36} height={17} rx={1.5} {...s} fill="#c3c7cc" />
           </>
         );
       case 'button':

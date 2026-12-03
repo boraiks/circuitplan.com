@@ -1,7 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { Gate as GateKind } from '../../../core/src/catalog.ts';
-import { GATE_REACH } from './schematic.ts';
+import { GATE_REACH, isTransistor } from './schematic.ts';
 import type { Box, Drawing, PartGeo, PinGeo, Pt, SupplyMark, TerminalMark } from './schematic.ts';
 import { distanceTo, usePaper } from './paper.ts';
 import type { Paper } from './paper.ts';
@@ -54,6 +54,24 @@ export function Symbol({ g }: { g: PartGeo }) {
           <rect x={-20} y={-7} width={40} height={14} className="sch-fill" />
         </>
       );
+    case 'photoresistor':
+      return (
+        <>
+          <path d="M-30 0H-20M20 0H30" />
+          <rect x={-20} y={-7} width={40} height={14} className="sch-fill" />
+          <path d="M-15 -18l7 7m-3 0h3v-3M-5 -18l7 7m-3 0h3v-3" />
+        </>
+      );
+    case 'thermistor':
+      return (
+        <>
+          <path d="M-30 0H-20M20 0H30" />
+          <rect x={-20} y={-7} width={40} height={14} className="sch-fill" />
+          <path d="M-18 13H-11L12 -13" />
+        </>
+      );
+    case 'inductor':
+      return <path d="M-30 0H-20a5 6.5 0 0 1 10 0a5 6.5 0 0 1 10 0a5 6.5 0 0 1 10 0a5 6.5 0 0 1 10 0H30" />;
     case 'capacitor':
       return (
         <>
@@ -221,6 +239,47 @@ export function DeviceDrawing({ g }: { g: PartGeo }) {
           <path d={g.symbol === 'npn' ? 'M3 16.5L10 16L7 9.5' : 'M3 -4.5L-2 -8L3 -14'} />
         </>
       );
+    case 'nmos':
+    case 'pmos': {
+      // The source is down, or up for a P-channel one. The arrow, on the body, points into an
+      // N channel and out of a P channel.
+      const n = g.symbol === 'nmos';
+      return (
+        <>
+          <circle cx={2} cy={0} r={18} className="sch-fill" />
+          <path d="M-30 0H-9M-9 -9V9" />
+          <path d="M-4 -13V-6M-4 -3.5V3.5M-4 6V13" className="sch-thick" />
+          <path d={n ? 'M-4 -9.5H10V-30M-4 9.5H10V30M-4 0H10V9.5' : 'M-4 -9.5H10V-30M-4 9.5H10V30M-4 0H10V-9.5'} />
+          <path d={n ? 'M2 -3.5L-3 0L2 3.5' : 'M4 -3.5L9 0L4 3.5'} />
+        </>
+      );
+    }
+    case 'njf':
+    case 'pjf': {
+      const n = g.symbol === 'njf';
+      const y = n ? 10 : -10;
+      return (
+        <>
+          <circle cx={2} cy={0} r={18} className="sch-fill" />
+          <path d="M-4 -13V13" className="sch-thick" />
+          <path d={`M-30 ${y}H-4M-4 -10H10V-30M-4 10H10V30`} />
+          <path d={n ? `M-11 ${y - 4}L-5 ${y}L-11 ${y + 4}` : `M-9 ${y - 4}L-15 ${y}L-9 ${y + 4}`} />
+        </>
+      );
+    }
+    case 'switch': {
+      const both = g.pins.length === 0 || g.pins.some((p) => p.name === '3');
+      return (
+        <>
+          <path d="M-30 0H-13M15 -10H30" />
+          <path d="M-10 -2L11 -9" />
+          <circle cx={-11} cy={0} r={3} className="sch-fill" />
+          <circle cx={13} cy={-10} r={3} className="sch-fill" />
+          {both && <path d="M15 10H30" />}
+          {both && <circle cx={13} cy={10} r={3} className="sch-fill" />}
+        </>
+      );
+    }
     case 'potentiometer':
       return (
         <>
@@ -293,6 +352,7 @@ function transistorName(drawing: Drawing, g: PartGeo): { x: number; y: number; a
     let n = 0;
     for (const line of [...drawing.wires, ...drawing.terminals]) line.points.slice(1).forEach((p, i) => (n += over(line.points[i], p) ? 2 : 0));
     for (const o of drawing.parts) if (o !== g && over({ x: o.box.minX, y: o.box.minY - 3 }, { x: o.box.maxX, y: o.box.maxY })) n += 2;
+    for (const p of g.pins) if (over(p.at, { x: p.at.x - p.out.x * 10, y: p.at.y - p.out.y * 10 })) n += 2;
     for (const m of drawing.supplies) if (!m.side && over({ x: m.at.x - 14, y: m.at.y }, { x: m.at.x + 14, y: m.at.y + m.dir * 30 })) n += 2;
     return n;
   };
@@ -307,10 +367,10 @@ export function PartSymbol({ g, drawing }: { g: PartGeo; drawing: Drawing }) {
   const vertical = g.rot === 90 || g.rot === 270;
   const side = vertical && !g.chip ? labelSide(drawing, g) : 1;
   const half = { x: (g.box.maxX - g.box.minX) / 2, y: (g.box.maxY - g.box.minY) / 2 };
-  const beside = { x: g.x + side * (g.gate ? half.x + 6 : g.part.kind === 'resistor' ? 20 : 25), y: g.y - 3, anchor: side > 0 ? ('start' as const) : ('end' as const) };
+  const beside = { x: g.x + side * (g.gate ? half.x + 6 : ['resistor', 'inductor', 'thermistor'].includes(g.part.kind) ? 20 : g.part.kind === 'photoresistor' ? 28 : 25), y: g.y - 3, anchor: side > 0 ? ('start' as const) : ('end' as const) };
   const name = g.chip
     ? { x: g.x, y: g.y - 4, anchor: 'middle' as const }
-    : g.symbol === 'npn' || g.symbol === 'pnp'
+    : isTransistor(g.symbol)
     ? transistorName(drawing, g)
     : vertical
       ? beside

@@ -1,0 +1,56 @@
+{
+  "id": "SN74LS191N",
+  "kind": "ic",
+  "description": "4-bit up/down counter with one clock",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74LS191N",
+  "printedAs": ["74191", "74LS191"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "B", "type": "input" },
+    { "number": 2, "name": "QB", "type": "output" },
+    { "number": 3, "name": "QA", "type": "output" },
+    { "number": 4, "name": "CTEN'", "type": "input" },
+    { "number": 5, "name": "D/U'", "type": "input" },
+    { "number": 6, "name": "QC", "type": "output" },
+    { "number": 7, "name": "QD", "type": "output" },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "D", "type": "input" },
+    { "number": 10, "name": "C", "type": "input" },
+    { "number": 11, "name": "LOAD'", "type": "input" },
+    { "number": 12, "name": "MAX/MIN", "type": "output" },
+    { "number": 13, "name": "RCO'", "type": "output" },
+    { "number": 14, "name": "CLK", "type": "input" },
+    { "number": 15, "name": "A", "type": "input" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "Synchronous Up/Down Counters With Down/Up Mode Control",
+    "document": "SDLS072",
+    "revision": "revised March 1988",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74ls191.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The top-view drawing for the SN74LS191 (D or N package)",
+    "limitsPage": 9,
+    "limitsReference": "Absolute maximum ratings on page 7 and recommended operating conditions on page 9 (SN74LS column)",
+    "packagePage": 14,
+    "packageReference": "Package option addendum: SN74LS191N is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 1, the limits on pages 7 and 9, and the package on page 14 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

@@ -16,13 +16,17 @@ export type Footprint =
 // Body sizes of common through-hole parts, in hole pitches (2.54 mm):
 // 1/4 W resistor 6.3 x 2.3 mm, small signal diode 4 x 2 mm, ceramic disc about 5 mm wide,
 // 5 mm LED (5.6 mm at the rim), small electrolytic 5 mm across. Rounded up a little for a
-// finger's clearance.
+// finger's clearance. Inductor 7.11 x 2.79 mm, photoresistor 5.1 mm across, thermistor 3.8 mm
+// across: from the datasheets named in catalog/basics.json.
 const BODY: Partial<Record<PartKind, { kind: 'box'; length: number; width: number } | { kind: 'circle'; r: number }>> = {
   resistor: { kind: 'box', length: 2.5, width: 0.95 },
   diode: { kind: 'box', length: 1.7, width: 0.85 },
   zener: { kind: 'box', length: 1.7, width: 0.85 },
   capacitor: { kind: 'box', length: 2.0, width: 0.55 },
   'capacitor-polarized': { kind: 'circle', r: 1.0 },
+  inductor: { kind: 'box', length: 2.8, width: 1.1 },
+  photoresistor: { kind: 'circle', r: 1.0 },
+  thermistor: { kind: 'circle', r: 0.75 },
   // The rim at the base of a 5 mm LED is wider than the body: 5.8 mm on the Vishay TLUR5400
   // (document 83055, page 4). 5.6 mm is used here; the placer's smallest gap covers most of
   // the rest. TODO: use 5.8 mm once the placer keeps wires off standing parts with it.

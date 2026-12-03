@@ -1,0 +1,50 @@
+{
+  "id": "LM393P",
+  "kind": "ic",
+  "description": "Two comparators, open collector",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "LM393P",
+  "printedAs": ["LM393", "LM393N"],
+  "gate": "comparator",
+  "openOutput": true,
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "1OUT", "type": "output", "unit": 1 },
+    { "number": 2, "name": "1IN-", "type": "input", "unit": 1 },
+    { "number": 3, "name": "1IN+", "type": "input", "unit": 1 },
+    { "number": 4, "name": "GND", "type": "ground" },
+    { "number": 5, "name": "2IN+", "type": "input", "unit": 2 },
+    { "number": 6, "name": "2IN-", "type": "input", "unit": 2 },
+    { "number": 7, "name": "2OUT", "type": "output", "unit": 2 },
+    { "number": 8, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 30 },
+    "absoluteMaxSupplyVolts": 36
+  },
+  "source": {
+    "title": "LM393B, LM2903B, LM193, LM293, LM393 and LM2903 Dual Comparators",
+    "document": "SLCS005AH",
+    "revision": "AH, revised April 2025",
+    "url": "https://www.ti.com/lit/ds/symlink/lm393.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Pin Configuration and Functions: P package, top view, and the pin table",
+    "limitsPage": 4,
+    "limitsReference": "Absolute Maximum Ratings and Recommended Operating Conditions (LM393)",
+    "packagePage": 27,
+    "packageReference": "Package option addendum: LM393P is PDIP (P), 8 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 27 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

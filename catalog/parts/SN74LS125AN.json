@@ -1,0 +1,54 @@
+{
+  "id": "SN74LS125AN",
+  "kind": "ic",
+  "description": "Four buffers with 3-state outputs",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74LS125AN",
+  "printedAs": ["74125", "74LS125", "74LS125A"],
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "1G'", "type": "input", "unit": 1 },
+    { "number": 2, "name": "1A", "type": "input", "unit": 1 },
+    { "number": 3, "name": "1Y", "type": "output", "unit": 1 },
+    { "number": 4, "name": "2G'", "type": "input", "unit": 2 },
+    { "number": 5, "name": "2A", "type": "input", "unit": 2 },
+    { "number": 6, "name": "2Y", "type": "output", "unit": 2 },
+    { "number": 7, "name": "GND", "type": "ground" },
+    { "number": 8, "name": "3Y", "type": "output", "unit": 3 },
+    { "number": 9, "name": "3A", "type": "input", "unit": 3 },
+    { "number": 10, "name": "3G'", "type": "input", "unit": 3 },
+    { "number": 11, "name": "4Y", "type": "output", "unit": 4 },
+    { "number": 12, "name": "4A", "type": "input", "unit": 4 },
+    { "number": 13, "name": "4G'", "type": "input", "unit": 4 },
+    { "number": 14, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "Quadruple Bus Buffers With 3-State Outputs",
+    "document": "SDLS044A",
+    "revision": "A, revised March 2002",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74ls125a.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The top-view drawing for the SN74LS125A and SN74LS126A (D, N or NS package); its starred pins are active low on the '125",
+    "limitsPage": 4,
+    "limitsReference": "Absolute maximum ratings on page 4 and recommended operating conditions on page 4 (SN74LS column)",
+    "packagePage": 9,
+    "packageReference": "Package option addendum: SN74LS125AN is PDIP (N), 14 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 1, the limits on pages 4 and 4, and the package on page 9 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

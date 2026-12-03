@@ -78,17 +78,25 @@ No pin and no hole is guessed:
 
 | | |
 | --- | --- |
-| **Basics** | resistors, capacitors, diodes, zener diodes, LEDs, potentiometer, push button, buzzer |
-| **Transistors** | 2N3904, BC547, 2N3906 |
+| **Basics** | resistors, capacitors, inductors, diodes, zener diodes, LEDs, photoresistor, thermistor, potentiometer, push button, slide switch, buzzer |
+| **Transistors** | 2N3904, 2N3906, PN2222A, P2N2222A, BC237, BC327, BC337, BC547, BC557, BD135, TIP31C, TIP120 |
+| **MOSFETs and JFETs** | 2N7000, BS170, IRF520, 2N5457, MPF102, BF245A, J113 |
+| **Regulators** | 7805, 7812, 78L05, 7905, 7912, LM317, 723 |
 | **Displays** | 7-segment |
-| **Timers** | 555 |
-| **Op-amps** | 741, LM358, TLV9062 (on an adapter board) |
-| **Logic chips** | 74LS00, 02, 04, 08, 32, 47, 74, 86, 90, 138, 153 |
+| **Timers** | 555, 556 |
+| **Op-amps** | 741, LM358, LM324, TL071, TL072, TL074, TL081, TL082, TL084, LF353, LF356, LF411, OP07, TLV9062 (on an adapter board) |
+| **Comparators** | LM311, LM339, LM393 |
+| **Logic gates** | 74LS00, 02, 03, 04, 06, 08, 10, 11, 14, 20, 21, 27, 30, 32, 86, 266; 74HC00, 02, 04, 08, 14, 32, 86; CD4001, 4011, 4071, 4081, 4093 |
+| **Flip-flops and registers** | 74LS73, 74, 75, 76, 109, 112, 164, 165, 173, 174, 175, 194, 373, 374; 74HC74, 595; CD4013 |
+| **Counters** | 74LS90, 93, 161, 163, 191, 193, 390, 393; CD4017, 4026 |
+| **More logic** | 74LS47, 48, 83, 85, 125, 126, 138, 139, 148, 151, 153, 155, 157, 244, 245, 283; CD4007, 4066, 4511 |
+| **Others** | LM35, LM386, 4N35, ADC0804, DAC0808 |
 | **Board** | full size, 830 holes |
 | **Supply** | one (`+V`, `GND`) or two (`+V`, `GND`, `-V`) |
 
-If your chip is missing, CircuitPlan offers one that does the same job, when there is one.
-The full list, with datasheets, is in [`catalog/`](catalog/).
+These are the parts 75 university lab sheets ask for most ([the count](catalog/README.md)). If yours
+is missing, CircuitPlan offers one that does the same job, when there is one. If your schematic only
+says "MOSFET", it asks which one you have. The full list, with datasheets, is in [`catalog/`](catalog/).
 
 **Which pictures work?** Simulator screenshots (LTspice, Proteus, Multisim, Falstad) work best.
 Photos of printed schematics and hand drawings have been tried little, so check those carefully.

@@ -1,0 +1,56 @@
+{
+  "id": "DM74LS83AN",
+  "kind": "ic",
+  "description": "4-bit binary full adder",
+  "manufacturer": "Fairchild Semiconductor",
+  "partNumber": "DM74LS83AN",
+  "printedAs": ["7483", "74LS83", "74LS83A", "SN74LS83A"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "A4", "type": "input" },
+    { "number": 2, "name": "Σ3", "type": "output" },
+    { "number": 3, "name": "A3", "type": "input" },
+    { "number": 4, "name": "B3", "type": "input" },
+    { "number": 5, "name": "VCC", "type": "supply" },
+    { "number": 6, "name": "Σ2", "type": "output" },
+    { "number": 7, "name": "B2", "type": "input" },
+    { "number": 8, "name": "A2", "type": "input" },
+    { "number": 9, "name": "Σ1", "type": "output" },
+    { "number": 10, "name": "A1", "type": "input" },
+    { "number": 11, "name": "B1", "type": "input" },
+    { "number": 12, "name": "GND", "type": "ground" },
+    { "number": 13, "name": "C0", "type": "input" },
+    { "number": 14, "name": "C4", "type": "output" },
+    { "number": 15, "name": "Σ4", "type": "output" },
+    { "number": 16, "name": "B4", "type": "input" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "DM74LS83A 4-Bit Binary Adder with Fast Carry",
+    "document": "DS006378",
+    "revision": "revised March 2000, copy kept by Amherst College",
+    "url": "https://sfkaplan.people.amherst.edu/courses/2012/fall/COSC-161/documents/74LS83A-datasheet.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Connection diagram",
+    "limitsPage": 3,
+    "limitsReference": "Absolute maximum ratings and recommended operating conditions",
+    "packagePage": 1,
+    "packageReference": "Ordering code: DM74LS83AN, 16-lead PDIP"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 1, the limits on page 3, and the package on page 1 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

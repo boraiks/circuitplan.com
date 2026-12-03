@@ -1,10 +1,13 @@
 import { useState } from 'react';
+import { drawnAs } from '../../../core/src/catalog.ts';
 import type { CatalogEntry } from '../../../core/src/catalog.ts';
 import type { PartKind } from '../../../core/src/circuit.ts';
+import { symbolOf } from '../../../core/src/devices.ts';
 import { voltsName } from '../../../core/src/edit.ts';
 import { parseValue } from '../../../core/src/values.ts';
 import { catalog } from '../data.ts';
-import { groups } from '../parts/library.ts';
+import { find } from '../parts/find.ts';
+import { BASIC_ALSO, groups } from '../parts/library.ts';
 import { isPhone } from '../phone.ts';
 import { PartIcon, WireIcon } from './PartIcon.tsx';
 import type { IconName } from './PartIcon.tsx';
@@ -30,31 +33,21 @@ interface Item {
   volts?: number;
 }
 
-const BASIC: Item[] = [
-  { id: 'resistor', label: 'Resistor', icon: 'resistor', also: 'ohm', part: { kind: 'resistor' } },
-  { id: 'capacitor', label: 'Ceramic capacitor', icon: 'capacitor', also: 'cap condenser', part: { kind: 'capacitor' } },
-  { id: 'capacitor-polarized', label: 'Electrolytic capacitor', icon: 'capacitor-polarized', also: 'cap condenser polarized', part: { kind: 'capacitor-polarized' } },
-  { id: 'led', label: 'LED', icon: 'led', also: 'light lamp diode', part: { kind: 'led', value: 'red' } },
-  { id: 'diode', label: 'Diode', icon: 'diode', also: 'rectifier 1N4148 1N4007', part: { kind: 'diode' } },
-  { id: 'zener', label: 'Zener diode', icon: 'zener', also: 'regulator', part: { kind: 'zener' } },
-];
+const BASIC: Item[] = (
+  [
+    ['resistor', 'Resistor'],
+    ['capacitor', 'Ceramic capacitor'],
+    ['capacitor-polarized', 'Electrolytic capacitor'],
+    ['inductor', 'Inductor'],
+    ['led', 'LED'],
+    ['diode', 'Diode'],
+    ['zener', 'Zener diode'],
+    ['photoresistor', 'Photoresistor (LDR)'],
+    ['thermistor', 'Thermistor'],
+  ] as const
+).map(([kind, label]) => ({ id: kind, label, icon: kind, also: BASIC_ALSO[kind], part: kind === 'led' ? { kind, value: 'red' } : { kind } }));
 
-const ALSO: Record<string, string> = {
-  potentiometer: 'pot trimmer trimpot variable resistor knob',
-  button: 'switch pushbutton',
-  buzzer: 'beeper speaker sounder',
-  transistor: 'bjt',
-  display: 'seven segment digit led',
-  opamp: 'operational amplifier',
-  not: 'not gate',
-};
-// "SN74LS00N" is also the 7400.
-const alsoOf = (e: CatalogEntry): string => `${e.manufacturer} ${ALSO[e.family ?? ''] ?? ''} ${ALSO[e.gate ?? ''] ?? ''} ${e.partNumber.replace(/^SN74LS(\d+).*$/, '74$1 74LS$1')}`;
-
-const iconOf = (e: CatalogEntry): IconName => {
-  if (e.family === 'transistor') return /pnp/i.test(e.description) ? 'pnp' : 'npn';
-  return e.family ?? e.gate ?? 'chip';
-};
+const iconOf = (e: CatalogEntry): IconName => symbolOf(e) ?? (e.family ? 'three' : e.gate ? drawnAs(e.gate) : 'chip');
 
 // Everything in the catalog that may be built, in the groups of the parts page.
 const GROUPS: { name: string; items: Item[] }[] = groups
@@ -64,11 +57,17 @@ const GROUPS: { name: string; items: Item[] }[] = groups
       ...(g.name === 'Basics' ? BASIC : []),
       ...g.items.flatMap((i): Item[] => {
         const entry = i.chip && catalog.entry(i.chip.id);
-        return entry ? [{ id: entry.id, label: i.name, about: g.name === 'Basics' ? undefined : i.short, icon: iconOf(entry), also: alsoOf(entry), part: { kind: 'ic', entry } }] : [];
+        return entry ? [{ id: entry.id, label: i.name, about: g.name === 'Basics' ? undefined : i.short, icon: iconOf(entry), also: i.also, part: { kind: 'ic', entry } }] : [];
       }),
     ],
   }))
   .filter((g) => g.items.length > 0);
+
+// A group with more than this starts with its first few, those used most.
+const LONG = 8;
+const FIRST = 6;
+// Those that were opened stay open: the list comes and goes with every part.
+let wasOpened: string[] = [];
 
 // "5", "+5 V", "-12v", "3,3" to volts.
 export function parseVolts(text: string): number | undefined {
@@ -82,27 +81,8 @@ export function valueProblem(kind: PartKind, value: string, entry?: CatalogEntry
   if (!value.trim()) return 'Enter a value first.';
   if (kind === 'led' || kind === 'zener' || (kind === 'ic' && entry?.family !== 'potentiometer')) return undefined;
   if (parseValue(value) !== undefined) return undefined;
-  return kind === 'resistor' || kind === 'ic' ? 'Try a value like 470, 4k7 or 1M.' : 'Try a value like 100n, 10u or 22p.';
-}
-
-const bare = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-
-// Every word has to be in it somewhere: "op amp", "opamp" and "OP-AMP" find the same parts.
-// Names that begin with what was typed come first, then words that do: OR before NOR.
-function find(items: Item[], text: string): Item[] {
-  const words = text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
-  if (!words.length) return [];
-  const all = bare(text);
-  return items
-    .flatMap((i) => {
-      const name = bare(`${i.label} ${i.id}`);
-      const text = `${i.label} ${i.id} ${i.about ?? ''} ${i.part?.entry?.description ?? ''} ${i.also ?? ''}`.toLowerCase();
-      const everything = bare(text);
-      if (!everything.includes(all) && !words.every((w) => everything.includes(w))) return [];
-      return [{ i, rank: bare(i.label).startsWith(all) ? 0 : name.includes(all) ? 1 : words.every((w) => text.split(/[^a-z0-9]+/).some((x) => x.startsWith(w))) ? 2 : 3 }];
-    })
-    .sort((a, b) => a.rank - b.rank)
-    .map((x) => x.i);
+  if (kind === 'inductor') return 'Try a value like 100u, 1m or 10m.';
+  return kind === 'capacitor' || kind === 'capacitor-polarized' ? 'Try a value like 100n, 10u or 22p.' : 'Try a value like 470, 4k7 or 1M.';
 }
 
 interface Props {
@@ -129,13 +109,16 @@ export function AddPart({ volts, onAdd, onSupply, onWire, onCancel, onGrab }: Pr
   // The voltage of a new supply, while it is being typed.
   const [typed, setTyped] = useState<string>();
   const [wrong, setWrong] = useState(false);
+  // The long groups that are shown in full.
+  const [opened, setOpened] = useState(wasOpened);
+  const open = (group: string) => setOpened((wasOpened = [...wasOpened, group]));
 
   const power: Item[] = [
     ...volts.map((v): Item => ({ id: `v${v}`, label: v === 0 ? 'Ground' : voltsName(v), icon: v === 0 ? 'ground' : v < 0 ? 'minus' : 'plus', also: v === 0 ? 'gnd earth 0v' : 'supply power vcc battery voltage', volts: v })),
     { id: 'supply', label: 'Another supply', icon: 'plus', also: 'power vcc vdd battery voltage' },
   ];
   const all = [...GROUPS, { name: 'Power', items: power }];
-  const results = find(all.flatMap((g) => g.items), text);
+  const results = find(all.flatMap((g) => g.items), text, (i) => ({ id: i.id, name: i.label, words: `${i.about ?? ''} ${i.also ?? ''}` }));
   const searching = text.trim() !== '';
 
   const pick = (i: Item) => {
@@ -240,12 +223,20 @@ export function AddPart({ volts, onAdd, onSupply, onWire, onCancel, onGrab }: Pr
               </span>
             </button>
           )}
-          {all.map((g) => (
-            <div key={g.name} className="kind-group" role="group" aria-label={g.name}>
-              <div className="kind-name">{g.name}</div>
-              {tiles(g.items)}
-            </div>
-          ))}
+          {all.map((g) => {
+            const short = g.name !== 'Basics' && g.items.length > LONG && !opened.includes(g.name);
+            return (
+              <div key={g.name} className="kind-group" role="group" aria-label={g.name}>
+                <div className="kind-name">{g.name}</div>
+                {tiles(short ? g.items.slice(0, FIRST) : g.items)}
+                {short && (
+                  <button className="kind-more" onClick={() => open(g.name)}>
+                    {g.items.length - FIRST} more
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </>
       )}
     </div>

@@ -35,14 +35,14 @@ function drawNext(): void {
   whenIdle(drawNext);
 }
 
-// The pictures there are so far, in the order the items are wanted.
+// The pictures there are so far. Those wanted now are drawn before any others.
 export function usePictures(items: LibraryItem[]): Map<string, string> {
   const [, redraw] = useState(0);
   useEffect(() => {
     const changed = () => redraw((n) => n + 1);
     listeners.add(changed);
-    const waiting = new Set(queue.map((i) => i.id));
-    queue.push(...items.filter((i) => !drawn.has(i.id) && !waiting.has(i.id)));
+    const wanted = new Set(items.map((i) => i.id));
+    queue = [...items.filter((i) => !drawn.has(i.id)), ...queue.filter((i) => !wanted.has(i.id))];
     if (!running && queue.length > 0) {
       running = true;
       whenIdle(drawNext);

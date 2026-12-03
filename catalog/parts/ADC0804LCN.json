@@ -1,0 +1,60 @@
+{
+  "id": "ADC0804LCN",
+  "kind": "ic",
+  "description": "8-bit analog to digital converter",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "ADC0804LCN",
+  "printedAs": ["ADC0804", "ADC0804LC", "ADC0804CN"],
+  "package": { "type": "DIP", "pins": 20 },
+  "pins": [
+    { "number": 1, "name": "CS'", "type": "input" },
+    { "number": 2, "name": "RD'", "type": "input" },
+    { "number": 3, "name": "WR'", "type": "input" },
+    { "number": 4, "name": "CLK IN", "type": "input" },
+    { "number": 5, "name": "INTR'", "type": "output" },
+    { "number": 6, "name": "VIN(+)", "type": "input" },
+    { "number": 7, "name": "VIN(-)", "type": "input" },
+    { "number": 8, "name": "A GND", "type": "ground" },
+    { "number": 9, "name": "VREF/2", "type": "input-output" },
+    { "number": 10, "name": "D GND", "type": "ground" },
+    { "number": 11, "name": "DB7", "type": "output" },
+    { "number": 12, "name": "DB6", "type": "output" },
+    { "number": 13, "name": "DB5", "type": "output" },
+    { "number": 14, "name": "DB4", "type": "output" },
+    { "number": 15, "name": "DB3", "type": "output" },
+    { "number": 16, "name": "DB2", "type": "output" },
+    { "number": 17, "name": "DB1", "type": "output" },
+    { "number": 18, "name": "DB0", "type": "output" },
+    { "number": 19, "name": "CLK R", "type": "input-output" },
+    { "number": 20, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.5, "max": 6.3 },
+    "absoluteMaxSupplyVolts": 6.5
+  },
+  "source": {
+    "title": "ADC080x 8-Bit, uP-Compatible, Analog-to-Digital Converters",
+    "document": "SNOSBI1C",
+    "revision": "C, revised June 2015",
+    "url": "https://www.ti.com/lit/ds/symlink/adc0804-n.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "NFH package (20-pin PDIP), top view, and the Pin Functions table",
+    "limitsPage": 5,
+    "limitsReference": "Absolute Maximum Ratings on page 4 and the VCC range on page 5",
+    "packagePage": 3,
+    "packageReference": "NFH package, 20-Pin PDIP, above the top-view drawing"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 3, the limits on pages 4 and 5, and the package on page 3 of the PDF. VCC (or VREF) is VCC here, and DB7 (MSB) and DB0 (LSB) are DB7 and DB0."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

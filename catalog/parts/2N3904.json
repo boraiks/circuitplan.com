@@ -4,6 +4,8 @@
   "description": "NPN transistor",
   "manufacturer": "onsemi",
   "partNumber": "2N3904",
+  "printedAs": ["2N3903"],
+  "usual": true,
   "family": "transistor",
   "polarity": "npn",
   "package": { "type": "TO-92", "pins": 3 },

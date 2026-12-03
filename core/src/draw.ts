@@ -2,7 +2,7 @@
 // until it can be built. While it is being drawn nothing is wrong with a leg that has no wire
 // yet, it is only not done.
 
-import type { Catalog, CatalogEntry } from './catalog.ts';
+import type { Catalog, CatalogEntry, Family } from './catalog.ts';
 import { CIRCUIT_FORMAT, GENERIC_PINS } from './circuit.ts';
 import type { Circuit, Part } from './circuit.ts';
 import { validateCircuit } from './validate.ts';
@@ -27,13 +27,15 @@ export interface ToDo {
   wrong?: boolean;
 }
 
+const ALL_LEGS = new Set<Family>(['transistor', 'mosfet', 'jfet', 'regulator', 'sensor', 'buzzer']);
+
 // The legs a part can't do without, where the catalog doesn't say it. The other legs of a chip
 // may stay free: the electrical checks know which ones matter.
 function neededLegs(part: Part, entry: CatalogEntry | undefined): { legs: string[]; least: number } {
   const generic = GENERIC_PINS[part.kind];
   if (generic) return { legs: [...generic], least: generic.length };
   const legs = entry?.pins.map((p) => p.name) ?? [];
-  if (entry?.family === 'transistor' || entry?.family === 'buzzer') return { legs, least: legs.length };
+  if (entry?.family && ALL_LEGS.has(entry.family)) return { legs, least: legs.length };
   return { legs, least: Math.min(2, legs.length) };
 }
 

@@ -6,6 +6,7 @@
   "partNumber": "SN74LS04N",
   "printedAs": ["7404", "74LS04"],
   "gate": "not",
+  "usual": true,
   "package": { "type": "DIP", "pins": 14 },
   "pins": [
     { "number": 1, "name": "1A", "type": "input", "unit": 1 },

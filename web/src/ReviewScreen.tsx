@@ -5,8 +5,9 @@
 
 import { useEffect, useState } from 'react';
 import { rowY } from '../../core/src/board.ts';
-import type { CatalogEntry, Family } from '../../core/src/catalog.ts';
-import { bodyOf, pinHole } from '../../core/src/packages.ts';
+import type { CatalogEntry } from '../../core/src/catalog.ts';
+import { bodyOf, isDevice, pinHole } from '../../core/src/packages.ts';
+import type { DevicePackage } from '../../core/src/packages.ts';
 import { awaitingPerson } from './data.ts';
 import { copyText } from './read/clipboard.ts';
 
@@ -81,7 +82,7 @@ function DeviceDrawing({ entry }: { entry: CatalogEntry }) {
     <svg className="review-chip" viewBox={`${x0} ${y0} ${x1 - x0} ${y1 - y0}`} role="img" aria-label={`${entry.partNumber} seen from above`}>
       {b.shape === 'circle' ? (
         <circle cx={b.x * STEP} cy={b.z * STEP} r={b.r * STEP} {...line} fill="var(--card)" />
-      ) : entry.family === 'transistor' ? (
+      ) : entry.package.type === 'TO-92' ? (
         <path d={`M${l} ${t + h}h${w}v${-h * 0.35}a${w / 2} ${h * 0.65} 0 0 0 ${-w} 0Z`} {...line} fill="var(--card)" />
       ) : (
         <rect x={l} y={t} width={w} height={h} rx={6} {...line} fill="var(--card)" />
@@ -113,12 +114,15 @@ function DeviceDrawing({ entry }: { entry: CatalogEntry }) {
   );
 }
 
-const SEEN: Record<Family, string> = {
-  transistor: 'The flat side is at the bottom here, towards you.',
-  potentiometer: 'The circle is the screw.',
-  button: 'The dashed lines are legs that are joined inside.',
-  display: 'Seen from the front, digit upright.',
-  buzzer: 'The longer pin is on the left here.',
+const SEEN: Record<DevicePackage, string> = {
+  'TO-92': 'The flat side is at the bottom here, towards you.',
+  'TO-220': 'The side with the marking is at the bottom here, towards you.',
+  'TO-225': 'The side with the marking is at the bottom here, towards you.',
+  TRIMMER: 'The circle is the screw.',
+  SLIDE: 'The middle leg is the one that moves.',
+  BUTTON: 'The dashed lines are legs that are joined inside.',
+  DISPLAY: 'Seen from the front, digit upright.',
+  ROUND: 'The longer pin is on the left here.',
 };
 
 export function ReviewScreen() {
@@ -181,7 +185,7 @@ export function ReviewScreen() {
           </li>
           <li>
             <span>
-              Compare every pin number and name with the drawing here.{entry.family && ` ${SEEN[entry.family]}`}
+              Compare every pin number and name with the drawing here.{isDevice(entry.package.type) && ` ${SEEN[entry.package.type]}`}
             </span>
           </li>
         </ol>

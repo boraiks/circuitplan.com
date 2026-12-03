@@ -1,0 +1,56 @@
+{
+  "id": "LM339N",
+  "kind": "ic",
+  "description": "Four comparators, open collector",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "LM339N",
+  "printedAs": ["LM339", "LM339A"],
+  "gate": "comparator",
+  "openOutput": true,
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "1OUT", "type": "output", "unit": 1 },
+    { "number": 2, "name": "2OUT", "type": "output", "unit": 2 },
+    { "number": 3, "name": "VCC", "type": "supply" },
+    { "number": 4, "name": "2IN-", "type": "input", "unit": 2 },
+    { "number": 5, "name": "2IN+", "type": "input", "unit": 2 },
+    { "number": 6, "name": "1IN-", "type": "input", "unit": 1 },
+    { "number": 7, "name": "1IN+", "type": "input", "unit": 1 },
+    { "number": 8, "name": "3IN-", "type": "input", "unit": 3 },
+    { "number": 9, "name": "3IN+", "type": "input", "unit": 3 },
+    { "number": 10, "name": "4IN-", "type": "input", "unit": 4 },
+    { "number": 11, "name": "4IN+", "type": "input", "unit": 4 },
+    { "number": 12, "name": "GND", "type": "ground" },
+    { "number": 13, "name": "4OUT", "type": "output", "unit": 4 },
+    { "number": 14, "name": "3OUT", "type": "output", "unit": 3 }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 30 },
+    "absoluteMaxSupplyVolts": 36
+  },
+  "source": {
+    "title": "LM339, LM239, LM139, LM2901 Quad Differential Comparators",
+    "document": "SLCS006Z",
+    "revision": "Z, revised May 2025",
+    "url": "https://www.ti.com/lit/ds/symlink/lm339.pdf",
+    "pinoutPage": 4,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Pin Configuration and Functions: N package, top view, and the pin table",
+    "limitsPage": 6,
+    "limitsReference": "Absolute Maximum Ratings on page 5 and Recommended Operating Conditions on page 6 (LM339)",
+    "packagePage": 30,
+    "packageReference": "Package option addendum: LM339N is PDIP (N), 14 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 4, the limits on pages 5 and 6, and the package on page 30 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

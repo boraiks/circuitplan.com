@@ -1,0 +1,45 @@
+{
+  "id": "LM7805CT",
+  "kind": "ic",
+  "description": "5 V regulator",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "LM7805CT",
+  "printedAs": ["7805", "LM7805", "L7805", "L7805CV", "MC7805", "UA7805", "LM340T-5.0"],
+  "family": "regulator",
+  "outputVolts": 5,
+  "package": { "type": "TO-220", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "IN", "type": "supply" },
+    { "number": 2, "name": "GND", "type": "ground" },
+    { "number": 3, "name": "OUT", "type": "output" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 7.5, "max": 20 },
+    "absoluteMaxSupplyVolts": 35
+  },
+  "source": {
+    "title": "LM340, LM340A and LM7805 Family Wide VIN 1.5-A Fixed Voltage Regulators",
+    "document": "SNOSBT0L",
+    "revision": "L, revised September 2016",
+    "url": "https://www.ti.com/lit/ds/symlink/lm340.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "MARKING_TOWARDS_YOU",
+    "pinoutReference": "NDE package (TO-220), top view, and the Pin Functions table",
+    "limitsPage": 6,
+    "limitsReference": "Absolute Maximum Ratings on page 4; LM7805 output voltage, 7.5 V to 20 V in, on page 6",
+    "packagePage": 23,
+    "packageReference": "Package option addendum: LM7805CT is TO-220 (NDE), 3 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 3, the limits on pages 4 and 6, and the package on page 23 of the PDF. INPUT and OUTPUT are IN and OUT here."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

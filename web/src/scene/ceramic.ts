@@ -1,11 +1,22 @@
-// The body of a ceramic disc capacitor: dipped in one go, so the coating runs from the disc down
-// the two legs without a seam. The surface is found on a grid from how far each point is from
-// the shape.
+// The body of a ceramic disc capacitor or a thermistor: dipped in one go, so the coating runs from
+// the disc down the two legs without a seam. The surface is found on a grid from how far each
+// point is from the shape.
 
 import * as THREE from 'three';
 
-export const DISC = { radius: 0.8, half: 0.17, inset: 0.42, drip: 1.04 };
-const EDGE = 0.13;
+export interface Dipped {
+  radius: number;
+  // Half its thickness, and how round its edge is.
+  half: number;
+  edge: number;
+  // How far each leg is from the middle, and how far down the coating runs.
+  inset: number;
+  drip: number;
+}
+
+export const DISC: Dipped = { radius: 0.8, half: 0.17, edge: 0.13, inset: 0.42, drip: 1.04 };
+// 3.3 mm wide and at most 3 mm thick (Vishay 29049, page 2).
+export const BEAD: Dipped = { radius: 0.65, half: 0.5, edge: 0.42, inset: 0.3, drip: 0.86 };
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 
@@ -16,23 +27,29 @@ function join(a: number, b: number, soft: number): number {
 }
 
 // How far a point is outside the body (x along the legs, y up, z through the disc).
-function outside(x: number, y: number, z: number): number {
-  const qx = Math.hypot(x, y) - DISC.radius + EDGE;
-  const qz = Math.abs(z) - DISC.half + EDGE;
-  const disc = Math.min(Math.max(qx, qz), 0) + Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) - EDGE;
+function away(s: Dipped, x: number, y: number, z: number): number {
+  const qx = Math.hypot(x, y) - s.radius + s.edge;
+  const qz = Math.abs(z) - s.half + s.edge;
+  const disc = Math.min(Math.max(qx, qz), 0) + Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) - s.edge;
   // The coating on a leg gets thinner on its way down.
-  const top = -0.5;
-  const h = clamp((top - y) / (top + DISC.drip));
-  const drip = Math.hypot(Math.abs(x) - DISC.inset, y - (top + (-DISC.drip - top) * h), z) - (0.155 - 0.075 * h);
+  const top = 0.3 - s.radius;
+  const h = clamp((top - y) / (top + s.drip));
+  const drip = Math.hypot(Math.abs(x) - s.inset, y - (top + (-s.drip - top) * h), z) - (0.155 - 0.075 * h);
   return join(disc, drip, 0.14);
 }
 
-let made: { positions: Float32Array; normals: Float32Array; index: number[] } | undefined;
+interface Made {
+  positions: Float32Array;
+  normals: Float32Array;
+  index: number[];
+}
+const made = new Map<Dipped, Made>();
 
-function make() {
+function make(s: Dipped): Made {
+  const outside = (x: number, y: number, z: number) => away(s, x, y, z);
   const step = 0.04;
-  const [x0, y0, z0] = [-0.9, -DISC.drip - 0.2, -0.24];
-  const [nx, ny, nz] = [Math.ceil(1.8 / step), Math.ceil((DISC.drip + 1.1) / step), Math.ceil(0.48 / step)];
+  const [x0, y0, z0] = [-s.radius - 0.1, -s.drip - 0.2, -s.half - 0.07];
+  const [nx, ny, nz] = [Math.ceil((-2 * x0) / step), Math.ceil((s.radius + 0.1 - y0) / step), Math.ceil((-2 * z0) / step)];
   const id = (i: number, j: number, k: number) => i + (nx + 1) * (j + (ny + 1) * k);
   const value = new Float32Array((nx + 1) * (ny + 1) * (nz + 1));
   for (let k = 0; k <= nz; k++) for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) value[id(i, j, k)] = outside(x0 + i * step, y0 + j * step, z0 + k * step);
@@ -86,12 +103,13 @@ function make() {
   return { positions: new Float32Array(positions), normals: new Float32Array(normals), index };
 }
 
-// Every ceramic capacitor has the same body, so it is worked out once.
-export function ceramicBody(): THREE.BufferGeometry {
-  made ??= make();
+// Every ceramic capacitor has the same body, so it is worked out once. So has every thermistor.
+export function dippedBody(s: Dipped): THREE.BufferGeometry {
+  const body = made.get(s) ?? make(s);
+  made.set(s, body);
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(made.positions, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(made.normals, 3));
-  geo.setIndex(made.index);
+  geo.setAttribute('position', new THREE.BufferAttribute(body.positions, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(body.normals, 3));
+  geo.setIndex(body.index);
   return geo;
 }

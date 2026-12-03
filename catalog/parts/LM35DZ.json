@@ -1,0 +1,44 @@
+{
+  "id": "LM35DZ",
+  "kind": "ic",
+  "description": "Temperature sensor",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "LM35DZ",
+  "printedAs": ["LM35", "LM35D", "LM35CZ"],
+  "family": "sensor",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "+VS", "type": "supply" },
+    { "number": 2, "name": "VOUT", "type": "output" },
+    { "number": 3, "name": "GND", "type": "ground" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4, "max": 30 },
+    "absoluteMaxSupplyVolts": 35
+  },
+  "source": {
+    "title": "LM35 Precision Centigrade Temperature Sensors",
+    "document": "SNIS159H",
+    "revision": "H, revised December 2017",
+    "url": "https://www.ti.com/lit/ds/symlink/lm35.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "LP package (TO-92), bottom view, and the Pin Functions table",
+    "limitsPage": 4,
+    "limitsReference": "Absolute Maximum Ratings and Recommended Operating Conditions",
+    "packagePage": 23,
+    "packageReference": "Package option addendum: LM35DZ is TO-92 (LP), 3 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 23 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Circuit } from '../../../core/src/circuit.ts';
 import { electricalChecks } from '../../../core/src/checks.ts';
 import { pinsInWords } from '../../../core/src/describe.ts';
+import { isUnnamed } from '../../../core/src/devices.ts';
 import { addPart, splitNet } from '../../../core/src/edit.ts';
 import { listed } from '../../../core/src/naming.ts';
 import { circuitsIn, only } from '../../../core/src/split.ts';
-import { describeChoice, missingChips, needsAdapter, standIn, swapChip } from '../../../core/src/stand-in.ts';
+import { buildWith, describeChoice, missingChips, needsAdapter, swapChip } from '../../../core/src/stand-in.ts';
 import { validateCircuit } from '../../../core/src/validate.ts';
 import { catalog } from '../data.ts';
 import { FinishTick } from '../FinishTick.tsx';
@@ -14,7 +15,7 @@ import { AddPart } from './AddPart.tsx';
 import type { NewPart } from './AddPart.tsx';
 import { AskCard, BackButton } from './AskCard.tsx';
 import { EditorPanel, farSide } from './EditorPanel.tsx';
-import { KIND_NAME } from './PartEditor.tsx';
+import { byNumber, kindInWords } from './PartEditor.tsx';
 import { WireIcon } from './PartIcon.tsx';
 import { PhotoSheet } from './PhotoSheet.tsx';
 import type { Photo } from './PhotoSheet.tsx';
@@ -140,8 +141,8 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   }, [allSame]);
   const nameOf = (g: PartGeo) => {
     const family = g.part.part ? catalog.entry(g.part.part)?.family : undefined;
-    const kind = (KIND_NAME[family ?? g.part.kind] ?? '').toLowerCase().replace('led', 'LED');
-    const what = g.part.kind === 'led' ? `${g.part.value ?? ''} LED`.trim() : family && family !== 'transistor' ? `${g.part.value ?? ''} ${kind}`.trim() : (g.part.value ?? g.part.part ?? kind);
+    const kind = kindInWords(family ?? g.part.kind);
+    const what = g.part.kind === 'led' ? `${g.part.value ?? ''} LED`.trim() : family && !byNumber(family) ? `${g.part.value ?? ''} ${kind}`.trim() : (g.part.value ?? g.part.part ?? kind);
     return `${g.name}, ${what}`;
   };
   // Where in the photo to look: at the part asked about, the one that was tapped or the one
@@ -315,11 +316,17 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
         {!editing && missing.map((m) => (
           <div key={m.refs.join()} className="choice" role="group" aria-label={`Instead of ${m.part}`}>
             <div>
-              <strong>{m.part} isn't in our parts list</strong>
-              <div>You can build it with a chip that does the same job. It is a different chip, so it may behave differently.</div>
+              <strong>{isUnnamed(m.part) ? `Which ${m.part} is ${listed(m.refs)}?` : `${m.part} isn't in our parts list`}</strong>
+              <div>
+                {isUnnamed(m.part)
+                  ? 'Your schematic has no part number. Pick the one you have: each type has its own leg order.'
+                  : m.symbol
+                    ? 'You can build it with one of the same kind. It is a different part, so it may behave differently.'
+                    : 'You can build it with a chip that does the same job. It is a different chip, so it may behave differently.'}
+              </div>
             </div>
             {m.choices.map((e) => (
-              <button key={e.id} className="btn" onClick={() => edit(standIn(circuit, catalog, m.refs, e.id).circuit)}>
+              <button key={e.id} className="btn" onClick={() => edit(buildWith(circuit, catalog, m, e.id))}>
                 {e.id} <span>{describeChoice(e)}</span>
               </button>
             ))}

@@ -1,0 +1,40 @@
+{
+  "id": "LM317KCS",
+  "kind": "ic",
+  "description": "Adjustable regulator",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "LM317KCS",
+  "printedAs": ["LM317", "LM317T", "317"],
+  "family": "regulator",
+  "package": { "type": "TO-220", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "ADJUST", "type": "terminal" },
+    { "number": 2, "name": "OUTPUT", "type": "output" },
+    { "number": 3, "name": "INPUT", "type": "supply" }
+  ],
+  "source": {
+    "title": "LM317 3-Pin Adjustable Regulator",
+    "document": "SLVS044Z",
+    "revision": "Z, revised April 2025",
+    "url": "https://www.ti.com/lit/ds/symlink/lm317.pdf",
+    "pinoutPage": 5,
+    "pinoutView": "MARKING_TOWARDS_YOU",
+    "pinoutReference": "KCS package (TO-220), top view, and the pin table",
+    "limitsPage": 6,
+    "limitsReference": "Absolute Maximum Ratings and Recommended Operating Conditions: 3 V to 40 V from input to output",
+    "packagePage": 30,
+    "packageReference": "Package option addendum: LM317KCS is TO-220 (KCS), 3 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 5, and the package on page 30 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

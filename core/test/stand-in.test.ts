@@ -17,8 +17,8 @@ const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
 // Two op-amps without names or pin numbers; only the supply ends say which is which.
 const followers = (volts: number): Reading => ({
   parts: [
-    { ref: 'G1', kind: 'gate', gate: 'opamp', partNumber: 'TL072', x: 300, y: 500 },
-    { ref: 'G2', kind: 'gate', gate: 'opamp', partNumber: 'TL072', x: 700, y: 500 },
+    { ref: 'G1', kind: 'gate', gate: 'opamp', partNumber: 'OPA2134', x: 300, y: 500 },
+    { ref: 'G2', kind: 'gate', gate: 'opamp', partNumber: 'OPA2134', x: 700, y: 500 },
     { ref: 'R1', kind: 'resistor', value: '1k', x: 500, y: 500 },
     { ref: 'R2', kind: 'resistor', value: '100k', x: 100, y: 700 },
   ],
@@ -53,8 +53,8 @@ test('supply ends without numbers are supply pins, not inputs', () => {
 });
 
 test('only chips made for the voltage are offered', () => {
-  assert.deepEqual(missingChips(checkReading(followers(2.5), catalog).circuit, catalog).map((m) => [m.part, m.choices.map((e) => e.id)]), [['TL072', ['LM358P']]]);
-  assert.deepEqual(missingChips(checkReading(followers(12), catalog).circuit, catalog)[0].choices.map((e) => e.id).sort(), ['LM358P', 'LM741CN', 'UA741CP']);
+  assert.deepEqual(missingChips(checkReading(followers(2.5), catalog).circuit, catalog).map((m) => [m.part, m.choices.map((e) => e.id)]), [['OPA2134', ['LM358P', 'TL081CP', 'TL082CP', 'LM324N']]]);
+  assert.deepEqual(missingChips(checkReading(followers(12), catalog).circuit, catalog)[0].choices.map((e) => e.id).sort(), ['LM358P', 'LM741CN', 'TL081CP', 'TL082CP']);
   assert.deepEqual(missingChips(checkReading(followers(1), catalog).circuit, catalog), []);
 });
 
@@ -78,11 +78,11 @@ test('a stand-in takes over every wire, and is built', () => {
 
 test('a gate chip that is missing gets its power with the stand-in', () => {
   const { circuit } = checkReading(
-    { parts: [{ ref: 'U1A', kind: 'gate', gate: 'nand', partNumber: 'CD4011', x: 500, y: 500 }], nets: [{ label: 'A', pins: [{ ref: 'U1A', label: 'in' }] }, { label: 'B', pins: [{ ref: 'U1A', label: 'in' }] }, { label: 'F', pins: [{ ref: 'U1A', label: 'out' }] }], supplies: [] },
+    { parts: [{ ref: 'U1A', kind: 'gate', gate: 'nand', partNumber: 'SN74S00N', x: 500, y: 500 }], nets: [{ label: 'A', pins: [{ ref: 'U1A', label: 'in' }] }, { label: 'B', pins: [{ ref: 'U1A', label: 'in' }] }, { label: 'F', pins: [{ ref: 'U1A', label: 'out' }] }], supplies: [] },
     catalog,
   );
   const [m] = missingChips(circuit, catalog);
-  assert.deepEqual(m.choices.map((e) => e.id), ['SN74LS00N']);
+  assert.deepEqual(m.choices.map((e) => e.id), ['SN74LS00N', 'CD4011BE', 'CD4093BE', 'SN74HC00N']);
   const { circuit: c } = standIn(circuit, catalog, m.refs, 'SN74LS00N');
   assert.deepEqual(c.supplies, [{ net: 'VCC', volts: 5 }, { net: 'GND', volts: 0 }]);
   assert.deepEqual(c.terminals?.map((t) => `${t.name} ${t.pin}`), ['A U1.1A', 'B U1.1B', 'F U1.1Y']);

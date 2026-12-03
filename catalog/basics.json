@@ -120,5 +120,71 @@
       "page": 5,
       "reference": "DO-35 package drawing: the band is marked cathode identification"
     }
+  },
+  {
+    "id": "inductor",
+    "kind": "inductor",
+    "name": "Inductor",
+    "group": "Basics",
+    "about": "A coil of wire. It slows down changes of the current.",
+    "value": "100u",
+    "span": 4,
+    "legs": [
+      { "pin": "1", "name": "Either leg", "tell": "No direction. Both legs are the same." },
+      { "pin": "2", "name": "Either leg", "tell": "No direction. Both legs are the same." }
+    ],
+    "source": {
+      "maker": "Bourns",
+      "part": "78F series",
+      "document": "78F Series Conformal Coated RF Choke",
+      "revision": "REV. 01/18",
+      "url": "https://www.bourns.com/docs/Product-Datasheets/78F_series.pdf",
+      "page": 1,
+      "reference": "Product dimensions: body at most 7.11 x 2.79 mm, no mark for a direction"
+    }
+  },
+  {
+    "id": "photoresistor",
+    "kind": "photoresistor",
+    "name": "Photoresistor (LDR)",
+    "group": "Basics",
+    "about": "A resistor that light changes: the brighter it is, the less it resists.",
+    "value": "",
+    "span": 1,
+    "legs": [
+      { "pin": "1", "name": "Either leg", "tell": "No direction. Both legs are the same." },
+      { "pin": "2", "name": "Either leg", "tell": "No direction. Both legs are the same." }
+    ],
+    "source": {
+      "maker": "Advanced Photonix",
+      "part": "PDV-P8103",
+      "document": "DS PDV-P8103",
+      "revision": "Rev. B",
+      "url": "https://www.advancedphotonix.com/wp-content/uploads/2015/07/DS-PDV-P8103.pdf",
+      "page": 2,
+      "reference": "Mechanical specifications: 5.10 x 4.30 mm, 2.00 mm thick, leads 3.40 mm apart, no mark for a direction"
+    }
+  },
+  {
+    "id": "thermistor",
+    "kind": "thermistor",
+    "name": "Thermistor (NTC)",
+    "group": "Basics",
+    "about": "A resistor that heat changes: the warmer it is, the less it resists.",
+    "value": "10k",
+    "span": 1,
+    "legs": [
+      { "pin": "1", "name": "Either leg", "tell": "No direction. Both legs are the same." },
+      { "pin": "2", "name": "Either leg", "tell": "No direction. Both legs are the same." }
+    ],
+    "source": {
+      "maker": "Vishay",
+      "part": "NTCLE100E3",
+      "document": "29049",
+      "revision": "07-May-2025",
+      "url": "https://www.vishay.com/docs/29049/ntcle100.pdf",
+      "page": 2,
+      "reference": "Physical dimensions: 330 ohm to 470 kilohm, 3.3 mm wide, at most 3 mm thick, leads 2.54 mm apart, no mark for a direction"
+    }
   }
 ]

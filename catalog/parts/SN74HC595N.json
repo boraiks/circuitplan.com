@@ -1,0 +1,56 @@
+{
+  "id": "SN74HC595N",
+  "kind": "ic",
+  "description": "8-bit shift register with output register",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74HC595N",
+  "printedAs": ["74HC595", "74595", "74LS595"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "QB", "type": "output" },
+    { "number": 2, "name": "QC", "type": "output" },
+    { "number": 3, "name": "QD", "type": "output" },
+    { "number": 4, "name": "QE", "type": "output" },
+    { "number": 5, "name": "QF", "type": "output" },
+    { "number": 6, "name": "QG", "type": "output" },
+    { "number": 7, "name": "QH", "type": "output" },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "QH'", "type": "output" },
+    { "number": 10, "name": "SRCLR'", "type": "input" },
+    { "number": 11, "name": "SRCLK", "type": "input" },
+    { "number": 12, "name": "RCLK", "type": "input" },
+    { "number": 13, "name": "OE'", "type": "input" },
+    { "number": 14, "name": "SER", "type": "input" },
+    { "number": 15, "name": "QA", "type": "output" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 6 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "SNx4HC595 8-Bit Shift Registers With 3-State Output Registers",
+    "document": "SCLS041J",
+    "revision": "J, revised October 2021",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74hc595.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 5: N package top view, and the Pin Functions table",
+    "limitsPage": 4,
+    "limitsReference": "Absolute Maximum Ratings and Recommended Operating Conditions (SN74HC column)",
+    "packagePage": 18,
+    "packageReference": "Package option addendum: SN74HC595N is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 18 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

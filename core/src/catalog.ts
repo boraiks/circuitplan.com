@@ -11,8 +11,12 @@ import type { PinCatalog } from './validate.ts';
 export type PinType = 'supply' | 'negative-supply' | 'ground' | 'input' | 'output' | 'input-output' | 'terminal' | 'nc';
 
 // Parts with their own symbol. Everything else in the catalog is a chip.
-export const FAMILIES = ['transistor', 'potentiometer', 'button', 'display', 'buzzer'] as const;
+export const FAMILIES = ['transistor', 'mosfet', 'jfet', 'regulator', 'sensor', 'potentiometer', 'button', 'switch', 'display', 'buzzer'] as const;
 export type Family = (typeof FAMILIES)[number];
+
+// Drawn as a box with its pin numbers: chips, and the regulators and sensors that only look like
+// a transistor. The other families have a symbol of their own.
+export const isBox = (e: { family?: Family } | undefined): boolean => !e?.family || e.family === 'regulator' || e.family === 'sensor';
 
 // How the pinout is seen in the source. Chips are always stored as the datasheet's top view.
 // The others by the mark that tells their ends apart on the part itself.
@@ -22,6 +26,9 @@ const VIEWS: Record<PackageType, string> = {
   DISPLAY: 'TOP_VIEW',
   BUTTON: 'TOP_VIEW',
   'TO-92': 'FLAT_SIDE_TOWARDS_YOU',
+  'TO-220': 'MARKING_TOWARDS_YOU',
+  'TO-225': 'MARKING_TOWARDS_YOU',
+  SLIDE: 'TOP_VIEW',
   TRIMMER: 'PIN_1_AT_THE_SCREW',
   ROUND: 'PIN_1_IS_THE_LONGER',
 };
@@ -29,6 +36,12 @@ const VIEWS: Record<PackageType, string> = {
 // What each piece of a chip is, for chips drawn one symbol at a time.
 export const GATES = ['and', 'or', 'not', 'nand', 'nor', 'xor', 'xnor', 'buffer', 'opamp'] as const;
 export type Gate = (typeof GATES)[number];
+
+// On a schematic a comparator and an audio amplifier are drawn like an op-amp, so that is how
+// they are read. They are not op-amps, so they never stand in for one.
+const INSIDE = [...GATES, 'comparator', 'amplifier'] as const;
+export type Inside = (typeof INSIDE)[number];
+export const drawnAs = (gate: Inside): Gate => (gate === 'comparator' || gate === 'amplifier' ? 'opamp' : gate);
 
 export interface CatalogPin {
   number: number;
@@ -72,14 +85,24 @@ export interface CatalogEntry {
   partNumber: string;
   // Other names schematics print for this chip ("7400", "74LS00" for the SN74LS00N).
   printedAs?: string[];
-  gate?: Gate;
+  // Something to know before using it, for the student.
+  note?: string;
+  gate?: Inside;
+  // The chip to use for a gate drawn without a part number.
+  usual?: true;
+  // Its outputs only pull down, so a wire they drive needs a resistor to the supply.
+  openOutput?: true;
   family?: Family;
-  // Transistors: npn or pnp. Displays: which side all segments share.
-  polarity?: 'npn' | 'pnp';
+  // Transistors: npn or pnp. FETs: n or p channel. Displays: which side all segments share.
+  polarity?: 'npn' | 'pnp' | 'n' | 'p';
   common?: 'anode' | 'cathode';
+  // Regulators: what comes out. An adjustable one has none.
+  outputVolts?: number;
   package: Package;
   pins: CatalogPin[];
   limits?: {
+    // Between the supply pin and ground, or between the two supplies of an op-amp. For a negative
+    // regulator the numbers are how far below ground its input is.
     supplyVolts?: { min: number; max: number };
     absoluteMaxSupplyVolts?: number;
     outputMilliamps?: number;
@@ -126,6 +149,8 @@ export function checkEntry(raw: unknown): CatalogEntry {
   if (e.family !== undefined && !FAMILIES.includes(e.family)) fail(id, `unknown family "${String(e.family)}"`);
   if ((e.family === undefined) !== isChip(e.package)) fail(id, 'a chip is a DIP or a SOIC, and the other packages need a family');
   if (e.family === 'transistor' && e.polarity !== 'npn' && e.polarity !== 'pnp') fail(id, 'a transistor is npn or pnp');
+  if ((e.family === 'mosfet' || e.family === 'jfet') && e.polarity !== 'n' && e.polarity !== 'p') fail(id, 'a FET has an n or p channel');
+  if (e.outputVolts !== undefined && (e.family !== 'regulator' || !Number.isFinite(e.outputVolts))) fail(id, 'only a regulator has outputVolts');
   if (e.family === 'display' && e.common !== 'anode' && e.common !== 'cathode') fail(id, 'a display has a common anode or cathode');
   if (!Array.isArray(e.pins) || e.pins.length !== count) {
     fail(id, `package has ${count} pins but ${e.pins?.length ?? 0} are listed`);
@@ -135,7 +160,7 @@ export function checkEntry(raw: unknown): CatalogEntry {
     fail(id, 'printedAs must be a list of names');
   }
 
-  if (e.gate !== undefined && !GATES.includes(e.gate)) fail(id, `unknown gate "${String(e.gate)}"`);
+  if (e.gate !== undefined && !INSIDE.includes(e.gate)) fail(id, `unknown gate "${String(e.gate)}"`);
 
   const numbers = new Set<number>();
   const names = new Set<string>();

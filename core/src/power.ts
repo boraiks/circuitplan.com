@@ -3,6 +3,7 @@
 
 import type { CatalogEntry, CatalogPin } from './catalog.ts';
 import type { Supply } from './circuit.ts';
+import { listed } from './naming.ts';
 
 export interface PowerPlan {
   joins: { pin: CatalogPin; net: string }[];
@@ -16,7 +17,8 @@ export function powerFor(entry: CatalogEntry, wired: (pin: CatalogPin) => boolea
   const known = [...supplies];
   const range = entry.limits?.supplyVolts;
   const top = entry.pins.find((p) => p.type === 'supply');
-  const bottom = entry.pins.find((p) => p.type === 'ground' || p.type === 'negative-supply');
+  const grounds = entry.pins.filter((p) => p.type === 'ground');
+  const minus = entry.pins.find((p) => p.type === 'negative-supply');
   const plan: PowerPlan = { joins: [], how: '' };
   const said: string[] = [];
 
@@ -36,16 +38,18 @@ export function powerFor(entry: CatalogEntry, wired: (pin: CatalogPin) => boolea
       said.push(`pin ${top.number} (${top.name}) goes to +${use.volts} V`);
     }
   }
-  if (bottom && !wired(bottom)) {
+  const toGround = (pin: CatalogPin) => {
+    plan.joins.push({ pin, net: known.find((s) => s.volts === 0)?.net ?? ground });
+    said.push(`pin ${pin.number} (${pin.name}) ${said.length ? '' : 'goes '}to ground`);
+  };
+  for (const pin of grounds) if (!wired(pin)) toGround(pin);
+  if (minus && !wired(minus)) {
     const below = known.filter((s) => s.volts < 0);
-    if (bottom.type === 'negative-supply' && below.length === 1) {
-      plan.joins.push({ pin: bottom, net: below[0].net });
-      said.push(`pin ${bottom.number} (${bottom.name}) to ${below[0].volts} V`);
-    } else if (bottom.type === 'ground' || (below.length === 0 && volts !== undefined && range && volts >= range.min)) {
-      plan.joins.push({ pin: bottom, net: known.find((s) => s.volts === 0)?.net ?? ground });
-      said.push(`pin ${bottom.number} (${bottom.name}) to ground`);
-    }
+    if (below.length === 1) {
+      plan.joins.push({ pin: minus, net: below[0].net });
+      said.push(`pin ${minus.number} (${minus.name}) ${said.length ? '' : 'goes '}to ${below[0].volts} V`);
+    } else if (grounds.length === 0 && below.length === 0 && volts !== undefined && range && volts >= range.min) toGround(minus);
   }
-  plan.how = said.join(' and ');
+  plan.how = listed(said);
   return plan;
 }

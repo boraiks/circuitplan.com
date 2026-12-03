@@ -4,6 +4,7 @@
   "description": "PNP transistor",
   "manufacturer": "onsemi",
   "partNumber": "2N3906",
+  "usual": true,
   "family": "transistor",
   "polarity": "pnp",
   "package": { "type": "TO-92", "pins": 3 },

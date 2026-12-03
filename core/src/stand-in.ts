@@ -1,10 +1,12 @@
-// A gate or op-amp drawn with a part the catalog doesn't have (or that is never made for a
-// breadboard) can be built with a verified chip of the same kind. The student chooses: it is
-// a different chip, and the circuit may behave a little differently.
+// A gate, an op-amp or a transistor drawn with a part the catalog doesn't have (or with none) can
+// be built with a verified one of the same kind. The student chooses: it is a different part, and
+// the circuit may behave a little differently.
 
 import type { Catalog, CatalogEntry, Gate } from './catalog.ts';
 import { inputsOf, isPower, unitsOf } from './chip-units.ts';
 import type { Circuit, Net, Part, SchematicLayout } from './circuit.ts';
+import { symbolOf } from './devices.ts';
+import type { DeviceSymbol } from './devices.ts';
 import { compareRefs } from './mounting.ts';
 import { labelAgrees } from './naming.ts';
 import { powerFor } from './power.ts';
@@ -12,33 +14,51 @@ import { powerFor } from './power.ts';
 export interface Missing {
   // As printed: "TL072".
   part: string;
-  gate: Gate;
+  // One of the two: a gate or op-amp, or a transistor of some kind.
+  gate?: Gate;
+  symbol?: DeviceSymbol;
   refs: string[];
   choices: CatalogEntry[];
 }
 
-// The drawn gates that have no usable chip, with the chips that could do their job.
+// More than this is no help with choosing.
+const MOST_CHOICES = 4;
+const THREE_LEGS = new Set<DeviceSymbol>(['npn', 'pnp', 'nmos', 'pmos', 'njf', 'pjf']);
+
+// The drawn gates and transistors that have no usable part, with the parts that could do their
+// job: those used most first.
 export function missingChips(c: Circuit, catalog: Catalog): Missing[] {
   const groups = new Map<string, Missing>();
   for (const p of c.parts) {
-    const drawn = c.layout?.units?.[p.ref];
-    if (p.kind !== 'ic' || !drawn || (p.part && catalog.entry(p.part))) continue;
-    const key = `${p.part ?? ''}|${drawn[0].gate}`;
-    const group = groups.get(key) ?? { part: p.part ?? '', gate: drawn[0].gate, refs: [], choices: [] };
+    if (p.kind !== 'ic' || (p.part && catalog.entry(p.part))) continue;
+    const gate = c.layout?.units?.[p.ref]?.[0].gate;
+    const symbol = c.layout?.symbols?.[p.ref];
+    if (!gate && !(symbol && THREE_LEGS.has(symbol))) continue;
+    const key = `${p.part ?? ''}|${gate ?? symbol}`;
+    const group = groups.get(key) ?? { part: p.part ?? '', ...(gate ? { gate } : { symbol }), refs: [], choices: [] };
     group.refs.push(p.ref);
     groups.set(key, group);
   }
   return [...groups.values()]
-    .map((g) => ({ ...g, refs: g.refs.sort(compareRefs), choices: catalog.entries().filter((e) => fits(c, g, e)) }))
+    .map((g) => {
+      const some = catalog.entries().filter((e) => fits(c, g, e));
+      const rank = (e: CatalogEntry) => (g.gate && g.gate !== 'opamp' ? inputsOf(e) * 2 : 0) + (e.usual ? 0 : 1);
+      return { ...g, refs: g.refs.sort(compareRefs), choices: some.sort((x, y) => rank(x) - rank(y)).slice(0, MOST_CHOICES) };
+    })
     .filter((g) => g.choices.length > 0);
 }
+
+// The circuit with the chosen part in place of the missing one.
+export const buildWith = (c: Circuit, catalog: Catalog, m: Missing, id: string): Circuit => (m.gate ? standIn(c, catalog, m.refs, id).circuit : swapChip(c, m.refs, id));
 
 const pinsOf = (c: Circuit, ref: string) =>
   [...new Set([...c.nets.flatMap((n) => n.pins), ...(c.terminals ?? []).map((t) => t.pin)])].filter((p) => p.startsWith(`${ref}.`)).map((p) => p.slice(ref.length + 1));
 
 // Same kind, as many inputs, and made for the voltage the schematic gives it.
 function fits(c: Circuit, g: Missing, e: CatalogEntry): boolean {
-  if (e.gate !== g.gate) return false;
+  if (!g.gate) return symbolOf(e) === g.symbol;
+  // An open output needs a resistor the schematic doesn't show.
+  if (e.gate !== g.gate || e.openOutput) return false;
   if (g.gate !== 'opamp' && g.refs.some((r) => pinsOf(c, r).filter((p) => p.startsWith('IN')).length > inputsOf(e))) return false;
   // A stand-in should go into the board as it is.
   return e.package.type === 'DIP' && madeFor(c, e);
@@ -48,7 +68,7 @@ function madeFor(c: Circuit, e: CatalogEntry): boolean {
   const range = e.limits?.supplyVolts;
   const volts = c.supplies.map((s) => s.volts);
   const span = Math.max(0, ...volts) - Math.min(0, ...volts);
-  return !range || span === 0 || (span >= range.min && span <= range.max);
+  return !!range && (span === 0 || (span >= range.min && span <= range.max));
 }
 
 export interface NeedsAdapter {
@@ -74,7 +94,7 @@ export function needsAdapter(c: Circuit, catalog: Catalog): NeedsAdapter[] {
 const samePins = (a: CatalogEntry, b: CatalogEntry): boolean =>
   a.pins.length === b.pins.length && a.pins.every((p) => b.pins.some((q) => q.number === p.number && q.name === p.name && q.type === p.type && q.unit === p.unit));
 
-// Only for a chip with the same pins: every wire stays where it is.
+// Only for a part with the same pins: every wire stays where it is.
 export const swapChip = (c: Circuit, refs: string[], id: string): Circuit => ({
   ...c,
   parts: c.parts.map((p) => (refs.includes(p.ref) ? { ...p, part: id } : p)),

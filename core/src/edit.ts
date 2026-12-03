@@ -1,6 +1,7 @@
 // Edits the student makes on the Check screen. Each returns a new circuit and leaves the
 // old one untouched, so the screen can keep a history for undo.
 
+import { isBox } from './catalog.ts';
 import type { Family } from './catalog.ts';
 import { GENERIC_PINS } from './circuit.ts';
 import type { Circuit, Doubt, Net, Part, PartKind, SchematicLayout, Supply } from './circuit.ts';
@@ -146,7 +147,7 @@ export const swapLegs = (c: Circuit, a: string, b: string): Circuit => renamePin
 
 // --- parts ---
 
-const STORES_VALUE: Partial<Record<PartKind, string>> = { capacitor: 'farads', 'capacitor-polarized': 'farads', resistor: 'ohms' };
+const STORES_VALUE: Partial<Record<PartKind, string>> = { capacitor: 'farads', 'capacitor-polarized': 'farads', resistor: 'ohms', thermistor: 'ohms', inductor: 'henries' };
 
 // A part with two legs that is really another kind: its wires stay where they are. The value
 // stays only where it means the same.
@@ -210,8 +211,8 @@ export function removePart(c: Circuit, ref: string): Circuit {
   return { ...c, parts: c.parts.filter((p) => p.ref !== ref), nets, layout, ...(terminals ? { terminals } : {}), doubts: dropDoubts(c, (d) => d.pins.some(mine)) };
 }
 
-const PREFIX: Record<PartKind, string> = { resistor: 'R', capacitor: 'C', 'capacitor-polarized': 'C', led: 'D', diode: 'D', zener: 'D', ic: 'U' };
-const FAMILY_PREFIX: Record<Family, string> = { transistor: 'Q', potentiometer: 'RV', button: 'SW', display: 'DS', buzzer: 'BZ' };
+const PREFIX: Record<PartKind, string> = { resistor: 'R', capacitor: 'C', 'capacitor-polarized': 'C', inductor: 'L', led: 'D', diode: 'D', zener: 'D', photoresistor: 'LDR', thermistor: 'TH', ic: 'U' };
+const FAMILY_PREFIX: Record<Family, string> = { transistor: 'Q', mosfet: 'Q', jfet: 'Q', regulator: 'U', sensor: 'U', potentiometer: 'RV', button: 'SW', switch: 'SW', display: 'DS', buzzer: 'BZ' };
 
 // Adds a part the reader missed. It starts unconnected, drawn beside the rest unless it is
 // given a place, and gets the next free reference for its kind (R4, C3, ...).
@@ -223,7 +224,7 @@ export function addPart(c: Circuit, kind: PartKind, value?: string, partId?: str
   const ref = `${prefix}${n}`;
   const spots: Spot[] = [...Object.values(c.layout?.parts ?? {}), ...Object.values(c.layout?.units ?? {}).flat()];
   // A chip's box is wider than a part with two legs, whichever of the two is new.
-  const box = kind === 'ic' && (!family || family === 'display');
+  const box = kind === 'ic' && (isBox({ family }) || family === 'display');
   const boxes = c.parts.some((p) => p.kind === 'ic');
   const x = at ? at.x : spots.length ? Math.max(...spots.map((s) => s.x)) + (box || boxes ? 170 : 90) : 100;
   const y = at ? at.y : spots.length ? Math.round(spots.reduce((t, s) => t + s.y, 0) / spots.length / 10) * 10 : 100;

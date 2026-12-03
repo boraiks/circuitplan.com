@@ -77,21 +77,21 @@ test('pin numbers the chip does not have are left out with a note', () => {
 
 test('a chip that is not in the parts list stays unbuildable', () => {
   const reading: Reading = {
-    parts: [{ ref: 'U1', kind: 'ic', partNumber: 'CD4017', x: 500, y: 500 }, { ref: 'R1', kind: 'resistor', value: '10k', x: 200, y: 500 }],
+    parts: [{ ref: 'U1', kind: 'ic', partNumber: 'CD4518', x: 500, y: 500 }, { ref: 'R1', kind: 'resistor', value: '10k', x: 200, y: 500 }],
     nets: [{ pins: [{ ref: 'U1', number: 2, label: 'IN-' }, { ref: 'R1' }] }],
     supplies: [],
   };
   const { circuit, notes } = checkReading(reading, catalog);
-  assert.equal(circuit.parts[0].part, 'CD4017');
+  assert.equal(circuit.parts[0].part, 'CD4518');
   assert.ok(validateCircuit(circuit, catalog).some((i) => i.code === 'UNVERIFIED_PART'));
-  assert.ok(notes.some((n) => n.includes('CD4017') && n.includes('not in our parts list')));
+  assert.ok(notes.some((n) => n.includes('CD4518') && n.includes('not in our parts list')));
 });
 
 test('a part number is widened only to a single catalog part', () => {
   const near = checkReading(tiny([], [{ ref: 'U2', kind: 'ic', partNumber: 'ne 555', x: 800, y: 500 }]), catalog);
   assert.equal(near.circuit.parts.find((p) => p.ref === 'U2')?.part, 'NE555P');
-  const far = checkReading(tiny([], [{ ref: 'U2', kind: 'ic', partNumber: '555', x: 800, y: 500 }]), catalog);
-  assert.equal(far.circuit.parts.find((p) => p.ref === 'U2')?.part, '555');
+  const far = checkReading(tiny([], [{ ref: 'U2', kind: 'ic', partNumber: '55', x: 800, y: 500 }]), catalog);
+  assert.equal(far.circuit.parts.find((p) => p.ref === 'U2')?.part, '55');
 });
 
 test('one marked leg of a polarized part decides the other', () => {
@@ -166,7 +166,7 @@ test('two parts read with the same ref are told apart', () => {
 test('a reading with nothing usable is refused', () => {
   assert.throws(() => checkReading('hello', catalog), ReadingError);
   assert.throws(() => checkReading({ parts: [], nets: [] }, catalog), ReadingError);
-  assert.throws(() => checkReading({ parts: [{ ref: 'X1', kind: 'inductor' }], nets: [] }, catalog), ReadingError);
+  assert.throws(() => checkReading({ parts: [{ ref: 'X1', kind: 'transformer' }], nets: [] }, catalog), ReadingError);
 });
 
 test('where each part was in the photo is kept, unless the reading gave no place', () => {

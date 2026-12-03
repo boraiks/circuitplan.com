@@ -1,0 +1,56 @@
+{
+  "id": "CD4017BE",
+  "kind": "ic",
+  "description": "Decade counter with ten outputs",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4017BE",
+  "printedAs": ["4017", "CD4017", "CD4017B", "4017B", "HEF4017", "HEF4017B", "MC14017", "MC14017B", "HCF4017"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "Q5", "type": "output" },
+    { "number": 2, "name": "Q1", "type": "output" },
+    { "number": 3, "name": "Q0", "type": "output" },
+    { "number": 4, "name": "Q2", "type": "output" },
+    { "number": 5, "name": "Q6", "type": "output" },
+    { "number": 6, "name": "Q7", "type": "output" },
+    { "number": 7, "name": "Q3", "type": "output" },
+    { "number": 8, "name": "VSS", "type": "ground" },
+    { "number": 9, "name": "Q8", "type": "output" },
+    { "number": 10, "name": "Q4", "type": "output" },
+    { "number": 11, "name": "Q9", "type": "output" },
+    { "number": 12, "name": "CARRY OUT", "type": "output" },
+    { "number": 13, "name": "CLOCK INHIBIT", "type": "input" },
+    { "number": 14, "name": "CLOCK", "type": "input" },
+    { "number": 15, "name": "RESET", "type": "input" },
+    { "number": 16, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS Counter/Dividers, CD4017B, CD4022B Types",
+    "document": "SCHS027C",
+    "revision": "C, revised February 2004",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4017b.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal diagram of the CD4017B (top view)",
+    "limitsPage": 1,
+    "limitsReference": "Recommended operating conditions; 20-volt rating in the heading",
+    "packagePage": 7,
+    "packageReference": "Package option addendum: CD4017BE is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 1, the limits on page 1, and the package on page 7 of the PDF. The outputs \"0\" to \"9\" are Q0 to Q9 here."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

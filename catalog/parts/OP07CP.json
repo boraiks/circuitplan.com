@@ -1,0 +1,50 @@
+{
+  "id": "OP07CP",
+  "kind": "ic",
+  "description": "One op-amp, low offset",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "OP07CP",
+  "printedAs": ["OP07", "OP07C"],
+  "gate": "opamp",
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "OFFSET N1", "type": "terminal", "optional": true },
+    { "number": 2, "name": "IN-", "type": "input" },
+    { "number": 3, "name": "IN+", "type": "input" },
+    { "number": 4, "name": "V-", "type": "negative-supply" },
+    { "number": 5, "name": "NC", "type": "nc" },
+    { "number": 6, "name": "OUT", "type": "output" },
+    { "number": 7, "name": "V+", "type": "supply" },
+    { "number": 8, "name": "OFFSET N2", "type": "terminal", "optional": true }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 6, "max": 36 },
+    "absoluteMaxSupplyVolts": 44
+  },
+  "source": {
+    "title": "OP07x Precision Operational Amplifiers",
+    "document": "SLOS099H",
+    "revision": "H, revised March 2023",
+    "url": "https://www.ti.com/lit/ds/symlink/op07.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "P package, top view, and the Pin Functions table",
+    "openPinsReference": "Page 3, Pin Functions: the offset pins are for adjusting the offset",
+    "limitsPage": 4,
+    "limitsReference": "Absolute Maximum Ratings and Recommended Operating Conditions",
+    "packagePage": 12,
+    "packageReference": "Package option addendum: OP07CP is PDIP (P), 8 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 12 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

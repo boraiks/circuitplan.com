@@ -1,0 +1,39 @@
+{
+  "id": "J113",
+  "kind": "ic",
+  "description": "N-channel JFET",
+  "manufacturer": "onsemi",
+  "partNumber": "J113",
+  "printedAs": ["J111", "J112"],
+  "family": "jfet",
+  "polarity": "n",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "D", "type": "terminal" },
+    { "number": 2, "name": "S", "type": "terminal" },
+    { "number": 3, "name": "G", "type": "terminal" }
+  ],
+  "source": {
+    "title": "N-Channel Switch, J111, J112, J113, MMBFJ111, MMBFJ112, MMBFJ113",
+    "document": "MMBFJ113/D",
+    "revision": "Rev. 5, March 2023",
+    "url": "https://www.onsemi.com/pdf/datasheet/mmbfj113-d.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "The TO-92 drawing with D, S, G (case 135AN)",
+    "packagePage": 7,
+    "packageReference": "Case 135AN outline"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read the pins on page 1, and the package on page 7 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-04",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}
