@@ -31,6 +31,7 @@ const PINS: Record<string, string> = {
   SN74LS153N: "1G' B 1C3 1C2 1C1 1C0 1Y GND 2Y 2C0 2C1 2C2 2C3 A 2G' VCC",
   UA741CP: 'NC IN- IN+ VCC- NC OUT VCC+ NC',
   '2N3904': 'E B C',
+  '2N3906': 'E B C',
   BC547: 'C B E',
   '3296W': '1 W 3',
   'B3F-1000': '1 2 3 4',

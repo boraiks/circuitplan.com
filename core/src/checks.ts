@@ -20,6 +20,7 @@ export interface CheckResult {
     | 'CHIP_UNDERVOLTAGE'
     | 'INPUT_FLOATING'
     | 'BASE_NO_RESISTOR'
+    | 'TRANSISTOR_UPSIDE_DOWN'
     | 'DISPLAY_NO_RESISTOR'
     | 'BUZZER_VOLTAGE'
     | 'ZENER_NO_RESISTOR';
@@ -51,6 +52,19 @@ export function electricalChecks(c: Circuit, catalog: Catalog): CheckResult[] {
       const [vb, ve] = [voltsOf(pin('B')), voltsOf(pin('E'))];
       if (vb !== undefined && ve !== undefined && Math.abs(vb - ve) > 1) {
         out.push({ severity: 'danger', code: 'BASE_NO_RESISTOR', message: `The base of ${ref} goes straight to the supply. It needs a resistor or the transistor will burn out.`, refs: [ref] });
+      }
+      // A PNP's emitter is on the higher side and an NPN's on the lower side. Straight on the
+      // supply at the other end, it was drawn upside down.
+      const all = c.supplies.map((s) => s.volts);
+      const [high, low] = [Math.max(...all), Math.min(...all)];
+      const npn = entry.polarity === 'npn';
+      if (ve !== undefined && high > low && ve === (npn ? high : low)) {
+        out.push({
+          severity: 'danger',
+          code: 'TRANSISTOR_UPSIDE_DOWN',
+          message: `${ref} looks upside down: the emitter of ${npn ? 'an NPN' : 'a PNP'} goes to the ${npn ? 'lower' : 'higher'} voltage side, and here it is on ${ve > 0 ? '+' : ''}${ve} V. Check which leg has the arrow. Built like this it won't work and can burn out.`,
+          refs: [ref],
+        });
       }
     }
     if (entry.family === 'display') {

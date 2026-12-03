@@ -121,6 +121,29 @@ test('a base straight on the supply is a danger', () => {
   assert.ok(electricalChecks(checkReading(r, catalog).circuit, catalog).some((c) => c.code === 'BASE_NO_RESISTOR'));
 });
 
+test('a transistor with its emitter on the wrong supply is a danger', () => {
+  const upside = (id: string, emitterOn: 'HIGH' | 'LOW') => {
+    const circuit: Circuit = {
+      format: 'circuitplan/circuit@0',
+      title: 'Test',
+      supplies: [{ net: 'HIGH', volts: 9 }, { net: 'LOW', volts: -9 }, { net: 'GND', volts: 0 }],
+      parts: [{ ref: 'Q1', kind: 'ic', part: id }, { ref: 'R1', kind: 'resistor', value: '10' }, { ref: 'R2', kind: 'resistor', value: '4k7' }],
+      nets: [
+        { name: 'HIGH', pins: emitterOn === 'HIGH' ? ['Q1.E'] : ['R2.1'] },
+        { name: 'LOW', pins: emitterOn === 'LOW' ? ['Q1.E'] : ['R2.1'] },
+        { name: 'OUT', pins: ['Q1.C', 'R1.1'] },
+        { name: 'GND', pins: ['R1.2'] },
+        { name: 'BASE', pins: ['Q1.B', 'R2.2'] },
+      ],
+    };
+    return electricalChecks(circuit, catalog).some((c) => c.code === 'TRANSISTOR_UPSIDE_DOWN');
+  };
+  assert.equal(upside('2N3906', 'LOW'), true);
+  assert.equal(upside('2N3906', 'HIGH'), false);
+  assert.equal(upside('2N3904', 'HIGH'), true);
+  assert.equal(upside('2N3904', 'LOW'), false);
+});
+
 test('a potentiometer: the wiper is the middle leg, the ends are interchangeable', () => {
   const reading = (first: string, second: string): Reading => ({
     parts: [part('RV1', 'potentiometer', { value: '10k' }), part('R1', 'resistor', { value: '1k', x: 800 }), part('D1', 'led', { value: 'red', x: 900, y: 700 })],

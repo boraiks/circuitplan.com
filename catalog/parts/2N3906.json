@@ -1,0 +1,38 @@
+{
+  "id": "2N3906",
+  "kind": "ic",
+  "description": "PNP transistor",
+  "manufacturer": "onsemi",
+  "partNumber": "2N3906",
+  "family": "transistor",
+  "polarity": "pnp",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "E", "type": "terminal" },
+    { "number": 2, "name": "B", "type": "terminal" },
+    { "number": 3, "name": "C", "type": "terminal" }
+  ],
+  "source": {
+    "title": "2N3906, General Purpose Transistors, PNP Silicon",
+    "document": "2N3906/D",
+    "revision": "Rev. 4, February 2010",
+    "url": "https://www.onsemi.com/pdf/datasheet/2n3906-d.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "Symbol with 1 emitter, 2 base, 3 collector, and the TO-92 drawing (case 29, style 1). Page 7 shows pin 1 on the left with the flat side in front, page 8 lists style 1",
+    "packagePage": 7,
+    "packageReference": "Case 29-11: body at most 5.20 mm wide and 4.19 mm deep; bent leads 2.4 to 2.8 mm apart"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-03",
+      "method": "Read the symbol and the TO-92 drawing on page 1, the case outline on page 7 and the list of styles on page 8 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-03",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same. It worked out which leg is on the left from the end view on page 7 and was fairly, not fully, sure of it; it agrees with the 2N3904, which has the same case and style."
+    }
+  ]
+}

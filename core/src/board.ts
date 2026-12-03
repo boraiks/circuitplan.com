@@ -1,11 +1,11 @@
 // The solderless breadboard: geometry and naming.
 //
 // Seen from above with row a at the top:
-//   top rails     top+ (outer), top- (inner)
+//   top rails     top+ (red) and top- (blue), in the board's own order
 //   rows a-e      each column's five holes a-e are one connected strip
 //   center channel (0.3 in wide, so a DIP chip's two pin rows land in e and f)
 //   rows f-j      each column's five holes f-j are one connected strip
-//   bottom rails  bottom+ (inner), bottom- (outer)
+//   bottom rails  bottom+ (red) and bottom- (blue), in the board's own order
 //
 // Distances are in hole pitches (0.1 in, 2.54 mm).
 
@@ -24,6 +24,27 @@ export const halfOf = (row: RowLetter): Half => (ROW_Y[row] <= 4 ? 'top' : 'bott
 export type RailName = 'top+' | 'top-' | 'bottom+' | 'bottom-';
 export const RAILS: readonly RailName[] = ['top+', 'top-', 'bottom+', 'bottom-'];
 export const railHalf = (rail: RailName): Half => (rail.startsWith('top') ? 'top' : 'bottom');
+
+// Boards differ in which of two rails is the red one. A rail is known by its colour, and this
+// says where that colour is, read downwards. Nothing electrical depends on it: the steps name
+// colours, and the drawing has to show them where the student's board has them.
+export type RailColours = 'red-blue' | 'blue-red';
+export type RailOrder = Record<Half, RailColours>;
+export const DEFAULT_RAIL_ORDER: RailOrder = { top: 'red-blue', bottom: 'red-blue' };
+export const RAIL_ORDERS: readonly RailOrder[] = [
+  DEFAULT_RAIL_ORDER,
+  { top: 'red-blue', bottom: 'blue-red' },
+  { top: 'blue-red', bottom: 'red-blue' },
+  { top: 'blue-red', bottom: 'blue-red' },
+];
+export const railOrderId = (o: RailOrder): string => `${o.top}/${o.bottom}`;
+
+// How far down the board a rail lies, on the same scale as the rows.
+export const railY = (rail: RailName, order: RailOrder = DEFAULT_RAIL_ORDER): number => {
+  const half = railHalf(rail);
+  const first = (order[half] === 'red-blue') === rail.endsWith('+');
+  return (half === 'top' ? -3 : 13) + (first ? 0 : 1);
+};
 
 export interface Hole {
   kind: 'hole';

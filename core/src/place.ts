@@ -32,6 +32,7 @@ import {
   pointKey,
   railHalf,
   railHole,
+  railY,
   rowY,
   stripKey,
 } from './board.ts';
@@ -113,9 +114,9 @@ const MIN_GAP = 0.05;
 // finds better boards and a fifth finds nothing more.
 const REFINE_PASSES = 3;
 
-// Vertical positions of the rails, in hole pitches, for wire geometry only.
-const RAIL_Y: Record<RailName, number> = { 'top+': -3, 'top-': -2, 'bottom+': 13, 'bottom-': 14 };
-const pointY = (p: Point): number => (p.kind === 'hole' ? rowY(p.row) : RAIL_Y[p.rail]);
+// For wire lengths only. Always the same order of rails, so that a circuit is laid out the same
+// way whichever board it is drawn on.
+const pointY = (p: Point): number => (p.kind === 'hole' ? rowY(p.row) : railY(p.rail));
 const pointLength = (a: Point, b: Point): number => Math.hypot(a.col - b.col, pointY(a) - pointY(b));
 
 interface Strategy {
