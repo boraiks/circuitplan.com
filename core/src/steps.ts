@@ -23,7 +23,7 @@ export const STEP_GROUPS: readonly StepGroup[] = ['Kit', 'Power', 'Chips', 'Wire
 
 // One line of the parts list: what it is, how many, and enough to draw it.
 export interface KitItem {
-  kind: 'board' | 'supply' | 'ic' | Family | 'resistor' | 'capacitor' | 'capacitor-polarized' | 'led' | 'diode' | 'zener' | 'wire';
+  kind: 'board' | 'supply' | 'ic' | 'adapter' | Family | 'resistor' | 'capacitor' | 'capacitor-polarized' | 'led' | 'diode' | 'zener' | 'wire';
   label: string;
   count: number;
   bands?: BandColor[];
@@ -162,18 +162,21 @@ export function buildSteps(circuit: Circuit, catalog: Catalog, placement: Placem
       });
       continue;
     }
+    const onAdapter = entry.package.type === 'SOIC';
     steps.push({
       group: 'Chips',
       title: `Place ${ic.ref} (${entry.partNumber})`,
-      detail: `${entry.description}, ${ic.pins.length}-pin DIP`,
+      detail: `${entry.description}, ${ic.pins.length}-pin ${onAdapter ? 'chip on an adapter board' : 'DIP'}`,
       at: [`e${ic.startCol}-e${last}`, `f${ic.startCol}-f${last}`],
-      notes: [
-        'It straddles the center channel.',
-        `Notch faces left. The dot marks pin 1, at ${holeName(pin1.hole)}.`,
-      ],
+      notes: onAdapter
+        ? [
+            'The adapter board straddles the center channel.',
+            `Its pin 1 goes in ${holeName(pin1.hole)}, at the bottom left. Look for a 1 or a square pad.`,
+          ]
+        : ['It straddles the center channel.', `Notch faces left. The dot marks pin 1, at ${holeName(pin1.hole)}.`],
       item: { type: 'ic', id: ic.ref },
       targets: [pin1.hole],
-      need: { kind: 'ic', label: entry.partNumber, count: 1 },
+      need: icItem(entry),
     });
   }
 
@@ -364,8 +367,9 @@ function wayRound(entry: CatalogEntry, pins: { name: string; hole: Hole }[]): st
 }
 const LEG: Record<string, string> = { B: 'base', C: 'collector', E: 'emitter' };
 
-// What one part with fixed feet looks like on the parts list.
+// What one chip, or part with fixed feet, looks like on the parts list.
 function icItem(entry: CatalogEntry, value?: string): KitItem {
+  if (entry.package.type === 'SOIC') return { kind: 'adapter', label: `${entry.partNumber} on an adapter board`, count: 1 };
   const ohms = parseValue(value ?? '');
   const label = entry.family === 'potentiometer' && value ? `${ohms !== undefined ? formatOhms(ohms) : value} potentiometer` : entry.family === 'button' ? 'Push button' : entry.family === 'buzzer' ? 'Buzzer' : entry.partNumber;
   return { kind: entry.family ?? 'ic', label, count: 1 };

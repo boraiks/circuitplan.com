@@ -10,7 +10,7 @@ import { labelAgrees } from './naming.ts';
 import { powerFor } from './power.ts';
 
 export interface Missing {
-  // As printed: "TLV9062".
+  // As printed: "TL072".
   part: string;
   gate: Gate;
   refs: string[];
@@ -40,11 +40,45 @@ const pinsOf = (c: Circuit, ref: string) =>
 function fits(c: Circuit, g: Missing, e: CatalogEntry): boolean {
   if (e.gate !== g.gate) return false;
   if (g.gate !== 'opamp' && g.refs.some((r) => pinsOf(c, r).filter((p) => p.startsWith('IN')).length > inputsOf(e))) return false;
+  // A stand-in should go into the board as it is.
+  return e.package.type === 'DIP' && madeFor(c, e);
+}
+
+function madeFor(c: Circuit, e: CatalogEntry): boolean {
   const range = e.limits?.supplyVolts;
   const volts = c.supplies.map((s) => s.volts);
   const span = Math.max(0, ...volts) - Math.min(0, ...volts);
   return !range || span === 0 || (span >= range.min && span <= range.max);
 }
+
+export interface NeedsAdapter {
+  chip: CatalogEntry;
+  refs: string[];
+  choices: CatalogEntry[];
+}
+
+// Chips that only fit a breadboard on an adapter board, with the chips that have the same pins
+// and fit as they are.
+export function needsAdapter(c: Circuit, catalog: Catalog): NeedsAdapter[] {
+  const groups = new Map<string, NeedsAdapter>();
+  for (const p of c.parts) {
+    const chip = p.part ? catalog.entry(p.part) : undefined;
+    if (chip?.package.type !== 'SOIC') continue;
+    const group = groups.get(chip.id) ?? { chip, refs: [], choices: catalog.entries().filter((e) => e.package.type === 'DIP' && samePins(chip, e) && madeFor(c, e)) };
+    group.refs.push(p.ref);
+    groups.set(chip.id, group);
+  }
+  return [...groups.values()];
+}
+
+const samePins = (a: CatalogEntry, b: CatalogEntry): boolean =>
+  a.pins.length === b.pins.length && a.pins.every((p) => b.pins.some((q) => q.number === p.number && q.name === p.name && q.type === p.type && q.unit === p.unit));
+
+// Only for a chip with the same pins: every wire stays where it is.
+export const swapChip = (c: Circuit, refs: string[], id: string): Circuit => ({
+  ...c,
+  parts: c.parts.map((p) => (refs.includes(p.ref) ? { ...p, part: id } : p)),
+});
 
 export function standIn(c: Circuit, catalog: Catalog, refs: string[], id: string): { circuit: Circuit; note: string } {
   const entry = catalog.entry(id)!;

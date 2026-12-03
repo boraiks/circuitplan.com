@@ -11,6 +11,7 @@ import type { PartKind } from '../../../core/src/circuit.ts';
 import { dipPinPosition } from '../../../core/src/dip.ts';
 import { pinHole } from '../../../core/src/packages.ts';
 import type { Package } from '../../../core/src/packages.ts';
+import { ADAPTER_HEIGHT, buildAdapter } from './adapter.ts';
 import { buildChip } from './chip.ts';
 import { buildDevice, DEVICE_HEIGHT } from './device.ts';
 import { ModelKit } from './kit.ts';
@@ -20,7 +21,7 @@ import { buildPart } from './part.ts';
 export type PartView = 'top' | 'tilted';
 
 export type Model =
-  | { type: 'chip'; marking: string; pins: number }
+  | { type: 'chip'; marking: string; pack: Package }
   | { type: 'device'; family: Family; marking: string; pack: Package; names: string[] }
   | { type: 'basic'; kind: PartKind; value: string; span: number; legs: string[] };
 
@@ -69,16 +70,21 @@ function build(kit: ModelKit, model: Model): Built {
   const group = new THREE.Group();
 
   if (model.type === 'chip') {
-    const half = model.pins / 2;
-    const feet = Array.from({ length: model.pins }, (_, i) => {
-      const at = dipPinPosition(i + 1, model.pins);
+    const { pins } = model.pack;
+    const onAdapter = model.pack.type === 'SOIC';
+    const half = pins / 2;
+    const feet = Array.from({ length: pins }, (_, i) => {
+      const at = dipPinPosition(i + 1, pins);
       return { number: i + 1, col: at.column, z: at.row === 'top' ? 4 : 7 };
     });
-    const chip = buildChip(kit, { marking: model.marking, startCol: 0, legs: feet }, [], paint.material);
+    const what = { marking: model.marking, startCol: 0, legs: feet };
+    const chip = onAdapter ? buildAdapter(kit, { ...what, drop: 0.9 }, [], paint.material) : buildChip(kit, what, [], paint.material);
+    // Where a pin's name points: the leg of a DIP, the pin's pad on an adapter board.
+    const [y, out] = onAdapter ? [ADAPTER_HEIGHT.top - 0.6, 0.45] : [0.3, 0.55];
     for (const f of feet) {
       legs.set(f.number, {
-        label: new THREE.Vector3(f.col, 0.3, f.z + (f.z < 5.5 ? -0.55 : 0.55)),
-        middle: new THREE.Vector3(f.col, 0.3, 5.5),
+        label: new THREE.Vector3(f.col, y, f.z + (f.z < 5.5 ? -out : out)),
+        middle: new THREE.Vector3(f.col, y, 5.5),
       });
     }
     // Centre the chip, then a quarter turn clockwise: the notch from the left to the far end.
@@ -90,7 +96,7 @@ function build(kit: ModelKit, model: Model): Built {
       chip.localToWorld(leg.label);
       chip.localToWorld(leg.middle);
     }
-    return { group, legs, paint, height: 1.3, reach: Math.max(half / 2 + 1.2, 3.4) };
+    return { group, legs, paint, height: onAdapter ? ADAPTER_HEIGHT.top : 1.3, centre: onAdapter ? 0.7 : undefined, reach: Math.max(half / 2 + 1.2, 3.4) };
   }
 
   if (model.type === 'device') return buildDeviceView(kit, model, group, legs, paint);

@@ -84,9 +84,9 @@ const fromChip = (e: CatalogEntry): LibraryItem => ({
   name: e.partNumber,
   group: e.partNumber.startsWith('SN74') ? 'Logic chips' : /timer/i.test(e.description) ? 'Timers' : 'Op-amps',
   short: e.description,
-  about: `${e.description}. ${e.package.pins}-pin ${e.package.type} chip from ${e.manufacturer}.`,
+  about: `${e.description}. ${e.package.pins}-pin ${e.package.type} chip from ${e.manufacturer}.${e.package.type === 'SOIC' ? ' It is made for soldering, so on a breadboard it needs a small adapter board.' : ''}`,
   state: checkedBy(e),
-  model: { type: 'chip', marking: e.partNumber, pins: e.package.pins },
+  model: { type: 'chip', marking: e.partNumber, pack: e.package },
   legs: e.pins.map((p) => ({ number: p.number, name: p.name, about: TYPE_WORDS[p.type], tone: p.type })),
   chip: e,
 });

@@ -50,7 +50,7 @@ A wrong pin can burn a chip, so:
 | **Transistors** | 2N3904, BC547, 2N3906 |
 | **Displays** | 7-segment |
 | **Timers** | 555 |
-| **Op-amps** | 741, LM358 |
+| **Op-amps** | 741, LM358, TLV9062 (on an adapter board) |
 | **Logic chips** | 74LS00, 02, 04, 08, 32, 47, 74, 86, 90, 138, 153 |
 | **Board** | full size, 830 holes |
 | **Supply** | one (`+V`, `GND`) or two (`+V`, `GND`, `-V`) |

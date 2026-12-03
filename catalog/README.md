@@ -5,6 +5,9 @@ push button, 7-segment display, buzzer), which have a `family`. Pin numbers and 
 from the manufacturer's datasheet, and each file says which page they were read on. Where the
 feet of each package go on the board is in `core/src/packages.ts`.
 
+A chip made for soldering (SOIC) goes on an adapter board: 8 pins, two rows 7.62 mm apart, with
+pin 1 of the adapter joined to leg 1 of the chip, pin 2 to leg 2 and so on.
+
 Not from the datasheet: `printedAs` (other names schematics use for the chip, always shown to
 the student as a note), `unit` (which gate or op-amp a pin belongs to, read off its name), `gate`
 (what each of those is, so schematics drawn gate by gate can be built with it), and shortened

@@ -6,7 +6,7 @@ import { electricalChecks, wouldShortSupplies } from '../../../core/src/checks.t
 import { addPart, connectPins, disconnectPin, removePart, splitNet } from '../../../core/src/edit.ts';
 import { listed } from '../../../core/src/naming.ts';
 import { circuitsIn, only } from '../../../core/src/split.ts';
-import { describeChoice, missingChips, standIn } from '../../../core/src/stand-in.ts';
+import { describeChoice, missingChips, needsAdapter, standIn, swapChip } from '../../../core/src/stand-in.ts';
 import { validateCircuit } from '../../../core/src/validate.ts';
 import { parseValue } from '../../../core/src/values.ts';
 import { catalog } from '../data.ts';
@@ -80,12 +80,14 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, notes, demo, sh
   const drawing = useMemo(() => drawSchematic(circuit, catalog), [circuit]);
   const separate = useMemo(() => circuitsIn(circuit), [circuit]);
   const [both, setBoth] = useState(false);
+  const [onAdapter, setOnAdapter] = useState<string[]>([]);
   // A note about a part that is gone says nothing any more.
   const shownNotes = (notes ?? []).filter((n) => {
     const ref = /^([A-Z]+\d+)(?=[ ,])/.exec(n)?.[1];
     return !ref || circuit.parts.some((p) => p.ref === ref);
   });
   const missing = useMemo(() => missingChips(circuit, catalog), [circuit]);
+  const adapters = useMemo(() => needsAdapter(circuit, catalog), [circuit]).filter((a) => !onAdapter.includes(a.chip.id));
   const issues = useMemo(() => validateCircuit(circuit, catalog), [circuit]);
   const checks = useMemo(() => electricalChecks(circuit, catalog), [circuit]);
   const [adding, setAdding] = useState<PartKind>();
@@ -260,6 +262,26 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, notes, demo, sh
             {m.choices.map((e) => (
               <button key={e.id} className="btn" onClick={() => edit(standIn(circuit, catalog, m.refs, e.id).circuit)}>
                 {e.id} <span>{describeChoice(e)}</span>
+              </button>
+            ))}
+          </div>
+        ))}
+
+        {adapters.map((a) => (
+          <div key={a.chip.id} className="choice" role="group" aria-label={`${a.chip.partNumber} on a breadboard`}>
+            <div>
+              <strong>{a.chip.partNumber} needs an adapter board</strong>
+              <div>
+                It is made for soldering, so it doesn't fit a breadboard by itself.
+                {a.choices.length > 0 && ` ${a.choices.map((e) => e.id).join(' or ')} has the same pins and fits, but it is a different chip and may behave differently.`}
+              </div>
+            </div>
+            <button className="btn" onClick={() => setOnAdapter([...onAdapter, a.chip.id])}>
+              My {a.chip.partNumber} is on one
+            </button>
+            {a.choices.map((e) => (
+              <button key={e.id} className="btn" onClick={() => edit(swapChip(circuit, a.refs, e.id))}>
+                Use {e.id} instead <span>{describeChoice(e)}</span>
               </button>
             ))}
           </div>

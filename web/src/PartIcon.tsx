@@ -46,6 +46,21 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
             <circle cx={17} cy={30} r={1.3} fill="#9aa0a6" />
           </>
         );
+      case 'adapter':
+        return (
+          <>
+            <rect x={12} y={3} width={40} height={38} rx={2} {...s} fill="#1f7a4d" stroke="#1f7a4d" />
+            {[19, 27.7, 36.3, 45].map((x, i) => (
+              <g key={x} fill="#e0c278">
+                <circle cx={x} cy={8.5} r={2.2} />
+                {i === 0 ? <rect x={x - 2.2} y={33.3} width={4.4} height={4.4} /> : <circle cx={x} cy={35.5} r={2.2} />}
+              </g>
+            ))}
+            <path d="M26 13v3M30 13v3M34 13v3M38 13v3M26 28v3M30 28v3M34 28v3M38 28v3" stroke="#d9dde3" strokeWidth={1.6} />
+            <rect x={22} y={15.5} width={20} height={13} rx={1} fill="#2b2d30" />
+            <circle cx={25} cy={25.5} r={1.1} fill="#9aa0a6" />
+          </>
+        );
       case 'resistor': {
         const bands = item.bands ?? [];
         return (

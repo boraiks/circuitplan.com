@@ -2,7 +2,7 @@
 // and every entry must say exactly where in the manufacturer's datasheet they were read.
 // A part becomes usable once enough people have checked it against that datasheet.
 
-import { PACKAGES } from './packages.ts';
+import { isChip, PACKAGES } from './packages.ts';
 import type { Package, PackageType } from './packages.ts';
 import type { PinCatalog } from './validate.ts';
 
@@ -18,6 +18,7 @@ export type Family = (typeof FAMILIES)[number];
 // The others by the mark that tells their ends apart on the part itself.
 const VIEWS: Record<PackageType, string> = {
   DIP: 'TOP_VIEW',
+  SOIC: 'TOP_VIEW',
   DISPLAY: 'TOP_VIEW',
   BUTTON: 'TOP_VIEW',
   'TO-92': 'FLAT_SIDE_TOWARDS_YOU',
@@ -123,7 +124,7 @@ export function checkEntry(raw: unknown): CatalogEntry {
   if (fixed !== undefined && count !== fixed) fail(id, `a ${e.package.type} has ${fixed} pins, got ${count}`);
   if (fixed === undefined && (!Number.isInteger(count) || count < 4 || count % 2 !== 0)) fail(id, `a DIP needs an even pin count, got ${count}`);
   if (e.family !== undefined && !FAMILIES.includes(e.family)) fail(id, `unknown family "${String(e.family)}"`);
-  if ((e.family === undefined) !== (e.package.type === 'DIP')) fail(id, 'a chip is a DIP, and the other packages need a family');
+  if ((e.family === undefined) !== isChip(e.package)) fail(id, 'a chip is a DIP or a SOIC, and the other packages need a family');
   if (e.family === 'transistor' && e.polarity !== 'npn' && e.polarity !== 'pnp') fail(id, 'a transistor is npn or pnp');
   if (e.family === 'display' && e.common !== 'anode' && e.common !== 'cathode') fail(id, 'a display has a common anode or cathode');
   if (!Array.isArray(e.pins) || e.pins.length !== count) {

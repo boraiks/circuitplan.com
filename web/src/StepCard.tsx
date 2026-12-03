@@ -86,7 +86,7 @@ export function StepCard({ steps, index, onBack, onNext, rails, onRails, onPictu
       {step.kit && (
         <ul className="kit">
           {step.kit.map((k) => (
-            <li key={k.kind + k.label + (k.colour ?? '')}>
+            <li key={k.kind + k.label + (k.colour ?? '')} data-wide={k.label.length > 20 ? '' : undefined}>
               <PartIcon item={k} size={52} />
               <span className="kit-count">{k.count}×</span>
               <span className="kit-label">{k.kind === 'wire' ? `${k.colour === 'other' ? 'Other colour' : k.colour![0].toUpperCase() + k.colour!.slice(1)} wire` : k.label}</span>

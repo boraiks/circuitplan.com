@@ -17,8 +17,8 @@ const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
 // Two op-amps without names or pin numbers; only the supply ends say which is which.
 const followers = (volts: number): Reading => ({
   parts: [
-    { ref: 'G1', kind: 'gate', gate: 'opamp', partNumber: 'TLV9062', x: 300, y: 500 },
-    { ref: 'G2', kind: 'gate', gate: 'opamp', partNumber: 'TLV9062', x: 700, y: 500 },
+    { ref: 'G1', kind: 'gate', gate: 'opamp', partNumber: 'TL072', x: 300, y: 500 },
+    { ref: 'G2', kind: 'gate', gate: 'opamp', partNumber: 'TL072', x: 700, y: 500 },
     { ref: 'R1', kind: 'resistor', value: '1k', x: 500, y: 500 },
     { ref: 'R2', kind: 'resistor', value: '100k', x: 100, y: 700 },
   ],
@@ -53,7 +53,7 @@ test('supply ends without numbers are supply pins, not inputs', () => {
 });
 
 test('only chips made for the voltage are offered', () => {
-  assert.deepEqual(missingChips(checkReading(followers(2.5), catalog).circuit, catalog).map((m) => [m.part, m.choices.map((e) => e.id)]), [['TLV9062', ['LM358P']]]);
+  assert.deepEqual(missingChips(checkReading(followers(2.5), catalog).circuit, catalog).map((m) => [m.part, m.choices.map((e) => e.id)]), [['TL072', ['LM358P']]]);
   assert.deepEqual(missingChips(checkReading(followers(12), catalog).circuit, catalog)[0].choices.map((e) => e.id).sort(), ['LM358P', 'LM741CN', 'UA741CP']);
   assert.deepEqual(missingChips(checkReading(followers(1), catalog).circuit, catalog), []);
 });

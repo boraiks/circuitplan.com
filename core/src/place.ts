@@ -16,7 +16,7 @@
 import { GENERIC_PINS } from './circuit.ts';
 import type { Circuit, Part, PartKind } from './circuit.ts';
 import type { Catalog } from './catalog.ts';
-import { bodyOf as packageBody, columnsOf, coveredHoles, pinHole } from './packages.ts';
+import { bodyOf as packageBody, columnsOf, coveredHoles, isChip, pinHole } from './packages.ts';
 import type { Package } from './packages.ts';
 import { MOUNTS, compareRefs } from './mounting.ts';
 import type { Mount } from './mounting.ts';
@@ -238,7 +238,7 @@ function crossesChip(a: Point, b: Point, ics: PlacedIc[]): boolean {
   const mid = (rowY('e') + rowY('f')) / 2;
   if ((ya - mid) * (yb - mid) >= 0) return false;
   const x = a.col + ((b.col - a.col) * (mid - ya)) / (yb - ya);
-  return ics.some((ic) => ic.package.type === 'DIP' && x >= ic.startCol - 0.5 && x <= ic.startCol + ic.pins.length / 2 - 0.5);
+  return ics.some((ic) => isChip(ic.package) && x >= ic.startCol - 0.5 && x <= ic.startCol + ic.pins.length / 2 - 0.5);
 }
 
 // Things a flat wire would lie on top of: inserted leads and lying part bodies.
@@ -282,7 +282,7 @@ export function scorePlacement(p: Placement): number {
     taken.add(pointKey(j.to));
   }
 
-  const partBodies = [...p.parts.flatMap((x) => partFootprint(x.kind, x.legs[0].hole, x.legs[1].hole) ?? []), ...p.ics.flatMap((ic) => (ic.package.type === 'DIP' ? [] : [packageBody(ic.package, ic.startCol)]))];
+  const partBodies = [...p.parts.flatMap((x) => partFootprint(x.kind, x.legs[0].hole, x.legs[1].hole) ?? []), ...p.ics.flatMap((ic) => (isChip(ic.package) ? [] : [packageBody(ic.package, ic.startCol)]))];
   let score = 0;
   // A bridge between the rails is still one more wire to cut and place, but it runs along the
   // left edge, out of the way, so its length doesn't count.
@@ -352,7 +352,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
     for (const h of coveredHoles(pack, startCol)) if (inBounds(board, h)) state.covered.add(pointKey(h));
     const body = packageBody(pack, startCol);
     state.bodies.push(body);
-    if (pack.type !== 'DIP') state.partBodies.push(body);
+    if (!isChip(pack)) state.partBodies.push(body);
     col += columnsOf(pack) + IC_GAP;
   }
 

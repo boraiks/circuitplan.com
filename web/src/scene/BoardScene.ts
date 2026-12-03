@@ -19,6 +19,7 @@ import type { Placement, PlacedIc, PlacedJumper, PlacedPart } from '../../../cor
 import type { PartKind } from '../../../core/src/circuit.ts';
 import type { BuildStep } from '../../../core/src/steps.ts';
 import { parseValue } from '../../../core/src/values.ts';
+import { ADAPTER_HEIGHT, buildAdapter } from './adapter.ts';
 import { buildChip } from './chip.ts';
 import { buildDevice, DEVICE_HEIGHT } from './device.ts';
 import { ModelKit } from './kit.ts';
@@ -62,7 +63,7 @@ const BODY_HEIGHT: Record<PartKind, { bottom: number; top: number }> = {
   ic: { bottom: 0.45, top: 1.32 },
 };
 // What is in each package that isn't a chip's.
-const FAMILY_OF: Record<PackageType, Family | undefined> = { DIP: undefined, 'TO-92': 'transistor', TRIMMER: 'potentiometer', BUTTON: 'button', DISPLAY: 'display', ROUND: 'buzzer' };
+const FAMILY_OF: Record<PackageType, Family | undefined> = { DIP: undefined, SOIC: undefined, 'TO-92': 'transistor', TRIMMER: 'potentiometer', BUTTON: 'button', DISPLAY: 'display', ROUND: 'buzzer' };
 const WIRE_RADIUS = 0.17;
 
 // What the hover card shows: a name, one short line, and a dot in the part's colour.
@@ -442,7 +443,7 @@ export class BoardScene {
     this.obstacles = [
       ...placement.ics.map((ic) => {
         const family = FAMILY_OF[ic.package.type];
-        return { fp: bodyOf(ic.package, ic.startCol), ...(family ? DEVICE_HEIGHT[family] : BODY_HEIGHT.ic) };
+        return { fp: bodyOf(ic.package, ic.startCol), ...(family ? DEVICE_HEIGHT[family] : ic.package.type === 'SOIC' ? ADAPTER_HEIGHT : BODY_HEIGHT.ic) };
       }),
       ...placement.parts.flatMap((p) => {
         const fp = partFootprint(p.kind, p.legs[0].hole, p.legs[1].hole);
@@ -933,7 +934,8 @@ export class BoardScene {
       });
     }
     const legs = ic.pins.map((p) => ({ number: p.number, col: p.hole.col, z: rowY(p.hole.row) }));
-    return buildChip(this.kit, { marking: ic.part, startCol: ic.startCol, legs }, materials, plainLegs(this.kit, materials), (mesh, leg) => {
+    const build = ic.package.type === 'SOIC' ? buildAdapter : buildChip;
+    return build(this.kit, { marking: ic.part, startCol: ic.startCol, legs }, materials, plainLegs(this.kit, materials), (mesh, leg) => {
       const tip: Tip = { title: `Pin ${leg.number} · ${pins.get(leg.number)!.name}`, sub: `${ic.ref}, ${ic.part}`, swatch: '#b8bcc2' };
       mesh.userData.tip = tip;
     });

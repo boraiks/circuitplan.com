@@ -1,0 +1,49 @@
+{
+  "id": "TLV9062IDR",
+  "kind": "ic",
+  "description": "Two op-amps",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "TLV9062IDR",
+  "printedAs": ["TLV9062"],
+  "gate": "opamp",
+  "package": { "type": "SOIC", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "OUT1", "type": "output", "unit": 1 },
+    { "number": 2, "name": "IN1-", "type": "input", "unit": 1 },
+    { "number": 3, "name": "IN1+", "type": "input", "unit": 1 },
+    { "number": 4, "name": "V-", "type": "negative-supply" },
+    { "number": 5, "name": "IN2+", "type": "input", "unit": 2 },
+    { "number": 6, "name": "IN2-", "type": "input", "unit": 2 },
+    { "number": 7, "name": "OUT2", "type": "output", "unit": 2 },
+    { "number": 8, "name": "V+", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 1.8, "max": 5.5 },
+    "absoluteMaxSupplyVolts": 6
+  },
+  "source": {
+    "title": "TLV906xS 10MHz, RRIO, CMOS Operational Amplifiers for Cost-Sensitive Systems",
+    "document": "SBOS839N",
+    "revision": "N, revised July 2026",
+    "url": "https://www.ti.com/lit/ds/symlink/tlv9062.pdf",
+    "pinoutPage": 6,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Figure 5-6 (D package, top view) and Table 5-3",
+    "limitsPage": 10,
+    "limitsReference": "Sections 6.1 and 6.3, supply voltage between V+ and V-",
+    "packagePage": 36,
+    "packageReference": "Package option addendum: TLV9062IDR is SOIC (D), 8 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-03",
+      "method": "Read Figure 5-6 and Table 5-3 on page 6, limits on page 10, and the TLV9062IDR ordering row on page 36, from the text of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-03",
+      "method": "Read again by another AI model from the text of the same PDF, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

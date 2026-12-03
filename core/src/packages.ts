@@ -14,6 +14,10 @@ import { dipPinPosition } from './dip.ts';
 export const PACKAGES = {
   // A chip with two rows of legs, 7.62 mm apart.
   DIP: { pins: undefined },
+  // A small chip for soldering, which doesn't fit a breadboard by itself. It sits on an adapter
+  // board, 11 x 10 mm, that brings its legs out as two rows of pins 7.62 mm apart, numbered like
+  // the legs: pin 1 of the adapter is leg 1. From then on it goes in like a DIP.
+  SOIC: { pins: 8 },
   // A transistor: flat side towards the bottom of the board, pins 1, 2, 3 from left to right.
   // Its legs spread to 2.54 mm.
   'TO-92': { pins: 3 },
@@ -43,7 +47,19 @@ interface Shape {
 const F = rowY('f');
 const MIDDLE = (rowY('e') + rowY('f')) / 2;
 
-const SHAPES: Record<Exclude<PackageType, 'DIP'>, Shape> = {
+// Chips, whichever way they get into the board: over the channel, pins numbered as in dip.ts.
+export const isChip = (p: Package): boolean => p.type === 'DIP' || p.type === 'SOIC';
+
+const ADAPTER = { length: 11 / 2.54, width: 10 / 2.54 };
+
+// Where a chip's body, or its adapter board, lies.
+function chipBody(p: Package, c: number): Footprint {
+  if (p.type === 'DIP') return chipFootprint(c, p.pins);
+  const x = c + (p.pins / 2 - 1) / 2;
+  return { shape: 'box', minX: x - ADAPTER.length / 2, maxX: x + ADAPTER.length / 2, minZ: MIDDLE - ADAPTER.width / 2, maxZ: MIDDLE + ADAPTER.width / 2 };
+}
+
+const SHAPES: Record<Exclude<PackageType, 'DIP' | 'SOIC'>, Shape> = {
   // Body at most 5.2 x 4.19 mm, legs on the line between its flat and its round side.
   'TO-92': {
     columns: 3,
@@ -72,10 +88,10 @@ const SHAPES: Record<Exclude<PackageType, 'DIP'>, Shape> = {
   },
 };
 
-export const columnsOf = (p: Package): number => (p.type === 'DIP' ? p.pins / 2 : SHAPES[p.type].columns);
+export const columnsOf = (p: Package): number => (p.type === 'DIP' || p.type === 'SOIC' ? p.pins / 2 : SHAPES[p.type].columns);
 
 export function pinHole(p: Package, pin: number, startCol: number): Hole {
-  if (p.type === 'DIP') {
+  if (p.type === 'DIP' || p.type === 'SOIC') {
     const at = dipPinPosition(pin, p.pins);
     return hole(startCol + at.column, at.row === 'bottom' ? 'f' : 'e');
   }
@@ -85,11 +101,11 @@ export function pinHole(p: Package, pin: number, startCol: number): Hole {
   return hole(startCol + at.column, at.row);
 }
 
-export const bodyOf = (p: Package, startCol: number): Footprint => (p.type === 'DIP' ? chipFootprint(startCol, p.pins) : SHAPES[p.type].body(startCol));
+export const bodyOf = (p: Package, startCol: number): Footprint => (p.type === 'DIP' || p.type === 'SOIC' ? chipBody(p, startCol) : SHAPES[p.type].body(startCol));
 
 // Holes the body lies over, so nothing can be pushed in there.
 export function coveredHoles(p: Package, startCol: number): Hole[] {
-  if (p.type === 'DIP') return [];
+  if (isChip(p)) return [];
   const body = bodyOf(p, startCol);
   const pins = new Set(Array.from({ length: p.pins }, (_, i) => key(pinHole(p, i + 1, startCol))));
   const out: Hole[] = [];
