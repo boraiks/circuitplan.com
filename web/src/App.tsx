@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import type { RailOrder } from '../../core/src/board.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
 import type { Placement } from '../../core/src/place.ts';
 import type { ReadingResult } from '../../core/src/reading.ts';
@@ -19,12 +20,14 @@ import { PartPage } from './parts/PartPage.tsx';
 import { ALL, PartsGallery } from './parts/PartsGallery.tsx';
 import { ReviewScreen } from './ReviewScreen.tsx';
 import { SceneView } from './SceneView.tsx';
+import { Stages } from './Stages.tsx';
 import { StepCard } from './StepCard.tsx';
 import { currentRoute, scrolledTo, useRoute } from './route.ts';
 import type { Screen } from './route.ts';
+import { FINISH_MS } from './scene/BoardScene.ts';
 import type { ViewMode } from './scene/BoardScene.ts';
 import { has3D } from './scene/has3d.ts';
-import { keepAnswer, keepPhoto, keepWork, keptPhoto, keptWork } from './work.ts';
+import { keepAnswer, keepPhoto, keepRails, keepWork, keptPhoto, keptRails, keptWork } from './work.ts';
 import type { Work } from './work.ts';
 
 const VIEWS: { id: ViewMode; label: string }[] = [
@@ -112,24 +115,37 @@ function BuildScreen({ circuit, onBack, onNew }: { circuit: Circuit; onBack: () 
 function BuildBoard({ circuit, placement, steps, onNew }: { circuit: Circuit; placement: Placement; steps: BuildStep[]; onNew: () => void }) {
   const [index, setIndex] = useRememberedStep(`circuitplan:step:${circuit.title}`, steps.length);
   const [view, setView] = useState<ViewMode>('tilted');
+  const [rails, setRails] = useState(keptRails);
   const shot = useRef<(() => string) | null>(null);
   useScreenAwake();
 
+  // No further than the first step until the student has said what their board looks like.
+  const last = rails ? steps.length - 1 : 0;
+  const shown = Math.min(index, last);
   const back = useCallback(() => setIndex((i) => Math.max(0, i - 1)), [setIndex]);
-  const next = useCallback(() => setIndex((i) => Math.min(steps.length - 1, i + 1)), [setIndex, steps.length]);
+  const next = useCallback(() => setIndex((i) => Math.min(last, i + 1)), [setIndex, last]);
+  const chooseRails = (order: RailOrder) => {
+    setRails(order);
+    keepRails(order);
+  };
+  // A phone gives one short tap as the tick lands: once, not again after a look back.
+  const arrival = useRef({ from: shown, felt: false });
+  useEffect(() => {
+    const a = arrival.current;
+    const arrived = !!steps[shown].finish && a.from < shown;
+    a.from = shown;
+    if (!arrived || a.felt) return;
+    const timer = setTimeout(() => {
+      a.felt = true;
+      navigator.vibrate?.(20);
+    }, FINISH_MS);
+    return () => clearTimeout(timer);
+  }, [shown, steps]);
   // A finished build starts at its first step the next time it is opened.
   const startOver = () => {
     setIndex(0);
     setTimeout(onNew);
   };
-  const pick = useCallback(
-    (key: string) => {
-      const i = steps.findIndex((s) => s.item && `${s.item.type}:${s.item.id}` === key);
-      if (i >= 0) setIndex(i);
-    },
-    [setIndex, steps],
-  );
-
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement) return;
@@ -143,7 +159,7 @@ function BuildBoard({ circuit, placement, steps, onNew }: { circuit: Circuit; pl
   return (
     <main className="main">
       <section className="panel scene-panel" aria-label="Breadboard">
-        <SceneView placement={placement} steps={steps} index={Math.min(index, steps.length - 1)} view={view} onPick={pick} shot={shot} />
+        <SceneView placement={placement} steps={steps} index={shown} view={view} rails={rails} shot={shot} />
         {has3D && (
           <div className="views" role="group" aria-label="View">
             {VIEWS.map((v) => (
@@ -155,11 +171,13 @@ function BuildBoard({ circuit, placement, steps, onNew }: { circuit: Circuit; pl
         )}
       </section>
       <StepCard
-        key={index}
+        key={shown}
         steps={steps}
-        index={Math.min(index, steps.length - 1)}
+        index={shown}
         onBack={back}
         onNext={next}
+        rails={rails}
+        onRails={chooseRails}
         onPicture={has3D ? () => savePicture(shot.current, circuit.title) : undefined}
         onNew={startOver}
       />
@@ -310,26 +328,31 @@ export function App() {
         {PAGES.has(screen) && (
           <nav className="pages" aria-label="Pages">
             <button className="nav-link" onClick={openHow}>
+              <span className="nav-dot">
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M4.3 4.6a2.7 2.7 0 1 1 4.1 2.3C7.5 7.5 7 7.9 7 8.7M7 11.6v.01" />
+                </svg>
+              </span>
               How it works
             </button>
             <button className="nav-link" aria-current={screen === 'parts' || screen === 'part' ? 'page' : undefined} onClick={openParts}>
+              <span className="nav-dot">
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                  <rect x="3.4" y="2.2" width="7.2" height="9.6" rx="1.4" />
+                  <path d="M1.2 4.8h2.2M1.2 9.2h2.2M10.6 4.8h2.2M10.6 9.2h2.2" />
+                </svg>
+              </span>
               Parts
             </button>
           </nav>
         )}
         {PAGES.has(screen) && <GitHubStar />}
         {!PAGES.has(screen) && (
-          <nav className="stages" aria-label="Stage">
-            <button aria-current={screen === 'snap' || screen === 'paste' ? 'step' : undefined} onClick={() => go({ screen: photo ? 'snap' : 'start' })}>
-              1 Snap
-            </button>
-            <button aria-current={screen === 'check' ? 'step' : undefined} onClick={() => circuit && go({ screen: 'check' })} aria-disabled={!circuit}>
-              2 Check
-            </button>
-            <button aria-current={screen === 'build' ? 'step' : undefined} onClick={() => ready && go({ screen: 'build' })} aria-disabled={!ready}>
-              3 Build
-            </button>
-          </nav>
+          <Stages
+            at={screen === 'check' ? 1 : screen === 'build' ? 2 : 0}
+            open={[true, !!circuit, ready]}
+            onOpen={(i) => go({ screen: i === 2 ? 'build' : i === 1 ? 'check' : photo ? 'snap' : 'start' })}
+          />
         )}
         {circuit && (screen === 'check' || screen === 'build') && <span className="circuit-title">{circuit.title}</span>}
       </header>

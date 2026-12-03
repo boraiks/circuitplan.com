@@ -228,6 +228,32 @@ export function Terminal({ t }: { t: TerminalMark }) {
   );
 }
 
+// A transistor's name goes where the fewest wires, marks and other parts are.
+function transistorName(drawing: Drawing, g: PartGeo): { x: number; y: number; anchor: 'start' | 'end' | 'middle' } {
+  const wide = Math.max(g.name.length, (g.value ?? '').length) * 8;
+  const { minX, maxX, minY, maxY } = g.box;
+  const spots = [
+    ...[g.y - 3, g.y - 8, g.y + 20].map((y) => ({ x: maxX + 6, y, anchor: 'start' as const })),
+    ...[g.y - 3, g.y - 8, g.y + 20].map((y) => ({ x: minX - 6, y, anchor: 'end' as const })),
+    ...[maxY + 14, minY - 18].flatMap((y) => [
+      { x: g.x, y, anchor: 'middle' as const },
+      { x: g.x - 6, y, anchor: 'start' as const },
+      { x: g.x + 6, y, anchor: 'end' as const },
+    ]),
+  ];
+  const busy = (s: (typeof spots)[number]) => {
+    const x0 = s.anchor === 'start' ? s.x : s.anchor === 'end' ? s.x - wide : s.x - wide / 2;
+    const [x1, y0, y1] = [x0 + wide, s.y - 11, s.y + 17];
+    const over = (a: Pt, b: Pt) => Math.max(a.x, b.x) > x0 && Math.min(a.x, b.x) < x1 && Math.max(a.y, b.y) > y0 && Math.min(a.y, b.y) < y1;
+    let n = 0;
+    for (const line of [...drawing.wires, ...drawing.terminals]) line.points.slice(1).forEach((p, i) => (n += over(line.points[i], p) ? 2 : 0));
+    for (const o of drawing.parts) if (o !== g && over({ x: o.box.minX, y: o.box.minY - 3 }, { x: o.box.maxX, y: o.box.maxY })) n += 2;
+    for (const m of drawing.supplies) if (over({ x: m.at.x - 14, y: m.at.y }, { x: m.at.x + 14, y: m.at.y + m.dir * 30 })) n += 2;
+    return n;
+  };
+  return spots.reduce((best, s) => (busy(s) < busy(best) ? s : best));
+}
+
 // One part, or one piece of a chip, with its name and value.
 export function PartSymbol({ g, drawing }: { g: PartGeo; drawing: Drawing }) {
   const vertical = g.rot === 90 || g.rot === 270;
@@ -237,7 +263,7 @@ export function PartSymbol({ g, drawing }: { g: PartGeo; drawing: Drawing }) {
   const name = g.chip
     ? { x: g.x, y: g.y - 4, anchor: 'middle' as const }
     : g.symbol === 'npn' || g.symbol === 'pnp'
-    ? { x: g.box.maxX + 6, y: g.y - 3, anchor: 'start' as const }
+    ? transistorName(drawing, g)
     : vertical
       ? beside
       : g.gate === 'opamp'

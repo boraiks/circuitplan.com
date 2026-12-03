@@ -369,6 +369,21 @@ function labelBoxes(g: PartGeo): Box[] {
   return [{ minX: g.x - wide / 2, maxX: g.x + wide / 2, minY: g.y - 40, maxY: g.y - 14 }];
 }
 
+// Which way a name leaves its pin: straight on, unless it would be written over another part.
+function freeSide(pin: PinGeo, names: string[], parts: PartGeo[]): Pt {
+  const { at, out } = pin;
+  const wide = 8 + Math.max(...names.map((n) => n.length)) * 7;
+  const hits = (d: Pt) => {
+    const end = { x: at.x + d.x * (50 + wide), y: at.y + d.y * (54 + names.length * 14) };
+    const side = { x: d.x === 0 ? wide / 2 : 0, y: d.y === 0 ? 7 * names.length : 0 };
+    const box = { minX: Math.min(at.x, end.x) - side.x, maxX: Math.max(at.x, end.x) + side.x, minY: Math.min(at.y, end.y) - side.y, maxY: Math.max(at.y, end.y) + side.y };
+    const over = (b: Box) => b.maxX > box.minX && b.minX < box.maxX && b.maxY > box.minY && b.minY < box.maxY;
+    return parts.filter((g) => !g.pins.includes(pin) && [g.box, ...labelBoxes(g)].some(over)).length;
+  };
+  const ways = [out, { x: out.y, y: -out.x }, { x: -out.y, y: out.x }];
+  return ways.reduce((best, d) => (hits(d) < hits(best) ? d : best));
+}
+
 type Line = [Pt, Pt];
 const lines = (points: Pt[]): Line[] => points.slice(1).flatMap((p, i) => (p.x === points[i].x && p.y === points[i].y ? [] : [[points[i], p] as Line]));
 const within = (v: number, a: number, b: number) => v >= Math.min(a, b) && v <= Math.max(a, b);
@@ -382,6 +397,15 @@ function shared([a, b]: Line, [c, d]: Line): number {
   const [p, q, r, t] = upright ? [a.y, b.y, c.y, d.y] : [a.x, b.x, c.x, d.x];
   return Math.max(0, Math.min(Math.max(p, q), Math.max(r, t)) - Math.max(Math.min(p, q), Math.min(r, t)));
 }
+
+// A line drawn along the very edge of a part looks as if it belongs to it.
+const hugs = (line: Line, b: Box): boolean => {
+  const upright = line[0].x === line[1].x;
+  const edges: Line[] = upright
+    ? [b.minX, b.maxX].map((x): Line => [{ x, y: b.minY }, { x, y: b.maxY }])
+    : [b.minY, b.maxY].map((y): Line => [{ x: b.minX, y }, { x: b.maxX, y }]);
+  return edges.some((e) => shared(line, e) > 0);
+};
 
 const crossing = (l: Line, m: Line): Pt | undefined => {
   const [up, flat] = l[0].x === l[1].x ? [l, m] : [m, l];
@@ -409,6 +433,7 @@ function router(parts: PartGeo[], netOf: Map<string, string>) {
     for (const line of path) {
       c += (Math.abs(line[0].x - line[1].x) + Math.abs(line[0].y - line[1].y)) / 20;
       c += boxes.filter((box) => crosses(line[0], line[1], box)).length * 60;
+      c += parts.filter((g) => hugs(line, g.box) && !g.pins.some((p) => isOn(p.at, line))).length * 20;
       for (const s of soft) if (crosses(line[0], line[1], s.box)) c += s.weight;
       c += pins.filter((p) => p !== a && p !== b && netOf.get(p.id) !== net && isOn(p.at, line)).length * 60;
       for (const u of used) {
@@ -545,13 +570,14 @@ export function drawSchematic(circuit: Circuit, catalog: Catalog): Drawing {
   const terminals = [...namesAt].flatMap(([pin, names]) => {
     const at = pinAt.get(pin);
     if (!at) return [];
-    const end = { x: at.at.x + at.out.x * 50, y: at.at.y + at.out.y * 50 };
+    const out = freeSide(at, names, parts);
+    const end = { x: at.at.x + out.x * 50, y: at.at.y + out.y * 50 };
     const points: [Pt, Pt] = [at.at, end];
     route.take(netOf.get(pin) ?? `~${pin}`, points);
     // Other wires keep clear of the name.
-    const far = { x: end.x + at.out.x * 32, y: end.y + at.out.y * 24 };
-    route.avoid({ minX: Math.min(end.x, far.x) - (at.out.x === 0 ? 14 : 0), maxX: Math.max(end.x, far.x) + (at.out.x === 0 ? 14 : 0), minY: Math.min(end.y, far.y) - 8 * names.length, maxY: Math.max(end.y, far.y) + 8 * names.length });
-    return [{ pin, names, points, out: at.out }];
+    const far = { x: end.x + out.x * 32, y: end.y + out.y * 24 };
+    route.avoid({ minX: Math.min(end.x, far.x) - (out.x === 0 ? 14 : 0), maxX: Math.max(end.x, far.x) + (out.x === 0 ? 14 : 0), minY: Math.min(end.y, far.y) - 8 * names.length, maxY: Math.max(end.y, far.y) + 8 * names.length });
+    return [{ pin, names, points, out }];
   });
 
   // Supply marks first, so that wires keep clear of them, and of names and values.

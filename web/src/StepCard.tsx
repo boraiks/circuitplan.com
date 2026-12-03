@@ -2,12 +2,17 @@ import { useState } from 'react';
 import { STEP_GROUPS } from '../../core/src/steps.ts';
 import type { BuildStep } from '../../core/src/steps.ts';
 import { PartIcon } from './PartIcon.tsx';
+import { RailPicker } from './RailPicker.tsx';
+import type { RailOrder } from '../../core/src/board.ts';
 
 interface Props {
   steps: BuildStep[];
   index: number;
   onBack: () => void;
   onNext: () => void;
+  // The student's board. Building starts once they have said what it looks like.
+  rails: RailOrder | undefined;
+  onRails: (order: RailOrder) => void;
   // Not there when the board can't be shown.
   onPicture?: () => void;
   onNew: () => void;
@@ -15,10 +20,11 @@ interface Props {
 
 // One step, read the way a flat-pack manual is read: the big number, the part you need
 // in your hand, where it goes, and as few words as possible.
-export function StepCard({ steps, index, onBack, onNext, onPicture, onNew }: Props) {
+export function StepCard({ steps, index, onBack, onNext, rails, onRails, onPicture, onNew }: Props) {
   const step = steps[index];
   const currentGroup = STEP_GROUPS.indexOf(step.group);
   const last = index === steps.length - 1;
+  const showPicker = () => document.querySelector('.rails-pick')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   const [checked, setChecked] = useState<Record<string, boolean>>({});
 
   return (
@@ -37,8 +43,11 @@ export function StepCard({ steps, index, onBack, onNext, onPicture, onNew }: Pro
       <div className="step-head">
         {step.finish ? (
           <svg className="finish-tick" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
-            <circle cx="32" cy="32" r="30" fill="var(--accent)" />
-            <path d="M19 33l9 9 18-20" pathLength={1} fill="none" stroke="#fff" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
+            <circle className="finish-wave" cx="32" cy="32" r="30" fill="none" stroke="var(--accent)" strokeWidth="3" />
+            <circle cx="32" cy="32" r="28" fill="none" stroke="var(--accent-soft)" strokeWidth="4" />
+            <circle className="finish-ring" cx="32" cy="32" r="28" pathLength={1} transform="rotate(-90 32 32)" fill="none" stroke="var(--accent)" strokeWidth="4" />
+            <circle className="finish-disc" cx="32" cy="32" r="30" fill="var(--accent)" />
+            <path className="finish-mark" d="M19 33l9 9 18-20" pathLength={1} fill="none" stroke="#fff" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         ) : (
           <div className="step-num" aria-label={`Step ${index + 1} of ${steps.length}`}>
@@ -73,6 +82,7 @@ export function StepCard({ steps, index, onBack, onNext, onPicture, onNew }: Pro
         </div>
       )}
 
+      {index === 0 && <RailPicker chosen={rails} onChoose={onRails} />}
       {step.kit && (
         <ul className="kit">
           {step.kit.map((k) => (
@@ -124,8 +134,8 @@ export function StepCard({ steps, index, onBack, onNext, onPicture, onNew }: Pro
         <button className="btn back" onClick={onBack} disabled={index === 0}>
           Back
         </button>
-        <button className="btn next" onClick={last ? onNew : onNext}>
-          {last ? 'New schematic' : index === 0 ? 'Start building' : 'Next'}
+        <button className="btn next" onClick={!rails ? showPicker : last ? onNew : onNext}>
+          {last ? 'New schematic' : !rails ? 'Set up your board' : index === 0 ? 'Start building' : 'Next'}
         </button>
       </div>
     </section>

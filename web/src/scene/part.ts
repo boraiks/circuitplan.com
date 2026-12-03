@@ -28,7 +28,7 @@ const BAND_HEX: Record<BandColor, number> = {
   green: 0x3c9a3c, blue: 0x2f63c9, violet: 0x8a4fc9, grey: 0x8c8c8c, white: 0xf2f2f2,
   gold: 0xc9a43a, silver: 0xc0c0c0,
 };
-const LED_HEX: Record<string, number> = { red: 0xe0302a, green: 0x2fa84a, yellow: 0xf0c419, blue: 0x2f63c9, white: 0xf0f0ea };
+export const LED_HEX: Record<string, number> = { red: 0xe0302a, green: 0x2fa84a, yellow: 0xf0c419, blue: 0x2f63c9, white: 0xf0f0ea };
 
 // How a capacitance is printed on a part: "10µF" on an electrolytic,
 // the three-digit picofarad code ("103" = 10 x 10^3 pF) on a ceramic disc.

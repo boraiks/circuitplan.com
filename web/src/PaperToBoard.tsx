@@ -92,7 +92,7 @@ export function PaperToBoard({ onImage }: { onImage: (file: File) => void }) {
       </div>
 
       <div className="stage-board" role="img" aria-label="A breadboard being built step by step">
-        <SceneView placement={placement} steps={steps} index={Math.max(0, index)} view="tilted" onPick={() => {}} inset={false} demo />
+        <SceneView placement={placement} steps={steps} index={Math.max(0, index)} view="tilted" demo />
       </div>
     </div>
   );

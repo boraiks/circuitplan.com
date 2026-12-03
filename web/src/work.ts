@@ -2,6 +2,8 @@
 // and neither does a phone that drops the page while the student is in their AI chat. It stays
 // in this browser and is gone when the tab is closed: lab computers are shared.
 
+import { RAIL_ORDERS, railOrderId } from '../../core/src/board.ts';
+import type { RailOrder } from '../../core/src/board.ts';
 import { CIRCUIT_FORMAT } from '../../core/src/circuit.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
 import { validateCircuit } from '../../core/src/validate.ts';
@@ -19,6 +21,7 @@ export interface Work {
 const WORK = 'circuitplan:work';
 const PHOTO = 'circuitplan:photo';
 const ANSWER = 'circuitplan:answer';
+const RAILS = 'circuitplan:rails';
 
 // Storage can be blocked or full. Then the work just isn't kept.
 function keep(key: string, value: unknown): void {
@@ -83,6 +86,10 @@ export function keptPhoto(): PreparedImage | null {
 // The first pasted answer, while the student is away getting a second one.
 export const keepAnswer = (raw: unknown): void => keep(ANSWER, raw);
 export const keptAnswer = (): unknown => kept(ANSWER);
+
+// Which colours are where on the student's board: asked once, and kept for the next circuit.
+export const keepRails = (order: RailOrder): void => keep(RAILS, railOrderId(order));
+export const keptRails = (): RailOrder | undefined => RAIL_ORDERS.find((o) => railOrderId(o) === kept(RAILS));
 
 export function forgetWork(): void {
   for (const key of [WORK, PHOTO, ANSWER]) keep(key, null);

@@ -7,8 +7,8 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { ALL_ROWS, BOTTOM_ROWS, TOP_ROWS, holeName, rowY } from '../../../core/src/board.ts';
-import type { Point, RailName } from '../../../core/src/board.ts';
+import { ALL_ROWS, BOTTOM_ROWS, DEFAULT_RAIL_ORDER, RAILS, TOP_ROWS, holeName, railY, rowY } from '../../../core/src/board.ts';
+import type { Hole, Point, RailOrder } from '../../../core/src/board.ts';
 import type { LedBehaviour } from '../../../core/src/expect.ts';
 import { lineCrosses, partFootprint } from '../../../core/src/bodies.ts';
 import type { Family } from '../../../core/src/catalog.ts';
@@ -23,12 +23,13 @@ import { buildChip } from './chip.ts';
 import { buildDevice, DEVICE_HEIGHT } from './device.ts';
 import { ModelKit } from './kit.ts';
 import { plainLegs } from './legs.ts';
-import { buildPart, capacitanceText } from './part.ts';
+import { buildPart, capacitanceText, LED_HEX } from './part.ts';
 
 export type ViewMode = 'top' | 'tilted' | 'free';
 
-const RAIL_Z: Record<RailName, number> = { 'top+': -3, 'top-': -2, 'bottom+': 13, 'bottom-': 14 };
 const ACCENT = 0x0e7a62;
+// A hole's name beside its ring, in screen pixels.
+const TAG_HEIGHT = 22;
 // Which leg is plus and which is minus on polarized parts.
 const POLARITY: Partial<Record<PlacedPart['kind'], Record<string, '+' | '-'>>> = {
   led: { A: '+', K: '-' },
@@ -37,8 +38,12 @@ const POLARITY: Partial<Record<PlacedPart['kind'], Record<string, '+' | '-'>>> =
   'capacitor-polarized': { '+': '+', '-': '-' },
 };
 
+// When the finish screen's tick lands (styles.css, .finish-tick): the LEDs come on with it.
+export const FINISH_MS = 740;
 const DROP_HEIGHT = 6;
 const MOVE_MS = 360;
+// A whole board clearing at once takes longer, so it is not over before it is seen.
+const CLEAR_MS = 900;
 
 const SIGNAL_WIRES = [0x1d9e75, 0xe8743b, 0x7f77dd, 0xf2f2ee, 0x3fa7d6];
 
@@ -83,7 +88,7 @@ function partTip(part: PlacedPart): Tip {
       return { title: part.ref, sub: `${resistanceText(part.value)} resistor`, swatch: '#e7d3a8' };
     case 'led': {
       const colour = part.value ? part.value[0].toUpperCase() + part.value.slice(1) : '';
-      return { title: part.ref, sub: `${colour} LED`.trim(), swatch: '#e0302a' };
+      return { title: part.ref, sub: `${colour} LED`.trim(), swatch: `#${(LED_HEX[part.value ?? 'red'] ?? LED_HEX.red).toString(16).padStart(6, '0')}` };
     }
     case 'capacitor-polarized':
       return { title: part.ref, sub: `${cap} electrolytic`, swatch: '#23417a' };
@@ -98,9 +103,18 @@ function partTip(part: PlacedPart): Tip {
   }
 }
 
+const keyOf = (s: BuildStep | undefined) => (s?.item ? `${s.item.type}:${s.item.id}` : undefined);
+
 interface Item {
   group: THREE.Group;
   materials: THREE.MeshStandardMaterial[];
+}
+
+// Some parts, like an LED's lens, always are.
+function seeThrough(m: THREE.Material, on: boolean): void {
+  const transparent = on || m.userData.alwaysTransparent === true;
+  if (m.transparent !== transparent) m.needsUpdate = true;
+  m.transparent = transparent;
 }
 
 // A round spot that fades out, for the light around an LED.
@@ -138,34 +152,35 @@ export class BoardScene {
   private raycaster = new THREE.Raycaster();
   private hoverFrame = 0;
   // The part going in this step is lowered onto the board instead of appearing in place.
-  private anim: { direction: 'down' | 'up'; groups: THREE.Group[]; start: number } | undefined;
+  private anim: { direction: 'down' | 'up'; items: Item[]; start: number; length: number } | undefined;
   private partsByRef = new Map<string, PlacedPart>();
-  // The magnifier: a second small view, zoomed in on where this step's part goes,
-  // like the detail bubbles in a flat-pack manual.
-  private inset: THREE.WebGLRenderer;
-  private insetCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
-  private insetFocus: { x: number; z: number; half: number } | null = null;
+  // Where each item's feet are.
+  private feet = new Map<string, Point[]>();
+  // The names of this step's holes, each beside its ring and always the same size on screen.
+  // `from` is the middle of what goes in: a tag stands on the far side of its hole from it.
+  private tags: { sprite: THREE.Sprite; at: THREE.Vector3; from: THREE.Vector3; width: number }[] = [];
+  private tagMaterials = new Map<string, THREE.SpriteMaterial>();
   private marks:
     | {
         ringGeo: THREE.BufferGeometry;
         ringMat: THREE.Material;
-        badgeGeo: THREE.BufferGeometry;
-        plus: THREE.Material;
-        minus: THREE.Material;
       }
     | undefined;
   private animFrame = 0;
   private lastIndex = -1;
+  private rails: RailOrder = DEFAULT_RAIL_ORDER;
   private down: { x: number; y: number } | undefined;
 
-  // Called with what is under the pointer (null when nothing), and with the item tapped.
+  // Called with what is under the pointer (null when nothing).
   onHover: (hit: { tip: Tip; x: number; y: number } | null) => void = () => {};
-  onPick: (key: string) => void = () => {};
   private ledTimers: number[] = [];
-  private glows: THREE.Sprite[] = [];
+  private glows: { sprite: THREE.Sprite; key: string }[] = [];
+  // What this step shows, and the item the student tapped to look at on its own.
+  private showing: { current?: string; all: boolean; leaving: Set<string> } = { all: false, leaving: new Set() };
+  private alone: string | undefined;
+  private steps: BuildStep[] = [];
   private haloMap?: THREE.Texture;
   private swing = 0;
-  private showInset = true;
   private dimDone = true;
   private whole = false;
   private columns = 0;
@@ -181,23 +196,17 @@ export class BoardScene {
     this.setView(this.view);
   }
 
-  // The magnifier can be switched off (the start screen's demo doesn't need it).
-  setInsetEnabled(on: boolean): void {
-    this.showInset = on;
-    if (!on) this.inset.domElement.style.display = 'none';
-  }
-
   // Lights the LEDs the way the finished circuit does; without any, all go dark.
   private runLeds(leds: Record<string, LedBehaviour>): void {
     this.ledTimers.forEach(clearTimeout);
     this.ledTimers = [];
-    for (const glow of this.glows) glow.removeFromParent();
+    for (const glow of this.glows) glow.sprite.removeFromParent();
     this.glows = [];
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     for (const [key, item] of this.items) {
       const lens = item.materials.find((m) => m.userData.ledLens);
       if (!lens) continue;
-      const halo = this.halo(item.group, lens);
+      const halo = this.halo(key, item.group, lens);
       const set = (on: boolean) => {
         lens.emissive.setHex(on ? lens.userData.ledGlow : lens.userData.ledRest);
         lens.emissiveIntensity = on ? 1.8 : 1;
@@ -220,7 +229,7 @@ export class BoardScene {
   }
 
   // A soft light around a lit LED.
-  private halo(group: THREE.Group, lens: THREE.MeshStandardMaterial): THREE.Sprite | undefined {
+  private halo(key: string, group: THREE.Group, lens: THREE.MeshStandardMaterial): THREE.Sprite | undefined {
     const box = new THREE.Box3();
     group.traverse((o) => {
       if (o instanceof THREE.Mesh && o.material === lens) box.expandByObject(o);
@@ -233,7 +242,7 @@ export class BoardScene {
     sprite.scale.setScalar(7);
     sprite.visible = false;
     this.scene.add(sprite);
-    this.glows.push(sprite);
+    this.glows.push({ sprite, key });
     return sprite;
   }
 
@@ -250,7 +259,7 @@ export class BoardScene {
       const angle = 0.5 * Math.sin(2 * Math.PI * t) * Math.sin(Math.PI * t);
       this.camera.position.copy(home.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), angle).add(target));
       this.camera.lookAt(target);
-      this.renderer.render(this.scene, this.camera);
+      this.draw();
       if (t < 1) this.swing = requestAnimationFrame(step);
     };
     this.swing = requestAnimationFrame(step);
@@ -258,7 +267,7 @@ export class BoardScene {
 
   // The board as a picture on white, for a report.
   picture(): string {
-    this.renderer.render(this.scene, this.camera);
+    this.draw();
     const from = this.renderer.domElement;
     const page = document.createElement('canvas');
     page.width = from.width;
@@ -279,13 +288,6 @@ export class BoardScene {
     // A phone can take the 3D away while the page is in the background, and give it back.
     this.renderer.domElement.addEventListener('webglcontextrestored', () => this.requestRender());
     this.kit = new ModelKit(this.renderer);
-    this.inset = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    this.inset.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.inset.outputColorSpace = THREE.SRGBColorSpace;
-    this.inset.domElement.className = 'inset';
-    this.inset.domElement.style.display = 'none';
-    host.appendChild(this.inset.domElement);
-    this.inset.domElement.addEventListener('webglcontextrestored', () => this.requestRender());
 
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0xd9dcd6, 2.2));
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);
@@ -323,9 +325,11 @@ export class BoardScene {
 
   private handleLeave = () => this.onHover(null);
 
-  private startAnimation(direction: 'down' | 'up', groups: THREE.Group[]): void {
-    for (const g of groups) g.position.y = direction === 'down' ? DROP_HEIGHT : 0;
-    this.anim = { direction, groups, start: performance.now() };
+  private startAnimation(direction: 'down' | 'up', items: Item[]): void {
+    for (const { group } of items) group.position.y = direction === 'down' ? DROP_HEIGHT : 0;
+    // What leaves fades on its way up.
+    if (direction === 'up') for (const m of items.flatMap((i) => i.materials)) seeThrough(m, true);
+    this.anim = { direction, items, start: performance.now(), length: items.length > 1 ? CLEAR_MS : MOVE_MS };
     cancelAnimationFrame(this.frame);
     this.frame = 0;
     this.animFrame = requestAnimationFrame(this.tick);
@@ -336,9 +340,9 @@ export class BoardScene {
     const a = this.anim;
     if (!a) return;
     cancelAnimationFrame(this.animFrame);
-    for (const g of a.groups) {
-      g.position.y = 0;
-      if (a.direction === 'up') g.visible = false;
+    for (const { group } of a.items) {
+      group.position.y = 0;
+      if (a.direction === 'up') group.visible = false;
     }
     this.anim = undefined;
   }
@@ -347,13 +351,15 @@ export class BoardScene {
   private tick = () => {
     const a = this.anim;
     if (!a) return;
-    const t = Math.min(1, (performance.now() - a.start) / MOVE_MS);
-    // Down: fast then settling. Up: the mirror image, so coming and going feel the same.
-    const y = a.direction === 'down' ? DROP_HEIGHT * Math.pow(1 - t, 3) : DROP_HEIGHT * Math.pow(t, 3);
-    for (const g of a.groups) g.position.y = y;
+    const t = Math.min(1, (performance.now() - a.start) / a.length);
+    // Down: fast then settling. Up: a soft start, gone to nothing by the top.
+    const y = a.direction === 'down' ? DROP_HEIGHT * Math.pow(1 - t, 3) : DROP_HEIGHT * t * t;
+    for (const { group, materials } of a.items) {
+      group.position.y = y;
+      if (a.direction === 'up') for (const m of materials) m.opacity = (m.userData.baseOpacity ?? 1) * (1 - t * t * (3 - 2 * t));
+    }
     if (t >= 1) this.finishAnimation();
-    this.renderer.render(this.scene, this.camera);
-    this.renderInset();
+    this.draw();
     if (this.anim) this.animFrame = requestAnimationFrame(this.tick);
   };
 
@@ -361,17 +367,38 @@ export class BoardScene {
     this.down = { x: e.clientX, y: e.clientY };
   };
 
-  // A tap (not a drag) on an item: show what it is and jump to its step.
+  // A tap (not a drag) on an item: show what it is and which holes it is in, with everything
+  // else see-through. Another tap on it, or one beside the parts, brings the rest back.
   private handleUp = (e: PointerEvent) => {
     const d = this.down;
     this.down = undefined;
     if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) return;
     const hit = this.pick(e.clientX, e.clientY);
-    if (!hit) return;
+    if (!this.whole) {
+      this.alone = hit && hit.key !== this.alone ? hit.key : undefined;
+      this.paint();
+      this.mark(this.alone ? this.steps.find((s) => keyOf(s) === this.alone) : this.steps[this.lastIndex]);
+      this.requestRender();
+    }
+    if (!hit) return this.onHover(null);
     const rect = this.host.getBoundingClientRect();
     this.onHover({ tip: hit.tip, x: e.clientX - rect.left, y: e.clientY - rect.top });
-    this.onPick(hit.key);
   };
+
+  // Full colour for what matters now, see-through for the rest.
+  private paint(): void {
+    const { current, all, leaving } = this.showing;
+    const dimmed = (key: string) => (this.alone ? key !== this.alone : !all && key !== current && !leaving.has(key) && this.dimDone);
+    for (const [key, item] of this.items) {
+      const dim = dimmed(key);
+      for (const m of item.materials) {
+        seeThrough(m, dim);
+        m.opacity = dim ? 0.28 : (m.userData.baseOpacity ?? 1);
+        m.depthWrite = !dim;
+      }
+    }
+    for (const g of this.glows) g.sprite.material.opacity = dimmed(g.key) ? 0.12 : 0.6;
+  }
 
   private pick(clientX: number, clientY: number): { key: string; tip: Tip } | undefined {
     const rect = this.renderer.domElement.getBoundingClientRect();
@@ -390,31 +417,19 @@ export class BoardScene {
     return undefined;
   }
 
-  setPlacement(placement: Placement): void {
+  setPlacement(placement: Placement, rails: RailOrder = DEFAULT_RAIL_ORDER): void {
+    this.rails = rails;
     this.clear();
     this.lastIndex = -1;
     this.partsByRef = new Map(placement.parts.map((p) => [p.ref, p]));
-    const badge = (sign: '+' | '-', colour: string) =>
-      this.track(
-        new THREE.MeshBasicMaterial({
-          transparent: true,
-          map: this.canvasTexture(96, 96, (ctx) => {
-            ctx.fillStyle = colour;
-            ctx.beginPath();
-            ctx.arc(48, 48, 44, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(22, 42, 52, 12);
-            if (sign === '+') ctx.fillRect(42, 22, 12, 52);
-          }),
-        }),
-      );
+    this.feet = new Map<string, Point[]>([
+      ...placement.ics.map((i): [string, Point[]] => [`ic:${i.ref}`, i.pins.map((p) => p.hole)]),
+      ...placement.parts.map((p): [string, Point[]] => [`part:${p.ref}`, p.legs.map((l) => l.hole)]),
+      ...placement.jumpers.map((j): [string, Point[]] => [`jumper:${j.id}`, [j.from, j.to]]),
+    ]);
     this.marks = {
       ringGeo: this.track(new THREE.RingGeometry(0.32, 0.5, 32)),
       ringMat: this.track(new THREE.MeshBasicMaterial({ color: ACCENT, side: THREE.DoubleSide })),
-      badgeGeo: this.track(new THREE.PlaneGeometry(0.62, 0.62)),
-      plus: badge('+', '#d93b3b'),
-      minus: badge('-', '#2f6fd6'),
     };
     this.buildBoard(placement);
     const netColour = this.netColours(placement);
@@ -452,7 +467,6 @@ export class BoardScene {
 
   // Shows the build up to and including step `index`.
   showStep(steps: BuildStep[], index: number): void {
-    const keyOf = (s: BuildStep | undefined) => (s?.item ? `${s.item.type}:${s.item.id}` : undefined);
     const done = new Set(steps.slice(0, index).flatMap((s) => keyOf(s) ?? []));
     const current = keyOf(steps[index]);
     const showAll = !current && steps[index]?.group === 'Check';
@@ -466,76 +480,33 @@ export class BoardScene {
     const leaving = new Set(backward ? steps.slice(index + 1, this.lastIndex + 1).flatMap((s) => keyOf(s) ?? []) : []);
     this.lastIndex = index;
 
-    for (const [key, item] of this.items) {
-      const isCurrent = key === current;
-      const isLeaving = leaving.has(key);
-      item.group.visible = showAll || isCurrent || done.has(key) || isLeaving;
-      for (const m of item.materials) {
-        const dim = !showAll && !isCurrent && !isLeaving && this.dimDone;
-        if (m.transparent !== dim) m.needsUpdate = true;
-        m.transparent = dim || m.userData.alwaysTransparent === true;
-        m.opacity = dim ? 0.28 : (m.userData.baseOpacity ?? 1);
-        m.depthWrite = !dim;
-      }
-    }
+    this.showing = { current, all: showAll, leaving };
+    this.alone = undefined;
+    this.onHover(null);
+    for (const [key, item] of this.items) item.group.visible = showAll || key === current || done.has(key) || leaving.has(key);
+    this.paint();
 
-    // Forward, the new item comes down onto its holes; back, the undone items go up and
-    // away at the same speed. With reduced motion asked for, things just appear and go.
+    // Forward, the new item comes down onto its holes; back, the undone items go up and fade
+    // away. With reduced motion asked for, things just appear and go.
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const incoming = current && forward ? this.items.get(current) : undefined;
-    const outgoing = [...leaving].flatMap((k) => this.items.get(k)?.group ?? []);
+    const outgoing = [...leaving].flatMap((k) => this.items.get(k) ?? []);
     if (reduceMotion) {
-      for (const g of outgoing) g.visible = false;
+      for (const { group } of outgoing) group.visible = false;
     } else if (incoming) {
-      this.startAnimation('down', [incoming.group]);
+      this.startAnimation('down', [incoming]);
     } else if (outgoing.length > 0) {
       this.startAnimation('up', outgoing);
     }
 
-    // Zoom the magnifier on the holes this step uses (rail ends don't need it).
-    const holes = (steps[index]?.targets ?? []).filter((p) => p.kind === 'hole');
-    if (holes.length) {
-      const pts = holes.map((p) => this.xz(p));
-      const xs = pts.map((p) => p[0]);
-      const zs = pts.map((p) => p[1]);
-      const spread = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs));
-      this.insetFocus = { x: (Math.max(...xs) + Math.min(...xs)) / 2, z: (Math.max(...zs) + Math.min(...zs)) / 2, half: Math.max(2.4, spread / 2 + 1.4) };
-    } else {
-      this.insetFocus = null;
-    }
-    this.inset.domElement.style.display = this.insetFocus && this.showInset ? 'block' : 'none';
-
-    this.rings.clear();
-    const marks = this.marks!;
-    for (const p of steps[index]?.targets ?? []) {
-      const [x, z] = this.xz(p);
-      const ring = new THREE.Mesh(marks.ringGeo, marks.ringMat);
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.set(x, 0.015, z);
-      this.rings.add(ring);
-    }
-
-    // Polarized parts: a red + and a blue - beside their holes, the same colours as the
-    // rails, so which way round is clear without reading anything.
-    const part = current?.startsWith('part:') ? this.partsByRef.get(current.slice(5)) : undefined;
-    const signs = part ? POLARITY[part.kind] : undefined;
-    if (part && signs) {
-      const [a, b] = part.legs.map((l) => new THREE.Vector3(...this.xzVec(l.hole)));
-      const across = new THREE.Vector3(-(b.z - a.z), 0, b.x - a.x).normalize();
-      for (const leg of part.legs) {
-        const sign = signs[leg.pin];
-        if (!sign) continue;
-        const [x, z] = this.xz(leg.hole);
-        const badge = new THREE.Mesh(marks.badgeGeo, sign === '+' ? marks.plus : marks.minus);
-        badge.rotation.x = -Math.PI / 2;
-        // Beside the hole, on the side away from the camera's usual view of the part body.
-        badge.position.set(x, 0.02, z).add(across.clone().multiplyScalar(-0.85));
-        this.rings.add(badge);
-      }
-    }
+    this.steps = steps;
+    this.mark(steps[index]);
 
     const finish = steps[index]?.finish;
-    this.runLeds(finish?.leds ?? {});
+    this.runLeds({});
+    // On the way in, the LEDs wait for the tick.
+    if (finish && was >= 0 && was !== index && !reduceMotion) this.ledTimers.push(window.setTimeout(() => this.runLeds(finish.leds), FINISH_MS));
+    else if (finish) this.runLeds(finish.leds);
     if (was !== index) {
       if (finish) this.lookAround();
       else if (steps[was]?.finish) this.setView(this.view);
@@ -582,8 +553,6 @@ export class BoardScene {
     canvas.removeEventListener('pointerup', this.handleUp);
     this.resize.disconnect();
     this.controls.dispose();
-    this.inset.dispose();
-    this.inset.domElement.remove();
     this.clear();
     this.renderer.dispose();
     this.renderer.domElement.remove();
@@ -621,25 +590,103 @@ export class BoardScene {
     return halfW;
   }
 
-  private renderInset(): void {
-    const f = this.insetFocus;
-    if (!f || !this.showInset) return;
-    const size = this.inset.domElement.clientWidth || 160;
-    this.inset.setSize(size, size, false);
-    const c = this.insetCamera;
-    Object.assign(c, { left: -f.half, right: f.half, top: f.half, bottom: -f.half });
-    c.position.set(f.x - 2.5, 12, f.z + 7);
-    c.lookAt(f.x, 0, f.z);
-    c.updateProjectionMatrix();
-    this.inset.render(this.scene, c);
+  // Rings and names the holes a step uses.
+  private mark(step: BuildStep | undefined): void {
+    this.rings.clear();
+    const marks = this.marks!;
+    const targets = step?.targets ?? [];
+    for (const p of targets) {
+      const [x, z] = this.xz(p);
+      const ring = new THREE.Mesh(marks.ringGeo, marks.ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(x, 0.015, z);
+      this.rings.add(ring);
+    }
+    // Polarized parts: the hole's name with a red + or a blue -, the same colours as the rails,
+    // so which way round is clear without reading anything.
+    const key = keyOf(step);
+    const part = key?.startsWith('part:') ? this.partsByRef.get(key.slice(5)) : undefined;
+    const polarity = new Map((part?.legs ?? []).map((l) => [holeName(l.hole), POLARITY[part!.kind]?.[l.pin]]));
+    this.tagHoles(targets.filter((p) => p.kind === 'hole'), key, polarity);
+  }
+
+  // Names the holes a step uses. A part with many legs gets a name at each corner only.
+  private tagHoles(holes: Hole[], current: string | undefined, polarity: Map<string, '+' | '-' | undefined>): void {
+    this.tags = [];
+    if (!holes.length) return;
+    const cols = holes.map((h) => h.col);
+    const ends = [Math.min(...cols), Math.max(...cols)];
+    const named = holes.length > 4 ? holes.filter((h) => ends.includes(h.col)) : holes;
+    const body = current ? this.feet.get(current) : undefined;
+    const from = new THREE.Vector3();
+    for (const p of body ?? holes) from.add(new THREE.Vector3(...this.xzVec(p)).divideScalar((body ?? holes).length));
+    for (const h of named) {
+      const sign = polarity.get(holeName(h));
+      const name = holeName(h) + (sign === '+' ? ' +' : sign === '-' ? ' −' : '');
+      const width = 12 + 9 * name.length;
+      let material = this.tagMaterials.get(name);
+      if (!material) {
+        const map = this.canvasTexture(width * 3, TAG_HEIGHT * 3, (ctx) => {
+          ctx.scale(3, 3);
+          ctx.fillStyle = sign === '+' ? '#d93b3b' : sign === '-' ? '#2f6fd6' : `#${ACCENT.toString(16).padStart(6, '0')}`;
+          ctx.beginPath();
+          ctx.roundRect(0, 0, width, TAG_HEIGHT, 6);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '700 14px "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(name, width / 2, TAG_HEIGHT / 2 + 0.5);
+        });
+        map.generateMipmaps = false;
+        map.minFilter = THREE.LinearFilter;
+        material = this.track(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+        this.tagMaterials.set(name, material);
+      }
+      const sprite = new THREE.Sprite(material);
+      sprite.renderOrder = 10;
+      this.rings.add(sprite);
+      const at = new THREE.Vector3(...this.xzVec(h));
+      sprite.position.copy(at);
+      this.tags.push({ sprite, at, from, width });
+    }
+  }
+
+  // Keeps each tag next to its hole, the same size on screen at any zoom and from any side.
+  private placeTags(): void {
+    if (!this.tags.length) return;
+    const [w, h] = [this.host.clientWidth || 1, this.host.clientHeight || 1];
+    const unit = (this.camera.right - this.camera.left) / this.camera.zoom / w;
+    this.camera.updateMatrixWorld();
+    const onScreen = (v: THREE.Vector3) => {
+      const p = v.clone().project(this.camera);
+      return new THREE.Vector2((p.x * w) / 2, (p.y * h) / 2);
+    };
+    for (const { sprite, at, from, width } of this.tags) {
+      const here = onScreen(at);
+      // Not on the start screen's board, nor for a hole that is out of view.
+      sprite.visible = !this.whole && Math.abs(here.x) < w / 2 && Math.abs(here.y) < h / 2;
+      const way = here.clone().sub(onScreen(from));
+      if (way.length() < 1) way.set(0, -1);
+      way.normalize();
+      const off = way.multiplyScalar(0.5 / unit + 3 + (Math.abs(way.x) * width + Math.abs(way.y) * TAG_HEIGHT) / 2);
+      const keepIn = (v: number, at0: number, room: number) => Math.max(-room, Math.min(room, at0 + v)) - at0;
+      off.set(keepIn(off.x, here.x, w / 2 - width / 2 - 4), keepIn(off.y, here.y, h / 2 - TAG_HEIGHT / 2 - 4));
+      sprite.scale.set(width * unit, TAG_HEIGHT * unit, 1);
+      sprite.center.set(0.5 - off.x / width, 0.5 - off.y / TAG_HEIGHT);
+    }
+  }
+
+  private draw(): void {
+    this.placeTags();
+    this.renderer.render(this.scene, this.camera);
   }
 
   private requestRender(): void {
     if (this.frame || this.anim) return; // a running drop renders every frame anyway
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
-      this.renderer.render(this.scene, this.camera);
-      this.renderInset();
+      this.draw();
     });
   }
 
@@ -648,7 +695,7 @@ export class BoardScene {
     // Snap a rail end to the nearest real rail hole.
     let col = p.col;
     for (let d = 0; !isRailHoleColumn(col); d++) col = isRailHoleColumn(p.col + d) ? p.col + d : p.col - d;
-    return [col, RAIL_Z[p.rail]];
+    return [col, railY(p.rail, this.rails)];
   }
 
   private track<T extends { dispose(): void }>(thing: T): T {
@@ -659,6 +706,8 @@ export class BoardScene {
     for (const item of this.items.values()) this.scene.remove(item.group);
     this.items.clear();
     this.rings.clear();
+    this.tags = [];
+    this.tagMaterials.clear();
     for (const obj of [...this.scene.children]) {
       if (obj.userData.board) this.scene.remove(obj);
     }
@@ -740,12 +789,12 @@ export class BoardScene {
     rimGeo.computeVertexNormals();
     add(new THREE.Mesh(rimGeo, this.mat(0xe4e5e0, { roughness: 0.95, side: THREE.DoubleSide })));
 
+    const railZs = new Set(RAILS.map((r) => railY(r, this.rails)));
     const positions: [number, number][] = [];
     for (let c = 1; c <= cols; c++) {
       for (const r of ALL_ROWS) positions.push([c, rowY(r)]);
-      if (isRailHoleColumn(c)) for (const z of Object.values(RAIL_Z)) positions.push([c, z]);
+      if (isRailHoleColumn(c)) for (const z of railZs) positions.push([c, z]);
     }
-    const railZs = new Set(Object.values(RAIL_Z));
     const rowZs = new Set([...ALL_ROWS.map(rowY), ...railZs]);
     const isHoleAt = (x: number, z: number) => {
       const c = Math.round(x);
@@ -839,10 +888,11 @@ export class BoardScene {
       mesh.position.set((cols + 1) / 2, 0.006, z);
       add(mesh);
     };
-    stripe(-3.7, 0xd93b3b);
-    stripe(-1.3, 0x2f6fd6);
-    stripe(12.3, 0xd93b3b);
-    stripe(14.7, 0x2f6fd6);
+    // Each line is printed beside its rail, on the side away from the other rail.
+    for (const rail of RAILS) {
+      const z = railY(rail, this.rails);
+      stripe(z + (z === -3 || z === 13 ? -0.7 : 0.7), rail.endsWith('+') ? 0xd93b3b : 0x2f6fd6);
+    }
 
     // Printed labels, as on a real board: row letters at both ends, column numbers every five.
     const PX = 48;
