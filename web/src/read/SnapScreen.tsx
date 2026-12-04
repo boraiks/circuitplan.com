@@ -53,6 +53,7 @@ const FAILED: Record<ReadError, string> = {
 export function SnapScreen({ photo, imageError, onImage, pasting, onPasting, onRead }: Props) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [twice, setTwice] = useState(false);
+  const [told, setTold] = useState(false);
   const [error, setError] = useState('');
   // Undefined while the site is being asked if its reader is on.
   const [readers, setReaders] = useState<Readers | undefined>();
@@ -207,7 +208,16 @@ export function SnapScreen({ photo, imageError, onImage, pasting, onPasting, onR
               </button>
             )}
           </div>
-          {readers && !demo && <div className="detail">Your photo is sent to Claude, an AI, to be read. CircuitPlan doesn't keep it.</div>}
+          {readers && !demo && (
+            <div className="detail photo-note">
+              Your photo is sent only to be read. CircuitPlan doesn't keep it.{' '}
+              {told ? (
+                <span role="status">Claude, an AI by Anthropic, reads it. Anthropic normally deletes it within 30 days and doesn't train on it.</span>
+              ) : (
+                <button onClick={() => setTold(true)}>Who reads it?</button>
+              )}
+            </div>
+          )}
           <div className="snap-links">
             <button onClick={rotate} disabled={phase !== 'idle'}>
               Rotate

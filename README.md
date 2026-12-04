@@ -126,8 +126,9 @@ so check those carefully.
 
 No account and no tracking. Your circuit stays in your browser and is gone when you close the tab.
 Your photo leaves it only to be read: it goes to the AI chat you paste it into, or, if you press "Read
-this schematic", to Claude through our server. Our server passes it on and keeps nothing. A share link
-holds the circuit itself, not the photo, and nothing is uploaded to make it.
+this schematic", to Claude through our server. Our server passes it on and keeps nothing. Anthropic, who
+make Claude, normally delete it within 30 days and don't train on it. A share link holds the circuit
+itself, not the photo, and nothing is uploaded to make it.
 
 ## What's next
 

@@ -559,6 +559,7 @@ button.part-card:hover img { transform: translateY(-5px) scale(1.05); }
 .part-foot { margin-top: auto; padding-top: 10px; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--text-2); }
 .part-foot [data-state='ai'] { color: var(--warn-text); }
 .part-foot button { border: 0; background: none; padding: 0; color: inherit; text-decoration: underline; }
+.photo-note button { border: 0; background: none; padding: 0; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .snap-links { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; }
 .snap-links button { border: 0; background: none; padding: 4px 0; color: var(--text-2); text-decoration: underline; }
 .snap-links button:disabled { color: var(--line); }
@@ -923,7 +924,12 @@ html:has(.menu[open]) { overflow: hidden; }
   .menu-button { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-left: -11px; border: 0; border-radius: 12px; background: none; }
   .pages { display: none; }
   .app[data-page] .topbar { position: sticky; top: 0; z-index: 4; gap: 4px; background: var(--bg); }
-  .app:not([data-page]) .topbar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px; }
+  /* The menu and the logo share the left side, so that the stages stay in the middle. */
+  .app:not([data-page]) .topbar { gap: 4px; }
+  .app:not([data-page]) :is(.menu-button, .brand) { grid-area: 1 / 1; justify-self: start; }
+  .app:not([data-page]) .brand { margin-left: 40px; }
+  .stages { grid-area: 1 / 2; }
+  .circuit-title { grid-area: 1 / 3; }
   .how { scroll-margin-top: 80px; }
   .gh-star { padding: 8px 12px; font-size: 14px; }
 
@@ -971,11 +977,11 @@ html:has(.menu[open]) { overflow: hidden; }
   .step-card .actions::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 16px; background: linear-gradient(to top, var(--card), transparent); pointer-events: none; }
 }
 @media (max-width: 480px) {
-  .stages li + li::before { width: 18px; margin: 0 2px; }
+  .stages li + li::before { width: 12px; margin: 0 2px; }
   .stages button { gap: 6px; padding: 5px 6px 5px 4px; }
+}
+@media (max-width: 559px) {
   .app:not([data-page]) .brand { display: none; }
-  .app:not([data-page]) .topbar { grid-template-columns: auto minmax(0, 1fr); }
-  .stages { justify-self: end; }
 }
 @media (max-width: 380px) {
   .app .sch-views button { padding-inline: 7px; }
@@ -983,7 +989,7 @@ html:has(.menu[open]) { overflow: hidden; }
   .app .undo button { width: 34px; }
   .step-card .chip { font-size: 14px; }
 }
-@media (max-width: 360px) {
+@media (max-width: 374px) {
   .stages li + li::before { width: 8px; margin: 0; }
   .stages button { gap: 5px; padding: 5px 4px; font-size: 14px; }
 }
@@ -1020,7 +1026,6 @@ html:has(.menu[open]) { overflow: hidden; }
   .app { padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
   .app:has(.main) { height: 100vh; height: 100dvh; }
   .topbar { height: 48px; }
-  .app:not([data-page]) .topbar { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); }
   .main { grid-template-columns: minmax(0, 1.3fr) minmax(290px, 1fr); grid-template-rows: minmax(0, 1fr); gap: 8px; padding-bottom: 8px; }
   .main > * { min-height: 0; }
   .sch-panel { padding: 8px; gap: 6px; }
