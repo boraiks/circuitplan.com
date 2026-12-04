@@ -1,33 +1,39 @@
-// Every read costs money, so there are only so many in a day: for one network, and for everyone
-// together. A network is not a person. A whole lab can be behind one address, so its share is
-// large; what really guards the credit is the limit for everyone.
+// Every look at a picture costs money, so there is only so much to spend in a day: for one network,
+// and for everyone together. A network is not a person. A whole lab can be behind one address, so
+// its share is large; what really guards the credit is the limit for everyone.
 
+import type { Look } from './protocol.ts';
+
+// In cents.
 export interface Caps {
   network: number;
   everyone: number;
 }
 
-export const CAPS: Caps = { network: 60, everyone: 300 };
+export const CAPS: Caps = { network: 40, everyone: 200 };
+
+// About what a look costs, as measured: on the safe side of the usual price.
+export const PRICE: Record<Look, number> = { 1: 0.25, 2: 0.25, 3: 3 };
 
 // A number from the settings. Anything that isn't one leaves the limit as it is.
-export function capsFrom(env: { READS_PER_NETWORK?: string; READS_PER_DAY?: string }): Caps {
+export function capsFrom(env: { CENTS_PER_NETWORK?: string; CENTS_PER_DAY?: string }): Caps {
   const number = (text: string | undefined, or: number) => (text !== undefined && /^\d{1,6}$/.test(text.trim()) ? Number(text) : or);
-  return { network: number(env.READS_PER_NETWORK, CAPS.network), everyone: number(env.READS_PER_DAY, CAPS.everyone) };
+  return { network: number(env.CENTS_PER_NETWORK, CAPS.network), everyone: number(env.CENTS_PER_DAY, CAPS.everyone) };
 }
 
-// Where one day's counts are kept.
+// Where what was spent in a day is kept.
 export interface Counts {
   get(key: string): Promise<number | undefined> | number | undefined;
   put(key: string, n: number): Promise<void> | void;
 }
 
-// Takes one read, if there is one left.
-export async function takeRead(counts: Counts, network: string, caps: Caps): Promise<boolean> {
+// Takes what a look costs, if that much is left.
+export async function spend(counts: Counts, network: string, caps: Caps, cents: number): Promise<boolean> {
   const all = (await counts.get('all')) ?? 0;
   const own = (await counts.get(`n:${network}`)) ?? 0;
-  if (all >= caps.everyone || own >= caps.network) return false;
-  await counts.put('all', all + 1);
-  await counts.put(`n:${network}`, own + 1);
+  if (all + cents > caps.everyone || own + cents > caps.network) return false;
+  await counts.put('all', all + cents);
+  await counts.put(`n:${network}`, own + cents);
   return true;
 }
 

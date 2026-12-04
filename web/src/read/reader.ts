@@ -1,14 +1,14 @@
 // Who reads the photo. A reader gets the prepared picture and gives back a model's raw answer;
 // checkReading() then checks it against the verified catalog. Any provider fits behind this one
-// method. There are two looks: a cheap first one, and a second, harder one that
-// core/src/read-flow.ts only asks for when the first left something unclear, to compare the two.
+// method. Two cheap looks are made at once, and a closer one that core/src/read-flow.ts only asks
+// for when those differ or left something unclear.
 //
 // The site's own reader is on the server (server/read.ts), where the key is. Where there is no
 // server, or no key, the demo stands in for it.
 
 import firstReading from '../../../fixtures/readings/ne555-blinker.json';
 import secondReading from '../../../fixtures/readings/ne555-blinker-second.json';
-import type { ReadAnswer, ReadError, ReadRequest, ReadStatus } from '../../../server/protocol.ts';
+import type { Look, ReadAnswer, ReadError, ReadRequest, ReadStatus } from '../../../server/protocol.ts';
 import { forReading } from './image.ts';
 import type { PreparedImage } from './image.ts';
 
@@ -21,6 +21,7 @@ export interface SchematicReader {
 
 export interface Readers {
   first: SchematicReader;
+  twin?: SchematicReader;
   second?: SchematicReader;
 }
 
@@ -65,7 +66,7 @@ const base64 = (blob: Blob) =>
 
 const API = '/api/read';
 
-const builtIn = (look: 1 | 2): SchematicReader => ({
+const builtIn = (look: Look): SchematicReader => ({
   demo: false,
   async read(image, signal) {
     const body: ReadRequest = { image: await base64(await forReading(image)), look };
@@ -83,7 +84,7 @@ const builtIn = (look: 1 | 2): SchematicReader => ({
   },
 });
 
-const BUILT_IN: Readers = { first: builtIn(1), second: builtIn(2) };
+const BUILT_IN: Readers = { first: builtIn(1), twin: builtIn(2), second: builtIn(3) };
 
 async function find(): Promise<Readers> {
   try {

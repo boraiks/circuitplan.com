@@ -6,7 +6,7 @@ import { CIRCUIT_FORMAT } from '../src/circuit.ts';
 import type { Circuit, Doubt, Net, Part, Supply } from '../src/circuit.ts';
 import { compareReadings, DOUBT_ONE_READ, needsSecondRead } from '../src/compare.ts';
 import { splitNet } from '../src/edit.ts';
-import { readSchematic, SECOND_READ_NOTE } from '../src/read-flow.ts';
+import { readSchematic, SECOND_READ_NOTE, THIRD_READ_NOTE } from '../src/read-flow.ts';
 import type { ReadStep } from '../src/read-flow.ts';
 import { checkReading, ReadingError } from '../src/reading.ts';
 import type { Reading, ReadingResult } from '../src/reading.ts';
@@ -207,6 +207,63 @@ test('when one read is unusable or fails, the other stands', async () => {
 
   const garbled = await readSchematic({ first: async () => firstRead(), second: async () => ({ parts: [] }) }, catalog);
   assert.equal(garbled.reads, 1);
+});
+
+test('two reads at once that agree are the result, without a third', async () => {
+  const steps: ReadStep[] = [];
+  const second = async () => assert.fail('no third read was needed');
+  const out = await readSchematic({ first: async () => sure(), twin: async () => sure(), second }, catalog, (s) => steps.push(s));
+  assert.equal(out.reads, 2);
+  assert.deepEqual(steps, ['reading', 'checking']);
+  assert.equal(out.circuit.doubts, undefined);
+  assert.deepEqual(connectivity(out.circuit), connectivity(loadFixture('ne555-blinker')));
+
+  // What one of them was unsure of, the other saw.
+  const settled = await readSchematic({ first: async () => firstRead(), twin: async () => sure(), second }, catalog);
+  assert.equal(settled.reads, 2);
+  assert.equal(settled.circuit.doubts, undefined);
+});
+
+test('two reads that differ are settled by a third that agrees with either of them', async () => {
+  for (const [first, twin] of [
+    [sure, secondRead],
+    [secondRead, sure],
+  ]) {
+    const steps: ReadStep[] = [];
+    const out = await readSchematic({ first: async () => first(), twin: async () => twin(), second: async () => sure() }, catalog, (s) => steps.push(s));
+    assert.equal(out.reads, 3);
+    assert.deepEqual(steps, ['reading', 'checking', 'rereading', 'comparing']);
+    assert.equal(out.notes[0], THIRD_READ_NOTE);
+    assert.equal(out.circuit.doubts, undefined);
+    assert.deepEqual(connectivity(out.circuit), connectivity(loadFixture('ne555-blinker')));
+  }
+});
+
+test('two reads that differ are still compared when there is no third', async () => {
+  const offline = () => Promise.reject(new Error('limit'));
+  for (const second of [undefined, offline, async () => 'not a schematic']) {
+    const out = await readSchematic({ first: async () => sure(), twin: async () => secondRead(), second }, catalog);
+    assert.equal(out.reads, 2);
+    assert.deepEqual(out.circuit.doubts?.map((d) => d.pins), [['R1.2', 'U1.DISCH']]);
+  }
+});
+
+test('one of two reads failing is no reason to stop', async () => {
+  const offline = () => Promise.reject(new Error('busy'));
+  const one = await readSchematic({ first: offline, twin: async () => sure() }, catalog);
+  assert.equal(one.reads, 1);
+  assert.equal(one.circuit.doubts, undefined);
+  await assert.rejects(readSchematic({ first: offline, twin: offline, second: async () => sure() }, catalog), /busy/);
+
+  // One saw no schematic at all: that is a disagreement.
+  const settled = await readSchematic({ first: async () => 'nothing', twin: async () => sure(), second: async () => sure() }, catalog);
+  assert.equal(settled.reads, 2);
+  assert.equal(settled.notes[0], THIRD_READ_NOTE);
+  // Neither saw one: a picture of something else isn't worth a third read.
+  await assert.rejects(readSchematic({ first: async () => 'x', twin: async () => 'y', second: async () => assert.fail('not asked') }, catalog), ReadingError);
+
+  const cancel = () => Promise.reject(new DOMException('Reading was cancelled.', 'AbortError'));
+  await assert.rejects(readSchematic({ first: async () => sure(), twin: cancel }, catalog), { name: 'AbortError' });
 });
 
 test('cancelling stops the reading, and two unusable reads are refused', async () => {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ANSWER_SHAPE, handleRead, looksFrom, MODEL } from '../read.ts';
+import { ANSWER_SHAPE, CLOSER_MODEL, handleRead, looksFrom, MODEL } from '../read.ts';
 import type { ReadEnv } from '../read.ts';
 
 const KEY = 'test-key-not-real';
@@ -75,11 +75,25 @@ test('a picture is read by the cheap model, in the shape the site checks', async
   for (const gone of ['temperature', 'top_p', 'top_k', 'tools', 'tool_choice']) assert.equal(gone in body, false);
 });
 
-test('the second look is the same model thinking longer, unless the settings say otherwise', async () => {
-  const { sent } = await ask(post({ image: JPEG, look: 2 }));
-  assert.equal(sent[0].body.model, MODEL);
-  assert.equal(sent[0].body.output_config.effort, 'high');
-  assert.deepEqual(looksFrom({ SECOND_MODEL: 'other', SECOND_EFFORT: 'low', READ_EFFORT: 'huge' }), { 1: { model: MODEL, effort: 'medium' }, 2: { model: 'other', effort: 'low' } });
+test('two cheap looks, asked in different words, and a closer one by a stronger model', async () => {
+  const sent = await Promise.all([1, 2, 3, 7].map(async (look) => (await ask(post({ image: JPEG, look }))).sent[0].body));
+  assert.deepEqual(sent.map((b) => b.model), [MODEL, MODEL, CLOSER_MODEL, MODEL]);
+  assert.deepEqual(sent.map((b) => b.output_config.effort), ['medium', 'medium', 'high', 'medium']);
+  const words = sent.map((b) => b.messages[0].content[1].text);
+  assert.notEqual(words[0], words[1]);
+  for (const w of words) assert.match(w, /not a schematic, give empty lists/);
+  assert.deepEqual(looksFrom({ CLOSER_MODEL: 'other', CLOSER_EFFORT: 'low', READ_EFFORT: 'huge' }), {
+    1: { model: MODEL, effort: 'medium' },
+    2: { model: MODEL, effort: 'medium' },
+    3: { model: 'other', effort: 'low' },
+  });
+});
+
+test('each look is paid for as what it is', async () => {
+  const paid: number[] = [];
+  const { fake } = provider(200, message(JSON.stringify(READING)));
+  for (const look of [1, 2, 3]) await handleRead(post({ image: JPEG, look }), { ANTHROPIC_API_KEY: KEY }, { take: async (l) => paid.push(l) > 0, fetch: fake });
+  assert.deepEqual(paid, [1, 2, 3]);
 });
 
 test('the shape keeps to what the provider takes', () => {

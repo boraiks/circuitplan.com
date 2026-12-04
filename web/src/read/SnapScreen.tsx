@@ -29,8 +29,8 @@ type Phase = 'idle' | ReadStep | 'done';
 const STEPS: Record<ReadStep, string> = {
   reading: 'Reading the schematic',
   checking: 'Checking parts and pins against our parts list',
-  rereading: 'Some spots were unclear, so reading it a second time',
-  comparing: 'Comparing the two reads',
+  rereading: 'Some spots are unclear, so looking closer',
+  comparing: 'Comparing the reads',
 };
 const ORDER: ReadStep[] = ['reading', 'checking', 'rereading', 'comparing'];
 
@@ -108,10 +108,15 @@ export function SnapScreen({ photo, imageError, onImage, pasting, onPasting, onR
       if (step === 'rereading') setTwice(true);
       setPhase(step);
     };
-    const { first, second } = readers;
+    const { first, twin, second } = readers;
     try {
       const result = await readSchematic(
-        { first: () => first.read(photo, ctrl.signal), second: second && (() => second.read(photo, ctrl.signal)), photo: first.demo ? undefined : photo },
+        {
+          first: () => first.read(photo, ctrl.signal),
+          twin: twin && (() => twin.read(photo, ctrl.signal)),
+          second: second && (() => second.read(photo, ctrl.signal)),
+          photo: first.demo ? undefined : photo,
+        },
         catalog,
         at,
       );

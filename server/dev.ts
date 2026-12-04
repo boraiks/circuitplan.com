@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { parseEnv } from 'node:util';
 import type { Plugin } from 'vite';
-import { capsFrom, takeRead } from './limits.ts';
+import { capsFrom, PRICE, spend } from './limits.ts';
 import { handleRead } from './read.ts';
 import type { ReadEnv } from './read.ts';
 
@@ -35,7 +35,7 @@ export function readerInDev(): Plugin {
     const env = settings();
     const day = new Date().toISOString().slice(0, 10);
     const answer = await handleRead(await asRequest(req, gone.signal), env, {
-      take: () => takeRead({ get: (k) => counts.get(day + k), put: (k, n) => void counts.set(day + k, n) }, 'here', { ...capsFrom(env), network: Infinity }),
+      take: (look) => spend({ get: (k) => counts.get(day + k), put: (k, n) => void counts.set(day + k, n) }, 'here', { ...capsFrom(env), network: Infinity }, PRICE[look]),
       log: (line) => console.log(line),
     });
     res.statusCode = answer.status;

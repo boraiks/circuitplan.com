@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CAPS, capsFrom, nameFor, networkOf, takeRead } from '../limits.ts';
+import { CAPS, capsFrom, nameFor, networkOf, PRICE, spend } from '../limits.ts';
 
 const counts = () => {
   const kept = new Map<string, number>();
@@ -10,24 +10,42 @@ const counts = () => {
 test('a network has its share of the day, and another network still has its own', async () => {
   const day = counts();
   const caps = { network: 2, everyone: 10 };
-  assert.deepEqual([await takeRead(day, 'a', caps), await takeRead(day, 'a', caps), await takeRead(day, 'a', caps)], [true, true, false]);
-  assert.equal(await takeRead(day, 'b', caps), true);
+  assert.deepEqual([await spend(day, 'a', caps, 1), await spend(day, 'a', caps, 1), await spend(day, 'a', caps, 1)], [true, true, false]);
+  assert.equal(await spend(day, 'b', caps, 1), true);
 });
 
-test('the limit for everyone holds however many networks ask, and a refused read counts for nothing', async () => {
+test('the limit for everyone holds however many networks ask, and a refused look costs nothing', async () => {
   const day = counts();
   const caps = { network: 5, everyone: 3 };
-  for (const who of ['a', 'b', 'c']) assert.equal(await takeRead(day, who, caps), true);
-  assert.equal(await takeRead(day, 'd', caps), false);
+  for (const who of ['a', 'b', 'c']) assert.equal(await spend(day, who, caps, 1), true);
+  assert.equal(await spend(day, 'd', caps, 0.25), false);
   assert.equal(day.get('n:d'), undefined);
   assert.equal(day.get('all'), 3);
 });
 
+test('a look that costs more than what is left is refused, and a cheaper one still fits', async () => {
+  const day = counts();
+  const caps = { network: 3, everyone: 100 };
+  assert.equal(await spend(day, 'a', caps, PRICE[1]), true);
+  assert.equal(await spend(day, 'a', caps, PRICE[3]), false);
+  assert.equal(await spend(day, 'a', caps, PRICE[2]), true);
+});
+
+test('however the looks are mixed, a day never costs more than its limit', async () => {
+  const day = counts();
+  let cents = 0;
+  for (let i = 0; i < 3000; i++) {
+    const price = PRICE[((i % 3) + 1) as 1 | 2 | 3];
+    if (await spend(day, `n${i % 50}`, CAPS, price)) cents += price;
+  }
+  assert.ok(cents <= CAPS.everyone && cents > CAPS.everyone - PRICE[3], `${cents} cents`);
+});
+
 test('limits come from the settings, and nonsense there changes nothing', () => {
   assert.deepEqual(capsFrom({}), CAPS);
-  assert.deepEqual(capsFrom({ READS_PER_NETWORK: '5', READS_PER_DAY: ' 40 ' }), { network: 5, everyone: 40 });
-  assert.deepEqual(capsFrom({ READS_PER_NETWORK: '-1', READS_PER_DAY: 'lots' }), CAPS);
-  assert.deepEqual(capsFrom({ READS_PER_DAY: '0' }).everyone, 0);
+  assert.deepEqual(capsFrom({ CENTS_PER_NETWORK: '5', CENTS_PER_DAY: ' 40 ' }), { network: 5, everyone: 40 });
+  assert.deepEqual(capsFrom({ CENTS_PER_NETWORK: '-1', CENTS_PER_DAY: 'lots' }), CAPS);
+  assert.equal(capsFrom({ CENTS_PER_DAY: '0' }).everyone, 0);
 });
 
 test('one IPv6 connection is one network, however it is written', () => {

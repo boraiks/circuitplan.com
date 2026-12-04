@@ -4,22 +4,22 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import { READING_PROMPT, READING_SCHEMA } from '../core/src/reading-prompt.ts';
-import type { ReadAnswer, ReadError, ReadStatus } from './protocol.ts';
+import type { Look, ReadAnswer, ReadError, ReadStatus } from './protocol.ts';
 
 export interface ReadEnv {
   ANTHROPIC_API_KEY?: string;
-  // Which model looks first, and which one looks again when the first left something unclear.
+  // Which model takes the two cheap looks, and which one looks closer when those differ.
   READ_MODEL?: string;
   READ_EFFORT?: string;
-  SECOND_MODEL?: string;
-  SECOND_EFFORT?: string;
-  READS_PER_NETWORK?: string;
-  READS_PER_DAY?: string;
+  CLOSER_MODEL?: string;
+  CLOSER_EFFORT?: string;
+  CENTS_PER_NETWORK?: string;
+  CENTS_PER_DAY?: string;
 }
 
 export interface ReadOptions {
-  // Takes one of today's reads. False when there are none left.
-  take: () => Promise<boolean>;
+  // Takes what a look costs from what there is to spend today. False when not enough is left.
+  take: (look: Look) => Promise<boolean>;
   fetch?: typeof fetch;
   log?: (line: string) => void;
 }
@@ -28,13 +28,22 @@ type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 const EFFORTS: readonly string[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 const effort = (text: string | undefined, or: Effort): Effort => (EFFORTS.includes(text ?? '') ? (text as Effort) : or);
 
-// The cheapest model that reads pictures well. The second look is the same model thinking longer.
+// The cheap model reads simple schematics right and mixes up wires in crowded ones, not the same way
+// every time. The other one is ten times the price, and right more often.
 export const MODEL = 'claude-haiku-5-5';
+export const CLOSER_MODEL = 'claude-sonnet-5-5';
 
-export const looksFrom = (env: ReadEnv) => ({
-  1: { model: env.READ_MODEL || MODEL, effort: effort(env.READ_EFFORT, 'medium') },
-  2: { model: env.SECOND_MODEL || MODEL, effort: effort(env.SECOND_EFFORT, 'high') },
-});
+export function looksFrom(env: ReadEnv): Record<Look, { model: string; effort: Effort }> {
+  const cheap = { model: env.READ_MODEL || MODEL, effort: effort(env.READ_EFFORT, 'medium') };
+  return { 1: cheap, 2: cheap, 3: { model: env.CLOSER_MODEL || CLOSER_MODEL, effort: effort(env.CLOSER_EFFORT, 'high') } };
+}
+
+// The second look is asked in other words, so that it goes about it another way.
+const ASK: Record<Look, string> = {
+  1: 'Read this schematic.',
+  2: 'Read this schematic. Go pin by pin: follow the line from each pin to every place it ends.',
+  3: 'Read this schematic. Go pin by pin: follow the line from each pin to every place it ends.',
+};
 
 // Room for the thinking and for the longest schematic.
 const MAX_TOKENS = 16_000;
@@ -72,7 +81,7 @@ function fromHere(request: Request): boolean {
   }
 }
 
-async function pictureIn(request: Request): Promise<{ image: string; look: 1 | 2 } | undefined> {
+async function pictureIn(request: Request): Promise<{ image: string; look: Look } | undefined> {
   if (!request.headers.get('content-type')?.startsWith('application/json')) return undefined;
   if (Number(request.headers.get('content-length') ?? 0) > MAX_IMAGE + 200) return undefined;
   let body: { image?: unknown; look?: unknown };
@@ -84,7 +93,7 @@ async function pictureIn(request: Request): Promise<{ image: string; look: 1 | 2
   const { image, look } = body ?? {};
   // "/9j/" is how every JPEG starts in base64.
   if (typeof image !== 'string' || image.length > MAX_IMAGE || !image.startsWith('/9j/') || !/^[A-Za-z0-9+/]+={0,2}$/.test(image)) return undefined;
-  return { image, look: look === 2 ? 2 : 1 };
+  return { image, look: look === 2 || look === 3 ? look : 1 };
 }
 
 // Why the provider said no, in the few ways the student can do something about.
@@ -106,7 +115,7 @@ export async function handleRead(request: Request, env: ReadEnv, options: ReadOp
   if (!key) return fail('off');
   const picture = await pictureIn(request);
   if (!picture) return fail('bad-request');
-  if (!(await options.take())) return fail('limit');
+  if (!(await options.take(picture.look))) return fail('limit');
 
   const { model, effort } = looksFrom(env)[picture.look];
   const started = Date.now();
@@ -123,7 +132,7 @@ export async function handleRead(request: Request, env: ReadEnv, options: ReadOp
             role: 'user',
             content: [
               { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: picture.image } },
-              { type: 'text', text: 'Read this schematic. If the picture is not a schematic, give empty lists.' },
+              { type: 'text', text: `${ASK[picture.look]} If the picture is not a schematic, give empty lists.` },
             ],
           },
         ],
