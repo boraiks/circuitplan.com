@@ -7,7 +7,7 @@ const BAND: Record<string, string> = {
   black: '#1b1b1b', brown: '#7a4a1e', red: '#d22f27', orange: '#f28c28', yellow: '#f5d327', green: '#3c9a3c',
   blue: '#2f63c9', violet: '#8a4fc9', grey: '#8c8c8c', white: '#f2f2f2', gold: '#c9a43a', silver: '#c0c0c0',
 };
-const WIRE: Record<string, string> = { red: '#d93b3b', black: '#222428', blue: '#2f6fd6', other: '#1d9e75' };
+const WIRE: Record<string, string> = { red: '#d93b3b', black: 'var(--wire-black)', blue: '#2f6fd6', other: '#1d9e75' };
 const LED: Record<string, string> = { red: '#e0302a', green: '#3c9a3c', yellow: '#f0c419', blue: '#2f63c9', white: '#f4f4f0' };
 
 export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'bands' | 'colour' | 'pack'>; size?: number }) {
@@ -31,7 +31,7 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
             <rect x={10} y={8} width={44} height={28} rx={3} {...s} fill="var(--card)" />
             <rect x={16} y={13} width={20} height={9} rx={1} {...s} />
             <circle cx={22} cy={29} r={2.6} fill="#d93b3b" stroke="none" />
-            <circle cx={32} cy={29} r={2.6} fill="#222428" stroke="none" />
+            <circle cx={32} cy={29} r={2.6} fill="var(--wire-black)" stroke="var(--rim)" />
             <circle cx={46} cy={20} r={4} {...s} />
           </>
         );
@@ -41,7 +41,7 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
             {[18, 26, 34, 42].map((x) => (
               <path key={x} d={`M${x} 10V5M${x} 34V39`} {...s} />
             ))}
-            <rect x={12} y={10} width={36} height={24} rx={1.5} {...s} fill="#2b2d30" stroke="#2b2d30" />
+            <rect x={12} y={10} width={36} height={24} rx={1.5} {...s} fill="var(--chip)" stroke="var(--chip-edge)" />
             <path d="M12 18a4 4 0 0 1 0 8" fill="var(--card)" stroke="none" />
             <circle cx={17} cy={30} r={1.3} fill="#9aa0a6" />
           </>
@@ -57,7 +57,7 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
               </g>
             ))}
             <path d="M26 13v3M30 13v3M34 13v3M38 13v3M26 28v3M30 28v3M34 28v3M38 28v3" stroke="#d9dde3" strokeWidth={1.6} />
-            <rect x={22} y={15.5} width={20} height={13} rx={1} fill="#2b2d30" />
+            <rect x={22} y={15.5} width={20} height={13} rx={1} fill="var(--chip)" />
             <circle cx={25} cy={25.5} r={1.1} fill="#9aa0a6" />
           </>
         );
@@ -135,7 +135,7 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
               <path d="M25 31V42M32 31V42M39 31V42" {...s} />
               {tab && <rect x={20} y={2} width={24} height={14} rx={1.5} {...s} fill="#c3c7cc" />}
               {tab && <circle cx={32} cy={8.5} r={3.2} {...s} fill="var(--card)" />}
-              <rect x={20} y={tab ? 14 : 6} width={24} height={tab ? 17 : 25} rx={1} {...s} fill="#2b2d30" stroke="#2b2d30" />
+              <rect x={20} y={tab ? 14 : 6} width={24} height={tab ? 17 : 25} rx={1} {...s} fill="var(--chip)" stroke="var(--chip-edge)" />
               {!tab && <circle cx={32} cy={13} r={3.2} fill="var(--card)" />}
               <path d={tab ? 'M25 20H39M25 24H35' : 'M26 22H38M26 26H34'} stroke="#9aa0a6" strokeWidth={1.3} />
             </>
@@ -144,7 +144,7 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
         return (
           <>
             <path d="M24 26L18 42M32 26V42M40 26L46 42" {...s} />
-            <path d="M20 26V14a12 10 0 0 1 24 0V26Z" {...s} fill="#2b2d30" stroke="#2b2d30" />
+            <path d="M20 26V14a12 10 0 0 1 24 0V26Z" {...s} fill="var(--chip)" stroke="var(--chip-edge)" />
             <path d="M25 17H39M25 21H35" stroke="#9aa0a6" strokeWidth={1.3} />
           </>
         );
@@ -160,7 +160,7 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
         return (
           <>
             <path d="M24 32V42M32 32V42M40 32V42" {...s} />
-            <rect x={25} y={5} width={7} height={11} rx={1} fill="#2b2d30" />
+            <rect x={25} y={5} width={7} height={11} rx={1} fill="var(--chip)" />
             <rect x={14} y={15} width={36} height={17} rx={1.5} {...s} fill="#c3c7cc" />
           </>
         );
@@ -169,7 +169,7 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
           <>
             <path d="M14 14H8M14 30H8M50 14H56M50 30H56" {...s} />
             <rect x={14} y={4} width={36} height={36} rx={3} {...s} fill="var(--card)" />
-            <circle cx={32} cy={22} r={10} {...s} fill="#2b2d30" />
+            <circle cx={32} cy={22} r={10} {...s} fill="var(--chip)" />
           </>
         );
       case 'display':
@@ -183,7 +183,7 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
         return (
           <>
             <path d="M26 34V43M38 34V40" {...s} />
-            <rect x={15} y={8} width={34} height={26} rx={4} {...s} fill="#2b2d30" stroke="#2b2d30" />
+            <rect x={15} y={8} width={34} height={26} rx={4} {...s} fill="var(--chip)" stroke="var(--chip-edge)" />
             <path d="M20 14h6m-3-3v6" stroke="#f2f2ee" strokeWidth={1.6} />
             <circle cx={35} cy={13} r={2} fill="#777" />
           </>
@@ -200,7 +200,7 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
         return (
           <>
             <path d="M4 22H20M44 22H60" {...s} />
-            <rect x={20} y={16} width={24} height={12} rx={4} {...s} fill="#2b2d30" />
+            <rect x={20} y={16} width={24} height={12} rx={4} {...s} fill="var(--chip)" />
             <rect x={36} y={16} width={3} height={12} fill="#d9dde3" />
           </>
         );
@@ -209,6 +209,7 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
         return (
           <>
             <path d="M12 36V30M52 36V30" stroke="#9aa0a6" strokeWidth={2} strokeLinecap="round" />
+            {item.colour === 'black' && <path d="M12 30C12 6 52 6 52 30" fill="none" stroke="var(--rim)" strokeWidth={6.5} strokeLinecap="round" />}
             <path d="M12 30C12 6 52 6 52 30" fill="none" stroke={c} strokeWidth={4.5} strokeLinecap="round" />
           </>
         );

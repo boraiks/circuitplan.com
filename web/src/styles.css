@@ -14,11 +14,86 @@
   --rail-minus: #2f6fd6;
   --unsure: #e0a100;
   --error: #c62828;
+  --ink: #16191d;
+  --nav: #41474e;
+  --line-2: #cfd3cc;
+  --faint: #9aa098;
+  --off: #c6cac3;
+  --soft: #ebedea;
+  --dot: #d6d9d3;
+  --sheet: #ffffff;
+  /* Behind the 3D: light enough that black parts stand out. */
+  --stage: #ffffff;
+  --fold: #d9dcd5;
+  --accent-text: #0b5444;
+  --accent-line: #cde6dc;
+  --warn-soft: #fdf3d6;
+  --warn-line: #f1d98c;
+  --warn-text: #6b4d00;
+  --error-soft: #fbeaea;
+  --error-line: #efc9c9;
+  --dot-edge: rgba(0, 0, 0, 0.18);
+  /* Black parts and wires, and a rim where they would not show. */
+  --chip: #2b2d30;
+  --chip-edge: #2b2d30;
+  --wire-black: #222428;
+  --rim: transparent;
+  --cable: #2b2d30;
+  --flash: #ffffff;
+  --burnt: #5a3a22;
+  --burnt-core: #24150b;
+  /* On a photo of paper, whatever the theme. */
+  --on-photo: #0e7a62;
+  --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M5 9.2l2.6 2.6L13 6.4' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --radius: 12px;
   --side: 20px;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
-  color-scheme: light;
+  color-scheme: light dark;
+}
+/* For phones and computers in dark mode. The board stays white, like the real one. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121517;
+    --card: #1c2124;
+    --text: #eceeec;
+    --text-2: #a7adb2;
+    --line: #333a3e;
+    --accent: #35c49d;
+    --accent-soft: #14352c;
+    --on-accent: #06231b;
+    --rail-plus: #ef6461;
+    --rail-minus: #6b9ff2;
+    --unsure: #e8b02a;
+    --error: #ff8f86;
+    --ink: #eceeec;
+    --nav: #c5cacd;
+    --line-2: #4a5257;
+    --faint: #757d82;
+    --off: #4f575c;
+    --soft: #2b3236;
+    --dot: #343b40;
+    --sheet: #1c2124;
+    --stage: #374046;
+    --fold: #3a4247;
+    --accent-text: #93e4ca;
+    --accent-line: #24594a;
+    --warn-soft: #33290f;
+    --warn-line: #6a5518;
+    --warn-text: #f2d58a;
+    --error-soft: #3a1f1e;
+    --error-line: #6f3a37;
+    --dot-edge: rgba(255, 255, 255, 0.4);
+    --chip: #3a4147;
+    --chip-edge: #a0a8ae;
+    --wire-black: #0b0c0d;
+    --rim: #a0a8ae;
+    --cable: #7d858b;
+    --flash: #6a747a;
+    --burnt: #c48a56;
+    --burnt-core: #f3c795;
+    --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M5 9.2l2.6 2.6L13 6.4' fill='none' stroke='%2306231b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
 }
 
 * { box-sizing: border-box; }
@@ -42,7 +117,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 
 .main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(320px, 1fr); gap: 12px; padding: 0 var(--side) 20px; }
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); min-height: 0; }
-.scene-panel { position: relative; overflow: hidden; }
+.scene-panel { position: relative; overflow: hidden; background: var(--stage); }
 .scene-host { position: absolute; inset: 0; }
 .scene-host canvas { display: block; touch-action: none; }
 /* Instead of the picture, where 3D can't be shown. */
@@ -58,7 +133,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .tip { position: absolute; pointer-events: none; transform: translate(14px, calc(-100% - 12px)); display: flex; align-items: center; gap: 9px; padding: 7px 12px 7px 10px; background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 18px rgba(22, 25, 29, 0.12); white-space: nowrap; animation: tip-in 0.12s ease-out; }
 /* On the right half it opens to the left, so it stays inside the view. */
 .tip-left { translate: calc(-100% - 28px) 0; }
-.tip-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18); }
+.tip-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px var(--dot-edge); }
 .tip-text { display: flex; flex-direction: column; }
 .tip-title { font-size: 13px; font-weight: 600; line-height: 1.2; }
 .tip-sub { font-size: 12px; color: var(--text-2); line-height: 1.3; }
@@ -116,8 +191,8 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .stages button:not([aria-disabled='true']):hover { background: var(--card); color: var(--text); }
 .stages li[data-state='done'] button { color: var(--text); }
 .stages li[data-state='now'] button { color: var(--text); font-weight: 700; }
-.stages button[aria-disabled='true'] { cursor: default; color: #9aa098; }
-.stage-dot { display: grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 50%; border: 1.5px solid #cfd3cc; background: var(--card); font-size: 13px; font-weight: 700; line-height: 1; transition: background 0.25s, border-color 0.25s, color 0.25s; }
+.stages button[aria-disabled='true'] { cursor: default; color: var(--faint); }
+.stage-dot { display: grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 50%; border: 1.5px solid var(--line-2); background: var(--card); font-size: 13px; font-weight: 700; line-height: 1; transition: background 0.25s, border-color 0.25s, color 0.25s; }
 .stages li[data-state='done'] .stage-dot { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
 .stages li[data-state='now'] .stage-dot { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 4px var(--accent-soft); }
 
@@ -134,7 +209,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .photo-view svg[data-close] { touch-action: none; cursor: grab; }
 /* Where to look: a wide ring, with a light edge so that it shows on any photo. */
 .look, .look-edge { fill: none; vector-effect: non-scaling-stroke; transition: cx 0.25s, cy 0.25s, r 0.25s; }
-.look { stroke: var(--accent); stroke-width: 3; }
+.look { stroke: var(--on-photo); stroke-width: 3; }
 .look-edge { stroke: #fff; stroke-width: 7; opacity: 0.8; }
 .sch .sch-ask { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2.5; vector-effect: non-scaling-stroke; transition: x 0.25s, y 0.25s, width 0.25s, height 0.25s; }
 .sch-moving .sch-ask { transition: none; }
@@ -159,7 +234,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .sch-selected path, .sch-selected circle.sch-fill, .sch-selected rect:not(.sch-hit) { stroke: var(--accent); }
 .sch-selected .sch-value { fill: var(--accent); font-weight: 600; }
 
-.doubt { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px; background: #fdf3d6; color: #6b4d00; font-size: 14px; border: 1px solid #f1d98c; }
+.doubt { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px; background: var(--warn-soft); color: var(--warn-text); font-size: 14px; border: 1px solid var(--warn-line); }
 .choice { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 10px; background: var(--accent-soft); font-size: 14px; }
 .choice > div { margin-bottom: 4px; }
 .choice .btn { padding: 10px; font-size: 15px; }
@@ -171,7 +246,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .editor-row input { flex: 1; min-width: 0; font-size: 15px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); }
 .editor-row input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
 .field-error { color: var(--error); font-size: 13px; margin-bottom: 6px; }
-.issues { margin: 0; padding: 10px 12px 10px 28px; border-radius: 10px; background: #fbeaea; color: var(--error); font-size: 13px; }
+.issues { margin: 0; padding: 10px 12px 10px 28px; border-radius: 10px; background: var(--error-soft); color: var(--error); font-size: 13px; }
 @media (max-width: 820px) {
   .circuit-title { display: none; }
 }
@@ -208,21 +283,21 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .tool[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .tool[aria-pressed='true'] svg { color: inherit; }
 .sch-hint { align-self: center; padding: 4px 12px; border-radius: 999px; font-size: 13px; color: var(--text-2); text-align: center; }
-.sch-hint[data-now] { background: var(--accent-soft); color: #0b5444; font-weight: 600; }
+.sch-hint[data-now] { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
 .undo { display: flex; flex: none; gap: 2px; }
 .undo button { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 10px; background: transparent; color: var(--text-2); }
 .undo button:not(:disabled):hover { background: var(--bg); color: var(--text); }
-.undo button:disabled { color: #c6cac3; cursor: default; }
+.undo button:disabled { color: var(--off); cursor: default; }
 /* One part at a time: is it the same on the student's schematic? */
 .ask { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; background: var(--accent-soft); }
-.ask-head { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: #0b5444; }
+.ask-head { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--accent-text); }
 .ask-head span:first-child { font-weight: 600; }
 .ask-at { display: flex; align-items: center; gap: 12px; }
-.ask-back { display: inline-flex; align-items: center; gap: 3px; margin: -7px 0; padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: #0b5444; font-size: 13px; font-weight: 600; }
-.ask-back:hover { background: #cde6dc; }
+.ask-back { display: inline-flex; align-items: center; gap: 3px; margin: -7px 0; padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: var(--accent-text); font-size: 13px; font-weight: 600; }
+.ask-back:hover { background: var(--accent-line); }
 .ask-done .ask-back { align-self: flex-start; margin: -4px -4px 0 auto; }
-.ask-bar { appearance: none; display: block; width: 100%; height: 4px; border: 0; border-radius: 2px; overflow: hidden; background: #cde6dc; }
-.ask-bar::-webkit-progress-bar { background: #cde6dc; }
+.ask-bar { appearance: none; display: block; width: 100%; height: 4px; border: 0; border-radius: 2px; overflow: hidden; background: var(--accent-line); }
+.ask-bar::-webkit-progress-bar { background: var(--accent-line); }
 .ask-bar::-webkit-progress-value { background: var(--accent); transition: inline-size 0.25s; }
 .ask-bar::-moz-progress-bar { background: var(--accent); }
 /* Room for the longest question that is usual, so that the buttons stay where they are. */
@@ -234,7 +309,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .ask-done-head { display: flex; align-items: center; gap: 16px; }
 .ask-done-head strong { display: block; font-size: 19px; line-height: 1.25; }
 .ask-done-head span { font-size: 14px; color: var(--text-2); }
-.ask-done .finish-track { stroke: #cde6dc; }
+.ask-done .finish-track { stroke: var(--accent-line); }
 /* On a phone it is at the bottom of the screen and takes the button with it. */
 .ask-done-build { display: none; }
 .editor > .btn { flex: none; }
@@ -251,7 +326,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .field b { font-weight: 600; }
 .field input, .field select { width: 100%; min-width: 0; height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background-color: var(--card); color: var(--text); font: inherit; font-size: 15px; }
 .field input.mono { font-family: var(--mono); }
-.field select { appearance: none; padding-right: 30px; text-overflow: ellipsis; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%235c6168' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; }
+.field select { appearance: none; padding-right: 30px; text-overflow: ellipsis; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%23848a90' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; }
 .field input:focus, .field select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
 .field-more .field-error { grid-column: 2; }
 .legs { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
@@ -286,9 +361,9 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .btn:disabled { color: var(--line); cursor: default; }
 .btn.next:disabled { color: var(--on-accent); opacity: 0.4; }
 /* A way past the check: there, but not asking to be pressed. */
-.btn.skip { background: #ebedea; border-color: transparent; color: var(--text); }
+.btn.skip { background: var(--soft); border-color: transparent; color: var(--text); }
 .btn.skip:hover { background: var(--line); }
-.btn.danger { color: var(--error); border-color: #efc9c9; }
+.btn.danger { color: var(--error); border-color: var(--error-line); }
 @media (max-width: 559px), (max-width: 820px) and (min-height: 501px) {
   .main.check .sch-wrap { height: auto; }
   /* The photo above, our drawing below. */
@@ -326,8 +401,8 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .kinds button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
 .checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .checks button { width: 100%; text-align: left; border: 1px solid; border-radius: 10px; padding: 9px 11px; font-size: 13px; line-height: 1.4; }
-.checks .warning button { background: #fdf3d6; border-color: #f1d98c; color: #6b4d00; }
-.checks .danger button { background: #fbeaea; border-color: #efc9c9; color: var(--error); }
+.checks .warning button { background: var(--warn-soft); border-color: var(--warn-line); color: var(--warn-text); }
+.checks .danger button { background: var(--error-soft); border-color: var(--error-line); color: var(--error); }
 
 /* Flat-pack manual style for the build steps. */
 .step-head { display: flex; gap: 14px; align-items: flex-start; }
@@ -386,7 +461,6 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 @keyframes finish-wave { from { transform: none; opacity: 0.6; } to { transform: scale(1.6); opacity: 0; } }
 @keyframes finish-rise { from { transform: translateY(8px); opacity: 0; } }
 
-:root { --ink: #16191d; }
 .brand { display: flex; align-items: center; gap: 9px; border: 0; background: none; padding: 0; }
 .wordmark { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; color: var(--text); }
 .art { width: 100%; height: auto; display: block; }
@@ -414,11 +488,12 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 /* From the paper to the board: a still line with an arrow in its middle. */
 .stage-link { display: grid; place-items: center; background: linear-gradient(var(--accent), var(--accent)) center / 100% 2px no-repeat; }
 .stage-link svg { width: 42px; height: 42px; padding: 10px; border: 2px solid var(--accent); border-radius: 50%; background: var(--card); color: var(--accent); }
-.sheet, .stage-board { position: relative; height: clamp(290px, 52vh, 540px); background: #fff; overflow: hidden; }
+.sheet, .stage-board { position: relative; height: clamp(290px, 52vh, 540px); background: var(--sheet); overflow: hidden; }
+.stage-board { background: var(--stage); }
 .stage-board { border-radius: 24px; }
 /* A dog-eared sheet: the corner is cut off and its back shows as a small triangle. */
 .sheet { --ear: 34px; display: flex; flex-direction: column; border-radius: 6px; clip-path: polygon(0 0, calc(100% - var(--ear)) 0, 100% var(--ear), 100% 100%, 0 100%); }
-.sheet::after { content: ''; position: absolute; top: 0; right: 0; width: var(--ear); height: var(--ear); background: #d9dcd5; border-bottom-left-radius: 6px; }
+.sheet::after { content: ''; position: absolute; top: 0; right: 0; width: var(--ear); height: var(--ear); background: var(--fold); border-bottom-left-radius: 6px; }
 .sheet-drawing { position: relative; flex: 1; min-height: 0; padding: 28px 44px 0; overflow: hidden; }
 .sheet-scan { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--accent); box-shadow: 0 0 18px 6px rgba(14, 122, 98, 0.3); }
 .sheet-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; padding: 18px 18px 24px; }
@@ -446,7 +521,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .how-steps p { margin: 0; font-size: 16px; color: var(--text-2); }
 
 .part-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-.part-card { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: flex-start; padding: 12px 20px 18px; border: 0; border-radius: 22px; background: var(--card); text-align: left; }
+.part-card { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: flex-start; padding: 12px 20px 18px; border: 0; border-radius: 22px; background: var(--stage); text-align: left; }
 .part-picture { display: block; width: 100%; aspect-ratio: 10 / 7; }
 .part-picture img { display: block; width: 100%; height: 100%; object-fit: contain; transition: transform 0.22s; }
 button.part-card:hover img { transform: translateY(-5px) scale(1.05); }
@@ -455,7 +530,7 @@ button.part-card:hover img { transform: translateY(-5px) scale(1.05); }
 .part-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--unsure); }
 .part-card > .part-dot { position: absolute; top: 18px; right: 18px; }
 .part-legend { display: flex; align-items: center; gap: 8px; margin: 24px 0 0; font-size: 14px; color: var(--text-2); }
-.part-planned { padding-top: 20px; background: none; border: 1px dashed #c9ccc6; }
+.part-planned { padding-top: 20px; background: none; border: 1px dashed var(--line-2); }
 .gallery-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
 .gallery-head .search { flex: 1 1 240px; max-width: 320px; }
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 20px 0 24px; }
@@ -482,7 +557,7 @@ button.part-card:hover img { transform: translateY(-5px) scale(1.05); }
 .fold p { margin: 8px 0 0; font-size: 14px; color: var(--text-2); }
 .fold a, .part-foot a { color: var(--accent); }
 .part-foot { margin-top: auto; padding-top: 10px; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--text-2); }
-.part-foot [data-state='ai'] { color: #8a6200; }
+.part-foot [data-state='ai'] { color: var(--warn-text); }
 .part-foot button { border: 0; background: none; padding: 0; color: inherit; text-decoration: underline; }
 .snap-links { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; }
 .snap-links button { border: 0; background: none; padding: 4px 0; color: var(--text-2); text-decoration: underline; }
@@ -517,7 +592,7 @@ button.part-card:hover img { transform: translateY(-5px) scale(1.05); }
 .scan-corners { --c: var(--accent); --l: 26px; position: absolute; inset: 10px; pointer-events: none; border-radius: 8px; background: linear-gradient(var(--c), var(--c)) 0 0 / var(--l) 3px, linear-gradient(var(--c), var(--c)) 0 0 / 3px var(--l), linear-gradient(var(--c), var(--c)) 100% 0 / var(--l) 3px, linear-gradient(var(--c), var(--c)) 100% 0 / 3px var(--l), linear-gradient(var(--c), var(--c)) 0 100% / var(--l) 3px, linear-gradient(var(--c), var(--c)) 0 100% / 3px var(--l), linear-gradient(var(--c), var(--c)) 100% 100% / var(--l) 3px, linear-gradient(var(--c), var(--c)) 100% 100% / 3px var(--l); background-repeat: no-repeat; transition: inset 0.2s; }
 .photo-frame { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; padding: 14px; min-height: 0; }
 .photo-frame .scan-corners { inset: 2px; }
-.photo-advice { list-style: none; margin: 0; padding: 10px 12px; border-radius: 10px; background: #fdf3d6; color: #6b4e00; font-size: 13.5px; line-height: 1.4; display: flex; flex-direction: column; gap: 4px; }
+.photo-advice { list-style: none; margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--warn-soft); color: var(--warn-text); font-size: 13.5px; line-height: 1.4; display: flex; flex-direction: column; gap: 4px; }
 .photo-advice[data-ok] { background: var(--bg); color: var(--text-2); }
 
 .sch.mini { display: block; touch-action: auto; }
@@ -646,8 +721,8 @@ button.part-card:hover img { transform: translateY(-5px) scale(1.05); }
 .burn-art { flex: none; width: 300px; height: auto; display: block; overflow: visible; clip-path: inset(0 -100vw 0 -40px); }
 .burn-singe, .burn-char, .burn-core, .burn-ember { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .burn-singe { stroke: #b0855a; stroke-width: 2.8px; opacity: 0.32; }
-.burn-char { stroke: #5a3a22; stroke-width: 1.25px; opacity: 0.92; }
-.burn-core { stroke: #24150b; stroke-width: 0.5px; }
+.burn-char { stroke: var(--burnt); stroke-width: 1.25px; opacity: 0.92; }
+.burn-core { stroke: var(--burnt-core); stroke-width: 0.5px; }
 .burn-ember { stroke: #ff7a1f; stroke-width: 1.2px; opacity: 0; }
 .burn-hot { opacity: 0; transition: opacity 0.2s; }
 .burn-smoke { opacity: 0; transition: opacity 1.2s; }
@@ -669,17 +744,17 @@ button.part-card:hover img { transform: translateY(-5px) scale(1.05); }
 /* Snap: the chosen photo on a dotted lab-paper stage, and the two reading steps. While it
    reads, a green line sweeps the photo; with reduced motion it just sits across it. */
 .photo { display: block; max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 10px; }
-.photo-panel { position: relative; display: flex; align-items: center; justify-content: center; padding: 16px; overflow: hidden; background-image: radial-gradient(circle, #d6d9d3 1px, transparent 1.4px); background-size: 12px 12px; }
+.photo-panel { position: relative; display: flex; align-items: center; justify-content: center; padding: 16px; overflow: hidden; background-image: radial-gradient(circle, var(--dot) 1px, transparent 1.4px); background-size: 12px 12px; }
 .photo-panel .photo { border: 1px solid var(--line); background: #fff; box-shadow: 0 12px 30px -20px rgba(22, 25, 29, 0.5); }
 .scan { position: absolute; inset: 0; pointer-events: none; overflow: hidden; background: rgba(14, 122, 98, 0.05); }
-.scan-line { position: absolute; left: 0; right: 0; top: 50%; height: 3px; background: var(--accent); box-shadow: 0 0 18px 6px rgba(14, 122, 98, 0.3); opacity: 0.85; }
-.demo-note { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); color: #0b5444; font-size: 13.5px; line-height: 1.4; }
+.scan-line { position: absolute; left: 0; right: 0; top: 50%; height: 3px; background: var(--on-photo); box-shadow: 0 0 18px 6px rgba(14, 122, 98, 0.3); opacity: 0.85; }
+.demo-note { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-text); font-size: 13.5px; line-height: 1.4; }
 .read-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
 .read-steps li { display: flex; align-items: center; gap: 10px; color: var(--text-2); }
 .read-steps li::before { content: ''; flex: none; box-sizing: border-box; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); }
 .read-steps li[data-state='now'] { color: var(--text); font-weight: 600; }
 .read-steps li[data-state='now']::before { border-color: var(--accent); border-top-color: transparent; }
-.read-steps li[data-state='done']::before { border-color: var(--accent); background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M5 9.2l2.6 2.6L13 6.4' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 18px no-repeat; }
+.read-steps li[data-state='done']::before { border-color: var(--accent); background: var(--accent) var(--tick) center / 18px no-repeat; }
 .snap-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .snap-actions .btn { flex: 1 1 auto; white-space: nowrap; }
 /* Copy prompt mode: three numbered steps, the last one a box for the answer. */
@@ -704,7 +779,7 @@ button.part-card:hover img { transform: translateY(-5px) scale(1.05); }
 
 /* Parts library: the list of chips, one chip in 3D, and what is known about it. */
 /* One weight in every state, so no link moves its neighbour. */
-.nav-link { display: flex; align-items: center; gap: 8px; border: 0; border-radius: 999px; background: none; padding: 5px 14px 5px 6px; font-size: 15px; font-weight: 600; line-height: 1.4; white-space: nowrap; color: #41474e; transition: background 0.15s, color 0.15s; }
+.nav-link { display: flex; align-items: center; gap: 8px; border: 0; border-radius: 999px; background: none; padding: 5px 14px 5px 6px; font-size: 15px; font-weight: 600; line-height: 1.4; white-space: nowrap; color: var(--nav); transition: background 0.15s, color 0.15s; }
 .nav-link:hover { background: var(--card); color: var(--text); }
 .nav-link:is([aria-current='page'], [aria-pressed='true']) { background: var(--card); color: var(--text); }
 .nav-dot { display: grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 50%; background: var(--accent-soft); color: var(--accent); transition: background 0.15s, color 0.15s; }
@@ -719,9 +794,9 @@ button.part-card:hover img { transform: translateY(-5px) scale(1.05); }
 .pin-dot { width: 12px; height: 12px; margin: 3px; border-radius: 50%; background: #9aa0a6; }
 .pin-label[data-type='plus'] .pin-dot { background: var(--rail-plus); }
 .pin-label[data-type='minus'] .pin-dot { background: var(--text); }
-.pin-label[data-type='supply'] .pin-number { background: var(--rail-plus); color: #fff; }
-.pin-label[data-type='negative-supply'] .pin-number { background: var(--rail-minus); color: #fff; }
-.pin-label[data-type='ground'] .pin-number { background: var(--text); color: #fff; }
+.pin-label[data-type='supply'] .pin-number { background: var(--rail-plus); color: var(--card); }
+.pin-label[data-type='negative-supply'] .pin-number { background: var(--rail-minus); color: var(--card); }
+.pin-label[data-type='ground'] .pin-number { background: var(--text); color: var(--card); }
 .pin-label[data-type='nc'] .pin-name { color: var(--text-2); font-weight: 400; }
 .pin-label[aria-pressed='true'] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); z-index: 1; }
 .report { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
@@ -800,7 +875,7 @@ html:has(.menu[open]) { overflow: hidden; }
 /* A circuit drawn from nothing: the sheet, and the list of parts next to it. */
 .sch[data-paper] { touch-action: none; }
 .sch .sch-dots { fill: url(#sch-dots); stroke: none; pointer-events: none; }
-.sch pattern circle { fill: #cfd4cd; }
+.sch pattern circle { fill: var(--dot); }
 .sch .sch-leg { fill: var(--card); stroke: var(--accent); stroke-width: 1.6; pointer-events: none; }
 .sch .sch-leg.sch-pin-from { fill: var(--accent); }
 .sch .sch-pulled { stroke: var(--accent); stroke-width: 2.2; stroke-dasharray: 6 4; pointer-events: none; }
@@ -836,7 +911,7 @@ html:has(.menu[open]) { overflow: hidden; }
 .todo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; color: var(--text-2); }
 .todo button, .todo b { padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--text); font-size: 13px; font-weight: 400; }
 .todo button:hover { border-color: var(--accent); }
-.todo [data-wrong] { border-color: #efc9c9; color: var(--error); }
+.todo [data-wrong] { border-color: var(--error-line); color: var(--error); }
 .todo-ready { color: var(--accent); }
 .kinds.usual { flex-wrap: nowrap; }
 .kinds.usual button { flex: 1 1 auto; padding-inline: 2px; color: var(--text); }

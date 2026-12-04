@@ -49,7 +49,7 @@ function HandWithIron() {
   return (
     <g transform="rotate(-55)">
       {/* The cord leaves the grip and drops out of the picture beside the arm. */}
-      <path d="M86 0C100 0 106 10 104 26S98 140 104 320" fill="none" stroke="#2b2d30" strokeWidth={3} strokeLinecap="round" />
+      <path d="M86 0C100 0 106 10 104 26S98 140 104 320" fill="none" stroke="var(--cable)" strokeWidth={3} strokeLinecap="round" />
       <g transform="translate(50 0)">
         <PinchHandBack />
       </g>

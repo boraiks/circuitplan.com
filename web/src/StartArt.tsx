@@ -113,7 +113,7 @@ function CheckBadge({ x, y, r = 11, className }: { x: number; y: number; r?: num
   return (
     <g className={className}>
       <circle cx={x} cy={y} r={r} fill="var(--accent)" />
-      <path d={`M${x - r * 0.45} ${y}l${r * 0.33} ${r * 0.33} ${r * 0.6} -${r * 0.66}`} fill="none" stroke="#fff" strokeWidth={r * 0.22} strokeLinecap="round" strokeLinejoin="round" />
+      <path d={`M${x - r * 0.45} ${y}l${r * 0.33} ${r * 0.33} ${r * 0.6} -${r * 0.66}`} fill="none" stroke="var(--on-accent)" strokeWidth={r * 0.22} strokeLinecap="round" strokeLinejoin="round" />
     </g>
   );
 }
@@ -155,7 +155,7 @@ export function SnapArt() {
           <path d="M110 -2v6M110 20v6M96 12h6M118 12h6M100 2l4 4M120 2l-4 4" {...ink} strokeWidth={2} />
         </g>
       </g>
-      <rect className="snap-glow" x={0} y={0} width={220} height={150} fill="#fff" />
+      <rect className="snap-glow" x={0} y={0} width={220} height={150} fill="var(--flash)" />
     </svg>
   );
 }

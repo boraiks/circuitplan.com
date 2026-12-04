@@ -7,7 +7,7 @@ export function FinishTick({ still = false }: { still?: boolean }) {
       <circle className="finish-track" cx="32" cy="32" r="28" fill="none" stroke="var(--accent-soft)" strokeWidth="4" />
       <circle className="finish-ring" cx="32" cy="32" r="28" pathLength={1} transform="rotate(-90 32 32)" fill="none" stroke="var(--accent)" strokeWidth="4" />
       <circle className="finish-disc" cx="32" cy="32" r="30" fill="var(--accent)" />
-      <path className="finish-mark" d="M19 33l9 9 18-20" pathLength={1} fill="none" stroke="#fff" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path className="finish-mark" d="M19 33l9 9 18-20" pathLength={1} fill="none" stroke="var(--on-accent)" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
