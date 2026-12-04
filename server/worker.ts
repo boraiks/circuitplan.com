@@ -1,14 +1,19 @@
-// The site on Cloudflare: the built pages, and the reader at /api/read.
+// The site on Cloudflare: the built pages, the reader at /api/read, and the photos people choose to
+// give at /api/keep.
 
 import { DurableObject } from 'cloudflare:workers';
+import { deleteOld, handleKeep, KEEP_CAPS } from './keep.ts';
+import type { Bucket } from './keep.ts';
 import { capsFrom, nameFor, PRICE, spend } from './limits.ts';
 import type { Caps } from './limits.ts';
-import { handleRead } from './read.ts';
+import { fromHere, handleRead } from './read.ts';
 import type { ReadEnv } from './read.ts';
 
 interface Env extends ReadEnv {
   ASSETS: { fetch(request: Request): Promise<Response> };
   READS: { getByName(name: string): { take(network: string, caps: Caps, cents: number): Promise<boolean> } };
+  // Without it, no photo can be given.
+  PHOTOS?: Bucket;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -29,17 +34,29 @@ export class Reads extends DurableObject<Env> {
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    if (new URL(request.url).pathname !== '/api/read') return env.ASSETS.fetch(request);
+    const { pathname } = new URL(request.url);
+    if (pathname !== '/api/read' && pathname !== '/api/keep') return env.ASSETS.fetch(request);
     const day = new Date().toISOString().slice(0, 10);
+    // No count, no read: when the counts can't be reached, nothing is spent.
+    const take = async (counts: string, caps: Caps, amount: number) => {
+      const address = request.headers.get('cf-connecting-ip');
+      if (!address) return false;
+      const network = await nameFor(address, day, env.ANTHROPIC_API_KEY ?? '');
+      return env.READS.getByName(counts).take(network, caps, amount);
+    };
+    if (pathname === '/api/keep') {
+      if (!fromHere(request)) return Response.json({ kept: false }, { status: 403 });
+      return handleKeep(request, { bucket: env.PHOTOS, take: () => take(`keep ${day}`, KEEP_CAPS, 1) });
+    }
     return handleRead(request, env, {
-      // No count, no read: when the counts can't be reached, nothing is spent.
-      take: async (look) => {
-        const address = request.headers.get('cf-connecting-ip');
-        if (!address) return false;
-        const network = await nameFor(address, day, env.ANTHROPIC_API_KEY ?? '');
-        return env.READS.getByName(day).take(network, capsFrom(env), PRICE[look]);
-      },
+      take: (look) => take(day, capsFrom(env), PRICE[look]),
+      keep: !!env.PHOTOS,
       log: (line) => console.log(line),
     });
+  },
+
+  // Once a day.
+  async scheduled(_event: unknown, env: Env): Promise<void> {
+    if (env.PHOTOS) await deleteOld(env.PHOTOS);
   },
 };

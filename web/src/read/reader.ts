@@ -23,6 +23,8 @@ export interface Readers {
   first: SchematicReader;
   twin?: SchematicReader;
   second?: SchematicReader;
+  // A photo can be given, to make reading better.
+  keep?: boolean;
 }
 
 export class ReadFailed extends Error {
@@ -90,7 +92,7 @@ async function find(): Promise<Readers> {
   try {
     const response = await fetch(API, { signal: AbortSignal.timeout(5000) });
     const status: ReadStatus = await response.json();
-    return response.ok && status.ready === true ? BUILT_IN : DEMO;
+    return response.ok && status.ready === true ? { ...BUILT_IN, keep: status.keep === true } : DEMO;
   } catch {
     // No server, or no connection just now: ask again next time.
     found = undefined;

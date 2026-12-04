@@ -95,9 +95,6 @@
   --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M5 9.2l2.6 2.6L13 6.4' fill='none' stroke='%2306231b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   color-scheme: dark;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) { background: #121517; color-scheme: dark; }
-}
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
@@ -183,7 +180,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
   /* The photo, one question and one button: all on one screen. */
   .app:has(.snap-panel) { height: 100vh; height: 100dvh; }
   .main.snap { flex: 1; grid-template-rows: minmax(260px, 1fr) auto; }
-  .snap-panel { min-height: 182px; }
+  .snap-panel { min-height: 222px; }
   .snap-panel .part-title { font-size: 22px; }
   /* In the lab the phone lies next to the board: Back and Next stay under the thumb. */
   .actions { position: sticky; bottom: 0; background: var(--card); padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
@@ -573,6 +570,8 @@ button.part-card:hover img { transform: translateY(-5px) scale(1.05); }
 .part-foot [data-state='ai'] { color: var(--warn-text); }
 .part-foot button { border: 0; background: none; padding: 0; color: inherit; text-decoration: underline; }
 .snap-note button { border: 0; background: none; padding: 0; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.snap-keep { display: flex; align-items: center; gap: 10px; font-size: 14px; cursor: pointer; }
+.snap-keep input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .photo-tools { display: flex; flex: none; gap: 8px; padding-top: 12px; }
 .photo-tools[data-off] { visibility: hidden; }
 .photo-tools button { display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px 6px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-size: 14px; }
@@ -1090,7 +1089,7 @@ html:has(.menu[open]) { overflow: hidden; }
   /* The names of the legs are small, but a finger may land beside them. */
   .pin-label::after { content: ''; position: absolute; inset: calc(-1px * var(--reach, 0)) -6px; }
   .stages button { min-height: 44px; }
-  .gh-star, .share-button, .nav-link, .kinds button, .btn.small, .fold summary, .finish summary, .read-notes summary, .photo-tools button, .part-foot button, .finish-picture { min-height: 44px; }
+  .gh-star, .share-button, .nav-link, .kinds button, .btn.small, .fold summary, .finish summary, .read-notes summary, .photo-tools button, .part-foot button, .finish-picture, .snap-keep { min-height: 44px; }
   .kinds button, .btn.small { padding-inline: 16px; font-size: 15px; }
   .fold summary, .finish summary, .read-notes summary { display: list-item; padding: 11px 0; }
   .fold summary { margin: -8px 0; }

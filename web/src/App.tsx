@@ -12,6 +12,7 @@ import { CheckScreen } from './check/CheckScreen.tsx';
 import { DrawScreen } from './check/DrawScreen.tsx';
 import { DebugScreen } from './DebugScreen.tsx';
 import { useImagePaste } from './read/drop.ts';
+import { giveBuilt } from './read/give.ts';
 import { ImageError, prepareImage } from './read/image.ts';
 import type { PreparedImage } from './read/image.ts';
 import { SnapScreen } from './read/SnapScreen.tsx';
@@ -33,7 +34,7 @@ import type { Screen } from './route.ts';
 import { FINISH_MS } from './scene/BoardScene.ts';
 import type { ViewMode } from './scene/BoardScene.ts';
 import { has3D } from './scene/has3d.ts';
-import { keepAnswer, keepDrawing, keepPhoto, keepRails, keepWork, keptDrawing, keptPhoto, keptRails, keptWork } from './work.ts';
+import { keepAnswer, keepDrawing, keepGiven, keepPhoto, keepRails, keepWork, keptDrawing, keptPhoto, keptRails, keptWork } from './work.ts';
 import type { Work } from './work.ts';
 
 const VIEWS: { id: ViewMode; label: string }[] = [
@@ -347,6 +348,7 @@ export function App() {
   const openBuild = () => {
     // A circuit that was changed starts its build from the first step.
     if (circuit && !passed) forgetStep(circuit);
+    if (circuit && reading && !reading.demo && !reading.shared && !reading.drawn) giveBuilt(circuit);
     setPassed(true);
     go({ screen: 'build' });
   };
@@ -364,6 +366,7 @@ export function App() {
       });
       keepPhoto(prepared);
       keepAnswer(null);
+      keepGiven(null);
       if (currentRoute().screen !== 'paste') go({ screen: 'snap' });
     } catch (e) {
       if (ticket === opening.current) setImageError(e instanceof ImageError ? e.message : "That image couldn't be opened. Try a JPG or PNG.");

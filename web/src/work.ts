@@ -26,6 +26,7 @@ const DRAWING = 'circuitplan:drawing';
 const PHOTO = 'circuitplan:photo';
 const ANSWER = 'circuitplan:answer';
 const RAILS = 'circuitplan:rails';
+const GIVEN = 'circuitplan:given';
 
 // Storage can be blocked or full. Then the work just isn't kept.
 function keep(key: string, value: unknown): void {
@@ -105,10 +106,14 @@ export function keptPhoto(): PreparedImage | null {
 export const keepAnswer = (raw: unknown): void => keep(ANSWER, raw);
 export const keptAnswer = (): unknown => kept(ANSWER);
 
+// The name of the photo on screen on the server, if the student chose to give it.
+export const keepGiven = (name: string | null): void => keep(GIVEN, name);
+export const keptGiven = (): string | undefined => (kept(GIVEN) as string | null) ?? undefined;
+
 // Which colours are where on the student's board: asked once, and kept for the next circuit.
 export const keepRails = (order: RailOrder): void => keep(RAILS, railOrderId(order));
 export const keptRails = (): RailOrder | undefined => RAIL_ORDERS.find((o) => railOrderId(o) === kept(RAILS));
 
 export function forgetWork(): void {
-  for (const key of [WORK, DRAWING, PHOTO, ANSWER]) keep(key, null);
+  for (const key of [WORK, DRAWING, PHOTO, ANSWER, GIVEN]) keep(key, null);
 }

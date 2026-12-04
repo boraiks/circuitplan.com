@@ -52,8 +52,8 @@ async function ask(request: Request, { env = { ANTHROPIC_API_KEY: KEY } as ReadE
 
 test('GET says if the reader is on, and never spends anything', async () => {
   const on = await ask(new Request(URL_HERE));
-  assert.deepEqual(on.json, { ready: true });
-  for (const env of [{}, { ANTHROPIC_API_KEY: '' }, { ANTHROPIC_API_KEY: '  ' }]) assert.deepEqual((await ask(new Request(URL_HERE), { env })).json, { ready: false });
+  assert.deepEqual(on.json, { ready: true, keep: false });
+  for (const env of [{}, { ANTHROPIC_API_KEY: '' }, { ANTHROPIC_API_KEY: '  ' }]) assert.deepEqual((await ask(new Request(URL_HERE), { env })).json, { ready: false, keep: false });
   assert.equal(on.sent.length, 0);
   assert.equal(on.taken, 0);
 });

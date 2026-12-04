@@ -130,6 +130,10 @@ this schematic", to Claude through our server. Our server passes it on and keeps
 make Claude, normally delete it within 30 days and don't train on it. A share link holds the circuit
 itself, not the photo, and nothing is uploaded to make it.
 
+If you tick "Keep my photo to improve CircuitPlan", we keep that photo, what was read from it and the
+circuit you build from it, for a year. Nothing says whose it is, only we can see it, and the box is never
+ticked for you.
+
 ## What's next
 
 - [ ] **More boards:** half size, and boards with their power rails split in the middle.

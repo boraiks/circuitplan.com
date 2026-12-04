@@ -1,6 +1,7 @@
 // The built-in reader. A picture comes in, a vision model says what is drawn on it, and the
 // answer goes back as it is: the site checks it against the catalog. The key stays here. The
-// picture is passed on and forgotten: nothing is stored and nothing of it is logged.
+// picture is passed on and forgotten: nothing is stored and nothing of it is logged. (A photo that
+// someone chooses to give comes another way: keep.ts.)
 
 import Anthropic from '@anthropic-ai/sdk';
 import { READING_PROMPT, READING_SCHEMA } from '../core/src/reading-prompt.ts';
@@ -20,6 +21,8 @@ export interface ReadEnv {
 export interface ReadOptions {
   // Takes what a look costs from what there is to spend today. False when not enough is left.
   take: (look: Look) => Promise<boolean>;
+  // There is a place for photos that people choose to give.
+  keep?: boolean;
   fetch?: typeof fetch;
   log?: (line: string) => void;
 }
@@ -69,7 +72,7 @@ const answer = (body: ReadAnswer | ReadStatus, status = 200) => Response.json(bo
 const fail = (error: ReadError) => answer({ error }, STATUS[error]);
 
 // Only the site itself may ask: another site's page can't spend the credit through its visitors.
-function fromHere(request: Request): boolean {
+export function fromHere(request: Request): boolean {
   const site = request.headers.get('sec-fetch-site');
   if (site !== null && site !== 'same-origin') return false;
   const origin = request.headers.get('origin');
@@ -109,7 +112,7 @@ function reason(e: unknown): ReadError {
 
 export async function handleRead(request: Request, env: ReadEnv, options: ReadOptions): Promise<Response> {
   const key = env.ANTHROPIC_API_KEY?.trim();
-  if (request.method === 'GET') return answer({ ready: !!key });
+  if (request.method === 'GET') return answer({ ready: !!key, keep: !!options.keep });
   if (request.method !== 'POST') return answer({ error: 'bad-request' }, 405);
   if (!fromHere(request)) return answer({ error: 'bad-request' }, 403);
   if (!key) return fail('off');

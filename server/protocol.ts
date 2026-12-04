@@ -5,6 +5,8 @@
 
 export interface ReadStatus {
   ready: boolean;
+  // There is a place for photos that people choose to give.
+  keep?: boolean;
 }
 
 export interface ReadRequest {
@@ -21,3 +23,13 @@ export type Look = 1 | 2 | 3;
 export type ReadError = 'off' | 'limit' | 'busy' | 'unreadable' | 'bad-request' | 'failed';
 
 export type ReadAnswer = { reading: unknown } | { error: ReadError };
+
+// And at /api/keep: first a photo that its owner chose to give, as a JPEG, which gets a name. Then,
+// under that name, the circuit that was read from it and the one that was built.
+export interface KeepCircuit {
+  name: string;
+  at: 'read' | 'built';
+  circuit: unknown;
+}
+
+export type KeepAnswer = { kept: true; name: string } | { kept: false };

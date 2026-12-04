@@ -5,6 +5,7 @@ import { ReadingError } from '../../../core/src/reading.ts';
 import type { ReadingResult } from '../../../core/src/reading.ts';
 import { catalog } from '../data.ts';
 import { useImageDrop } from './drop.ts';
+import { givePhoto } from './give.ts';
 import { rotateImage } from './image.ts';
 import type { PreparedImage } from './image.ts';
 import { PastePanel } from './PastePanel.tsx';
@@ -51,6 +52,8 @@ const FAILED: Record<ReadError, string> = {
 export function SnapScreen({ photo, imageError, onImage, pasting, onPasting, onRead }: Props) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [told, setTold] = useState(false);
+  // Asked for every photo anew.
+  const [give, setGive] = useState(false);
   const [error, setError] = useState('');
   // Undefined while the site is being asked if its reader is on.
   const [readers, setReaders] = useState<Readers | undefined>();
@@ -65,6 +68,7 @@ export function SnapScreen({ photo, imageError, onImage, pasting, onPasting, onR
     abort.current?.abort();
     setPhase('idle');
     setError('');
+    setGive(false);
   }, [photo]);
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -116,12 +120,14 @@ export function SnapScreen({ photo, imageError, onImage, pasting, onPasting, onR
         at,
       );
       if (ctrl.signal.aborted) return;
+      if (give && !first.demo) void givePhoto(photo, result.circuit);
       // Long enough for the last step to register; checking and comparing are instant.
       setPhase('done');
       await new Promise((r) => setTimeout(r, 450));
       if (!ctrl.signal.aborted) onRead(result, first.demo);
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
+      if (give && !first.demo && (e instanceof ReadingError || (e instanceof ReadFailed && e.why === 'unreadable'))) void givePhoto(photo, undefined);
       setPhase('idle');
       setError(
         e instanceof ReadingError ? UNREADABLE : e instanceof ReadFailed ? FAILED[e.why] : 'Reading failed. Check your connection and try again.',
@@ -206,6 +212,12 @@ export function SnapScreen({ photo, imageError, onImage, pasting, onPasting, onR
                   </button>
                 )}
               </div>
+              {readers?.keep && !demo && (
+                <label className="snap-keep">
+                  <input type="checkbox" checked={give} onChange={(e) => setGive(e.target.checked)} />
+                  Keep my photo to improve CircuitPlan
+                </label>
+              )}
               <div className="detail snap-note">
                 {demo ? (
                   <button onClick={read}>Show a demo with the example</button>
@@ -216,7 +228,7 @@ export function SnapScreen({ photo, imageError, onImage, pasting, onPasting, onR
                   </span>
                 ) : (
                   <>
-                    We don't keep your photo. <button onClick={() => setTold(true)}>Who reads it?</button>
+                    {give ? 'Kept for a year. Hide any names.' : "We don't keep your photo."} <button onClick={() => setTold(true)}>Who reads it?</button>
                   </>
                 )}
               </div>

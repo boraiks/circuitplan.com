@@ -17,5 +17,8 @@
   },
   "exports": {
     "Reads": { "type": "durable-object", "storage": "sqlite" }
-  }
+  },
+  // Photos people choose to give (server/keep.ts). Old ones are deleted every night.
+  "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "circuitplan-photos" }],
+  "triggers": { "crons": ["17 3 * * *"] }
 }
