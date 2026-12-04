@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { deleteOld, handleKeep } from '../keep.ts';
+import { deleteOld, handleKeep, KEEP_CAPS, KEEP_DAYS, MAX_CIRCUIT, MAX_PHOTO } from '../keep.ts';
 import type { Bucket } from '../keep.ts';
 
 function bucketOf(files = new Map<string, unknown>()): Bucket & { files: Map<string, unknown> } {
@@ -39,7 +39,7 @@ test('the circuits go with a photo that is there, once each', async () => {
 test('anything else is turned away, and nothing of it is kept', async () => {
   const bucket = bucketOf();
   assert.equal((await photo(bucket, 'not a picture')).status, 400);
-  assert.equal((await photo(bucket, new Uint8Array(3_000_001).fill(0xff))).status, 400);
+  assert.equal((await photo(bucket, new Uint8Array(MAX_PHOTO + 1).fill(0xff))).status, 400);
   assert.equal((await photo(bucket, JPEG, async () => false)).status, 429);
   assert.equal((await photo(undefined)).status, 503);
   assert.equal((await handleKeep(post('x', 'text/plain'), { bucket, take: async () => true })).status, 400);
@@ -47,8 +47,13 @@ test('anything else is turned away, and nothing of it is kept', async () => {
   const { name } = await (await photo(bucket)).json();
   for (const body of [null, [], {}, { name: '../x', at: 'read', circuit: { parts: [] } }, { name, at: 'other', circuit: { parts: [] } }, { name, at: 'read', circuit: null }, { name, at: 'read', circuit: { parts: 'x' } }])
     assert.equal((await circuit(bucket, body)).status, 400, JSON.stringify(body));
-  assert.equal((await circuit(bucket, { name, at: 'read', circuit: { parts: ['x'.repeat(100_001)] } })).status, 413);
+  assert.equal((await circuit(bucket, { name, at: 'read', circuit: { parts: ['x'.repeat(MAX_CIRCUIT)] } })).status, 413);
   assert.equal(bucket.files.size, 1);
+});
+
+test('it never grows past what is free', () => {
+  // The last day before a night's cleaning, too.
+  assert.ok(KEEP_CAPS.everyone * (MAX_PHOTO + 2 * MAX_CIRCUIT) * (KEEP_DAYS + 2) < 10e9);
 });
 
 test('after a year they are deleted', async () => {

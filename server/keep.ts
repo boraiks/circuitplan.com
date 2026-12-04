@@ -19,12 +19,14 @@ export interface KeepOptions {
   now?: Date;
 }
 
-// Photos a day: at most 3 MB each, and free up to 10 GB altogether.
-export const KEEP_CAPS = { network: 6, everyone: 25 };
+// Photos a day. Storage is free up to 10 GB, and a whole year of the largest ones stays below that:
+// a test makes sure of it.
+export const KEEP_CAPS = { network: 5, everyone: 20 };
 export const KEEP_DAYS = 365;
 
-const MAX_PHOTO = 3_000_000;
-const MAX_CIRCUIT = 100_000;
+// In bytes. The site's own photos are at most 1600 pixels a side, mostly half of this.
+export const MAX_PHOTO = 1_200_000;
+export const MAX_CIRCUIT = 50_000;
 const NAME = /^\d{4}-\d\d-\d\d\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 const day = (at: Date) => at.toISOString().slice(0, 10);
@@ -44,7 +46,7 @@ async function photo(request: Request, bucket: Bucket, { take, now = new Date() 
 
 async function circuit(request: Request, bucket: Bucket): Promise<Response> {
   const text = await request.text();
-  if (text.length > MAX_CIRCUIT) return no(413);
+  if (new TextEncoder().encode(text).length > MAX_CIRCUIT) return no(413);
   let body: { name?: unknown; at?: unknown; circuit?: { parts?: unknown } | null };
   try {
     body = JSON.parse(text);
@@ -56,7 +58,7 @@ async function circuit(request: Request, bucket: Bucket): Promise<Response> {
   // It goes with a photo, and only once.
   const key = `${name}-${at}.json`;
   if (!(await bucket.head(`${name}.jpg`)) || (await bucket.head(key))) return no(409);
-  await bucket.put(key, JSON.stringify(body.circuit, null, 2), { httpMetadata: { contentType: 'application/json' } });
+  await bucket.put(key, JSON.stringify(body.circuit), { httpMetadata: { contentType: 'application/json' } });
   return answer({ kept: true, name });
 }
 
