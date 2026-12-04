@@ -27,12 +27,11 @@ interface Props {
 type Phase = 'idle' | ReadStep | 'done';
 
 const STEPS: Record<ReadStep, string> = {
-  reading: 'Reading the schematic',
-  checking: 'Checking parts and pins against our parts list',
-  rereading: 'Some spots are unclear, so looking closer',
+  reading: 'Reading your schematic',
+  checking: 'Checking the parts',
+  rereading: 'Some spots are unclear, looking closer',
   comparing: 'Comparing the reads',
 };
-const ORDER: ReadStep[] = ['reading', 'checking', 'rereading', 'comparing'];
 
 const UNREADABLE = "Couldn't make out a schematic in this photo. Try a sharper, straighter photo with the whole circuit in view, or a screenshot.";
 const FAILED: Record<ReadError, string> = {
@@ -46,13 +45,11 @@ const FAILED: Record<ReadError, string> = {
 
 // Stage 1, Snap: the photo the student chose, and one button to read it. Where the site's own
 // reader is off, that button opens copy prompt mode (PastePanel.tsx) and the demo reading is
-// the second choice. The steps shown are
-// the real ones: the reader (a vision model, or the demo) reads the picture, the answer is
-// checked against the verified catalog here in the browser, and only if something was
-// unclear is it read a second time and the two reads compared.
+// the second choice. The step shown is the real one: the reader (a vision model, or the demo)
+// reads the picture, the answer is checked against the verified catalog here in the browser, and
+// only if something was unclear is it read again and the reads compared.
 export function SnapScreen({ photo, imageError, onImage, pasting, onPasting, onRead }: Props) {
   const [phase, setPhase] = useState<Phase>('idle');
-  const [twice, setTwice] = useState(false);
   const [told, setTold] = useState(false);
   const [error, setError] = useState('');
   // Undefined while the site is being asked if its reader is on.
@@ -103,11 +100,8 @@ export function SnapScreen({ photo, imageError, onImage, pasting, onPasting, onR
     const ctrl = new AbortController();
     abort.current = ctrl;
     setError('');
-    setTwice(false);
     const at = (step: ReadStep) => {
-      if (ctrl.signal.aborted) return;
-      if (step === 'rereading') setTwice(true);
-      setPhase(step);
+      if (!ctrl.signal.aborted) setPhase(step);
     };
     const { first, twin, second } = readers;
     try {
@@ -141,8 +135,6 @@ export function SnapScreen({ photo, imageError, onImage, pasting, onPasting, onR
   };
 
   const demo = !!readers?.first.demo;
-  const shown = twice ? ORDER : ORDER.slice(0, 2);
-  const now = phase === 'done' ? shown.length : ORDER.indexOf(phase as ReadStep);
 
   return (
     <main className="main snap">
@@ -150,6 +142,32 @@ export function SnapScreen({ photo, imageError, onImage, pasting, onPasting, onR
         <div className="photo-frame">
           <img src={photo.url} alt="Your schematic" className="photo" />
           <span className="scan-corners" aria-hidden="true" />
+        </div>
+        {/* They keep their place while they are out of use, so that the photo doesn't jump. */}
+        <div className="photo-tools" data-off={phase !== 'idle' || pasting ? '' : undefined}>
+          <button onClick={rotate}>
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M13 8a5 5 0 1 1-1.6-3.7M11.6 1.6v2.9H8.7" />
+            </svg>
+            Rotate
+          </button>
+          <button onClick={() => picker.current?.click()}>
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M2 3.5h12v9H2zM2 10.5l3.4-3 2.6 2.2 2.4-1.8 3.6 2.8" />
+            </svg>
+            Change
+          </button>
+          <input
+            ref={picker}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) onImage(file);
+            }}
+          />
         </div>
         {phase !== 'idle' && (
           <div className="scan" aria-hidden="true">
@@ -167,79 +185,53 @@ export function SnapScreen({ photo, imageError, onImage, pasting, onPasting, onR
           )}
         </section>
       ) : (
-        <section className="panel step-panel">
-          <div>
-            <h1 className="part-title">Is the whole circuit in the picture?</h1>
-          </div>
-
-          {/* Only worth the space when there is something to do about it. */}
-          {!!advice?.length && (
-            <ul className="photo-advice">
-              {advice.map((a) => (
-                <li key={a}>{a}</li>
-              ))}
-            </ul>
-          )}
-
-          {phase !== 'idle' && (
-            <ol className="read-steps" aria-live="polite">
-              {shown.map((step, i) => (
-                <li key={step} data-state={i < now ? 'done' : i === now ? 'now' : 'todo'}>
-                  {STEPS[step]}
-                </li>
-              ))}
-            </ol>
-          )}
-
-          {(error || imageError) && (
-            <div className="field-error" role="alert">
-              {error || imageError}
-            </div>
-          )}
-
-          <div className="snap-actions">
-            {phase === 'idle' ? (
-              <button className="btn next" disabled={!readers} onClick={demo ? () => onPasting(true) : read}>
-                {demo ? 'Read with my AI chat' : 'Read this schematic'}
-              </button>
-            ) : (
+        <section className="panel step-panel snap-panel">
+          {phase === 'idle' ? (
+            <>
+              <h1 className="part-title">Is the whole circuit in it?</h1>
+              {/* Only worth the space when there is something to do about it. */}
+              {advice?.[0] && <div className="photo-advice">{advice[0]}</div>}
+              {(error || imageError) && (
+                <div className="field-error" role="alert">
+                  {error || imageError}
+                </div>
+              )}
+              <div className="snap-actions">
+                <button className="btn next" disabled={!readers} onClick={demo ? () => onPasting(true) : read}>
+                  {demo ? 'Read with my AI chat' : 'Read this schematic'}
+                </button>
+                {error && !demo && (
+                  <button className="btn" onClick={() => onPasting(true)}>
+                    Read with my AI chat
+                  </button>
+                )}
+              </div>
+              <div className="detail snap-note">
+                {demo ? (
+                  <button onClick={read}>Show a demo with the example</button>
+                ) : told ? (
+                  <span role="status">
+                    Claude, an AI by Anthropic, reads it. Anthropic normally deletes it within 30 days and doesn't train on it.{' '}
+                    <button onClick={() => onPasting(true)}>Use my own AI chat</button>
+                  </span>
+                ) : (
+                  <>
+                    We don't keep your photo. <button onClick={() => setTold(true)}>Who reads it?</button>
+                  </>
+                )}
+              </div>
+            </>
+          ) : (
+            <div className="snap-reading">
+              <p className="reading-now" role="status" data-state={phase}>
+                {phase === 'done' ? 'Done' : STEPS[phase]}
+              </p>
+              <p className="detail">This can take a minute.</p>
               <button className="btn" onClick={cancel} disabled={phase === 'done'}>
                 Cancel
               </button>
-            )}
-          </div>
-          {readers && !demo && (
-            <div className="detail photo-note">
-              Your photo is sent only to be read. CircuitPlan doesn't keep it.{' '}
-              {told ? (
-                <span role="status">Claude, an AI by Anthropic, reads it. Anthropic normally deletes it within 30 days and doesn't train on it.</span>
-              ) : (
-                <button onClick={() => setTold(true)}>Who reads it?</button>
-              )}
             </div>
           )}
-          <div className="snap-links">
-            <button onClick={rotate} disabled={phase !== 'idle'}>
-              Rotate
-            </button>
-            <button onClick={() => picker.current?.click()} disabled={phase !== 'idle'}>
-              Choose another
-            </button>
-            <button onClick={demo ? read : () => onPasting(true)} disabled={phase !== 'idle' || !readers}>
-              {demo ? 'Show a demo with the example' : 'Read with my AI chat'}
-            </button>
-            <input
-              ref={picker}
-              type="file"
-              accept="image/*"
-              hidden
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = '';
-                if (file) onImage(file);
-              }}
-            />
-          </div>
         </section>
       )}
     </main>

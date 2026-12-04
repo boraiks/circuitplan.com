@@ -6,6 +6,17 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#F4F5F3" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#121517" media="(prefers-color-scheme: dark)" />
+    <script>
+      // Before anything is drawn: the theme the visitor picked, or that of the device (src/theme.ts).
+      (function () {
+        var theme;
+        try {
+          theme = localStorage.getItem('circuitplan:theme');
+        } catch (e) {}
+        if (theme !== 'light' && theme !== 'dark') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
     <title>CircuitPlan</title>
     <meta name="description" content="Turn a photo of a lab schematic into a breadboard, one step at a time in 3D. Free and open source." />
     <link rel="canonical" href="https://circuitplan.com/" />

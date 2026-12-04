@@ -16,6 +16,7 @@ import { ImageError, prepareImage } from './read/image.ts';
 import type { PreparedImage } from './read/image.ts';
 import { SnapScreen } from './read/SnapScreen.tsx';
 import { GitHubStar } from './GitHubStar.tsx';
+import { ThemeButton } from './ThemeButton.tsx';
 import { StartScreen } from './StartScreen.tsx';
 import { Logo } from './Logo.tsx';
 import { DrawIcon, HowIcon, Menu, PartsIcon } from './Menu.tsx';
@@ -420,7 +421,12 @@ export function App() {
             </button>
           </nav>
         )}
-        {PAGES.has(screen) && <GitHubStar />}
+        {PAGES.has(screen) && (
+          <>
+            <GitHubStar />
+            <ThemeButton />
+          </>
+        )}
         {!PAGES.has(screen) && (
           screen === 'draw' || (screen === 'build' && drawn) ? (
             <Stages names={['Draw', 'Build']} at={screen === 'build' ? 1 : 0} open={[true, ready]} onOpen={(i) => go({ screen: i === 1 ? 'build' : 'draw' })} />
@@ -433,7 +439,12 @@ export function App() {
             />
           )
         )}
-        {circuit && (screen === 'check' || screen === 'build') && <span className="circuit-title">{circuit.title}</span>}
+        {!PAGES.has(screen) && (
+          <div className="topbar-end">
+            {circuit && (screen === 'check' || screen === 'build') && <span className="circuit-title">{circuit.title}</span>}
+            <ThemeButton />
+          </div>
+        )}
       </header>
       {(screen === 'snap' || screen === 'paste') && photo ? (
         <SnapScreen

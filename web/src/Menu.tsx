@@ -8,6 +8,7 @@ import { SOURCE_URL } from './Footer.tsx';
 import { GitHubMark } from './GitHubStar.tsx';
 import { Logo } from './Logo.tsx';
 import { ShareItem } from './ShareButton.tsx';
+import { ThemeItem } from './ThemeButton.tsx';
 
 const icon = { width: 14, height: 14, viewBox: '0 0 14 14', 'aria-hidden': true, fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
@@ -107,12 +108,15 @@ export function Menu({ at, circuit, building, onCircuit, onNew, onDraw, onHow, o
             {item(<HowIcon />, 'How it works', onHow)}
             {item(<PartsIcon />, 'Parts', onParts, at === 'parts')}
           </nav>
-          <a className="menu-item menu-star" href={SOURCE_URL} target="_blank" rel="noreferrer" onClick={close}>
-            <span className="nav-dot">
-              <GitHubMark size={15} />
-            </span>
-            <span>Star on GitHub</span>
-          </a>
+          <div className="menu-list menu-end">
+            <ThemeItem />
+            <a className="menu-item" href={SOURCE_URL} target="_blank" rel="noreferrer" onClick={close}>
+              <span className="nav-dot">
+                <GitHubMark size={15} />
+              </span>
+              <span>Star on GitHub</span>
+            </a>
+          </div>
         </div>
       </dialog>
     </>
