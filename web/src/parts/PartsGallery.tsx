@@ -67,7 +67,7 @@ export function PartsGallery({ tab, onTab, onPart }: Props) {
   return (
     <main className="gallery">
       <div className="gallery-head">
-        <h1>{library.length} parts</h1>
+        <h1>{library.length} parts <span className="soft">and counting</span></h1>
         <div className="search">
           <SearchIcon />
           <input type="search" value={text} placeholder="Search, like 555 or op-amp" aria-label="Search parts" autoComplete="off" onChange={(e) => setText(e.target.value)} />

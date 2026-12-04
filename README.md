@@ -17,7 +17,7 @@
 
 <table>
   <tr>
-    <th width="25%">140 parts</th>
+    <th width="25%">140 parts and counting</th>
     <th width="25%">Pins from datasheets</th>
     <th width="25%">Checked twice</th>
     <th width="25%">Free</th>
