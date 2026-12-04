@@ -121,9 +121,10 @@ Photos of printed schematics and hand drawings have been tried little, so check 
 
 ## Privacy
 
-No account and no tracking. Your photo and circuit stay in your browser and are gone when you close
-the tab. The photo only goes to the AI chat you paste it into. A share link holds the circuit itself,
-not the photo, and nothing is uploaded to make it.
+No account and no tracking. Your circuit stays in your browser and is gone when you close the tab.
+Your photo leaves it only to be read: it goes to the AI chat you paste it into, or, if you press "Read
+this schematic", to Claude through our server. Our server passes it on and keeps nothing. A share link
+holds the circuit itself, not the photo, and nothing is uploaded to make it.
 
 ## What's next
 
@@ -153,11 +154,15 @@ npm run dev
 
 `npm test` runs the tests. `npm run build` makes the site in `web/dist`.
 
+Built-in reading needs your own Claude API key. Copy `.env.example` to `.env.local` and put the key in
+it. Without one, everything else still works.
+
 | Folder | What is in it |
 | --- | --- |
 | `catalog/` | the parts and their datasheet sources |
 | `core/` | reading, checking, placing and steps, with no dependencies |
 | `web/` | the site: React and Three.js |
+| `server/` | built-in reading: it has the key and the daily limits |
 | `fixtures/` | example circuits for the app and the tests |
 
 ## License

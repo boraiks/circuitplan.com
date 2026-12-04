@@ -9,7 +9,9 @@ import { rotateImage } from './image.ts';
 import type { PreparedImage } from './image.ts';
 import { PastePanel } from './PastePanel.tsx';
 import { checkPhoto } from './quality.ts';
-import { readers } from './reader.ts';
+import { findReaders, ReadFailed } from './reader.ts';
+import type { Readers } from './reader.ts';
+import type { ReadError } from '../../../server/protocol.ts';
 
 interface Props {
   photo: PreparedImage;
@@ -32,9 +34,19 @@ const STEPS: Record<ReadStep, string> = {
 };
 const ORDER: ReadStep[] = ['reading', 'checking', 'rereading', 'comparing'];
 
-// Stage 1, Snap: the photo the student chose, and one button to read it. While no reading
-// model is connected, that button opens copy prompt mode (PastePanel.tsx) and the demo
-// reading is the second choice. The steps shown are
+const UNREADABLE = "Couldn't make out a schematic in this photo. Try a sharper, straighter photo with the whole circuit in view, or a screenshot.";
+const FAILED: Record<ReadError, string> = {
+  off: 'Reading is off right now. Read it with your own AI chat instead.',
+  limit: "Today's free reads are used up. Read it with your own AI chat instead, or come back tomorrow.",
+  busy: 'The reader is busy. Try again in a minute.',
+  unreadable: UNREADABLE,
+  'bad-request': "This photo couldn't be sent. Try another one.",
+  failed: 'Reading failed. Try again, or read it with your own AI chat.',
+};
+
+// Stage 1, Snap: the photo the student chose, and one button to read it. Where the site's own
+// reader is off, that button opens copy prompt mode (PastePanel.tsx) and the demo reading is
+// the second choice. The steps shown are
 // the real ones: the reader (a vision model, or the demo) reads the picture, the answer is
 // checked against the verified catalog here in the browser, and only if something was
 // unclear is it read a second time and the two reads compared.
@@ -42,6 +54,8 @@ export function SnapScreen({ photo, imageError, onImage, pasting, onPasting, onR
   const [phase, setPhase] = useState<Phase>('idle');
   const [twice, setTwice] = useState(false);
   const [error, setError] = useState('');
+  // Undefined while the site is being asked if its reader is on.
+  const [readers, setReaders] = useState<Readers | undefined>();
   // Advice on the photo; undefined while it is being looked at.
   const [advice, setAdvice] = useState<string[] | undefined>();
   const abort = useRef<AbortController | null>(null);
@@ -55,6 +69,14 @@ export function SnapScreen({ photo, imageError, onImage, pasting, onPasting, onR
     setError('');
   }, [photo]);
   useEffect(() => () => abort.current?.abort(), []);
+
+  useEffect(() => {
+    let gone = false;
+    findReaders().then((r) => !gone && setReaders(r));
+    return () => {
+      gone = true;
+    };
+  }, []);
 
   useEffect(() => {
     let gone = false;
@@ -76,6 +98,7 @@ export function SnapScreen({ photo, imageError, onImage, pasting, onPasting, onR
   };
 
   const read = async () => {
+    if (!readers) return;
     const ctrl = new AbortController();
     abort.current = ctrl;
     setError('');
@@ -88,7 +111,7 @@ export function SnapScreen({ photo, imageError, onImage, pasting, onPasting, onR
     const { first, second } = readers;
     try {
       const result = await readSchematic(
-        { first: () => first.read(photo, ctrl.signal), second: second && (() => second.read(photo, ctrl.signal)) },
+        { first: () => first.read(photo, ctrl.signal), second: second && (() => second.read(photo, ctrl.signal)), photo: first.demo ? undefined : photo },
         catalog,
         at,
       );
@@ -101,9 +124,7 @@ export function SnapScreen({ photo, imageError, onImage, pasting, onPasting, onR
       if ((e as Error).name === 'AbortError') return;
       setPhase('idle');
       setError(
-        e instanceof ReadingError
-          ? "Couldn't make out a schematic in this photo. Try a sharper, straighter photo with the whole circuit in view, or a screenshot."
-          : 'Reading failed. Check your connection and try again.',
+        e instanceof ReadingError ? UNREADABLE : e instanceof ReadFailed ? FAILED[e.why] : 'Reading failed. Check your connection and try again.',
       );
     }
   };
@@ -113,6 +134,7 @@ export function SnapScreen({ photo, imageError, onImage, pasting, onPasting, onR
     setPhase('idle');
   };
 
+  const demo = !!readers?.first.demo;
   const shown = twice ? ORDER : ORDER.slice(0, 2);
   const now = phase === 'done' ? shown.length : ORDER.indexOf(phase as ReadStep);
 
@@ -171,8 +193,8 @@ export function SnapScreen({ photo, imageError, onImage, pasting, onPasting, onR
 
           <div className="snap-actions">
             {phase === 'idle' ? (
-              <button className="btn next" onClick={readers.first.demo ? () => onPasting(true) : read}>
-                {readers.first.demo ? 'Read with my AI chat' : 'Read this schematic'}
+              <button className="btn next" disabled={!readers} onClick={demo ? () => onPasting(true) : read}>
+                {demo ? 'Read with my AI chat' : 'Read this schematic'}
               </button>
             ) : (
               <button className="btn" onClick={cancel} disabled={phase === 'done'}>
@@ -180,6 +202,7 @@ export function SnapScreen({ photo, imageError, onImage, pasting, onPasting, onR
               </button>
             )}
           </div>
+          {readers && !demo && <div className="detail">Your photo is sent to Claude, an AI, to be read. CircuitPlan doesn't keep it.</div>}
           <div className="snap-links">
             <button onClick={rotate} disabled={phase !== 'idle'}>
               Rotate
@@ -187,8 +210,8 @@ export function SnapScreen({ photo, imageError, onImage, pasting, onPasting, onR
             <button onClick={() => picker.current?.click()} disabled={phase !== 'idle'}>
               Choose another
             </button>
-            <button onClick={readers.first.demo ? read : () => onPasting(true)} disabled={phase !== 'idle'}>
-              {readers.first.demo ? 'Show a demo with the example' : 'Read with my AI chat'}
+            <button onClick={demo ? read : () => onPasting(true)} disabled={phase !== 'idle' || !readers}>
+              {demo ? 'Show a demo with the example' : 'Read with my AI chat'}
             </button>
             <input
               ref={picker}
