@@ -12,6 +12,9 @@ export interface PreparedImage {
 export class ImageError extends Error {}
 
 const MAX_SIDE = 1600;
+// A screenshot smaller than that is read better enlarged: the model then looks at each wire more closely.
+const READ_SIDE = 2000;
+const MAX_ENLARGED = 2.5;
 const MIN_SIDE = 240;
 const MAX_BYTES = 30 * 1024 * 1024;
 
@@ -27,6 +30,22 @@ export async function rotateImage(image: PreparedImage): Promise<Blob> {
   ctx.drawImage(bitmap, 0, 0);
   bitmap.close();
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new ImageError("That image couldn't be turned."))), 'image/png'));
+}
+
+// The picture as the site's own reader gets it.
+export async function forReading(image: PreparedImage): Promise<Blob> {
+  const side = Math.max(image.width, image.height);
+  if (side >= MAX_SIDE) return image.blob;
+  const scale = Math.min(MAX_ENLARGED, READ_SIDE / side);
+  const bitmap = await createImageBitmap(image.blob);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(image.width * scale);
+  canvas.height = Math.round(image.height * scale);
+  const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return new Promise((resolve) => canvas.toBlob((b) => resolve(b ?? image.blob), 'image/jpeg', 0.9));
 }
 
 export async function prepareImage(file: Blob): Promise<PreparedImage> {

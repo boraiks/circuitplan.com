@@ -9,6 +9,7 @@
 import firstReading from '../../../fixtures/readings/ne555-blinker.json';
 import secondReading from '../../../fixtures/readings/ne555-blinker-second.json';
 import type { ReadAnswer, ReadError, ReadRequest, ReadStatus } from '../../../server/protocol.ts';
+import { forReading } from './image.ts';
 import type { PreparedImage } from './image.ts';
 
 export interface SchematicReader {
@@ -67,7 +68,7 @@ const API = '/api/read';
 const builtIn = (look: 1 | 2): SchematicReader => ({
   demo: false,
   async read(image, signal) {
-    const body: ReadRequest = { image: await base64(image.blob), look };
+    const body: ReadRequest = { image: await base64(await forReading(image)), look };
     const response = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal });
     let answer: ReadAnswer;
     try {

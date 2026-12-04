@@ -38,7 +38,7 @@ export const looksFrom = (env: ReadEnv) => ({
 
 // Room for the thinking and for the longest schematic.
 const MAX_TOKENS = 16_000;
-// The site sends a JPEG of at most 1600 pixels a side, which is well under this.
+// The site sends a JPEG of at most 2000 pixels a side, which is well under this.
 const MAX_IMAGE = 3_000_000;
 const TIMEOUT = 110_000;
 
