@@ -52,7 +52,7 @@ and shows you one step at a time. You only follow the steps.
     <td><img src="docs/build.png" alt="Step 15 of 20: a capacitor stands over holes h7 and h8, with its plus and minus legs marked"></td>
   </tr>
   <tr>
-    <td valign="top">Take a photo or a screenshot. Copy our prompt and the photo into the AI chat you already use, then paste its answer back.</td>
+    <td valign="top">Take a photo or a screenshot, and press Read. AI lists the parts and what connects to what. You can also use the AI chat you already have.</td>
     <td valign="top">See what was read next to your photo, one part at a time. Same? Go on. Different? Fix it. You can change every part and wire.</td>
     <td valign="top">Each step shows what to pick up and which holes it goes in. A checklist comes before you turn the power on.</td>
   </tr>
@@ -72,6 +72,8 @@ No pin and no hole is guessed:
 
 - **AI only reads.** It says which parts are in your photo and what connects to what. Fixed rules
   in code pick the pins and the holes.
+- **It reads twice.** Where the two reads differ, a stronger AI looks closer, and the app asks you about
+  the wires that are still unclear.
 - **Pins come from datasheets.** Every chip links to its maker's datasheet and the page its pins
   were read on. A chip that isn't in the catalog can't be built.
 - **You see who checked it.** The app says if a person has compared a chip with its datasheet, or
@@ -111,8 +113,9 @@ These are the parts 75 university lab sheets ask for most ([the count](catalog/R
 is missing, CircuitPlan offers one that does the same job, when there is one. If your schematic only
 says "MOSFET", it asks which one you have. The full list, with datasheets, is in [`catalog/`](catalog/).
 
-**Which pictures work?** Simulator screenshots (LTspice, Proteus, Multisim, Falstad) work best.
-Photos of printed schematics and hand drawings have been tried little, so check those carefully.
+**Which pictures work?** Clear pictures of circuits with one chip are read best. With more chips, or wires
+that cross a lot, expect questions. Photos of printed schematics and hand drawings have been tried little,
+so check those carefully.
 
 ## What it is not
 
@@ -128,7 +131,6 @@ holds the circuit itself, not the photo, and nothing is uploaded to make it.
 
 ## What's next
 
-- [ ] **Built-in reading:** no more copying to an AI chat and back.
 - [ ] **More boards:** half size, and boards with their power rails split in the middle.
 - [ ] **File imports:** LTspice `.asc`, Falstad and KiCad files, read without AI.
 - [ ] **"I have these parts":** pick a board and sensors (STM32, ESP32, Arduino, Pico...) and get the wiring.

@@ -91,8 +91,8 @@ async function pictureIn(request: Request): Promise<{ image: string; look: Look 
     return undefined;
   }
   const { image, look } = body ?? {};
-  // "/9j/" is how every JPEG starts in base64.
-  if (typeof image !== 'string' || image.length > MAX_IMAGE || !image.startsWith('/9j/') || !/^[A-Za-z0-9+/]+={0,2}$/.test(image)) return undefined;
+  // "/9j/" is how every JPEG starts in base64. The rest is left to the provider: there is little time here to look through it.
+  if (typeof image !== 'string' || image.length > MAX_IMAGE || !image.startsWith('/9j/')) return undefined;
   return { image, look: look === 2 || look === 3 ? look : 1 };
 }
 

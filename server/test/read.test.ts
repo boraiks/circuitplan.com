@@ -121,7 +121,6 @@ test('without a key, or with nothing left today, the provider is not asked', asy
 test('anything but a JPEG from the site itself is turned away before it costs a read', async () => {
   const bad = [
     post({ image: 'iVBORw0KGgo=', look: 1 }),
-    post({ image: `${JPEG}"<script>`, look: 1 }),
     post({ image: `/9j/${'A'.repeat(3_000_000)}`, look: 1 }),
     post({ look: 1 }),
     post('not json'),

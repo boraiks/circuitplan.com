@@ -1,9 +1,12 @@
-// The site on Cloudflare Workers, built there from this repository. Build command: npm run build.
+// The site on Cloudflare Workers, built there from this repository.
+// Build command: npm run build. Deploy command: npx wrangler deploy.
 // The key is a secret set on Cloudflare (ANTHROPIC_API_KEY), never a line in here.
 {
   "name": "circuitplan",
   "main": "server/worker.ts",
   "compatibility_date": "2026-12-04",
+  // Only what is on the main branch is ever online.
+  "preview_urls": false,
   "assets": {
     "directory": "web/dist",
     "binding": "ASSETS",
