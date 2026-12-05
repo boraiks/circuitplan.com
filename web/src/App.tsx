@@ -24,7 +24,7 @@ import { Logo } from './Logo.tsx';
 import { DrawIcon, HowIcon, Menu, PartsIcon } from './Menu.tsx';
 import { library } from './parts/library.ts';
 import { PartPage } from './parts/PartPage.tsx';
-import { ALL, PartsGallery } from './parts/PartsGallery.tsx';
+import { ALL, PartsCatalog } from './parts/PartsCatalog.tsx';
 import { ReviewScreen } from './ReviewScreen.tsx';
 import { SceneView } from './SceneView.tsx';
 import { BuildFeedback } from './BuildFeedback.tsx';
@@ -496,7 +496,7 @@ export function App() {
       ) : screen === 'part' && part ? (
         <PartPage key={part.id} item={part} onBack={() => goBack({ screen: 'parts' })} onReview={() => go({ screen: 'review' })} />
       ) : screen === 'parts' ? (
-        <PartsGallery tab={partTab} onTab={setPartTab} onPart={openPart} />
+        <PartsCatalog tab={partTab} onTab={setPartTab} onPart={openPart} />
       ) : screen === 'review' ? (
         <ReviewScreen />
       ) : screen === 'start' && debug ? (

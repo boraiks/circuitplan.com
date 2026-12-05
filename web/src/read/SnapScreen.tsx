@@ -4,6 +4,7 @@ import type { ReadStep } from '../../../core/src/read-flow.ts';
 import { ReadingError } from '../../../core/src/reading.ts';
 import type { ReadingResult } from '../../../core/src/reading.ts';
 import { catalog } from '../data.ts';
+import { SOURCE_URL, TO_GITHUB } from '../Footer.tsx';
 import { OPEN_ACCEPT, useFileDrop } from './drop.ts';
 import { givePhoto } from './give.ts';
 import { rotateImage } from './image.ts';
@@ -225,7 +226,10 @@ export function SnapScreen({ photo, imageError, onFiles, pasting, onPasting, onR
                   <button onClick={read}>Show a demo with the example</button>
                 ) : told ? (
                   <span role="status">
-                    Claude, an AI by Anthropic, reads it. Anthropic normally deletes it within 30 days and doesn't train on it.{' '}
+                    An AI reads it. It is normally deleted within 30 days and not used for training.{' '}
+                    <a href={`${SOURCE_URL}#privacy`} {...TO_GITHUB}>
+                      Privacy
+                    </a>{' '}
                     <button onClick={() => onPasting(true)}>Use my own AI chat</button>
                   </span>
                 ) : (

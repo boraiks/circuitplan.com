@@ -130,8 +130,8 @@ so check those carefully.
 
 No account and no tracking. Your circuit stays in your browser and is gone when you close the tab.
 Your photo leaves it only to be read: it goes to the AI chat you paste it into, or, if you press "Read
-this schematic", to Claude through our server. Our server passes it on and keeps nothing. Anthropic, who
-make Claude, normally delete it within 30 days and don't train on it. A share link holds the circuit
+this schematic", to our AI scan, which uses Claude by Anthropic. Our server passes it on and keeps
+nothing, and Anthropic normally deletes it within 30 days and doesn't train on it. A share link holds the circuit
 itself, not the photo, and nothing is uploaded to make it. An LTspice or KiCad file never leaves your
 browser.
 
@@ -142,6 +142,8 @@ ticked for you.
 ## What's next
 
 - [ ] **More boards:** half size, and boards with their power rails split in the middle.
+- [ ] **Check your build from a photo:** before you power on, a photo of your breadboard is compared with
+  the guide, and only what doesn't match is pointed out. It never says "it's all correct".
 - [x] **File imports:** LTspice `.asc` and KiCad `.kicad_sch` files, read without AI.
 - [ ] **Falstad imports:** open a circuit from the Falstad simulator the same way.
 - [ ] **"I have these parts":** pick a board and sensors (STM32, ESP32, Arduino, Pico...) and get the wiring.

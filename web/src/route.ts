@@ -49,24 +49,49 @@ export const currentRoute = (): Route => routeOf(window.location.hash);
 // The link that opens a circuit. Nothing after the # is ever sent to a server.
 export const linkTo = (code: string): string => `${window.location.origin}${window.location.pathname}${hashOf({ screen: 'shared', code })}`;
 
-// Kept with every entry of the history: the screen it was opened from, and how far down it was
-// scrolled when it was left.
+// Kept with every entry of the history: the screen it was opened from, and how far down it is
+// scrolled.
 interface Entry {
   from?: string;
   y?: number;
 }
 const entry = (): Entry => (window.history.state as Entry | null) ?? {};
 
+// The entry keeps up with the page, a moment after it stops scrolling and when the page is left,
+// so coming back to it finds the page where it is now, not where it was the last time another
+// screen was opened from it.
+let saving = 0;
+const keepScroll = () => window.history.replaceState({ ...entry(), y: window.scrollY }, '');
+const keepScrollSoon = () => {
+  clearTimeout(saving);
+  saving = window.setTimeout(keepScroll, 200);
+};
+
 export const scrolledTo = (): number => entry().y ?? 0;
+
+// A reload always starts at the top of the page.
+const reloaded = (performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload';
+if (reloaded) window.history.replaceState({ ...entry(), y: 0 }, '');
 
 export function useRoute() {
   const [route, setRoute] = useState(currentRoute);
 
   useEffect(() => {
     window.history.scrollRestoration = 'manual';
-    const moved = () => setRoute(currentRoute());
+    // A save still waiting belongs to the page that was there before.
+    const moved = () => {
+      clearTimeout(saving);
+      setRoute(currentRoute());
+    };
     window.addEventListener('popstate', moved);
-    return () => window.removeEventListener('popstate', moved);
+    window.addEventListener('scroll', keepScrollSoon, { passive: true });
+    window.addEventListener('pagehide', keepScroll);
+    return () => {
+      clearTimeout(saving);
+      window.removeEventListener('popstate', moved);
+      window.removeEventListener('scroll', keepScrollSoon);
+      window.removeEventListener('pagehide', keepScroll);
+    };
   }, []);
 
   const go = useCallback((to: Route, replace = false) => {
@@ -74,6 +99,7 @@ export function useRoute() {
     const from = hashOf(currentRoute());
     const next = hashOf(to);
     if (next !== from) {
+      clearTimeout(saving);
       const address = pathname + search + next;
       if (replace) window.history.replaceState(entry(), '', address);
       else {
