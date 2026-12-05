@@ -360,7 +360,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
         ))}
 
         {asked ? (
-          <AskCard name={nameOf(asked)} pins={textOf(asked)} at={pieces.indexOf(asked)} done={pieces.length - open.length} total={pieces.length} compare={!example} onSame={() => markSame(asked)} onFix={() => fix(asked)} onBack={goBack} />
+          <AskCard name={nameOf(asked)} pins={textOf(asked)} at={pieces.indexOf(asked)} done={pieces.length - open.length} total={pieces.length} compare={!example} board={!!asked.part.part && catalog.entry(asked.part.part)?.family === 'controller'} onSame={() => markSame(asked)} onFix={() => fix(asked)} onBack={goBack} />
         ) : (
           allSame &&
           !editing && (

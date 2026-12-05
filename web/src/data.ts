@@ -11,6 +11,7 @@ import { verifyPlacement } from '../../core/src/verify.ts';
 import type { PartKind } from '../../core/src/circuit.ts';
 import basicsFile from '../../catalog/basics.json';
 import plannedFile from '../../catalog/planned.json';
+import arduinoBlink from '../../fixtures/circuits/arduino-blink.json';
 import blinker from '../../fixtures/circuits/ne555-blinker.json';
 import firstLight from '../../fixtures/circuits/first-light.json';
 import flasher from '../../fixtures/circuits/two-led-flasher.json';
@@ -27,7 +28,8 @@ export const awaitingPerson = everyChip.filter((e) => checkedBy(e) === 'ai');
 // JSON imports widen tuples to arrays; the fixture itself is checked by the core tests.
 export const sampleCircuit = blinker as unknown as Circuit;
 
-// Ready circuits on the start page, easiest first.
+// Ready circuits on the start page, easiest first, and last one on a board beside the breadboard:
+// an Arduino Uno, the board most labs start with, with the LED of its Blink sketch.
 export interface Example {
   name: string;
   circuit: Circuit;
@@ -36,6 +38,7 @@ export const examples: Example[] = [
   { name: 'First light', circuit: firstLight as unknown as Circuit },
   { name: 'LED blinker', circuit: sampleCircuit },
   { name: 'Two-LED flasher', circuit: flasher as unknown as Circuit },
+  { name: 'Arduino blink', circuit: arduinoBlink as unknown as Circuit },
 ];
 
 // Parts without a catalog file of their own: any maker's resistor, LED and so on.

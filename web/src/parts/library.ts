@@ -4,6 +4,7 @@
 import { checkedBy, drawnAs, FAMILIES, GATES } from '../../../core/src/catalog.ts';
 import type { CatalogEntry, CatalogPin, Family, PinType } from '../../../core/src/catalog.ts';
 import type { PartKind } from '../../../core/src/circuit.ts';
+import { malePins, markOf } from '../../../core/src/beside.ts';
 import { isThreeLegged } from '../../../core/src/devices.ts';
 import { isBeside } from '../../../core/src/packages.ts';
 import type { BesidePackage, DevicePackage } from '../../../core/src/packages.ts';
@@ -15,6 +16,8 @@ export interface LibraryLeg {
   number: number;
   // What the label says, and a word or two on it for the list.
   name: string;
+  // What the datasheet calls it, where a board prints another name beside it: GPIO1 for TX.
+  alias?: string;
   about: string;
   tone: PinType | 'plus' | 'minus';
 }
@@ -90,7 +93,36 @@ const legName = (e: CatalogEntry, name: string): string => {
   if (e.family === 'switch') return name === 'COM' ? 'Middle' : 'End';
   return e.family === 'display' ? (name === 'COM2' ? 'COM' : name) : (LEG_NAME[name] ?? name);
 };
-const legWords = (e: CatalogEntry, { name, type }: CatalogPin): string => {
+// An ESP32 board prints its own names beside its pins: TX for GPIO1, 23 for GPIO23, D2 for GPIO2.
+const printedBoard = (e: CatalogEntry): Exclude<BesidePackage, 'UNO'> | undefined =>
+  isBeside(e.package.type) && malePins(e.package.type as BesidePackage) ? (e.package.type as Exclude<BesidePackage, 'UNO'>) : undefined;
+// What an ESP32 board's pins are for, from the header tables in Espressif's ESP32-DevKitC V4 user
+// guide (EN is CHIP_PU and the reset; TX and RX are U0TXD and U0RXD, to the USB-to-UART bridge),
+// the ESP32 datasheet v5.3 (GPIO34 to 39 are inputs only, with no output driver; GPIO16 and 17
+// are U2RXD and U2TXD), and DOIT's schematic of the DevKit V1 (VIN goes to its 3.3 V regulator).
+// Every other GPIO is a pin you program.
+const ESP32_WORDS: Record<string, string> = {
+  '3V3': "3.3 V out, from the board's regulator",
+  '5V': '5 V out, from USB',
+  VIN: "Power in instead of USB, for the board's 3.3 V regulator",
+  EN: 'Restarts the board when joined to ground, as its EN button does',
+  GPIO1: 'Serial out (TX) to the USB chip, or a pin you program',
+  GPIO3: 'Serial in (RX) from the USB chip, or a pin you program',
+};
+const esp32Words = (board: Exclude<BesidePackage, 'UNO'>, p: CatalogPin): string => {
+  if (p.reserved) return 'Used inside by the flash memory: leave it free';
+  if (p.type === 'ground') return TYPE_WORDS.ground;
+  if (ESP32_WORDS[p.name]) return ESP32_WORDS[p.name];
+  if (p.type === 'input') return 'An input only: it reads a voltage but cannot drive one';
+  const mark = markOf(board, p);
+  if (mark === 'RX2') return 'Serial 2 in (RX2), or a pin you program';
+  if (mark === 'TX2') return 'Serial 2 out (TX2), or a pin you program';
+  return 'A pin you program, in or out';
+};
+const legWords = (e: CatalogEntry, p: CatalogPin): string => {
+  const { name, type } = p;
+  const board = printedBoard(e);
+  if (board) return esp32Words(board, p);
   // Which way the current goes through a transistor.
   if (isThreeLegged(e.family) && 'CDES'.includes(name)) return 'CD'.includes(name) === (e.polarity === 'npn' || e.polarity === 'n') ? FROM : TO;
   if (e.family === 'controller' && !LEG_WORDS.controller![name]) return /^A\d$/.test(name) ? 'Analog input, or a pin you program' : 'A pin you program, in or out';
@@ -124,7 +156,16 @@ function fromDevice(e: CatalogEntry, family: Family): LibraryItem {
     model: isBeside(e.package.type)
       ? { type: 'board', pack: { ...e.package, type: e.package.type as BesidePackage }, names: [...e.pins].sort((a, b) => a.number - b.number).map((p) => p.name) }
       : { type: 'device', marking: e.partNumber, pack: { ...e.package, type: e.package.type as DevicePackage }, names: [...e.pins].sort((a, b) => a.number - b.number).map((p) => p.name) },
-    legs: e.pins.map((p) => ({ number: p.number, name: legName(e, p.name), about: legWords(e, p), tone: p.name === '+' ? 'plus' : p.name === '-' ? 'minus' : p.type })),
+    legs: e.pins.map((p) => {
+      const board = printedBoard(e);
+      return {
+        number: p.number,
+        name: board ? markOf(board, p) : legName(e, p.name),
+        ...(board && p.name.startsWith('GPIO') ? { alias: p.name } : {}),
+        about: legWords(e, p),
+        tone: p.name === '+' ? 'plus' : p.name === '-' ? 'minus' : p.type,
+      };
+    }),
     chip: e,
   };
 }

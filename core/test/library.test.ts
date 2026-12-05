@@ -46,7 +46,7 @@ test('planned parts are not parts the app already has', () => {
   for (const p of json('planned.json')) assert.ok(!have.has(p.id) && p.name && p.why && p.needs, p.id);
 });
 
-for (const name of ['first-light', 'two-led-flasher']) {
+for (const name of ['first-light', 'two-led-flasher', 'arduino-blink']) {
   test(`example ${name} is clean from check to board`, () => {
     const circuit = loadFixture(name);
     assert.deepEqual(validateCircuit(circuit, catalog), []);

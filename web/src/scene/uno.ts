@@ -6,7 +6,7 @@
 //
 // Every socket shows on its own, a block with a square hole down it and the contact inside, and
 // its name is printed beside it as on the board: a wire's step says which socket, and here it
-// can be found.
+// can be found. Its underside has no printing.
 
 import * as THREE from 'three';
 import { markOf, OUTLINE, socketAt } from '../../../core/src/beside.ts';
@@ -163,6 +163,28 @@ export function buildUno(
   print.repeat.set(1 / length, -1 / width);
   print.offset.set(0, 1);
   g.add(pcb);
+  // The underside: the board's colour with a ring of gold round each mounting hole, and no
+  // printing. The board's print is on both its faces; this covers the one below.
+  const back = kit.canvasTexture(
+    length * px,
+    width * px,
+    (ctx, ink) => {
+      ctx.fillStyle = ink('#0f7f8b');
+      ctx.fillRect(0, 0, length * px, width * px);
+      ctx.fillStyle = ink('#d2b265');
+      for (const [u, v] of HOLES) {
+        ctx.beginPath();
+        ctx.arc(u * px, (width - v) * px, 0.82 * px, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    },
+    { linear: true },
+  );
+  back.repeat.set(1 / length, 1 / width);
+  const under = new THREE.Mesh(kit.track(new THREE.ShapeGeometry(outline, 24)), mat(0xffffff, { map: back, roughness: 0.55 }));
+  under.rotation.x = Math.PI / 2;
+  under.position.y = -0.004;
+  g.add(under);
 
   // The four female headers: a low strip of plastic along each, and on it one tower for each
   // socket with its edges taken off and a gap to the next, so every socket stands apart. Down
@@ -189,13 +211,14 @@ export function buildUno(
   bore.lineTo(0.3, -0.3);
   bore.closePath();
   cell.holes.push(bore);
-  // The bevel widens the tower to 0.86 across and narrows the hole below its funnel to 0.48.
+  // The bevel widens the tower to 0.86 across and narrows the hole below its funnel to 0.46.
   const bevel = 0.07;
   const tall = UNO_HEADER - BASE + 0.05;
   const cellGeo = kit.track(new THREE.ExtrudeGeometry(cell, { depth: tall - 2 * bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2 }));
-  // The inside of the hole below its funnel: a box seen from within, so it is open at the top.
+  // The inside of the hole below its funnel: a box seen from within, so it is open at the top. It is
+  // a little narrower than the hole, so that its walls and the tower's never meet.
   const depth = 0.5;
-  const lining = kit.track(new THREE.BoxGeometry(0.46, depth - bevel, 0.46));
+  const lining = kit.track(new THREE.BoxGeometry(0.44, depth - bevel, 0.44));
   const inside = mat(0x050506, { roughness: 1, side: THREE.BackSide });
   const leaf = kit.track(new THREE.BoxGeometry(0.05, 0.22, 0.3));
   for (let n = 1; n <= 32; n++) {

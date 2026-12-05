@@ -772,11 +772,12 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .cat-section h2 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 12px; font-size: 19px; font-weight: 800; letter-spacing: -0.015em; }
 .cat-section h2 span { font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--text-2); }
 .cat-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(206px, 1fr)); gap: 14px; }
-.cat-card { display: flex; flex-direction: column; width: 100%; height: 100%; padding: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--card); text-align: left; overflow: hidden; transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s; }
-.cat-card:hover { border-color: var(--line-2); box-shadow: 0 16px 30px -20px rgba(22, 25, 29, 0.32); transform: translateY(-2px); }
+/* Under the pointer a card gets a green ring, 2 px with its border: on at once, and fading over a
+   third of a second when the pointer leaves. */
+.cat-card { display: flex; flex-direction: column; width: 100%; height: 100%; padding: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--card); text-align: left; overflow: hidden; box-shadow: 0 0 0 1px transparent; transition: border-color 0.35s ease-out, box-shadow 0.35s ease-out; }
+.cat-card:hover { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); transition-duration: 0.1s; }
 .cat-pic { position: relative; display: block; aspect-ratio: 10 / 7; border-bottom: 1px solid var(--line); background: radial-gradient(ellipse 70% 70% at 50% 45%, var(--stage) 35%, color-mix(in srgb, var(--stage) 72%, var(--bg))); }
-.cat-pic img { display: block; width: 100%; height: 100%; object-fit: contain; transition: transform 0.22s; }
-.cat-card:hover .cat-pic img { transform: scale(1.05); }
+.cat-pic img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .cat-pic .cat-state { position: absolute; top: 10px; right: 10px; }
 .cat-text { display: flex; flex: 1; flex-direction: column; gap: 2px; padding: 12px 14px 14px; }
 .cat-name { font-size: 16px; font-weight: 800; letter-spacing: -0.01em; color: var(--text); }
@@ -826,6 +827,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .leg-list li + li { border-top: 1px solid var(--line); }
 .leg-list button { width: 100%; display: flex; align-items: baseline; gap: 10px; border: 0; background: none; padding: 9px 4px; text-align: left; font-size: 15px; }
 .leg-list button strong { flex: 0 0 34%; }
+.leg-alias { margin-left: 3px; font-size: 13px; font-weight: 500; color: var(--text-2); }
 .leg-list button > span:last-child { color: var(--text-2); }
 .leg-list button[aria-pressed='true'] { color: var(--accent); }
 .leg-number { flex: none; min-width: 22px; font-family: var(--mono); font-size: 13px; color: var(--text-2); }

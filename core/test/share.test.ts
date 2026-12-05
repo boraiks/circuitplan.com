@@ -8,7 +8,7 @@ import { placeCircuit } from '../src/place.ts';
 import { loadCatalogEntries, loadFixture } from './helpers.ts';
 
 const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
-const FIXTURES = ['first-light', 'ne555-blinker', 'two-led-flasher'];
+const FIXTURES = ['first-light', 'ne555-blinker', 'two-led-flasher', 'arduino-blink'];
 const pressed = (x: unknown): string => `1${deflateRawSync(typeof x === 'string' ? x : JSON.stringify(x)).toString('base64url')}`;
 const refused = (code: string) => assert.rejects(fromShareCode(code, catalog), ShareError);
 

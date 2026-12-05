@@ -1,0 +1,22 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "Arduino blink",
+  "supplies": [],
+  "parts": [
+    { "ref": "U1", "kind": "ic", "part": "ARDUINO-UNO" },
+    { "ref": "R1", "kind": "resistor", "value": "330" },
+    { "ref": "D1", "kind": "led", "value": "red" }
+  ],
+  "nets": [
+    { "name": "D13", "pins": ["U1.D13", "R1.1"] },
+    { "name": "LED", "pins": ["R1.2", "D1.A"] },
+    { "name": "GND", "pins": ["D1.K", "U1.GND"] }
+  ],
+  "layout": {
+    "parts": {
+      "U1": { "x": 300, "y": 200 },
+      "R1": { "x": 560, "y": 120, "rot": 0 },
+      "D1": { "x": 660, "y": 220, "rot": 90 }
+    }
+  }
+}

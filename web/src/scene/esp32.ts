@@ -8,7 +8,8 @@
 // that a wire's female end can be drawn on it from above, over the leg it goes onto, with the
 // board's top and the names beside its pins in sight (no solder drawn). Each pin's name is printed
 // beside it as on the board, reading along the board with the USB socket on the left. Its
-// underside is drawn too: the DevKitC's with the pins' names, the DevKit V1's white.
+// underside is drawn too, with no printing: the DevKitC's with a pad round each pin, the DevKit
+// V1's white.
 
 import * as THREE from 'three';
 import { markOf, namedOnBack, OUTLINE, socketAt } from '../../../core/src/beside.ts';
@@ -28,9 +29,9 @@ export const ESP32_LIFT = LEGS + STRIP;
 export const ESP32_PCB_TOP = ESP32_LIFT + ESP32_THICK;
 // The module, 3.1 mm high: its board 0.8 mm, the metal can over the chip on that.
 const MODULE = { length: 25.5 / 2.54, width: 18 / 2.54, board: 0.8 / 2.54, can: 2.3 / 2.54, canLength: 17.6 / 2.54, canWidth: 15.8 / 2.54 };
-// Where a female end drawn on a pin stands, on the board; the top of it, 14 mm long; and how high
-// the pins reach, higher than anything else on the board.
-export const ESP32_HEADER = { seat: ESP32_PCB_TOP, housing: ESP32_PCB_TOP + 14 / 2.54, pinTip: ESP32_PCB_TOP + LEGS };
+// Where a female end drawn on a pin stands, on the board, and how high the pins reach, higher than
+// anything else on the board.
+export const ESP32_HEADER = { seat: ESP32_PCB_TOP, pinTip: ESP32_PCB_TOP + LEGS };
 export const ESP32_TOP = ESP32_HEADER.pinTip;
 
 // The boards are black. Drawn charcoal, a little shiny, so that the black plastic and chips on
@@ -187,11 +188,10 @@ export function buildEsp32(
   print.offset.set(0, 1);
   g.add(pcb);
 
-  // The underside, drawn to read as it does with the board turned over along its length, USB socket
-  // on the left (its far row then is the near one seen from the top). The DevKitC prints the pins' names
-  // beside both rows, those of the near row turned round, as Espressif's photo of its back shows;
-  // the DevKit V1's underside is white between a black edge, its name across it near the USB end.
-  const printedUnder = namedOnBack(type);
+  // The underside, with no printing on it: the DevKitC's the board's colour with a pad round each
+  // pin, as Espressif's photo of its back shows (it prints the pins' names there too, left out),
+  // the DevKit V1's white between a black edge.
+  const padsUnder = namedOnBack(type);
   const back = kit.canvasTexture(
     Math.round(length * px),
     Math.round(width * px),
@@ -199,7 +199,7 @@ export function buildEsp32(
       const at = (u: number, v: number) => [u * px, (width - v) * px] as const;
       ctx.fillStyle = ink(BOARD);
       ctx.fillRect(0, 0, length * px, width * px);
-      if (!printedUnder) {
+      if (!padsUnder) {
         ctx.fillStyle = ink('#eceeec');
         ctx.beginPath();
         ctx.roundRect(0.22 * px, 0.22 * px, (length - 0.44) * px, (width - 0.44) * px, 0.3 * px);
@@ -210,15 +210,6 @@ export function buildEsp32(
           ctx.arc(...at(u, v), 0.8 * px, 0, Math.PI * 2);
           ctx.fill();
         }
-        ctx.save();
-        ctx.translate(...at(6.2, width / 2));
-        ctx.rotate(-Math.PI / 2);
-        ctx.fillStyle = ink('#2a2d33');
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = `700 ${Math.round(px * 0.5)}px system-ui, sans-serif`;
-        ctx.fillText('ESP32 DEVKIT V1', 0, 0);
-        ctx.restore();
         return;
       }
       ctx.fillStyle = ink('#d5d8dc');
@@ -227,20 +218,6 @@ export function buildEsp32(
         ctx.beginPath();
         ctx.arc(...at(u, v), 0.36 * px, 0, Math.PI * 2);
         ctx.fill();
-      }
-      ctx.fillStyle = ink('#f2f3f4');
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = `700 ${Math.round(px * 0.44)}px system-ui, sans-serif`;
-      for (let n = 1; n <= count; n++) {
-        const { u, v } = socketAt(type, n);
-        // Seen from the top this row is near; with the board turned over it is the far one.
-        const farThere = v > width / 2;
-        ctx.save();
-        ctx.translate(...at(u, v + (farThere ? -0.84 : 0.84)));
-        if (!farThere) ctx.rotate(Math.PI);
-        ctx.fillText(markOf(type, { number: n, name: named.get(n)?.name ?? '' }), 0, 0);
-        ctx.restore();
       }
     },
     { linear: true },

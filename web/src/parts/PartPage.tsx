@@ -19,6 +19,9 @@ const VIEWS: { id: PartView; label: string }[] = [
 // On a phone the names of many legs have the most room in the top view.
 const narrow = isUpright();
 
+// A leg's words after its name: a capital kept where the word is one, as in TX or USB.
+const lowerFirst = (s: string): string => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
+
 const STATE: Record<LibraryItem['state'], string> = {
   basic: "Any maker's part works.",
   person: 'Compared with the datasheet by a person and by AI.',
@@ -79,7 +82,15 @@ export function PartPage({ item, onBack, onReview }: { item: LibraryItem; onBack
         <li key={l.number}>
           <button aria-pressed={leg === l.number} onClick={() => setLeg(leg === l.number ? null : l.number)}>
             {chip && <span className="leg-number">{l.number}</span>}
-            <strong>{l.name}</strong>
+            <strong>
+              {l.name}
+              {l.alias && (
+                <>
+                  {' '}
+                  <small className="leg-alias">{l.alias}</small>
+                </>
+              )}
+            </strong>
             <span>{l.about}</span>
           </button>
         </li>
@@ -145,8 +156,9 @@ export function PartPage({ item, onBack, onReview }: { item: LibraryItem; onBack
                   <>
                     <strong>
                       Pin {chosen.number}, {chosen.name}
+                      {chosen.alias && ` (${chosen.alias})`}
                     </strong>
-                    : {chosen.about.toLowerCase()}
+                    : {lowerFirst(chosen.about)}
                   </>
                 ) : (
                   'Tap a pin to see what it is.'

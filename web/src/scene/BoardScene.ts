@@ -25,7 +25,7 @@ import { buildChip } from './chip.ts';
 import { buildDevice, DEVICE_HEIGHT } from './device.ts';
 import { ModelKit } from './kit.ts';
 import { plainLegs } from './legs.ts';
-import { arch, archPoints, closest, wire } from './metal.ts';
+import { arch, archPoints, closest, springPath, springPoints, wire } from './metal.ts';
 import { buildPart, capacitanceText, LED_HEX } from './part.ts';
 import { buildEsp32, ESP32_HEADER } from './esp32.ts';
 import { buildUno, UNO_SOCKET_TOP, UNO_TOP } from './uno.ts';
@@ -74,6 +74,16 @@ const BODY_HEIGHT: Record<PartKind, { bottom: number; top: number }> = {
 const WIRE_RADIUS = 0.17;
 // How far a jumper wire's metal end shows above its hole before the insulation starts.
 const WIRE_TIP = 0.4;
+// The black plastic of a jumper wire's end, female or male.
+const END_PLASTIC = 0x141517;
+// A wire's end, female or male, drawn smaller than a real one (a Dupont housing is 2.5 mm square
+// and 14 mm long) so that what it goes onto or into stays in sight: its plastic narrower than the
+// pitch and short, standing a little above the board or the hole with a metal pin seen under it,
+// the board's own going up into a female end and the wire's own going down from a male end into
+// the hole. A female end still covers the pin, which reaches 6 mm above the board. Its top, where
+// the wire leaves.
+const WIRE_END = { lift: 0.55, high: 5 / 2.54, wide: 0.56, pin: 0.09 };
+const END_TOP = WIRE_END.lift + WIRE_END.high;
 // Wires that would touch are lifted over each other, this far apart at least, but no higher
 // than this.
 const WIRE_GAP = 0.3;
@@ -91,9 +101,18 @@ interface WireShape {
   under: Obstacle[];
   points: THREE.Vector3[];
   // An end on a pin of an ESP32 board beside the breadboard: where the pin comes up out of the
-  // board. The wire's female end stands on it, and the wire leaves from its top, a or b.
+  // board. The wire's female end stands a little above it, on the pin, and the wire leaves from
+  // its top, a or b.
   pinA?: THREE.Vector3;
   pinB?: THREE.Vector3;
+  // An end of a wire to a board beside the breadboard that is a male end, in a hole or a rail of
+  // the breadboard or in a socket of an Uno: the top of the hole or socket, its pin going down into
+  // it and its black plastic above, the wire leaving from its top, a or b.
+  maleA?: THREE.Vector3;
+  maleB?: THREE.Vector3;
+  // A wire to a board beside the breadboard, which bends in one smooth curve instead of arching
+  // over the breadboard; for it, `h` is how much wider the curve is (springPoints).
+  springy: boolean;
 }
 // A board beside the breadboard lies on the table, under the breadboard's top: its underside
 // 1.5 mm up, on the solder under it, where the breadboard's bottom is at -2.4.
@@ -156,6 +175,8 @@ function partTip(part: PlacedPart): Tip {
 const keyOf = (s: BuildStep | undefined) => (s?.item ? `${s.item.type}:${s.item.id}` : undefined);
 // A pin beside the breadboard, by where it is.
 const pinKey = (x: number, z: number) => `${x.toFixed(2)},${z.toFixed(2)}`;
+// A wire to a board beside the breadboard, female-to-male to an ESP32, male-to-male to an Uno.
+const toBoard = (j: PlacedJumper) => j.from.kind === 'socket' || j.to.kind === 'socket';
 
 interface Item {
   group: THREE.Group;
@@ -226,8 +247,14 @@ export class BoardScene {
     | {
         ringGeo: THREE.BufferGeometry;
         ringMat: THREE.Material;
+        litMetal: THREE.Material;
+        litPlastic: THREE.Material;
       }
     | undefined;
+  // The plastic and metal of each pin or socket of a board beside the breadboard, by `U1.GPIO2`:
+  // while a step wires one, it turns green, as on the parts page, instead of getting a ring.
+  private boardPins = new Map<string, THREE.Mesh[]>();
+  private litPins: { mesh: THREE.Mesh; rest: THREE.Material | THREE.Material[] }[] = [];
   private animFrame = 0;
   private lastIndex = -1;
   private rails: RailOrder = DEFAULT_RAIL_ORDER;
@@ -470,9 +497,17 @@ export class BoardScene {
   private paint(): void {
     const { current, all, leaving } = this.showing;
     const dimmed = (key: string) => (this.alone ? key !== this.alone : !all && key !== current && !leaving.has(key) && this.dimDone && !this.boards.has(key));
+    // The wire picked or wired in this step has its female ends green, with the pins under them.
+    const picked = this.alone ?? (all ? undefined : current);
     for (const [key, item] of this.items) {
       const dim = dimmed(key);
       for (const m of item.materials) {
+        if (m.userData.endPlastic) {
+          const on = key === picked;
+          m.color.setHex(on ? ACCENT : END_PLASTIC);
+          m.emissive.setHex(on ? ACCENT : 0x000000);
+          m.emissiveIntensity = on ? 0.35 : 0;
+        }
         seeThrough(m, dim);
         m.opacity = dim ? 0.28 : (m.userData.baseOpacity ?? 1);
         m.depthWrite = !dim;
@@ -512,6 +547,8 @@ export class BoardScene {
     this.marks = {
       ringGeo: this.track(new THREE.RingGeometry(0.32, 0.5, 32)),
       ringMat: this.track(new THREE.MeshBasicMaterial({ color: ACCENT, side: THREE.DoubleSide })),
+      litMetal: this.mat(ACCENT, { metalness: 0.5, roughness: 0.5, emissive: ACCENT, emissiveIntensity: 0.6 }),
+      litPlastic: this.mat(ACCENT, { roughness: 0.8, emissive: ACCENT, emissiveIntensity: 0.35 }),
     };
     this.buildBoard(placement);
     const netColour = this.netColours(placement);
@@ -543,10 +580,13 @@ export class BoardScene {
         const { length, width, antenna } = OUTLINE[b.package.type];
         return { minX: left, maxX: left + length + antenna, minZ: top, maxZ: top + width, top: TABLE + ESP32_HEADER.pinTip };
       }),
-      ...placement.jumpers.flatMap((j) => [j.from, j.to]).flatMap((p) => {
-        if (!this.onPin(p)) return [];
-        const [x, z] = this.xz(p);
-        return [{ minX: x - 0.5, maxX: x + 0.5, minZ: z - 0.5, maxZ: z + 0.5, top: TABLE + ESP32_HEADER.housing, pin: pinKey(x, z) }];
+      // The ends of the wires to a board beside the breadboard: female on its pins, male in the
+      // breadboard and in an Uno's sockets.
+      ...placement.jumpers.filter(toBoard).flatMap((j) => [j.from, j.to]).map((p) => {
+        const [x, y, z] = this.xzVec(p);
+        const female = this.onPin(p);
+        const half = WIRE_END.wide / 2;
+        return { minX: x - half, maxX: x + half, minZ: z - half, maxZ: z + half, top: female ? y : y + END_TOP, pin: pinKey(x, z) };
       }),
     ];
     const shapes = this.wireShapes(placement.jumpers);
@@ -585,7 +625,7 @@ export class BoardScene {
       const type = b.package.type;
       const { length, width, usb, antenna } = OUTLINE[type];
       const { left, top } = BESIDE[type];
-      const [low, high] = malePins(type) ? [TABLE, TABLE + ESP32_HEADER.housing] : [BESIDE_Y, BESIDE_Y + UNO_TOP];
+      const [low, high] = malePins(type) ? [TABLE, TABLE + ESP32_HEADER.seat + END_TOP] : [BESIDE_Y, BESIDE_Y + UNO_TOP];
       for (const x of [left - usb, left + length + antenna]) {
         for (const z of [top, top + width]) this.besideUsed.push(new THREE.Vector3(x, low, z), new THREE.Vector3(x, high, z));
       }
@@ -689,7 +729,7 @@ export class BoardScene {
   private xzVec(p: Point): [number, number, number] {
     const [x, z] = this.xz(p);
     if (p.kind !== 'socket') return [x, 0, z];
-    return [x, this.onPin(p) ? TABLE + ESP32_HEADER.housing : SOCKET_Y, z];
+    return [x, this.onPin(p) ? TABLE + ESP32_HEADER.seat + END_TOP : SOCKET_Y, z];
   }
 
   // Whether a point is a pin that a female end goes onto.
@@ -803,7 +843,15 @@ export class BoardScene {
     this.rings.clear();
     const marks = this.marks!;
     const targets = step?.targets ?? [];
+    for (const { mesh, rest } of this.litPins) mesh.material = rest;
+    this.litPins = [];
     for (const p of targets) {
+      const meshes = p.kind === 'socket' ? (this.boardPins.get(`${p.ref}.${p.pin}`) ?? []) : [];
+      for (const mesh of meshes) {
+        this.litPins.push({ mesh, rest: mesh.material });
+        mesh.material = (mesh.material as THREE.MeshStandardMaterial).metalness > 0.2 ? marks.litMetal : marks.litPlastic;
+      }
+      if (meshes.length) continue;
       const [x, y, z] = this.xzVec(p);
       const ring = new THREE.Mesh(marks.ringGeo, marks.ringMat);
       ring.rotation.x = -Math.PI / 2;
@@ -919,6 +967,8 @@ export class BoardScene {
     this.rings.clear();
     this.tags = [];
     this.tagMaterials.clear();
+    this.boardPins.clear();
+    this.litPins = [];
     for (const obj of [...this.scene.children]) {
       if (obj.userData.board) this.scene.remove(obj);
     }
@@ -1156,9 +1206,13 @@ export class BoardScene {
   private buildBeside(b: PlacedBoard, materials: THREE.MeshStandardMaterial[]): THREE.Group {
     const g = new THREE.Group();
     const type = b.package.type;
-    const tip = (mesh: THREE.Object3D, pin: { number: number }) => {
+    const tip = (mesh: THREE.Object3D, pin: { number: number; name: string }) => {
       const socket = b.pins.find((p) => p.number === pin.number)!.socket;
       mesh.userData.tip = { title: `Pin ${socket.kind === 'socket' ? socket.mark : ''}`, sub: `${b.ref}, ${b.part}`, swatch: '#b8bcc2' } satisfies Tip;
+      // The inside of a socket's hole stays dark when the socket turns green.
+      if (!(mesh instanceof THREE.Mesh) || (mesh.material as THREE.Material).side === THREE.BackSide) return;
+      const key = `${b.ref}.${pin.name}`;
+      this.boardPins.set(key, [...(this.boardPins.get(key) ?? []), mesh]);
     };
     if (type === 'UNO') {
       const board = buildUno(this.kit, b.pins, materials, plainLegs(this.kit, materials), tip);
@@ -1186,8 +1240,15 @@ export class BoardScene {
   // up on its legs) or arches over its top, judged away from the very ends, where it rises
   // straight out of its hole.
   private wireShape(j: PlacedJumper): WireShape {
-    const [a, pinA] = this.wireEnd(j.from);
-    const [b, pinB] = this.wireEnd(j.to);
+    const springy = toBoard(j);
+    // A wire to a board beside the breadboard has a black plastic end at both ends, female on a
+    // pin, male otherwise, and leaves from its top.
+    const end = (p: Point): [THREE.Vector3, THREE.Vector3 | undefined, THREE.Vector3 | undefined] => {
+      const [at, pin] = this.wireEnd(p);
+      return springy && !pin ? [at.clone().setY(at.y + END_TOP), undefined, at] : [at, pin, undefined];
+    };
+    const [a, pinA, maleA] = end(j.from);
+    const [b, pinB, maleB] = end(j.to);
     const [ax, ay, az] = [a.x, a.y, a.z];
     const [bx, by, bz] = [b.x, b.y, b.z];
     const len = Math.hypot(bx - ax, bz - az);
@@ -1200,31 +1261,52 @@ export class BoardScene {
       const z = az + ((bz - az) * s) / len;
       for (const o of this.obstacles) if (!under.includes(o) && lineCrosses(o.fp, x, z, x, z, WIRE_RADIUS)) under.push(o);
     }
-    const shape = { a, b, len, out, under, h: Math.min(3.4, Math.max(1.2, 0.9 + 0.16 * len)), points: [], pinA, pinB };
+    const shape = { a, b, len, out, under, h: springy ? 0 : Math.min(3.4, Math.max(1.2, 0.9 + 0.16 * len)), points: [], pinA, pinB, maleA, maleB, springy };
     this.clearBodies(shape);
     this.clearTall(shape);
     return shape;
   }
 
-  // Raises a wire from a pin beside the breadboard over that board's pins and the other female
-  // ends on them. It leaves from high up, so its arch is checked point by point.
+  // Raises a wire over the pins of an ESP32 board beside the breadboard and the black plastic ends
+  // of the wires to such a board, other than its own. These stand tall, so it is checked point by
+  // point.
   private clearTall(w: WireShape): void {
-    if (!w.pinA && !w.pinB) return;
-    const own = [w.pinA, w.pinB].map((p) => p && pinKey(p.x, p.z));
+    if (!this.tall.length) return;
+    const own = [w.pinA ?? w.maleA, w.pinB ?? w.maleB].map((p) => p && pinKey(p.x, p.z));
     const room = WIRE_RADIUS + 0.05;
-    const hits = () =>
-      w.points.some((p) =>
+    const hit = () =>
+      w.points.find((p) =>
         this.tall.some((t) => !own.includes(t.pin) && p.y < t.top + room && p.x > t.minX - room && p.x < t.maxX + room && p.z > t.minZ - room && p.z < t.maxZ + room),
       );
-    for (let pass = 0; pass < 24 && w.h < WIRE_MAX && hits(); pass++) {
-      w.h = Math.min(WIRE_MAX, w.h + 0.25);
-      w.points = archPoints(w.a, w.b, WIRE_TIP, w.h, w.out);
-    }
+    for (let pass = 0; pass < 24 && hit() && this.raise(w); pass++);
+  }
+
+  private route(w: WireShape): void {
+    w.points = w.springy ? springPoints(w.a, w.b, WIRE_TIP, w.h) : archPoints(w.a, w.b, WIRE_TIP, w.h, w.out);
+  }
+
+  // Raises a wire a step, or widens its curve. False when it can go no higher.
+  private raise(w: WireShape): boolean {
+    if (w.h >= WIRE_MAX) return false;
+    w.h = Math.min(WIRE_MAX, w.h + 0.25);
+    this.route(w);
+    return true;
   }
 
   // Raises a wire over the bodies in its way. Raising it can bring a body it used to slip under
   // into the way, so repeat.
   private clearBodies(w: WireShape): void {
+    if (w.springy) {
+      // A springy wire is no simple arch, so it is checked point by point, away from its ends.
+      this.route(w);
+      const away = (p: THREE.Vector3) => Math.hypot(p.x - w.a.x, p.z - w.a.z) > w.out && Math.hypot(p.x - w.b.x, p.z - w.b.z) > w.out;
+      const hit = () =>
+        w.points.find(
+          (p) => away(p) && w.under.some((o) => p.y + WIRE_RADIUS + 0.05 > o.bottom && p.y - WIRE_RADIUS < o.top + 0.3 && lineCrosses(o.fp, p.x, p.z, p.x, p.z, WIRE_RADIUS)),
+        );
+      for (let pass = 0; pass < 24 && hit() && this.raise(w); pass++);
+      return;
+    }
     for (let pass = 0; pass < 4; pass++) {
       const inTheWay = w.under.filter((o) => w.h + WIRE_RADIUS + 0.05 > o.bottom && 0.85 * w.h - WIRE_RADIUS < o.top + 0.3);
       if (!inTheWay.length) break;
@@ -1254,9 +1336,10 @@ export class BoardScene {
           if (near.gap >= room) continue;
           const level = Math.abs(near.at.y - near.atOther.y) < 0.05;
           let up = level ? (one.len >= other.len ? one : other) : near.at.y > near.atOther.y ? one : other;
-          if (up.h >= WIRE_MAX) up = up === one ? other : one;
-          if (up.h >= WIRE_MAX) continue;
-          up.h = Math.min(WIRE_MAX, up.h + 0.25);
+          if (!this.raise(up)) {
+            up = up === one ? other : one;
+            if (!this.raise(up)) continue;
+          }
           this.clearBodies(up);
           boxes.delete(up);
           moved.add(up);
@@ -1273,22 +1356,28 @@ export class BoardScene {
     materials.push(wireMat);
     const tipMat = this.mat(0xc9ccd1, { metalness: 0.5, roughness: 0.5 });
     materials.push(tipMat);
-    g.add(arch(this.kit, w.points, WIRE_RADIUS, wireMat));
-    // On a pin of a board beside the breadboard: the female end, a black housing 2.5 mm square,
-    // standing on the board with the pin in it, the wire going in at its top.
-    const housing = this.mat(0x141517, { roughness: 0.7 });
-    materials.push(housing);
-    const high = ESP32_HEADER.housing - ESP32_HEADER.seat;
-    for (const pin of [w.pinA, w.pinB]) {
-      if (!pin) continue;
-      const shell = new THREE.Mesh(this.track(new RoundedBoxGeometry(0.98, high, 0.98, 2, 0.06)), housing);
-      shell.position.set(pin.x, pin.y + high / 2, pin.z);
+    g.add(arch(this.kit, w.springy ? springPath(w.points) : w.points, WIRE_RADIUS, wireMat));
+    // The black plastic ends of a wire to a board beside the breadboard: a female end above the
+    // board, on the pin that goes up into it, and a male end above the hole of the breadboard or
+    // the socket of an Uno that its own metal pin goes down into. The wire goes in at the top.
+    const plastic = this.mat(END_PLASTIC, { roughness: 0.7 });
+    plastic.userData.endPlastic = true;
+    materials.push(plastic);
+    const { lift, high, wide } = WIRE_END;
+    for (const p of [w.pinA, w.pinB, w.maleA, w.maleB]) {
+      if (!p) continue;
+      const shell = new THREE.Mesh(this.track(new RoundedBoxGeometry(wide, high, wide, 2, 0.06)), plastic);
+      shell.position.set(p.x, p.y + lift + high / 2, p.z);
       g.add(shell);
     }
-    // Stripped metal ends going into the holes; into a socket on a board beside the breadboard,
-    // where it can be seen going down between the contact's leaves.
-    for (const [p, pin] of [[w.a, w.pinA], [w.b, w.pinB]] as const) {
-      if (!pin) g.add(wire(this.kit, [p.clone().setY(p.y - (p.y > 0 ? 0.9 : 0.05)), p.clone().setY(p.y + WIRE_TIP)], tipMat, { radius: 0.075 }));
+    for (const p of [w.maleA, w.maleB]) {
+      if (p) g.add(wire(this.kit, [p.clone().setY(p.y - 0.3), p.clone().setY(p.y + lift + 0.05)], tipMat, { radius: WIRE_END.pin }));
+    }
+    // Stripped metal ends going into the holes, on the breadboard's own wires; into a black
+    // plastic end, the wire itself.
+    for (const [p, plain] of [[w.a, !w.pinA && !w.maleA], [w.b, !w.pinB && !w.maleB]] as const) {
+      const [from, to] = [p.clone().setY(p.y - 0.05), p.clone().setY(p.y + WIRE_TIP)];
+      g.add(plain ? wire(this.kit, [from, to], tipMat, { radius: 0.075 }) : wire(this.kit, [from, to], wireMat, { radius: WIRE_RADIUS }));
     }
     return g;
   }

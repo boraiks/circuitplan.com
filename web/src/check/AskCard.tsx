@@ -12,6 +12,8 @@ interface Props {
   total: number;
   // Whether there is a schematic to compare it with.
   compare: boolean;
+  // A board, an Arduino or an ESP32, most of whose pins have no wire.
+  board?: boolean;
   onSame: () => void;
   onFix: () => void;
   // To the one before it, if there is one.
@@ -30,7 +32,9 @@ export const BackButton = ({ onBack }: { onBack: () => void }) => (
 const where = (to: string[]) => (to.length ? listed(to) : 'nothing');
 
 // What a part is joined to: one sentence for a part whose legs are the same, otherwise leg by leg.
-export function PinList({ pins }: { pins: PinWords[] }) {
+// A chip's pins with no wire are named, as one of them may be missing a wire; a board's are only
+// counted, as most of its pins have none, and those with a wire are listed above.
+export function PinList({ pins, board = false }: { pins: PinWords[]; board?: boolean }) {
   const free = pins.filter((p) => p.to.length === 0);
   if (pins.length === 2 && pins.every((p) => !p.name)) {
     return (
@@ -48,7 +52,11 @@ export function PinList({ pins }: { pins: PinWords[] }) {
           <span>{where(p.to)}</span>
         </li>
       ))}
-      {!few && free.length > 0 && <li className="pin-free">No wire: {listed(free.map((p) => p.name))}</li>}
+      {!few && free.length > 0 && (
+        <li className="pin-free">
+          {!board ? `No wire: ${listed(free.map((p) => p.name))}` : free.length === pins.length ? 'No wire on any pin' : free.length === 1 ? 'No wire on the other pin' : `No wire on the other ${free.length} pins`}
+        </li>
+      )}
     </ul>
   );
 }
@@ -61,7 +69,7 @@ const PinTag = ({ p }: { p: PinWords }) => (
 );
 
 // One part at a time, ringed in both pictures: is it the same on the student's schematic?
-export function AskCard({ name, pins, at, done, total, compare, onSame, onFix, onBack }: Props) {
+export function AskCard({ name, pins, at, done, total, compare, board, onSame, onFix, onBack }: Props) {
   // On a keyboard: Enter when it is the same, F to fix it. Not while typing; on a button, Enter
   // presses that button instead.
   useEffect(() => {
@@ -88,7 +96,7 @@ export function AskCard({ name, pins, at, done, total, compare, onSame, onFix, o
       <progress className="ask-bar" value={done} max={total} aria-label="Parts checked" />
       <div className="ask-body" aria-live="polite">
         <strong>{name}</strong>
-        <PinList pins={pins} />
+        <PinList pins={pins} board={board} />
       </div>
       <div className="doubt-actions">
         <button className="btn next" title="Enter" onClick={onSame}>

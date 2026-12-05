@@ -19,7 +19,7 @@ export function ReportForm({ item, leg, onClose }: { item: LibraryItem; leg?: Li
   const chip = item.chip?.source;
   const basic = item.basic?.source;
   const source = chip ? `${chip.document}, ${chip.revision}, page ${chip.pinoutPage}` : basic ? `${basic.maker} ${basic.document}, ${basic.revision}, page ${basic.page}` : '';
-  const legName = leg && (item.chip ? `pin ${leg.number}, ${leg.name}` : leg.name);
+  const legName = leg && (item.chip ? `pin ${leg.number}, ${leg.name}${leg.alias ? ` (${leg.alias})` : ''}` : leg.name);
   const report = [
     `Part: ${item.name}${item.chip ? ` (${item.chip.manufacturer})` : ''}`,
     `Problem: ${kind}`,

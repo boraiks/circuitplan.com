@@ -2,6 +2,8 @@
 
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { elastica, smoothed } from '../../../core/src/elastica.ts';
+import type { Point2 } from '../../../core/src/elastica.ts';
 import type { ModelKit } from './kit.ts';
 
 // Straight runs between points, with every corner rounded off.
@@ -69,6 +71,36 @@ export function archPoints(a: THREE.Vector3, b: THREE.Vector3, low: number, high
     const s = (1 - u) / 2;
     return a.clone().lerp(b, s).setY(a.y + (b.y - a.y) * s + low + rise * ((1 - bow) * Math.sin(t) + bow * (1 - u * u)));
   });
+}
+
+// The middle of a jumper wire that runs off the breadboard to a board beside it. Such a wire is
+// springy, not limp: held straight up at both ends, `low` above them, it takes the shape that
+// bends it least for its length (core/src/elastica.ts), one smooth curve with no kink, no
+// straight run and no sag. Its length is that of a curve leaning up from each end the same part
+// of the way between them, so that it keeps its shape at any length; a `bow` above 0 makes it
+// longer, so that it stands higher, to clear what is under it.
+export function springPoints(a: THREE.Vector3, b: THREE.Vector3, low: number, bow: number): THREE.Vector3[] {
+  const [ay, by] = [a.y + low, b.y + low];
+  const run = Math.hypot(b.x - a.x, b.z - a.z);
+  const lean = (0.3 + 0.1 * bow) * Math.hypot(run, ay - by);
+  // In the upright plane through both ends: along the floor from a, and up.
+  const guess = (t: number): Point2 => [
+    run * (3 * t * t - 2 * t ** 3),
+    ay * (1 - t) ** 3 + 3 * (1 - t) ** 2 * t * (ay + lean) + 3 * (1 - t) * t * t * (by + lean) + t ** 3 * by,
+  ];
+  // Should the shape not settle, the guess is close to it.
+  const shape = elastica(guess) ?? Array.from({ length: 65 }, (_, i) => guess(i / 64));
+  return shape.map(([s, y]) => a.clone().lerp(b, run > 0 ? s / run : 0).setY(y));
+}
+
+// Those points drawn as one smooth line, cut finer (smoothed in core/src/elastica.ts), so that the
+// wire does not swing out before it bends.
+export function springPath(points: THREE.Vector3[]): THREE.Vector3[] {
+  const [a, b] = [points[0], points[points.length - 1]];
+  const run = Math.hypot(b.x - a.x, b.z - a.z);
+  const [ux, uz] = run > 0 ? [(b.x - a.x) / run, (b.z - a.z) / run] : [0, 0];
+  const flat = points.map((p): Point2 => [(p.x - a.x) * ux + (p.z - a.z) * uz, p.y]);
+  return smoothed(flat).map(([s, y]) => new THREE.Vector3(a.x + ux * s, y, a.z + uz * s));
 }
 
 // The insulated part of a jumper wire along those points, closed at both ends.
