@@ -29,14 +29,18 @@ export class ModelKit {
     return m;
   }
 
-  // A texture drawn on a canvas, for the markings printed on parts.
-  canvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
+  // A texture drawn on a canvas, for the markings printed on parts. A big one, a whole board's
+  // print, is kept in linear colour: the graphics card takes that several times faster than sRGB,
+  // so the board shows without a stall. Its drawing then gets each colour through `ink`, which
+  // turns a CSS colour into the linear one that shows as that colour.
+  canvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D, ink: (css: string) => string) => void, { linear = false } = {}): THREE.CanvasTexture {
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
-    draw(canvas.getContext('2d')!);
+    const ink = linear ? (css: string) => `#${new THREE.Color(css).getHexString(THREE.LinearSRGBColorSpace)}` : (css: string) => css;
+    draw(canvas.getContext('2d')!, ink);
     const tex = this.track(new THREE.CanvasTexture(canvas));
-    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.colorSpace = linear ? THREE.LinearSRGBColorSpace : THREE.SRGBColorSpace;
     tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
     return tex;
   }

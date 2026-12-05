@@ -50,11 +50,12 @@ function joined(kit: ModelKit, parts: THREE.BufferGeometry[]): THREE.BufferGeome
   return geo;
 }
 
-// The insulated part of a jumper wire, closed at both ends. It comes straight up from both of
-// them, `low` above the board, and arches over to `high`; `out` from each end it is already
-// at 0.85 of that height.
-export function arch(kit: ModelKit, a: THREE.Vector3, b: THREE.Vector3, low: number, high: number, out: number, radius: number, material: THREE.Material): THREE.Mesh {
-  const len = a.distanceTo(b);
+// The middle of a jumper wire's insulated part. It comes straight up from both ends, `low` above
+// them, and arches over to `high`; `out` from each end it is already at 0.85 of that height. The
+// ends can be at different heights, a socket on a board beside the breadboard and a hole in it:
+// the arch then stands on the straight line between them.
+export function archPoints(a: THREE.Vector3, b: THREE.Vector3, low: number, high: number, out: number): THREE.Vector3[] {
+  const len = Math.hypot(b.x - a.x, b.z - a.z);
   const rise = high - low;
   // Mostly a steep shoulder at each end, and a little of one wide bow, so long wires aren't flat.
   const bow = 0.13;
@@ -62,16 +63,48 @@ export function arch(kit: ModelKit, a: THREE.Vector3, b: THREE.Vector3, low: num
   const there = Math.min(0.95, Math.max(0.5, ((0.85 * high - low) / rise - bow * (1 - edge * edge)) / (1 - bow)));
   const power = Math.max(2, Math.log(1 - there * there) / Math.log(edge));
   const n = 48;
-  const points = Array.from({ length: n + 1 }, (_, i) => {
+  return Array.from({ length: n + 1 }, (_, i) => {
     const t = (i / n) * Math.PI;
     const u = Math.sign(Math.cos(t)) * Math.abs(Math.cos(t)) ** (2 / power);
-    return a.clone().lerp(b, (1 - u) / 2).setY(low + rise * ((1 - bow) * Math.sin(t) + bow * (1 - u * u)));
+    const s = (1 - u) / 2;
+    return a.clone().lerp(b, s).setY(a.y + (b.y - a.y) * s + low + rise * ((1 - bow) * Math.sin(t) + bow * (1 - u * u)));
   });
+}
+
+// The insulated part of a jumper wire along those points, closed at both ends.
+export function arch(kit: ModelKit, points: THREE.Vector3[], radius: number, material: THREE.Material): THREE.Mesh {
+  const n = points.length - 1;
+  const len = Math.hypot(points[n].x - points[0].x, points[n].z - points[0].z);
   const sides = 16;
   const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
   const tube = new THREE.TubeGeometry(curve, Math.max(64, Math.ceil(len * 10)), radius, sides, false);
   const down = new THREE.Vector3(0, -1, 0);
   return new THREE.Mesh(joined(kit, [tube, cap(points[0], down, radius, sides, 0.3), cap(points[n], down, radius, sides, 0.3)]), material);
+}
+
+// How close two wires come, each a line through its points: the distance, and where on each.
+export function closest(one: THREE.Vector3[], other: THREE.Vector3[]): { gap: number; at: THREE.Vector3; atOther: THREE.Vector3 } {
+  let best = { gap: Infinity, i: 0, s: 0, k: 0, t: 0 };
+  const [d1, d2, r, w] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  for (let i = 0; i < one.length - 1; i++) {
+    const p = one[i];
+    d1.subVectors(one[i + 1], p);
+    for (let k = 0; k < other.length - 1; k++) {
+      const q = other[k];
+      d2.subVectors(other[k + 1], q);
+      r.subVectors(p, q);
+      // The nearest points of two segments (Ericson, Real-Time Collision Detection, 5.1.9).
+      const [a, e, f, c, bb] = [d1.dot(d1), d2.dot(d2), d2.dot(r), d1.dot(r), d1.dot(d2)];
+      const denom = a * e - bb * bb;
+      let s = denom > 1e-9 ? THREE.MathUtils.clamp((bb * f - c * e) / denom, 0, 1) : 0;
+      let t = (bb * s + f) / e;
+      if (t < 0) [t, s] = [0, THREE.MathUtils.clamp(-c / a, 0, 1)];
+      else if (t > 1) [t, s] = [1, THREE.MathUtils.clamp((bb - c) / a, 0, 1)];
+      const gap = w.copy(r).addScaledVector(d1, s).addScaledVector(d2, -t).length();
+      if (gap < best.gap) best = { gap, i, s, k, t };
+    }
+  }
+  return { gap: best.gap, at: one[best.i].clone().lerp(one[best.i + 1], best.s), atOther: other[best.k].clone().lerp(other[best.k + 1], best.t) };
 }
 
 // A flat pin, bent from one strip of metal. The points are the middle of the strip seen from the

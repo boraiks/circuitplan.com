@@ -8,20 +8,23 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { rowY } from '../../../core/src/board.ts';
 import type { PartKind } from '../../../core/src/circuit.ts';
 import { dipPinPosition } from '../../../core/src/dip.ts';
+import { OUTLINE, socketAt } from '../../../core/src/beside.ts';
 import { pinHole } from '../../../core/src/packages.ts';
-import type { DevicePackage, Package } from '../../../core/src/packages.ts';
+import type { BesidePackage, DevicePackage, Package } from '../../../core/src/packages.ts';
 import { ADAPTER_HEIGHT, buildAdapter } from './adapter.ts';
 import { buildChip } from './chip.ts';
 import { buildDevice, DEVICE_HEIGHT } from './device.ts';
 import { ModelKit } from './kit.ts';
 import { LegPaint } from './legs.ts';
 import { buildPart } from './part.ts';
+import { buildUno, UNO_SOCKET_TOP, UNO_TOP } from './uno.ts';
 
 export type PartView = 'top' | 'tilted';
 
 export type Model =
   | { type: 'chip'; marking: string; pack: Package }
   | { type: 'device'; marking: string; pack: Package & { type: DevicePackage }; names: string[] }
+  | { type: 'board'; pack: { type: BesidePackage; pins: number }; names: string[] }
   | { type: 'basic'; kind: PartKind; value: string; span: number; legs: string[] };
 
 // Where a leg's label goes: the point it belongs to, and the side of that point it is on.
@@ -46,6 +49,9 @@ interface Leg {
   // turned. Legs in a row at the back have theirs above the part's back edge. Seen from above
   // the tip is under the body, so the name moves out to the body's edge, this far.
   hang?: { at: THREE.Vector3; side: 'up' | 'down'; depth: number };
+  // A board: its names stand in a row outside its long edge, above the far one and below the near
+  // one, from a point low on that edge or high on it.
+  edge?: { low: THREE.Vector3; high: THREE.Vector3 };
 }
 
 interface Built {
@@ -61,6 +67,8 @@ interface Built {
   wide?: number;
   // It has a front that stays in front, so the names of its two rows keep their places.
   front?: boolean;
+  // Half its height in a small picture, where it has no names around it, if not from `reach`.
+  snug?: number;
 }
 
 function build(kit: ModelKit, model: Model): Built {
@@ -99,6 +107,7 @@ function build(kit: ModelKit, model: Model): Built {
   }
 
   if (model.type === 'device') return buildDeviceView(kit, model, group, legs, paint);
+  if (model.type === 'board') return buildBoardView(kit, model, group, legs, paint);
 
   const xs = [-model.span / 2, model.span / 2];
   // The first leg of a part with a direction is its plus leg, the longer one when new.
@@ -113,7 +122,7 @@ function build(kit: ModelKit, model: Model): Built {
 
 // How far the legs reach below the part here, and half of each body's depth.
 const FOOT = 1.4;
-const HALF_DEPTH: Record<DevicePackage, number> = { 'TO-92': 0.6, 'TO-220': 1, 'TO-225': 0.6, TRIMMER: 0.95, SLIDE: 0.8, BUTTON: 1.5, DISPLAY: 3.75, ROUND: 2.36 };
+const HALF_DEPTH: Record<DevicePackage, number> = { 'TO-92': 0.6, 'TO-220': 1, 'TO-225': 0.6, TRIMMER: 0.95, SLIDE: 0.8, BUTTON: 1.5, DISPLAY: 3.75, ROUND: 2.36, NANO: 3.55 };
 
 function buildDeviceView(kit: ModelKit, model: Extract<Model, { type: 'device' }>, group: THREE.Group, legs: Map<number, Leg>, paint: LegPaint): Built {
   const feet = model.names.map((name, i) => {
@@ -124,8 +133,18 @@ function buildDeviceView(kit: ModelKit, model: Extract<Model, { type: 'device' }
   const [cx, cz] = [mid(feet.map((f) => f.col)), mid(feet.map((f) => f.z))];
   const centred = feet.map((f) => ({ ...f, col: f.col - cx, z: f.z - cz }));
   const pack = model.pack.type;
-  group.add(buildDevice(kit, { pack, marking: model.marking, legs: centred, drop: FOOT }, [], paint.material));
+  group.add(buildDevice(kit, { pack, marking: model.marking, legs: centred, drop: FOOT }, [], paint.material, undefined, paint.housing));
   const oneRow = new Set(centred.map((f) => f.z)).size === 1;
+  if (pack === 'NANO') {
+    // The Nano's names stand in rows outside its long edges, like the Uno's.
+    const depth = HALF_DEPTH.NANO;
+    for (const f of centred) {
+      const z = f.z < 0 ? -depth : depth;
+      const edge = { low: new THREE.Vector3(f.col, -FOOT, z), high: new THREE.Vector3(f.col, DEVICE_HEIGHT.NANO.bottom + 0.63, z) };
+      legs.set(f.number, { label: edge.low, middle: edge.low, edge });
+    }
+    return { group, legs, paint, height: DEVICE_HEIGHT.NANO.top, centre: (DEVICE_HEIGHT.NANO.top - FOOT - 0.6) / 2, front: true, wide: 9.6, reach: 5.2 };
+  }
   for (const f of centred) {
     const back = !oneRow && f.z < 0;
     const depth = HALF_DEPTH[pack];
@@ -137,8 +156,30 @@ function buildDeviceView(kit: ModelKit, model: Extract<Model, { type: 'device' }
   const height = DEVICE_HEIGHT[pack].top;
   // The legs and their names need room underneath.
   const centre = (height - FOOT - 0.6) / 2;
-  return { group, legs, paint, height, centre, front: !oneRow, wide: pack === 'DISPLAY' ? 4.6 : 3.4, reach: pack === 'DISPLAY' ? 7.3 : Math.max((height + FOOT) / 2 + 1.7, 3.8) };
+  const wide = pack === 'DISPLAY' ? 4.6 : 3.4;
+  const reach = pack === 'DISPLAY' ? 7.3 : Math.max((height + FOOT) / 2 + 1.7, 3.8);
+  return { group, legs, paint, height, centre, front: !oneRow, wide, reach };
 }
+
+// A board too big for the breadboard, seen the right way up: USB socket on the left, the digital
+// header at the back, power and analog in front.
+function buildBoardView(kit: ModelKit, model: Extract<Model, { type: 'board' }>, group: THREE.Group, legs: Map<number, Leg>, paint: LegPaint): Built {
+  const { length, width } = OUTLINE[model.pack.type];
+  const pins = model.names.map((name, i) => ({ number: i + 1, name }));
+  const board = buildUno(kit, pins, [], paint.material, undefined, paint.housing);
+  board.position.set(-length / 2, 0, -width / 2);
+  group.add(board);
+  for (const p of pins) {
+    const { u, v } = socketAt(model.pack.type, p.number);
+    const edge = v < width / 2 ? -width / 2 : width / 2;
+    const at = { low: new THREE.Vector3(u - length / 2, 0, edge), high: new THREE.Vector3(u - length / 2, UNO_SOCKET_TOP, edge) };
+    legs.set(p.number, { label: at.low, middle: at.low, edge: at });
+  }
+  return { group, legs, paint, height: UNO_TOP, centre: UNO_TOP / 2, front: true, wide: length / 2 + 6, reach: width / 2 + 7, snug: width / 2 + 3 };
+}
+
+// How far the camera zooms out at most.
+const MIN_ZOOM = 0.6;
 
 // How far a part with a front turns to either side.
 const FRONT_TURN = Math.PI * 0.23;
@@ -146,6 +187,7 @@ const FRONT_TURN = Math.PI * 0.23;
 const VIEWPOINT = {
   chip: new THREE.Vector3(-14, 30, 22),
   device: new THREE.Vector3(-9, 22, 26),
+  board: new THREE.Vector3(-5, 32, 26),
   basic: new THREE.Vector3(-9, 15, 26),
 };
 
@@ -168,6 +210,8 @@ export class PartScene {
   private type: Model['type'] = 'chip';
   private frame = 0;
   private view: PartView = 'tilted';
+  // Whether the shaders of what is shown are ready to draw with.
+  private ready = false;
 
   // Called after every drawing with where the labels now belong.
   onLabels: (spots: LabelSpot[]) => void = () => {};
@@ -187,7 +231,7 @@ export class PartScene {
     this.controls.enableDamping = false;
     this.controls.enablePan = false;
     this.controls.maxPolarAngle = Math.PI * 0.46;
-    this.controls.minZoom = 0.6;
+    this.controls.minZoom = MIN_ZOOM;
     this.controls.maxZoom = 3;
     this.controls.addEventListener('change', () => this.requestRender());
 
@@ -198,15 +242,26 @@ export class PartScene {
   setModel(model: Model): void {
     if (this.built) this.scene.remove(this.built.group);
     this.kit.dispose();
-    this.built = build(this.kit, model);
+    const built = (this.built = build(this.kit, model));
     this.type = model.type;
-    this.scene.add(this.built.group);
+    this.scene.add(built.group);
     this.setView(this.view);
+    // The shaders are made while the page goes on, rather than in one stall on the first frame.
+    this.ready = false;
+    this.renderer
+      .compileAsync(this.scene, this.camera)
+      .catch(() => {})
+      .then(() => {
+        if (this.built !== built) return;
+        this.ready = true;
+        this.requestRender();
+      });
   }
 
   setView(view: PartView): void {
     this.view = view;
     this.camera.zoom = 1;
+    this.controls.minZoom = MIN_ZOOM;
     const middle = this.built?.centre ?? (this.built?.height ?? 1.2) / 2;
     this.controls.target.set(0, middle, 0);
     const turn = this.built?.front ? FRONT_TURN : Infinity;
@@ -219,6 +274,17 @@ export class PartScene {
     this.fit();
   }
 
+  // Zooming out stops where the names would start to cover each other: `crowding` is how much
+  // more room they need than they have at this zoom, past 1 when they already touch. The view it
+  // starts with can always be had again.
+  fitLabels(crowding: number): void {
+    this.controls.minZoom = Math.max(MIN_ZOOM, Math.min(1, this.camera.zoom * crowding));
+    if (this.camera.zoom >= this.controls.minZoom - 1e-3) return;
+    this.camera.zoom = this.controls.minZoom;
+    this.camera.updateProjectionMatrix();
+    this.requestRender();
+  }
+
   // Marks one leg, or none.
   highlight(number: number | null): void {
     for (const n of this.built?.legs.keys() ?? []) this.built!.paint.paint(n, n === number);
@@ -227,6 +293,8 @@ export class PartScene {
 
   dispose(): void {
     cancelAnimationFrame(this.frame);
+    // Shaders still being made find nothing left to draw.
+    this.built = undefined;
     this.resize.disconnect();
     this.controls.dispose();
     this.kit.dispose();
@@ -249,7 +317,7 @@ export class PartScene {
   }
 
   private requestRender(): void {
-    if (this.frame) return;
+    if (this.frame || !this.ready) return;
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
       this.renderer.render(this.scene, this.camera);
@@ -271,6 +339,13 @@ export class PartScene {
     const above = THREE.MathUtils.smoothstep(up, 0.95, 1.5);
     this.onLabels(
       [...(this.built?.legs ?? [])].map(([number, leg]): LabelSpot => {
+        if (leg.edge) {
+          // The whole row takes one side, so that its names keep their places as the board turns.
+          const side = leg.edge.low.z < 0 ? 'up' : 'down';
+          const [a, b] = [px(leg.edge.low), px(leg.edge.high)];
+          // Above the edge, from its higher point on the screen; below it, from its lower one.
+          return { number, ...((side === 'up') === a.y < b.y ? a : b), side };
+        }
         // A name runs away from the part: which side that is, is judged at its own leg.
         if (!leg.hang) return { number, ...px(leg.label), side: px(leg.label).x < px(leg.middle).x ? 'left' : 'right' };
         const { at, side, depth } = leg.hang;
@@ -297,11 +372,11 @@ export function createPainter(width: number, height: number): Painter {
     paint(model) {
       const scene = new THREE.Scene();
       light(scene);
-      const { group, height: tall, reach } = build(kit, model);
+      const { group, height: tall, reach, snug } = build(kit, model);
       scene.add(group);
       // Standing parts hang a little lower than their middle, because of their legs.
       const centre = tall > 2 ? tall / 2 - 0.5 : tall / 2;
-      const halfH = Math.max(reach * (tall > 2 ? 1.06 : 0.86), 2);
+      const halfH = snug ?? Math.max(reach * (tall > 2 ? 1.06 : 0.86), 2);
       const halfW = halfH * (width / height);
       const camera = new THREE.OrthographicCamera(-halfW, halfW, halfH, -halfH, 0.1, 200);
       camera.position.copy(VIEWPOINT[model.type]).setY(VIEWPOINT[model.type].y + centre);

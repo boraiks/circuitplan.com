@@ -65,6 +65,8 @@ export function prepare(circuit: Circuit, shown?: { board: BoardProfile; centred
 // The same layout moved to the middle of its board, for a picture of it. It moves in steps
 // of six columns, because the rails have a gap after every fifth hole.
 function centred(p: Placement): Placement {
+  // A board beside the breadboard keeps the circuit at the breadboard's left end, next to it.
+  if (p.beside.length) return p;
   const cols = [...p.ics.flatMap((i) => i.pins.map((x) => x.hole.col)), ...p.parts.flatMap((x) => x.legs.map((l) => l.hole.col))];
   const free = p.board.columns + 1 - Math.max(...cols) - Math.min(...cols);
   const by = Math.max(0, Math.round(free / 2 / 6) * 6);

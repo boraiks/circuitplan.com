@@ -212,7 +212,7 @@ export function removePart(c: Circuit, ref: string): Circuit {
 }
 
 const PREFIX: Record<PartKind, string> = { resistor: 'R', capacitor: 'C', 'capacitor-polarized': 'C', inductor: 'L', led: 'D', diode: 'D', zener: 'D', photoresistor: 'LDR', thermistor: 'TH', ic: 'U' };
-const FAMILY_PREFIX: Record<Family, string> = { transistor: 'Q', mosfet: 'Q', jfet: 'Q', regulator: 'U', sensor: 'U', potentiometer: 'RV', button: 'SW', switch: 'SW', display: 'DS', buzzer: 'BZ' };
+const FAMILY_PREFIX: Record<Family, string> = { transistor: 'Q', mosfet: 'Q', jfet: 'Q', regulator: 'U', sensor: 'U', potentiometer: 'RV', button: 'SW', switch: 'SW', display: 'DS', buzzer: 'BZ', controller: 'U' };
 
 // Adds a part the reader missed. It starts unconnected, drawn beside the rest unless it is
 // given a place, and gets the next free reference for its kind (R4, C3, ...).

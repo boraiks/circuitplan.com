@@ -216,26 +216,21 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
       </button>
     </div>
   );
-  // What can be done in the drawing right now.
-  const hint = joining ? ed.wiringHint : 'Tap anything to change it. Drag a part to move it.';
+  // What can be done in the drawing right now: while a wire is on its way, and until the first
+  // part is answered. After that it would only be one more thing to read.
+  const hint = joining ? ed.wiringHint : Object.keys(same).length === 0 && !editing ? 'Tap anything to change it. Drag a part to move it.' : '';
+  // While parts are being checked, only what could burn a part is said; the rest of the
+  // checks, and what stops the build, come when every part is done or Build is pressed.
+  const shownChecks = checks.filter((x) => x.severity === 'danger' || allSame);
+  const shownIssues = allSame || blocked ? issues : [];
 
   const shownViews = photo ? views : 'drawing';
   return (
     <main className="main check">
       <section className="panel sch-panel" aria-label="Schematic">
         <div className="sch-bar">
-          {photo && (
-            <div className="views sch-views" role="group" aria-label="Show">
-              {VIEWS.map((v) => (
-                <button key={v.id} aria-pressed={views === v.id} onClick={() => setViews(v.id)}>
-                  {v.label}
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="sch-tools" role="group" aria-label="Change the drawing">
+          <div className="edit-tools" role="toolbar" aria-label="Change the drawing">
             <button
-              className="tool"
               aria-pressed={adding}
               onClick={() => {
                 const on = !adding;
@@ -252,12 +247,21 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
                 Add<span className="tool-more"> a part</span>
               </span>
             </button>
-            <button className="tool tool-wire" aria-pressed={!!joining} onClick={() => (joining ? ed.setJoining(undefined) : ed.join())}>
+            <button aria-pressed={!!joining} onClick={() => (joining ? ed.setJoining(undefined) : ed.join())}>
               <WireIcon />
-              Add a wire
+              <span>Wire</span>
             </button>
-            <UndoRedo ed={ed} />
           </div>
+          <UndoRedo ed={ed} />
+          {photo && (
+            <div className="views sch-views" role="group" aria-label="Show">
+              {VIEWS.map((v) => (
+                <button key={v.id} aria-pressed={views === v.id} onClick={() => setViews(v.id)}>
+                  {v.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         {/* Wide pictures are bigger one above the other. */}
         <div className="sheets" data-views={shownViews} data-stacked={photo && photo.width > photo.height * 1.45 ? '' : undefined}>
@@ -277,8 +281,8 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           )}
         </div>
         {shownViews !== 'photo' && (
-          <div className="sch-hint" data-now={joining ? '' : undefined}>
-            {hint}
+          <div className="sch-hint" data-now={joining ? '' : undefined} data-quiet={hint ? undefined : ''}>
+            {hint || ' '}
           </div>
         )}
       </section>
@@ -394,14 +398,16 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
         ))}
 
         {adding ? (
-          <AddPart volts={ed.volts} onAdd={addNew} onSupply={(v) => ed.join(undefined, v)} onWire={() => ed.join()} onCancel={() => setAdding(false)} />
+          <AddPart volts={ed.volts} onAdd={addNew} onSupply={(v) => ed.join(undefined, v)} onCancel={() => setAdding(false)} />
         ) : (
           <EditorPanel ed={ed} volts={ed.volts} onSave={savePart} />
         )}
 
         {!editing && shownNotes.length > 0 && (
-          <details className="read-notes" open>
-            <summary>{file ? 'From the file' : 'From the reading'} ({shownNotes.length})</summary>
+          <details className="read-notes">
+            <summary>
+              {shownNotes.length === 1 ? 'A note' : `${shownNotes.length} notes`} {file ? 'from the file' : 'from the reading'}
+            </summary>
             <ul>
               {shownNotes.map((n) => (
                 <li key={n}>{n}</li>
@@ -410,9 +416,9 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           </details>
         )}
 
-        {checks.length > 0 && (
+        {shownChecks.length > 0 && (
           <ul className="checks">
-            {checks.map((x) => (
+            {shownChecks.map((x) => (
               <li key={x.message} className={x.severity}>
                 <button onClick={() => select({ kind: 'part', ref: x.refs[0] })}>
                   <strong>{x.severity === 'danger' ? 'Danger' : 'Check'}</strong> {x.message}
@@ -422,9 +428,9 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           </ul>
         )}
 
-        {issues.length > 0 && (
+        {shownIssues.length > 0 && (
           <ul className="issues">
-            {issues.map((i) => (
+            {shownIssues.map((i) => (
               <li key={i.message}>{i.message}</li>
             ))}
           </ul>

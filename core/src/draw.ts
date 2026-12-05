@@ -2,9 +2,11 @@
 // until it can be built. While it is being drawn nothing is wrong with a leg that has no wire
 // yet, it is only not done.
 
+import { boardFed, hasController, withBoardPower } from './boards.ts';
 import type { Catalog, CatalogEntry, Family } from './catalog.ts';
 import { CIRCUIT_FORMAT, GENERIC_PINS } from './circuit.ts';
 import type { Circuit, Part } from './circuit.ts';
+import { listed } from './naming.ts';
 import { validateCircuit } from './validate.ts';
 
 export const emptyCircuit = (title: string): Circuit => ({ format: CIRCUIT_FORMAT, title, supplies: [], parts: [], nets: [], layout: { parts: {} } });
@@ -39,8 +41,10 @@ function neededLegs(part: Part, entry: CatalogEntry | undefined): { legs: string
   return { legs, least: Math.min(2, legs.length) };
 }
 
-export function stillToDo(c: Circuit, catalog: Catalog): ToDo[] {
-  if (c.parts.length === 0) return [];
+export function stillToDo(drawn: Circuit, catalog: Catalog): ToDo[] {
+  if (drawn.parts.length === 0) return [];
+  // A wire joined to a controller board's 5 V or ground pin is a supply, drawn as one or not.
+  const c = withBoardPower(drawn, catalog);
   const out: ToDo[] = [];
   const done = new Set([...c.nets.flatMap((n) => n.pins), ...(c.terminals ?? []).map((t) => t.pin)]);
   const issues = validateCircuit(c, catalog);
@@ -60,13 +64,22 @@ export function stillToDo(c: Circuit, catalog: Catalog): ToDo[] {
   }
   for (const i of issues) if (!i.ref) out.push({ words: i.net ?? 'Circuit', text: i.message, wrong: true });
 
-  // What the board's rails can take: one ground, one plus and one minus.
-  const of = (sign: number) => c.supplies.filter((s) => Math.sign(s.volts) === sign);
+  // What the board's rails can take: one ground and two others, of which one may be minus. An
+  // Arduino's own pins give power; a circuit with one needs no plus of its own, and its 3.3 V
+  // next to its 5 V is wired straight from its pin, without a rail.
+  const fed = boardFed(c, catalog);
+  const of = (sign: number) =>
+    c.supplies
+      .filter((s) => Math.sign(s.volts) === sign)
+      .sort((a, b) => b.volts - a.volts)
+      .filter((s, i) => sign !== 1 || i === 0 || !fed.has(s.net));
+  const say = (list: { volts: number }[]) => listed(list.map((s) => `${s.volts > 0 ? '+' : ''}${s.volts} V`));
   if (of(0).length === 0) out.push({ words: 'Ground', text: 'Nothing goes to ground yet.' });
-  if (of(1).length + of(-1).length === 0 && !c.terminals?.length) out.push({ words: 'Plus', text: 'Nothing goes to plus yet.' });
-  for (const [sign, name] of [[1, 'plus'], [-1, 'minus']] as const) {
-    const two = of(sign).map((s) => `${s.volts > 0 ? '+' : ''}${s.volts} V`);
-    if (two.length > 1) out.push({ words: two.join(' and '), text: `${two.join(' and ')}: the board has room for one ${name} supply.`, wrong: true });
+  if (of(1).length + of(-1).length === 0 && !c.terminals?.length && !hasController(c, catalog)) out.push({ words: 'Plus', text: 'Nothing goes to plus yet.' });
+  if (of(-1).length > 1) out.push({ words: say(of(-1)), text: `${say(of(-1))}: the board has room for one minus supply.`, wrong: true });
+  else if (of(1).length + of(-1).length > 2) {
+    const all = [...of(1), ...of(-1)];
+    out.push({ words: say(all), text: `${say(all)}: the board has room for two supplies besides ground.`, wrong: true });
   }
   return out;
 }

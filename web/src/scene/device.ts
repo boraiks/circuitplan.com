@@ -1,13 +1,15 @@
 // 3D models of the parts with fixed feet that aren't chips: what stands on three legs, trimming
-// potentiometer, push button, slide switch, 7-segment display and buzzer. Sizes are those of
+// potentiometer, push button, slide switch, 7-segment display, buzzer and Arduino Nano. Sizes are those of
 // core/src/packages.ts. Built where they stand on the board: x is the column, z the row position.
 
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { DevicePackage } from '../../../core/src/packages.ts';
 import type { ModelKit } from './kit.ts';
-import type { LegMaterial } from './legs.ts';
+import type { HousingMaterial, LegMaterial } from './legs.ts';
 import { strip, stripTurn, wire } from './metal.ts';
+import { usbSocket } from './usb.ts';
 
 export interface DeviceLeg {
   number: number;
@@ -26,7 +28,12 @@ export const DEVICE_HEIGHT: Record<DevicePackage, { bottom: number; top: number 
   BUTTON: { bottom: 0.25, top: 2.1 },
   DISPLAY: { bottom: 0.05, top: 2.75 },
   ROUND: { bottom: 0.7, top: 3.7 },
+  // The board raised on its pin headers (see the model), 1.6 mm thick, the USB socket 4 mm above it.
+  NANO: { bottom: 1.5, top: 3.72 },
 };
+
+// What the Nano's board says beside each pin (the user manual's names), by catalog name.
+const NANO_PRINT: Record<string, string> = { D1: 'TX1', D0: 'RX0', RESET2: 'RESET', GND2: 'GND', '5V': '+5V', '3V3': '+3V3' };
 
 const tube = (kit: ModelKit, points: THREE.Vector3[], material: THREE.Material) => wire(kit, points, material, { radius: 0.075, bend: 0.3 });
 
@@ -36,6 +43,7 @@ export function buildDevice(
   materials: THREE.MeshStandardMaterial[],
   legMaterial: LegMaterial,
   mark: (mesh: THREE.Object3D, leg: DeviceLeg) => void = () => {},
+  housing?: HousingMaterial,
 ): THREE.Group {
   const g = new THREE.Group();
   // How far the legs go below the board; longer when the part is shown on its own.
@@ -234,6 +242,156 @@ export function buildDevice(
       front.rotation.x = -Math.PI / 2;
       front.position.set(x, 2.74, z);
       straightLegs(0.1);
+      break;
+    }
+    case 'NANO': {
+      // Sizes from the user manual's drawing (page 11), in pitches: 43.2 x 18 mm, pins in the
+      // middle of its length, the USB socket at the right end.
+      // The board sits 3.8 mm up, not the real header's 2.5 mm, so that its legs show.
+      const [len, depth, thick, lift] = [17, 7.09, 0.63, 1.5];
+      const top = lift + thick;
+      const [left, back] = [x - len / 2, z - depth / 2];
+      const px = 100;
+      const board = kit.mat(0x1d5f8a, { roughness: 0.55 });
+      const tex = kit.canvasTexture(
+        len * px,
+        Math.round(depth * px),
+        (ctx, ink) => {
+        const at = (col: number, rz: number) => [(col - left) * px, (rz - back) * px] as const;
+        ctx.fillStyle = ink('#1d5f8a');
+        ctx.fillRect(0, 0, len * px, depth * px);
+        // Mounting holes in the corners, in line with the pins.
+        for (const hx of [left + 0.5, left + len - 0.5]) {
+          for (const l of [device.legs[0], device.legs.at(-1)!]) {
+            const [cx, cy] = at(hx, l.z);
+            ctx.fillStyle = ink('#d8b25a');
+            ctx.beginPath();
+            ctx.arc(cx, cy, 38, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = ink('#0d1418');
+            ctx.beginPath();
+            ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        // The six pads of the programming header at the left end.
+        for (const dx of [2.1, 3.1]) {
+          for (const dz of [-1, 0, 1]) {
+            const [cx, cy] = at(left + dx, z + dz);
+            ctx.fillStyle = ink('#d8b25a');
+            ctx.beginPath();
+            ctx.arc(cx, cy, 26, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        // A pad round every pin, and its name towards the middle of the board.
+        ctx.textBaseline = 'middle';
+        ctx.font = '700 40px system-ui, sans-serif';
+        for (const l of device.legs) {
+          const [cx, cy] = at(l.col, l.z);
+          // Pins 1 and 30, at the end away from the USB socket, have square pads.
+          ctx.fillStyle = ink('#d8b25a');
+          ctx.beginPath();
+          if (l.number === 1 || l.number === 30) ctx.rect(cx - 28, cy - 28, 56, 56);
+          else ctx.arc(cx, cy, 30, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(-Math.PI / 2);
+          ctx.fillStyle = ink('#f4f6f7');
+          const upper = l.z < z;
+          ctx.textAlign = upper ? 'right' : 'left';
+          ctx.fillText(NANO_PRINT[l.name] ?? l.name, upper ? -46 : 46, 0);
+          ctx.restore();
+        }
+        ctx.fillStyle = ink('#f4f6f7');
+        ctx.textAlign = 'center';
+        ctx.font = '800 60px system-ui, sans-serif';
+        const [nx, ny] = at(left + 4.2, z);
+        ctx.save();
+        ctx.translate(nx, ny);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillText('NANO', 0, 0);
+        ctx.restore();
+        // The LEDs' names, beside them.
+        ctx.textAlign = 'right';
+        ctx.font = '700 34px system-ui, sans-serif';
+        for (const [i, text] of ['TX', 'RX', 'ON', 'L'].entries()) ctx.fillText(text, ...at(x + 3.55, z - 1.5 + i));
+      },
+        { linear: true },
+      );
+      const face = kit.mat(0xffffff, { map: tex, roughness: 0.55 });
+      const plastic = kit.mat(0x26282c, { roughness: 0.8 });
+      // Lit as matte: with nothing shiny around to reflect, metal looks dark.
+      const metal = kit.mat(0xc9cdd2, { metalness: 0.35, roughness: 0.4 });
+      const button = kit.mat(0xe8e6df, { roughness: 0.6 });
+      const led = kit.mat(0xf2c14e, { roughness: 0.4 });
+      materials.push(board, face, plastic, metal, button, led);
+      const pcb = add(new THREE.Mesh(kit.track(new THREE.BoxGeometry(len, thick, depth)), board));
+      pcb.position.set(x, lift + thick / 2, z);
+      const print = add(new THREE.Mesh(kit.track(new THREE.PlaneGeometry(len, depth)), face));
+      print.rotation.x = -Math.PI / 2;
+      print.position.set(x, top + 0.004, z);
+      // The two pin headers under the board: a block of black plastic round each pin, its edges
+      // rounded off so that each stands apart from the next, and below it the square pin going
+      // into its own hole. A real header's plastic reaches down to the breadboard; drawn shorter,
+      // each leg can be seen in its hole. On top, each pin comes up a little through its pad.
+      const high = 0.45;
+      const block = kit.track(new RoundedBoxGeometry(0.94, high, 0.94, 2, 0.08));
+      const pinTop = top + 0.25;
+      const pin = kit.track(new THREE.BoxGeometry(0.25, pinTop - foot, 0.25));
+      for (const l of device.legs) {
+        add(new THREE.Mesh(block, housing?.(l.number, 0x26282c) ?? plastic), l).position.set(l.col, lift - high / 2, l.z);
+        add(new THREE.Mesh(pin, of(l)), l).position.set(l.col, (pinTop + foot) / 2, l.z);
+      }
+      // The microcontroller, turned 45 degrees, with its legs on all four sides and its name.
+      const chip = add(new THREE.Mesh(kit.track(new THREE.BoxGeometry(2.76, 0.4, 2.76)), dark));
+      chip.rotation.y = Math.PI / 4;
+      chip.position.set(x + 0.6, top + 0.2, z);
+      const chipLeg = kit.track(new THREE.BoxGeometry(0.12, 0.08, 0.3));
+      for (let side = 0; side < 4; side++) {
+        const turn = Math.PI / 4 + (side * Math.PI) / 2;
+        for (let i = 0; i < 8; i++) {
+          const along = (i - 3.5) * 0.3;
+          const legMesh = add(new THREE.Mesh(chipLeg, metal));
+          const [ox, oz] = [along, 1.38 + 0.12];
+          legMesh.position.set(x + 0.6 + ox * Math.cos(turn) + oz * Math.sin(turn), top + 0.04, z - ox * Math.sin(turn) + oz * Math.cos(turn));
+          legMesh.rotation.y = turn;
+        }
+      }
+      const name = kit.printedLabel('ATMEGA328P', 2.2, 0.36, '#c9ccd0', materials);
+      name.rotation.set(-Math.PI / 2, 0, Math.PI / 4);
+      name.position.set(x + 0.6, top + 0.405, z);
+      g.add(name);
+      // Its four LEDs, by the USB socket.
+      for (let i = 0; i < 4; i++) add(new THREE.Mesh(kit.track(new THREE.BoxGeometry(0.55, 0.22, 0.32)), led)).position.set(x + 4.05, top + 0.11, z - 1.5 + i);
+      const reset = add(new THREE.Mesh(kit.track(new THREE.BoxGeometry(1.2, 0.5, 2.4)), button));
+      reset.position.set(x - 2.6, top + 0.25, z);
+      const knob = add(new THREE.Mesh(kit.track(new THREE.CylinderGeometry(0.4, 0.4, 0.3, 32)), plastic));
+      knob.position.set(x - 2.6, top + 0.6, z);
+      // The Mini-B USB socket, 7.7 mm wide and 4 mm high, a little past the end of the board: its
+      // opening, 6.8 by 3 mm with the lower corners cut off, going in, with the tongue in it.
+      const inside = kit.mat(0x0e0f10, { roughness: 1, side: THREE.BackSide });
+      materials.push(inside);
+      const usb = usbSocket(
+        kit,
+        {
+          length: 3.6,
+          width: 3.03,
+          height: 1.57,
+          radius: 0.2,
+          hole: [[-1.34, 0.59], [-1.34, -0.2], [-0.98, -0.59], [0.98, -0.59], [1.34, -0.2], [1.34, 0.59]],
+          depth: 2,
+          tongue: { width: 1.7, height: 0.3, y: 0.12 },
+        },
+        metal,
+        inside,
+        plastic,
+      );
+      // Its open end faces away from the board.
+      usb.rotation.y = Math.PI;
+      usb.position.set(left + len + 0.2, top + 1.57 / 2, z);
+      g.add(usb);
       break;
     }
     case 'ROUND': {

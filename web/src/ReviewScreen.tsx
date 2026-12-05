@@ -6,7 +6,8 @@
 import { useEffect, useState } from 'react';
 import { rowY } from '../../core/src/board.ts';
 import type { CatalogEntry } from '../../core/src/catalog.ts';
-import { bodyOf, isDevice, pinHole } from '../../core/src/packages.ts';
+import { bodyOf, isBeside, isDevice, pinHole } from '../../core/src/packages.ts';
+import { OUTLINE, socketAt } from '../../core/src/beside.ts';
 import type { DevicePackage } from '../../core/src/packages.ts';
 import { awaitingPerson } from './data.ts';
 import { copyText } from './read/clipboard.ts';
@@ -114,6 +115,41 @@ function DeviceDrawing({ entry }: { entry: CatalogEntry }) {
   );
 }
 
+// A board that lies beside the breadboard, from above, USB socket on the left: its headers along
+// both long edges, each socket's name printed beside it as on the board.
+function BesideDrawing({ entry }: { entry: CatalogEntry }) {
+  const type = entry.package.type as 'UNO';
+  const { length, width } = OUTLINE[type];
+  const line = { stroke: 'var(--text)', strokeWidth: 2.4 };
+  const [x0, y0, x1, y1] = [-2.6 * STEP - 30, -80, length * STEP + 30, width * STEP + 80];
+  return (
+    <svg className="review-chip" viewBox={`${x0} ${y0} ${x1 - x0} ${y1 - y0}`} role="img" aria-label={`${entry.partNumber} seen from above`}>
+      <rect x={0} y={0} width={length * STEP} height={width * STEP} rx={10} {...line} fill="var(--card)" />
+      <rect x={-2.6 * STEP} y={3.7 * STEP} width={6.1 * STEP} height={4.5 * STEP} rx={4} {...line} fill="var(--bg)" />
+      <text x={0.45 * STEP} y={6.4 * STEP} fontSize="48" textAnchor="middle" fontWeight="600">
+        USB
+      </text>
+      <rect x={-1 * STEP} y={16.1 * STEP} width={5.5 * STEP} height={4 * STEP} rx={4} {...line} fill="var(--bg)" />
+      {entry.pins.map((p) => {
+        const { u, v } = socketAt(type, p.number);
+        const [x, y] = [u * STEP, v * STEP];
+        const far = v < width / 2;
+        return (
+          <g key={p.number} fontSize="38" fill={p.type === 'nc' ? 'var(--text-2)' : 'var(--text)'}>
+            <rect x={x - 14} y={y - 14} width={28} height={28} fill="var(--text)" />
+            <text x={x} y={far ? -22 : width * STEP + 52} textAnchor="middle" fontSize="32" fontFamily="var(--mono)">
+              {p.number}
+            </text>
+            <text transform={`translate(${x + 13} ${far ? y + 26 : y - 26}) rotate(-90)`} textAnchor={far ? 'end' : 'start'} fontWeight="600">
+              {p.name}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
 const SEEN: Record<DevicePackage, string> = {
   'TO-92': 'The flat side is at the bottom here, towards you.',
   'TO-220': 'The side with the marking is at the bottom here, towards you.',
@@ -123,6 +159,7 @@ const SEEN: Record<DevicePackage, string> = {
   BUTTON: 'The dashed lines are legs that are joined inside.',
   DISPLAY: 'Seen from the front, digit upright.',
   ROUND: 'The longer pin is on the left here.',
+  NANO: 'Seen from the top, the USB socket on the right.',
 };
 
 export function ReviewScreen() {
@@ -162,7 +199,13 @@ export function ReviewScreen() {
   return (
     <main className="main">
       <section className="panel review-panel" aria-label={entry.partNumber}>
-        {entry.family ? <DeviceDrawing key={entry.id} entry={entry} /> : <ChipDrawing key={entry.id} entry={entry} />}
+        {isBeside(entry.package.type) ? (
+          <BesideDrawing key={entry.id} entry={entry} />
+        ) : entry.family ? (
+          <DeviceDrawing key={entry.id} entry={entry} />
+        ) : (
+          <ChipDrawing key={entry.id} entry={entry} />
+        )}
       </section>
       <section className="panel step-panel">
         <div>
@@ -185,7 +228,8 @@ export function ReviewScreen() {
           </li>
           <li>
             <span>
-              Compare every pin number and name with the drawing here.{isDevice(entry.package.type) && ` ${SEEN[entry.package.type]}`}
+              Compare every pin number and name with the drawing here.
+              {isDevice(entry.package.type) ? ` ${SEEN[entry.package.type]}` : isBeside(entry.package.type) && ' Seen from the top, the USB socket on the left.'}
             </span>
           </li>
         </ol>

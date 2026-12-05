@@ -6,7 +6,7 @@ import { checkedBy, createCatalog } from '../src/catalog.ts';
 import { electricalChecks } from '../src/checks.ts';
 import type { Circuit } from '../src/circuit.ts';
 import { compareReadings } from '../src/compare.ts';
-import { columnsOf, coveredHoles, PACKAGES, pinHole } from '../src/packages.ts';
+import { columnsOf, coveredHoles, isBeside, PACKAGES, pinHole } from '../src/packages.ts';
 import type { PackageType } from '../src/packages.ts';
 import { placeCircuit } from '../src/place.ts';
 import { checkReading } from '../src/reading.ts';
@@ -48,7 +48,8 @@ const builds = (c: Circuit) => {
 };
 
 test('pin holes of every package: inside its columns, no two the same, none under its own body', () => {
-  for (const type of Object.keys(PACKAGES) as PackageType[]) {
+  // A board that lies beside the breadboard has no holes in it.
+  for (const type of (Object.keys(PACKAGES) as PackageType[]).filter((t) => !isBeside(t))) {
     const pack = { type, pins: PACKAGES[type].pins ?? 14 };
     const holes = Array.from({ length: pack.pins }, (_, i) => pinHole(pack, i + 1, 10));
     assert.equal(new Set(holes.map((h) => `${h.row}${h.col}`)).size, pack.pins, type);
@@ -250,4 +251,10 @@ test('nothing is pushed in under a body', () => {
   assert.deepEqual([...new Set(coveredHoles(display, 10).filter((h) => h.col === 12).map((h) => h.row))], ['d', 'e', 'f']);
   moved.ics.find((i) => i.ref === 'Q1')!.pins[0].hole = { ...q.pins[0].hole, row: 'g' };
   assert.ok(verifyPlacement(circuit, catalog, moved).some((x) => x.code === 'IC_PIN_MISPLACED'));
+});
+
+test('a board that lies beside the breadboard has no holes in it', () => {
+  const uno = { type: 'UNO' as const, pins: 32 };
+  assert.throws(() => pinHole(uno, 1, 10), RangeError);
+  assert.throws(() => columnsOf(uno), RangeError);
 });

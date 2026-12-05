@@ -1,0 +1,68 @@
+{
+  "id": "ARDUINO-NANO",
+  "kind": "ic",
+  "description": "Microcontroller board with an ATmega328, 5 V",
+  "manufacturer": "Arduino",
+  "partNumber": "Arduino Nano",
+  "printedAs": ["Nano", "Arduino Nano V3", "Nano V3", "A000005"],
+  "family": "controller",
+  "usb": "Mini-B",
+  "package": { "type": "NANO", "pins": 30 },
+  "pins": [
+    { "number": 1, "name": "D1", "type": "input-output" },
+    { "number": 2, "name": "D0", "type": "input-output" },
+    { "number": 3, "name": "RESET2", "type": "input", "joined": "RESET" },
+    { "number": 4, "name": "GND2", "type": "ground", "joined": "GND" },
+    { "number": 5, "name": "D2", "type": "input-output" },
+    { "number": 6, "name": "D3", "type": "input-output" },
+    { "number": 7, "name": "D4", "type": "input-output" },
+    { "number": 8, "name": "D5", "type": "input-output" },
+    { "number": 9, "name": "D6", "type": "input-output" },
+    { "number": 10, "name": "D7", "type": "input-output" },
+    { "number": 11, "name": "D8", "type": "input-output" },
+    { "number": 12, "name": "D9", "type": "input-output" },
+    { "number": 13, "name": "D10", "type": "input-output" },
+    { "number": 14, "name": "D11", "type": "input-output" },
+    { "number": 15, "name": "D12", "type": "input-output" },
+    { "number": 16, "name": "D13", "type": "input-output" },
+    { "number": 17, "name": "3V3", "type": "supply", "volts": 3.3 },
+    { "number": 18, "name": "AREF", "type": "input" },
+    { "number": 19, "name": "A0", "type": "input-output" },
+    { "number": 20, "name": "A1", "type": "input-output" },
+    { "number": 21, "name": "A2", "type": "input-output" },
+    { "number": 22, "name": "A3", "type": "input-output" },
+    { "number": 23, "name": "A4", "type": "input-output" },
+    { "number": 24, "name": "A5", "type": "input-output" },
+    { "number": 25, "name": "A6", "type": "input" },
+    { "number": 26, "name": "A7", "type": "input" },
+    { "number": 27, "name": "5V", "type": "supply", "volts": 5 },
+    { "number": 28, "name": "RESET", "type": "input" },
+    { "number": 29, "name": "GND", "type": "ground" },
+    { "number": 30, "name": "VIN", "type": "supply" }
+  ],
+  "limits": { "supplyVolts": { "min": 7, "max": 12 }, "outputMilliamps": 20 },
+  "source": {
+    "title": "Arduino Nano Full Pinout",
+    "document": "A000005-full-pinout",
+    "revision": "Last update 30/06/2021",
+    "url": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Top view, USB socket at the top. Left row from the USB end: D13, +3V3, AREF, A0 to A7, +5V, RESET, GND, VIN. Right row from the USB end: D12 to D2, GND, RESET, D0/RX, D1/TX. Numbered 1 (D1/TX) to 30 (VIN) like a DIP seen from the top: the user manual A000005 gives pin 27 for the 5 V supply and pin 30 for VIN (page 2)",
+    "limitsPage": 1,
+    "limitsReference": "Maximum current per I/O pin 20 mA, per +3.3V pin 50 mA. VIN: 7-12 V input to the board (the user manual says 7-15 V on page 2; the lower range is kept)",
+    "packageReference": "User manual A000005, page 11, mechanical dimensions: 43.2 x 18 mm, the two rows of pins 15.24 mm apart, pins 2.54 mm apart, the Mini-B USB socket at the end with D12 and D13"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-05",
+      "method": "Read the top view on page 1 of the full pinout, with each label's position in the PDF, and checked it against the pinout image (page 9) and the Power section (page 2, pins 27 and 30) of the user manual. Names are shortened here: D0/RX is D0, D1/TX is D1, +5V is 5V and +3V3 is 3V3. The second GND (pin 4) is GND2 and the second RESET (pin 3) RESET2."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-05",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All 30 pin names and numbers were the same."
+    }
+  ]
+}

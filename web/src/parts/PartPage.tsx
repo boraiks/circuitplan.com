@@ -119,7 +119,16 @@ export function PartPage({ item, onBack, onReview }: { item: LibraryItem; onBack
           <h1 className="part-title">{item.name}</h1>
           <p className="part-about">{item.about}</p>
         </div>
-        {volts && (
+        {chip?.family === 'controller' ? (
+          <p className="part-volts">
+            <strong>USB</strong>, {chip.usb}
+            {volts && (
+              <>
+                , or <strong>{`${volts.min} to ${volts.max} V`}</strong> on VIN
+              </>
+            )}
+          </p>
+        ) : volts && (
           <p className="part-volts">
             <strong>
               {below ? `-${volts.max} to -${volts.min} V` : `${volts.min} to ${volts.max} V`}

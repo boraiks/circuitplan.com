@@ -46,6 +46,28 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
             <circle cx={17} cy={30} r={1.3} fill="#9aa0a6" />
           </>
         );
+      case 'controller':
+        return (
+          <>
+            <rect x={4} y={8} width={52} height={28} rx={1.5} {...s} fill="#1d5f8a" stroke="#1d5f8a" />
+            {[9, 15, 21, 27, 33, 39, 45].map((x) => (
+              <g key={x} fill="#e0c278">
+                <circle cx={x} cy={12.5} r={1.6} />
+                <circle cx={x} cy={31.5} r={1.6} />
+              </g>
+            ))}
+            <rect x={23} y={17} width={10} height={10} fill="var(--chip)" transform="rotate(45 28 22)" />
+            <rect x={50} y={17} width={10} height={10} rx={1} fill="#c4c8cc" />
+          </>
+        );
+      case 'usb':
+        return (
+          <>
+            <path d="M6 22H26c6 0 6 8 12 8H46" {...s} />
+            <rect x={44} y={25} width={12} height={10} rx={1.5} {...s} fill="#c4c8cc" />
+            <rect x={2} y={18} width={8} height={8} rx={1.5} {...s} fill="#c4c8cc" />
+          </>
+        );
       case 'adapter':
         return (
           <>

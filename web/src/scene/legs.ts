@@ -8,6 +8,10 @@ import type { ModelKit } from './kit.ts';
 
 export type LegMaterial = (leg: number) => THREE.MeshStandardMaterial;
 
+// The plastic round one pin of a board's header, of this colour: on the parts page it turns green
+// with its pin. Where a model is given none, the header is one plastic for all pins.
+export type HousingMaterial = (leg: number, color: number) => THREE.MeshStandardMaterial;
+
 const METAL = 0xb8bcc2;
 const ACCENT = 0x0e7a62;
 const metal = (kit: ModelKit) => kit.mat(METAL, { metalness: 0.5, roughness: 0.5 });
@@ -23,6 +27,7 @@ export function plainLegs(kit: ModelKit, materials: THREE.MeshStandardMaterial[]
 export class LegPaint {
   private kit: ModelKit;
   private materials = new Map<number, THREE.MeshStandardMaterial>();
+  private housings = new Map<number, THREE.MeshStandardMaterial>();
 
   constructor(kit: ModelKit) {
     this.kit = kit;
@@ -37,11 +42,26 @@ export class LegPaint {
     return material;
   };
 
+  housing: HousingMaterial = (leg, color) => {
+    let material = this.housings.get(leg);
+    if (!material) {
+      material = this.kit.mat(color, { roughness: 0.8 });
+      material.userData.rest = color;
+      this.housings.set(leg, material);
+    }
+    return material;
+  };
+
   paint(leg: number, on: boolean): void {
     const material = this.material(leg);
     material.color.setHex(on ? ACCENT : METAL);
     material.emissive.setHex(on ? ACCENT : 0x000000);
     material.emissiveIntensity = on ? 0.6 : 0;
+    const housing = this.housings.get(leg);
+    if (!housing) return;
+    housing.color.setHex(on ? ACCENT : housing.userData.rest);
+    housing.emissive.setHex(on ? ACCENT : 0x000000);
+    housing.emissiveIntensity = on ? 0.35 : 0;
   }
 
   // The lowest point of a leg, measured on the model itself.

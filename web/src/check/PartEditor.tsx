@@ -32,6 +32,7 @@ export const KIND_NAME: Record<string, string> = {
   button: 'Push button',
   display: '7-segment display',
   buzzer: 'Buzzer',
+  controller: 'Controller board',
 };
 export const kindInWords = (kind: string): string => (KIND_NAME[kind] ?? '').replace(/^(?!LED|MOSFET|JFET)./, (a) => a.toLowerCase());
 const EXAMPLE: Partial<Record<PartKind, string>> = { capacitor: '100n', 'capacitor-polarized': '10u', inductor: '10m', diode: '1N4148', zener: '5V1' };
@@ -48,7 +49,7 @@ const USUAL: Partial<Record<PartKind, string[]>> = {
 };
 const TWO_LEGS: PartKind[] = ['resistor', 'capacitor', 'capacitor-polarized', 'inductor', 'led', 'diode', 'zener', 'photoresistor', 'thermistor'];
 // Their part number says what they are. Of the others there is one kind each.
-export const byNumber = (family: Family | undefined): boolean => isThreeLegged(family) || family === 'regulator' || family === 'sensor';
+export const byNumber = (family: Family | undefined): boolean => isThreeLegged(family) || family === 'regulator' || family === 'sensor' || family === 'controller';
 
 interface Props {
   circuit: Circuit;

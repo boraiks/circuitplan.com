@@ -2,6 +2,8 @@
 // with real hands: rails, chips, flat wires, then parts from lowest to tallest, then a
 // check before the supply goes on.
 
+import { headerOf, markOf } from './beside.ts';
+import { withBoardPower } from './boards.ts';
 import type { Circuit, PartKind } from './circuit.ts';
 import { checkedBy } from './catalog.ts';
 import type { Catalog, CatalogEntry, Family } from './catalog.ts';
@@ -25,7 +27,7 @@ export const STEP_GROUPS: readonly StepGroup[] = ['Kit', 'Power', 'Chips', 'Wire
 
 // One line of the parts list: what it is, how many, and enough to draw it.
 export interface KitItem {
-  kind: 'board' | 'supply' | 'adapter' | Family | PartKind | 'wire';
+  kind: 'board' | 'supply' | 'usb' | 'adapter' | Family | PartKind | 'wire';
   // Parts with fixed feet: the shape to draw.
   pack?: PackageType;
   label: string;
@@ -62,7 +64,7 @@ const railLabel = (rail: RailName, placement: Placement): string => {
 };
 
 const pointLabel = (p: Point, placement: Placement): string =>
-  p.kind === 'hole' ? holeName(p) : railLabel(p.rail, placement);
+  p.kind === 'hole' ? holeName(p) : p.kind === 'rail' ? railLabel(p.rail, placement) : `${p.ref} ${markOf(p.pin)}`;
 
 // Wire colours by convention: red for the positive supply, black for ground.
 function wireColour(j: PlacedJumper, placement: Placement): string {
@@ -98,8 +100,15 @@ function wireItem(j: PlacedJumper, placement: Placement): KitItem {
   return { kind: 'wire', label: 'Jumper wire', count: 1, colour: colour === 'any other colour' ? 'other' : colour };
 }
 
-export function buildSteps(circuit: Circuit, catalog: Catalog, placement: Placement): BuildStep[] {
+export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placement): BuildStep[] {
+  // A wire joined to a controller board's 5 V or ground pin is a supply, drawn as one or not.
+  const circuit = withBoardPower(drawn, catalog);
   const steps: BuildStep[] = [];
+  // What a controller board gives comes over its USB cable; the bench supply gives the rest.
+  const bench = placement.supplies.filter((s) => !s.by);
+  const boards = [...placement.beside, ...placement.ics.filter((ic) => catalog.entry(ic.part)!.family === 'controller')];
+  const besideRefs = new Set(placement.beside.map((b) => b.ref));
+  const usb = (ic: { part: string }): KitItem => ({ kind: 'usb', label: `USB cable, ${catalog.entry(ic.part)!.usb}`, count: 1 });
 
   // First, like the first page of a flat-pack manual: everything you need, counted.
   const kit: KitItem[] = [{ kind: 'board', label: placement.board.name, count: 1 }];
@@ -108,14 +117,16 @@ export function buildSteps(circuit: Circuit, catalog: Catalog, placement: Placem
     if (same) same.count++;
     else kit.push({ ...item });
   };
+  for (const b of placement.beside) add(icItem(catalog.entry(b.part)!));
   for (const ic of placement.ics) add(icItem(catalog.entry(ic.part)!, ic.value));
   for (const part of [...placement.parts].sort((a, b) => compareRefs(a.ref, b.ref))) add(partItem(part.kind, part.value));
   for (const j of placement.jumpers) add(wireItem(j, placement));
-  const supplyText = placement.supplies
+  const supplyText = bench
     .filter((s) => s.volts !== 0)
     .map((s) => `${s.volts > 0 ? '+' : ''}${s.volts} V`)
     .join(' and ');
-  kit.push({ kind: 'supply', label: `Bench supply, ${supplyText}`, count: 1 });
+  if (bench.length) kit.push({ kind: 'supply', label: `Bench supply, ${supplyText}`, count: 1 });
+  for (const ic of boards) add(usb(ic));
   steps.push({
     group: 'Kit',
     title: 'Get your parts ready',
@@ -152,6 +163,25 @@ export function buildSteps(circuit: Circuit, catalog: Catalog, placement: Placem
     });
   }
 
+  // A board beside the breadboard goes down first, so that its wires have somewhere to start.
+  for (const b of placement.beside) {
+    const entry = catalog.entry(b.part)!;
+    steps.push({
+      group: 'Chips',
+      title: `Place ${b.ref} (${entry.partNumber})`,
+      detail: entry.description,
+      at: ['Left of the breadboard'],
+      notes: [
+        'Lay it on the table to the left of the breadboard, the right way up, with its USB socket at the far left.',
+        'Its digital header (0 to 13) is then along the far side, and its power and analog headers along the near side.',
+        'Its pins are sockets: the wires from them go into the breadboard. Use male-to-male jumper wires.',
+      ],
+      item: { type: 'ic', id: b.ref },
+      targets: [],
+      need: icItem(entry),
+    });
+  }
+
   // Chips go in before the wires; the other parts with fixed feet after them.
   const fixedFeet: BuildStep[] = [];
   for (const ic of placement.ics) {
@@ -159,6 +189,26 @@ export function buildSteps(circuit: Circuit, catalog: Catalog, placement: Placem
     const half = ic.pins.length / 2;
     const last = ic.startCol + half - 1;
     const pin1 = ic.pins.find((p) => p.number === 1)!;
+    // A controller board goes in before the wires too: it covers the middle of the board.
+    if (entry.family === 'controller') {
+      const at = (name: string) => holeName(ic.pins.find((p) => p.name === name)!.hole);
+      steps.push({
+        group: 'Chips',
+        title: `Place ${ic.ref} (${entry.partNumber})`,
+        detail: entry.description,
+        at: footOf(ic.pins.map((p) => p.hole)),
+        notes: [
+          'It straddles the center channel, with its USB socket to the right.',
+          `Pin D1 (TX) goes in ${at('D1')}, at the bottom left, and VIN in ${at('VIN')}, above it.`,
+          'Press it down evenly along both rows, a little at a time, so no pin bends.',
+          ...(entry.note ? [entry.note] : []),
+        ],
+        item: { type: 'ic', id: ic.ref },
+        targets: [pin1.hole, ic.pins.find((p) => p.name === 'VIN')!.hole],
+        need: icItem(entry),
+      });
+      continue;
+    }
     if (entry.family) {
       fixedFeet.push({
         group: 'Parts',
@@ -207,6 +257,38 @@ export function buildSteps(circuit: Circuit, catalog: Catalog, placement: Placem
       item: { type: 'jumper', id: j.id },
       need: wireItem(j, placement),
       targets: ends,
+    });
+  }
+
+  // Then the wires from the board beside the breadboard: its supply pins first, then the others in
+  // the order of their sockets.
+  const pinOf = (j: PlacedJumper) => {
+    const end = j.from.kind === 'socket' ? j.from : undefined;
+    return end && placement.beside.find((b) => b.ref === end.ref)?.pins.find((p) => p.name === end.pin);
+  };
+  const fromBoard = placement.jumpers
+    .filter((j) => j.purpose === 'board')
+    .sort((a, b) => Number(!a.to.kind.startsWith('rail')) - Number(!b.to.kind.startsWith('rail')) || (pinOf(a)?.number ?? 0) - (pinOf(b)?.number ?? 0));
+  for (const j of fromBoard) {
+    const socket = j.from;
+    const pin = pinOf(j);
+    if (socket.kind !== 'socket' || !pin) continue;
+    const entry = catalog.entry(placement.beside.find((b) => b.ref === socket.ref)!.part)!;
+    const header = headerOf(entry.package.type as 'UNO', pin.number);
+    const mark = markOf(pin.name);
+    const strip = j.to.kind === 'hole' ? describeStrip(j.to) : undefined;
+    steps.push({
+      group: 'Wires',
+      title: `Wire ${socket.ref} pin ${pin.name}`,
+      detail: `Jumper wire, ${wireColour(j, placement)}`,
+      at: [pointLabel(socket, placement), pointLabel(j.to, placement)],
+      notes: [
+        `One end goes into the socket marked ${mark} on ${socket.ref}, in its ${header} header ${header === 'digital' ? 'along the far side' : 'along the near side'}.`,
+        `The other end goes into ${j.to.kind === 'rail' ? `the ${railLabel(j.to.rail, placement)}` : `${pointLabel(j.to, placement)}${strip ? `, ${strip.startsWith('the strip') ? strip : `the strip of ${strip}`}` : ''}`}.`,
+      ],
+      item: { type: 'jumper', id: j.id },
+      need: wireItem(j, placement),
+      targets: [socket, j.to],
     });
   }
 
@@ -278,9 +360,13 @@ export function buildSteps(circuit: Circuit, catalog: Catalog, placement: Placem
 
   if (!feetDone) steps.push(...fixedFeet);
 
-  const checklist = ['The supply is switched off.'];
+  const checklist = [...(bench.length ? ['The supply is switched off.'] : []), ...(boards.length ? ['The USB cable is unplugged.'] : [])];
+  for (const b of placement.beside) {
+    checklist.push(`${b.ref} ${FACES[b.package.type]}.`);
+    if (fromBoard.length) checklist.push(`Each wire from ${b.ref} is in the socket its step says: count along the header from its end.`);
+  }
   for (const ic of placement.ics) checklist.push(`${ic.ref} ${FACES[catalog.entry(ic.part)!.package.type]}.`);
-  const onlyAi = placement.ics.filter((ic) => checkedBy(catalog.entry(ic.part)!) === 'ai').map((ic) => `${ic.ref} (${ic.part})`);
+  const onlyAi = [...placement.beside, ...placement.ics].filter((ic) => checkedBy(catalog.entry(ic.part)!) === 'ai').map((ic) => `${ic.ref} (${catalog.entry(ic.part)!.partNumber})`);
   if (onlyAi.length) checklist.push(`You compared ${listed(onlyAi)} with the datasheet: only AI has checked ${onlyAi.length === 1 ? 'its' : 'their'} pins so far.`);
   for (const part of placement.parts) {
     if (part.kind === 'led') checklist.push(`${part.ref} short leg is in ${holeName(part.legs.find((l) => l.pin === 'K')!.hole)}.`);
@@ -288,7 +374,7 @@ export function buildSteps(circuit: Circuit, catalog: Catalog, placement: Placem
       checklist.push(`${part.ref} stripe faces ${holeName(part.legs.find((l) => l.pin === '-')!.hole)}.`);
     }
   }
-  for (const s of placement.supplies.filter((x) => x.volts !== 0)) checklist.push(`The supply is set to ${s.volts > 0 ? '+' : ''}${s.volts} V.`);
+  for (const s of bench.filter((x) => x.volts !== 0)) checklist.push(`The supply is set to ${s.volts > 0 ? '+' : ''}${s.volts} V.`);
   steps.push({
     group: 'Check',
     title: 'Before you power on',
@@ -302,11 +388,18 @@ export function buildSteps(circuit: Circuit, catalog: Catalog, placement: Placem
   steps.push({
     group: 'Check',
     title: 'Power on',
-    detail: 'Bench supply',
-    at: placement.supplies.map((s) => `${s.volts === 0 ? 'Ground' : `${s.volts > 0 ? '+' : ''}${s.volts} V`} to ${railLabel(s.rail, placement).split(' (')[0]}`),
-    notes: ['If anything gets hot or smells, switch off at once and check the steps again.'],
+    detail: [...(bench.length ? ['Bench supply'] : []), ...(boards.length ? ['USB'] : [])].join(' and '),
+    at: [
+      ...bench.map((s) => `${s.volts === 0 ? 'Ground' : `${s.volts > 0 ? '+' : ''}${s.volts} V`} to ${railLabel(s.rail, placement).split(' (')[0]}`),
+      ...boards.map((ic) => `${ic.ref} to your computer over USB`),
+    ],
+    notes: [
+      ...(boards.length ? [`Upload your program to ${listed(boards.map((ic) => ic.ref))} first: its pins do what the program says.`] : []),
+      ...(boards.length && bench.length ? ['Plug in the USB cable before you switch on the supply.'] : []),
+      'If anything gets hot or smells, switch off at once and check the steps again.',
+    ],
     targets: [],
-    need: { kind: 'supply', label: `Bench supply, ${supplyText}`, count: 1 },
+    need: bench.length ? { kind: 'supply', label: `Bench supply, ${supplyText}`, count: 1 } : usb(boards[0]),
   });
 
   // Names printed on the schematic: where to connect a switch, a signal or a meter.
@@ -329,11 +422,14 @@ export function buildSteps(circuit: Circuit, catalog: Catalog, placement: Placem
   }
 
   const { leds, sentences } = expected(circuit);
-  const look = ['Switch the supply off first.'];
+  const look = [bench.length ? 'Switch the supply off first.' : 'Unplug the USB cable first.'];
   const families = new Set(placement.ics.map((ic) => catalog.entry(ic.part)!.family ?? 'chip'));
   const flat = placement.ics.map((ic) => catalog.entry(ic.part)!).filter((e) => e.package.type === 'TO-92');
   const chips = placement.ics.filter((ic) => !catalog.entry(ic.part)!.family).length;
   if (chips) look.push(chips === 1 ? "The chip's notch faces left." : "Every chip's notch faces left.");
+  for (const ic of boards) {
+    look.push(besideRefs.has(ic.ref) ? `Each wire from ${ic.ref} is in its socket, and the program on it is the one you want.` : `${ic.ref} has its USB socket to the right, and the program on it is the one you want.`);
+  }
   if (flat.length) look.push(`The flat side of each ${flat.every((e) => isThreeLegged(e.family)) ? 'transistor' : 'small part with three legs'} faces you.`);
   if (placement.ics.some((ic) => ic.package.type === 'TO-220' || ic.package.type === 'TO-225')) look.push('The printed side of each power part faces you, with the metal at the back.');
   if (families.has('buzzer')) look.push('The longer pin of the buzzer is on the left.');
@@ -354,7 +450,7 @@ export function buildSteps(circuit: Circuit, catalog: Catalog, placement: Placem
 }
 
 // Parts whose number says which one it is, so it is in the title of their step.
-const BY_NUMBER = new Set<Family>(['transistor', 'mosfet', 'jfet', 'regulator', 'sensor', 'display']);
+const BY_NUMBER = new Set<Family>(['transistor', 'mosfet', 'jfet', 'regulator', 'sensor', 'display', 'controller']);
 
 // Which way round it goes, for the check before power on.
 const FACES: Record<PackageType, string> = {
@@ -368,6 +464,8 @@ const FACES: Record<PackageType, string> = {
   BUTTON: 'sits across the channel',
   DISPLAY: 'decimal point is at the bottom right',
   ROUND: 'longer pin is on the left',
+  NANO: 'USB socket is on the right',
+  UNO: 'lies to the left of the breadboard, with its USB socket at the far left',
 };
 
 // Where its feet go: "f4, f5, f6", or the two rows of a part that has more.

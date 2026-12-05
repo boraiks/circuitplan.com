@@ -7,6 +7,7 @@ export const NEXT = 'Coming next';
 const KINDS: Record<string, string> = {
   [ALL]: 'M2 2h4v4H2zM8 2h4v4H8zM2 8h4v4H2zM8 8h4v4H8z',
   Basics: 'M1 7h1.6l1.2-3 2.1 6 2.2-6 2.1 6 1.2-3H13',
+  Boards: 'M1.5 3.5h11v7h-11zM3.5 5.5v.01M5.5 5.5v.01M7.5 5.5v.01M9.5 5.5v.01M3.5 8.5v.01M5.5 8.5v.01M7.5 8.5v.01M9.5 8.5v.01M12.5 5.8h1v2.4h-1',
   Transistors: 'M1.5 7H5M5 3v8M5 5.6l5.5-3.2M5 8.4l5.5 3.2',
   Displays: 'M4 1.5h6V7H4zM4 7h6v5.5H4z',
   Timers: 'M7 1.6a5.4 5.4 0 1 0 0 10.8a5.4 5.4 0 1 0 0-10.8M7 4.2V7.2l2.1 1.3',

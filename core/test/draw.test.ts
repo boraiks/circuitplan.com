@@ -62,11 +62,20 @@ test('a part with both legs on one wire is wrong, not unfinished', () => {
   assert.ok(stillToDo(c, catalog).some((t) => t.ref === 'D1' && t.wrong));
 });
 
-test('the rails take one plus and one minus', () => {
+test('the rails take two supplies besides ground, of which one may be minus', () => {
   let c = addPart(led(), 'resistor', '1k').circuit;
   c = connectSupply(connectSupply(c, 'R2.1', 5), 'R2.2', 0);
-  assert.deepEqual(stillToDo(c, catalog).map((t) => [t.text, t.wrong]), [['+9 V and +5 V: the board has room for one plus supply.', true]]);
+  assert.deepEqual(words(c), []);
   assert.deepEqual(words(setSupplyVolts(c, '+5V', -5)), []);
+  // The bottom red rail carries the lower one.
+  const placed = placeCircuit(c, catalog);
+  assert.deepEqual([placed.rails['top+'], placed.rails['bottom+']], ['+9V', '+5V']);
+  assert.deepEqual(verifyPlacement(c, catalog, placed), []);
+  let three = addPart(c, 'resistor', '1k').circuit;
+  three = connectSupply(connectSupply(three, 'R3.1', 12), 'R3.2', 0);
+  assert.deepEqual(stillToDo(three, catalog).map((t) => [t.text, t.wrong]), [['+12 V, +9 V and +5 V: the board has room for two supplies besides ground.', true]]);
+  const minus = setSupplyVolts(setSupplyVolts(three, '+5V', -5), '+12V', -12);
+  assert.deepEqual(stillToDo(minus, catalog).map((t) => [t.text, t.wrong]), [['-5 V and -12 V: the board has room for one minus supply.', true]]);
 });
 
 test('a supply goes when nothing is joined to it', () => {

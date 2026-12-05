@@ -5,7 +5,8 @@ import { checkedBy, drawnAs, FAMILIES, GATES } from '../../../core/src/catalog.t
 import type { CatalogEntry, CatalogPin, Family, PinType } from '../../../core/src/catalog.ts';
 import type { PartKind } from '../../../core/src/circuit.ts';
 import { isThreeLegged } from '../../../core/src/devices.ts';
-import type { DevicePackage } from '../../../core/src/packages.ts';
+import { isBeside } from '../../../core/src/packages.ts';
+import type { BesidePackage, DevicePackage } from '../../../core/src/packages.ts';
 import { basics, everyChip } from '../data.ts';
 import type { Basic } from '../data.ts';
 import type { Model } from '../scene/PartScene.ts';
@@ -61,6 +62,25 @@ const LEG_WORDS: Partial<Record<Family, Record<string, string>>> = {
   switch: { COM: 'the contact that moves', 1: 'joined to the middle at one end', 3: 'joined to the middle at the other end' },
   display: { dp: 'Decimal point', COM: 'Shared by all segments', COM2: 'Shared by all segments' },
   buzzer: { '+': 'the longer pin', '-': 'the shorter pin' },
+  controller: {
+    D0: 'Serial in (RX), or a pin you program',
+    D1: 'Serial out (TX), or a pin you program',
+    '5V': '5 V out, from USB',
+    '3V3': '3.3 V out, at most 50 mA',
+    VIN: '7 to 12 V in, instead of USB',
+    GND: 'Ground',
+    GND2: 'Ground, the same as GND',
+    GND3: 'Ground, the same as GND',
+    NC: 'Not connected',
+    IOREF: 'Tells a shield on top that the pins work at 5 V',
+    SDA: 'The same pin as A4, for I2C data',
+    SCL: 'The same pin as A5, for the I2C clock',
+    RESET: 'Restarts the program when joined to ground',
+    RESET2: 'The same as RESET',
+    AREF: 'Top of the range of the analog inputs',
+    A6: 'Analog input only',
+    A7: 'Analog input only',
+  },
 };
 // What its label says: a word instead of a letter or a bare number.
 const LEG_NAME: Record<string, string> = { E: 'Emitter', B: 'Base', C: 'Collector', G: 'Gate', D: 'Drain', S: 'Source', W: 'Wiper', '+': 'Plus', '-': 'Minus' };
@@ -73,6 +93,7 @@ const legName = (e: CatalogEntry, name: string): string => {
 const legWords = (e: CatalogEntry, { name, type }: CatalogPin): string => {
   // Which way the current goes through a transistor.
   if (isThreeLegged(e.family) && 'CDES'.includes(name)) return 'CD'.includes(name) === (e.polarity === 'npn' || e.polarity === 'n') ? FROM : TO;
+  if (e.family === 'controller' && !LEG_WORDS.controller![name]) return /^A\d$/.test(name) ? 'Analog input, or a pin you program' : 'A pin you program, in or out';
   return LEG_WORDS[e.family!]?.[name] ?? (e.family === 'display' ? `Segment ${name}` : TYPE_WORDS[type]);
 };
 const DEVICE: Record<Family, { group: string; name?: string; about: string }> = {
@@ -86,6 +107,7 @@ const DEVICE: Record<Family, { group: string; name?: string; about: string }> = 
   regulator: { group: 'Regulators', about: 'Makes a steady voltage from a larger one.' },
   sensor: { group: 'Others', about: 'Turns the temperature into a voltage.' },
   display: { group: 'Displays', about: 'Seven LEDs that make a digit. Each needs its own resistor.' },
+  controller: { group: 'Boards', about: 'A small computer you program over USB. It powers the breadboard from the USB cable and turns its pins on and off as your program says.' },
 };
 
 function fromDevice(e: CatalogEntry, family: Family): LibraryItem {
@@ -99,7 +121,9 @@ function fromDevice(e: CatalogEntry, family: Family): LibraryItem {
     note: e.note,
     also: alsoOf(e),
     state: checkedBy(e),
-    model: { type: 'device', marking: e.partNumber, pack: { ...e.package, type: e.package.type as DevicePackage }, names: [...e.pins].sort((a, b) => a.number - b.number).map((p) => p.name) },
+    model: isBeside(e.package.type)
+      ? { type: 'board', pack: { ...e.package, type: e.package.type as BesidePackage }, names: [...e.pins].sort((a, b) => a.number - b.number).map((p) => p.name) }
+      : { type: 'device', marking: e.partNumber, pack: { ...e.package, type: e.package.type as DevicePackage }, names: [...e.pins].sort((a, b) => a.number - b.number).map((p) => p.name) },
     legs: e.pins.map((p) => ({ number: p.number, name: legName(e, p.name), about: legWords(e, p), tone: p.name === '+' ? 'plus' : p.name === '-' ? 'minus' : p.type })),
     chip: e,
   };
@@ -117,6 +141,7 @@ const ALSO: Record<string, string> = {
   regulator: 'voltage supply power 78xx',
   sensor: 'thermometer',
   display: 'seven segment digit led',
+  controller: 'arduino microcontroller mcu board atmega',
   opamp: 'operational amplifier',
   amplifier: 'speaker sound audio',
   not: 'not gate',
@@ -177,7 +202,7 @@ const fromBasic = (b: Basic): LibraryItem => ({
   basic: b,
 });
 
-const GROUPS = ['Basics', 'Transistors', 'Regulators', 'Displays', 'Timers', 'Op-amps', 'Logic gates', 'More logic', 'Others'];
+const GROUPS = ['Basics', 'Boards', 'Transistors', 'Regulators', 'Displays', 'Timers', 'Op-amps', 'Logic gates', 'More logic', 'Others'];
 
 // In a group: one kind after the other, what labs use most first, then by number.
 const KINDS: (string | undefined)[] = [...FAMILIES, ...GATES, 'comparator', 'amplifier'];

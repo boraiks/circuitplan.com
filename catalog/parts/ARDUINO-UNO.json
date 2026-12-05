@@ -1,0 +1,72 @@
+{
+  "id": "ARDUINO-UNO",
+  "kind": "ic",
+  "description": "Microcontroller board with an ATmega328P, 5 V",
+  "manufacturer": "Arduino",
+  "partNumber": "Arduino Uno",
+  "printedAs": ["Uno", "Uno R3", "Arduino Uno R3", "Arduino Uno Rev3", "A000066", "Genuino Uno"],
+  "family": "controller",
+  "usb": "Type-B",
+  "package": { "type": "UNO", "pins": 32 },
+  "pins": [
+    { "number": 1, "name": "NC", "type": "nc" },
+    { "number": 2, "name": "IOREF", "type": "supply", "volts": 5, "joined": "5V" },
+    { "number": 3, "name": "RESET", "type": "input" },
+    { "number": 4, "name": "3V3", "type": "supply", "volts": 3.3 },
+    { "number": 5, "name": "5V", "type": "supply", "volts": 5 },
+    { "number": 6, "name": "GND", "type": "ground" },
+    { "number": 7, "name": "GND2", "type": "ground", "joined": "GND" },
+    { "number": 8, "name": "VIN", "type": "supply" },
+    { "number": 9, "name": "A0", "type": "input-output" },
+    { "number": 10, "name": "A1", "type": "input-output" },
+    { "number": 11, "name": "A2", "type": "input-output" },
+    { "number": 12, "name": "A3", "type": "input-output" },
+    { "number": 13, "name": "A4", "type": "input-output" },
+    { "number": 14, "name": "A5", "type": "input-output" },
+    { "number": 15, "name": "D0", "type": "input-output" },
+    { "number": 16, "name": "D1", "type": "input-output" },
+    { "number": 17, "name": "D2", "type": "input-output" },
+    { "number": 18, "name": "D3", "type": "input-output" },
+    { "number": 19, "name": "D4", "type": "input-output" },
+    { "number": 20, "name": "D5", "type": "input-output" },
+    { "number": 21, "name": "D6", "type": "input-output" },
+    { "number": 22, "name": "D7", "type": "input-output" },
+    { "number": 23, "name": "D8", "type": "input-output" },
+    { "number": 24, "name": "D9", "type": "input-output" },
+    { "number": 25, "name": "D10", "type": "input-output" },
+    { "number": 26, "name": "D11", "type": "input-output" },
+    { "number": 27, "name": "D12", "type": "input-output" },
+    { "number": 28, "name": "D13", "type": "input-output" },
+    { "number": 29, "name": "GND3", "type": "ground", "joined": "GND" },
+    { "number": 30, "name": "AREF", "type": "input" },
+    { "number": 31, "name": "SDA", "type": "input-output", "joined": "A4" },
+    { "number": 32, "name": "SCL", "type": "input-output", "joined": "A5" }
+  ],
+  "limits": { "supplyVolts": { "min": 7, "max": 12 }, "absoluteMaxSupplyVolts": 20, "outputMilliamps": 20 },
+  "source": {
+    "title": "Arduino UNO R3 User Manual",
+    "document": "A000066-datasheet",
+    "revision": "Revision 5, modified 19/11/2026",
+    "url": "https://docs.arduino.cc/resources/datasheets/A000066-datasheet.pdf",
+    "pinoutPage": 10,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 5, connector pinouts. JANALOG 1-14: NC, IOREF, Reset, +3V3, +5V, GND, GND, VIN, A0, A1, A2, A3, A4/SDA, A5/SCL. JDIGITAL 1-18: D0 to D9, SS (D10), MOSI (D11), MISO (D12), SCK (D13), GND, AREF, SDA and SCL (A4 and A5 again). Numbered here JANALOG 1-14 as 1-14 and JDIGITAL 1-18 as 15-32. Where each one is: the top view on page 1 of the full pinout A000066-full-pinout (last update 6 Oct 2022) and the pinout image on page 9: power and analog headers along one long edge (NC to VIN, then A0 to A5), digital along the other (SCL, SDA, AREF, GND, D13 to D8, then D7 to D0), A5 and D0 at the end away from the USB socket",
+    "openPinsReference": "Page 10: pin 1 of JANALOG is not connected, and IOREF is connected to 5V",
+    "limitsPage": 5,
+    "limitsReference": "Section 2.2: VIN (DC barrel jack) 7 to 12 V; the note says it can get up to 20 V, but that is the absolute maximum and not recommended. Full pinout page 1: maximum current per I/O pin 20 mA, per +3.3V pin 50 mA",
+    "packagePage": 11,
+    "packageReference": "Section 5.4, board outline: 2.7 x 2.1 inch, mounting holes at 0.6 and 2.6 inch from the USB end. Header pins measured on the pinout image (page 9) against those holes: the power header from 1.1 inch (NC) to 1.8 inch (VIN), A0 at 2.0 and A5 at 2.5 inch; the digital header from 0.74 inch (SCL) to 1.64 inch (D8), D7 at 1.8 and D0 at 2.5 inch; both 0.1 inch in from the long edges. The USB-B socket at the end with the digital header"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-05",
+      "method": "Read the connector tables on page 10 of the user manual, and checked where each pin sits against the top view on page 1 of the full pinout and the pinout image on page 9. Names are shortened like the Nano's: +3V3 is 3V3, +5V is 5V, the second and third GND are GND2 and GND3, and the digital header's SDA and SCL keep those names, joined to A4 and A5."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-05",
+      "method": "Read again by another AI model from the same pages, without seeing this file: the same 32 pins in the same order, the same 0.16 inch gap between D7 and D8 and 0.2 inch between VIN and A0, and the same distances from the USB end (D0 and A5 2.50, D7 and VIN 1.80, D8 1.64, SCL 0.74, NC 1.10, A0 2.00 inch). It noted that page 10 misprints SDA and SCL as SD4 and SD5, and that the full pinout gives VIN as 6-20 V where the user manual recommends 7-12 V."
+    }
+  ]
+}

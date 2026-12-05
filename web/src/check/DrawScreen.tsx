@@ -178,7 +178,7 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
     <main className="main check drawing">
       <section className="panel sch-panel" aria-label="Your drawing">
         <div className="sch-bar">
-          <div className="draw-tools" role="toolbar" aria-label="Drawing tools">
+          <div className="edit-tools" role="toolbar" aria-label="Drawing tools">
             <button aria-pressed={wiring} disabled={empty} title="A wire from one leg to another" onClick={() => (wiring ? ed.setJoining(undefined) : ed.join())}>
               <WireIcon />
               <span>Wire</span>

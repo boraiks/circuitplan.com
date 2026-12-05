@@ -4,6 +4,7 @@
 // danger:  likely to damage a part the moment power goes on
 // warning: likely not to work, or worth a second look
 
+import { withBoardPower } from './boards.ts';
 import type { Circuit } from './circuit.ts';
 import type { Catalog, CatalogEntry } from './catalog.ts';
 import { parseValue } from './values.ts';
@@ -27,7 +28,11 @@ export interface CheckResult {
     | 'REGULATOR_REVERSED'
     | 'SUPPLY_ON_OUTPUT'
     | 'PULLUP_MISSING'
-    | 'PIN_OPEN';
+    | 'PIN_OPEN'
+    | 'BOARD_POWER_SHORT'
+    | 'BOARD_NO_GROUND'
+    | 'BOARD_VIN'
+    | 'BOARD_PINS_JOINED';
   message: string;
   refs: string[];
 }
@@ -35,7 +40,9 @@ export interface CheckResult {
 // The size of resistor found in lab kits.
 const LAB_RESISTOR_WATTS = 0.25;
 
-export function electricalChecks(c: Circuit, catalog: Catalog): CheckResult[] {
+export function electricalChecks(drawn: Circuit, catalog: Catalog): CheckResult[] {
+  // A wire joined to a controller board's 5 V or ground pin is a supply, drawn as one or not.
+  const c = withBoardPower(drawn, catalog);
   const out: CheckResult[] = [];
   const netOf = (pin: string) => c.nets.find((n) => n.pins.includes(pin));
   // What a regulator puts on its wire: volts, or undefined for one that can be set.
@@ -59,7 +66,7 @@ export function electricalChecks(c: Circuit, catalog: Catalog): CheckResult[] {
     const part = c.parts.find((x) => x.ref === pin.slice(0, pin.indexOf('.')));
     if (part?.kind === 'diode' || part?.kind === 'inductor') return true;
     const family = part?.part ? catalog.entry(part.part)?.family : undefined;
-    return family === 'switch' || family === 'button' || family === 'transistor' || family === 'mosfet';
+    return family === 'switch' || family === 'button' || family === 'transistor' || family === 'mosfet' || family === 'controller';
   };
   const signed = (v: number) => `${v > 0 ? '+' : ''}${v} V`;
   const hasResistor = (pin: string) => {
@@ -90,6 +97,7 @@ export function electricalChecks(c: Circuit, catalog: Catalog): CheckResult[] {
       }
     }
     if (entry.family === 'regulator') regulatorChecks(ref, entry, pin);
+    if (entry.family === 'controller') boardChecks(ref, entry, pin);
     if (entry.family === 'transistor') {
       const [vb, ve] = [voltsOf(pin('B')), voltsOf(pin('E'))];
       if (vb !== undefined && ve !== undefined && Math.abs(vb - ve) > 1) {
@@ -140,6 +148,49 @@ export function electricalChecks(c: Circuit, catalog: Catalog): CheckResult[] {
       });
     } else if (range && v < range.min) {
       out.push({ severity: 'warning', code: 'CHIP_UNDERVOLTAGE', message: `${ref} (${entry.partNumber}) needs at least ${range.min} V${what}, and this circuit gives it ${v} V.`, refs: [ref] });
+    }
+  }
+
+  // A controller board makes its own 5 V and 3.3 V from USB. Its power pins must not meet another
+  // supply, its ground has to be the circuit's ground, and VIN takes only what its regulator can.
+  function boardChecks(ref: string, entry: CatalogEntry, pin: (name: string) => string): void {
+    for (const p of entry.pins.filter((x) => x.volts !== undefined || x.type === 'ground')) {
+      const own = p.volts ?? 0;
+      const v = voltsOf(pin(p.name));
+      if (v === undefined || v === own) continue;
+      out.push({
+        severity: 'danger',
+        code: 'BOARD_POWER_SHORT',
+        message: `${ref} pin ${p.name} gives ${own === 0 ? 'ground' : `${own} V`} itself, and here it is on ${v === 0 ? 'ground' : signed(v)}. That shorts the board's supply and can damage it.`,
+        refs: [ref],
+      });
+    }
+    // Two pins the board joins inside (its GND pins, A4 and SDA) are one wire, whatever is drawn.
+    for (const p of entry.pins.filter((x) => x.joined)) {
+      const [a, b] = [netOf(pin(p.name)), netOf(pin(p.joined!))];
+      if (!a || !b || a === b) continue;
+      out.push({
+        severity: 'danger',
+        code: 'BOARD_PINS_JOINED',
+        message: `${ref} pins ${p.joined} and ${p.name} are joined inside the board, but here they go to two different wires. The board would join those wires.`,
+        refs: [ref],
+      });
+    }
+    const grounds = entry.pins.filter((x) => x.type === 'ground');
+    const wired = entry.pins.some((x) => x.type !== 'ground' && netOf(pin(x.name)));
+    if (wired && !grounds.some((x) => voltsOf(pin(x.name)) === 0)) {
+      out.push({ severity: 'warning', code: 'BOARD_NO_GROUND', message: `${ref} pin GND isn't joined to the circuit's ground. The board and the rest of the circuit need a ground in common.`, refs: [ref] });
+    }
+    const vin = entry.pins.find((x) => x.name === 'VIN');
+    const range = entry.limits?.supplyVolts;
+    const v = vin && voltsOf(pin(vin.name));
+    if (range && v !== undefined && v !== 0 && (v < range.min || v > range.max)) {
+      out.push({
+        severity: 'warning',
+        code: 'BOARD_VIN',
+        message: `${ref} pin VIN takes ${range.min} to ${range.max} V, and this circuit gives it ${signed(v)}.${v > 0 && v < range.min ? ' A 5 V supply goes to the 5V pin instead.' : ''}`,
+        refs: [ref],
+      });
     }
   }
 

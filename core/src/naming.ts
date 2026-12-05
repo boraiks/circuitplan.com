@@ -91,6 +91,16 @@ const SHORT_NAMES: Record<string, readonly string[]> = {
   DISCH: ['DC', 'DIS'],
   COLOUT: ['OUT', 'O', 'COLLECTOR'],
   EMITOUT: ['EMIT', 'EMITTER', 'E', 'GND'],
+  // An Arduino's pins, as boards and schematics print them: 13 or ~D3, +5V or 3.3V, TX or RX0.
+  '5V': ['+5V', '5V0'],
+  '3V3': ['+3V3', '3.3V', '+3.3V'],
+  AREF: ['REF'],
+  D0: ['0', 'RX', 'RX0', 'RXD', 'D0/RX', 'D0/RX0'],
+  D1: ['1', 'TX', 'TX1', 'TXD', 'D1/TX', 'D1/TX1'],
+  ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`D${i + 2}`, [String(i + 2)]])),
+  ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`A${i}`, [`D${i + 14}`, `A${i}/D${i + 14}`]])),
+  A4: ['D18', 'SDA', 'A4/SDA', 'A4/D18'],
+  A5: ['D19', 'SCL', 'A5/SCL', 'A5/D19'],
 };
 
 // A chip's pieces number their names: 1CLK, 2CLK, or CLOCK1, CLOCK2. The number stays apart.
@@ -103,10 +113,12 @@ function split(code: string, pin: CatalogPin): { unit: string; name: string } {
 
 // The label is another name for this pin.
 export function otherName(label: string, pin: CatalogPin): boolean {
+  // Whole names first: "5V" is a name, not piece 5 of a chip.
+  if (SHORT_NAMES[normCode(pin.name)]?.includes(bare(normCode(label)))) return true;
   const said = split(bare(normCode(label)), pin);
   const mine = split(bare(normCode(pin.name)), pin);
   if (said.unit !== mine.unit) return false;
-  return said.name === mine.name || !!SHORT_NAMES[mine.name]?.includes(said.name) || !!SHORT_NAMES[normCode(pin.name)]?.includes(normCode(label));
+  return said.name === mine.name || !!SHORT_NAMES[mine.name]?.includes(said.name);
 }
 
 export const labelAgrees = (label: string, pin: CatalogPin) => labelNames(label, pin) || otherName(label, pin);

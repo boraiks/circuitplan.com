@@ -10,13 +10,14 @@ import type { PinCatalog } from './validate.ts';
 // terminal is a leg of a part that isn't a chip: a base, a wiper, a segment.
 export type PinType = 'supply' | 'negative-supply' | 'ground' | 'input' | 'output' | 'input-output' | 'terminal' | 'nc';
 
-// Parts with their own symbol. Everything else in the catalog is a chip.
-export const FAMILIES = ['transistor', 'mosfet', 'jfet', 'regulator', 'sensor', 'potentiometer', 'button', 'switch', 'display', 'buzzer'] as const;
+// Parts with their own symbol. Everything else in the catalog is a chip. A controller is a
+// microcontroller board such as an Arduino: it runs a program and is powered over USB.
+export const FAMILIES = ['transistor', 'mosfet', 'jfet', 'regulator', 'sensor', 'potentiometer', 'button', 'switch', 'display', 'buzzer', 'controller'] as const;
 export type Family = (typeof FAMILIES)[number];
 
-// Drawn as a box with its pin numbers: chips, and the regulators and sensors that only look like
-// a transistor. The other families have a symbol of their own.
-export const isBox = (e: { family?: Family } | undefined): boolean => !e?.family || e.family === 'regulator' || e.family === 'sensor';
+// Drawn as a box with its pin numbers: chips, controller boards, and the regulators and sensors
+// that only look like a transistor. The other families have a symbol of their own.
+export const isBox = (e: { family?: Family } | undefined): boolean => !e?.family || e.family === 'regulator' || e.family === 'sensor' || e.family === 'controller';
 
 // How the pinout is seen in the source. Chips are always stored as the datasheet's top view.
 // The others by the mark that tells their ends apart on the part itself.
@@ -31,6 +32,8 @@ const VIEWS: Record<PackageType, string> = {
   SLIDE: 'TOP_VIEW',
   TRIMMER: 'PIN_1_AT_THE_SCREW',
   ROUND: 'PIN_1_IS_THE_LONGER',
+  NANO: 'TOP_VIEW',
+  UNO: 'TOP_VIEW',
 };
 
 // What each piece of a chip is, for chips drawn one symbol at a time.
@@ -52,6 +55,11 @@ export interface CatalogPin {
   // May be left open, so an open pin is no reason for a warning. source.openPinsReference
   // says where the datasheet shows that.
   optional?: true;
+  // A controller's power pin that gives a fixed voltage out (its 5 V and 3.3 V pins).
+  volts?: number;
+  // Another pin this one is joined to inside the part, so both are one wire: a board's second GND,
+  // or the SDA socket that is A4 again.
+  joined?: string;
 }
 
 export interface CatalogSource {
@@ -98,6 +106,8 @@ export interface CatalogEntry {
   common?: 'anode' | 'cathode';
   // Regulators: what comes out. An adjustable one has none.
   outputVolts?: number;
+  // Controllers: the USB socket it is powered and programmed through ("Mini-B").
+  usb?: string;
   package: Package;
   pins: CatalogPin[];
   limits?: {
@@ -152,6 +162,7 @@ export function checkEntry(raw: unknown): CatalogEntry {
   if ((e.family === 'mosfet' || e.family === 'jfet') && e.polarity !== 'n' && e.polarity !== 'p') fail(id, 'a FET has an n or p channel');
   if (e.outputVolts !== undefined && (e.family !== 'regulator' || !Number.isFinite(e.outputVolts))) fail(id, 'only a regulator has outputVolts');
   if (e.family === 'display' && e.common !== 'anode' && e.common !== 'cathode') fail(id, 'a display has a common anode or cathode');
+  if ((e.family === 'controller') !== (typeof e.usb === 'string' && e.usb !== '')) fail(id, 'a controller, and only a controller, says which USB socket it has');
   if (!Array.isArray(e.pins) || e.pins.length !== count) {
     fail(id, `package has ${count} pins but ${e.pins?.length ?? 0} are listed`);
   }
@@ -170,11 +181,18 @@ export function checkEntry(raw: unknown): CatalogEntry {
     numbers.add(pin.number);
     if (!PIN_TYPES.has(pin.type)) fail(id, `pin ${pin.number} has unknown type "${String(pin.type)}"`);
     if (pin.unit !== undefined && (!Number.isInteger(pin.unit) || pin.unit < 1)) fail(id, `pin ${pin.number} has a bad unit number`);
+    if (pin.volts !== undefined && (e.family !== 'controller' || pin.type !== 'supply' || !Number.isFinite(pin.volts) || pin.volts <= 0)) {
+      fail(id, `pin ${pin.number}: only a controller's supply pin gives out volts`);
+    }
     if (pin.type !== 'nc') {
       if (typeof pin.name !== 'string' || !pin.name) fail(id, `pin ${pin.number} has no name`);
       if (names.has(pin.name)) fail(id, `pin name ${pin.name} is used twice`);
       names.add(pin.name);
     }
+  }
+
+  for (const pin of e.pins) {
+    if (pin.joined !== undefined && (pin.joined === pin.name || !e.pins.some((p) => p.type !== 'nc' && p.name === pin.joined))) fail(id, `pin ${pin.number} is joined to a pin that isn't there`);
   }
 
   const s = e.source;

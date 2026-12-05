@@ -10,7 +10,7 @@ import { find } from '../parts/find.ts';
 import { ALL, KindIcon } from '../parts/KindIcon.tsx';
 import { BASIC_ALSO, groups } from '../parts/library.ts';
 import { isPhone } from '../phone.ts';
-import { PartIcon, WireIcon } from './PartIcon.tsx';
+import { PartIcon } from './PartIcon.tsx';
 import type { IconName } from './PartIcon.tsx';
 
 export interface NewPart {
@@ -93,8 +93,6 @@ interface Props {
   volts: number[];
   onAdd: (p: NewPart) => void;
   onSupply: (volts: number) => void;
-  // A phone has one button for parts and wires.
-  onWire?: () => void;
   // Without it, the list is always there.
   onCancel?: () => void;
   // A part or a supply that the mouse takes out of the list.
@@ -107,7 +105,7 @@ export interface Grabbed {
   volts?: number;
 }
 
-export function AddPart({ volts, onAdd, onSupply, onWire, onCancel, onGrab }: Props) {
+export function AddPart({ volts, onAdd, onSupply, onCancel, onGrab }: Props) {
   const [text, setText] = useState('');
   // The voltage of a new supply, while it is being typed.
   const [typed, setTyped] = useState<string>();
@@ -214,15 +212,6 @@ export function AddPart({ volts, onAdd, onSupply, onWire, onCancel, onGrab }: Pr
           onKeyDown={(e) => e.key === 'Enter' && results[0] && pick(results[0])}
         />
       </div>
-      {onWire && !searching && (
-        <button className="tile add-wire" onClick={onWire}>
-          <WireIcon />
-          <span>
-            A wire
-            <small>From one leg to another</small>
-          </span>
-        </button>
-      )}
       <div className="power" role="group" aria-label="Power">
         <span className="power-name">Power</span>
         {power.map((i) => (

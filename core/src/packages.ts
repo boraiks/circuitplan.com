@@ -37,6 +37,13 @@ export const PACKAGES = {
   DISPLAY: { pins: 10 },
   // A round buzzer, 12 mm across, its two pins 7.6 mm apart. Plus on the left.
   ROUND: { pins: 2 },
+  // An Arduino Nano, 43.2 x 18 mm: two rows of fifteen pins, 15.24 mm apart, numbered like a
+  // DIP seen from the top. USB socket on the right, so pin 1 (D1/TX) is at the bottom left.
+  NANO: { pins: 30 },
+  // An Arduino Uno, 68.6 x 53.3 mm: too big for the breadboard, it lies on the table beside it
+  // (beside.ts). Its 32 pins are the sockets of four female headers, numbered as its user
+  // manual numbers them: JANALOG 1-14 (power, then analog), then JDIGITAL 1-18 as 15-32.
+  UNO: { pins: 32 },
 } as const;
 
 export type PackageType = keyof typeof PACKAGES;
@@ -57,9 +64,17 @@ const MIDDLE = (rowY('e') + rowY('f')) / 2;
 // Chips, whichever way they get into the board: over the channel, pins numbered as in dip.ts.
 export const isChip = (p: Package): boolean => p.type === 'DIP' || p.type === 'SOIC';
 
-// The others, each with a body of its own.
-export type DevicePackage = Exclude<PackageType, 'DIP' | 'SOIC'>;
-export const isDevice = (type: PackageType): type is DevicePackage => type !== 'DIP' && type !== 'SOIC';
+// Boards that don't go on the breadboard at all, but beside it.
+export type BesidePackage = 'UNO';
+export const isBeside = (type: PackageType): type is BesidePackage => type === 'UNO';
+
+// The others, each with a body of its own on the breadboard.
+export type DevicePackage = Exclude<PackageType, 'DIP' | 'SOIC' | BesidePackage>;
+export const isDevice = (type: PackageType): type is DevicePackage => type !== 'DIP' && type !== 'SOIC' && !isBeside(type);
+
+const notOnTheBoard = (p: Package): never => {
+  throw new RangeError(`A ${p.type} doesn't go on the breadboard`);
+};
 
 const ADAPTER = { length: 11 / 2.54, width: 10 / 2.54 };
 
@@ -109,6 +124,13 @@ const SHAPES: Record<DevicePackage, Shape> = {
     at: (pin) => (pin <= 5 ? { column: pin - 1, row: 'g' } : { column: 10 - pin, row: 'c' }),
     body: (c) => ({ shape: 'box', minX: c + 2 - 2.5, maxX: c + 2 + 2.5, minZ: rowY('c') - 0.75, maxZ: rowY('g') + 0.75 }),
   },
+  // The pins sit in the middle of the board's length, 1.5 pitches from either end, and
+  // 0.54 pitches from its long edges.
+  NANO: {
+    columns: 15,
+    at: (pin) => (pin <= 15 ? { column: pin - 1, row: 'g' } : { column: 30 - pin, row: 'c' }),
+    body: (c) => ({ shape: 'box', minX: c + 7 - 8.5, maxX: c + 7 + 8.5, minZ: rowY('c') - 0.54, maxZ: rowY('g') + 0.54 }),
+  },
   ROUND: {
     columns: 6,
     at: (pin) => ({ column: pin === 1 ? 1 : 4, row: 'f' }),
@@ -116,20 +138,22 @@ const SHAPES: Record<DevicePackage, Shape> = {
   },
 };
 
-export const columnsOf = (p: Package): number => (p.type === 'DIP' || p.type === 'SOIC' ? p.pins / 2 : SHAPES[p.type].columns);
+export const columnsOf = (p: Package): number => (p.type === 'DIP' || p.type === 'SOIC' ? p.pins / 2 : isBeside(p.type) ? notOnTheBoard(p) : SHAPES[p.type].columns);
 
 export function pinHole(p: Package, pin: number, startCol: number): Hole {
   if (p.type === 'DIP' || p.type === 'SOIC') {
     const at = dipPinPosition(pin, p.pins);
     return hole(startCol + at.column, at.row === 'bottom' ? 'f' : 'e');
   }
+  if (isBeside(p.type)) return notOnTheBoard(p);
   const count = PACKAGES[p.type].pins;
   if (!Number.isInteger(pin) || pin < 1 || pin > count) throw new RangeError(`Pin ${pin} does not exist on a ${p.type}`);
   const at = SHAPES[p.type].at(pin);
   return hole(startCol + at.column, at.row);
 }
 
-export const bodyOf = (p: Package, startCol: number): Footprint => (p.type === 'DIP' || p.type === 'SOIC' ? chipBody(p, startCol) : SHAPES[p.type].body(startCol));
+export const bodyOf = (p: Package, startCol: number): Footprint =>
+  p.type === 'DIP' || p.type === 'SOIC' ? chipBody(p, startCol) : isBeside(p.type) ? notOnTheBoard(p) : SHAPES[p.type].body(startCol);
 
 // Holes the body lies over, so nothing can be pushed in there.
 export function coveredHoles(p: Package, startCol: number): Hole[] {

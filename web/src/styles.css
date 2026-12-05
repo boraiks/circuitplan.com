@@ -275,16 +275,10 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .sch-zoom button:disabled { color: var(--off); cursor: default; }
 .sch-zoom button:not(:disabled):hover { background: var(--bg); color: var(--text); }
 /* What changes the drawing is at the drawing. The panel next to it asks the questions. */
-.sch-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; width: 100%; }
-.sch-tools { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-.tool { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px 0 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--text); font-size: 14px; white-space: nowrap; }
-.tool svg { color: var(--accent); }
-@media (max-width: 350px) { .tool { padding: 0 8px; font-size: 13px; } .tool svg { display: none; } }
-.tool:hover { border-color: var(--accent); }
-.tool[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.tool[aria-pressed='true'] svg { color: inherit; }
+.sch-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
 .sch-hint { align-self: center; padding: 4px 12px; border-radius: 999px; font-size: 13px; color: var(--text-2); text-align: center; }
 .sch-hint[data-now] { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+.sch-hint[data-quiet] { visibility: hidden; }
 .undo { display: flex; flex: none; gap: 2px; }
 .undo button { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 10px; background: transparent; color: var(--text-2); }
 .undo button:not(:disabled):hover { background: var(--bg); color: var(--text); }
@@ -378,9 +372,10 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .btn.small { padding: 6px 12px; font-size: 13px; flex: none; }
 .btn:disabled { color: var(--line); cursor: default; }
 .btn.next:disabled { color: var(--on-accent); opacity: 0.4; }
-/* A way past the check: there, but not asking to be pressed. */
-.btn.skip { background: var(--soft); border-color: transparent; color: var(--text); }
-.btn.skip:hover { background: var(--line); }
+/* A way past the check: plainly a button that can be pressed, but not the green one. */
+.btn.skip { background: var(--card); border-color: var(--line-2); color: var(--text); font-weight: 600; }
+.btn.skip:not(:disabled):hover { border-color: var(--accent); color: var(--accent-text); }
+.btn.skip:disabled { border-color: var(--line); color: var(--off); }
 .btn.danger { color: var(--error); border-color: var(--error-line); }
 @media (max-width: 559px), (max-width: 820px) and (min-height: 501px) {
   .main.check .sch-wrap { height: auto; }
@@ -937,10 +932,13 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .paste-steps a.btn { color: inherit; text-decoration: none; }
 .paste-box { width: 100%; resize: vertical; font-family: var(--mono); font-size: 16px; line-height: 1.4; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); }
 .paste-box:focus { outline: 2px solid var(--accent); border-color: transparent; }
-.read-notes { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; color: var(--text-2); }
-.read-notes summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--text); }
+/* Notes from the reading wait behind one quiet line; the parts they are about are asked anyway. */
+.read-notes { border: 1px solid transparent; border-radius: 10px; font-size: 13.5px; color: var(--text-2); }
+.read-notes[open] { padding: 10px 12px; border-color: var(--line); }
+.read-notes summary { width: fit-content; cursor: pointer; font-size: 13.5px; color: var(--text-2); }
+.read-notes summary:hover, .read-notes[open] summary { color: var(--text); }
 .read-notes ul { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 0; padding-left: 18px; }
-.views.sch-views { position: static; flex: none; }
+.views.sch-views { position: static; flex: none; margin-left: auto; }
 @media (prefers-reduced-motion: no-preference) {
   .scan-line { animation: scan 1.6s ease-in-out infinite alternate; }
   .reading-now:not([data-state='done'])::before { animation: spin 0.8s linear infinite; }
@@ -960,6 +958,11 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .pin-label[data-side='down'], .pin-label[data-side='up'] { flex-direction: column; gap: 1px; padding: 3px 8px 4px; border-radius: 12px; transform: translate(-50%, 6px); }
 .pin-label[data-side='up'] { flex-direction: column-reverse; transform: translate(-50%, calc(-100% - 6px)); }
 .pin-label[data-tight] { padding-inline: 3px; min-width: 30px; font-size: 12px; }
+/* Read from the bottom up, as a board prints them. */
+.pin-label[data-upright] { writing-mode: vertical-rl; padding: 5px 1px; border-radius: 8px; font-size: 11px; transform: translate(-50%, 6px) rotate(180deg); }
+.pin-label[data-upright][data-side='up'] { transform: translate(-50%, calc(-100% - 6px)) rotate(180deg); }
+.pin-label[data-upright][data-type='supply'] { border-color: var(--rail-plus); }
+.pin-label[data-upright][data-type='ground'] { border-color: var(--text); }
 .pin-number { min-width: 19px; padding: 1px 4px; border-radius: 999px; background: var(--bg); text-align: center; font-family: var(--mono); font-size: 12px; }
 .pin-name { font-weight: 600; }
 .pin-dot { width: 12px; height: 12px; margin: 3px; border-radius: 50%; background: #9aa0a6; }
@@ -1058,15 +1061,18 @@ html:has(.menu[open]) { overflow: hidden; }
 .drawing .sch-bar > * { pointer-events: auto; border: 1px solid var(--line); border-radius: 999px; background: var(--card); box-shadow: 0 6px 16px -10px rgba(22, 25, 29, 0.28); }
 .drawing .undo { padding: 1px; }
 .drawing .undo button { border-radius: 999px; }
-/* The tools in one bar over the paper: a wire, then turning or taking away what is selected. */
-.draw-tools { display: flex; gap: 2px; padding: 3px; }
-.draw-tools button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 9px; border: 0; border-radius: 999px; background: none; color: var(--text); font-size: 14px; white-space: nowrap; }
-.draw-tools button svg { color: var(--accent); }
-.draw-tools button:not(:disabled, [aria-pressed='true']):hover { background: var(--soft); }
-.draw-tools button:disabled { color: var(--off); cursor: default; }
-.draw-tools button:disabled svg { color: inherit; }
-.draw-tools button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
-.draw-tools button[aria-pressed='true'] svg { color: inherit; }
+/* The tools in one bar over the paper, as on Draw: a part, a wire, then turning or taking away
+   what is selected. Undo and redo beside it. */
+.edit-tools { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); box-shadow: 0 6px 16px -10px rgba(22, 25, 29, 0.28); }
+.sch-bar > .undo { padding: 1px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); box-shadow: 0 6px 16px -10px rgba(22, 25, 29, 0.28); }
+.sch-bar > .undo button { border-radius: 999px; }
+.edit-tools button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 9px; border: 0; border-radius: 999px; background: none; color: var(--text); font-size: 14px; white-space: nowrap; }
+.edit-tools button svg { color: var(--accent); }
+.edit-tools button:not(:disabled, [aria-pressed='true']):hover { background: var(--soft); }
+.edit-tools button:disabled { color: var(--off); cursor: default; }
+.edit-tools button:disabled svg { color: inherit; }
+.edit-tools button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+.edit-tools button[aria-pressed='true'] svg { color: inherit; }
 .start-over { margin-left: auto; height: 38px; padding: 0 14px; font-size: 14px; color: var(--text-2); }
 .start-over:not(:disabled):hover { border-color: var(--accent); color: var(--text); }
 .start-over:disabled { visibility: hidden; }
@@ -1121,7 +1127,6 @@ html:has(.menu[open]) { overflow: hidden; }
 .kinds.usual button { flex: 1 1 auto; padding-inline: 2px; color: var(--text); }
 .legs-fold summary { font-size: 14px; font-weight: 400; color: var(--text-2); }
 .legs-fold .legs { border: 0; }
-.add-wire { display: none; }
 
 @media (max-width: 820px), (max-height: 500px) {
   .menu-button { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-left: -11px; border: 0; border-radius: 12px; background: none; }
@@ -1137,10 +1142,8 @@ html:has(.menu[open]) { overflow: hidden; }
   .how { scroll-margin-top: 80px; }
   .gh-star { padding: 8px 12px; font-size: 14px; }
 
-  /* One button for parts and wires, and the zoom buttons that can do something. */
-  .tool-more, .tool-wire { display: none; }
-  .add-wire { display: flex; flex: none; }
-  .add-wire svg { width: 40px; color: var(--accent); }
+  /* Short words on the tools, and the zoom buttons that can do something. */
+  .tool-more { display: none; }
   .sch-zoom { flex-direction: row-reverse; }
   .sch-zoom button:disabled { display: none; }
 
@@ -1183,12 +1186,11 @@ html:has(.menu[open]) { overflow: hidden; }
 }
 @media (max-width: 559px) {
   .app:not([data-page]) .brand { display: none; }
-  .draw-tools span { display: none; }
-  .draw-tools button { padding: 0 10px; }
+  .drawing .edit-tools span { display: none; }
+  .drawing .edit-tools button { padding: 0 10px; }
 }
 @media (max-width: 380px) {
   .app .sch-views button { padding-inline: 7px; }
-  .app .tool { padding: 0 10px 0 7px; }
   .app .undo button { width: 34px; }
   .step-card .chip { font-size: 14px; }
 }
@@ -1272,11 +1274,9 @@ html:has(.menu[open]) { overflow: hidden; }
   .sch-zoom button { min-width: 42px; font-size: 17px; }
   .views button { padding: 5px 14px; font-size: 14px; }
   .sch-views button { padding: 5px 10px; font-size: 13px; }
-  .tool { height: 44px; padding: 0 13px 0 9px; }
-  .sch-tools { gap: 2px; }
   .undo { gap: 0; }
   .undo button { width: 38px; height: 44px; }
-  .draw-tools button { height: 40px; }
+  .edit-tools button { height: 40px; }
   /* The names of the legs are small, but a finger may land beside them. */
   .pin-label::after { content: ''; position: absolute; inset: calc(-1px * var(--reach, 0)) -6px; }
   .stages button { min-height: 44px; }

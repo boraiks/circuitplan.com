@@ -221,7 +221,7 @@ function roleOf(libId: string, value: string, pinCount: number, catalog: Catalog
   const known = (p: string) => matchPart(p, catalog).entry ?? matchPart(partOf(p), catalog).entry;
   const printed = [value, name].find((p) => p && !isParams(p) && known(p));
   const entry = printed ? known(printed) : undefined;
-  if (entry?.family && entry.family !== 'regulator' && entry.family !== 'sensor') {
+  if (entry?.family && entry.family !== 'regulator' && entry.family !== 'sensor' && entry.family !== 'controller') {
     return { is: 'part', kind: entry.family, polarity: entry.polarity as ReadPart['polarity'], partNumber: printed };
   }
   if (entry) return { is: 'part', kind: 'ic', partNumber: printed };

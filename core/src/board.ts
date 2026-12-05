@@ -60,13 +60,24 @@ export interface RailHole {
   col: number;
 }
 
-export type Point = Hole | RailHole;
+// A header socket of a board that lies on the table beside the breadboard (an Arduino Uno),
+// where a wire's end is pushed in instead of into a hole. col and y say where it is on the
+// breadboard's own scale, so it is left of column 1.
+export interface Socket {
+  kind: 'socket';
+  ref: string;
+  pin: string;
+  col: number;
+  y: number;
+}
+
+export type Point = Hole | RailHole | Socket;
 
 export const hole = (col: number, row: RowLetter): Hole => ({ kind: 'hole', col, row });
 export const railHole = (rail: RailName, col: number): RailHole => ({ kind: 'rail', rail, col });
 
 export const holeName = (h: Hole): string => `${h.row}${h.col}`;
-export const pointKey = (p: Point): string => (p.kind === 'hole' ? holeName(p) : `${p.rail}:${p.col}`);
+export const pointKey = (p: Point): string => (p.kind === 'hole' ? holeName(p) : p.kind === 'rail' ? `${p.rail}:${p.col}` : `${p.ref}.${p.pin}`);
 export const stripKey = (h: Hole): string => `${halfOf(h.row)}:${h.col}`;
 
 export const holeDistance = (a: Hole, b: Hole): number => Math.hypot(a.col - b.col, rowY(a.row) - rowY(b.row));
@@ -80,8 +91,9 @@ export interface BoardProfile {
 export const FULL_830: BoardProfile = { id: 'full-830', name: 'Full size, 830 holes', columns: 63 };
 export const HALF_400: BoardProfile = { id: 'half-400', name: 'Half size, 400 holes', columns: 30 };
 
+// A socket is never on the breadboard.
 export const inBounds = (board: BoardProfile, p: Point): boolean =>
-  Number.isInteger(p.col) && p.col >= 1 && p.col <= board.columns && (p.kind === 'rail' || ALL_ROWS.includes(p.row));
+  p.kind !== 'socket' && Number.isInteger(p.col) && p.col >= 1 && p.col <= board.columns && (p.kind === 'rail' || ALL_ROWS.includes(p.row));
 
 // Holes strictly between two holes on a straight line (same row or same column).
 // Returns undefined for a diagonal pair.

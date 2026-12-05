@@ -15,7 +15,8 @@ Parts
   gates).
 - kind: resistor, capacitor (non-polarized), capacitor-polarized (electrolytic, a + mark or a curved plate), inductor, led, diode, zener,
   photoresistor (LDR), thermistor, transistor (BJT), mosfet, jfet, potentiometer, button (push button), switch (slide or toggle switch),
-  display (7-segment), buzzer, ic (a chip drawn as a box, also a voltage regulator or a sensor), gate (one logic gate, one op-amp
+  display (7-segment), buzzer, ic (a chip drawn as a box, also a voltage regulator, a sensor or a microcontroller board such as an
+  Arduino), gate (one logic gate, one op-amp
   or one comparator drawn as its own symbol).
 - gate: gates only, from the shape of the symbol: and, or, not, nand, nor, xor, xnor, buffer, opamp (any triangle with a + and a -
   input). A small circle at the output makes and into nand, or into nor, xor into xnor, buffer into not. Keep the letter in
@@ -23,7 +24,8 @@ Parts
 - polarity: transistor: npn if the arrow points away from the base, pnp if it points to it. mosfet and jfet: n or p. A circle at the
   gate of a mosfet makes it p.
 - value: exactly as printed ("4k7", "10uF", "100n", "1mH", "470"). For an LED, its colour if printed. Leave it out if none is printed.
-- partNumber: chips, gates, transistors, FETs and displays, exactly as printed ("NE555", "LM741", "2N3904", "common anode").
+- partNumber: chips, gates, transistors, FETs, displays and boards, exactly as printed ("NE555", "LM741", "2N3904", "common anode",
+  "Arduino Nano").
 - x, y: the centre of the symbol. Each runs from 0 (left, top) to 1000 (right, bottom), whatever the image's proportions.
 - rotation: 0 if the symbol lies flat, 90 if it stands upright. For polarized parts, where the + or anode end is:
   0 left, 90 top, 180 right, 270 bottom. For gates, the side the inputs are on, in the same way.

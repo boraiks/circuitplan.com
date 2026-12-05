@@ -90,6 +90,13 @@ export const SECOND_READING: Record<string, string> = {
   LM7905CT: 'GND IN OUT',
   LM7912CT: 'GND IN OUT',
   LM317KCS: 'ADJUST OUTPUT INPUT',
+  // 2026-12-05, from the full pinout and the user manual. Printed D1/TX, D0/RX, +3V3, +5V, and
+  // RESET and GND twice: the catalog shortens them as its review says.
+  // 2026-12-05, from the user manual's connector tables (JANALOG 1-14, then JDIGITAL 1-18) and
+  // the full pinout. NC is the empty socket; +3V3, +5V, the second and third GND, and SD4/SD5
+  // (misprinted for SDA and SCL) are shortened as the catalog's review says.
+  'ARDUINO-UNO': 'NC IOREF RESET 3V3 5V GND GND2 VIN A0 A1 A2 A3 A4 A5 D0 D1 D2 D3 D4 D5 D6 D7 D8 D9 D10 D11 D12 D13 GND3 AREF SDA SCL',
+  'ARDUINO-NANO': 'D1 D0 RESET2 GND2 D2 D3 D4 D5 D6 D7 D8 D9 D10 D11 D12 D13 3V3 AREF A0 A1 A2 A3 A4 A5 A6 A7 5V RESET GND VIN',
   LM78L05ACZ: 'OUT GND IN',
   LM35DZ: '+VS VOUT GND',
   PN2222A: 'E B C',

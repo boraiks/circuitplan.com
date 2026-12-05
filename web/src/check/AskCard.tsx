@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import type { PinWords } from '../../../core/src/describe.ts';
 import { listed } from '../../../core/src/naming.ts';
 
@@ -61,6 +62,20 @@ const PinTag = ({ p }: { p: PinWords }) => (
 
 // One part at a time, ringed in both pictures: is it the same on the student's schematic?
 export function AskCard({ name, pins, at, done, total, compare, onSame, onFix, onBack }: Props) {
+  // On a keyboard: Enter when it is the same, F to fix it. Not while typing; on a button, Enter
+  // presses that button instead.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const on = e.target instanceof Element ? e.target : null;
+      if (e.ctrlKey || e.metaKey || e.altKey || on?.closest('input, textarea, select, [contenteditable]')) return;
+      if (e.key === 'Enter' && !on?.closest('button, a, summary')) onSame();
+      else if (e.key.toLowerCase() === 'f') onFix();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [onSame, onFix]);
   return (
     <div className="ask" role="group" aria-label="One part at a time">
       <div className="ask-head">
@@ -76,13 +91,13 @@ export function AskCard({ name, pins, at, done, total, compare, onSame, onFix, o
         <PinList pins={pins} />
       </div>
       <div className="doubt-actions">
-        <button className="btn next" onClick={onSame}>
+        <button className="btn next" title="Enter" onClick={onSame}>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M3 8.6L6.4 12L13 4.6" />
           </svg>
           {compare ? 'Same as mine' : 'Looks right'}
         </button>
-        <button className="btn" onClick={onFix}>
+        <button className="btn" title="F" onClick={onFix}>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
             <path d="M3 13L3.6 10.2L10.6 3.2A1.5 1.5 0 0 1 12.8 5.4L5.8 12.4Z" />
           </svg>
