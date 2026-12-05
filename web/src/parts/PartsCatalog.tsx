@@ -5,28 +5,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { planned } from '../data.ts';
 import { find } from './find.ts';
+import { ALL, Icon, KindIcon, NEXT } from './KindIcon.tsx';
 import { groups, library } from './library.ts';
 import type { LibraryItem } from './library.ts';
 import { PICTURE, usePictures } from './pictures.ts';
 
-export const ALL = 'All';
-const NEXT = 'Coming next';
 const TABS = [ALL, ...groups.map((g) => g.name), ...(planned.length ? [NEXT] : [])];
-
-// How each kind is drawn in a schematic, or what it looks like.
-const ICONS: Record<string, string> = {
-  [ALL]: 'M2 2h4v4H2zM8 2h4v4H8zM2 8h4v4H2zM8 8h4v4H8z',
-  Basics: 'M1 7h1.6l1.2-3 2.1 6 2.2-6 2.1 6 1.2-3H13',
-  Transistors: 'M1.5 7H5M5 3v8M5 5.6l5.5-3.2M5 8.4l5.5 3.2',
-  Displays: 'M4 1.5h6V7H4zM4 7h6v5.5H4z',
-  Timers: 'M7 1.6a5.4 5.4 0 1 0 0 10.8a5.4 5.4 0 1 0 0-10.8M7 4.2V7.2l2.1 1.3',
-  'Op-amps': 'M2.8 1.8L12 7l-9.2 5.2z',
-  'Logic gates': 'M3.2 2.5h3.3a4.5 4.5 0 0 1 0 9H3.2zM1 5h2.2M1 9h2.2M11 7h2',
-  'More logic': 'M3.5 3h7v8h-7zM1.2 5.2h2.3M1.2 8.8h2.3M10.5 5.2h2.3M10.5 8.8h2.3',
-  Regulators: 'M3 4h8v5H3zM1 6.5h2M11 6.5h2M7 9v3.5',
-  Others: 'M2.5 7a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0M5.8 7a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0M9.1 7a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0',
-  [NEXT]: 'M7 2.5v9M2.5 7h9',
-};
 
 const SearchIcon = () => (
   <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
@@ -48,12 +32,6 @@ function packageOf(item: LibraryItem): string {
   return p.type.startsWith('TO-') ? p.type : `${p.pins} pins`;
 }
 const makerOf = (item: LibraryItem): string => item.chip?.manufacturer ?? 'Any maker';
-
-const Icon = ({ d }: { d: string }) => (
-  <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-    <path d={d} />
-  </svg>
-);
 
 function State({ item }: { item: LibraryItem }) {
   if (item.state === 'ai')
@@ -163,7 +141,7 @@ export function PartsCatalog({ tab, onTab, onPart }: { tab: string; onTab: (tab:
   const kinds = TABS.map((t) => (
     <button key={t} className="cat-kind" aria-pressed={!searching && t === tab} onClick={() => pick(t)}>
       <span className="cat-kind-icon">
-        <Icon d={ICONS[t]} />
+        <KindIcon kind={t} />
       </span>
       <span className="cat-kind-name">{t}</span>
       <span className="cat-kind-n">{COUNT[t]}</span>
@@ -216,7 +194,7 @@ export function PartsCatalog({ tab, onTab, onPart }: { tab: string; onTab: (tab:
             </span>
             <div className="cat-view" role="group" aria-label="Show as">
               <button aria-pressed={view === 'grid'} onClick={() => choose('grid')} aria-label="Cards">
-                <Icon d={ICONS[ALL]} />
+                <KindIcon kind={ALL} />
               </button>
               <button aria-pressed={view === 'list'} onClick={() => choose('list')} aria-label="List">
                 <Icon d="M2 3.5h10M2 7h10M2 10.5h10" />

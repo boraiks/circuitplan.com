@@ -7,6 +7,7 @@ import { voltsName } from '../../../core/src/edit.ts';
 import { parseValue } from '../../../core/src/values.ts';
 import { catalog } from '../data.ts';
 import { find } from '../parts/find.ts';
+import { ALL, KindIcon } from '../parts/KindIcon.tsx';
 import { BASIC_ALSO, groups } from '../parts/library.ts';
 import { isPhone } from '../phone.ts';
 import { PartIcon, WireIcon } from './PartIcon.tsx';
@@ -66,8 +67,10 @@ const GROUPS: { name: string; items: Item[] }[] = groups
 // A group with more than this starts with its first few, those used most.
 const LONG = 8;
 const FIRST = 6;
-// Those that were opened stay open: the list comes and goes with every part.
+// Those that were opened stay open, and the kind that was picked stays picked: the list
+// comes and goes with every part.
 let wasOpened: string[] = [];
+let wasKind = ALL;
 
 // "5", "+5 V", "-12v", "3,3" to volts.
 export function parseVolts(text: string): number | undefined {
@@ -112,14 +115,20 @@ export function AddPart({ volts, onAdd, onSupply, onWire, onCancel, onGrab }: Pr
   // The long groups that are shown in full.
   const [opened, setOpened] = useState(wasOpened);
   const open = (group: string) => setOpened((wasOpened = [...wasOpened, group]));
+  const [kind, setKind] = useState(() => (GROUPS.some((g) => g.name === wasKind) ? wasKind : ALL));
+  const pickKind = (k: string) => {
+    setText('');
+    setKind((wasKind = k));
+  };
 
+  // Every circuit needs power, so it is always at hand, above the parts.
   const power: Item[] = [
-    ...volts.map((v): Item => ({ id: `v${v}`, label: v === 0 ? 'Ground' : voltsName(v), icon: v === 0 ? 'ground' : v < 0 ? 'minus' : 'plus', also: v === 0 ? 'gnd earth 0v' : 'supply power vcc battery voltage', volts: v })),
-    { id: 'supply', label: 'Another supply', icon: 'plus', also: 'power vcc vdd battery voltage' },
+    ...volts.map((v): Item => ({ id: `v${v}`, label: v === 0 ? 'Ground' : voltsName(v), icon: v === 0 ? 'ground' : v < 0 ? 'minus' : 'plus', volts: v })),
+    { id: 'supply', label: 'Other', icon: 'plus' },
   ];
-  const all = [...GROUPS, { name: 'Power', items: power }];
-  const results = find(all.flatMap((g) => g.items), text, (i) => ({ id: i.id, name: i.label, words: `${i.about ?? ''} ${i.also ?? ''}` }));
+  const results = find(GROUPS.flatMap((g) => g.items), text, (i) => ({ id: i.id, name: i.label, words: `${i.about ?? ''} ${i.also ?? ''}` }));
   const searching = text.trim() !== '';
+  const shown = kind === ALL ? GROUPS : GROUPS.filter((g) => g.name === kind);
 
   const pick = (i: Item) => {
     if (i.part) onAdd(i.part);
@@ -131,10 +140,11 @@ export function AddPart({ volts, onAdd, onSupply, onWire, onCancel, onGrab }: Pr
     if (v === undefined) return setWrong(true);
     onSupply(v);
   };
+  const grab = (i: Item) => (e: React.PointerEvent) => onGrab && e.pointerType === 'mouse' && e.button === 0 && (i.part || i.volts !== undefined) && onGrab(i, e);
   const tiles = (items: Item[]) => (
     <div className="tiles">
       {items.map((i) => (
-        <button key={i.id} className="tile" onClick={() => pick(i)} onPointerDown={(e) => onGrab && e.pointerType === 'mouse' && e.button === 0 && (i.part || i.volts !== undefined) && onGrab(i, e)}>
+        <button key={i.id} className="tile" onClick={() => pick(i)} onPointerDown={grab(i)}>
           <PartIcon name={i.icon} />
           <span>
             {i.label}
@@ -204,41 +214,65 @@ export function AddPart({ volts, onAdd, onSupply, onWire, onCancel, onGrab }: Pr
           onKeyDown={(e) => e.key === 'Enter' && results[0] && pick(results[0])}
         />
       </div>
-      {searching ? (
-        results.length > 0 ? (
-          tiles(results)
-        ) : (
-          <div className="detail">
-            Nothing found for "{text.trim()}". Try a shorter word. A chip that isn't in our list can't be built yet.
-          </div>
-        )
-      ) : (
-        <>
-          {onWire && (
-            <button className="tile add-wire" onClick={onWire}>
-              <WireIcon />
-              <span>
-                A wire
-                <small>From one leg to another</small>
-              </span>
-            </button>
-          )}
-          {all.map((g) => {
-            const short = g.name !== 'Basics' && g.items.length > LONG && !opened.includes(g.name);
-            return (
-              <div key={g.name} className="kind-group" role="group" aria-label={g.name}>
-                <div className="kind-name">{g.name}</div>
-                {tiles(short ? g.items.slice(0, FIRST) : g.items)}
-                {short && (
-                  <button className="kind-more" onClick={() => open(g.name)}>
-                    {g.items.length - FIRST} more
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </>
+      {onWire && !searching && (
+        <button className="tile add-wire" onClick={onWire}>
+          <WireIcon />
+          <span>
+            A wire
+            <small>From one leg to another</small>
+          </span>
+        </button>
       )}
+      <div className="power" role="group" aria-label="Power">
+        <span className="power-name">Power</span>
+        {power.map((i) => (
+          <button key={i.id} title={i.volts === undefined ? 'A supply of another voltage' : undefined} onClick={() => pick(i)} onPointerDown={grab(i)}>
+            <PartIcon name={i.icon} />
+            {i.label}
+          </button>
+        ))}
+      </div>
+      <div className="add-body">
+        <nav className="add-kinds" role="group" aria-label="Kind of part">
+          {[ALL, ...GROUPS.map((g) => g.name)].map((k) => (
+            <button key={k} aria-pressed={!searching && k === kind} onClick={() => pickKind(k)}>
+              <span className="add-kind-icon">
+                <KindIcon kind={k} />
+              </span>
+              {k}
+            </button>
+          ))}
+        </nav>
+        <div className="add-list">
+          {searching ? (
+            results.length > 0 ? (
+              tiles(results)
+            ) : (
+              <div className="detail">
+                Nothing found for "{text.trim()}". Try a shorter word. A chip that isn't in our list can't be built yet.
+              </div>
+            )
+          ) : (
+            shown.map((g) => {
+              // All of a kind when it is picked; with all kinds, a long one starts short.
+              const short = kind === ALL && g.name !== 'Basics' && g.items.length > LONG && !opened.includes(g.name);
+              return (
+                <div key={g.name} className="kind-group" role="group" aria-label={g.name}>
+                  <div className="kind-name">
+                    {g.name} <span>{g.items.length}</span>
+                  </div>
+                  {tiles(short ? g.items.slice(0, FIRST) : g.items)}
+                  {short && (
+                    <button className="kind-more" onClick={() => open(g.name)}>
+                      {g.items.length - FIRST} more
+                    </button>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
     </div>
   );
 }
