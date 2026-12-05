@@ -195,6 +195,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     // A controller board goes in before the wires too: it covers the middle of the board.
     if (entry.family === 'controller') {
       const at = (name: string) => holeName(ic.pins.find((p) => p.name === name)!.hole);
+      const corner = CORNERS[ic.package.type]!;
       steps.push({
         group: 'Chips',
         title: `Place ${ic.ref} (${entry.partNumber})`,
@@ -202,12 +203,12 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
         at: footOf(ic.pins.map((p) => p.hole)),
         notes: [
           'It straddles the center channel, with its USB socket to the right.',
-          `Pin D1 (TX) goes in ${at('D1')}, at the bottom left, and VIN in ${at('VIN')}, above it.`,
+          `${corner.first.said} goes in ${at(corner.first.pin)}, ${corner.first.where}, and ${corner.second.pin} in ${at(corner.second.pin)}, ${corner.second.where}.`,
           'Press it down evenly along both rows, a little at a time, so no pin bends.',
           ...(entry.note ? [entry.note] : []),
         ],
         item: { type: 'ic', id: ic.ref },
-        targets: [pin1.hole, ic.pins.find((p) => p.name === 'VIN')!.hole],
+        targets: [corner.first.pin, corner.second.pin].map((name) => ic.pins.find((p) => p.name === name)!.hole),
         need: icItem(entry),
       });
       continue;
@@ -454,6 +455,12 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
   return steps;
 }
 
+// Two pins at one end of a controller board on the breadboard, to line it up by.
+const CORNERS: Partial<Record<PackageType, { first: { pin: string; said: string; where: string }; second: { pin: string; where: string } }>> = {
+  NANO: { first: { pin: 'D1', said: 'Pin D1 (TX)', where: 'at the bottom left' }, second: { pin: 'VIN', where: 'above it' } },
+  PICO: { first: { pin: 'GP0', said: 'Pin 1 (GP0)', where: 'at the top right, by the USB socket' }, second: { pin: 'VBUS', where: 'below it' } },
+};
+
 // Parts whose number says which one it is, so it is in the title of their step.
 const BY_NUMBER = new Set<Family>(['transistor', 'mosfet', 'jfet', 'regulator', 'sensor', 'display', 'controller']);
 
@@ -470,6 +477,7 @@ const FACES: Record<PackageType, string> = {
   DISPLAY: 'decimal point is at the bottom right',
   ROUND: 'longer pin is on the left',
   NANO: 'USB socket is on the right',
+  PICO: 'USB socket is on the right',
   UNO: 'lies to the left of the breadboard, with its USB socket at the far left',
   DEVKITC: 'lies to the left of the breadboard, with its USB socket at the far left',
   'DEVKIT-V1': 'lies to the left of the breadboard, with its USB socket at the far left',

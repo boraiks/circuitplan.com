@@ -125,15 +125,16 @@ function chipGeometry(part: Part, entry: CatalogEntry | undefined, place: Pt, gi
   const sides: Record<Side, string[]> = { left: [...(given.left ?? [])], right: [...(given.right ?? [])], top: [...(given.top ?? [])], bottom: [...(given.bottom ?? [])] };
   const placed = new Set(Object.values(sides).flat());
   // A controller board is drawn as Arduino symbols are: digital pins right, in order, the analog
-  // ones and the rest left.
+  // ones and the rest left. An ESP32's GPIO2 and a Pico's GP2 count as digital pins.
   const board = entry?.family === 'controller';
-  const digital = (name: string) => /^D\d+$/.test(name);
+  const digital = (name: string) => /^(?:D|GP|GPIO)\d+$/.test(name);
   for (const p of entry?.pins ?? []) {
     if (p.type === 'nc' || placed.has(p.name)) continue;
     const side: Side = p.type === 'supply' ? 'top' : p.type === 'ground' || p.type === 'negative-supply' ? 'bottom' : board ? (digital(p.name) ? 'right' : 'left') : p.type === 'output' ? 'right' : 'left';
     sides[side].push(p.name);
   }
-  if (board && !given.right) sides.right.sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
+  const number = (name: string) => Number(name.replace(/^\D+/, ''));
+  if (board && !given.right) sides.right.sort((a, b) => number(a) - number(b));
   for (const side of ['left', 'right', 'top', 'bottom'] as const) sides[side] = sides[side].filter((n) => names.includes(n));
   // Pins on the top and bottom sit 40 apart so their names fit side by side; the box is
   // wide enough for the names on both sides plus the chip's name in the middle.

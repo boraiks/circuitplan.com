@@ -119,10 +119,29 @@ const esp32Words = (board: Exclude<BesidePackage, 'UNO'>, p: CatalogPin): string
   if (mark === 'TX2') return 'Serial 2 out (TX2), or a pin you program';
   return 'A pin you program, in or out';
 };
+// What a Raspberry Pi Pico's pins are for, from section 2.1 of its datasheet: VSYS feeds the
+// board's own 3.3 V supply and 3V3_EN switches it, RUN resets the RP2040, AGND is the ground of
+// the analog inputs, and GP26 to GP28 are ADC0 to ADC2.
+const PICO_WORDS: Record<string, string> = {
+  VBUS: '5 V from the USB cable, 0 V without it',
+  VSYS: '1.8 to 5.5 V in, instead of USB',
+  '3V3': '3.3 V out; keep the load under 300 mA',
+  '3V3_EN': 'Turns the 3.3 V off when joined to ground',
+  ADC_VREF: 'Top of the range of the analog inputs',
+  AGND: 'Ground for the analog inputs GP26 to GP28',
+  RUN: 'Restarts the board when joined to ground',
+};
+const picoWords = (p: CatalogPin): string => {
+  if (PICO_WORDS[p.name]) return PICO_WORDS[p.name];
+  if (p.type === 'ground') return p.joined ? 'Ground, the same as GND' : TYPE_WORDS.ground;
+  const adc = ['GP26', 'GP27', 'GP28'].indexOf(p.name);
+  return adc >= 0 ? `Analog input (ADC${adc}), or a pin you program` : 'A pin you program, in or out';
+};
 const legWords = (e: CatalogEntry, p: CatalogPin): string => {
   const { name, type } = p;
   const board = printedBoard(e);
   if (board) return esp32Words(board, p);
+  if (e.package.type === 'PICO') return picoWords(p);
   // Which way the current goes through a transistor.
   if (isThreeLegged(e.family) && 'CDES'.includes(name)) return 'CD'.includes(name) === (e.polarity === 'npn' || e.polarity === 'n') ? FROM : TO;
   if (e.family === 'controller' && !LEG_WORDS.controller![name]) return /^A\d$/.test(name) ? 'Analog input, or a pin you program' : 'A pin you program, in or out';

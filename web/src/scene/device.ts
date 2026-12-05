@@ -1,5 +1,5 @@
 // 3D models of the parts with fixed feet that aren't chips: what stands on three legs, trimming
-// potentiometer, push button, slide switch, 7-segment display, buzzer and Arduino Nano. Sizes are those of
+// potentiometer, push button, slide switch, 7-segment display, buzzer, Arduino Nano and Raspberry Pi Pico. Sizes are those of
 // core/src/packages.ts. Built where they stand on the board: x is the column, z the row position.
 
 import * as THREE from 'three';
@@ -30,10 +30,16 @@ export const DEVICE_HEIGHT: Record<DevicePackage, { bottom: number; top: number 
   ROUND: { bottom: 0.7, top: 3.7 },
   // The board raised on its pin headers (see the model), 1.6 mm thick, the USB socket 4 mm above it.
   NANO: { bottom: 1.5, top: 3.72 },
+  // The same, 1 mm thick, the micro USB socket 2.6 mm above it.
+  PICO: { bottom: 1.5, top: 2.92 },
 };
 
 // What the Nano's board says beside each pin (the user manual's names), by catalog name.
 const NANO_PRINT: Record<string, string> = { D1: 'TX1', D0: 'RX0', RESET2: 'RESET', GND2: 'GND', '5V': '+5V', '3V3': '+3V3' };
+
+// The Pico's board and the gold of its pads.
+const PICO_GREEN = '#106b3a';
+const PICO_GOLD = '#d8b25a';
 
 const tube = (kit: ModelKit, points: THREE.Vector3[], material: THREE.Material) => wire(kit, points, material, { radius: 0.075, bend: 0.3 });
 
@@ -391,6 +397,165 @@ export function buildDevice(
       // Its open end faces away from the board.
       usb.rotation.y = Math.PI;
       usb.position.set(left + len + 0.2, top + 1.57 / 2, z);
+      g.add(usb);
+      break;
+    }
+    case 'PICO': {
+      // Sizes from the datasheet's drawing (Figure 3), in pitches: 51 x 21 mm, 1 mm thick, the
+      // USB socket at the right end. Raised like the Nano, so that its legs show. What is on it
+      // stands where the pinout shows it, in mm of that top view with the USB socket up: x from
+      // the left edge, y down from the USB end. Its top prints only the numbers of pins 1, 2 and
+      // 39, as the real one does; the pins' names are printed underneath.
+      const [len, depth, thick, lift] = [51 / 2.54, 21 / 2.54, 1 / 2.54, 1.5];
+      const top = lift + thick;
+      const [left, back] = [x - len / 2, z - depth / 2];
+      // From that top view to the board as it lies here, USB socket on the right.
+      const sx = (ymm: number) => left + (51 - ymm) / 2.54;
+      const sz = (xmm: number) => back + xmm / 2.54;
+      const px = 100;
+      const mm = px / 2.54;
+      const tex = kit.canvasTexture(
+        Math.round(len * px),
+        Math.round(depth * px),
+        (ctx, ink) => {
+          const at = (xmm: number, ymm: number) => [(51 - ymm) * mm, xmm * mm] as const;
+          const disc = ([cx, cy]: readonly [number, number], r: number, colour: string) => {
+            ctx.fillStyle = ink(colour);
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.fill();
+          };
+          ctx.fillStyle = ink(PICO_GREEN);
+          ctx.fillRect(0, 0, len * px, depth * px);
+          // The four mounting holes, 2.1 mm across, in a gold ring.
+          for (const [hx, hy] of [[4.8, 2], [16.2, 2], [4.8, 49], [16.2, 49]]) {
+            disc(at(hx, hy), 1.65 * mm, PICO_GOLD);
+            disc(at(hx, hy), 1.05 * mm, '#0d1418');
+          }
+          // A pad from each pin to the edge, round at its inner end, square at the grounds, and
+          // the edge cut through the middle of its hole (castellated).
+          for (const l of device.legs) {
+            const [cx, cy] = [(l.col - left) * px, (l.z - back) * px];
+            const edge = l.z < z ? 0 : depth * px;
+            const [w, r] = [1.7 * mm, 0.82 * mm];
+            const square = l.name.startsWith('GND') || l.name === 'AGND';
+            ctx.fillStyle = ink(PICO_GOLD);
+            ctx.fillRect(cx - w / 2, Math.min(edge, cy), w, Math.abs(cy - edge));
+            if (square) ctx.fillRect(cx - w / 2, cy - r, w, 2 * r);
+            else disc([cx, cy], w / 2, PICO_GOLD);
+            disc([cx, cy], 0.5 * mm, '#0d1418');
+            disc([cx, edge], 0.5 * mm, '#0d1418');
+          }
+          // The three debug pads at the far end, cut through like the pins.
+          for (const [i, dx] of [8, 10.54, 13.08].entries()) {
+            const [cx, cy] = at(dx, 50.2);
+            ctx.fillStyle = ink(PICO_GOLD);
+            ctx.fillRect(0, cy - 0.8 * mm, cx, 1.6 * mm);
+            if (i === 1) ctx.fillRect(cx - 0.8 * mm, cy - 0.8 * mm, 1.6 * mm, 1.6 * mm);
+            else disc([cx, cy], 0.8 * mm, PICO_GOLD);
+            disc([cx, cy], 0.45 * mm, '#0d1418');
+          }
+          ctx.fillStyle = ink('#f4f6f7');
+          ctx.textBaseline = 'middle';
+          // Text across the top view reads down here; along it, from left to right.
+          const across = (text: string, xmm: number, ymm: number, size: number) => {
+            ctx.save();
+            ctx.translate(...at(xmm, ymm));
+            ctx.rotate(Math.PI / 2);
+            ctx.textAlign = 'center';
+            ctx.font = `500 ${Math.round(size * mm)}px system-ui, sans-serif`;
+            ctx.fillText(text, 0, 0);
+            ctx.restore();
+          };
+          for (const [text, xmm, ymm] of [['1', 2.8, 1.4], ['2', 2.8, 3.9], ['39', 17.7, 3.9], ['LED', 4.8, 5.9], ['USB', 10.5, 5.9], ['DEBUG', 10.5, 48.6]] as const) across(text, xmm, ymm, 1.05);
+          ctx.textAlign = 'left';
+          ctx.font = `500 ${Math.round(1.05 * mm)}px system-ui, sans-serif`;
+          ctx.fillText('BOOTSEL', ...at(4.4, 14.3));
+          ctx.font = `500 ${Math.round(1.45 * mm)}px system-ui, sans-serif`;
+          ctx.fillText('Raspberry Pi Pico \u00a92020', ...at(4.2, 47.6));
+        },
+        { linear: true },
+      );
+      const board = kit.mat(Number.parseInt(PICO_GREEN.slice(1), 16), { roughness: 0.55 });
+      const face = kit.mat(0xffffff, { map: tex, roughness: 0.55 });
+      const plastic = kit.mat(0x26282c, { roughness: 0.8 });
+      // Lit as matte: with nothing shiny around to reflect, metal looks dark.
+      const metal = kit.mat(0xc9cdd2, { metalness: 0.35, roughness: 0.4 });
+      const white = kit.mat(0xeceae4, { roughness: 0.6 });
+      const tan = kit.mat(0xb59a6c, { roughness: 0.6 });
+      const chipBlack = kit.mat(0x2b2c2a, { roughness: 0.7 });
+      materials.push(board, face, plastic, metal, white, tan, chipBlack);
+      const pcb = add(new THREE.Mesh(kit.track(new THREE.BoxGeometry(len, thick, depth)), board));
+      pcb.position.set(x, lift + thick / 2, z);
+      const print = add(new THREE.Mesh(kit.track(new THREE.PlaneGeometry(len, depth)), face));
+      print.rotation.x = -Math.PI / 2;
+      print.position.set(x, top + 0.004, z);
+      // The pin headers under it, as under the Nano: a block of black plastic round each pin,
+      // drawn short so that each leg can be seen in its hole, the pin coming up through its pad.
+      const high = 0.45;
+      const block = kit.track(new RoundedBoxGeometry(0.94, high, 0.94, 2, 0.08));
+      const pinTop = top + 0.25;
+      const pin = kit.track(new THREE.BoxGeometry(0.25, pinTop - foot, 0.25));
+      for (const l of device.legs) {
+        add(new THREE.Mesh(block, housing?.(l.number, 0x26282c) ?? plastic), l).position.set(l.col, lift - high / 2, l.z);
+        add(new THREE.Mesh(pin, of(l)), l).position.set(l.col, (pinTop + foot) / 2, l.z);
+      }
+      // A part on the board, its size in mm of the top view: across (x), along (y) and high.
+      const part = (xmm: number, ymm: number, wide: number, long: number, tall: number, material: THREE.Material) => {
+        const mesh = add(new THREE.Mesh(kit.track(new THREE.BoxGeometry(long / 2.54, tall / 2.54, wide / 2.54)), material));
+        mesh.position.set(sx(ymm), top + tall / 2.54 / 2, sz(xmm));
+        return mesh;
+      };
+      // The RP2040, 7 mm square with no legs showing, its name across it.
+      part(10.5, 26.1, 7, 7, 0.9, chipBlack);
+      const name = kit.printedLabel('RP2040', 1.7, 0.36, '#c9ccd0', materials);
+      name.rotation.set(-Math.PI / 2, 0, 0);
+      name.position.set(sx(26.1), top + 0.9 / 2.54 + 0.003, sz(10.5));
+      g.add(name);
+      // The flash memory, the crystal and the power supply's chip, coil and capacitors.
+      part(6.8, 19, 1.9, 3, 0.55, chipBlack);
+      part(8.2, 35.2, 2.9, 2.1, 0.8, metal);
+      part(13.3, 10.7, 2.5, 2.6, 0.8, chipBlack);
+      part(17.4, 10.7, 2.1, 2.6, 1.2, chipBlack);
+      part(17.4, 6.4, 1.4, 2.5, 0.9, chipBlack);
+      part(14.3, 7.6, 1.7, 1.4, 0.8, tan);
+      part(14.3, 12.6, 1.7, 1.4, 0.8, tan);
+      // Small resistors and capacitors.
+      for (const [xmm, ymm, along] of [
+        [7.7, 6.5, false], [7.7, 7.3, false], [13.1, 6.6, false], [5.9, 16.6, true], [5, 17.9, true], [5, 20.1, true],
+        [16.4, 15.7, true], [17.4, 15.7, true], [15.3, 16.5, true], [15, 23.1, false], [16.5, 25.6, false], [16.5, 26.6, false],
+        [5.7, 22.5, false], [5.9, 27.3, false], [10.5, 31.4, true], [11.2, 31.4, true], [10.5, 34.5, true], [5.8, 35.8, true],
+        ...[9.7, 10.5, 11.1, 11.8, 12.6, 13.5, 14.8, 15.7, 16.7].map((xmm) => [xmm, 20.7, true] as const),
+      ] as const) {
+        part(xmm, ymm, along ? 0.5 : 1, along ? 1 : 0.5, 0.35, Math.round(xmm * 10 + ymm) % 3 ? tan : chipBlack);
+      }
+      // The LED, white until it lights, and the BOOTSEL button.
+      part(4.6, 4.5, 1, 0.6, 0.4, white);
+      part(7, 11.8, 2.9, 3.9, 1.1, white);
+      const knob = part(7, 11.8, 1.6, 2.4, 1.5, white);
+      knob.position.y = top + 1.1 / 2.54 + 0.4 / 2.54 / 2;
+      knob.scale.y = 0.4 / 1.5;
+      // The micro USB socket, 7.5 mm wide and 2.6 mm high, 1.3 mm past the end of the board, its
+      // opening facing away from it, as on the ESP32 boards.
+      const inside = kit.mat(0x0e0f10, { roughness: 1, side: THREE.BackSide });
+      materials.push(inside);
+      const usb = usbSocket(
+        kit,
+        {
+          length: 2.25,
+          width: 2.95,
+          height: 1.02,
+          radius: 0.12,
+          hole: [[-1.33, 0.32], [1.33, 0.32], [1.33, 0.05], [1.05, -0.32], [-1.05, -0.32], [-1.33, 0.05]],
+          depth: 1.7,
+          tongue: { width: 2.1, height: 0.22, y: 0.08 },
+        },
+        metal,
+        inside,
+        plastic,
+      );
+      usb.rotation.y = Math.PI;
+      usb.position.set(left + len + 1.3 / 2.54, top + 0.51, z);
       g.add(usb);
       break;
     }

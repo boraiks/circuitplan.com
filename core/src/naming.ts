@@ -57,6 +57,9 @@ const ESP32_ALSO: Record<number, string[]> = {
   39: ['VN', 'SVN', 'SENSORVN'],
 };
 
+// The GPIOs a Raspberry Pi Pico brings out to its pins.
+const PICO_GPS = [...Array.from({ length: 23 }, (_, n) => n), 26, 27, 28];
+
 // Other names that schematics and simulators print for a pin. On a chip they only tell that the
 // label agrees with the pin number printed beside it. They never decide which pin is meant.
 const SHORT_NAMES: Record<string, readonly string[]> = {
@@ -124,6 +127,9 @@ const SHORT_NAMES: Record<string, readonly string[]> = {
   // pins by what they do there. D0 and D1 are left out: a DevKitC prints them on GPIO7 and GPIO8.
   ...Object.fromEntries(ESP32_GPIOS.map((n) => [`GPIO${n}`, [String(n), `IO${n}`, `G${n}`, ...(n > 1 ? [`D${n}`] : []), ...(ESP32_ALSO[n] ?? [])]])),
   EN: ['CHIPPU', 'RST'],
+  // A Raspberry Pi Pico's pins: GP15 is GPIO15, and GP26 to GP28 are ADC0 to ADC2. A bare 15 is
+  // not taken for GP15: Pico pinouts print the pins' own numbers, 1 to 40, beside them.
+  ...Object.fromEntries(PICO_GPS.map((n) => [`GP${n}`, [`GPIO${n}`, ...(n >= 26 ? [`ADC${n - 26}`] : [])]])),
 };
 
 // A chip's pieces number their names: 1CLK, 2CLK, or CLOCK1, CLOCK2. The number stays apart.

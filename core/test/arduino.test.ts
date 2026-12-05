@@ -73,7 +73,7 @@ test('a reading of an Arduino drawn as a box, its pins named as boards print the
     },
     catalog,
   );
-  assert.deepEqual(notes.filter((n) => /pin|wire/i.test(n.text)), []);
+  assert.deepEqual(notes.filter((n) => /pin|wire/i.test(n)), []);
   const at = (i: number) => c.nets.find((n) => n.name !== 'X' && n.pins.some((p) => p.startsWith(`R${i + 1}.`)))?.pins.find((p) => p.startsWith('U1.'));
   assert.deepEqual(labels.map((_, i) => at(i)), ['5V', '3V3', 'D1', 'D0', 'D3', 'D13', 'A4', 'A5', 'AREF', 'RESET', 'GND', 'VIN'].map((n) => `U1.${n}`));
 });

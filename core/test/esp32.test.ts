@@ -83,7 +83,7 @@ test('pins drawn as boards and schematics print them: 23, IO4, D2, TX, VP, GPIO_
     },
     catalog,
   );
-  assert.deepEqual(notes.filter((n) => /pin|wire/i.test(n.text)), []);
+  assert.deepEqual(notes.filter((n) => /pin|wire/i.test(n)), []);
   const on = (i: number) => c.nets.find((n) => n.name !== 'X' && n.pins.some((p) => p.startsWith(`R${i + 1}.`)))?.pins.find((p) => p.startsWith('U1.'));
   assert.deepEqual(labels.map((_, i) => on(i)), ['GPIO23', 'GPIO4', 'GPIO2', 'GPIO1', 'GPIO36', 'GPIO15', '3V3', 'GPIO21'].map((n) => `U1.${n}`));
 });

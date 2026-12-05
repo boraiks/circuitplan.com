@@ -123,7 +123,7 @@ function build(kit: ModelKit, model: Model): Built {
 
 // How far the legs reach below the part here, and half of each body's depth.
 const FOOT = 1.4;
-const HALF_DEPTH: Record<DevicePackage, number> = { 'TO-92': 0.6, 'TO-220': 1, 'TO-225': 0.6, TRIMMER: 0.95, SLIDE: 0.8, BUTTON: 1.5, DISPLAY: 3.75, ROUND: 2.36, NANO: 3.55 };
+const HALF_DEPTH: Record<DevicePackage, number> = { 'TO-92': 0.6, 'TO-220': 1, 'TO-225': 0.6, TRIMMER: 0.95, SLIDE: 0.8, BUTTON: 1.5, DISPLAY: 3.75, ROUND: 2.36, NANO: 3.55, PICO: 4.13 };
 
 function buildDeviceView(kit: ModelKit, model: Extract<Model, { type: 'device' }>, group: THREE.Group, legs: Map<number, Leg>, paint: LegPaint): Built {
   const feet = model.names.map((name, i) => {
@@ -136,15 +136,19 @@ function buildDeviceView(kit: ModelKit, model: Extract<Model, { type: 'device' }
   const pack = model.pack.type;
   group.add(buildDevice(kit, { pack, marking: model.marking, legs: centred, drop: FOOT }, [], paint.material, undefined, paint.housing));
   const oneRow = new Set(centred.map((f) => f.z)).size === 1;
-  if (pack === 'NANO') {
-    // The Nano's names stand in rows outside its long edges, like the Uno's.
-    const depth = HALF_DEPTH.NANO;
+  if (pack === 'NANO' || pack === 'PICO') {
+    // A board's names stand in rows outside its long edges, like the Uno's.
+    const depth = HALF_DEPTH[pack];
+    const { bottom, top } = DEVICE_HEIGHT[pack];
+    const thick = pack === 'NANO' ? 0.63 : 1 / 2.54;
     for (const f of centred) {
       const z = f.z < 0 ? -depth : depth;
-      const edge = { low: new THREE.Vector3(f.col, -FOOT, z), high: new THREE.Vector3(f.col, DEVICE_HEIGHT.NANO.bottom + 0.63, z) };
+      const edge = { low: new THREE.Vector3(f.col, -FOOT, z), high: new THREE.Vector3(f.col, bottom + thick, z) };
       legs.set(f.number, { label: edge.low, middle: edge.low, edge });
     }
-    return { group, legs, paint, height: DEVICE_HEIGHT.NANO.top, centre: (DEVICE_HEIGHT.NANO.top - FOOT - 0.6) / 2, front: true, wide: 9.6, reach: 5.2 };
+    // In a small picture the whole board shows, its USB socket too, seen from the side.
+    const [wide, reach, snug] = pack === 'NANO' ? [9.6, 5.2, 6.8] : [11.4, 5.8, 8.2];
+    return { group, legs, paint, height: top, centre: (top - FOOT - 0.6) / 2, front: true, wide, reach, snug };
   }
   for (const f of centred) {
     const back = !oneRow && f.z < 0;

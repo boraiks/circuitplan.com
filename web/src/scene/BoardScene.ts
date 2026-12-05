@@ -558,7 +558,7 @@ export class BoardScene {
     for (const ic of placement.ics) {
       this.addItem(`ic:${ic.ref}`, { title: ic.ref, sub: ic.part, swatch: '#2b2d30' }, (m) => this.buildIc(ic, m));
     }
-    this.boards = new Set([...placement.beside, ...placement.ics.filter((i) => i.package.type === 'NANO')].map((b) => `ic:${b.ref}`));
+    this.boards = new Set([...placement.beside, ...placement.ics.filter((i) => i.package.type === 'NANO' || i.package.type === 'PICO')].map((b) => `ic:${b.ref}`));
     this.besideType = new Map(placement.beside.map((b) => [b.ref, b.package.type]));
     for (const b of placement.beside) {
       this.addItem(`ic:${b.ref}`, { title: b.ref, sub: b.part, swatch: '#17808e' }, (m) => this.buildBeside(b, m));
@@ -1190,7 +1190,7 @@ export class BoardScene {
     if (isDevice(pack)) {
       const feet = ic.pins.map((p) => ({ number: p.number, name: p.name, col: p.hole.col, z: rowY(p.hole.row) }));
       return buildDevice(this.kit, { pack, marking: ic.part, value: ic.value, legs: feet }, materials, plainLegs(this.kit, materials), (mesh, leg) => {
-        mesh.userData.tip = { title: pack === 'NANO' ? `Pin ${leg.number} · ${leg.name}` : `Leg ${leg.name}`, sub: `${ic.ref}, ${ic.part}`, swatch: '#b8bcc2' } satisfies Tip;
+        mesh.userData.tip = { title: pack === 'NANO' || pack === 'PICO' ? `Pin ${leg.number} · ${leg.name}` : `Leg ${leg.name}`, sub: `${ic.ref}, ${ic.part}`, swatch: '#b8bcc2' } satisfies Tip;
       });
     }
     const legs = ic.pins.map((p) => ({ number: p.number, col: p.hole.col, z: rowY(p.hole.row) }));

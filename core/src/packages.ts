@@ -40,6 +40,10 @@ export const PACKAGES = {
   // An Arduino Nano, 43.2 x 18 mm: two rows of fifteen pins, 15.24 mm apart, numbered like a
   // DIP seen from the top. USB socket on the right, so pin 1 (D1/TX) is at the bottom left.
   NANO: { pins: 30 },
+  // A Raspberry Pi Pico, 51 x 21 mm: two rows of twenty pins, 17.78 mm apart, numbered down one
+  // side from the USB end and back up the other. USB socket on the right, so pin 1 (GP0) is at
+  // the top right and pin 40 (VBUS) below it.
+  PICO: { pins: 40 },
   // An Arduino Uno, 68.6 x 53.3 mm: too big for the breadboard, it lies on the table beside it
   // (beside.ts). Its 32 pins are the sockets of four female headers, numbered as its user
   // manual numbers them: JANALOG 1-14 (power, then analog), then JDIGITAL 1-18 as 15-32.
@@ -137,6 +141,13 @@ const SHAPES: Record<DevicePackage, Shape> = {
     columns: 15,
     at: (pin) => (pin <= 15 ? { column: pin - 1, row: 'g' } : { column: 30 - pin, row: 'c' }),
     body: (c) => ({ shape: 'box', minX: c + 7 - 8.5, maxX: c + 7 + 8.5, minZ: rowY('c') - 0.54, maxZ: rowY('g') + 0.54 }),
+  },
+  // Rows c and h, two holes free above and below. The end pins are 1.37 mm from the short edges,
+  // the rows 1.61 mm from the long ones; the USB socket, 1.3 mm past the right end, is left out.
+  PICO: {
+    columns: 20,
+    at: (pin) => (pin <= 20 ? { column: 20 - pin, row: 'c' } : { column: pin - 21, row: 'h' }),
+    body: (c) => ({ shape: 'box', minX: c - 0.54, maxX: c + 19.54, minZ: rowY('c') - 0.634, maxZ: rowY('h') + 0.634 }),
   },
   ROUND: {
     columns: 6,

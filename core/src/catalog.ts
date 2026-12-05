@@ -33,6 +33,7 @@ const VIEWS: Record<PackageType, string> = {
   TRIMMER: 'PIN_1_AT_THE_SCREW',
   ROUND: 'PIN_1_IS_THE_LONGER',
   NANO: 'TOP_VIEW',
+  PICO: 'TOP_VIEW',
   UNO: 'TOP_VIEW',
   DEVKITC: 'TOP_VIEW',
   'DEVKIT-V1': 'TOP_VIEW',

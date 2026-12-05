@@ -204,14 +204,16 @@ export function electricalChecks(drawn: Circuit, catalog: Catalog): CheckResult[
     if (wired && !grounds.some((x) => voltsOf(pin(x.name)) === 0)) {
       out.push({ severity: 'warning', code: 'BOARD_NO_GROUND', message: `${ref} pin GND isn't joined to the circuit's ground. The board and the rest of the circuit need a ground in common.`, refs: [ref] });
     }
-    const vin = entry.pins.find((x) => x.name === 'VIN');
+    // The pin that takes power in, without a voltage of its own: VIN, or a Pico's VSYS.
+    const vin = entry.pins.find((x) => x.type === 'supply' && x.volts === undefined);
     const range = entry.limits?.supplyVolts;
     const v = vin && voltsOf(pin(vin.name));
-    if (range && v !== undefined && v !== 0 && (v < range.min || v > range.max)) {
+    if (vin && range && v !== undefined && v !== 0 && (v < range.min || v > range.max)) {
+      const five = v > 0 && v < range.min && entry.pins.some((x) => x.name === '5V');
       out.push({
         severity: 'warning',
         code: 'BOARD_VIN',
-        message: `${ref} pin VIN takes ${range.min} to ${range.max} V, and this circuit gives it ${signed(v)}.${v > 0 && v < range.min ? ' A 5 V supply goes to the 5V pin instead.' : ''}`,
+        message: `${ref} pin ${vin.name} takes ${range.min} to ${range.max} V, and this circuit gives it ${signed(v)}.${five ? ' A 5 V supply goes to the 5V pin instead.' : ''}`,
         refs: [ref],
       });
     }

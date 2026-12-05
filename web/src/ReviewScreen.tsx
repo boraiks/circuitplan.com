@@ -165,6 +165,7 @@ const SEEN: Record<DevicePackage, string> = {
   DISPLAY: 'Seen from the front, digit upright.',
   ROUND: 'The longer pin is on the left here.',
   NANO: 'Seen from the top, the USB socket on the right.',
+  PICO: 'Seen from the top, the USB socket on the right.',
 };
 
 export function ReviewScreen() {

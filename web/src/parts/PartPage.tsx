@@ -135,7 +135,7 @@ export function PartPage({ item, onBack, onReview }: { item: LibraryItem; onBack
             <strong>USB</strong>, {chip.usb}
             {volts && (
               <>
-                , or <strong>{`${volts.min} to ${volts.max} V`}</strong> on VIN
+                , or <strong>{`${volts.min} to ${volts.max} V`}</strong> on {chip.pins.find((p) => p.type === 'supply' && p.volts === undefined)?.name ?? 'VIN'}
               </>
             )}
           </p>

@@ -67,10 +67,10 @@ export function PartView3D({ item, view, leg, onLeg }: Props) {
     return Math.max(0, Math.round((next - 18) / 2));
   };
 
-  // A board's sockets and a Nano's pins are a pitch apart, with many in a row: names along a row
+  // A board's sockets and a Nano's or a Pico's pins are a pitch apart, with many in a row: names along a row
   // stand upright, as printed on the board, and without the numbers the board doesn't print.
   const { model } = item;
-  const rows = model.type === 'board' || (model.type === 'device' && model.pack.type === 'NANO');
+  const rows = model.type === 'board' || (model.type === 'device' && (model.pack.type === 'NANO' || model.pack.type === 'PICO'));
   const upright = (s: LabelSpot) => rows && (s.side === 'up' || s.side === 'down');
   // Legs that are close together on screen: many of them, or a tall body above them.
   const tight = !rows && model.type === 'device' && (item.legs.length > 6 || model.pack.type === 'TO-220' || model.pack.type === 'TO-225');
