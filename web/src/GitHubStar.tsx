@@ -1,4 +1,4 @@
-import { SOURCE_URL } from './Footer.tsx';
+import { SOURCE_URL, TO_GITHUB } from './Footer.tsx';
 
 export const GitHubMark = ({ size = 18 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" fill="currentColor">
@@ -9,7 +9,7 @@ export const GitHubMark = ({ size = 18 }: { size?: number }) => (
 // Straight to the repository, where the star button is.
 export function GitHubStar() {
   return (
-    <a className="gh-star" href={SOURCE_URL} target="_blank" rel="noreferrer">
+    <a className="gh-star" href={SOURCE_URL} {...TO_GITHUB}>
       <GitHubMark />
       <span>
         Star<span className="gh-star-more"> on GitHub</span>

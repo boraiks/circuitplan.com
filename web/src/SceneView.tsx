@@ -15,8 +15,8 @@ interface Props {
   view: ViewMode;
   // Which rail is which colour on the student's board.
   rails?: RailOrder;
-  // For the start screen.
-  demo?: boolean;
+  // For the start screen; 'close' frames only what the circuit uses.
+  demo?: boolean | 'close';
   // Filled with a way to take a picture of the board.
   shot?: RefObject<(() => string) | null>;
 }
@@ -65,7 +65,7 @@ function Scene({ placement, steps, index, view, rails, demo = false, shot, onFai
   }, [view]);
 
   useEffect(() => {
-    scene.current?.setDemoMode(demo);
+    scene.current?.setDemoMode(!!demo, demo === 'close');
   }, [demo]);
 
   return (

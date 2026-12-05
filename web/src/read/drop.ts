@@ -3,8 +3,11 @@ import type { DragEvent } from 'react';
 
 const hasFiles = (e: DragEvent) => [...e.dataTransfer.types].includes('Files');
 
-// Dropping an image file on an area.
-export function useImageDrop(onImage: (file: File) => void) {
+// What the file pickers take: a picture, or a schematic file (LTspice, with its symbol files, or KiCad).
+export const OPEN_ACCEPT = 'image/*,.asc,.asy,.kicad_sch';
+
+// Dropping a picture, or schematic files, on an area.
+export function useFileDrop(onFiles: (files: File[]) => void) {
   const [over, setOver] = useState(false);
   return {
     over,
@@ -18,8 +21,8 @@ export function useImageDrop(onImage: (file: File) => void) {
       onDrop: (e: DragEvent) => {
         e.preventDefault();
         setOver(false);
-        const file = e.dataTransfer.files[0];
-        if (file) onImage(file);
+        const files = [...e.dataTransfer.files];
+        if (files.length) onFiles(files);
       },
     },
   };

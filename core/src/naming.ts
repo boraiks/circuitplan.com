@@ -87,7 +87,7 @@ const SHORT_NAMES: Record<string, readonly string[]> = {
   C4: ['CO', 'COUT'],
   CONT: ['CV', 'CTRL', 'CTL', 'CTRLV'],
   TRIG: ['TR', 'TRG'],
-  THRES: ['TH', 'THR'],
+  THRES: ['TH', 'THR', 'THRS'],
   DISCH: ['DC', 'DIS'],
   COLOUT: ['OUT', 'O', 'COLLECTOR'],
   EMITOUT: ['EMIT', 'EMITTER', 'E', 'GND'],

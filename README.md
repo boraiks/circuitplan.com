@@ -63,6 +63,10 @@ with the same checks. Works with a finger too.
 
 ![A 555 circuit on the drawing sheet, with a wire being pulled from the chip to a resistor, and the list of parts next to it](docs/draw.png)
 
+**Drew it in LTspice or KiCad?** Drop the `.asc` or `.kicad_sch` file on the start page instead of a
+photo. It is read in your browser, without AI, and you check it the same way. A part made from your own
+LTspice symbol needs its `.asy` file too: drop them together.
+
 **Building with a partner?** Press Share (on a phone it is in the menu) and send the link. It opens the
 same circuit on their screen.
 
@@ -128,7 +132,8 @@ No account and no tracking. Your circuit stays in your browser and is gone when 
 Your photo leaves it only to be read: it goes to the AI chat you paste it into, or, if you press "Read
 this schematic", to Claude through our server. Our server passes it on and keeps nothing. Anthropic, who
 make Claude, normally delete it within 30 days and don't train on it. A share link holds the circuit
-itself, not the photo, and nothing is uploaded to make it.
+itself, not the photo, and nothing is uploaded to make it. An LTspice or KiCad file never leaves your
+browser.
 
 If you tick "Keep my photo to improve CircuitPlan", we keep that photo, what was read from it and the
 circuit you build from it, for a year. Nothing says whose it is, only we can see it, and the box is never
@@ -137,7 +142,8 @@ ticked for you.
 ## What's next
 
 - [ ] **More boards:** half size, and boards with their power rails split in the middle.
-- [ ] **File imports:** LTspice `.asc`, Falstad and KiCad files, read without AI.
+- [x] **File imports:** LTspice `.asc` and KiCad `.kicad_sch` files, read without AI.
+- [ ] **Falstad imports:** open a circuit from the Falstad simulator the same way.
 - [ ] **"I have these parts":** pick a board and sensors (STM32, ESP32, Arduino, Pico...) and get the wiring.
 - [ ] **MCP server:** your AI chat hands the circuit to CircuitPlan and gives you a link to the build.
 
@@ -147,8 +153,9 @@ ticked for you.
   few minutes.
 - **Add a part.** One JSON file with its datasheet. [How it works](catalog/README.md).
 - **Share a real lab schematic.** Remove names and student numbers first. It becomes a test.
-- **Report a wrong build.** [Open an issue](https://github.com/boraiks/circuitplan.com/issues) with
-  the picture. Nothing is more urgent than these.
+- **Report a wrong build.** Choose "Something was wrong" on the last step of the build, or
+  [open an issue](https://github.com/boraiks/circuitplan.com/issues) with the picture. Nothing is
+  more urgent than these.
 
 ## Run it yourself
 

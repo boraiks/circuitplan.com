@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import type { RailOrder } from '../../core/src/board.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
 import { emptyCircuit } from '../../core/src/draw.ts';
+import { decodeText, importSchematic, ImportError, isSchematicFile, LARGEST_FILE } from '../../core/src/import.ts';
 import type { Placement } from '../../core/src/place.ts';
 import type { ReadingResult } from '../../core/src/reading.ts';
 import { ShareError, fromShareCode } from '../../core/src/share.ts';
@@ -26,6 +27,7 @@ import { PartPage } from './parts/PartPage.tsx';
 import { ALL, PartsGallery } from './parts/PartsGallery.tsx';
 import { ReviewScreen } from './ReviewScreen.tsx';
 import { SceneView } from './SceneView.tsx';
+import { BuildFeedback } from './BuildFeedback.tsx';
 import { ShareButton } from './ShareButton.tsx';
 import { Stages } from './Stages.tsx';
 import { StepCard } from './StepCard.tsx';
@@ -187,6 +189,7 @@ function BuildBoard({ circuit, placement, steps, onNew }: { circuit: Circuit; pl
         rails={rails}
         onRails={chooseRails}
         onPicture={has3D ? () => savePicture(shot.current, circuit.title) : undefined}
+        feedback={<BuildFeedback circuit={circuit} />}
         onNew={startOver}
       />
     </main>
@@ -348,7 +351,7 @@ export function App() {
   const openBuild = () => {
     // A circuit that was changed starts its build from the first step.
     if (circuit && !passed) forgetStep(circuit);
-    if (circuit && reading && !reading.demo && !reading.shared && !reading.drawn) giveBuilt(circuit);
+    if (circuit && reading && !reading.demo && !reading.shared && !reading.drawn && !reading.file) giveBuilt(circuit);
     setPassed(true);
     go({ screen: 'build' });
   };
@@ -373,6 +376,36 @@ export function App() {
     }
   }, [go]);
   useImagePaste(screen === 'start' || screen === 'snap' || screen === 'paste', openImage);
+
+  // An LTspice or KiCad file, read right here without AI. LTspice symbol files (.asy) may come
+  // along with the schematic.
+  const openSchematic = useCallback(async (files: File[]) => {
+    const ticket = ++opening.current;
+    setImageError('');
+    try {
+      const wanted = files.filter((f) => isSchematicFile(f.name));
+      if (wanted.some((f) => f.size > LARGEST_FILE)) throw new ImportError('That file is too big for a schematic.');
+      const opened = await Promise.all(wanted.map(async (f) => ({ name: f.name, text: decodeText(new Uint8Array(await f.arrayBuffer())) })));
+      if (ticket !== opening.current) return;
+      const result = importSchematic(opened, catalog);
+      forgetStep(result.circuit);
+      openCircuit(result.circuit, { notes: result.notes, demo: false, file: result.from });
+      go({ screen: 'check' });
+    } catch (e) {
+      if (ticket !== opening.current) return;
+      if (!(e instanceof ImportError)) console.error(e);
+      setImageError(e instanceof ImportError ? e.message : "That file couldn't be opened.");
+    }
+  }, [go]);
+
+  // From a drop or a file picker: a picture goes to the reader, schematic files are read here.
+  const openFiles = useCallback(
+    (files: File[]) => {
+      if (files.some((f) => isSchematicFile(f.name))) void openSchematic(files);
+      else if (files[0]) void openImage(files[0]);
+    },
+    [openImage, openSchematic],
+  );
 
   const onRead = (result: ReadingResult, demo: boolean) => {
     forgetStep(result.circuit);
@@ -453,7 +486,7 @@ export function App() {
         <SnapScreen
           photo={photo}
           imageError={imageError}
-          onImage={openImage}
+          onFiles={openFiles}
           pasting={screen === 'paste'}
           onPasting={(on) => (on ? go({ screen: 'paste' }) : goBack({ screen: 'snap' }))}
           onRead={onRead}
@@ -476,18 +509,19 @@ export function App() {
       ) : screen === 'draw' && !(drawn && circuit) ? (
         <main className="main" aria-busy="true" />
       ) : screen === 'start' || !circuit ? (
-        <StartScreen onExample={openExample} onImage={openImage} onDraw={openDrawing} onHow={openHow} onParts={openParts} imageError={imageError} />
+        <StartScreen onExample={openExample} onFiles={openFiles} onDraw={openDrawing} onHow={openHow} onParts={openParts} imageError={imageError} />
       ) : screen === 'check' ? (
         <CheckScreen
           circuit={circuit}
           onChange={changeCircuit}
-          photo={reading && !reading.shared && !drawn ? (photo ?? undefined) : undefined}
+          photo={reading && !reading.shared && !reading.file && !drawn ? (photo ?? undefined) : undefined}
           same={same}
           onSame={setSame}
           example={!reading}
           notes={reading?.notes}
           demo={reading?.demo}
           shared={reading?.shared}
+          file={reading?.file}
           onBuild={openBuild}
         />
       ) : screen === 'draw' ? (

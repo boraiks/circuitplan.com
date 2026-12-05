@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { STEP_GROUPS } from '../../core/src/steps.ts';
 import type { BuildStep } from '../../core/src/steps.ts';
 import { FinishTick } from './FinishTick.tsx';
@@ -16,6 +17,8 @@ interface Props {
   onRails: (order: RailOrder) => void;
   // Not there when the board can't be shown.
   onPicture?: () => void;
+  // Asked on the last step: did it work?
+  feedback?: ReactNode;
   onNew: () => void;
 }
 
@@ -24,7 +27,7 @@ const isWide = (label: string) => label.length > 20 || label.split(/[ ,]+/).some
 
 // One step, read the way a flat-pack manual is read: the big number, the part you need
 // in your hand, where it goes, and as few words as possible.
-export function StepCard({ steps, index, onBack, onNext, rails, onRails, onPicture, onNew }: Props) {
+export function StepCard({ steps, index, onBack, onNext, rails, onRails, onPicture, feedback, onNew }: Props) {
   const step = steps[index];
   const currentGroup = STEP_GROUPS.indexOf(step.group);
   const last = index === steps.length - 1;
@@ -131,6 +134,7 @@ export function StepCard({ steps, index, onBack, onNext, rails, onRails, onPictu
               Save a picture of the board
             </button>
           )}
+          {feedback}
         </div>
       )}
       <div className="actions">

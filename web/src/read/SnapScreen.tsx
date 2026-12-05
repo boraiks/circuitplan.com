@@ -4,7 +4,7 @@ import type { ReadStep } from '../../../core/src/read-flow.ts';
 import { ReadingError } from '../../../core/src/reading.ts';
 import type { ReadingResult } from '../../../core/src/reading.ts';
 import { catalog } from '../data.ts';
-import { useImageDrop } from './drop.ts';
+import { OPEN_ACCEPT, useFileDrop } from './drop.ts';
 import { givePhoto } from './give.ts';
 import { rotateImage } from './image.ts';
 import type { PreparedImage } from './image.ts';
@@ -17,7 +17,8 @@ import type { ReadError } from '../../../server/protocol.ts';
 interface Props {
   photo: PreparedImage;
   imageError: string;
-  onImage: (file: File) => void;
+  // A new picture, or a schematic file instead.
+  onFiles: (files: File[]) => void;
   // Copy prompt mode is open.
   pasting: boolean;
   onPasting: (on: boolean) => void;
@@ -49,7 +50,7 @@ const FAILED: Record<ReadError, string> = {
 // the second choice. The step shown is the real one: the reader (a vision model, or the demo)
 // reads the picture, the answer is checked against the verified catalog here in the browser, and
 // only if something was unclear is it read again and the reads compared.
-export function SnapScreen({ photo, imageError, onImage, pasting, onPasting, onRead }: Props) {
+export function SnapScreen({ photo, imageError, onFiles, pasting, onPasting, onRead }: Props) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [told, setTold] = useState(false);
   // Asked for every photo anew.
@@ -61,7 +62,7 @@ export function SnapScreen({ photo, imageError, onImage, pasting, onPasting, onR
   const [advice, setAdvice] = useState<string[] | undefined>();
   const abort = useRef<AbortController | null>(null);
   const picker = useRef<HTMLInputElement>(null);
-  const drop = useImageDrop(onImage);
+  const drop = useFileDrop(onFiles);
 
   // A new photo starts over; leaving the screen stops a reading in progress.
   useEffect(() => {
@@ -93,7 +94,7 @@ export function SnapScreen({ photo, imageError, onImage, pasting, onPasting, onR
 
   const rotate = async () => {
     try {
-      onImage(new File([await rotateImage(photo)], 'schematic.png', { type: 'image/png' }));
+      onFiles([new File([await rotateImage(photo)], 'schematic.png', { type: 'image/png' })]);
     } catch {
       setError("That image couldn't be turned.");
     }
@@ -166,12 +167,13 @@ export function SnapScreen({ photo, imageError, onImage, pasting, onPasting, onR
           <input
             ref={picker}
             type="file"
-            accept="image/*"
+            accept={OPEN_ACCEPT}
+            multiple
             hidden
             onChange={(e) => {
-              const file = e.target.files?.[0];
+              const files = [...(e.target.files ?? [])];
               e.target.value = '';
-              if (file) onImage(file);
+              if (files.length) onFiles(files);
             }}
           />
         </div>

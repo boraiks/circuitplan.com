@@ -147,6 +147,8 @@ function softDisc(): THREE.Texture {
 const TILTED = new THREE.Vector3(-18, 38, 55);
 // The least room between a hole that is used and the edge of the picture.
 const EDGE = 1.2;
+// Free columns the start screen's demo shows past each end of the circuit.
+const DEMO_SPARE = 3;
 
 export class BoardScene {
   private host: HTMLElement;
@@ -199,12 +201,17 @@ export class BoardScene {
   private swing = 0;
   private dimDone = true;
   private whole = false;
+  // A demo of either kind: nothing to drag, tap or read beside the holes.
+  private demo = false;
   private columns = 0;
 
-  // For the start screen's demo: placed parts keep full colour, and the whole board is in view.
-  setDemoMode(on: boolean): void {
+  // For the start screen's demo: placed parts keep full colour, and the board is seen close:
+  // all of its depth, rails included, and a few free columns either side of the circuit.
+  // `close` frames only what the circuit uses, as the build guide does, for a small panel.
+  setDemoMode(on: boolean, close = false): void {
+    this.demo = on;
     this.dimDone = !on;
-    this.whole = on;
+    this.whole = on && !close;
     // The demo can't be dragged or zoomed, but hovering a part still shows what it is,
     // and a finger landing on it scrolls the page as usual.
     this.controls.enabled = !on;
@@ -265,7 +272,7 @@ export class BoardScene {
   // Once around a little and back, to look the finished board over. Any touch ends it.
   private lookAround(): void {
     cancelAnimationFrame(this.swing);
-    if (this.whole || this.view === 'top' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (this.demo || this.view === 'top' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const target = this.controls.target.clone();
     const home = this.camera.position.clone().sub(target);
     const began = performance.now();
@@ -390,7 +397,7 @@ export class BoardScene {
     this.down = undefined;
     if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) return;
     const hit = this.pick(e.clientX, e.clientY);
-    if (!this.whole) {
+    if (!this.demo) {
       this.alone = hit && hit.key !== this.alone ? hit.key : undefined;
       this.paint();
       this.mark(this.alone ? this.steps.find((s) => keyOf(s) === this.alone) : this.steps[this.lastIndex]);
@@ -603,8 +610,9 @@ export class BoardScene {
     const [cx, cz] = [(this.bounds.minX + this.bounds.maxX) / 2, (this.bounds.minZ + this.bounds.maxZ) / 2];
     const seen = new THREE.Box3();
     if (this.whole && this.columns) {
-      // The board's own corners, with air around them.
-      for (const x of [-0.5, this.columns + 1.5]) for (const z of [-4.75, 15.75]) for (const y of [-2.4, 2]) seen.expandByPoint(new THREE.Vector3(x - cx, y, z - cz).applyMatrix4(turn));
+      // The board's corners, with air around them, cut to a few columns past the circuit.
+      const ends = [Math.max(-0.5, this.bounds.minX - DEMO_SPARE), Math.min(this.columns + 1.5, this.bounds.maxX + DEMO_SPARE)];
+      for (const x of ends) for (const z of [-4.75, 15.75]) for (const y of [-2.4, 2]) seen.expandByPoint(new THREE.Vector3(x - cx, y, z - cz).applyMatrix4(turn));
       halfH = Math.max((seen.max.y - seen.min.y) / 2, ((seen.max.x - seen.min.x) / 2) * (h / w)) * 1.1;
       midX = (seen.min.x + seen.max.x) / 2;
       midY = (seen.min.y + seen.max.y) / 2;
@@ -612,12 +620,20 @@ export class BoardScene {
       // On a small screen: nothing that is used is past an edge, or under the buttons at the top.
       const shown = this.view === 'top' ? new THREE.Matrix4().makeRotationX(Math.PI / 2) : turn;
       for (const p of this.used) seen.expandByPoint(new THREE.Vector3(p.x - cx, p.y, p.z - cz).applyMatrix4(shown));
-      const free = 1 - Number(getComputedStyle(this.host).getPropertyValue('--covered') || 0) / h;
-      halfH = Math.max(halfH, ((seen.max.x - seen.min.x) / 2 + EDGE) * (h / w));
-      if (free < 1) halfH = Math.max(halfH, ((seen.max.y - seen.min.y) / 2 + EDGE) / free);
-      const halfW = halfH * (w / h);
-      midX = Math.min(Math.max(0, seen.max.x + EDGE - halfW), seen.min.x - EDGE + halfW);
-      if (free < 1) midY = Math.max(0, seen.max.y + EDGE - halfH * (2 * free - 1));
+      if (this.demo) {
+        // A demo seen close: only what the circuit uses, in the middle, with some air.
+        const air = EDGE * 1.6;
+        halfH = Math.max((seen.max.y - seen.min.y) / 2 + air, ((seen.max.x - seen.min.x) / 2 + air) * (h / w));
+        midX = (seen.min.x + seen.max.x) / 2;
+        midY = (seen.min.y + seen.max.y) / 2;
+      } else {
+        const free = 1 - Number(getComputedStyle(this.host).getPropertyValue('--covered') || 0) / h;
+        halfH = Math.max(halfH, ((seen.max.x - seen.min.x) / 2 + EDGE) * (h / w));
+        if (free < 1) halfH = Math.max(halfH, ((seen.max.y - seen.min.y) / 2 + EDGE) / free);
+        const halfW = halfH * (w / h);
+        midX = Math.min(Math.max(0, seen.max.x + EDGE - halfW), seen.min.x - EDGE + halfW);
+        if (free < 1) midY = Math.max(0, seen.max.y + EDGE - halfH * (2 * free - 1));
+      }
     }
     const halfW = halfH * (w / h);
     Object.assign(this.camera, { left: midX - halfW, right: midX + halfW, top: midY + halfH, bottom: midY - halfH });
@@ -700,8 +716,8 @@ export class BoardScene {
     };
     for (const { sprite, at, from, width } of this.tags) {
       const here = onScreen(at);
-      // Not on the start screen's board, nor for a hole that is out of view.
-      sprite.visible = !this.whole && Math.abs(here.x) < w / 2 && Math.abs(here.y) < h / 2;
+      // Not on a demo board, nor for a hole that is out of view.
+      sprite.visible = !this.demo && Math.abs(here.x) < w / 2 && Math.abs(here.y) < h / 2;
       const way = here.clone().sub(onScreen(from));
       if (way.length() < 1) way.set(0, -1);
       way.normalize();

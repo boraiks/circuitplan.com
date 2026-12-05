@@ -4,7 +4,7 @@
 import { useRef } from 'react';
 import type { ReactNode } from 'react';
 import type { Circuit } from '../../core/src/circuit.ts';
-import { SOURCE_URL } from './Footer.tsx';
+import { SOURCE_URL, TO_GITHUB } from './Footer.tsx';
 import { GitHubMark } from './GitHubStar.tsx';
 import { Logo } from './Logo.tsx';
 import { ShareItem } from './ShareButton.tsx';
@@ -110,7 +110,7 @@ export function Menu({ at, circuit, building, onCircuit, onNew, onDraw, onHow, o
           </nav>
           <div className="menu-list menu-end">
             <ThemeItem />
-            <a className="menu-item" href={SOURCE_URL} target="_blank" rel="noreferrer" onClick={close}>
+            <a className="menu-item" href={SOURCE_URL} {...TO_GITHUB} onClick={close}>
               <span className="nav-dot">
                 <GitHubMark size={15} />
               </span>

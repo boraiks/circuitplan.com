@@ -1,6 +1,6 @@
 import { Component } from 'react';
 import type { ReactNode } from 'react';
-import { SOURCE_URL } from './Footer.tsx';
+import { SOURCE_URL, TO_GITHUB } from './Footer.tsx';
 import { forgetWork } from './work.ts';
 
 // If a screen breaks, say so and offer a way on instead of leaving an empty page.
@@ -31,7 +31,7 @@ export class Rescue extends Component<{ children: ReactNode }, { broken: boolean
             Start over
           </button>
         </div>
-        <a href={`${SOURCE_URL}/issues`} target="_blank" rel="noreferrer">
+        <a href={`${SOURCE_URL}/issues`} {...TO_GITHUB}>
           Report the problem
         </a>
       </main>

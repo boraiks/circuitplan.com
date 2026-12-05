@@ -14,7 +14,7 @@ import type { Catalog, CatalogEntry, Gate } from './catalog.ts';
 import { isUnnamed, resolveDevices } from './devices.ts';
 import type { DeviceSymbol, Drawn } from './devices.ts';
 import { isObject, labelAgrees, labelNames, listed, matchPart, normNet, normRef, otherName, sameName, text } from './naming.ts';
-import { groupSymbols } from './symbols.ts';
+import { groupSymbols, isGateName } from './symbols.ts';
 import type { DrawnUnit } from './symbols.ts';
 import { parseValue } from './values.ts';
 
@@ -225,6 +225,10 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
   }
   for (const [name, refs] of unknown) {
     if (isUnnamed(name)) flag(`${listed(refs)} ${refs.length === 1 ? 'has' : 'have'} no part number on the schematic. Each type of ${name} has its own leg order, so pick the one you have.`);
+    else if (isGateName(name)) {
+      const one = refs.length === 1;
+      flag(`${listed(refs)} ${one ? `${/^[aeiou]/i.test(name) ? 'is an' : 'is a'} ${name}` : `are ${name}s`} with no part number on the schematic. Pick the chip you have to build ${one ? 'it' : 'them'}.`);
+    }
     else flag(`${listed(refs)} (${name}) ${refs.length === 1 ? 'is' : 'are'} not in our parts list yet, so ${refs.length === 1 ? 'it' : 'they'} can't be built.`);
   }
   if (skipped) flag(`${skipped} part${skipped === 1 ? ' was' : 's were'} described too poorly to use and left out.`);

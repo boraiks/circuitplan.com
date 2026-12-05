@@ -1,0 +1,637 @@
+import { strict as assert } from 'node:assert';
+import { readdirSync, readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { createCatalog } from '../src/catalog.ts';
+import type { Circuit } from '../src/circuit.ts';
+import { decodeText, importSchematic, ImportError } from '../src/import.ts';
+import { libraryId, parseSexpr, partOf, readKicad, spiceValue, voltsInName } from '../src/kicad.ts';
+import { readLtspice } from '../src/ltspice.ts';
+import type { Reading } from '../src/reading.ts';
+import { validateCircuit } from '../src/validate.ts';
+import { dcVolts } from '../src/wires.ts';
+import { loadCatalogEntries } from './helpers.ts';
+
+const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
+const files = new URL('../../fixtures/files/', import.meta.url);
+const open = (name: string, extra: { name: string; text: string }[] = []) => importSchematic([{ name, text: readFileSync(new URL(name, files), 'utf8') }, ...extra], catalog);
+
+// Nets as sorted lists of pins, so names and order don't matter. Legs of resistors and plain
+// capacitors can be either way round, so only the part is kept.
+const connectivity = (c: Circuit) =>
+  c.nets
+    .map((n) =>
+      n.pins
+        .map((p) => {
+          const ref = p.slice(0, p.indexOf('.'));
+          const kind = c.parts.find((x) => x.ref === ref)?.kind;
+          return kind === 'resistor' || kind === 'capacitor' ? ref : p;
+        })
+        .sort()
+        .join(' '),
+    )
+    .sort();
+
+// The nets of a raw reading: label and the ends on it ("R1", "D1.A", "U1.+").
+const rawNets = (r: Reading) => r.nets.map((n) => ({ label: n.label, ends: n.pins.map((p) => (p.label ? `${p.ref}.${p.label}` : p.number !== undefined ? `${p.ref}.${p.number}` : p.ref)).sort() }));
+const netNamed = (r: Reading, label: string) => rawNets(r).find((n) => n.label === label)?.ends ?? [];
+
+// --- LTspice ---
+
+test('an LTspice LED and resistor on a 9 V source', () => {
+  const { circuit, notes } = open('led-resistor.asc');
+  assert.deepEqual(connectivity(circuit), ['D1.A R1', 'D1.K', 'R1'].sort());
+  assert.deepEqual(circuit.supplies, [{ net: '+9V', volts: 9 }, { net: 'GND', volts: 0 }]);
+  assert.equal(circuit.parts.find((p) => p.ref === 'R1')?.value, '470');
+  // An LED's value in LTspice is its simulation model, not a colour.
+  assert.equal(circuit.parts.find((p) => p.ref === 'D1')?.value, undefined);
+  assert.deepEqual(notes, []);
+});
+
+test('an LTspice transistor switch becomes the 2N3904 from the catalog', () => {
+  const { circuit } = open('transistor-switch.asc');
+  assert.equal(circuit.parts.find((p) => p.ref === 'Q1')?.part, '2N3904');
+  assert.deepEqual(connectivity(circuit), ['D1.A R2', 'D1.K Q1.C', 'Q1.B R1', 'Q1.E', 'R2'].sort());
+  assert.deepEqual(circuit.supplies, [{ net: 'VCC', volts: 5 }, { net: 'GND', volts: 0 }]);
+  assert.deepEqual(circuit.terminals, [{ name: 'IN', pin: 'R1.2' }]);
+});
+
+test('an LTspice op-amp with split supplies and a sine source', () => {
+  const { circuit, notes } = open('opamp-noninverting.asc');
+  assert.equal(circuit.parts.find((p) => p.ref === 'U1')?.part, 'LM741CN');
+  assert.deepEqual(connectivity(circuit), ['R1', 'R1 R2 U1.IN-', 'R2 U1.OUT', 'U1.V+', 'U1.V-'].sort());
+  assert.deepEqual(circuit.supplies, [{ net: 'VCC', volts: 12 }, { net: 'VEE', volts: -12 }, { net: 'GND', volts: 0 }]);
+  assert.ok(circuit.terminals?.some((t) => t.name === 'V3 sine source' && t.pin === 'U1.IN+'));
+  assert.ok(notes.some((n) => n.includes('LM741CN')));
+});
+
+// Where a diode's + and - land for each orientation, worked out by hand from the + pin at
+// (16, 0) and the - pin at (16, 64) of LTspice's diode symbol.
+const ORIENTATIONS: Record<string, [[number, number], [number, number]]> = {
+  R0: [[16, 0], [16, 64]],
+  R90: [[0, 16], [-64, 16]],
+  R180: [[-16, 0], [-16, -64]],
+  R270: [[0, -16], [64, -16]],
+  M0: [[-16, 0], [-16, 64]],
+  M90: [[0, 16], [64, 16]],
+  M180: [[16, 0], [16, -64]],
+  M270: [[0, -16], [-64, -16]],
+};
+
+test('LTspice symbols land where each orientation puts them', () => {
+  for (const [orient, [[ax, ay], [kx, ky]]] of Object.entries(ORIENTATIONS)) {
+    const asc = `Version 4\nSHEET 1 880 680\nFLAG ${ax} ${ay} PA\nFLAG ${kx} ${ky} PK\nSYMBOL diode 0 0 ${orient}\nSYMATTR InstName D1\n`;
+    const { reading } = readLtspice(asc, 'test');
+    assert.deepEqual(netNamed(reading, 'PA'), ['D1.A'], orient);
+    assert.deepEqual(netNamed(reading, 'PK'), ['D1.K'], orient);
+  }
+});
+
+// R1..R6 placed so that their first pins (A) land on the wires below; their second pins are flagged.
+const res = (ref: string, x: number, y: number) => `SYMBOL res ${x - 16} ${y - 16} R0\nSYMATTR InstName ${ref}\nFLAG ${x} ${y + 80} ${ref}B\n`;
+
+test('LTspice wires join at their ends and at T-junctions, but not where they only cross', () => {
+  const asc = [
+    'Version 4',
+    'SHEET 1 880 680',
+    // A T: a wire from R1 ends on the middle of the wire that R2 is on.
+    'WIRE 0 0 160 0',
+    'WIRE 80 0 80 64',
+    res('R1', 80, 64),
+    res('R2', 160, 0),
+    // A crossing without a dot: R3's wire and R4's wire are not joined.
+    'WIRE 400 -50 400 50',
+    'WIRE 350 0 450 0',
+    res('R3', 400, 50),
+    res('R4', 450, 0),
+    // A pin lying on the middle of a wire: R5 is joined to R6.
+    'WIRE 560 0 640 0',
+    res('R5', 600, 0),
+    res('R6', 640, 0),
+  ].join('\n');
+  const nets = rawNets(readLtspice(asc, 'test').reading).filter((n) => !n.label).map((n) => n.ends.join(' '));
+  assert.ok(nets.includes('R1 R2'));
+  assert.ok(nets.includes('R3') && nets.includes('R4'));
+  assert.ok(nets.includes('R5 R6'));
+});
+
+test('LTspice flags with the same name join; a 0 V source is a wire', () => {
+  const asc = ['Version 4', 'SHEET 1 880 680', res('R1', 0, 0), 'FLAG 0 0 A', res('R2', 200, 0), 'FLAG 200 0 A', res('R3', 400, 0), 'SYMBOL voltage 384 -16 R0', 'SYMATTR InstName V9', 'SYMATTR Value 0', 'WIRE 400 0 384 0', 'WIRE 384 0 384 -16'].join('\n');
+  const read = readLtspice(asc, 'test');
+  assert.deepEqual(netNamed(read.reading, 'A'), ['R1', 'R2']);
+  // V9 joins R3's pin to the + end of V9 at (384, 0) and its - end at (384, 80).
+  assert.ok(read.notes.some((n) => n.startsWith('The 0 V source V9')));
+});
+
+test('LTspice values: Meg is mega, a parameter is no value, a default value is no value', () => {
+  const asc = ['Version 4', 'SHEET 1 880 680', res('R1', 0, 0), 'SYMATTR Value 1Meg', res('R2', 200, 0), 'SYMATTR Value {Rload}', 'SYMBOL cap 400 0 R0', 'SYMATTR InstName C1', 'SYMATTR Value 10µ Rser=0.1', 'SYMBOL cap 500 0 R0', 'SYMATTR InstName C2', 'SYMATTR Value C'].join('\n');
+  const read = readLtspice(asc, 'test');
+  const value = (ref: string) => read.reading.parts.find((p) => p.ref === ref)?.value;
+  assert.equal(value('R1'), '1M');
+  assert.equal(value('R2'), undefined);
+  assert.equal(value('C1'), '10µ');
+  assert.equal(value('C2'), undefined);
+  assert.ok(read.flags.some((f) => f.includes('R2 ({Rload})')));
+});
+
+test('LTspice sources: stacked supplies, a pulse source, a current source, no ground', () => {
+  const stacked = [
+    'Version 4',
+    'SHEET 1 880 680',
+    // V1 from ground to +5, V2 on top of it: +5 and +12.
+    'SYMBOL voltage 0 0 R0', 'SYMATTR InstName V1', 'SYMATTR Value 5', 'FLAG 0 96 0',
+    'SYMBOL voltage 0 -96 R0', 'SYMATTR InstName V2', 'SYMATTR Value DC 7', 'WIRE 0 16 0 0',
+    'FLAG 0 -80 TOP', 'FLAG 0 16 MID',
+    res('R1', 200, 0), 'FLAG 200 0 TOP',
+    res('R2', 300, 0), 'FLAG 300 0 MID',
+    'SYMBOL voltage 400 0 R0', 'SYMATTR InstName V3', 'SYMATTR Value PULSE(0 5 0 1n 1n 1m 2m)', 'FLAG 400 96 0',
+    res('R3', 400, 16),
+    'SYMBOL current 600 0 R0', 'SYMATTR InstName I1', 'SYMATTR Value 1m', 'FLAG 600 80 0',
+    res('R4', 600, 0),
+  ].join('\n');
+  const read = readLtspice(stacked, 'test');
+  assert.deepEqual(read.reading.supplies.sort((a, b) => a.volts - b.volts), [{ label: 'MID', volts: 5 }, { label: 'TOP', volts: 12 }]);
+  assert.deepEqual(read.reading.nets.find((n) => n.pins.some((p) => p.ref === 'R3') && n.marks)?.marks, ['V3 pulse source']);
+  assert.ok(read.flags.some((f) => f.startsWith('The current source I1')));
+
+  const floating = ['Version 4', 'SHEET 1 880 680', 'SYMBOL voltage 0 0 R0', 'SYMATTR InstName V1', 'SYMATTR Value 9', res('R1', 0, 16)].join('\n');
+  const loose = readLtspice(floating, 'test');
+  assert.deepEqual(loose.reading.supplies, []);
+  assert.ok(loose.flags.some((f) => f.includes('no ground')));
+});
+
+// A symbol of the student's own, with the 555's pins named the way LTspice users name them.
+const TIMER_ASY = `Version 4
+SymbolType BLOCK
+RECTANGLE Normal -64 -64 64 64
+SYMATTR Prefix X
+SYMATTR Value NE555
+PIN -64 -32 LEFT 8
+PINATTR PinName Trig
+PINATTR SpiceOrder 1
+PIN -64 0 LEFT 8
+PINATTR PinName Thresh
+PINATTR SpiceOrder 2
+PIN -64 32 LEFT 8
+PINATTR PinName Dis
+PINATTR SpiceOrder 3
+PIN 64 0 RIGHT 8
+PINATTR PinName Out
+PINATTR SpiceOrder 4
+PIN 0 -64 TOP 8
+PINATTR PinName Vcc
+PINATTR SpiceOrder 5
+PIN 0 64 BOTTOM 8
+PINATTR PinName Gnd
+PINATTR SpiceOrder 6
+PIN 32 -64 TOP 8
+PINATTR PinName Reset
+PINATTR SpiceOrder 7
+PIN 64 32 RIGHT 8
+PINATTR PinName CV
+PINATTR SpiceOrder 8
+`;
+const TIMER_ASC = ['Version 4', 'SHEET 1 880 680', 'SYMBOL Misc\\\\MyTimer 0 0 R0', 'SYMATTR InstName U1', 'FLAG 0 -64 VCC', 'FLAG 32 -64 VCC', 'FLAG 0 64 0', 'FLAG 64 0 OUT', 'FLAG -64 -32 TRG', 'FLAG -64 0 TRG', res('R1', -200, 0), 'FLAG -200 0 TRG'].join('\n');
+
+test('an LTspice symbol CircuitPlan does not know is named; with its .asy file it is read', () => {
+  const without = importSchematic([{ name: 'timer.asc', text: TIMER_ASC }], catalog);
+  // Named as in the file, with the folder LTspice keeps it in.
+  assert.ok(without.notes.some((n) => n.includes('symbol Misc\\MyTimer (U1)') && n.includes('together with MyTimer.asy:') && n.includes('lib\\sym\\Misc ')));
+  assert.ok(!without.circuit.parts.some((p) => p.ref === 'U1'));
+
+  const { circuit } = importSchematic([{ name: 'timer.asc', text: TIMER_ASC }, { name: 'MyTimer.asy', text: TIMER_ASY }], catalog);
+  assert.equal(circuit.parts.find((p) => p.ref === 'U1')?.part, 'NE555P');
+  assert.deepEqual(connectivity(circuit), ['R1 U1.THRES U1.TRIG', 'U1.RESET U1.VCC', 'U1.GND'].sort());
+  assert.deepEqual(circuit.layout?.sides?.U1?.left, ['TRIG', 'THRES', 'DISCH']);
+});
+
+// --- file handling ---
+
+test('files are read as UTF-16 or the Windows code page when that is what they are', () => {
+  // Little-endian UTF-16 with its mark (FF FE) at the start, as LTspice writes it.
+  const utf16 = new Uint8Array([0xff, 0xfe, ...[...'Version 4\nSYMBOL res 0 0 R0\n'].flatMap((c) => [c.charCodeAt(0), 0])]);
+  assert.equal(decodeText(utf16), 'Version 4\nSYMBOL res 0 0 R0\n');
+  assert.equal(decodeText(utf16.subarray(2)), 'Version 4\nSYMBOL res 0 0 R0\n');
+  assert.equal(decodeText(new Uint8Array([0x31, 0x30, 0xb5])), '10µ');
+  assert.equal(decodeText(new Uint8Array([0xef, 0xbb, 0xbf, 0x41, 0xc2, 0xb5])), 'Aµ');
+});
+
+test('files that are not one schematic are turned away with a reason', () => {
+  const fails = (list: { name: string; text: string }[], message: RegExp) => assert.throws(() => importSchematic(list, catalog), (e: unknown) => e instanceof ImportError && message.test(e.message));
+  fails([{ name: 'notes.txt', text: 'hello' }], /Open an LTspice .asc or a KiCad .kicad_sch/);
+  fails([{ name: 'x.asy', text: TIMER_ASY }], /only a symbol/);
+  fails([{ name: 'a.asc', text: TIMER_ASC }, { name: 'b.asc', text: TIMER_ASC }], /one schematic at a time/);
+  fails([{ name: 'a.asc', text: 'hello' }], /doesn't look like an LTspice schematic/);
+  fails([{ name: 'a.kicad_sch', text: 'EESchema Schematic File Version 4' }], /KiCad 5 or older/);
+  fails([{ name: 'a.kicad_sch', text: '(kicad_sch (version 1)' }], /couldn't be read/);
+  fails([{ name: 'a.kicad_sch', text: '(kicad_sch (version 20231120) (lib_symbols))' }], /no parts/);
+});
+
+test('steady voltages and voltages in names', () => {
+  assert.equal(dcVolts('5'), 5);
+  assert.equal(dcVolts('DC 12'), 12);
+  assert.equal(dcVolts('-12V'), -12);
+  assert.equal(dcVolts('SINE(0 1 1k)'), undefined);
+  assert.equal(dcVolts('AC 1'), undefined);
+  assert.equal(voltsInName('+5V'), 5);
+  assert.equal(voltsInName('+3V3'), 3.3);
+  assert.equal(voltsInName('+3.3V'), 3.3);
+  assert.equal(voltsInName('-12V'), -12);
+  assert.equal(voltsInName('VCC'), undefined);
+  assert.equal(voltsInName('GND'), undefined);
+});
+
+// --- KiCad ---
+
+test('a KiCad 555 blinker: power symbols, junctions, a turned resistor and a mirrored LED', () => {
+  const { circuit, notes } = open('ne555-blinker.kicad_sch');
+  assert.equal(circuit.parts.find((p) => p.ref === 'U1')?.part, 'NE555P');
+  assert.deepEqual(connectivity(circuit), ['R1 U1.RESET U1.VCC', 'R1 R2 U1.DISCH', 'C1.+ R2 U1.THRES U1.TRIG', 'C1.- C2 D1.K U1.GND', 'R3 U1.OUT', 'C2 U1.CONT', 'D1.A R3'].sort());
+  assert.deepEqual(circuit.supplies, [{ net: '+5V', volts: 5 }, { net: 'GND', volts: 0 }]);
+  assert.deepEqual(circuit.terminals, [{ name: 'OUT', pin: 'U1.OUT' }]);
+  assert.equal(circuit.parts.find((p) => p.ref === 'D1')?.value, 'red');
+  assert.deepEqual(validateCircuit(circuit, catalog), []);
+  assert.deepEqual(notes, []);
+});
+
+test('a KiCad op-amp drawn with a generic symbol is matched by what its pins do', () => {
+  const { circuit } = open('opamp-buffer.kicad_sch');
+  assert.equal(circuit.parts.find((p) => p.ref === 'U1')?.part, 'TL071CP');
+  assert.deepEqual(connectivity(circuit), ['R1 U1.IN+', 'U1.IN- U1.OUT', 'U1.VCC+', 'U1.VCC-'].sort());
+  // V1 is 10 in its Value, V2 dc=10 in its simulation parameters, upside down.
+  assert.deepEqual(circuit.supplies, [{ net: 'VDD', volts: 10 }, { net: 'VSS', volts: -10 }]);
+  assert.ok(circuit.terminals?.some((t) => t.name === 'V3 sine source' && t.pin === 'R1.2'));
+});
+
+// A small KiCad file built in the test.
+const kpin = (type: string, x: number, y: number, angle: number, name: string, number: string, hide = false) => `(pin ${type} line (at ${x} ${y} ${angle}) (length 2.54)${hide ? ' (hide yes)' : ''} (name "${name}") (number "${number}"))`;
+const klib = (name: string, units: string[][], extra = '') => `(symbol "${name}" ${extra} ${units.map((pins, i) => `(symbol "${name.split(':')[1]}_${i + 1}_1" ${pins.join(' ')})`).join(' ')})`;
+const ksym = (libId: string, ref: string, value: string, x: number, y: number, angle = 0, more = '') => `(symbol (lib_id "${libId}") (at ${x} ${y} ${angle}) ${more} (property "Reference" "${ref}") (property "Value" "${value}"))`;
+const klabel = (name: string, x: number, y: number) => `(label "${name}" (at ${x} ${y} 0))`;
+const kwire = (x1: number, y1: number, x2: number, y2: number) => `(wire (pts (xy ${x1} ${y1}) (xy ${x2} ${y2})))`;
+const ksch = (libs: string[], body: string[]) => `(kicad_sch (version 20231120) (generator "eeschema") (lib_symbols ${libs.join(' ')}) ${body.join(' ')})`;
+
+const DIODE = klib('demo:D', [[kpin('passive', -3.81, 0, 0, 'K', '1'), kpin('passive', 3.81, 0, 180, 'A', '2')]]);
+const RES = klib('demo:R', [[kpin('passive', 0, 3.81, 270, '~', '1'), kpin('passive', 0, -3.81, 90, '~', '2')]]);
+const OPAMP = klib('demo:Generic_Opamp', [[kpin('input', -7.62, 2.54, 0, '+', '1'), kpin('input', -7.62, -2.54, 0, '-', '2'), kpin('power_in', -2.54, 7.62, 270, 'V+', '3'), kpin('power_in', -2.54, -7.62, 90, 'V-', '4'), kpin('output', 7.62, 0, 180, '~', '5')]]);
+
+test("KiCad pins land where they do in KiCad's own demo schematics", () => {
+  // Placements and wire ends from KiCad's rectifier and sallen_key demos.
+  const sch = ksch(
+    [DIODE, RES, OPAMP],
+    [
+      ksym('demo:D', 'D1', '1N4148', 129.54, 93.98, 180),
+      klabel('KSIDE', 133.35, 93.98),
+      klabel('ASIDE', 125.73, 93.98),
+      ksym('demo:R', 'R1', '1k', 162.56, 109.22, 270),
+      klabel('R1_PIN1', 166.37, 109.22),
+      klabel('R1_PIN2', 158.75, 109.22),
+      ksym('demo:R', 'R2', '1k', 120.65, 93.98 + 100, 90),
+      klabel('R2_LEFT', 116.84, 193.98),
+      klabel('R2_RIGHT', 124.46, 193.98),
+      ksym('demo:Generic_Opamp', 'U1', 'AD8051', 199.39, 111.76, 0),
+      klabel('PLUS', 191.77, 109.22),
+      klabel('MINUS', 191.77, 114.3),
+      klabel('VPOS', 196.85, 104.14),
+      klabel('VNEG', 196.85, 119.38),
+      klabel('OUTPUT', 207.01, 111.76),
+    ],
+  );
+  const { reading } = readKicad(sch, 'demo', catalog);
+  assert.deepEqual(netNamed(reading, 'KSIDE'), ['D1.K']);
+  assert.deepEqual(netNamed(reading, 'ASIDE'), ['D1.A']);
+  for (const label of ['R1_PIN1', 'R1_PIN2']) assert.deepEqual(netNamed(reading, label), ['R1']);
+  for (const label of ['R2_LEFT', 'R2_RIGHT']) assert.deepEqual(netNamed(reading, label), ['R2']);
+  assert.deepEqual(netNamed(reading, 'PLUS'), ['U1.+']);
+  assert.deepEqual(netNamed(reading, 'MINUS'), ['U1.-']);
+  assert.deepEqual(netNamed(reading, 'VPOS'), ['U1.V+']);
+  assert.deepEqual(netNamed(reading, 'VNEG'), ['U1.V-']);
+  assert.deepEqual(netNamed(reading, 'OUTPUT'), ['U1.out']);
+});
+
+test('KiCad mirroring comes after turning', () => {
+  const sch = ksch(
+    [DIODE],
+    [
+      ksym('demo:D', 'D1', 'D', 50, 50, 0, '(mirror y)'),
+      klabel('K1', 53.81, 50),
+      klabel('A1', 46.19, 50),
+      ksym('demo:D', 'D2', 'D', 50, 100, 90, '(mirror x)'),
+      klabel('K2', 50, 96.19),
+      klabel('A2', 50, 103.81),
+    ],
+  );
+  const { reading } = readKicad(sch, 'mirror', catalog);
+  assert.deepEqual(netNamed(reading, 'K1'), ['D1.K']);
+  assert.deepEqual(netNamed(reading, 'A1'), ['D1.A']);
+  assert.deepEqual(netNamed(reading, 'K2'), ['D2.K']);
+  assert.deepEqual(netNamed(reading, 'A2'), ['D2.A']);
+});
+
+test('KiCad wires: a T joins, a crossing joins only with a dot', () => {
+  const sch = ksch(
+    [RES],
+    [
+      // R1 hangs from the middle of a wire that R2 ends on.
+      ksym('demo:R', 'R1', '1k', 10, 13.81, 0),
+      kwire(10, 10, 10, 0),
+      kwire(0, 0, 20, 0),
+      ksym('demo:R', 'R2', '1k', 20, -3.81, 0),
+      // R3 and R4 cross without a dot; R5 and R6 cross with one.
+      ksym('demo:R', 'R3', '1k', 50, -13.81, 0),
+      kwire(50, -10, 50, 10),
+      ksym('demo:R', 'R4', '1k', 60, -3.81, 0),
+      kwire(40, 0, 60, 0),
+      ksym('demo:R', 'R5', '1k', 90, -13.81, 0),
+      kwire(90, -10, 90, 10),
+      ksym('demo:R', 'R6', '1k', 100, -3.81, 0),
+      kwire(80, 0, 100, 0),
+      '(junction (at 90 0))',
+    ],
+  );
+  const nets = rawNets(readKicad(sch, 'wires', catalog).reading).map((n) => n.ends.join(' '));
+  assert.ok(nets.includes('R1 R2'));
+  assert.ok(!nets.includes('R3 R4'));
+  assert.ok(nets.includes('R5 R6'));
+});
+
+test('KiCad chips: units become one chip, hidden power pins join their nets, numbers win', () => {
+  const lm358 = klib('Amplifier_Operational:LM358', [
+    [kpin('output', 7.62, 0, 180, '~', '1'), kpin('input', -7.62, -2.54, 0, '-', '2'), kpin('input', -7.62, 2.54, 0, '+', '3')],
+    [kpin('input', -7.62, 2.54, 0, '+', '5'), kpin('input', -7.62, -2.54, 0, '-', '6'), kpin('output', 7.62, 0, 180, '~', '7')],
+    [kpin('power_in', 0, -5.08, 90, 'V-', '4'), kpin('power_in', 0, 5.08, 270, 'V+', '8')],
+  ]);
+  // A 555 whose supply pins are hidden: they join the nets named VCC and GND.
+  const ne555 = klib('Timer:NE555', [[kpin('power_in', 0, -10.16, 90, 'GND', '1', true), kpin('input', -10.16, -2.54, 0, 'TR', '2'), kpin('output', 10.16, 2.54, 180, 'Q', '3'), kpin('power_in', 0, 10.16, 270, 'VCC', '8', true)]]);
+  const vdc = klib('Simulation_SPICE:VDC', [[kpin('passive', 0, 5.08, 270, '~', '1'), kpin('passive', 0, -5.08, 90, '~', '2')]]);
+  const vcc = klib('power:VCC', [[kpin('power_in', 0, 0, 90, '', '1')]], '(power)');
+  const gnd = klib('power:GND', [[kpin('power_in', 0, 0, 270, '', '1')]], '(power)');
+  const sch = ksch(
+    [lm358, ne555, vdc, vcc, gnd],
+    [
+      ksym('Amplifier_Operational:LM358', 'U1', 'LM358', 50, 50, 0, '(unit 1)'),
+      klabel('O1', 57.62, 50),
+      klabel('O1', 42.38, 52.54),
+      klabel('IN1', 42.38, 47.46),
+      ksym('Amplifier_Operational:LM358', 'U1', 'LM358', 50, 80, 0, '(unit 2)'),
+      klabel('IN2', 42.38, 77.46),
+      ksym('Amplifier_Operational:LM358', 'U1', 'LM358', 80, 65, 0, '(unit 3)'),
+      klabel('+5V', 80, 59.92),
+      klabel('GND', 80, 70.08),
+      ksym('Timer:NE555', 'U2', 'NE555P', 150, 50, 0),
+      klabel('TRIGGER', 139.84, 52.54),
+      ksym('Simulation_SPICE:VDC', 'V1', '9', 200, 100, 0),
+      ksym('power:VCC', '#PWR1', 'VCC', 200, 94.92),
+      ksym('power:GND', '#PWR2', 'GND', 200, 105.08),
+    ],
+  );
+  const { circuit } = importSchematic([{ name: 'chips.kicad_sch', text: sch }], catalog);
+  assert.deepEqual(circuit.parts.map((p) => `${p.ref} ${p.part}`).sort(), ['U1 LM358P', 'U2 NE555P']);
+  const net = (pin: string) => circuit.nets.find((n) => n.pins.includes(pin));
+  assert.deepEqual(net('U1.OUT1')?.pins.sort(), ['U1.IN1-', 'U1.OUT1']);
+  assert.equal(net('U1.V+')?.name, '+5V');
+  assert.equal(net('U1.V-')?.name, 'GND');
+  assert.equal(net('U2.VCC')?.name, 'VCC');
+  assert.ok(net('U2.GND')?.pins.includes('U1.V-'));
+  assert.deepEqual(circuit.supplies.sort((a, b) => a.volts - b.volts), [{ net: 'GND', volts: 0 }, { net: '+5V', volts: 5 }, { net: 'VCC', volts: 9 }]);
+});
+
+test('a KiCad transistor is read by the names of its legs, not the numbers of its symbol', () => {
+  // Numbered 1 B, 2 C, 3 E here; a 2N3904's legs are numbered otherwise.
+  const q = klib('Transistor_BJT:2N3904', [[kpin('input', -5.08, 0, 0, 'B', '1'), kpin('passive', 2.54, 5.08, 270, 'C', '2'), kpin('passive', 2.54, -5.08, 90, 'E', '3')]]);
+  const sch = ksch([q, RES], [ksym('Transistor_BJT:2N3904', 'Q1', '2N3904', 50, 50), klabel('BASE', 44.92, 50), klabel('COLL', 52.54, 44.92), klabel('EMIT', 52.54, 55.08), ksym('demo:R', 'R1', '1k', 30, 53.81), klabel('BASE', 30, 50), ksym('demo:R', 'R2', '1k', 70, 41.11), klabel('COLL', 70, 44.92), ksym('demo:R', 'R3', '1k', 70, 58.89), klabel('EMIT', 70, 55.08)]);
+  const { circuit } = importSchematic([{ name: 'q.kicad_sch', text: sch }], catalog);
+  assert.equal(circuit.parts.find((p) => p.ref === 'Q1')?.part, '2N3904');
+  const net = (name: string) => circuit.nets.find((n) => n.name === name)?.pins.map((p) => (p.startsWith('R') ? p.split('.')[0] : p)).sort();
+  assert.deepEqual(net('BASE'), ['Q1.B', 'R1']);
+  assert.deepEqual(net('COLL'), ['Q1.C', 'R2']);
+  assert.deepEqual(net('EMIT'), ['Q1.E', 'R3']);
+});
+
+test('KiCad odds and ends: no annotation, a missing symbol, sub-sheets, escaped text', () => {
+  const sch = ksch([RES], [ksym('demo:R', 'R?', '1k', 0, 0), ksym('demo:R', 'R?', '2k', 20, 0), ksym('demo:Gone', 'U1', 'X', 40, 0), '(sheet (at 0 0) (size 10 10) (property "Sheetname" "Power"))']);
+  const read = readKicad(sch, 'odds', catalog);
+  assert.deepEqual(read.reading.parts.map((p) => p.ref), ['R1', 'R2']);
+  assert.ok(read.notes.some((n) => n.includes("isn't annotated")));
+  assert.ok(read.flags.some((f) => f.includes('demo:Gone')));
+  assert.ok(read.flags.some((f) => f.includes('sub-sheet') && f.includes('Power')));
+  assert.deepEqual(parseSexpr('(a "b \\"c\\"" d)'), ['a', 'b "c"', 'd']);
+  // A mark at the start of the file, as some editors save it.
+  assert.equal(readKicad(`﻿${sch}`, 'odds', catalog).reading.parts.length, 2);
+});
+
+// --- what real files taught (KiCad's demos, LTspice course and hobby files) ---
+
+const two = (name: string, extra = '') => klib(name, [[kpin('passive', 0, 3.81, 270, '~', '1'), kpin('passive', 0, -3.81, 90, '~', '2')]], extra);
+const power = (name: string) => klib(`power:${name}`, [[kpin('power_in', 0, 0, 90, '', '1')]], '(power)');
+
+test('KiCad 6 and 7 keep names and values in the top sheet; a sheet opened alone says so', () => {
+  const libs = [two('demo:R', '(property "Reference" "R")'), two('demo:C', '(property "Reference" "C")')];
+  // On a sheet of a bigger project KiCad 7 writes a bare "U" and no value.
+  const body = [ksym('demo:R', 'U', '', 0, 0, 0, '(uuid "a1")'), ksym('demo:C', 'U', '', 20, 0, 0, '(uuid "b2")'), kwire(0, -3.81, 20, -3.81), kwire(0, 3.81, 20, 3.81)];
+  const top = ksch(libs, [...body, '(sheet_instances (path "/" (page "1")))', '(symbol_instances (path "/a1" (reference "R7") (unit 1) (value "4k7")) (path "/b2" (reference "C3") (unit 1) (value "100n")))']);
+  assert.deepEqual(readKicad(top, 'top', catalog).reading.parts.map((p) => [p.ref, p.value]), [['R7', '4k7'], ['C3', '100n']]);
+
+  const alone = readKicad(ksch(libs, body), 'sheet', catalog);
+  assert.deepEqual(alone.reading.parts.map((p) => p.ref), ['R1', 'C1'], 'numbered by what they are, not as U');
+  assert.ok(alone.flags.some((f) => f.includes('one sheet of a bigger schematic')));
+
+  // Two parts with one reference that can't be units of one chip.
+  const dup = readKicad(ksch([RES], [ksym('demo:R', 'R1', '1k', 0, 0), ksym('demo:R', 'R1', '2k', 20, 0)]), 'dup', catalog);
+  assert.deepEqual(dup.reading.parts.map((p) => [p.ref, p.value]), [['R1', '1k'], ['R2', '2k']]);
+  assert.ok(dup.notes.some((n) => n.includes('share a reference')));
+});
+
+test('KiCad simulation libraries: rescued names, pspice parts, ${SIM.PARAMS} and SPICE values', () => {
+  const qnpn = klib('proj:QNPN', [[kpin('passive', 2.54, 5.08, 270, 'C', '1'), kpin('input', -5.08, 0, 0, 'B', '2'), kpin('passive', 2.54, -5.08, 90, 'E', '3')]]);
+  const opamp = klib('Simulation_SPICE:OPAMP', [[kpin('input', -7.62, 2.54, 0, '+', '1'), kpin('input', -7.62, -2.54, 0, '-', '2'), kpin('power_in', -2.54, 7.62, 270, 'V+', '3'), kpin('power_in', -2.54, -7.62, 90, 'V-', '4'), kpin('output', 7.62, 0, 180, '~', '5')]]);
+  const sch = ksch(
+    [two('proj:R-Device'), two('proj:CAP'), two('proj:INDUCTOR'), qnpn, opamp, two('proj:VSIN-Simulation_SPICE')],
+    [
+      ksym('proj:R-Device', 'R1', '${SIM.PARAMS}', 0, 0, 0, '(property "Sim.Params" "r=4.7k")'),
+      ksym('proj:CAP', 'C1', '1UF', 20, 0),
+      ksym('proj:INDUCTOR', 'L1', '10mH', 40, 0),
+      ksym('proj:QNPN', 'Q1', 'Q2N2222', 60, 0),
+      ksym('Simulation_SPICE:OPAMP', 'U1', '${SIM.PARAMS}', 100, 0, 0, '(property "Sim.Params" "POLE=30 GAIN=100k")'),
+      ksym('proj:VSIN-Simulation_SPICE', 'V1', 'VSIN', 140, 0, 0, '(property "Sim.Params" "dc=0 ampl=1 f=1k")'),
+      kwire(0, 3.81, 140, 3.81),
+    ],
+  );
+  const read = readKicad(sch, 'sim', catalog);
+  const part = (ref: string) => read.reading.parts.find((p) => p.ref === ref);
+  assert.deepEqual([part('R1')?.kind, part('R1')?.value], ['resistor', '4.7k']);
+  assert.deepEqual([part('C1')?.kind, part('C1')?.value], ['capacitor', '1u']);
+  assert.deepEqual([part('L1')?.kind, part('L1')?.value], ['inductor', '10mH']);
+  assert.deepEqual([part('Q1')?.kind, part('Q1')?.polarity, part('Q1')?.partNumber], ['transistor', 'npn', '2N2222']);
+  assert.ok(read.notes.some((n) => n.includes('Q2N2222 as 2N2222')));
+  // A generic op-amp with simulation parameters for a value has no part number to show.
+  assert.deepEqual([part('U1')?.kind, part('U1')?.gate, part('U1')?.partNumber], ['gate', 'opamp', undefined]);
+  assert.equal(part('V1'), undefined, 'the sine source is an open end, not a part');
+
+  const { circuit, notes } = importSchematic([{ name: 'sim.kicad_sch', text: sch }], catalog);
+  assert.equal(circuit.parts.find((p) => p.ref === 'Q1')?.part, 'PN2222A');
+  assert.ok(notes.some((n) => n.startsWith('U1 is an op-amp with no part number')));
+  assert.ok(validateCircuit(circuit, catalog).some((i) => i.message === 'U1 has no part number.'));
+});
+
+test('KiCad 6 sources: polarity from the node order, voltage from Spice_Model', () => {
+  const vsource = klib('sallen_key_schlib:VSOURCE', [[kpin('input', 0, 5.08, 270, '~', '1'), kpin('input', 0, -5.08, 90, '~', '2')]]);
+  const sch = ksch(
+    [vsource, power('GND'), RES],
+    [
+      // Node order "2 1": pin 2, drawn on top, is +.
+      ksym('sallen_key_schlib:VSOURCE', 'V1', 'DC 10', 0, 0, 0, '(property "Spice_Primitive" "V") (property "Spice_Node_Sequence" "2 1")'),
+      ksym('power:GND', '#PWR1', 'GND', 0, -5.08),
+      klabel('TOP', 0, 5.08),
+      // No order given: pin 1 is +, as the simulator netlists it.
+      ksym('sallen_key_schlib:VSOURCE', 'V2', 'VDC', 20, 0, 0, '(property "Spice_Model" "dc 2.345")'),
+      ksym('power:GND', '#PWR2', 'GND', 20, 5.08),
+      klabel('MID', 20, -5.08),
+      ksym('demo:R', 'R1', '1k', 40, 0),
+      klabel('TOP', 40, -3.81),
+      klabel('MID', 40, 3.81),
+    ],
+  );
+  const read = readKicad(sch, 'sources', catalog);
+  assert.deepEqual(read.reading.supplies, [{ label: 'TOP', volts: 10 }, { label: 'MID', volts: 2.345 }]);
+  assert.deepEqual(read.flags, []);
+});
+
+test('KiCad: an amplifier with a gain input is no op-amp, and a VSS of unknown voltage is not ground', () => {
+  const vca = klib('demo:VCA', [[kpin('input', -7.62, 2.54, 0, '+', '1'), kpin('input', -7.62, -2.54, 0, '-', '2'), kpin('power_in', -2.54, 7.62, 270, 'V+', '3'), kpin('power_in', -2.54, -7.62, 90, 'V-', '4'), kpin('output', 7.62, 0, 180, '~', '5'), kpin('input', 2.54, -7.62, 90, 'VC', '6')]]);
+  const wired = readKicad(ksch([vca, RES], [ksym('demo:VCA', 'U1', 'VCA810', 0, 0), klabel('GAIN', 2.54, 7.62), ksym('demo:R', 'R1', '1k', 30, 0), klabel('GAIN', 30, -3.81)]), 'vca', catalog);
+  assert.deepEqual([wired.reading.parts[0].kind, wired.reading.parts[0].partNumber], ['ic', 'VCA810']);
+  assert.deepEqual(netNamed(wired.reading, 'GAIN'), ['R1', 'U1.VC']);
+  // With nothing on that pin, it is drawn as the op-amp it looks like.
+  const loose = readKicad(ksch([vca], [ksym('demo:VCA', 'U1', 'VCA810', 0, 0)]), 'vca', catalog);
+  assert.equal(loose.reading.parts[0].kind, 'gate');
+
+  const sch = ksch(
+    [OPAMP, RES, power('VCC'), power('VSS'), power('GND')],
+    [
+      ksym('demo:Generic_Opamp', 'U1', 'LM741', 0, 0),
+      ksym('power:VCC', '#PWR1', '+9V', -2.54, -7.62),
+      ksym('power:VSS', '#PWR2', 'VSS', -2.54, 7.62),
+      klabel('IN', -7.62, -2.54),
+      klabel('OUT', -7.62, 2.54),
+      klabel('OUT', 7.62, 0),
+      ksym('demo:R', 'R1', '10k', 30, 0),
+      klabel('IN', 30, -3.81),
+      ksym('power:GND', '#PWR3', 'GND', 30, 3.81),
+    ],
+  );
+  const read = readKicad(sch, 'vss', catalog);
+  assert.ok(read.flags.some((f) => f.includes("doesn't say what voltage VSS")));
+  assert.equal(netNamed(read.reading, 'VSS').length, 0, 'no wire is named VSS any more');
+  const { circuit } = importSchematic([{ name: 'vss.kicad_sch', text: sch }], catalog);
+  assert.ok(!circuit.supplies.some((s) => s.net === 'VSS'));
+  assert.ok(circuit.terminals?.some((t) => t.name === 'VSS'), 'VSS is an open end to connect');
+});
+
+test('names KiCad and SPICE write: rescued libraries, SPICE values, model names', () => {
+  assert.equal(libraryId('v_i_sources:R-Device'), 'Device:R');
+  assert.equal(libraryId('v_i_sources:VSIN-Simulation_SPICE'), 'Simulation_SPICE:VSIN');
+  assert.equal(libraryId('Device:D_Bridge_+-AA'), 'Device:D_Bridge_+-AA');
+  assert.equal(libraryId('Regulator_Linear:LM317_TO-220'), 'Regulator_Linear:LM317_TO-220');
+  assert.deepEqual(['1UF', '10NF', '100pF', '1MEG', '1Meg', '1g', '1M', '4k7', '2.2u'].map(spiceValue), ['1u', '10n', '100p', '1M', '1M', '1G', '1M', '4k7', '2.2u']);
+  assert.deepEqual(['Q2N2222', 'QBC547', 'LM317_TO-220', 'LM7805_TO220', 'QUAD', 'BC547', '2N3904'].map(partOf), ['2N2222', 'BC547', 'LM317', 'LM7805', 'QUAD', 'BC547', '2N3904']);
+});
+
+test('LTspice: odd part names, simulation elements and blocks are told apart', () => {
+  const BLOCK_ASY = 'Version 4\nSymbolType BLOCK\nPIN -32 0 LEFT 8\nPINATTR PinName A\nPIN 32 0 RIGHT 8\nPINATTR PinName B\n';
+  const asc = [
+    'Version 4',
+    'SHEET 1 880 680',
+    ...['R1', '/', '.'].flatMap((ref, i) => [`SYMBOL res ${i * 100 - 16} -16 R0`, `SYMATTR InstName ${ref}`, 'SYMATTR Value 1k', `FLAG ${i * 100} 0 IN`, `FLAG ${i * 100} 80 0`]),
+    'SYMBOL bv 400 0 R0',
+    'SYMATTR InstName B1',
+    'SYMBOL sw 500 0 R0',
+    'SYMATTR InstName S1',
+    'SYMBOL myblock 600 0 R0',
+    'SYMATTR InstName X1',
+  ].join('\n');
+  const read = readLtspice(asc, 'odd', { 'myblock.asy': BLOCK_ASY });
+  assert.deepEqual(read.reading.parts.map((p) => p.ref), ['R1', 'R2', 'R3']);
+  assert.ok(read.notes.some((n) => n.includes('"/", "."') && n.includes("can't name a pin")));
+  assert.ok(read.flags.some((f) => f.startsWith('The simulation elements bv (B1), sw (S1) have no part')));
+  assert.ok(read.flags.some((f) => f.startsWith('The block myblock (X1) is a schematic of its own')));
+  assert.ok(!read.flags.some((f) => f.includes('bv.asy') || f.includes('sw.asy')), 'no symbol file is asked for');
+});
+
+test("LTspice's NE555 is read pin by pin, and a VSS with no source is an open end", () => {
+  const asc = [
+    'Version 4',
+    'SHEET 1 880 680',
+    'SYMBOL Misc\\\\NE555 0 0 R0',
+    'SYMATTR InstName U1',
+    'FLAG -112 -96 0',
+    'FLAG -112 -32 TRG',
+    'FLAG 112 32 TRG',
+    'FLAG -112 32 OUT',
+    'FLAG -112 96 VCC',
+    'FLAG 112 -96 VCC',
+    'FLAG 112 -32 DIS',
+    'FLAG 112 96 CTL',
+    'SYMBOL res 284 -16 R0',
+    'SYMATTR InstName R1',
+    'SYMATTR Value 1k',
+    'FLAG 300 0 VCC',
+    'FLAG 300 80 DIS',
+    'SYMBOL res 384 -16 R0',
+    'SYMATTR InstName R2',
+    'SYMATTR Value 10k',
+    'FLAG 400 0 DIS',
+    'FLAG 400 80 TRG',
+    'SYMBOL cap 484 0 R0',
+    'SYMATTR InstName C1',
+    'SYMATTR Value 10u',
+    'FLAG 500 0 TRG',
+    'FLAG 500 64 0',
+    'SYMBOL cap 584 0 R0',
+    'SYMATTR InstName C2',
+    'SYMATTR Value 10n',
+    'FLAG 600 0 CTL',
+    'FLAG 600 64 0',
+    'SYMBOL voltage 700 0 R0',
+    'SYMATTR InstName V1',
+    'SYMATTR Value 9',
+    'FLAG 700 16 VCC',
+    'FLAG 700 96 0',
+  ].join('\n');
+  const { circuit, notes, unclear } = importSchematic([{ name: 'astable.asc', text: asc }], catalog);
+  assert.equal(circuit.parts.find((p) => p.ref === 'U1')?.part, 'NE555P');
+  // LTspice's symbol names its pins GND TRIG OUT RST CV THRS DIS Vcc: each is agreed to, so no wire is asked about.
+  assert.equal(unclear, 0, notes.join('\n'));
+  assert.equal(circuit.doubts, undefined, JSON.stringify(circuit.doubts));
+  assert.deepEqual(connectivity(circuit), ['C1 R2 U1.THRES U1.TRIG', 'R1 R2 U1.DISCH', 'R1 U1.RESET U1.VCC', 'C2 U1.CONT', 'C1 C2 U1.GND'].sort());
+  assert.ok(!notes.some((n) => n.includes("Couldn't tell which pin")), notes.join('\n'));
+  assert.deepEqual(validateCircuit(circuit, catalog), []);
+
+  const vss = ['Version 4', 'SHEET 1 880 680', 'SYMBOL OpAmps\\\\opamp2 0 0 R0', 'SYMATTR InstName U1', 'SYMATTR Value LM741', 'FLAG 0 96 VSS', 'FLAG 0 32 VCC', 'FLAG -32 80 0', 'FLAG -32 48 OUT', 'FLAG 32 64 OUT', 'SYMBOL voltage 200 0 R0', 'SYMATTR InstName V1', 'SYMATTR Value 9', 'FLAG 200 16 VCC', 'FLAG 200 96 0'].join('\n');
+  const read = importSchematic([{ name: 'vss.asc', text: vss }], catalog);
+  assert.ok(read.notes.some((n) => n.includes("doesn't say what voltage VSS")));
+  assert.ok(!read.circuit.supplies.some((s) => s.net === 'VSS'));
+  assert.ok(read.circuit.terminals?.some((t) => t.name === 'VSS'));
+});
+
+// --- the whole pool ---
+
+test('every file in the fixture pool opens and gives a circuit that validates', () => {
+  for (const name of readdirSync(files)) {
+    if (!/\.(asc|kicad_sch)$/.test(name)) continue;
+    const { circuit } = open(name);
+    assert.ok(circuit.parts.length > 0, name);
+    assert.deepEqual(validateCircuit(circuit, catalog), [], name);
+  }
+});
+
+// The Check screen hides a note that starts with the reference of a part no longer in the
+// circuit (web/src/check/CheckScreen.tsx). Notes about what a file left out must not start so.
+test('notes about what was left out stay on the Check screen', () => {
+  const asc = [TIMER_ASC, 'SYMBOL current 600 0 R0', 'SYMATTR InstName I1', 'SYMATTR Value 1m', 'FLAG 600 80 0', res('R4', 600, 0), 'SYMBOL voltage 800 0 R0', 'SYMATTR InstName V5', 'SYMATTR Value 0', res('R5', 800, 16)].join('\n');
+  const { circuit, notes } = importSchematic([{ name: 'left-out.asc', text: asc }], catalog);
+  assert.ok(notes.length >= 3);
+  for (const note of notes) {
+    const ref = /^([A-Z]+\d+)(?=[ ,])/.exec(note)?.[1];
+    assert.ok(!ref || circuit.parts.some((p) => p.ref === ref), note);
+  }
+});

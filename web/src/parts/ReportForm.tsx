@@ -2,7 +2,7 @@
 // opens it as a ready-filled issue on GitHub and sends it there.
 
 import { useState } from 'react';
-import { SOURCE_URL } from '../Footer.tsx';
+import { SOURCE_URL, TO_GITHUB } from '../Footer.tsx';
 import { copyText } from '../read/clipboard.ts';
 import type { LibraryItem, LibraryLeg } from './library.ts';
 
@@ -69,7 +69,7 @@ export function ReportForm({ item, leg, onClose }: { item: LibraryItem; leg?: Li
       <div className="detail">GitHub issues are public, so leave out names and other personal details.</div>
       <div className="snap-actions">
         {ready ? (
-          <a className="btn next" href={issue} target="_blank" rel="noreferrer">
+          <a className="btn next" href={issue} {...TO_GITHUB}>
             Open on GitHub
           </a>
         ) : (

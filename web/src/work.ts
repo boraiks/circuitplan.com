@@ -15,8 +15,9 @@ export interface Work {
   // It went through the Check screen, so it may be built.
   passed: boolean;
   // What the reading step had to say, and whether the circuit came from the demo reader, from
-  // someone else's link or is drawn by the student. Nothing for one of our own.
-  reading: { notes: string[]; demo: boolean; shared?: boolean; drawn?: boolean } | null;
+  // someone else's link, from an LTspice or KiCad file, or is drawn by the student. Nothing for
+  // one of our own.
+  reading: { notes: string[]; demo: boolean; shared?: boolean; drawn?: boolean; file?: 'LTspice' | 'KiCad' } | null;
   // The parts found the same as on the student's schematic, and what they were joined to then.
   same?: Record<string, string>;
 }

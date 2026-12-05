@@ -5,6 +5,7 @@
 import { CIRCUIT_FORMAT, GENERIC_PINS, parsePinRef } from './circuit.ts';
 import type { Circuit, Part } from './circuit.ts';
 import { isUnnamed } from './devices.ts';
+import { isGateName } from './symbols.ts';
 import { parseValue } from './values.ts';
 
 export type IssueCode =
@@ -72,7 +73,7 @@ export function validateCircuit(circuit: Circuit, catalog: PinCatalog): Issue[] 
       issues.push({
         code: 'UNVERIFIED_PART',
         ref: part.ref,
-        message: !part.part || isUnnamed(part.part) ? `${part.ref} has no part number.` : `${part.ref} (${part.part}) is not in our parts list.`,
+        message: !part.part || isUnnamed(part.part) || isGateName(part.part) ? `${part.ref} has no part number.` : `${part.ref} (${part.part}) is not in our parts list.`,
       });
     }
   }

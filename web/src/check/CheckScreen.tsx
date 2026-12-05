@@ -40,6 +40,8 @@ interface Props {
   demo?: boolean;
   // It came from someone else's link.
   shared?: boolean;
+  // It was read from an LTspice or KiCad file rather than a photo.
+  file?: 'LTspice' | 'KiCad';
 }
 
 const NUMBER: Record<number, string> = { 2: 'Two', 3: 'Three', 4: 'Four' };
@@ -60,7 +62,7 @@ const VIEWS: { id: Views; label: string }[] = [
   { id: 'photo', label: 'Photo' },
 ];
 
-export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, example, notes, demo, shared }: Props) {
+export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, example, notes, demo, shared, file }: Props) {
   const [views, setViews] = useState<Views>('both');
   const [dangerOk, setDangerOk] = useState(false);
   const [blocked, setBlocked] = useState('');
@@ -282,7 +284,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
       </section>
       <section className="panel step-panel">
         <div className="check-head">
-          <h1 className="title">{example ? 'Check the circuit' : shared ? 'Check what you were sent' : 'Check what we read'}</h1>
+          <h1 className="title">{example ? 'Check the circuit' : shared ? 'Check what you were sent' : file ? `Check what we read from your ${file} file` : 'Check what we read'}</h1>
           <div className="detail">
             {circuit.parts.length} parts, {circuit.nets.length} connections
           </div>
@@ -399,7 +401,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
 
         {!editing && shownNotes.length > 0 && (
           <details className="read-notes" open>
-            <summary>From the reading ({shownNotes.length})</summary>
+            <summary>{file ? 'From the file' : 'From the reading'} ({shownNotes.length})</summary>
             <ul>
               {shownNotes.map((n) => (
                 <li key={n}>{n}</li>

@@ -86,6 +86,9 @@ const GATE_NAME: Record<Inside, string> = {
   amplifier: 'amplifier',
 };
 
+// What a gate or op-amp drawn without a part number is called: "op-amp", "3-input NAND gate".
+export const isGateName = (name: string | undefined): boolean => !!name && Object.values(GATE_NAME).some((g) => name === g || name.endsWith(`-input ${g}`));
+
 const a = (name: string) => `${/^[AEIOX]/i.test(name) ? 'an' : 'a'} ${name}`;
 
 export function groupSymbols(raw: { parts: unknown[]; nets: unknown[]; supplies: unknown[] }, catalog: Catalog, tell: Tell): Grouped {

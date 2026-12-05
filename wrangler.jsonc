@@ -20,5 +20,7 @@
   },
   // Photos people choose to give (server/keep.ts). Old ones are deleted every night.
   "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "circuitplan-photos" }],
-  "triggers": { "crons": ["17 3 * * *"] }
+  "triggers": { "crons": ["17 3 * * *"] },
+  // Keeps the log lines (one per reading, never the key or the picture) to look back on.
+  "observability": { "enabled": true }
 }
