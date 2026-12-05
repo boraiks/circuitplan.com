@@ -17,7 +17,6 @@ import { giveBuilt } from './read/give.ts';
 import { ImageError, prepareImage } from './read/image.ts';
 import type { PreparedImage } from './read/image.ts';
 import { SnapScreen } from './read/SnapScreen.tsx';
-import { GitHubStar } from './GitHubStar.tsx';
 import { ThemeButton } from './ThemeButton.tsx';
 import { StartScreen } from './StartScreen.tsx';
 import { Logo } from './Logo.tsx';
@@ -458,12 +457,7 @@ export function App() {
             </button>
           </nav>
         )}
-        {PAGES.has(screen) && (
-          <>
-            <GitHubStar />
-            <ThemeButton />
-          </>
-        )}
+        {PAGES.has(screen) && <ThemeButton />}
         {!PAGES.has(screen) && (
           screen === 'draw' || (screen === 'build' && drawn) ? (
             <Stages names={['Draw', 'Build']} at={screen === 'build' ? 1 : 0} open={[true, ready]} onOpen={(i) => go({ screen: i === 1 ? 'build' : 'draw' })} />

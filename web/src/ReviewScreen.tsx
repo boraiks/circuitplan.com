@@ -8,7 +8,7 @@ import { rowY } from '../../core/src/board.ts';
 import type { CatalogEntry } from '../../core/src/catalog.ts';
 import { bodyOf, isBeside, isDevice, pinHole } from '../../core/src/packages.ts';
 import { OUTLINE, socketAt } from '../../core/src/beside.ts';
-import type { DevicePackage } from '../../core/src/packages.ts';
+import type { BesidePackage, DevicePackage } from '../../core/src/packages.ts';
 import { awaitingPerson } from './data.ts';
 import { copyText } from './read/clipboard.ts';
 
@@ -115,21 +115,26 @@ function DeviceDrawing({ entry }: { entry: CatalogEntry }) {
   );
 }
 
-// A board that lies beside the breadboard, from above, USB socket on the left: its headers along
-// both long edges, each socket's name printed beside it as on the board.
+// A board that lies beside the breadboard, from above, USB socket on the left: its headers or rows
+// of pins along both long edges, each pin's name beside it.
 function BesideDrawing({ entry }: { entry: CatalogEntry }) {
-  const type = entry.package.type as 'UNO';
-  const { length, width } = OUTLINE[type];
+  const type = entry.package.type as BesidePackage;
+  const { length, width, usb, antenna } = OUTLINE[type];
+  const uno = type === 'UNO';
+  // The USB socket, and on an Uno the power jack; an antenna past the end, 18 mm wide.
+  const socket = uno ? { u: -2.6, v: 3.7, length: 6.1, width: 4.5 } : { u: -usb, v: width / 2 - 1.5, length: 2.25, width: 3 };
+  const reach = 18 / 2.54;
   const line = { stroke: 'var(--text)', strokeWidth: 2.4 };
-  const [x0, y0, x1, y1] = [-2.6 * STEP - 30, -80, length * STEP + 30, width * STEP + 80];
+  const [x0, y0, x1, y1] = [-usb * STEP - 30, -80, (length + antenna) * STEP + 30, width * STEP + 80];
   return (
     <svg className="review-chip" viewBox={`${x0} ${y0} ${x1 - x0} ${y1 - y0}`} role="img" aria-label={`${entry.partNumber} seen from above`}>
       <rect x={0} y={0} width={length * STEP} height={width * STEP} rx={10} {...line} fill="var(--card)" />
-      <rect x={-2.6 * STEP} y={3.7 * STEP} width={6.1 * STEP} height={4.5 * STEP} rx={4} {...line} fill="var(--bg)" />
-      <text x={0.45 * STEP} y={6.4 * STEP} fontSize="48" textAnchor="middle" fontWeight="600">
+      {antenna > 0 && <rect x={length * STEP} y={(width - reach) * STEP / 2} width={antenna * STEP} height={reach * STEP} {...line} fill="var(--bg)" />}
+      <rect x={socket.u * STEP} y={socket.v * STEP} width={socket.length * STEP} height={socket.width * STEP} rx={4} {...line} fill="var(--bg)" />
+      <text x={(socket.u + socket.length / 2) * STEP} y={(socket.v + socket.width / 2) * STEP + 16} fontSize={uno ? 48 : 36} textAnchor="middle" fontWeight="600">
         USB
       </text>
-      <rect x={-1 * STEP} y={16.1 * STEP} width={5.5 * STEP} height={4 * STEP} rx={4} {...line} fill="var(--bg)" />
+      {uno && <rect x={-1 * STEP} y={16.1 * STEP} width={5.5 * STEP} height={4 * STEP} rx={4} {...line} fill="var(--bg)" />}
       {entry.pins.map((p) => {
         const { u, v } = socketAt(type, p.number);
         const [x, y] = [u * STEP, v * STEP];

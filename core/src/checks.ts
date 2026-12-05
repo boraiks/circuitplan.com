@@ -32,7 +32,9 @@ export interface CheckResult {
     | 'BOARD_POWER_SHORT'
     | 'BOARD_NO_GROUND'
     | 'BOARD_VIN'
-    | 'BOARD_PINS_JOINED';
+    | 'BOARD_PINS_JOINED'
+    | 'BOARD_RESERVED_PIN'
+    | 'BOARD_PIN_VOLTAGE';
   message: string;
   refs: string[];
 }
@@ -173,6 +175,27 @@ export function electricalChecks(drawn: Circuit, catalog: Catalog): CheckResult[
         severity: 'danger',
         code: 'BOARD_PINS_JOINED',
         message: `${ref} pins ${p.joined} and ${p.name} are joined inside the board, but here they go to two different wires. The board would join those wires.`,
+        refs: [ref],
+      });
+    }
+    // A pin the board itself uses, such as an ESP32's flash memory pins.
+    for (const p of entry.pins.filter((x) => x.reserved && netOf(pin(x.name)))) {
+      out.push({
+        severity: 'danger',
+        code: 'BOARD_RESERVED_PIN',
+        message: `${ref} pin ${p.name} is wired to the board's flash memory. A wire to it can stop the board from running its program; use another pin.`,
+        refs: [ref],
+      });
+    }
+    // More than its signal pins take: 5 V on a pin of a 3.3 V board.
+    const most = entry.limits?.pinMaxVolts;
+    for (const p of most === undefined ? [] : entry.pins.filter((x) => x.type === 'input' || x.type === 'output' || x.type === 'input-output')) {
+      const v = voltsOf(pin(p.name));
+      if (v === undefined || v <= most!) continue;
+      out.push({
+        severity: 'danger',
+        code: 'BOARD_PIN_VOLTAGE',
+        message: `${ref} pin ${p.name} takes at most ${most} V, and here it is on ${signed(v)}. That can damage the board; its pins work at 3.3 V.`,
         refs: [ref],
       });
     }

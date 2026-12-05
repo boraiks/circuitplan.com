@@ -1,6 +1,7 @@
 import type { Circuit } from '../../core/src/circuit.ts';
 import { examples, sampleCircuit } from './data.ts';
 import { Footer } from './Footer.tsx';
+import { GitHubStar } from './GitHubStar.tsx';
 import { HowItWorks } from './HowItWorks.tsx';
 import { PaperToBoard } from './PaperToBoard.tsx';
 
@@ -19,6 +20,7 @@ export function StartScreen({ onExample, onFiles, onDraw, onHow, onParts, imageE
     <main className="start">
       <section className="start-screen">
         <div className="start-head">
+          <GitHubStar />
           <h1>
             <span>Paper in.</span> <span>Breadboard out.</span>
           </h1>

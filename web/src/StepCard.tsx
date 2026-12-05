@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { STEP_GROUPS } from '../../core/src/steps.ts';
-import type { BuildStep } from '../../core/src/steps.ts';
+import type { BuildStep, KitItem } from '../../core/src/steps.ts';
 import { FinishTick } from './FinishTick.tsx';
 import { PartIcon } from './PartIcon.tsx';
 import { RailPicker } from './RailPicker.tsx';
@@ -24,6 +24,11 @@ interface Props {
 
 // A name that would not fit in a narrow box, or only cut in two.
 const isWide = (label: string) => label.length > 20 || label.split(/[ ,]+/).some((word) => word.length > 7);
+
+// A wire by its colour; one with a female end, for a board's pin, says so.
+const female = (k: KitItem) => k.label.startsWith('Female-to-male');
+const colourOf = (k: KitItem) => (k.colour === 'other' ? 'Other colour' : k.colour![0].toUpperCase() + k.colour!.slice(1));
+const kitLabel = (k: KitItem) => (k.kind !== 'wire' ? k.label : `${colourOf(k)} ${female(k) ? 'female-to-male wire' : 'wire'}`);
 
 // One step, read the way a flat-pack manual is read: the big number, the part you need
 // in your hand, where it goes, and as few words as possible.
@@ -82,7 +87,7 @@ export function StepCard({ steps, index, onBack, onNext, rails, onRails, onPictu
             <PartIcon item={step.need} size={64} />
             <div>
               <div className="need-count">1×</div>
-              <div className="need-label">{step.need.kind === 'wire' && step.need.colour !== 'other' ? `${step.need.colour} jumper wire` : step.need.label}</div>
+              <div className="need-label">{step.need.kind === 'wire' && step.need.colour !== 'other' ? `${step.need.colour} ${female(step.need) ? 'female-to-male jumper wire' : 'jumper wire'}` : step.need.label}</div>
             </div>
           </div>
         )}
@@ -92,10 +97,10 @@ export function StepCard({ steps, index, onBack, onNext, rails, onRails, onPictu
       {step.kit && (
         <ul className="kit">
           {step.kit.map((k) => (
-            <li key={k.kind + k.label + (k.colour ?? '')} data-wide={isWide(k.label) ? '' : undefined}>
+            <li key={k.kind + k.label + (k.colour ?? '')} data-wide={isWide(kitLabel(k)) ? '' : undefined}>
               <PartIcon item={k} size={52} />
               <span className="kit-count">{k.count}×</span>
-              <span className="kit-label">{k.kind === 'wire' ? `${k.colour === 'other' ? 'Other colour' : k.colour![0].toUpperCase() + k.colour!.slice(1)} wire` : k.label}</span>
+              <span className="kit-label">{kitLabel(k)}</span>
             </li>
           ))}
         </ul>

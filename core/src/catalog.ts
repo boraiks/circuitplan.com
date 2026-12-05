@@ -34,6 +34,8 @@ const VIEWS: Record<PackageType, string> = {
   ROUND: 'PIN_1_IS_THE_LONGER',
   NANO: 'TOP_VIEW',
   UNO: 'TOP_VIEW',
+  DEVKITC: 'TOP_VIEW',
+  'DEVKIT-V1': 'TOP_VIEW',
 };
 
 // What each piece of a chip is, for chips drawn one symbol at a time.
@@ -60,6 +62,9 @@ export interface CatalogPin {
   // Another pin this one is joined to inside the part, so both are one wire: a board's second GND,
   // or the SDA socket that is A4 again.
   joined?: string;
+  // Wired to something on the board itself, so a wire to it can stop the board working: the pins
+  // of an ESP32's flash memory. source.reservedReference says where the source shows that.
+  reserved?: true;
 }
 
 export interface CatalogSource {
@@ -73,6 +78,7 @@ export interface CatalogSource {
   pinoutView: string;
   pinoutReference: string;
   openPinsReference?: string;
+  reservedReference?: string;
   limitsPage?: number;
   limitsReference?: string;
   packagePage?: number;
@@ -116,6 +122,9 @@ export interface CatalogEntry {
     supplyVolts?: { min: number; max: number };
     absoluteMaxSupplyVolts?: number;
     outputMilliamps?: number;
+    // Controllers: the most a signal pin takes. An ESP32's pins work at 3.3 V, and 5 V on one
+    // can damage it.
+    pinMaxVolts?: number;
   };
   source: CatalogSource;
   reviews: CatalogReview[];
@@ -205,6 +214,8 @@ export function checkEntry(raw: unknown): CatalogEntry {
   if (s.pinoutView !== VIEWS[e.package.type]) fail(id, `pinout must be stored as ${VIEWS[e.package.type]}, got "${String(s.pinoutView)}"`);
 
   if (e.pins.some((p) => p.optional) && !s.openPinsReference) fail(id, 'pins that may be left open need openPinsReference');
+  if (e.pins.some((p) => p.reserved) && (e.family !== 'controller' || !s.reservedReference)) fail(id, "only a controller's pins are reserved, and they need reservedReference");
+  if (e.limits?.pinMaxVolts !== undefined && (e.family !== 'controller' || !Number.isFinite(e.limits.pinMaxVolts) || e.limits.pinMaxVolts <= 0)) fail(id, 'only a controller has pinMaxVolts');
 
   if (!Array.isArray(e.reviews)) fail(id, 'no reviews list');
   for (const r of e.reviews) {

@@ -17,6 +17,7 @@ import { buildDevice, DEVICE_HEIGHT } from './device.ts';
 import { ModelKit } from './kit.ts';
 import { LegPaint } from './legs.ts';
 import { buildPart } from './part.ts';
+import { buildEsp32, ESP32_LIFT, ESP32_TOP } from './esp32.ts';
 import { buildUno, UNO_SOCKET_TOP, UNO_TOP } from './uno.ts';
 
 export type PartView = 'top' | 'tilted';
@@ -161,21 +162,27 @@ function buildDeviceView(kit: ModelKit, model: Extract<Model, { type: 'device' }
   return { group, legs, paint, height, centre, front: !oneRow, wide, reach };
 }
 
-// A board too big for the breadboard, seen the right way up: USB socket on the left, the digital
-// header at the back, power and analog in front.
+// A board too big for the breadboard, seen the right way up as it lies beside it: USB socket on
+// the left, a header or a row of pins at the back and another in front. An ESP32 board's pins
+// point down and are drawn going on up through it: its underside is at the height of the Uno's,
+// and its legs go below.
 function buildBoardView(kit: ModelKit, model: Extract<Model, { type: 'board' }>, group: THREE.Group, legs: Map<number, Leg>, paint: LegPaint): Built {
-  const { length, width } = OUTLINE[model.pack.type];
+  const type = model.pack.type;
+  const { length, width } = OUTLINE[type];
   const pins = model.names.map((name, i) => ({ number: i + 1, name }));
-  const board = buildUno(kit, pins, [], paint.material, undefined, paint.housing);
-  board.position.set(-length / 2, 0, -width / 2);
+  const esp = type !== 'UNO';
+  const board = esp ? buildEsp32(kit, type, pins, [], paint.material, undefined, paint.housing) : buildUno(kit, pins, [], paint.material, undefined, paint.housing);
+  board.position.set(-length / 2, esp ? -ESP32_LIFT : 0, -width / 2);
   group.add(board);
+  const high = esp ? ESP32_TOP - ESP32_LIFT : UNO_SOCKET_TOP;
   for (const p of pins) {
-    const { u, v } = socketAt(model.pack.type, p.number);
+    const { u, v } = socketAt(type, p.number);
     const edge = v < width / 2 ? -width / 2 : width / 2;
-    const at = { low: new THREE.Vector3(u - length / 2, 0, edge), high: new THREE.Vector3(u - length / 2, UNO_SOCKET_TOP, edge) };
+    const at = { low: new THREE.Vector3(u - length / 2, 0, edge), high: new THREE.Vector3(u - length / 2, high, edge) };
     legs.set(p.number, { label: at.low, middle: at.low, edge: at });
   }
-  return { group, legs, paint, height: UNO_TOP, centre: UNO_TOP / 2, front: true, wide: length / 2 + 6, reach: width / 2 + 7, snug: width / 2 + 3 };
+  const height = esp ? ESP32_TOP - ESP32_LIFT : UNO_TOP;
+  return { group, legs, paint, height, centre: (height - (esp ? ESP32_LIFT : 0)) / 2, front: true, wide: length / 2 + 6, reach: width / 2 + 7, snug: width / 2 + 3 };
 }
 
 // How far the camera zooms out at most.
@@ -196,6 +203,25 @@ function light(scene: THREE.Scene): void {
   const sun = new THREE.DirectionalLight(0xffffff, 1.6);
   sun.position.set(-20, 40, 30);
   scene.add(sun);
+}
+
+// The renderer's compileAsync, but one that gives up once the part is no longer shown: the
+// renderer's own throws when a material it waits for is disposed first (another part opened, or
+// the page left, before its shaders are made).
+function shadersMade(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, shown: () => boolean): Promise<boolean> {
+  const waiting = renderer.compile(scene, camera);
+  return new Promise((resolve) => {
+    const check = () => {
+      if (!shown()) return resolve(false);
+      for (const material of waiting) {
+        const program = (renderer.properties.get(material) as { currentProgram?: { isReady(): boolean } }).currentProgram;
+        if (!program || program.isReady()) waiting.delete(material);
+      }
+      if (waiting.size === 0) resolve(true);
+      else setTimeout(check, 10);
+    };
+    check();
+  });
 }
 
 export class PartScene {
@@ -248,14 +274,11 @@ export class PartScene {
     this.setView(this.view);
     // The shaders are made while the page goes on, rather than in one stall on the first frame.
     this.ready = false;
-    this.renderer
-      .compileAsync(this.scene, this.camera)
-      .catch(() => {})
-      .then(() => {
-        if (this.built !== built) return;
-        this.ready = true;
-        this.requestRender();
-      });
+    void shadersMade(this.renderer, this.scene, this.camera, () => this.built === built).then((made) => {
+      if (!made) return;
+      this.ready = true;
+      this.requestRender();
+    });
   }
 
   setView(view: PartView): void {

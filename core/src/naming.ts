@@ -39,6 +39,24 @@ const barred = (code: string): string => {
 };
 const bare = (code: string): string => barred(code).replace(/'$/, '');
 
+// The GPIOs an ESP32 board brings out, and what else they are printed as.
+const ESP32_GPIOS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33, 34, 35, 36, 39];
+const ESP32_ALSO: Record<number, string[]> = {
+  0: ['BOOT'],
+  1: ['TX', 'TX0', 'TXD', 'TXD0', 'U0TXD'],
+  3: ['RX', 'RX0', 'RXD', 'RXD0', 'U0RXD'],
+  6: ['CLK', 'SDCLK'],
+  7: ['SD0', 'SDDATA0'],
+  8: ['SD1', 'SDDATA1'],
+  9: ['SD2', 'SDDATA2'],
+  10: ['SD3', 'SDDATA3'],
+  11: ['CMD', 'SDCMD'],
+  16: ['RX2', 'U2RXD'],
+  17: ['TX2', 'U2TXD'],
+  36: ['VP', 'SVP', 'SENSORVP'],
+  39: ['VN', 'SVN', 'SENSORVN'],
+};
+
 // Other names that schematics and simulators print for a pin. On a chip they only tell that the
 // label agrees with the pin number printed beside it. They never decide which pin is meant.
 const SHORT_NAMES: Record<string, readonly string[]> = {
@@ -101,6 +119,11 @@ const SHORT_NAMES: Record<string, readonly string[]> = {
   ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`A${i}`, [`D${i + 14}`, `A${i}/D${i + 14}`]])),
   A4: ['D18', 'SDA', 'A4/SDA', 'A4/D18'],
   A5: ['D19', 'SCL', 'A5/SCL', 'A5/D19'],
+  // An ESP32 board's pins, named here by their GPIO: schematics and boards print 23, IO23, G23 or
+  // D23, TX and RX for GPIO1 and GPIO3, VP and VN for GPIO36 and GPIO39, and the flash memory's
+  // pins by what they do there. D0 and D1 are left out: a DevKitC prints them on GPIO7 and GPIO8.
+  ...Object.fromEntries(ESP32_GPIOS.map((n) => [`GPIO${n}`, [String(n), `IO${n}`, `G${n}`, ...(n > 1 ? [`D${n}`] : []), ...(ESP32_ALSO[n] ?? [])]])),
+  EN: ['CHIPPU', 'RST'],
 };
 
 // A chip's pieces number their names: 1CLK, 2CLK, or CLOCK1, CLOCK2. The number stays apart.

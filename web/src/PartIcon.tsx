@@ -10,7 +10,7 @@ const BAND: Record<string, string> = {
 const WIRE: Record<string, string> = { red: '#d93b3b', black: 'var(--wire-black)', blue: '#2f6fd6', other: '#1d9e75' };
 const LED: Record<string, string> = { red: '#e0302a', green: '#3c9a3c', yellow: '#f0c419', blue: '#2f63c9', white: '#f4f4f0' };
 
-export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'bands' | 'colour' | 'pack'>; size?: number }) {
+export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'bands' | 'colour' | 'pack'> & { label?: string }; size?: number }) {
   const s = { fill: 'none', stroke: 'var(--text)', strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   const body = (() => {
     switch (item.kind) {
@@ -47,6 +47,25 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
           </>
         );
       case 'controller':
+        // An ESP32 board: black, its silver module at the end away from the USB socket; the
+        // DevKitC's antenna sticks out past the board.
+        if (item.pack === 'DEVKITC' || item.pack === 'DEVKIT-V1') {
+          const out = item.pack === 'DEVKITC';
+          return (
+            <>
+              <rect x={7} y={9} width={out ? 44 : 50} height={26} rx={1.5} fill="#1d1f22" />
+              {[11, 16, 21, 26, 31, 36, 41, 46].map((x) => (
+                <g key={x} fill="#c9ccd0">
+                  <circle cx={x} cy={12.5} r={1.4} />
+                  <circle cx={x} cy={31.5} r={1.4} />
+                </g>
+              ))}
+              {out && <rect x={46} y={16} width={12} height={12} rx={1} fill="#1d1f22" />}
+              <rect x={out ? 34 : 35} y={16} width={17} height={12} rx={1} fill="#c4c8cc" />
+              <rect x={3} y={18} width={7} height={8} rx={1} fill="#c4c8cc" />
+            </>
+          );
+        }
         return (
           <>
             <rect x={4} y={8} width={52} height={28} rx={1.5} {...s} fill="#1d5f8a" stroke="#1d5f8a" />
@@ -233,6 +252,8 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
             <path d="M12 36V30M52 36V30" stroke="#9aa0a6" strokeWidth={2} strokeLinecap="round" />
             {item.colour === 'black' && <path d="M12 30C12 6 52 6 52 30" fill="none" stroke="var(--rim)" strokeWidth={6.5} strokeLinecap="round" />}
             <path d="M12 30C12 6 52 6 52 30" fill="none" stroke={c} strokeWidth={4.5} strokeLinecap="round" />
+            {/* A female end, for a board's pin: a black housing in place of the metal tip. */}
+            {item.label?.startsWith('Female-to-male') && <rect x={8} y={27} width={8} height={12} rx={1.5} fill="#26282b" />}
           </>
         );
       }

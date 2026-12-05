@@ -2,7 +2,7 @@
 // with real hands: rails, chips, flat wires, then parts from lowest to tallest, then a
 // check before the supply goes on.
 
-import { headerOf, markOf } from './beside.ts';
+import { fromUsb, malePins, whereOn } from './beside.ts';
 import { withBoardPower } from './boards.ts';
 import type { Circuit, PartKind } from './circuit.ts';
 import { checkedBy } from './catalog.ts';
@@ -18,7 +18,7 @@ import type { LedBehaviour } from './expect.ts';
 import { compareRefs, MOUNTS } from './mounting.ts';
 import { listed } from './naming.ts';
 import { bodyOf } from './packages.ts';
-import type { PackageType } from './packages.ts';
+import type { BesidePackage, PackageType } from './packages.ts';
 import type { Placement, PlacedJumper } from './place.ts';
 import { formatFarads, formatHenries, formatOhms, parseValue } from './values.ts';
 
@@ -64,7 +64,7 @@ const railLabel = (rail: RailName, placement: Placement): string => {
 };
 
 const pointLabel = (p: Point, placement: Placement): string =>
-  p.kind === 'hole' ? holeName(p) : p.kind === 'rail' ? railLabel(p.rail, placement) : `${p.ref} ${markOf(p.pin)}`;
+  p.kind === 'hole' ? holeName(p) : p.kind === 'rail' ? railLabel(p.rail, placement) : `${p.ref} ${p.mark}`;
 
 // Wire colours by convention: red for the positive supply, black for ground.
 function wireColour(j: PlacedJumper, placement: Placement): string {
@@ -95,9 +95,16 @@ function partItem(kind: string, value: string | undefined): KitItem {
   }
 }
 
+// A wire onto a pin of a board beside the breadboard has a female end for it.
+const female = (j: PlacedJumper, placement: Placement): boolean => {
+  const end = j.from.kind === 'socket' ? j.from : undefined;
+  const board = end && placement.beside.find((b) => b.ref === end.ref);
+  return !!board && malePins(board.package.type);
+};
+
 function wireItem(j: PlacedJumper, placement: Placement): KitItem {
   const colour = wireColour(j, placement);
-  return { kind: 'wire', label: 'Jumper wire', count: 1, colour: colour === 'any other colour' ? 'other' : colour };
+  return { kind: 'wire', label: female(j, placement) ? 'Female-to-male jumper wire' : 'Jumper wire', count: 1, colour: colour === 'any other colour' ? 'other' : colour };
 }
 
 export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placement): BuildStep[] {
@@ -171,11 +178,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
       title: `Place ${b.ref} (${entry.partNumber})`,
       detail: entry.description,
       at: ['Left of the breadboard'],
-      notes: [
-        'Lay it on the table to the left of the breadboard, the right way up, with its USB socket at the far left.',
-        'Its digital header (0 to 13) is then along the far side, and its power and analog headers along the near side.',
-        'Its pins are sockets: the wires from them go into the breadboard. Use male-to-male jumper wires.',
-      ],
+      notes: BESIDE_NOTES[b.package.type],
       item: { type: 'ic', id: b.ref },
       targets: [],
       need: icItem(entry),
@@ -274,16 +277,18 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     const pin = pinOf(j);
     if (socket.kind !== 'socket' || !pin) continue;
     const entry = catalog.entry(placement.beside.find((b) => b.ref === socket.ref)!.part)!;
-    const header = headerOf(entry.package.type as 'UNO', pin.number);
-    const mark = markOf(pin.name);
+    const type = entry.package.type as BesidePackage;
+    const where = whereOn(type, pin.number);
     const strip = j.to.kind === 'hole' ? describeStrip(j.to) : undefined;
     steps.push({
       group: 'Wires',
       title: `Wire ${socket.ref} pin ${pin.name}`,
-      detail: `Jumper wire, ${wireColour(j, placement)}`,
+      detail: `${malePins(type) ? 'Female-to-male jumper wire' : 'Jumper wire'}, ${wireColour(j, placement)}`,
       at: [pointLabel(socket, placement), pointLabel(j.to, placement)],
       notes: [
-        `One end goes into the socket marked ${mark} on ${socket.ref}, in its ${header} header ${header === 'digital' ? 'along the far side' : 'along the near side'}.`,
+        !malePins(type)
+          ? `One end goes into the socket marked ${socket.mark} on ${socket.ref}, ${where}.`
+          : `The female end goes onto the pin marked ${socket.mark} on ${socket.ref}, the ${ordinal(fromUsb(type, pin.number))} from the USB end ${where}.`,
         `The other end goes into ${j.to.kind === 'rail' ? `the ${railLabel(j.to.rail, placement)}` : `${pointLabel(j.to, placement)}${strip ? `, ${strip.startsWith('the strip') ? strip : `the strip of ${strip}`}` : ''}`}.`,
       ],
       item: { type: 'jumper', id: j.id },
@@ -466,6 +471,35 @@ const FACES: Record<PackageType, string> = {
   ROUND: 'longer pin is on the left',
   NANO: 'USB socket is on the right',
   UNO: 'lies to the left of the breadboard, with its USB socket at the far left',
+  DEVKITC: 'lies to the left of the breadboard, with its USB socket at the far left',
+  'DEVKIT-V1': 'lies to the left of the breadboard, with its USB socket at the far left',
+};
+
+// 1st, 2nd, 3rd, 4th, ..., 11th, 12th, 13th, 21st.
+const ordinal = (n: number): string => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+
+// How a board beside the breadboard goes down, and what kind of wire goes from it.
+// An ESP32 board's pins point down; the 3D view draws them going on up through it, and each wire's
+// female end on top.
+const FEMALE_ENDS =
+  'The female end of a female-to-male jumper wire goes onto a pin under the board, and the male end into the breadboard. The 3D view draws the female end on top of the board, over that pin, so that you can see which one it is.';
+
+const BESIDE_NOTES: Record<BesidePackage, string[]> = {
+  UNO: [
+    'Lay it on the table to the left of the breadboard, the right way up, with its USB socket at the far left.',
+    'Its digital header (0 to 13) is then along the far side, and its power and analog headers along the near side.',
+    'Its pins are sockets: the wires from them go into the breadboard. Use male-to-male jumper wires.',
+  ],
+  DEVKITC: [
+    'Lay it on the table to the left of the breadboard, with its USB socket at the far left and its antenna towards the breadboard.',
+    'Its row of pins from 5V to 3V3 is then along the far side, and the row from CLK to GND along the near side.',
+    FEMALE_ENDS,
+  ],
+  'DEVKIT-V1': [
+    'Lay it on the table to the left of the breadboard, with its USB socket at the far left.',
+    'Its row of pins from VIN to EN is then along the far side, and the row from 3V3 to D23 along the near side.',
+    FEMALE_ENDS,
+  ],
 };
 
 // Where its feet go: "f4, f5, f6", or the two rows of a part that has more.

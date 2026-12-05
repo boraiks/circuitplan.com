@@ -6,17 +6,25 @@ export const GitHubMark = ({ size = 18 }: { size?: number }) => (
   </svg>
 );
 
+// The repository's stars as the build read them. Below 20 the number is left out: a handful of
+// stars says less than none.
+const STARS = __GITHUB_STARS__ !== null && __GITHUB_STARS__ >= 20 ? __GITHUB_STARS__.toLocaleString('en') : '';
+
 // Straight to the repository, where the star button is.
 export function GitHubStar() {
   return (
     <a className="gh-star" href={SOURCE_URL} {...TO_GITHUB}>
       <GitHubMark />
-      <span>
-        Star<span className="gh-star-more"> on GitHub</span>
-      </span>
+      <span>Star on GitHub</span>
       <svg className="gh-star-icon" width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" strokeWidth="2" strokeLinejoin="round">
         <path d="M12 2.8l2.85 5.95 6.5.85-4.78 4.5 1.22 6.48L12 17.4l-5.79 3.18 1.22-6.48L2.65 9.6l6.5-.85Z" />
       </svg>
+      {STARS && (
+        <span className="gh-star-count">
+          {STARS}
+          <span className="sr-only"> stars</span>
+        </span>
+      )}
     </a>
   );
 }

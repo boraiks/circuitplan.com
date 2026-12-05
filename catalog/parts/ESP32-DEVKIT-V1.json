@@ -1,0 +1,68 @@
+{
+  "id": "ESP32-DEVKIT-V1",
+  "kind": "ic",
+  "description": "Wi-Fi and Bluetooth microcontroller board with an ESP-WROOM-32, 3.3 V, 30 pins",
+  "manufacturer": "DOIT",
+  "partNumber": "ESP32 DevKit V1",
+  "printedAs": ["DOIT ESP32 DevKit V1", "DOIT DevKit V1", "ESP32 DevKit"],
+  "family": "controller",
+  "usb": "Micro-B",
+  "package": { "type": "DEVKIT-V1", "pins": 30 },
+  "pins": [
+    { "number": 1, "name": "VIN", "type": "supply" },
+    { "number": 2, "name": "GND", "type": "ground" },
+    { "number": 3, "name": "GPIO13", "type": "input-output" },
+    { "number": 4, "name": "GPIO12", "type": "input-output" },
+    { "number": 5, "name": "GPIO14", "type": "input-output" },
+    { "number": 6, "name": "GPIO27", "type": "input-output" },
+    { "number": 7, "name": "GPIO26", "type": "input-output" },
+    { "number": 8, "name": "GPIO25", "type": "input-output" },
+    { "number": 9, "name": "GPIO33", "type": "input-output" },
+    { "number": 10, "name": "GPIO32", "type": "input-output" },
+    { "number": 11, "name": "GPIO35", "type": "input" },
+    { "number": 12, "name": "GPIO34", "type": "input" },
+    { "number": 13, "name": "GPIO39", "type": "input" },
+    { "number": 14, "name": "GPIO36", "type": "input" },
+    { "number": 15, "name": "EN", "type": "input" },
+    { "number": 16, "name": "3V3", "type": "supply", "volts": 3.3 },
+    { "number": 17, "name": "GND2", "type": "ground", "joined": "GND" },
+    { "number": 18, "name": "GPIO15", "type": "input-output" },
+    { "number": 19, "name": "GPIO2", "type": "input-output" },
+    { "number": 20, "name": "GPIO4", "type": "input-output" },
+    { "number": 21, "name": "GPIO16", "type": "input-output" },
+    { "number": 22, "name": "GPIO17", "type": "input-output" },
+    { "number": 23, "name": "GPIO5", "type": "input-output" },
+    { "number": 24, "name": "GPIO18", "type": "input-output" },
+    { "number": 25, "name": "GPIO19", "type": "input-output" },
+    { "number": 26, "name": "GPIO21", "type": "input-output" },
+    { "number": 27, "name": "GPIO3", "type": "input-output" },
+    { "number": 28, "name": "GPIO1", "type": "input-output" },
+    { "number": 29, "name": "GPIO22", "type": "input-output" },
+    { "number": 30, "name": "GPIO23", "type": "input-output" }
+  ],
+  "limits": { "outputMilliamps": 20, "pinMaxVolts": 3.6 },
+  "source": {
+    "title": "DOIT ESP32 DevKit V1 (30 pin version) schematic, as published by CIRCUITSTATE",
+    "document": "DOIT-ESP32-DevKit-V1-30-Pins-Version (schematic ESP32E, DOIT, V0)",
+    "revision": "Schematic V0; CIRCUITSTATE tutorial read 2026-12-05. DOIT publishes no datasheet for this board",
+    "url": "https://www.circuitstate.com/tutorials/getting-started-with-espressif-esp32-wifi-bluetooth-soc-using-doit-esp32-devkit-v1-development-board/",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section DOIT ESP32 DevKit V1, Schematic: headers J1 and J2 (THT_Male_P_1x15). J1 1-15: VIN, GND, GPIO13, GPIO12, GPIO14, GPIO27, A9, A8, A5, A4, A7, A6, VN, VP, EN. J2 1-15: VDD3V3, GND, GPIO15, GPIO2, GPIO4, RX2, TX2, GPIO5, GPIO18, GPIO19, GPIO21, RX0, TX0, GPIO22, GPIO23. Numbered here J1 1-15 as 1-15 and J2 1-15 as 16-30. The photo of the board from the top in the same tutorial prints, from the USB end, VIN GND D13 D12 D14 D27 D26 D25 D33 D32 D35 D34 VN VP EN along one row and 3V3 GND D15 D2 D4 RX2 TX2 D5 D18 D19 D21 RX0 TX0 D22 D23 along the other, so A9, A8, A5, A4, A7 and A6 are GPIO26, 25, 33, 32, 35 and 34 (ADC2_CH9, ADC2_CH8, ADC1_CH5, ADC1_CH4, ADC1_CH7, ADC1_CH6). VP and VN are GPIO36 and GPIO39, and these two with GPIO34 and GPIO35 are inputs only, as the header tables of Espressif's ESP32-DevKitC V4 user guide give them (type I)",
+    "limitsPage": 52,
+    "limitsReference": "ESP32 Series Datasheet v5.3 (documentation.espressif.com/esp32_datasheet_en.pdf), Table 5-3, DC characteristics at 3.3 V: high-level input voltage at most VDD + 0.3 V, so 3.6 V; source current 40 mA at the strongest drive, 20 mA for the pins on VDD_SDIO (among them GPIO16 and GPIO17), sink current 28 mA. The lowest, 20 mA, is kept. The schematic's Power Part feeds VIN from the USB 5 V through an SS14 diode and into an NCP1117 3.3 V regulator; no range for VIN is given, so none is kept",
+    "packageReference": "No drawing is published. Measured on CIRCUITSTATE's photo of the board straight from above (DOIT-ESP32-Devkit-V1-WiFi-Development-Board-Top-Straight-View, 2500 x 1825 px), against its pins 2.54 mm apart (96.9 px): board 51.3 x 27.6 mm, the two rows 25.4 mm apart, the first pin 9.6 mm from the USB end and the last 6.0 mm from the other end, the pins 1.1 mm in from the long edges, four mounting holes 3 mm across near the corners, the ESP-WROOM-32 module with its antenna at the end away from the USB socket"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-05",
+      "method": "Read headers J1 and J2 and the Power Part on DOIT's schematic as CIRCUITSTATE publishes it, and checked every pin against the names printed on the board in CIRCUITSTATE's photo and on its pinout diagram (R0.1, 17-12-2022). Named by GPIO: D13 is GPIO13, TX0 GPIO1, RX0 GPIO3, TX2 GPIO17, RX2 GPIO16, VP GPIO36 and VN GPIO39; VDD3V3 is 3V3 and the second GND is GND2. The board prints the names along the pins as on the photo (D13, TX0); the steps use those. There is no maker's datasheet, so the source is the schematic and the board itself."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-05",
+      "method": "Read again by another AI model from the same schematic and photo, without seeing this file: the same 15 pins of J1 and of J2 in the same order, J1 along the row from VIN to EN and J2 along the row from 3V3 to D23, both counted from the USB end; A4 to A9 as GPIO32, 33, 34, 35, 25 and 26 by the ESP32's ADC channels, agreeing with the photo; VIN fed from USB 5 V through the SS14 diode into the NCP1117. It found no disagreement."
+    }
+  ]
+}

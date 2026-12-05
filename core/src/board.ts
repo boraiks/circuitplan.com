@@ -60,13 +60,15 @@ export interface RailHole {
   col: number;
 }
 
-// A header socket of a board that lies on the table beside the breadboard (an Arduino Uno),
-// where a wire's end is pushed in instead of into a hole. col and y say where it is on the
-// breadboard's own scale, so it is left of column 1.
+// A pin of a board that lies on the table beside the breadboard, where a wire's end goes instead
+// of into a hole: a socket of an Uno's header, or a pin of an ESP32 board, that a wire's female
+// end goes onto. col and y say where it is on the breadboard's own scale, so it is left of column 1.
 export interface Socket {
   kind: 'socket';
   ref: string;
   pin: string;
+  // What the board prints beside it.
+  mark: string;
   col: number;
   y: number;
 }

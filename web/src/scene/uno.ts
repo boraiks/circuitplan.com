@@ -130,7 +130,7 @@ export function buildUno(
     for (const p of pins) {
       if (p.name === 'NC') continue;
       const { u, v } = socketAt('UNO', p.number);
-      const text = (PWM.has(p.name) ? '~' : '') + (p.name === 'VIN' ? 'Vin' : markOf(p.name));
+      const text = (PWM.has(p.name) ? '~' : '') + (p.name === 'VIN' ? 'Vin' : markOf('UNO', p));
       const digital = v < width / 2;
       ctx.save();
       ctx.translate(...at(u, v));

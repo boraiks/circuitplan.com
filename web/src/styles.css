@@ -496,17 +496,21 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 
 .theme-button { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border: 0; border-radius: 50%; background: none; color: var(--text-2); }
 .theme-button:hover { background: var(--card); color: var(--text); }
-.gh-star + .theme-button { margin-left: -6px; }
+.app[data-page] .topbar > .theme-button { margin-left: auto; }
 .topbar-end { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
 
 /* Start screen: one screen, one picture. The sheet of paper and the board are the same
    size, side by side; on a phone the board comes under the paper. */
 .start { flex: 1; width: 100%; max-width: 1256px; margin: 0 auto; padding: 0 var(--side) 48px; }
 .start-screen { position: relative; display: flex; flex-direction: column; justify-content: center; gap: clamp(20px, 4.4vh, 48px); min-height: calc(100vh - 64px); margin-bottom: 72px; padding-bottom: 44px; }
-.gh-star { display: inline-flex; align-items: center; gap: 9px; margin-left: auto; padding: 8px 15px 8px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none; }
+.gh-star { display: inline-flex; align-items: center; gap: 9px; padding: 8px 15px 8px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none; }
 .gh-star:hover { border-color: #e0b100; }
 .gh-star-icon { fill: none; stroke: var(--text-2); transition: fill 0.2s, stroke 0.2s, transform 0.2s; }
 .gh-star:hover .gh-star-icon { fill: #f5c518; stroke: #d9a800; transform: rotate(-14deg) scale(1.15); }
+.gh-star-count { margin-left: -3px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+/* On the first screen, small and above the headline. */
+.start-head .gh-star { gap: 8px; margin-bottom: 6px; padding: 6px 14px 6px 11px; font-size: 13px; }
+.feedback .gh-star { margin-left: auto; }
 .start h1, .gallery h1 { margin: 0; line-height: 1.05; letter-spacing: -0.035em; font-weight: 800; }
 .start h1 { font-size: clamp(34px, 5vw, 66px); text-align: center; }
 .start h1 span { display: inline-block; }
@@ -846,8 +850,6 @@ html:has(.app[data-page]) { overflow-y: scroll; }
   .start { padding: 0 var(--side) 32px; }
   .start-screen { justify-content: flex-start; gap: 20px; padding: 10px 0 18px; margin-bottom: 48px; }
   .app[data-page] .topbar { gap: 8px; }
-  .gh-star { gap: 6px; padding: 6px 10px; font-size: 13px; }
-  .gh-star-more, .gh-star-icon { display: none; }
   .stage { grid-template-columns: minmax(0, 1fr); }
   .stage-link { height: 50px; background-size: 2px 100%; }
   .stage-link svg { width: 34px; height: 34px; padding: 7px; transform: rotate(90deg); }
@@ -1140,7 +1142,6 @@ html:has(.menu[open]) { overflow: hidden; }
   .topbar-end { grid-area: 1 / 3; }
   .theme-button { display: none; }
   .how { scroll-margin-top: 80px; }
-  .gh-star { padding: 8px 12px; font-size: 14px; }
 
   /* Short words on the tools, and the zoom buttons that can do something. */
   .tool-more { display: none; }
@@ -1259,6 +1260,7 @@ html:has(.menu[open]) { overflow: hidden; }
   .editor > .next { position: sticky; bottom: -12px; z-index: 1; box-shadow: 0 8px 0 8px var(--card); }
   .start-screen { min-height: 0; padding: 4px 0 10px; gap: 10px; }
   .start h1 { font-size: 30px; }
+  .start-head .gh-star { display: none; }
   .stage { grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr); }
   .stage-link { height: auto; background-size: 100% 2px; }
   .stage-link svg { transform: none; }

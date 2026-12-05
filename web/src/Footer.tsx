@@ -1,6 +1,7 @@
 import { Logo } from './Logo.tsx';
+import { SOURCE_URL } from './repo.ts';
 
-export const SOURCE_URL = 'https://github.com/boraiks/circuitplan.com';
+export { SOURCE_URL };
 const MAKER_URL = 'https://github.com/boraiks';
 
 // Our own pages on GitHub open in a new tab and are told only that the visit came from
