@@ -12,10 +12,16 @@
 // and the tidiest result wins: fewest and shortest wires, straight rather than diagonal,
 // not over the chip or a part, compact.
 //
+// With flat wires, the wires lie flat on the board along its rows and columns instead of arching
+// over it (flat.ts): the tidiest few layouts are wired that way, and the tidiest of those wins. A
+// wire with no flat way stays a jumper wire.
+//
 // The result is checked by verifyPlacement, which shares no logic with this file
 // beyond the board geometry.
 
 import { socketOf } from './beside.ts';
+import { FlatRouter } from './flat.ts';
+import type { FlatRoute } from './flat.ts';
 import { boardFed, isController, withBoardPower } from './boards.ts';
 import { GENERIC_PINS } from './circuit.ts';
 import type { Circuit, Part, PartKind } from './circuit.ts';
@@ -31,8 +37,10 @@ import {
   halfOf,
   hole,
   holeDistance,
+  flatLine,
   holesBetween,
   inBounds,
+  isRailHoleColumn,
   pointKey,
   railHalf,
   railHole,
@@ -40,7 +48,7 @@ import {
   rowY,
   stripKey,
 } from './board.ts';
-import type { BoardProfile, Half, Hole, Point, RailName, RowLetter, Socket } from './board.ts';
+import type { BoardProfile, Corner, Half, Hole, Point, RailName, RowLetter, Socket } from './board.ts';
 import { validateCircuit } from './validate.ts';
 import { footprintGap, lineCrosses, partFootprint } from './bodies.ts';
 import type { Footprint } from './bodies.ts';
@@ -80,7 +88,12 @@ export interface PlacedJumper {
   purpose: JumperPurpose;
   from: Point;
   to: Point;
+  // A flat wire: its bends between its ends, none for a straight one. A jumper wire has none.
+  path?: Corner[];
 }
+
+// Jumper wires arch over the board from hole to hole; flat wires are cut to length and lie on it.
+export type WireStyle = 'jumper' | 'flat';
 
 // Where the bench supply's leads clip on.
 export interface SupplyLead {
@@ -100,15 +113,27 @@ export interface Placement {
   parts: PlacedPart[];
   jumpers: PlacedJumper[];
   beside: PlacedBoard[];
+  // 'flat' when every wire on the breadboard is a flat one. A board is never some of each.
+  wires?: WireStyle;
+  // Why flat wires were asked for and the board has jumper wires instead.
+  noFlat?: string;
 }
 
-export type PlacementErrorCode = 'INVALID_CIRCUIT' | 'UNSUPPORTED_SUPPLIES' | 'UNSUPPORTED_PART' | 'SHORTED_PART' | 'NO_ROOM';
+export type PlacementErrorCode = 'INVALID_CIRCUIT' | 'UNSUPPORTED_SUPPLIES' | 'UNSUPPORTED_PART' | 'SHORTED_PART' | 'NO_ROOM' | 'NO_FLAT';
 
 export class PlacementError extends Error {
   code: PlacementErrorCode;
   constructor(code: PlacementErrorCode, message: string) {
     super(message);
     this.code = code;
+  }
+}
+
+// A flat wire that finds no way: the go at the wires starts again, that net first (placeWith).
+class NoFlatWay {
+  net: string;
+  constructor(net: string) {
+    this.net = net;
   }
 }
 
@@ -120,7 +145,16 @@ const IC_GAP = 3;
 // joined that way) but costs more than a straight one; an extra wire costs most.
 // A wire arching over a part body is in the way of fingers and hides the part; over a
 // standing LED or capacitor it has to arch high, so that costs most.
-const W = { jumper: 10, length: 1.5, diagonal: 4, overChip: 6, overPart: 3, overBody: 4, overTall: 8, span: 1, width: 0.5, crowd: 3 };
+const W = { jumper: 10, length: 1.5, diagonal: 4, overChip: 6, overPart: 3, overBody: 4, overTall: 8, span: 1, width: 0.5, crowd: 3, bend: 3, cross: 6, notFlat: 30, overEmpty: 0.15, overUsed: 1.5 };
+
+// With flat wires, how many of the tidiest layouts are wired flat to find the tidiest of those, and
+// how many goes each gets at its wires. When none of them takes flat wires, the chips go further
+// apart, a column at a time, to make room between them for the wires: the tidiest few layouts
+// each time, until one does.
+const FLAT_TRIES = 6;
+const FLAT_GOES = 8;
+const FLAT_WIDER_TRIES = 2;
+const FLAT_WIDEST_GAP = 12;
 
 // Bodies closer than this (in pitches) are hard to grab and hide each other's legs.
 const ROOMY = 0.5;
@@ -140,6 +174,8 @@ interface Strategy {
   icStart: number;
   order: 'radial-first' | 'axial-first' | 'by-ref' | 'chip-nets-first';
   rows: readonly RowLetter[];
+  // Columns between two chips, if not IC_GAP.
+  gap?: number;
 }
 
 const ROW_ORDERS: readonly (readonly RowLetter[])[] = [
@@ -187,6 +223,11 @@ class BoardState {
   board: BoardProfile;
   occupied = new Set<string>();
   covered = new Set<string>();
+  // Holes under a flat wire: nothing can go into them any more.
+  under = new Set<string>();
+  // Flat wires go only into real rail holes, not where the rail has a gap: a jumper wire's end
+  // there is moved to the next hole when it is drawn.
+  realRails = false;
   stripNet = new Map<string, string | null>();
   netStrips = new Map<string, string[]>();
   // How many leads sit on each strip, so a strip is free again once the last one is lifted.
@@ -201,7 +242,8 @@ class BoardState {
 
   isFree(p: Point): boolean {
     const key = pointKey(p);
-    return inBounds(this.board, p) && !this.occupied.has(key) && !this.covered.has(key);
+    if (this.realRails && p.kind === 'rail' && !isRailHoleColumn(p.col)) return false;
+    return inBounds(this.board, p) && !this.occupied.has(key) && !this.covered.has(key) && !this.under.has(key);
   }
 
   // Rightmost column with anything in it.
@@ -218,6 +260,26 @@ class BoardState {
 
   strips(net: string): string[] {
     return this.netStrips.get(net) ?? [];
+  }
+
+  // Everything that wires change, to put back for another go at them.
+  snapshot(): () => void {
+    const saved = {
+      occupied: new Set(this.occupied),
+      under: new Set(this.under),
+      stripNet: new Map(this.stripNet),
+      netStrips: new Map([...this.netStrips].map(([k, v]) => [k, [...v]])),
+      stripUsers: new Map(this.stripUsers),
+      maxCol: this.maxCol,
+    };
+    return () => {
+      this.occupied = new Set(saved.occupied);
+      this.under = new Set(saved.under);
+      this.stripNet = new Map(saved.stripNet);
+      this.netStrips = new Map([...saved.netStrips].map(([k, v]) => [k, [...v]]));
+      this.stripUsers = new Map(saved.stripUsers);
+      this.maxCol = saved.maxCol;
+    };
   }
 
   assignStrip(key: string, net: string | null): void {
@@ -293,6 +355,33 @@ function wireCost(a: Point, b: Point, ics: PlacedIc[], isTaken: (key: string) =>
   );
 }
 
+const lineLength = (line: Corner[]): number => line.slice(1).reduce((sum, c, i) => sum + Math.abs(c.col - line[i].col) + Math.abs(c.y - line[i].y), 0);
+
+// Where flat wires lie over each other: two pieces, one along and one across, that meet away from
+// their ends.
+function crossings(wires: PlacedJumper[]): number {
+  const pieces = wires.map((j) => {
+    const line = flatLine(j.from, j.path!, j.to);
+    return line.slice(1).map((c, i) => [line[i], c] as const);
+  });
+  let count = 0;
+  for (let i = 0; i < pieces.length; i++) {
+    for (let k = i + 1; k < pieces.length; k++) {
+      for (const one of pieces[i]) {
+        for (const other of pieces[k]) {
+          const flatOne = one[0].y === one[1].y;
+          if (flatOne === (other[0].y === other[1].y)) continue;
+          const [along, over] = flatOne ? [one, other] : [other, one];
+          const [lo, hi] = [Math.min(along[0].col, along[1].col), Math.max(along[0].col, along[1].col)];
+          const [top, bottom] = [Math.min(over[0].y, over[1].y), Math.max(over[0].y, over[1].y)];
+          if (over[0].col > lo && over[0].col < hi && along[0].y > top && along[0].y < bottom) count++;
+        }
+      }
+    }
+  }
+  return count;
+}
+
 // How tidy a finished board is. Lower is better.
 export function scorePlacement(p: Placement): number {
   const taken = new Set<string>();
@@ -311,8 +400,17 @@ export function scorePlacement(p: Placement): number {
   const partBodies = [...p.parts.flatMap((x) => partFootprint(x.kind, x.legs[0].hole, x.legs[1].hole) ?? []), ...p.ics.flatMap((ic) => (isChip(ic.package) ? [] : [packageBody(ic.package, ic.startCol)]))];
   let score = 0;
   // A bridge between the rails is still one more wire to cut and place, but it runs along the
-  // left edge, out of the way, so its length doesn't count.
+  // left edge, out of the way, so its length doesn't count. A flat wire costs its length, its
+  // bends and where it lies over another; with flat wires, one that had to stay a jumper wire
+  // costs a lot.
+  const flat = p.jumpers.filter((j) => j.path);
+  score += W.cross * crossings(flat);
   for (const j of p.jumpers) {
+    if (j.path) {
+      score += W.jumper + (j.purpose === 'rail-bridge' ? 0 : W.length * lineLength(flatLine(j.from, j.path, j.to)) + W.bend * j.path.length);
+      continue;
+    }
+    if (p.wires === 'flat' && j.purpose !== 'board') score += W.notFlat;
     score += W.jumper + (j.purpose === 'rail-bridge' ? 0 : wireCost(j.from, j.to, p.ics, (k) => taken.has(k), partBodies));
   }
   for (const part of p.parts) {
@@ -334,7 +432,7 @@ export function scorePlacement(p: Placement): number {
   return score;
 }
 
-function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, strategy: Strategy): Placement {
+function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, strategy: Strategy, wires: WireStyle = 'jumper'): Placement {
   const netOfPin = new Map<string, string>();
   for (const net of circuit.nets) for (const pin of net.pins) netOfPin.set(pin, net.name);
   // A leg left free for the student's own signal gets a strip to itself.
@@ -354,6 +452,8 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
     (Object.keys(rails) as RailName[]).find((r) => rails[r] === net && railHalf(r) === half);
 
   const state = new BoardState(board);
+  const flat = wires === 'flat';
+  state.realRails = flat;
   const ics: PlacedIc[] = [];
   const parts: PlacedPart[] = [];
   const jumpers: PlacedJumper[] = [];
@@ -396,7 +496,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
     const body = packageBody(pack, startCol);
     state.bodies.push(body);
     if (!isChip(pack)) state.partBodies.push(body);
-    col += columnsOf(pack) + IC_GAP;
+    col += columnsOf(pack) + (strategy.gap ?? IC_GAP);
   }
 
   // 3. Two-legged parts.
@@ -645,13 +745,62 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
     parts.push({ ref: part.ref, kind: part.kind, value: part.value, legs: spots[i].legs.map((h, k) => ({ pin: pinNames[k], hole: h })) });
   });
 
-  // 4. Wires.
+  // 4. Wires. A board for flat wires has only flat ones on it: when one finds no way, the wires
+  // are laid again from the start with its net first, which then gets its way while the board
+  // is still empty. A board where they never all find one is no board for flat wires.
+  const unwired = state.snapshot();
+  const firstSupplies = supplies;
   let nextId = 1;
-  const isTaken = (key: string) => state.occupied.has(key) || state.covered.has(key);
-  const addJumper = (net: string, purpose: JumperPurpose, from: Point, to: Point) => {
+  const isTaken = (key: string) => state.occupied.has(key) || state.covered.has(key) || state.under.has(key);
+  // Flat wires find their way around what is down, and each other. One lies over the holes of an
+  // empty strip freely, and over a strip in use only if it has to; never over the last free hole
+  // of a strip whose net still has wires to come, which may need it.
+  const freeLeft = new Map<string, number>();
+  const wired = new Set<string>();
+  // Parts lying flat go in after the wires (steps.ts), so a flat wire may pass under one, straight
+  // across: the router keeps to that, and the holes between its legs cost nothing more here.
+  const lyingParts = passives.flatMap((part, i) => (mountOf(part).style === 'axial' ? [i] : []));
+  const lyingLegs = lyingParts.map((i) => spots[i].legs as [Hole, Hole]);
+  const lyingBodies = new Set(lyingParts.map((i) => bodyOf[i]));
+  const lyingOver = new Set(lyingParts.flatMap((i) => spots[i].covers.map(pointKey)));
+  const newRouter = () => new FlatRouter(board, overHole, state.bodies.filter((b) => !lyingBodies.has(b)), lyingLegs);
+  const overHole = (p: Point): number | undefined => {
+    const key = pointKey(p);
+    if (state.occupied.has(key)) return undefined;
+    if (state.covered.has(key)) return lyingOver.has(key) ? 0 : undefined;
+    if (p.kind !== 'hole' || state.under.has(key)) return 0;
+    const strip = stripKey(p);
+    const net = state.stripNet.get(strip);
+    if (!net) return W.overEmpty;
+    if (wired.has(net)) return W.overUsed;
+    let left = freeLeft.get(strip);
+    if (left === undefined) freeLeft.set(strip, (left = freeHoles(strip).length));
+    return left > 1 ? W.overUsed : undefined;
+  };
+  let router = flat ? newRouter() : undefined;
+  const addJumper = (net: string, purpose: JumperPurpose, from: Point, to: Point, route?: FlatRoute) => {
     state.insert(from);
     state.insert(to);
-    jumpers.push({ id: `W${nextId++}`, net, purpose, from, to });
+    if (route) {
+      router!.lay(route);
+      for (const p of route.under) state.under.add(pointKey(p));
+    }
+    freeLeft.clear();
+    jumpers.push({ id: `W${nextId++}`, net, purpose, from, to, ...(route ? { path: route.corners } : {}) });
+  };
+  // Of these pairs of ends, the one with the cheapest flat way, trying the likeliest first: once
+  // the least a pair could cost is more than the best way found, no later pair can beat it.
+  const flatBest = <T extends { from: Point; to: Point }>(pairs: T[], minCol = FIRST_PART_COLUMN): { pair: T; route: FlatRoute } | undefined => {
+    const r = router;
+    if (!r) return undefined;
+    const sorted = pairs.map((pair) => ({ pair, bound: r.bound(pair.from, pair.to) })).sort((x, y) => x.bound - y.bound);
+    let best: { pair: T; route: FlatRoute } | undefined;
+    for (const { pair, bound } of sorted) {
+      if (best && bound >= best.route.cost) break;
+      const route = r.route(pair.from, pair.to, minCol);
+      if (route && (!best || route.cost < best.route.cost)) best = { pair, route };
+    }
+    return best;
   };
   const freeHoles = (key: string): Hole[] => {
     const { half, col: c } = parseStrip(key);
@@ -660,16 +809,33 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
   };
   const needHoles = (key: string, net: string): Hole[] => {
     const free = freeHoles(key);
+    // With flat wires, that is one of them lying over the holes it needed.
+    if (free.length === 0 && flat) throw new NoFlatWay(net);
     if (free.length === 0) throw new PlacementError('NO_ROOM', `No free hole left to wire net ${net} at ${key}.`);
     return free;
   };
 
   // Each supply strip gets a short wire to its rail, from the hole nearest that rail.
   const usedRails = new Map<string, Set<RailName>>();
-  for (const net of [...supplyNets].sort()) {
+  const tapNet = (net: string) => {
     for (const key of state.strips(net)) {
       const { half, col: c } = parseStrip(key);
       const rail = railFor(net, half) ?? railFor(net, half === 'top' ? 'bottom' : 'top')!;
+      // A flat wire: from any free hole of the strip to one of the nearest free rail holes, out of
+      // the columns kept for the bridges.
+      if (flat) {
+        const near: Point[] = [];
+        for (let d = 0; d < board.columns && near.length < 6; d++) {
+          for (const rc of d ? [c - d, c + d] : [c]) if (rc >= FIRST_PART_COLUMN && state.isFree(railHole(rail, rc))) near.push(railHole(rail, rc));
+        }
+        const found = flatBest(needHoles(key, net).flatMap((from) => near.map((to) => ({ from, to }))));
+        if (found) {
+          addJumper(net, 'rail-tap', found.pair.from, found.pair.to, found.route);
+          usedRails.set(net, (usedRails.get(net) ?? new Set()).add(rail));
+          continue;
+        }
+        throw new NoFlatWay(net);
+      }
       // Every free hole of the strip against the nearest free rail hole; keep the cheapest wire.
       let pick: [Hole, Point] | undefined;
       let bestCost = Infinity;
@@ -688,13 +854,13 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
       addJumper(net, 'rail-tap', pick![0], pick![1]);
       usedRails.set(net, (usedRails.get(net) ?? new Set()).add(rail));
     }
-  }
+  };
 
   // A net's strips are joined from the leftmost one outward, each time by the tidiest wire
   // from a strip already joined to one that isn't. Joining them in column order instead
   // sends a net spread over both halves zigzagging across the channel.
   const otherNets = circuit.nets.map((n) => n.name).filter((n) => !supplyNets.has(n));
-  for (const net of otherNets) {
+  const linkNet = (net: string) => {
     const rest = [...state.strips(net)].sort((a, b) => {
       const pa = parseStrip(a);
       const pb = parseStrip(b);
@@ -702,6 +868,16 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
     });
     const joined = rest.splice(0, 1);
     while (rest.length > 0) {
+      if (flat) {
+        const pairs = joined.flatMap((key) => freeHoles(key).flatMap((from) => rest.flatMap((other, strip) => freeHoles(other).map((to) => ({ from, to, strip })))));
+        const found = flatBest(pairs);
+        if (found) {
+          addJumper(net, 'link', found.pair.from, found.pair.to, found.route);
+          joined.push(...rest.splice(found.pair.strip, 1));
+          continue;
+        }
+        throw new NoFlatWay(net);
+      }
       let pick: { from: Hole; to: Hole; strip: number } | undefined;
       let bestCost = Infinity;
       for (const key of joined) {
@@ -721,19 +897,20 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
       addJumper(net, 'link', pick.from, pick.to);
       joined.push(...rest.splice(pick.strip, 1));
     }
-  }
+  };
 
   // A wire from each socket of the board beside the breadboard that the circuit uses: for a
   // supply, to the nearest rail that carries it, past the two columns kept for bridges; for
   // anything else, to the strip of its net it reaches with the tidiest wire. A net that has
   // nothing on the breadboard gets a strip of its own, for its sockets to meet in.
-  const boardRail = new Set<string>();
-  const freeStrip = (): string | undefined => {
-    for (let c = FIRST_PART_COLUMN; c <= board.columns; c++) {
-      const key = stripKey(hole(c, 'a'));
-      if (!state.stripNet.has(key) && TOP_ROWS.every((r) => state.isFree(hole(c, r)))) return key;
-    }
-    return undefined;
+  const boardWires = () => {
+    const boardRail = new Set<string>();
+    const freeStrip = (): string | undefined => {
+      for (let c = FIRST_PART_COLUMN; c <= board.columns; c++) {
+        const key = stripKey(hole(c, 'a'));
+        if (!state.stripNet.has(key) && TOP_ROWS.every((r) => state.isFree(hole(c, r)))) return key;
+      }
+      return undefined;
   };
   for (const side of beside) {
     // Pins joined inside the board need only one wire between them.
@@ -779,28 +956,68 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
       addJumper(net, 'board', from, pick.to);
     }
   }
+  };
 
   // The supply leads clip onto one rail; bridge to any other rail of the same net that is used.
   // Each bridge gets its own column at the left edge, so the long wires don't lie on each other.
-  const bridgeCols = new Set<number>();
-  for (const lead of supplies) {
-    for (const rail of usedRails.get(lead.net) ?? []) {
-      if (rail === lead.rail) continue;
-      let c = 1;
-      while (
-        c <= board.columns &&
-        (bridgeCols.has(c) || !state.isFree(railHole(lead.rail, c)) || !state.isFree(railHole(rail, c)))
-      ) c++;
-      bridgeCols.add(c);
-      if (c > board.columns) throw new PlacementError('NO_ROOM', `No room to bridge ${lead.rail} to ${rail}.`);
-      addJumper(lead.net, 'rail-bridge', railHole(lead.rail, c), railHole(rail, c));
+  const bridges = () => {
+    const bridgeCols = new Set<number>();
+    for (const lead of supplies) {
+      for (const rail of usedRails.get(lead.net) ?? []) {
+        if (rail === lead.rail) continue;
+        let c = 1;
+        while (
+          c <= board.columns &&
+          (bridgeCols.has(c) || !state.isFree(railHole(lead.rail, c)) || !state.isFree(railHole(rail, c)))
+        ) c++;
+        bridgeCols.add(c);
+        if (c > board.columns) throw new PlacementError('NO_ROOM', `No room to bridge ${lead.rail} to ${rail}.`);
+        const [from, to] = [railHole(lead.rail, c), railHole(rail, c)];
+        const route = router?.route(from, to, 1);
+        if (router && !route) throw new NoFlatWay(lead.net);
+        addJumper(lead.net, 'rail-bridge', from, to, route);
+      }
     }
+  };
+
+  // One go at all the wires: the nets asked for first, then supplies to the rails, then the other
+  // nets, then the wires from a board beside the breadboard, then the bridges between the rails.
+  const layWires = (first: string[]) => {
+    for (const net of new Set([...first, ...[...supplyNets].sort(), ...otherNets])) {
+      (supplyNets.has(net) ? tapNet : linkNet)(net);
+      wired.add(net);
+    }
+    boardWires();
+    bridges();
+  };
+  let first: string[] = [];
+  for (let go = 1; ; go++) {
+    try {
+      layWires(first);
+      break;
+    } catch (e) {
+      if (!(e instanceof NoFlatWay)) throw e;
+      if (go === FLAT_GOES) throw new PlacementError('NO_FLAT', `No flat wire finds a way for net ${e.net}.`);
+      first = first.includes(e.net) ? [e.net, ...first.filter((n) => n !== e.net)] : [...first, e.net];
+    }
+    unwired();
+    supplies = firstSupplies;
+    jumpers.length = 0;
+    nextId = 1;
+    usedRails.clear();
+    freeLeft.clear();
+    wired.clear();
+    router = newRouter();
   }
 
-  return { board, rails, supplies, ics, parts, jumpers, beside };
+  return { board, rails, supplies, ics, parts, jumpers, beside, ...(flat ? { wires } : {}) };
 }
 
-export function placeCircuit(drawn: Circuit, catalog: Catalog, board: BoardProfile = FULL_830): Placement {
+// Where the chips and parts are: two ways of placing that give the same layout give the same flat
+// wires too.
+const layoutKey = (p: Placement): string => JSON.stringify([p.ics.map((i) => i.startCol), p.parts.map((x) => x.legs.map((l) => pointKey(l.hole)))]);
+
+export function placeCircuit(drawn: Circuit, catalog: Catalog, board: BoardProfile = FULL_830, { wires = 'jumper' }: { wires?: WireStyle } = {}): Placement {
   const circuit = withBoardPower(drawn, catalog);
   const issues = validateCircuit(circuit, catalog);
   if (issues.length > 0) {
@@ -809,6 +1026,7 @@ export function placeCircuit(drawn: Circuit, catalog: Catalog, board: BoardProfi
 
   let best: { score: number; placement: Placement } | undefined;
   let lastError: PlacementError | undefined;
+  const tried: { score: number; strategy: Strategy; layout: string }[] = [];
   for (const icStart of [4, 5, 6, 7]) {
     for (const order of ORDERS) {
       for (const rows of ROW_ORDERS) {
@@ -823,10 +1041,36 @@ export function placeCircuit(drawn: Circuit, catalog: Catalog, board: BoardProfi
           throw e;
         }
         const score = scorePlacement(placement);
+        tried.push({ score, strategy: { icStart, order, rows }, layout: layoutKey(placement) });
         if (!best || score < best.score) best = { score, placement };
       }
     }
   }
   if (!best) throw lastError ?? new PlacementError('NO_ROOM', 'The circuit does not fit on this board.');
-  return best.placement;
+  if (wires === 'jumper') return best.placement;
+  // A board is all flat wires or all jumper wires, never some of each. A board beside the
+  // breadboard plugs into its wires' pins, so those are jumper wires, and then all are.
+  if (best.placement.beside.length) return { ...best.placement, noFlat: 'The wires to the board beside the breadboard need a pin at each end.' };
+  // Flat wires take longer to lay: only the tidiest few layouts are wired that way, each once
+  // (several ways of placing often end with the same layout).
+  let flatBest: { score: number; placement: Placement } | undefined;
+  const seen = new Set<string>();
+  const distinct = [...tried]
+    .sort((a, b) => a.score - b.score)
+    .filter(({ layout }) => !seen.has(layout) && !!seen.add(layout))
+    .map((t) => t.strategy);
+  for (let gap = IC_GAP; gap <= FLAT_WIDEST_GAP && !flatBest; gap++) {
+    // With one chip there is nothing to move apart.
+    if (gap !== IC_GAP && best.placement.ics.length < 2) break;
+    for (const strategy of distinct.slice(0, gap === IC_GAP ? FLAT_TRIES : FLAT_WIDER_TRIES)) {
+      try {
+        const placement = placeWith(circuit, catalog, board, { ...strategy, gap }, 'flat');
+        const score = scorePlacement(placement);
+        if (!flatBest || score < flatBest.score) flatBest = { score, placement };
+      } catch (e) {
+        if (!(e instanceof PlacementError && (e.code === 'NO_ROOM' || e.code === 'NO_FLAT'))) throw e;
+      }
+    }
+  }
+  return flatBest?.placement ?? { ...best.placement, noFlat: 'Flat wires find no way through this circuit: it is too crowded.' };
 }

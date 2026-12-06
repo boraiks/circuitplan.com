@@ -14,9 +14,9 @@ import type { Circuit } from './circuit.ts';
 import type { Catalog } from './catalog.ts';
 import { bodyOf, coveredHoles, isBeside, pinHole } from './packages.ts';
 import { MOUNTS } from './mounting.ts';
-import { footprintGap, partFootprint } from './bodies.ts';
-import { halfOf, holeDistance, holeName, holesBetween, inBounds, pointKey } from './board.ts';
-import type { Point } from './board.ts';
+import { footprintGap, lineCrosses, partFootprint } from './bodies.ts';
+import { ALL_ROWS, flatLine, halfOf, hole, holeDistance, holeName, holesBetween, inBounds, isRailHoleColumn, pointKey, rowY } from './board.ts';
+import type { Corner, Point, RailName } from './board.ts';
 import type { Placement } from './place.ts';
 
 export type PlacementIssueCode =
@@ -36,7 +36,8 @@ export type PlacementIssueCode =
   | 'SHORT'
   | 'UNEXPECTED_CONNECTION'
   | 'RAIL_MISMATCH'
-  | 'NOT_FED';
+  | 'NOT_FED'
+  | 'FLAT_WIRE';
 
 export interface PlacementIssue {
   code: PlacementIssueCode;
@@ -166,6 +167,8 @@ export function verifyPlacement(drawn: Circuit, catalog: Catalog, placement: Pla
 
   // Two-legged parts: right pins, reachable span, straight if they lie flat.
   const coveredBy = new Map<string, string>();
+  // Parts lying flat, and which way: along a row ('h') or across the channel ('v').
+  const lyingAxis = new Map<string, 'h' | 'v'>();
   for (const part of placement.parts) {
     const source = circuit.parts.find((p) => p.ref === part.ref);
     const mount = source ? MOUNTS[source.kind] : undefined;
@@ -192,6 +195,7 @@ export function verifyPlacement(drawn: Circuit, catalog: Catalog, placement: Pla
       if (!between) {
         add('BAD_ORIENTATION', `${part.ref} lies flat, so its legs must share a row or a column.`);
       } else {
+        lyingAxis.set(part.ref, a.row === b.row ? 'h' : 'v');
         for (const h of between) {
           const key = pointKey(h);
           const other = coveredBy.get(key);
@@ -251,6 +255,99 @@ export function verifyPlacement(drawn: Circuit, catalog: Catalog, placement: Pla
     taken.set(key, label);
     const under = coveredBy.get(key);
     if (under) add('COVERED_HOLE', `${label} goes into ${key}, under ${under}.`);
+  }
+
+  // Flat wires lie on the board: along a row or a column of holes, or in a lane with no holes in it
+  // (between the rails and rows a and j, and down the middle of the channel). Never over a hole
+  // with something in it, or under a body; never along another flat wire. Into a rail, straight
+  // out of it at one of its holes, past the other rail's hole in that column, which stays empty.
+  // A part lying flat goes in after the wires, so one may pass under it: straight across it,
+  // without bending there.
+  const LANE_YS = new Set([-1, 5.5, 12]);
+  const rowAt = new Map(ALL_ROWS.map((r) => [rowY(r), r]));
+  const pieces: { id: string; a: Corner; b: Corner }[] = [];
+  for (const j of placement.jumpers) {
+    if (!j.path) continue;
+    const label = `flat wire ${j.id}`;
+    if (j.from.kind === 'socket' || j.to.kind === 'socket') {
+      add('FLAT_WIRE', `${label} goes to a board beside the breadboard, which only a jumper wire reaches.`);
+      continue;
+    }
+    for (const c of j.path) {
+      if (!Number.isInteger(c.col) || c.col < 1 || c.col > board.columns || !(rowAt.has(c.y) || LANE_YS.has(c.y))) add('FLAT_WIRE', `${label} bends off the holes and lanes of the board.`);
+    }
+    const line = flatLine(j.from, j.path, j.to);
+    const ends = [
+      [j.from, line[1]],
+      [j.to, line[line.length - 2]],
+    ] as const;
+    for (const [end, next] of ends) {
+      if (end.kind !== 'rail') continue;
+      if (!isRailHoleColumn(end.col)) add('FLAT_WIRE', `${label} goes into ${end.rail} where it has no hole.`);
+      if (next.col !== end.col) add('FLAT_WIRE', `${label} doesn't come straight out of ${end.rail}.`);
+      const other = pointKey({ kind: 'rail', rail: (end.rail.endsWith('+') ? end.rail.replace('+', '-') : end.rail.replace('-', '+')) as RailName, col: end.col });
+      if (taken.has(other)) add('FLAT_WIRE', `${label} lies over ${other}, where ${taken.get(other)} goes.`);
+    }
+    // The holes under it, every one along it but its own two, and which way it goes over each:
+    // 'x' where it bends.
+    const under = new Map<string, 'h' | 'v' | 'x'>();
+    const lay = (key: string, way: 'h' | 'v') => under.set(key, under.has(key) && under.get(key) !== way ? 'x' : way);
+    const own = new Set([j.from, j.to].map(pointKey));
+    for (let i = 1; i < line.length; i++) {
+      const [a, b] = [line[i - 1], line[i]];
+      if (a.col !== b.col && a.y !== b.y) {
+        add('FLAT_WIRE', `${label} runs on a slant.`);
+        continue;
+      }
+      if (a.col === b.col && a.y === b.y) continue;
+      pieces.push({ id: j.id, a, b });
+      const way = a.y === b.y ? 'h' : 'v';
+      if (way === 'h') {
+        const row = rowAt.get(a.y);
+        if (row) for (let c = Math.min(a.col, b.col); c <= Math.max(a.col, b.col); c++) lay(pointKey(hole(c, row)), way);
+      } else {
+        for (const [y, row] of rowAt) if (y >= Math.min(a.y, b.y) && y <= Math.max(a.y, b.y)) lay(pointKey(hole(a.col, row)), way);
+      }
+      // Bodies, a little at a time along it, but not right at its own ends: an end can go into a
+      // hole under the rim of a standing part.
+      const len = Math.abs(a.col - b.col) + Math.abs(a.y - b.y);
+      for (let t = 0; t <= len; t += 0.1) {
+        const x = a.col + (Math.sign(b.col - a.col) * t);
+        const y = a.y + (Math.sign(b.y - a.y) * t);
+        if ([line[0], line[line.length - 1]].some((e) => Math.abs(e.col - x) + Math.abs(e.y - y) < 0.5)) continue;
+        const body = bodies.find((o) => lineCrosses(o.fp, x, y, x, y, 0.05) && !(lyingAxis.has(o.ref) && lyingAxis.get(o.ref) !== way));
+        if (body) {
+          add('FLAT_WIRE', `${label} lies under ${body.ref}.`);
+          break;
+        }
+      }
+    }
+    for (const c of j.path) {
+      const body = bodies.find((o) => lyingAxis.has(o.ref) && lineCrosses(o.fp, c.col, c.y, c.col, c.y, 0.05));
+      if (body) add('FLAT_WIRE', `${label} bends under ${body.ref}.`);
+    }
+    for (const [key, way] of under) {
+      if (own.has(key)) continue;
+      const over = coveredBy.get(key);
+      if (taken.has(key)) add('FLAT_WIRE', `${label} lies over ${key}, where ${taken.get(key)} goes.`);
+      else if (over && !(lyingAxis.has(over) && way !== 'x' && way !== lyingAxis.get(over))) add('FLAT_WIRE', `${label} lies over ${key}, under ${over}.`);
+    }
+  }
+  // Two flat wires can cross, one on the other, but never lie along each other. (Two can't cross
+  // under a lying part: one of them would lie along it.)
+  for (let i = 0; i < pieces.length; i++) {
+    for (let k = i + 1; k < pieces.length; k++) {
+      const [p, q] = [pieces[i], pieces[k]];
+      if (p.id === q.id) continue;
+      const flatP = p.a.y === p.b.y;
+      if (flatP !== (q.a.y === q.b.y)) continue;
+      const [lineP, lineQ] = flatP ? [p.a.y, q.a.y] : [p.a.col, q.a.col];
+      if (lineP !== lineQ) continue;
+      const span = (c: Corner, d: Corner) => (flatP ? [Math.min(c.col, d.col), Math.max(c.col, d.col)] : [Math.min(c.y, d.y), Math.max(c.y, d.y)]);
+      const [p0, p1] = span(p.a, p.b);
+      const [q0, q1] = span(q.a, q.b);
+      if (Math.min(p1, q1) - Math.max(p0, q0) > 1e-9) add('FLAT_WIRE', `flat wires ${p.id} and ${q.id} lie along each other.`);
+    }
   }
 
   // Supply leads must clip onto rails that carry their net.

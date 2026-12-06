@@ -5,7 +5,10 @@ import type { BuildStep, KitItem } from '../../core/src/steps.ts';
 import { FinishTick } from './FinishTick.tsx';
 import { PartIcon } from './PartIcon.tsx';
 import { RailPicker } from './RailPicker.tsx';
+import { WirePicker } from './WirePicker.tsx';
 import type { RailOrder } from '../../core/src/board.ts';
+import type { WireStyle } from '../../core/src/place.ts';
+import type { FlatChoice } from './WirePicker.tsx';
 
 interface Props {
   steps: BuildStep[];
@@ -15,6 +18,10 @@ interface Props {
   // The student's board. Building starts once they have said what it looks like.
   rails: RailOrder | undefined;
   onRails: (order: RailOrder) => void;
+  // And which wires they build with, and whether flat ones fit.
+  wires: WireStyle;
+  onWires: (wires: WireStyle) => void;
+  flat: FlatChoice;
   // Not there when the board can't be shown.
   onPicture?: () => void;
   // Asked on the last step: did it work?
@@ -25,14 +32,16 @@ interface Props {
 // A name that would not fit in a narrow box, or only cut in two.
 const isWide = (label: string) => label.length > 20 || label.split(/[ ,]+/).some((word) => word.length > 7);
 
-// A wire by its colour; one with a female end, for a board's pin, says so.
+// A wire by its colour; one with a female end, for a board's pin, says so, and so does a flat one.
 const female = (k: KitItem) => k.label.startsWith('Female-to-male');
+const flat = (k: KitItem) => k.label.startsWith('Flat');
+const wireKind = (k: KitItem, jumper: string) => (female(k) ? `female-to-male ${jumper}` : flat(k) ? 'flat wire' : jumper);
 const colourOf = (k: KitItem) => (k.colour === 'other' ? 'Other colour' : k.colour![0].toUpperCase() + k.colour!.slice(1));
-const kitLabel = (k: KitItem) => (k.kind !== 'wire' ? k.label : `${colourOf(k)} ${female(k) ? 'female-to-male wire' : 'wire'}`);
+const kitLabel = (k: KitItem) => (k.kind !== 'wire' ? k.label : `${colourOf(k)} ${wireKind(k, 'wire')}`);
 
 // One step, read the way a flat-pack manual is read: the big number, the part you need
 // in your hand, where it goes, and as few words as possible.
-export function StepCard({ steps, index, onBack, onNext, rails, onRails, onPicture, feedback, onNew }: Props) {
+export function StepCard({ steps, index, onBack, onNext, rails, onRails, wires, onWires, flat, onPicture, feedback, onNew }: Props) {
   const step = steps[index];
   const currentGroup = STEP_GROUPS.indexOf(step.group);
   const last = index === steps.length - 1;
@@ -87,13 +96,14 @@ export function StepCard({ steps, index, onBack, onNext, rails, onRails, onPictu
             <PartIcon item={step.need} size={64} />
             <div>
               <div className="need-count">1×</div>
-              <div className="need-label">{step.need.kind === 'wire' && step.need.colour !== 'other' ? `${step.need.colour} ${female(step.need) ? 'female-to-male jumper wire' : 'jumper wire'}` : step.need.label}</div>
+              <div className="need-label">{step.need.kind === 'wire' && step.need.colour !== 'other' ? `${step.need.colour} ${wireKind(step.need, 'jumper wire')}` : step.need.label}</div>
             </div>
           </div>
         )}
       </div>
 
       {index === 0 && <RailPicker chosen={rails} onChoose={onRails} />}
+      {index === 0 && <WirePicker chosen={wires} onChoose={onWires} flat={flat} />}
       {step.kit && (
         <ul className="kit">
           {step.kit.map((k) => (

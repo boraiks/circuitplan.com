@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { ALL_ROWS, BOTTOM_ROWS, DEFAULT_RAIL_ORDER, RAILS, TOP_ROWS, holeName, railY, rowY } from '../../../core/src/board.ts';
+import { ALL_ROWS, BOTTOM_ROWS, DEFAULT_RAIL_ORDER, RAILS, TOP_ROWS, flatLine, holeName, isRailHoleColumn, railY, rowY } from '../../../core/src/board.ts';
 import type { Point, RailOrder } from '../../../core/src/board.ts';
 import { BESIDE, malePins, OUTLINE } from '../../../core/src/beside.ts';
 import type { LedBehaviour } from '../../../core/src/expect.ts';
@@ -54,8 +54,6 @@ const PAN_MS = 650;
 
 const SIGNAL_WIRES = [0x1d9e75, 0xe8743b, 0x7f77dd, 0xf2f2ee, 0x3fa7d6];
 
-// Real rails leave a gap after every fifth hole.
-const isRailHoleColumn = (col: number) => (col - 1) % 6 !== 5;
 
 // Where each body starts and ends above the board, in pitches, as drawn below. A wire can
 // slip under a standing part held up on its legs; otherwise it arches over the top.
@@ -88,6 +86,10 @@ const END_TOP = WIRE_END.lift + WIRE_END.high;
 // than this.
 const WIRE_GAP = 0.3;
 const WIRE_MAX = 6;
+// A flat wire lies on the board; where it crosses another one, it goes over it in a little hump
+// this long on each side.
+const FLAT_Y = WIRE_RADIUS + 0.01;
+const HUMP = 0.45;
 
 type Obstacle = { fp: Footprint; bottom: number; top: number };
 
@@ -113,6 +115,9 @@ interface WireShape {
   // A wire to a board beside the breadboard, which bends in one smooth curve instead of arching
   // over the breadboard; for it, `h` is how much wider the curve is (springPoints).
   springy: boolean;
+  // A flat wire, lying on the board along `line` (its ends and bends) and never raised.
+  flat?: boolean;
+  line?: THREE.Vector3[];
 }
 // A board beside the breadboard lies on the table, under the breadboard's top: its underside
 // 1.5 mm up, on the solder under it, where the breadboard's bottom is at -2.4.
@@ -204,8 +209,13 @@ function softDisc(): THREE.Texture {
   return new THREE.CanvasTexture(c);
 }
 
-// Where the tilted camera sits, seen from the middle of the board.
+// Which way the tilted camera looks at the middle of the board.
 const TILTED = new THREE.Vector3(-18, 38, 55);
+// How far the camera sits from what it looks at. Seen without perspective the picture is the
+// same from any distance, so it stays well back: turned to look along the breadboard, with a
+// board beside it moving the middle of the picture over, the breadboard's nearest end would
+// otherwise be behind the camera and cut away.
+const CAMERA_AWAY = 300;
 // The least room between a hole that is used and the edge of the picture.
 const EDGE = 1.2;
 // Free columns the start screen's demo shows past each end of the circuit.
@@ -215,7 +225,7 @@ export class BoardScene {
   private host: HTMLElement;
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
-  private camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 500);
+  private camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, CAMERA_AWAY * 3);
   private controls: OrbitControls;
   private items = new Map<string, Item>();
   private rings = new THREE.Group();
@@ -756,8 +766,8 @@ export class BoardScene {
     // Straight down for the top view (nudged so row a stays at the top of the screen);
     // for the tilted and free views, about 33 degrees up and a little from the left,
     // enough to read the parts' height without losing the rows.
-    if (view === 'top') this.camera.position.set(cx, 80, cz + 0.05);
-    else this.camera.position.set(cx + TILTED.x, TILTED.y, cz + TILTED.z);
+    if (view === 'top') this.camera.position.set(cx, CAMERA_AWAY, cz + CAMERA_AWAY / 1600);
+    else this.camera.position.copy(TILTED).setLength(CAMERA_AWAY).add(new THREE.Vector3(cx, 0, cz));
     this.camera.lookAt(cx, 0, cz);
     this.controls.enableRotate = view === 'free';
     this.camera.zoom = 1;
@@ -1240,6 +1250,7 @@ export class BoardScene {
   // up on its legs) or arches over its top, judged away from the very ends, where it rises
   // straight out of its hole.
   private wireShape(j: PlacedJumper): WireShape {
+    if (j.path) return this.flatShape(j);
     const springy = toBoard(j);
     // A wire to a board beside the breadboard has a black plastic end at both ends, female on a
     // pin, male otherwise, and leaves from its top.
@@ -1267,6 +1278,44 @@ export class BoardScene {
     return shape;
   }
 
+  // A flat wire lies on the board along its line, its ends bent down into their holes.
+  private flatShape(j: PlacedJumper): WireShape {
+    const [ax, az] = this.xz(j.from);
+    const [bx, bz] = this.xz(j.to);
+    const line = flatLine(j.from, j.path!, j.to, this.rails).map((c) => new THREE.Vector3(c.col, FLAT_Y, c.y));
+    line[0].set(ax, FLAT_Y, az);
+    line[line.length - 1].set(bx, FLAT_Y, bz);
+    const len = line.slice(1).reduce((sum, p, i) => sum + p.distanceTo(line[i]), 0);
+    return { a: new THREE.Vector3(ax, 0, az), b: new THREE.Vector3(bx, 0, bz), len, out: 0, h: 0, under: [], points: line, springy: false, flat: true, line };
+  }
+
+  // Humps a flat wire over the flat wires laid before it, where it crosses them.
+  private humped(line: THREE.Vector3[], below: THREE.Vector3[][]): THREE.Vector3[] {
+    const points = [line[0]];
+    for (let i = 1; i < line.length; i++) {
+      const [p, q] = [line[i - 1], line[i]];
+      const len = p.distanceTo(q);
+      const at: number[] = [];
+      for (const other of below) {
+        for (let k = 1; k < other.length; k++) {
+          const [c, d] = [other[k - 1], other[k]];
+          // One along x and one along z: where they meet, if inside both.
+          const alongX = Math.abs(p.z - q.z) < 1e-6;
+          if (alongX === Math.abs(c.z - d.z) < 1e-6) continue;
+          const [x, z] = alongX ? [c.x, p.z] : [p.x, c.z];
+          const inside = (v: number, a: number, b: number) => v > Math.min(a, b) + 1e-6 && v < Math.max(a, b) - 1e-6;
+          if (alongX ? inside(x, p.x, q.x) && inside(z, c.z, d.z) : inside(z, p.z, q.z) && inside(x, c.x, d.x)) at.push(Math.hypot(x - p.x, z - p.z));
+        }
+      }
+      for (const t of at.sort((m, n) => m - n)) {
+        const point = (s: number, y: number) => p.clone().lerp(q, s / len).setY(y);
+        points.push(point(Math.max(0, t - HUMP), FLAT_Y), point(t, FLAT_Y + 2 * WIRE_RADIUS + 0.04), point(Math.min(len, t + HUMP), FLAT_Y));
+      }
+      points.push(q);
+    }
+    return points;
+  }
+
   // Raises a wire over the pins of an ESP32 board beside the breadboard and the black plastic ends
   // of the wires to such a board, other than its own. These stand tall, so it is checked point by
   // point.
@@ -1287,7 +1336,7 @@ export class BoardScene {
 
   // Raises a wire a step, or widens its curve. False when it can go no higher.
   private raise(w: WireShape): boolean {
-    if (w.h >= WIRE_MAX) return false;
+    if (w.flat || w.h >= WIRE_MAX) return false;
     w.h = Math.min(WIRE_MAX, w.h + 0.25);
     this.route(w);
     return true;
@@ -1320,6 +1369,9 @@ export class BoardScene {
   private wireShapes(jumpers: PlacedJumper[]): Map<string, WireShape> {
     const shapes = new Map(jumpers.map((j) => [j.id, this.wireShape(j)]));
     const list = [...shapes.values()];
+    // Each flat wire goes over the ones laid before it.
+    const flats = list.filter((w) => w.flat);
+    flats.forEach((w, i) => (w.points = this.humped(w.line!, flats.slice(0, i).map((o) => o.line!))));
     const room = 2 * WIRE_RADIUS + WIRE_GAP;
     const boxes = new Map<WireShape, THREE.Box3>();
     const box = (w: WireShape) => boxes.get(w) ?? boxes.set(w, new THREE.Box3().setFromPoints(w.points).expandByScalar(room / 2)).get(w)!;
@@ -1354,6 +1406,12 @@ export class BoardScene {
     const g = new THREE.Group();
     const wireMat = this.mat(color, { roughness: 0.5 });
     materials.push(wireMat);
+    if (w.flat) {
+      // Down into the hole at both ends, insulated all the way to the board.
+      const into = (p: THREE.Vector3) => p.clone().setY(-0.05);
+      g.add(wire(this.kit, [into(w.points[0]), ...w.points, into(w.points[w.points.length - 1])], wireMat, { radius: WIRE_RADIUS, bend: 0.3 }));
+      return g;
+    }
     const tipMat = this.mat(0xc9ccd1, { metalness: 0.5, roughness: 0.5 });
     materials.push(tipMat);
     g.add(arch(this.kit, w.springy ? springPath(w.points) : w.points, WIRE_RADIUS, wireMat));

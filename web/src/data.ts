@@ -5,7 +5,7 @@ import type { BoardProfile, Point } from '../../core/src/board.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
 import { checkedBy, createCatalog } from '../../core/src/catalog.ts';
 import { placeCircuit } from '../../core/src/place.ts';
-import type { Placement } from '../../core/src/place.ts';
+import type { Placement, WireStyle } from '../../core/src/place.ts';
 import { buildSteps } from '../../core/src/steps.ts';
 import { verifyPlacement } from '../../core/src/verify.ts';
 import type { PartKind } from '../../core/src/circuit.ts';
@@ -55,8 +55,22 @@ export interface Basic {
 export const basics = basicsFile as Basic[];
 export const planned: { id: string; name: string; why: string; needs: string }[] = plannedFile;
 
-export function prepare(circuit: Circuit, shown?: { board: BoardProfile; centred: boolean }) {
-  const laid = placeCircuit(circuit, catalog, shown?.board);
+export type Prepared = ReturnType<typeof prepare>;
+
+// Whether flat wires fit a circuit, and its board laid out for them if they do. Working it out can
+// take a second on a crowded board, so the build screen does it in a worker (flatFit.worker.ts).
+export type FlatFit = { kind: 'checking' } | { kind: 'fits'; prepared: Prepared } | { kind: 'no'; reason: string };
+export function flatFit(circuit: Circuit): FlatFit {
+  try {
+    const prepared = prepare(circuit, undefined, 'flat');
+    return prepared.placement.noFlat ? { kind: 'no', reason: prepared.placement.noFlat } : { kind: 'fits', prepared };
+  } catch (e) {
+    return { kind: 'no', reason: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+export function prepare(circuit: Circuit, shown?: { board: BoardProfile; centred: boolean }, wires: WireStyle = 'jumper') {
+  const laid = placeCircuit(circuit, catalog, shown?.board, { wires });
   const placement = shown?.centred ? centred(laid) : laid;
   // The separate check: a board it finds anything wrong with is never shown.
   const wrong = verifyPlacement(circuit, catalog, placement);
@@ -78,6 +92,6 @@ function centred(p: Placement): Placement {
     ...p,
     ics: p.ics.map((i) => ({ ...i, startCol: i.startCol + by, pins: i.pins.map((x) => ({ ...x, hole: move(x.hole) })) })),
     parts: p.parts.map((x) => ({ ...x, legs: x.legs.map((l) => ({ ...l, hole: move(l.hole) })) })),
-    jumpers: p.jumpers.map((j) => ({ ...j, from: move(j.from), to: move(j.to) })),
+    jumpers: p.jumpers.map((j) => ({ ...j, from: move(j.from), to: move(j.to), ...(j.path ? { path: j.path.map((c) => ({ ...c, col: c.col + by })) } : {}) })),
   };
 }

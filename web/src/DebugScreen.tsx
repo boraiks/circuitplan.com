@@ -1,6 +1,7 @@
 // The debug page (open the app with ?debug): circuits that crowd the board on purpose,
 // each shown as the finished board in 3D, so you can see how parts and wires on the same
-// pins actually look. The same circuits run in core/test/stress.test.ts.
+// pins actually look. The same circuits run in core/test/stress.test.ts. With &wires=flat, laid
+// out for flat wires.
 
 import { useEffect, useMemo, useState } from 'react';
 import type { Circuit } from '../../core/src/circuit.ts';
@@ -28,12 +29,14 @@ type Result =
   | { ok: true; placement: Placement; steps: BuildStep[]; problems: string[]; ms: number }
   | { ok: false; problems: string[] };
 
+const WIRES = new URLSearchParams(window.location.search).get('wires') === 'flat' ? 'flat' : 'jumper';
+
 function run(circuit: Circuit): Result {
   const invalid = validateCircuit(circuit, catalog).map((i) => i.message);
   if (invalid.length) return { ok: false, problems: invalid };
   const t = performance.now();
   try {
-    const { placement, steps } = prepare(circuit);
+    const { placement, steps } = prepare(circuit, undefined, WIRES);
     const ms = Math.round(performance.now() - t);
     return { ok: true, placement, steps, ms, problems: verifyPlacement(circuit, catalog, placement).map((i) => `${i.code}: ${i.message}`) };
   } catch (e) {

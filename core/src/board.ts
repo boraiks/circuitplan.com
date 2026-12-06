@@ -75,6 +75,9 @@ export interface Socket {
 
 export type Point = Hole | RailHole | Socket;
 
+// Real rails leave a gap after every fifth hole: no rail hole sits next to columns 6, 12, 18 and on.
+export const isRailHoleColumn = (col: number): boolean => (col - 1) % 6 !== 5;
+
 export const hole = (col: number, row: RowLetter): Hole => ({ kind: 'hole', col, row });
 export const railHole = (rail: RailName, col: number): RailHole => ({ kind: 'rail', rail, col });
 
@@ -111,4 +114,18 @@ export function holesBetween(a: Hole, b: Hole): Hole[] | undefined {
     return ALL_ROWS.filter((r) => rowY(r) > lo && rowY(r) < hi).map((r) => hole(a.col, r));
   }
   return undefined;
+}
+
+// A bend of a flat wire, on the rows' scale: a flat wire lies along a row or a column of holes, or
+// in a lane between them (flat.ts).
+export interface Corner {
+  col: number;
+  y: number;
+}
+
+// The line a flat wire lies along, from end to end: its ends and its bends between them. A rail's
+// end is where that rail is on the student's board.
+export function flatLine(from: Point, corners: readonly Corner[], to: Point, order: RailOrder = DEFAULT_RAIL_ORDER): Corner[] {
+  const at = (p: Point): Corner => ({ col: p.col, y: p.kind === 'hole' ? rowY(p.row) : p.kind === 'rail' ? railY(p.rail, order) : p.y });
+  return [at(from), ...corners, at(to)];
 }

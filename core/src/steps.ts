@@ -8,7 +8,7 @@ import type { Circuit, PartKind } from './circuit.ts';
 import { checkedBy } from './catalog.ts';
 import type { Catalog, CatalogEntry, Family } from './catalog.ts';
 import { isThreeLegged } from './devices.ts';
-import { BOTTOM_ROWS, halfOf, hole, holeName, pointKey, railHalf, rowY, TOP_ROWS } from './board.ts';
+import { BOTTOM_ROWS, flatLine, halfOf, hole, holeName, pointKey, railHalf, rowY, TOP_ROWS } from './board.ts';
 import type { Hole, Point, RailName } from './board.ts';
 import { resistorBands } from './bands.ts';
 import type { BandColor } from './bands.ts';
@@ -104,7 +104,40 @@ const female = (j: PlacedJumper, placement: Placement): boolean => {
 
 function wireItem(j: PlacedJumper, placement: Placement): KitItem {
   const colour = wireColour(j, placement);
-  return { kind: 'wire', label: female(j, placement) ? 'Female-to-male jumper wire' : 'Jumper wire', count: 1, colour: colour === 'any other colour' ? 'other' : colour };
+  const label = j.path ? 'Flat wire' : female(j, placement) ? 'Female-to-male jumper wire' : 'Jumper wire';
+  return { kind: 'wire', label, count: 1, colour: colour === 'any other colour' ? 'other' : colour };
+}
+
+// How long a flat wire lies on the board from hole to hole, in millimetres.
+const flatMillimetres = (j: PlacedJumper): number => {
+  const line = flatLine(j.from, j.path!, j.to);
+  const pitches = line.slice(1).reduce((sum, c, i) => sum + Math.abs(c.col - line[i].col) + Math.abs(c.y - line[i].y), 0);
+  return Math.round(pitches * 2.54);
+};
+
+// What a wire is, for a step: a flat wire's length too.
+const wireDetail = (j: PlacedJumper, placement: Placement): string =>
+  j.path ? `Flat wire, ${wireColour(j, placement)}, ${flatMillimetres(j)} mm` : `Jumper wire, ${wireColour(j, placement)}`;
+
+// How a flat wire goes in, and how to bend one the first time.
+function wireNotes(j: PlacedJumper, first: boolean): string[] {
+  if (!j.path) return [];
+  const bends = j.path.length;
+  const shape = bends === 0 ? 'straight' : bends === 1 ? 'with one bend' : `with ${bends} bends`;
+  return [`It lies flat, ${shape}, ${flatMillimetres(j)} mm from hole to hole.`, ...(first ? ['Bend its ends down into the holes and press it flat on the board.'] : [])];
+}
+
+// Does a flat wire pass under this part, lying between its legs? It goes in first.
+function liesUnder(j: PlacedJumper, a: Hole, b: Hole): boolean {
+  if (!j.path) return false;
+  const line = flatLine(j.from, j.path, j.to);
+  const between = (t: number, m: number, n: number) => t > Math.min(m, n) && t < Math.max(m, n);
+  const within = (t: number, m: number, n: number) => t >= Math.min(m, n) && t <= Math.max(m, n);
+  return line.slice(1).some((q, i) => {
+    const p = line[i];
+    if (a.row === b.row) return p.col === q.col && between(p.col, a.col, b.col) && within(rowY(a.row), p.y, q.y);
+    return a.col === b.col && p.y === q.y && between(p.y, rowY(a.row), rowY(b.row)) && within(a.col, p.col, q.col);
+  });
 }
 
 export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placement): BuildStep[] {
@@ -156,14 +189,21 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     return legs.length ? `the strip for ${legs.join(' and ')}` : undefined;
   };
 
+  // The first flat wire's step says how one goes in.
+  let bendTold = false;
+  const notesOf = (j: PlacedJumper): string[] => {
+    const first = !!j.path && !bendTold;
+    bendTold ||= first;
+    return wireNotes(j, first);
+  };
   // Power: join the rails the supply doesn't clip onto directly.
   for (const j of placement.jumpers.filter((x) => x.purpose === 'rail-bridge')) {
     steps.push({
       group: 'Power',
       title: j.from.kind === 'rail' && j.from.rail.endsWith('+') ? 'Join the red rails' : 'Join the blue rails',
-      detail: `Jumper wire, ${wireColour(j, placement)}`,
+      detail: wireDetail(j, placement),
       at: [pointLabel(j.from, placement), pointLabel(j.to, placement)],
-      notes: ['This carries the supply from the top rail to the bottom one.'],
+      notes: ['This carries the supply from the top rail to the bottom one.', ...notesOf(j)],
       item: { type: 'jumper', id: j.id },
       need: wireItem(j, placement),
       targets: [j.from, j.to],
@@ -255,9 +295,9 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     steps.push({
       group: 'Wires',
       title: rail && rail.kind === 'rail' ? `Wire to the ${railLabel(rail.rail, placement).split(' (')[0]}` : 'Add a link wire',
-      detail: `Jumper wire, ${wireColour(j, placement)}`,
+      detail: wireDetail(j, placement),
       at: ends.map((p) => pointLabel(p, placement)),
-      notes: what.length ? [`Connects ${what.join(' to ')}${rail ? ' to the rail' : ''}.`] : [],
+      notes: [...(what.length ? [`Connects ${what.join(' to ')}${rail ? ' to the rail' : ''}.`] : []), ...notesOf(j)],
       item: { type: 'jumper', id: j.id },
       need: wireItem(j, placement),
       targets: ends,
@@ -351,6 +391,11 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
         break;
       default:
         detail = part.kind;
+    }
+    if (MOUNTS[part.kind]?.style === 'axial') {
+      const [a, b] = part.legs.map((l) => l.hole);
+      const wires = placement.jumpers.filter((j) => liesUnder(j, a, b)).length;
+      if (wires) notes.push(`It lies on top of the flat ${wires === 1 ? 'wire' : 'wires'} under it.`);
     }
     steps.push({
       group: 'Parts',

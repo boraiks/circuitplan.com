@@ -444,6 +444,13 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .edge-choice button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 4px; border: 2px solid var(--line); border-radius: 10px; background: var(--card); font-size: 14px; }
 .edge-choice button:hover { border-color: var(--text-2); }
 .edge-choice button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.edge-choice button:disabled { cursor: not-allowed; opacity: 0.55; }
+.edge-choice button:disabled:hover { border-color: var(--line); }
+.wires-pick { margin-top: 14px; }
+.wires-pick legend { margin-bottom: 8px; }
+.wire-choice { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 0; text-align: center; }
+.wire-choice small { font-size: 12px; font-weight: 400; color: var(--text-2); }
+.rails-pick .wires-note { margin: 8px 0 0; }
 .edge-ink { width: 16px; height: 5px; flex: none; border-radius: 2px; }
 .kit { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); grid-auto-flow: dense; gap: 8px; }
 .kit li[data-wide] { grid-column: span 2; }

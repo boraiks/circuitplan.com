@@ -4,11 +4,13 @@ import type { RailOrder } from '../../core/src/board.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
 import { emptyCircuit } from '../../core/src/draw.ts';
 import { decodeText, importSchematic, ImportError, isSchematicFile, LARGEST_FILE } from '../../core/src/import.ts';
-import type { Placement } from '../../core/src/place.ts';
+import type { Placement, WireStyle } from '../../core/src/place.ts';
 import type { ReadingResult } from '../../core/src/reading.ts';
 import { ShareError, fromShareCode } from '../../core/src/share.ts';
 import type { BuildStep } from '../../core/src/steps.ts';
-import { catalog, prepare } from './data.ts';
+import { catalog, flatFit, prepare } from './data.ts';
+import type { FlatFit, Prepared } from './data.ts';
+import { checkFlatFit } from './flatCheck.ts';
 import { CheckScreen } from './check/CheckScreen.tsx';
 import { DrawScreen } from './check/DrawScreen.tsx';
 import { DebugScreen } from './DebugScreen.tsx';
@@ -36,7 +38,7 @@ import type { Screen } from './route.ts';
 import { FINISH_MS } from './scene/BoardScene.ts';
 import type { ViewMode } from './scene/BoardScene.ts';
 import { has3D } from './scene/has3d.ts';
-import { keepAnswer, keepDrawing, keepGiven, keepPhoto, keepRails, keepWork, keptDrawing, keptPhoto, keptRails, keptWork } from './work.ts';
+import { keepAnswer, keepDrawing, keepGiven, keepPhoto, keepRails, keepWires, keepWork, keptDrawing, keptPhoto, keptRails, keptWires, keptWork } from './work.ts';
 import type { Work } from './work.ts';
 
 const VIEWS: { id: ViewMode; label: string }[] = [
@@ -96,13 +98,35 @@ if (new URLSearchParams(window.location.search).has('review')) window.history.re
 // Laying the circuit out can still fail for a circuit the Check screen let through (a board
 // too small, say). Then Build says so instead of breaking.
 function BuildScreen({ circuit, from, onBack, onNew }: { circuit: Circuit; from: string; onBack: () => void; onNew: () => void }) {
-  const prepared = useMemo(() => {
-    try {
-      return prepare(circuit);
-    } catch (e) {
-      return { error: e instanceof Error ? e.message : String(e) };
-    }
+  // The wires the student has, jumper wires unless they have said so: the board is laid out
+  // again when they change them.
+  const [wires, setWires] = useState<WireStyle>(keptWires);
+  const chooseWires = (w: WireStyle) => {
+    setWires(w);
+    keepWires(w);
+  };
+  // Whether flat wires fit this circuit: worked out at once for a student who builds with them,
+  // otherwise in the background, so that the choice is ready, or shut, before they make it.
+  const [checked, setChecked] = useState<{ circuit: Circuit; fit: FlatFit } | undefined>(() => (keptWires() === 'flat' ? { circuit, fit: flatFit(circuit) } : undefined));
+  const fit: FlatFit = checked?.circuit === circuit ? checked.fit : { kind: 'checking' };
+  useEffect(() => {
+    if (checked?.circuit === circuit) return;
+    return checkFlatFit(circuit, (found) => setChecked({ circuit, fit: found }));
+  }, [circuit, checked]);
+  // Laid out for jumper wires only when that board is shown.
+  const jumper = useMemo(() => {
+    let laid: Prepared | { error: string } | undefined;
+    return () =>
+      (laid ??= (() => {
+        try {
+          return prepare(circuit);
+        } catch (e) {
+          return { error: e instanceof Error ? e.message : String(e) };
+        }
+      })());
   }, [circuit]);
+  const shown: WireStyle = wires === 'flat' && fit.kind === 'fits' ? 'flat' : 'jumper';
+  const prepared = fit.kind === 'fits' && shown === 'flat' ? fit.prepared : jumper();
   if ('error' in prepared) {
     return (
       <main className="main">
@@ -118,10 +142,10 @@ function BuildScreen({ circuit, from, onBack, onNew }: { circuit: Circuit; from:
       </main>
     );
   }
-  return <BuildBoard circuit={circuit} placement={prepared.placement} steps={prepared.steps} onNew={onNew} />;
+  return <BuildBoard circuit={circuit} placement={prepared.placement} steps={prepared.steps} wires={shown} onWires={chooseWires} flat={fit} onNew={onNew} />;
 }
 
-function BuildBoard({ circuit, placement, steps, onNew }: { circuit: Circuit; placement: Placement; steps: BuildStep[]; onNew: () => void }) {
+function BuildBoard({ circuit, placement, steps, wires, onWires, flat, onNew }: { circuit: Circuit; placement: Placement; steps: BuildStep[]; wires: WireStyle; onWires: (w: WireStyle) => void; flat: FlatFit; onNew: () => void }) {
   const [index, setIndex] = useRememberedStep(`circuitplan:step:${circuit.title}`, steps.length);
   const [view, setView] = useState<ViewMode>('tilted');
   const [rails, setRails] = useState(keptRails);
@@ -188,6 +212,9 @@ function BuildBoard({ circuit, placement, steps, onNew }: { circuit: Circuit; pl
         onNext={next}
         rails={rails}
         onRails={chooseRails}
+        wires={wires}
+        onWires={onWires}
+        flat={flat}
         onPicture={has3D ? () => savePicture(shot.current, circuit.title) : undefined}
         feedback={<BuildFeedback circuit={circuit} />}
         onNew={startOver}

@@ -6,6 +6,7 @@ import { RAIL_ORDERS, railOrderId } from '../../core/src/board.ts';
 import type { RailOrder } from '../../core/src/board.ts';
 import { CIRCUIT_FORMAT } from '../../core/src/circuit.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
+import type { WireStyle } from '../../core/src/place.ts';
 import { validateCircuit } from '../../core/src/validate.ts';
 import { catalog } from './data.ts';
 import type { PreparedImage } from './read/image.ts';
@@ -27,6 +28,7 @@ const DRAWING = 'circuitplan:drawing';
 const PHOTO = 'circuitplan:photo';
 const ANSWER = 'circuitplan:answer';
 const RAILS = 'circuitplan:rails';
+const WIRES = 'circuitplan:wires';
 const GIVEN = 'circuitplan:given';
 
 // Storage can be blocked or full. Then the work just isn't kept.
@@ -114,6 +116,10 @@ export const keptGiven = (): string | undefined => (kept(GIVEN) as string | null
 // Which colours are where on the student's board: asked once, and kept for the next circuit.
 export const keepRails = (order: RailOrder): void => keep(RAILS, railOrderId(order));
 export const keptRails = (): RailOrder | undefined => RAIL_ORDERS.find((o) => railOrderId(o) === kept(RAILS));
+
+// The wires the student builds with: jumper wires unless they said flat ones. Kept like the rails.
+export const keepWires = (wires: WireStyle): void => keep(WIRES, wires);
+export const keptWires = (): WireStyle => (kept(WIRES) === 'flat' ? 'flat' : 'jumper');
 
 export function forgetWork(): void {
   for (const key of [WORK, DRAWING, PHOTO, ANSWER, GIVEN]) keep(key, null);

@@ -1,0 +1,239 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "A 555 clocking a 7-segment counter",
+  "supplies": [
+    {
+      "net": "VCC",
+      "volts": 9
+    },
+    {
+      "net": "GND",
+      "volts": 0
+    }
+  ],
+  "parts": [
+    {
+      "ref": "U1",
+      "kind": "ic",
+      "part": "NE555P"
+    },
+    {
+      "ref": "R1",
+      "kind": "resistor",
+      "value": "1k"
+    },
+    {
+      "ref": "R2",
+      "kind": "resistor",
+      "value": "47k"
+    },
+    {
+      "ref": "C1",
+      "kind": "capacitor-polarized",
+      "value": "10u"
+    },
+    {
+      "ref": "C2",
+      "kind": "capacitor",
+      "value": "10n"
+    },
+    {
+      "ref": "U2",
+      "kind": "ic",
+      "part": "CD4026BE"
+    },
+    {
+      "ref": "DS1",
+      "kind": "ic",
+      "part": "SC56-11EWA"
+    },
+    {
+      "ref": "R3",
+      "kind": "resistor",
+      "value": "1k"
+    },
+    {
+      "ref": "R4",
+      "kind": "resistor",
+      "value": "1k"
+    },
+    {
+      "ref": "R5",
+      "kind": "resistor",
+      "value": "1k"
+    },
+    {
+      "ref": "R6",
+      "kind": "resistor",
+      "value": "1k"
+    },
+    {
+      "ref": "R7",
+      "kind": "resistor",
+      "value": "1k"
+    },
+    {
+      "ref": "R8",
+      "kind": "resistor",
+      "value": "1k"
+    },
+    {
+      "ref": "R9",
+      "kind": "resistor",
+      "value": "1k"
+    }
+  ],
+  "nets": [
+    {
+      "name": "VCC",
+      "pins": [
+        "U1.VCC",
+        "U1.RESET",
+        "R1.1",
+        "U2.VDD",
+        "U2.DISPLAY ENABLE IN"
+      ]
+    },
+    {
+      "name": "DISCH",
+      "pins": [
+        "R1.2",
+        "R2.1",
+        "U1.DISCH"
+      ]
+    },
+    {
+      "name": "TIMING",
+      "pins": [
+        "R2.2",
+        "U1.THRES",
+        "U1.TRIG",
+        "C1.+"
+      ]
+    },
+    {
+      "name": "CONT",
+      "pins": [
+        "U1.CONT",
+        "C2.1"
+      ]
+    },
+    {
+      "name": "GND",
+      "pins": [
+        "U1.GND",
+        "C1.-",
+        "C2.2",
+        "U2.VSS",
+        "U2.CLOCK INHIBIT",
+        "U2.RESET",
+        "DS1.COM"
+      ]
+    },
+    {
+      "name": "CLK",
+      "pins": [
+        "U1.OUT",
+        "U2.CLOCK"
+      ]
+    },
+    {
+      "name": "Sa",
+      "pins": [
+        "U2.a",
+        "R3.1"
+      ]
+    },
+    {
+      "name": "Da",
+      "pins": [
+        "R3.2",
+        "DS1.a"
+      ]
+    },
+    {
+      "name": "Sb",
+      "pins": [
+        "U2.b",
+        "R4.1"
+      ]
+    },
+    {
+      "name": "Db",
+      "pins": [
+        "R4.2",
+        "DS1.b"
+      ]
+    },
+    {
+      "name": "Sc",
+      "pins": [
+        "U2.c",
+        "R5.1"
+      ]
+    },
+    {
+      "name": "Dc",
+      "pins": [
+        "R5.2",
+        "DS1.c"
+      ]
+    },
+    {
+      "name": "Sd",
+      "pins": [
+        "U2.d",
+        "R6.1"
+      ]
+    },
+    {
+      "name": "Dd",
+      "pins": [
+        "R6.2",
+        "DS1.d"
+      ]
+    },
+    {
+      "name": "Se",
+      "pins": [
+        "U2.e",
+        "R7.1"
+      ]
+    },
+    {
+      "name": "De",
+      "pins": [
+        "R7.2",
+        "DS1.e"
+      ]
+    },
+    {
+      "name": "Sf",
+      "pins": [
+        "U2.f",
+        "R8.1"
+      ]
+    },
+    {
+      "name": "Df",
+      "pins": [
+        "R8.2",
+        "DS1.f"
+      ]
+    },
+    {
+      "name": "Sg",
+      "pins": [
+        "U2.g",
+        "R9.1"
+      ]
+    },
+    {
+      "name": "Dg",
+      "pins": [
+        "R9.2",
+        "DS1.g"
+      ]
+    }
+  ]
+}

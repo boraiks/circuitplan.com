@@ -265,11 +265,14 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
         );
       case 'wire': {
         const c = WIRE[item.colour ?? 'other'] ?? WIRE.other;
+        // A jumper wire arches; a flat wire is bent square, to lie on the board.
+        const flat = item.label?.startsWith('Flat');
+        const d = flat ? 'M12 32V20H52V32' : 'M12 30C12 6 52 6 52 30';
         return (
           <>
-            <path d="M12 36V30M52 36V30" stroke="#9aa0a6" strokeWidth={2} strokeLinecap="round" />
-            {item.colour === 'black' && <path d="M12 30C12 6 52 6 52 30" fill="none" stroke="var(--rim)" strokeWidth={6.5} strokeLinecap="round" />}
-            <path d="M12 30C12 6 52 6 52 30" fill="none" stroke={c} strokeWidth={4.5} strokeLinecap="round" />
+            <path d={flat ? 'M12 38V32M52 38V32' : 'M12 36V30M52 36V30'} stroke="#9aa0a6" strokeWidth={2} strokeLinecap="round" />
+            {item.colour === 'black' && <path d={d} fill="none" stroke="var(--rim)" strokeWidth={6.5} strokeLinecap="round" strokeLinejoin="round" />}
+            <path d={d} fill="none" stroke={c} strokeWidth={4.5} strokeLinecap="round" strokeLinejoin="round" />
             {/* A female end, for a board's pin: a black housing in place of the metal tip. */}
             {item.label?.startsWith('Female-to-male') && <rect x={8} y={27} width={8} height={12} rx={1.5} fill="#26282b" />}
           </>

@@ -28,6 +28,7 @@ const WIRE_BUDGET: Record<string, number> = {
   'parallel-resistors.json': 2,
   'rc-same-pins.json': 3,
   'series-chain.json': 2,
+  'seven-segment-counter.json': 24,
   'two-chips.json': 16,
 };
 
