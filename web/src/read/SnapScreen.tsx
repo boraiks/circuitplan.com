@@ -130,9 +130,7 @@ export function SnapScreen({ photo, imageError, onFiles, pasting, onPasting, onR
       if (!ctrl.signal.aborted) onRead(result, first.demo);
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
-      // A photo that isn't a schematic at all is not kept, even with the tick.
-      const unreadable = (e instanceof ReadingError && !(e instanceof NotSchematicError)) || (e instanceof ReadFailed && e.why === 'unreadable');
-      if (give && !first.demo && unreadable) void givePhoto(photo, undefined);
+      if (give && !first.demo && (e instanceof ReadingError || (e instanceof ReadFailed && e.why === 'unreadable'))) void givePhoto(photo, undefined);
       setPhase('idle');
       setError(
         e instanceof NotSchematicError ? NOT_SCHEMATIC : e instanceof ReadingError ? UNREADABLE : e instanceof ReadFailed ? FAILED[e.why] : 'Reading failed. Check your connection and try again.',
