@@ -1,0 +1,56 @@
+{
+  "id": "LM747CN",
+  "kind": "ic",
+  "description": "Two op-amps",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "LM747CN",
+  "printedAs": ["LM747", "LM747C", "747"],
+  "note": "V+ A (pin 13) and V+ B (pin 9) are joined inside the chip; wire both to the positive supply.",
+  "gate": "opamp",
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "IN A-", "type": "input", "unit": 1 },
+    { "number": 2, "name": "IN A+", "type": "input", "unit": 1 },
+    { "number": 3, "name": "OFFSET NULL A1", "type": "terminal", "unit": 1, "optional": true },
+    { "number": 4, "name": "V-", "type": "negative-supply" },
+    { "number": 5, "name": "OFFSET NULL B1", "type": "terminal", "unit": 2, "optional": true },
+    { "number": 6, "name": "IN B+", "type": "input", "unit": 2 },
+    { "number": 7, "name": "IN B-", "type": "input", "unit": 2 },
+    { "number": 8, "name": "OFFSET NULL B2", "type": "terminal", "unit": 2, "optional": true },
+    { "number": 9, "name": "V+ B", "type": "supply" },
+    { "number": 10, "name": "OUT B", "type": "output", "unit": 2 },
+    { "number": 11, "name": "NC", "type": "nc" },
+    { "number": 12, "name": "OUT A", "type": "output", "unit": 1 },
+    { "number": 13, "name": "V+ A", "type": "supply" },
+    { "number": 14, "name": "OFFSET NULL A2", "type": "terminal", "unit": 1, "optional": true }
+  ],
+  "limits": {
+    "absoluteMaxSupplyVolts": 36
+  },
+  "source": {
+    "title": "LM747 Dual Operational Amplifier",
+    "document": "SNOS661",
+    "revision": "November 1994 (National Semiconductor datasheet, no revision letter)",
+    "url": "https://www.ti.com/lit/ds/symlink/lm747.pdf",
+    "pinoutPage": 2,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Connection Diagrams, Dual-In-Line Package, top view (order number LM747CN, NS package N14A) on page 2. INVERTING INPUT A is IN A-, NON-INVERTING INPUT A is IN A+, OUTPUT A is OUT A, and the same for B, so that the inputs end in + or -. OFFSET NULL A is printed on both pins 3 and 14 and OFFSET NULL B on both pins 5 and 8; they are numbered here to keep the names unique (A1 = pin 3, A2 = pin 14, B1 = pin 5, B2 = pin 8), in the order the schematic on page 4 has them (3(5) and 14(8)). V+A* (pin 13) and V+B* (pin 9) are joined inside (footnote on page 2). The schematic on page 4 (amplifier A, with amplifier B's pins in parentheses) gives the same pin numbers.",
+    "openPinsReference": "Pages 3 and 4: the offset null pins only trim the input offset (Input Offset Voltage Adjustment Range, page 3), and the schematic on page 4 puts pins 3 and 14 (5 and 8) at the emitters of Q5 and Q6, which have their 1k resistors R1 and R2 to V- inside, so the amplifier works with them open. The datasheet has no application circuit.",
+    "limitsPage": 3,
+    "limitsReference": "Absolute Maximum Ratings on page 3: supply voltage +/-18 V for the LM747C, so 36 V supply to supply. The datasheet has no recommended supply range; the LM747C is specified at +/-15 V (Note 3 on page 4).",
+    "packagePage": 9,
+    "packageReference": "Physical Dimensions, Dual-In-Line Package (N), order number LM747CN, NS package N14A (rev F) on page 9: 14 pins 0.100 inch apart, rows 0.300 to 0.320 inch apart. The package option addendum (page 10) lists only a wafer sale part (LM747 MWC), no PDIP."
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read the pins on page 2, the limits on page 3, and the package on page 9 of the PDF. The schematic on page 4 gives the same pin numbers for both amplifiers, and the footnote on page 2 says V+A and V+B are joined inside."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

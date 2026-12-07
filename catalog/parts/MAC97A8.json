@@ -1,0 +1,41 @@
+{
+  "id": "MAC97A8",
+  "kind": "ic",
+  "description": "Sensitive-gate triac, 0.6 A, 600 V",
+  "manufacturer": "onsemi",
+  "partNumber": "MAC97A8",
+  "printedAs": ["MAC97A8G", "MAC97"],
+  "note": "Its gate needs at most 5 mA to turn it on (7 mA when MT2 is negative and the gate positive), so a microcontroller pin can drive it through a resistor.",
+  "family": "triac",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "MT1", "type": "terminal" },
+    { "number": 2, "name": "G", "type": "terminal" },
+    { "number": 3, "name": "MT2", "type": "terminal" }
+  ],
+  "source": {
+    "title": "MAC97 Series Sensitive Gate Triacs, Silicon Bidirectional Thyristors",
+    "document": "MAC97/D",
+    "revision": "Rev. 10, August 2013",
+    "url": "https://www.onsemi.com/download/data-sheet/pdf/mac97-d.pdf",
+    "pinoutPage": 2,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "Pin assignment table on PDF page 2 (page 1 of the datasheet; PDF page 1 is an onsemi cover page): 1 Main Terminal 1, 2 Gate, 3 Main Terminal 2, TO-92 case 029 style 12. The datasheet prints MT1 and MT2 already. The case 29-11 bottom view on PDF page 9 has the flat side at the top and pin 1 on the left, so pin 1 is on the left with the flat side towards you.",
+    "limitsPage": 2,
+    "limitsReference": "Maximum ratings: VDRM 600 V for the MAC97A8, IT(RMS) 0.6 A (the box beside it says 0.8 A RMS); IGT max 5 mA, 7 mA for MT2(-) G(+), on PDF page 3",
+    "packagePage": 9,
+    "packageReference": "Case 29-11 outline, style 12: pin 1 main terminal 1, 2 gate, 3 main terminal 2; ordering on PDF page 7: MAC97A8G bulk (straight leads)"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pin assignment on page 2, style 12 and the package on page 9 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

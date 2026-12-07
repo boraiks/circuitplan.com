@@ -1,0 +1,48 @@
+{
+  "id": "ICM7555IPAZ",
+  "kind": "ic",
+  "description": "Low-power CMOS timer",
+  "manufacturer": "Renesas",
+  "partNumber": "ICM7555IPAZ",
+  "printedAs": ["ICM7555", "7555"],
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "GND", "type": "ground" },
+    { "number": 2, "name": "TRIG", "type": "input" },
+    { "number": 3, "name": "OUT", "type": "output" },
+    { "number": 4, "name": "RESET", "type": "input" },
+    { "number": 5, "name": "CONT", "type": "input-output" },
+    { "number": 6, "name": "THRES", "type": "input" },
+    { "number": 7, "name": "DISCH", "type": "output" },
+    { "number": 8, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 18 },
+    "absoluteMaxSupplyVolts": 18
+  },
+  "source": {
+    "title": "ICM7555, ICM7556 General Purpose Timers",
+    "document": "FN2867",
+    "revision": "Rev.10.01, March 5, 2020",
+    "url": "https://www.renesas.com/en/document/dst/icm7555-icm7556-datasheet",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Page 1, Pin Configurations, ICM7555 (8 LD PDIP, SOIC) top view; named like NE555P where the meaning is the same: TRIGGER (overbar) is TRIG, OUTPUT is OUT, RESET (overbar) is RESET, CONTROL VOLTAGE is CONT, THRESHOLD is THRES, DISCHARGE is DISCH; VDD kept",
+    "limitsPage": 4,
+    "limitsReference": "Absolute Maximum Ratings on page 3 (+18 V) and Electrical Specifications on page 4 (Supply Voltage, functional operation, 2.0 to 18.0 V)",
+    "packagePage": 2,
+    "packageReference": "Ordering Information: ICM7555IPAZ is an 8 Ld PDIP, drawing E8.3, which page 11 shows with 0.300 inch row spacing"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 3 and 4, and the package on pages 2 and 11 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. The pins were in the same places with the same printed names (TRIGGER and RESET with an overbar, OUTPUT, CONTROL VOLTAGE, THRESHOLD, DISCHARGE), which this file shortens to the NE555P's names as its pin reference says. The supply range was the same."
+    }
+  ]
+}

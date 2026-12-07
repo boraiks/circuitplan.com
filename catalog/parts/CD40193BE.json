@@ -1,0 +1,57 @@
+{
+  "id": "CD40193BE",
+  "kind": "ic",
+  "description": "Presettable 4-bit binary up/down counter, dual clock",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD40193BE",
+  "printedAs": ["40193", "CD40193", "CD40193B", "40193B", "HEF40193", "HEF40193B", "HCF40193"],
+  "note": "To count, hold RESET (pin 14) low, PRESET ENABLE' (pin 11) high, and the clock input you are not using high.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "J2", "type": "input" },
+    { "number": 2, "name": "Q2", "type": "output" },
+    { "number": 3, "name": "Q1", "type": "output" },
+    { "number": 4, "name": "CLOCK DOWN", "type": "input" },
+    { "number": 5, "name": "CLOCK UP", "type": "input" },
+    { "number": 6, "name": "Q3", "type": "output" },
+    { "number": 7, "name": "Q4", "type": "output" },
+    { "number": 8, "name": "VSS", "type": "ground" },
+    { "number": 9, "name": "J4", "type": "input" },
+    { "number": 10, "name": "J3", "type": "input" },
+    { "number": 11, "name": "PRESET ENABLE'", "type": "input" },
+    { "number": 12, "name": "CARRY'", "type": "output" },
+    { "number": 13, "name": "BORROW'", "type": "output" },
+    { "number": 14, "name": "RESET", "type": "input" },
+    { "number": 15, "name": "J1", "type": "input" },
+    { "number": 16, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS Presettable Up/Down Counters (Dual Clock With Reset), CD40192B, CD40193B Types",
+    "document": "SCHS106B",
+    "revision": "B, revised July 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd40193b.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "CD40192B, CD40193B terminal assignment (top view), checked against the functional diagram on page 1 and the CD40193B logic diagram (Fig. 2) on page 2",
+    "limitsPage": 3,
+    "limitsReference": "Maximum ratings and recommended operating conditions",
+    "packagePage": 6,
+    "packageReference": "Package option addendum: CD40193BE is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 3, and the package on page 6 of the PDF. The pages are scans; the terminal assignment, the functional diagram and the CD40193B logic diagram give the same pin numbers. The CD40192B (BCD) shares this pinout."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

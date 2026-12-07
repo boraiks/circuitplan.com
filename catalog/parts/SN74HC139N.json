@@ -1,0 +1,56 @@
+{
+  "id": "SN74HC139N",
+  "kind": "ic",
+  "description": "Two 2 to 4 decoders",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74HC139N",
+  "printedAs": ["74HC139"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "1G'", "type": "input", "unit": 1 },
+    { "number": 2, "name": "1A", "type": "input", "unit": 1 },
+    { "number": 3, "name": "1B", "type": "input", "unit": 1 },
+    { "number": 4, "name": "1Y0", "type": "output", "unit": 1 },
+    { "number": 5, "name": "1Y1", "type": "output", "unit": 1 },
+    { "number": 6, "name": "1Y2", "type": "output", "unit": 1 },
+    { "number": 7, "name": "1Y3", "type": "output", "unit": 1 },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "2Y3", "type": "output", "unit": 2 },
+    { "number": 10, "name": "2Y2", "type": "output", "unit": 2 },
+    { "number": 11, "name": "2Y1", "type": "output", "unit": 2 },
+    { "number": 12, "name": "2Y0", "type": "output", "unit": 2 },
+    { "number": 13, "name": "2B", "type": "input", "unit": 2 },
+    { "number": 14, "name": "2A", "type": "input", "unit": 2 },
+    { "number": 15, "name": "2G'", "type": "input", "unit": 2 },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 6 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "SNx4HC139 Dual 2-Line To 4-Line Decoders/Demultiplexers",
+    "document": "SCLS108E",
+    "revision": "E, revised February 2022",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74hc139.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 4: J, W, D, DB, N, NS or PW package top view (a picture with no figure number and no pin table)",
+    "limitsPage": 4,
+    "limitsReference": "Sections 5.1 Absolute Maximum Ratings and 5.2 Recommended Operating Conditions (SN74HC139 column)",
+    "packagePage": 10,
+    "packageReference": "Package option addendum: SN74HC139N is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 10 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

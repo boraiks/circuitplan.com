@@ -1,0 +1,43 @@
+{
+  "id": "H11AA1",
+  "kind": "ic",
+  "description": "Optocoupler, AC input",
+  "manufacturer": "onsemi",
+  "partNumber": "H11AA1M",
+  "note": "Two LEDs face opposite ways between pins 1 and 2, so the input works with AC or with DC either way round; it still needs a series resistor.",
+  "package": { "type": "DIP", "pins": 6 },
+  "pins": [
+    { "number": 1, "name": "AC1", "type": "terminal" },
+    { "number": 2, "name": "AC2", "type": "terminal" },
+    { "number": 3, "name": "NC", "type": "nc" },
+    { "number": 4, "name": "E", "type": "terminal" },
+    { "number": 5, "name": "C", "type": "terminal" },
+    { "number": 6, "name": "B", "type": "terminal", "optional": true }
+  ],
+  "source": {
+    "title": "6-Pin DIP AC Input Phototransistor Optocouplers, H11AA1M, H11AA4M",
+    "document": "H11AA4M/D",
+    "revision": "Rev. 2, September 2026",
+    "url": "https://www.onsemi.com/pdf/datasheet/h11aa4m-d.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Schematic: two LEDs in inverse parallel between pins 1 and 2 (no names printed), 3 (no label, not connected inside), 4 emitter, 5 collector, 6 base",
+    "openPinsReference": "Page 4, Figures 4 and 5: the CTR is normalized to the base left open (CTRRBE / CTRRBE(OPEN)); page 3 gives the collector emitter leakage ICEO with the base open",
+    "limitsPage": 2,
+    "limitsReference": "Absolute maximum ratings on page 2: LED 60 mA continuous, 1 A peak; transistor 50 mA collector current; collector emitter breakdown 30 V minimum on page 3; no supply pin",
+    "packagePage": 8,
+    "packageReference": "Case 646BX outline: rows 7.62 mm apart; ordering information on page 6: H11AA1M is DIP 6-Pin"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 2 and 3, and the package on page 8 of the PDF. Pins 1 and 2 have no names in the schematic, so they are AC1 and AC2 here; EMITTER, COLLECTOR and BASE are E, C and B, and pin 3, which has no label, is NC."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

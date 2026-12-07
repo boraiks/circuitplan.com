@@ -1,0 +1,50 @@
+{
+  "id": "6N139",
+  "kind": "ic",
+  "description": "High-gain optocoupler, Darlington output",
+  "manufacturer": "Broadcom",
+  "partNumber": "6N139",
+  "note": "Put a 0.1 µF capacitor between pin 8 (VCC) and pin 5 (GND) close to the chip, and a pull-up resistor from pin 6 (VO) to VCC.",
+  "openOutput": true,
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "NC", "type": "nc" },
+    { "number": 2, "name": "A", "type": "terminal" },
+    { "number": 3, "name": "K", "type": "terminal" },
+    { "number": 4, "name": "NC", "type": "nc" },
+    { "number": 5, "name": "GND", "type": "ground" },
+    { "number": 6, "name": "VO", "type": "output" },
+    { "number": 7, "name": "VB", "type": "terminal", "optional": true },
+    { "number": 8, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.5, "max": 18 },
+    "absoluteMaxSupplyVolts": 18
+  },
+  "source": {
+    "title": "HCPL-0700, HCPL-0701, HCNW138, HCNW139, 6N139, 6N138 Low Input Current, High Gain Optocouplers",
+    "document": "AV02-1359EN",
+    "revision": "February 27, 2025",
+    "url": "https://docs.broadcom.com/doc/AV02-1359EN",
+    "pinoutPage": 2,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Functional diagram: 1 NC, 2 anode, 3 cathode, 4 NC, 5 GND, 6 VO, 7 VB, 8 VCC; truth table: LED on gives VO low",
+    "openPinsReference": "Page 15, note 2: the CTR, output and supply current data are given with pin 7 open; note 4: a resistor between pins 5 and 7 is optional and lowers gain and delay time",
+    "limitsPage": 11,
+    "limitsReference": "Recommended operating conditions on page 11: VCC 4.5 V to 18 V, LED 0.5 mA to 12 mA on; absolute maximum ratings on page 11: supply and output voltage -0.5 V to 18 V for the 6N139",
+    "packagePage": 5,
+    "packageReference": "8-Pin DIP package (6N139/6N138) outline: rows 7.62 mm (0.300 inch) apart; ordering information on page 3: 6N139-000E (no option) is the 300 mil DIP-8"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 2, the limits on page 11, and the package on page 5 of the PDF. ANODE and CATHODE are A and K here."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

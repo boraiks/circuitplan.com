@@ -1,0 +1,65 @@
+{
+  "id": "CD4514BE",
+  "kind": "ic",
+  "description": "4-bit latch with 4-to-16 line decoder, selected output high",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4514BE",
+  "printedAs": ["4514", "CD4514", "CD4514B", "4514B", "HEF4514", "HEF4514B", "MC14514", "MC14514B", "HCF4514"],
+  "note": "The selected output goes high and the others stay low; the CD4515B has the same pins but the opposite outputs.",
+  "package": { "type": "DIP", "pins": 24, "wide": true },
+  "pins": [
+    { "number": 1, "name": "STROBE", "type": "input" },
+    { "number": 2, "name": "DATA 1", "type": "input" },
+    { "number": 3, "name": "DATA 2", "type": "input" },
+    { "number": 4, "name": "S7", "type": "output" },
+    { "number": 5, "name": "S6", "type": "output" },
+    { "number": 6, "name": "S5", "type": "output" },
+    { "number": 7, "name": "S4", "type": "output" },
+    { "number": 8, "name": "S3", "type": "output" },
+    { "number": 9, "name": "S1", "type": "output" },
+    { "number": 10, "name": "S2", "type": "output" },
+    { "number": 11, "name": "S0", "type": "output" },
+    { "number": 12, "name": "VSS", "type": "ground" },
+    { "number": 13, "name": "S13", "type": "output" },
+    { "number": 14, "name": "S12", "type": "output" },
+    { "number": 15, "name": "S15", "type": "output" },
+    { "number": 16, "name": "S14", "type": "output" },
+    { "number": 17, "name": "S9", "type": "output" },
+    { "number": 18, "name": "S8", "type": "output" },
+    { "number": 19, "name": "S11", "type": "output" },
+    { "number": 20, "name": "S10", "type": "output" },
+    { "number": 21, "name": "DATA 3", "type": "input" },
+    { "number": 22, "name": "DATA 4", "type": "input" },
+    { "number": 23, "name": "INHIBIT", "type": "input" },
+    { "number": 24, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CD4514B, CD4515B Types: CMOS 4-Bit Latch/4-to-16 Line Decoders",
+    "document": "SCHS074A",
+    "revision": "A, revised June 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4514b.pdf",
+    "pinoutPage": 4,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "CD4514B, CD4515B terminal assignment (top view, 92CS-24554) on page 4; the functional diagram on page 1 gives the same pin numbers for every signal",
+    "limitsPage": 1,
+    "limitsReference": "Maximum ratings (DC supply-voltage range -0.5 V to +20 V) and recommended operating conditions (supply-voltage range 3 V to 18 V), both on page 1",
+    "packagePage": 14,
+    "packageReference": "N (R-PDIP-T**) plastic dual-in-line outline (MPDI008), 24 pins shown: the end view puts the two rows 0.590 to 0.610 inch (14.99 to 15.49 mm) apart, so the PDIP is 0.6 inch wide; page 1 says the E suffix is the plastic dual-in-line package. The package option addendum (page 5) no longer lists a PDIP, only CDIP (J) and SOIC (DW)."
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 4, the limits on page 1, and the package on page 14 of the PDF. The scanned terminal assignment and the functional diagram on page 1 agree on every pin; the outputs are printed S0 to S15 without an overbar on both parts."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

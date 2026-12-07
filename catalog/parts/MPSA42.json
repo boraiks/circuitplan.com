@@ -1,0 +1,40 @@
+{
+  "id": "MPSA42",
+  "kind": "ic",
+  "description": "High-voltage NPN transistor",
+  "manufacturer": "onsemi",
+  "partNumber": "MPSA42",
+  "printedAs": ["MPSA43"],
+  "note": "Other makers' MPSA42 may have the legs in a different order, so check the datasheet of the brand you have.",
+  "family": "transistor",
+  "polarity": "npn",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "E", "type": "terminal" },
+    { "number": 2, "name": "B", "type": "terminal" },
+    { "number": 3, "name": "C", "type": "terminal" }
+  ],
+  "source": {
+    "title": "MPSA42, MPSA43, High Voltage Transistors, NPN Silicon",
+    "document": "MPSA42/D",
+    "revision": "Rev. 8, February 2013",
+    "url": "https://www.onsemi.com/pdf/datasheet/mpsa42-d.pdf",
+    "pinoutPage": 2,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "Symbol with 1 emitter, 2 base, 3 collector, and the TO-92 drawing (case 29-11); page 1 of the PDF is the onsemi cover sheet. The case 29-11 outline on page 7 draws the front view with the rounded back dashed, so the flat side is in front, and its end view from below has the flat side at the top and pin 1 on the left, so no conversion was needed; style 1 on the same page is 1 emitter, 2 base, 3 collector",
+    "packagePage": 7,
+    "packageReference": "Case 29-11 outline (issue AN), straight lead and bent lead; page 4 lists MPSA42G and the reel and ammo versions in TO-92"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 2, and the package on page 7 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

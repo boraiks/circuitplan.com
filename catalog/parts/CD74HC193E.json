@@ -1,0 +1,56 @@
+{
+  "id": "CD74HC193E",
+  "kind": "ic",
+  "description": "4-bit up/down counter with two clocks",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD74HC193E",
+  "printedAs": ["74HC193"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "P1", "type": "input" },
+    { "number": 2, "name": "Q1", "type": "output" },
+    { "number": 3, "name": "Q0", "type": "output" },
+    { "number": 4, "name": "CPD", "type": "input" },
+    { "number": 5, "name": "CPU", "type": "input" },
+    { "number": 6, "name": "Q2", "type": "output" },
+    { "number": 7, "name": "Q3", "type": "output" },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "P3", "type": "input" },
+    { "number": 10, "name": "P2", "type": "input" },
+    { "number": 11, "name": "PL'", "type": "input" },
+    { "number": 12, "name": "TCU", "type": "output" },
+    { "number": 13, "name": "TCD", "type": "output" },
+    { "number": 14, "name": "MR", "type": "input" },
+    { "number": 15, "name": "P0", "type": "input" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 6 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "CD54/74HC192, CD54/74HC193, CD54/74HCT193 High-Speed CMOS Logic Presettable Synchronous 4-Bit Up/Down Counters",
+    "document": "SCHS163F",
+    "revision": "F, revised October 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd74hc193.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Pinout on page 1: CD74HC192 (PDIP, SOP, TSSOP) and CD74HC193 (PDIP, SOIC) top view",
+    "limitsPage": 3,
+    "limitsReference": "Absolute Maximum Ratings and Operating Conditions (HC Types)",
+    "packagePage": 11,
+    "packageReference": "Package option addendum: CD74HC193E is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 3, and the package on page 11 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

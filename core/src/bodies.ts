@@ -17,11 +17,12 @@ export type Footprint =
 // 1/4 W resistor 6.3 x 2.3 mm, small signal diode 4 x 2 mm, ceramic disc about 5 mm wide,
 // 5 mm LED (5.6 mm at the rim), small electrolytic 5 mm across. Rounded up a little for a
 // finger's clearance. Inductor 7.11 x 2.79 mm, photoresistor 5.1 mm across, thermistor 3.8 mm
-// across: from the datasheets named in catalog/basics.json.
+// across, diac 4.5 x 2 mm, microphone 9.7 mm across: from the datasheets named in catalog/basics.json.
 const BODY: Partial<Record<PartKind, { kind: 'box'; length: number; width: number } | { kind: 'circle'; r: number }>> = {
   resistor: { kind: 'box', length: 2.5, width: 0.95 },
   diode: { kind: 'box', length: 1.7, width: 0.85 },
   zener: { kind: 'box', length: 1.7, width: 0.85 },
+  diac: { kind: 'box', length: 1.8, width: 0.85 },
   capacitor: { kind: 'box', length: 2.0, width: 0.55 },
   'capacitor-polarized': { kind: 'circle', r: 1.0 },
   inductor: { kind: 'box', length: 2.8, width: 1.1 },
@@ -31,6 +32,10 @@ const BODY: Partial<Record<PartKind, { kind: 'box'; length: number; width: numbe
   // (document 83055, page 4). 5.6 mm is used here; the placer's smallest gap covers most of
   // the rest. TODO: use 5.8 mm once the placer keeps wires off standing parts with it.
   led: { kind: 'circle', r: 1.1 },
+  // A 5 mm photodiode or phototransistor is an LED's body: a 5.75 mm rim on the Vishay BPV10 and BPW96.
+  photodiode: { kind: 'circle', r: 1.1 },
+  phototransistor: { kind: 'circle', r: 1.1 },
+  microphone: { kind: 'circle', r: 2.0 },
 };
 
 export function partFootprint(kind: PartKind, a: Hole, b: Hole): Footprint | undefined {
@@ -46,9 +51,10 @@ export function partFootprint(kind: PartKind, a: Hole, b: Hole): Footprint | und
   return { shape: 'box', minX: x - hx, maxX: x + hx, minZ: z - hz, maxZ: z + hz };
 }
 
-// A DIP body sits over the channel between rows e and f.
-export function chipFootprint(startCol: number, pinCount: number): Footprint {
-  return { shape: 'box', minX: startCol - 0.45, maxX: startCol + pinCount / 2 - 1 + 0.45, minZ: rowY('e') + 0.35, maxZ: rowY('f') - 0.35 };
+// A DIP body sits over the channel between rows e and f; a wide one between rows c and g, over
+// the holes of rows d, e and f.
+export function chipFootprint(startCol: number, pinCount: number, wide = false): Footprint {
+  return { shape: 'box', minX: startCol - 0.45, maxX: startCol + pinCount / 2 - 1 + 0.45, minZ: rowY(wide ? 'c' : 'e') + 0.35, maxZ: rowY(wide ? 'g' : 'f') - 0.35 };
 }
 
 // Gap between two footprints (negative when they overlap).

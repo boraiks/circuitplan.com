@@ -1,0 +1,57 @@
+{
+  "id": "SG3525AN",
+  "kind": "ic",
+  "description": "Pulse-width modulation controller with two totem-pole outputs",
+  "manufacturer": "onsemi",
+  "partNumber": "SG3525AN",
+  "printedAs": ["SG3525A", "SG3525", "SG3525ANG"],
+  "note": "VCC (pin 15) powers the chip and VC (pin 13) its two output stages: wire both.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "Inv. Input", "type": "input" },
+    { "number": 2, "name": "Noninv. Input", "type": "input" },
+    { "number": 3, "name": "Sync'", "type": "input" },
+    { "number": 4, "name": "OSC. Output", "type": "output" },
+    { "number": 5, "name": "CT", "type": "terminal" },
+    { "number": 6, "name": "RT", "type": "terminal" },
+    { "number": 7, "name": "Discharge", "type": "terminal" },
+    { "number": 8, "name": "Soft-Start", "type": "terminal" },
+    { "number": 9, "name": "Compensation", "type": "output" },
+    { "number": 10, "name": "Shutdown", "type": "input" },
+    { "number": 11, "name": "Output A", "type": "output" },
+    { "number": 12, "name": "Ground", "type": "ground" },
+    { "number": 13, "name": "VC", "type": "supply" },
+    { "number": 14, "name": "Output B", "type": "output" },
+    { "number": 15, "name": "VCC", "type": "supply" },
+    { "number": 16, "name": "Vref", "type": "output" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 8, "max": 35 },
+    "absoluteMaxSupplyVolts": 40
+  },
+  "source": {
+    "title": "SG3525A Pulse Width Modulator Control Circuit",
+    "document": "SG3525A/D",
+    "revision": "Rev. 7, February 2024",
+    "url": "https://www.onsemi.com/pdf/datasheet/sg3525a-d.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Page 1, Pin Connections (Top View); Sync is printed with an overbar, CT, RT, VC, VCC and Vref with subscripts; the double space in \"Noninv.  Input\" is one space here. Pin 9 (Compensation) is the error amplifier's output in Figure 1 on page 2",
+    "limitsPage": 3,
+    "limitsReference": "Maximum Ratings (VCC and VC +40 V) and Recommended Operating Conditions (VCC 8.0 to 35 V, VC 4.5 to 35 V), both on page 3",
+    "packagePage": 8,
+    "packageReference": "Ordering information on page 2: SG3525ANG is PDIP-16 (N suffix, case 648-08); the case 648-08 outline on page 8 gives row spacing E of 0.300 to 0.325 inch"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 3, and the package on pages 2 and 8 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin numbers and names, and the supply range, were the same, except that it left out the line over Sync on pin 3, which the drawing on page 1 shows."
+    }
+  ]
+}

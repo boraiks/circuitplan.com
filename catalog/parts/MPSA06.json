@@ -1,0 +1,40 @@
+{
+  "id": "MPSA06",
+  "kind": "ic",
+  "description": "NPN transistor, 0.5 A, 80 V",
+  "manufacturer": "Diotec",
+  "partNumber": "MPSA06",
+  "family": "transistor",
+  "polarity": "npn",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "E", "type": "terminal" },
+    { "number": 2, "name": "B", "type": "terminal" },
+    { "number": 3, "name": "C", "type": "terminal" }
+  ],
+  "source": {
+    "title": "MPSA06 General Purpose NPN Transistors",
+    "document": "MPSA06",
+    "revision": "Version 2026-03-30",
+    "url": "https://diotec.com/request/datasheet/mpsa06.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "Symbol with E (1), B (2), C (3), and the TO-92 drawing (A) with the flat marked face towards you and legs 1, 2, 3 from the left",
+    "limitsPage": 1,
+    "limitsReference": "Maximum ratings: VCEO 80 V, IC 500 mA DC",
+    "packagePage": 2,
+    "packageReference": "TO-92 (10D3) dimensions: (A) taped in ammo pack with 2.54 mm lead raster, (B) bulk with 1.27 mm raster on request; page 1 names the case TO-92"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, and the package on page 2 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

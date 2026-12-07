@@ -1,0 +1,39 @@
+{
+  "id": "IRF510",
+  "kind": "ic",
+  "description": "N-channel power MOSFET",
+  "manufacturer": "Vishay",
+  "partNumber": "IRF510",
+  "printedAs": ["IRF510PBF"],
+  "family": "mosfet",
+  "polarity": "n",
+  "package": { "type": "TO-220", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "G", "type": "terminal" },
+    { "number": 2, "name": "D", "type": "terminal" },
+    { "number": 3, "name": "S", "type": "terminal" }
+  ],
+  "source": {
+    "title": "IRF510 Power MOSFET",
+    "document": "91015",
+    "revision": "Rev. D, 02-Aug-2021",
+    "url": "https://www.vishay.com/docs/91015/irf510.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "MARKING_TOWARDS_YOU",
+    "pinoutReference": "The TO-220AB picture with G, D, S (legs not numbered; marked black face in front, G, D, S from the left, so numbered 1, 2, 3 from the left)",
+    "packagePage": 1,
+    "packageReference": "TO-220AB picture and the ordering information (IRF510PbF, TO-220AB) on the same page"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, and the package on page 1 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

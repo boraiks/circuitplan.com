@@ -1,0 +1,49 @@
+{
+  "id": "LM2907N-8",
+  "kind": "ic",
+  "description": "Frequency to voltage converter",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "LM2907N-8",
+  "printedAs": ["LM2907-8"],
+  "note": "This is the 8-pin LM2907; the 14-pin LM2907N has its pins in a different order. Pin 8 (TACH-/GND) is its ground and must be wired to ground.",
+  "openOutput": true,
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "TACH+", "type": "input" },
+    { "number": 2, "name": "CP1", "type": "terminal" },
+    { "number": 3, "name": "CP2/IN+", "type": "input-output" },
+    { "number": 4, "name": "EMIT", "type": "terminal" },
+    { "number": 5, "name": "COL", "type": "output" },
+    { "number": 6, "name": "V+", "type": "supply" },
+    { "number": 7, "name": "IN-", "type": "input" },
+    { "number": 8, "name": "TACH-/GND", "type": "ground" }
+  ],
+  "limits": {
+    "absoluteMaxSupplyVolts": 28
+  },
+  "source": {
+    "title": "LM2907 and LM2917 Frequency to Voltage Converter",
+    "document": "SNAS555D",
+    "revision": "D, revised December 2016",
+    "url": "https://www.ti.com/lit/ds/symlink/lm2907-n.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 6, P and D package (8-pin PDIP and SOIC, top view) and Pin Functions: 8 Pins; the drawing prints TACH-/GND and IN- with a long dash. TACH-/GND is ground here because the table says it is joined to ground inside and must be tied to ground. EMIT and COL are the ends of the floating output transistor: COL is the output and EMIT a terminal, like LM311P's COL OUT and EMIT OUT, although the table types COL as I and EMIT as O",
+    "limitsPage": 5,
+    "limitsReference": "Section 7.1 on page 5: supply voltage 28 V. Section 7.3 gives no supply range (Section 11, Power Supply Recommendations, on page 27 says up to 28 V), so none is stored",
+    "packagePage": 30,
+    "packageReference": "Package option addendum: LM2907N-8/NOPB is PDIP (P), 8 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on page 5, and the package on page 30 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

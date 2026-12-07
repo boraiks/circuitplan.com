@@ -1,0 +1,40 @@
+{
+  "id": "LM317LZ",
+  "kind": "ic",
+  "description": "Adjustable regulator, small",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "LM317LZ",
+  "printedAs": ["LM317L", "LM317L-N"],
+  "family": "regulator",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "ADJ", "type": "terminal" },
+    { "number": 2, "name": "OUT", "type": "output" },
+    { "number": 3, "name": "IN", "type": "supply" }
+  ],
+  "source": {
+    "title": "LM317L-N Wide VIN 100-mA Adjustable Voltage Regulator",
+    "document": "SNVS775L",
+    "revision": "L, revised January 2018",
+    "url": "https://www.ti.com/lit/ds/symlink/lm317l-n.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "LP plastic package, 3-pin TO-92, bottom view, drawn with the flat side at the top: ADJ, VOUT, VIN from the left, which is the same order with the flat side towards you and legs down; the Pin Functions table gives ADJ 1, VOUT 2, VIN 3",
+    "limitsPage": 5,
+    "limitsReference": "Absolute Maximum Ratings on page 4: input-output voltage differential 40 V; Electrical Characteristics on page 5 specified for 3 V to 40 V from input to output. No supply range is stored because the input range depends on the output voltage it is set to",
+    "packagePage": 29,
+    "packageReference": "Package option addendum: LM317LZ/NOPB is TO-92 (LP), 3 pins, Active; LP0003A TO-92 outline on page 39"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3 and the package on pages 29 and 39 of the PDF. VIN and VOUT are IN and OUT here. The input-to-output limits are on pages 4 and 5; no limits are stored, as for LM317KCS."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { Gate as GateKind } from '../../../core/src/catalog.ts';
-import { GATE_REACH, isTransistor } from './schematic.ts';
+import { byPartNumber, GATE_REACH } from './schematic.ts';
 import type { Box, Drawing, PartGeo, PinGeo, Pt, SupplyMark, TerminalMark } from './schematic.ts';
 import { distanceTo, usePaper } from './paper.ts';
 import type { Paper } from './paper.ts';
@@ -88,6 +88,15 @@ export function Symbol({ g }: { g: PartGeo }) {
           <path d="M-15 -15h6M-12 -18v6" />
         </>
       );
+    case 'diac':
+      // Two diodes the opposite ways between two bars, with no gate.
+      return (
+        <>
+          <path d="M-20 0H-6M6 0H20" />
+          <path d="M-6 -11V-1L6 -6ZM6 1V11L-6 6Z" className="sch-fill" />
+          <path d="M-6 -12V12M6 -12V12" className="sch-thick" />
+        </>
+      );
     case 'zener':
     case 'led':
     case 'diode':
@@ -97,6 +106,38 @@ export function Symbol({ g }: { g: PartGeo }) {
           <path d="M-8 -9L-8 9L8 0Z" className="sch-fill" />
           <path d={g.part.kind === 'zener' ? 'M3 -13L8 -9V9L13 13' : 'M8 -9V9'} className="sch-thick" />
           {g.part.kind === 'led' && <path d="M1 -12l7 -7m-3 0h3v3M6 -9l7 -7m-3 0h3v3" />}
+        </>
+      );
+    case 'photodiode':
+      // A diode with the light coming in.
+      return (
+        <>
+          <path d="M-20 0H-8M8 0H20" />
+          <path d="M-8 -9L-8 9L8 0Z" className="sch-fill" />
+          <path d="M8 -9V9" className="sch-thick" />
+          <path d="M8 -22l-6 6m3 0h-3v-3M15 -19l-6 6m3 0h-3v-3" />
+        </>
+      );
+    case 'phototransistor':
+      // A transistor in a circle with no base lead: the light coming in takes its place. The
+      // collector is on the left, the emitter, with its arrow, on the right.
+      return (
+        <>
+          <circle cx={0} cy={2} r={12} className="sch-fill" />
+          <path d="M-20 0H-10L-3 7M3 7L10 0H20" />
+          <path d="M-7 7H7" className="sch-thick" />
+          <path d="M10 0l-4.7 1.7M10 0l-1.7 4.7" />
+          <path d="M-9 24l5 -7m-3 0h3v3M-2 24l5 -7m-3 0h3v3" />
+        </>
+      );
+    case 'microphone':
+      // A circle with a bar on the side of the plus pin.
+      return (
+        <>
+          <path d="M-20 0H-10M10 0H20" />
+          <circle cx={0} cy={0} r={10} className="sch-fill" />
+          <path d="M-10 -10V10" className="sch-thick" />
+          <path d="M-17 -9h5M-14.5 -11.5v5" />
         </>
       );
     default:
@@ -307,6 +348,75 @@ export function DeviceDrawing({ g }: { g: PartGeo }) {
           <path d="M-24 -18h6m-3 -3v6" />
         </>
       );
+    case 'speaker':
+      return (
+        <>
+          <path d="M-30 -10H-8M-30 10H-8" />
+          <rect x={-8} y={-12} width={8} height={24} className="sch-fill" />
+          <path d="M0 -12L14 -22V22L0 12" className="sch-fill" />
+        </>
+      );
+    case 'scr':
+      // A diode, anode up, with the gate at its cathode.
+      return (
+        <>
+          <path d="M0 -30V-8M0 8V30" />
+          <path d="M-9 -8H9L0 8Z" className="sch-fill" />
+          <path d="M-9 8H9" className="sch-thick" />
+          <path d="M-30 20H-12L-5 9" />
+        </>
+      );
+    case 'triac':
+      // Two diodes the opposite ways between two bars, MT2 up, with the gate at MT1.
+      return (
+        <>
+          <path d="M0 -30V-8M0 8V30" />
+          <path d="M-12 -8H-1L-6.5 8ZM1 8H12L6.5 -8Z" className="sch-fill" />
+          <path d="M-12 -8H12M-12 8H12" className="sch-thick" />
+          <path d="M-30 20H-13L-8 9" />
+        </>
+      );
+    case 'put':
+      // A diode, anode up, with the gate on the anode side.
+      return (
+        <>
+          <path d="M0 -30V-8M0 8V30" />
+          <path d="M-9 -8H9L0 8Z" className="sch-fill" />
+          <path d="M-9 8H9" className="sch-thick" />
+          <path d="M-30 -20H-14L-6 -5" />
+        </>
+      );
+    case 'ujt':
+      // A bar with a base at each end, and the emitter slanting into it with its arrow.
+      return (
+        <>
+          <circle cx={2} cy={0} r={18} className="sch-fill" />
+          <path d="M2 -12V12" className="sch-thick" />
+          <path d="M2 -8H10V-30M2 8H10V30" />
+          <path d="M-30 10H-14L1 2" />
+          <path d="M-6.6 9.5L-2.8 4L-9.5 4.2" />
+        </>
+      );
+    case 'relay': {
+      // The coil, and for each pole a contact that rests on NC until the coil pulls it to NO.
+      const two = g.pins.some((p) => p.name === 'COM2');
+      const pole = (x: number) => (
+        <>
+          <path d={`M${x - 10} -30V-12H${x - 4}M${x + 10} -30V-12H${x + 4}M${x} 30V12`} />
+          <path d={`M${x} 12L${x - 5} -11`} />
+          <circle cx={x} cy={12} r={2.5} className="sch-fill" />
+        </>
+      );
+      return (
+        <>
+          <path d="M-30 -30V-9M-30 9V30" />
+          <rect x={-35} y={-9} width={10} height={18} className="sch-fill" />
+          <path d={`M-25 0H${two ? 27 : -3}`} strokeDasharray="3 3" />
+          {pole(0)}
+          {two && pole(30)}
+        </>
+      );
+    }
     default:
       return null;
   }
@@ -370,7 +480,7 @@ export function PartSymbol({ g, drawing }: { g: PartGeo; drawing: Drawing }) {
   const beside = { x: g.x + side * (g.gate ? half.x + 6 : ['resistor', 'inductor', 'thermistor'].includes(g.part.kind) ? 20 : g.part.kind === 'photoresistor' ? 28 : 25), y: g.y - 3, anchor: side > 0 ? ('start' as const) : ('end' as const) };
   const name = g.chip
     ? { x: g.x, y: g.y - 4, anchor: 'middle' as const }
-    : isTransistor(g.symbol)
+    : byPartNumber(g.symbol)
     ? transistorName(drawing, g)
     : vertical
       ? beside

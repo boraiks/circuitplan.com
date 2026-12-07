@@ -1,0 +1,49 @@
+{
+  "id": "IR2111PBF",
+  "kind": "ic",
+  "description": "Half-bridge MOSFET gate driver",
+  "manufacturer": "Infineon",
+  "partNumber": "IR2111PBF",
+  "printedAs": ["IR2111"],
+  "note": "VB and VS are the floating high-side supply: the bootstrap capacitor goes between them and VS goes to the point between the two transistors, not to ground.",
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "VCC", "type": "supply" },
+    { "number": 2, "name": "IN", "type": "input" },
+    { "number": 3, "name": "COM", "type": "ground" },
+    { "number": 4, "name": "LO", "type": "output" },
+    { "number": 5, "name": "NC", "type": "nc" },
+    { "number": 6, "name": "VS", "type": "terminal" },
+    { "number": 7, "name": "HO", "type": "output" },
+    { "number": 8, "name": "VB", "type": "terminal" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 10, "max": 20 },
+    "absoluteMaxSupplyVolts": 25
+  },
+  "source": {
+    "title": "IR2111(S) & (PbF) Half-Bridge Driver",
+    "document": "PD60028",
+    "revision": "M, 4/12/2004",
+    "url": "https://www.infineon.com/assets/row/public/documents/24/49/infineon-ir2111-ds-en.pdf",
+    "pinoutPage": 4,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Page 4, Lead Assignments, 8 Lead DIP (IR2111), with the Lead Definitions on the same page. Pin 5 has no name in the drawing and is NC here. VB and VS (high side floating supply and its return) are terminals, not supply and ground, because VS goes to the switching point",
+    "limitsPage": 2,
+    "limitsReference": "Page 2: Recommended Operating Conditions, VCC (low side and logic fixed supply) 10 to 20 V; Absolute Maximum Ratings, VCC -0.3 to 25 V; both referenced to COM",
+    "packagePage": 14,
+    "packageReference": "Order information on page 15: the 8-lead PDIP IR2111 is ordered as IR2111PbF (lead free); the 8-lead PDIP outline (MS-001AB) on page 14 gives 7.62 mm (0.300 inch) row spacing"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 4, the limits on page 2, and the package on pages 14 and 15 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

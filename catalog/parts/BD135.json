@@ -4,7 +4,7 @@
   "description": "NPN power transistor",
   "manufacturer": "onsemi",
   "partNumber": "BD135",
-  "printedAs": ["BD135G", "BD137", "BD137G", "BD139", "BD139G"],
+  "printedAs": ["BD135G", "BD137", "BD137G"],
   "family": "transistor",
   "polarity": "npn",
   "package": { "type": "TO-225", "pins": 3 },

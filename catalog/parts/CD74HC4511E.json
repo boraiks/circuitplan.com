@@ -1,0 +1,57 @@
+{
+  "id": "CD74HC4511E",
+  "kind": "ic",
+  "description": "BCD to 7-segment decoder for common cathode displays",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD74HC4511E",
+  "printedAs": ["74HC4511"],
+  "note": "Takes 2 V to 6 V only, so not the 9 V or 12 V a CD4511B circuit may use.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "D1", "type": "input" },
+    { "number": 2, "name": "D2", "type": "input" },
+    { "number": 3, "name": "LT'", "type": "input" },
+    { "number": 4, "name": "BL'", "type": "input" },
+    { "number": 5, "name": "LE'", "type": "input" },
+    { "number": 6, "name": "D3", "type": "input" },
+    { "number": 7, "name": "D0", "type": "input" },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "e", "type": "output" },
+    { "number": 10, "name": "d", "type": "output" },
+    { "number": 11, "name": "c", "type": "output" },
+    { "number": 12, "name": "b", "type": "output" },
+    { "number": 13, "name": "a", "type": "output" },
+    { "number": 14, "name": "g", "type": "output" },
+    { "number": 15, "name": "f", "type": "output" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 6 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "CDx4HC4511, CD74HCT4511 BCD-to-7 Segment Latch/Decoder/Drivers",
+    "document": "SCHS279E",
+    "revision": "E, revised August 2022",
+    "url": "https://www.ti.com/lit/ds/symlink/cd74hc4511.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 4 Pin Configuration and Functions: J, N, D, PW package top view",
+    "limitsPage": 4,
+    "limitsReference": "Absolute Maximum Ratings and Recommended Operating Conditions for 'HC4511",
+    "packagePage": 18,
+    "packageReference": "Package option addendum: CD74HC4511E is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 18 of the PDF. LE has a bar over it in the pinout and in Table 7-1 on page 10, so it is LE'."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

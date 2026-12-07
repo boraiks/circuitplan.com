@@ -1,0 +1,49 @@
+{
+  "id": "AD633JNZ",
+  "kind": "ic",
+  "description": "Four-quadrant analog multiplier",
+  "manufacturer": "Analog Devices",
+  "partNumber": "AD633JNZ",
+  "printedAs": ["AD633", "AD633JN"],
+  "note": "The SOIC version of the AD633 has its legs in a different order; this is the PDIP pinout.",
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "X1", "type": "input" },
+    { "number": 2, "name": "X2", "type": "input" },
+    { "number": 3, "name": "Y1", "type": "input" },
+    { "number": 4, "name": "Y2", "type": "input" },
+    { "number": 5, "name": "-VS", "type": "negative-supply" },
+    { "number": 6, "name": "Z", "type": "input" },
+    { "number": 7, "name": "W", "type": "output" },
+    { "number": 8, "name": "+VS", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 16, "max": 36 },
+    "absoluteMaxSupplyVolts": 36
+  },
+  "source": {
+    "title": "AD633 Low Cost Analog Multiplier",
+    "document": "D00786-0-3/15(K)",
+    "revision": "Rev. K, March 2015",
+    "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/AD633.pdf",
+    "pinoutPage": 5,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Page 5, Figure 2 (8-lead PDIP, AD633JN/AD633AN) and Table 4 (8-lead PDIP pin function descriptions); the SOIC pinout in Figure 3 is different",
+    "limitsPage": 3,
+    "limitsReference": "Table 1 Power Supply Operating Range +/-8 to +/-18 V on page 3, and Absolute Maximum Ratings +/-18 V on page 4; supply to supply, so 16 to 36 V and 36 V",
+    "packagePage": 20,
+    "packageReference": "Ordering Guide: AD633JNZ is an 8-lead PDIP, N-8, which page 19 shows as JEDEC MS-001 with 0.300 inch row spacing"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 5, the limits on pages 3 and 4, and the package on pages 19 and 20 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

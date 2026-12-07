@@ -1,0 +1,42 @@
+{
+  "id": "BC639",
+  "kind": "ic",
+  "description": "NPN transistor, 1 A, 80 V",
+  "manufacturer": "onsemi",
+  "partNumber": "BC639",
+  "printedAs": ["BC639-16"],
+  "note": "The middle leg is the collector (E, C, B), not the base as on a BC547.",
+  "family": "transistor",
+  "polarity": "npn",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "E", "type": "terminal" },
+    { "number": 2, "name": "C", "type": "terminal" },
+    { "number": 3, "name": "B", "type": "terminal" }
+  ],
+  "source": {
+    "title": "BC637, BC639, BC639-16 High Current Transistors, NPN Silicon",
+    "document": "BC637/D",
+    "revision": "Rev. 2, March 2026",
+    "url": "https://www.onsemi.com/download/data-sheet/pdf/bc637-d.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "Symbol with 1 emitter, 2 collector, 3 base, and the TO-92 drawing (case 29, style 14). The case 29-11 outline on page 5 has an end view from below with the flat side at the top and pin 1 on the left, so the front view has the flat side in front and no conversion was needed; style 14 on page 6 is 1 emitter, 2 collector, 3 base",
+    "limitsPage": 1,
+    "limitsReference": "Maximum ratings: VCEO 80 V for the BC639, IC 1.0 A continuous",
+    "packagePage": 5,
+    "packageReference": "Case 29-11 outline (issue AM), straight lead and bent lead; page 2 lists BC639G (bulk), BC639RL1G, BC639ZL1G and BC639-16ZL1G in TO-92"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, style 14 on page 6, and the package on page 5 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

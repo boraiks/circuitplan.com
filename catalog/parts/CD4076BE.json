@@ -1,0 +1,57 @@
+{
+  "id": "CD4076BE",
+  "kind": "ic",
+  "description": "4-bit D-type register with 3-state outputs",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4076BE",
+  "printedAs": ["4076", "CD4076", "CD4076B", "4076B", "HEF4076", "HEF4076B", "MC14076", "MC14076B", "HCF4076"],
+  "note": "M and N (pins 1, 2) must both be low for the Q outputs to drive, and G1 and G2 (pins 9, 10) both low for the clock to load the DATA inputs.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "M", "type": "input" },
+    { "number": 2, "name": "N", "type": "input" },
+    { "number": 3, "name": "Q1", "type": "output" },
+    { "number": 4, "name": "Q2", "type": "output" },
+    { "number": 5, "name": "Q3", "type": "output" },
+    { "number": 6, "name": "Q4", "type": "output" },
+    { "number": 7, "name": "CLOCK", "type": "input" },
+    { "number": 8, "name": "VSS", "type": "ground" },
+    { "number": 9, "name": "G1", "type": "input" },
+    { "number": 10, "name": "G2", "type": "input" },
+    { "number": 11, "name": "DATA 4", "type": "input" },
+    { "number": 12, "name": "DATA 3", "type": "input" },
+    { "number": 13, "name": "DATA 2", "type": "input" },
+    { "number": 14, "name": "DATA 1", "type": "input" },
+    { "number": 15, "name": "RESET", "type": "input" },
+    { "number": 16, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS 4-Bit D-Type Registers, CD4076B Types",
+    "document": "SCHS058C",
+    "revision": "C, revised October 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4076b.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal assignment (top view), where a brace names M and N OUTPUT DISABLE and G1 and G2 DATA INPUT DISABLE; checked against the functional diagram on page 1 and the logic diagram (Fig. 8) on page 2",
+    "limitsPage": 1,
+    "limitsReference": "Recommended operating conditions on page 1; maximum ratings (DC supply -0.5 V to +20 V) on page 2",
+    "packagePage": 5,
+    "packageReference": "Package option addendum (dated 5-Dec-2026): CD4076BE is PDIP (N), 16 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 1 and 2, and the package on page 5 of the PDF. The pins are named by their own labels (M, N, G1, G2) without the brace text. The note comes from the description on page 1."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "id": "LM79L12ACZ",
+  "kind": "ic",
+  "description": "-12 V regulator, small",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "LM79L12ACZ",
+  "printedAs": ["79L12", "LM79L12", "LM79L12A", "MC79L12", "MC79L12A", "L79L12", "UA79L12"],
+  "family": "regulator",
+  "outputVolts": -12,
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "GND", "type": "ground" },
+    { "number": 2, "name": "IN", "type": "negative-supply" },
+    { "number": 3, "name": "OUT", "type": "output" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 14.8, "max": 27 },
+    "absoluteMaxSupplyVolts": 35
+  },
+  "source": {
+    "title": "LM79LXXAC Series 3-Terminal Negative Regulators",
+    "document": "SNOSBR8K",
+    "revision": "K, revised April 2013",
+    "url": "https://www.ti.com/lit/ds/symlink/lm79l.pdf",
+    "pinoutPage": 2,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "Figure 4, 3-lead TO-226 (LP), bottom view, drawn with the flat side at the top: GND, -VIN, -VOUT from the left, which is the same order with the flat side towards you and legs down (no pin numbers printed)",
+    "limitsPage": 3,
+    "limitsReference": "Absolute Maximum Ratings (-35 V) and the -12 V output voltage, -27 V to -14.8 V in for 1 mA to 100 mA (to -14.5 V for 1 mA to 40 mA), on page 3",
+    "packagePage": 10,
+    "packageReference": "Package option addendum: LM79L12ACZ/NOPB is TO-92 (LP), 3 pins, Active; LP0003A outline on page 19"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 2, the limits on page 3, and the package on pages 10 and 19 of the PDF. -VIN and -VOUT are IN and OUT here."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

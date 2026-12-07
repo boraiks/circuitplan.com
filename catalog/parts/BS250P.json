@@ -1,0 +1,39 @@
+{
+  "id": "BS250P",
+  "kind": "ic",
+  "description": "P-channel MOSFET",
+  "manufacturer": "Diodes Incorporated",
+  "partNumber": "BS250P",
+  "note": "This E-Line body is printed on its rounded face, so with the printing towards you the legs are D, G, S from the left; the flat side is at the back.",
+  "family": "mosfet",
+  "polarity": "p",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "S", "type": "terminal" },
+    { "number": 2, "name": "G", "type": "terminal" },
+    { "number": 3, "name": "D", "type": "terminal" }
+  ],
+  "source": {
+    "title": "BS250P P-Channel Enhancement Mode Vertical DMOS FET",
+    "document": "DS33014",
+    "revision": "Rev. 3 - 2, October 2019",
+    "url": "https://www.diodes.com/assets/Datasheets/BS250P.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "The E-Line (TO92 compatible) picture with legs D, G, S. It shows the rounded face: the top end is D-shaped with its straight edge at the back, and the bottom outline of the body is the rounded edge. Seen from the rounded face the legs are D, G, S from the left, so with the flat side towards you and legs down they are S, G, D from the left (converted)",
+    "packagePage": 1,
+    "packageReference": "E-Line (TO92 compatible) picture on the same page: three straight legs in one row"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, and the package on page 1 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

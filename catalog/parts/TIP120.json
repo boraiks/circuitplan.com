@@ -4,7 +4,7 @@
   "description": "NPN Darlington transistor",
   "manufacturer": "onsemi",
   "partNumber": "TIP120",
-  "printedAs": ["TIP120G", "TIP121", "TIP122"],
+  "printedAs": ["TIP120G", "TIP121"],
   "family": "transistor",
   "polarity": "npn",
   "package": { "type": "TO-220", "pins": 3 },

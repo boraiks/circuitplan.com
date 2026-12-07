@@ -1,0 +1,41 @@
+{
+  "id": "Z00607MA",
+  "kind": "ic",
+  "description": "Triac, 0.8 A, 600 V",
+  "manufacturer": "STMicroelectronics",
+  "partNumber": "Z00607MA 1BA2",
+  "printedAs": ["Z0607MA", "Z0607", "Z00607"],
+  "note": "The body is marked Z0607MA. Its gate needs at most 5 mA to turn it on (7 mA when MT2 is negative and the gate positive).",
+  "family": "triac",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "MT1", "type": "terminal" },
+    { "number": 2, "name": "G", "type": "terminal" },
+    { "number": 3, "name": "MT2", "type": "terminal" }
+  ],
+  "source": {
+    "title": "Z00607 Standard 0.8 A Triacs",
+    "document": "DocID6629",
+    "revision": "Rev 9, June 2014",
+    "url": "https://www.st.com/resource/en/datasheet/z00607.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "The TO-92 Z00607MA 3D drawing on page 1: the flat face is on top, facing up, and the legs point to the lower right, labelled A1, G, A2 from the nearest leg to the farthest. Seen with the flat side towards you and the legs down, that is A1, G, A2 from the left. The datasheet prints no pin numbers, so they count from the left. A1 is stored as MT1 and A2 as MT2.",
+    "limitsPage": 2,
+    "limitsReference": "Table 1: IT(RMS) 0.8 A; Table 2: IGT max 5 mA in quadrants I-II-III and 7 mA in IV; page 1 features: 600 V",
+    "packagePage": 7,
+    "packageReference": "Table 6 TO-92 dimensions; Table 7 ordering information on page 7: Z00607MA 1BA2, marking Z0607MA, TO-92, bulk"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, and the package on page 7 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

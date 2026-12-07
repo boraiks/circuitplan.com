@@ -1,0 +1,67 @@
+{
+  "id": "AT28C256-15PU",
+  "kind": "ic",
+  "description": "256-Kbit (32K x 8) parallel EEPROM",
+  "manufacturer": "Microchip Technology",
+  "partNumber": "AT28C256-15PU",
+  "printedAs": ["AT28C256", "28C256"],
+  "package": { "type": "DIP", "pins": 28, "wide": true },
+  "pins": [
+    { "number": 1, "name": "A14", "type": "input" },
+    { "number": 2, "name": "A12", "type": "input" },
+    { "number": 3, "name": "A7", "type": "input" },
+    { "number": 4, "name": "A6", "type": "input" },
+    { "number": 5, "name": "A5", "type": "input" },
+    { "number": 6, "name": "A4", "type": "input" },
+    { "number": 7, "name": "A3", "type": "input" },
+    { "number": 8, "name": "A2", "type": "input" },
+    { "number": 9, "name": "A1", "type": "input" },
+    { "number": 10, "name": "A0", "type": "input" },
+    { "number": 11, "name": "I/O0", "type": "input-output" },
+    { "number": 12, "name": "I/O1", "type": "input-output" },
+    { "number": 13, "name": "I/O2", "type": "input-output" },
+    { "number": 14, "name": "GND", "type": "ground" },
+    { "number": 15, "name": "I/O3", "type": "input-output" },
+    { "number": 16, "name": "I/O4", "type": "input-output" },
+    { "number": 17, "name": "I/O5", "type": "input-output" },
+    { "number": 18, "name": "I/O6", "type": "input-output" },
+    { "number": 19, "name": "I/O7", "type": "input-output" },
+    { "number": 20, "name": "CE'", "type": "input" },
+    { "number": 21, "name": "A10", "type": "input" },
+    { "number": 22, "name": "OE'", "type": "input" },
+    { "number": 23, "name": "A11", "type": "input" },
+    { "number": 24, "name": "A9", "type": "input" },
+    { "number": 25, "name": "A8", "type": "input" },
+    { "number": 26, "name": "A13", "type": "input" },
+    { "number": 27, "name": "WE'", "type": "input" },
+    { "number": 28, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.5, "max": 5.5 }
+  },
+  "source": {
+    "title": "AT28C256 Industrial Grade 256-Kbit (32,768 x 8) Paged Parallel EEPROM",
+    "document": "DS20006386B",
+    "revision": "B, September 2022",
+    "url": "https://ww1.microchip.com/downloads/aemDocuments/documents/MPD/ProductDocuments/DataSheets/AT28C256-Industrial-Grade-256-Kbit-Paged-Parallel-EEPROM-Data-Sheet-DS20006386.pdf",
+    "pinoutPage": 4,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 1, 28-Lead PDIP/SOIC top view on page 4 (overbars on WE, OE and CE), checked against Table 2-1 Pin Function Table on page 5 (28-Lead PDIP/SOIC column)",
+    "limitsPage": 7,
+    "limitsReference": "Table 4-1 DC and AC Operating Range on page 7: VCC 5V +-10%. Section 4.1 Absolute Maximum Ratings on page 7 gives no VCC rating (only all inputs -0.6 V to +6.25 V), so absoluteMaxSupplyVolts is left out",
+    "packagePage": 23,
+    "packageReference": "Table 9-1 Ordering Information on page 29: AT28C256-15PU is package 28P6, and P is the 28-Lead, 0.600\" Wide PDIP. Page 23 shows the 28-Lead Plastic Dual In-Line (P), 600 mil Body [PDIP], drawing C04-079B, with shoulder-to-shoulder width E .590 to .625 inch, so it is a wide DIP"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on pages 4 and 5, the limits on page 7, and the package on pages 23 and 29 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin numbers and names were the same, except that it wrote the supply pin as Vcc: the drawing prints a capital V with a small CC beside it, kept here as VCC. The supply range was the same too."
+    }
+  ]
+}

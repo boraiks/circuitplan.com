@@ -82,7 +82,10 @@ function DeviceDrawing({ entry }: { entry: CatalogEntry }) {
   return (
     <svg className="review-chip" viewBox={`${x0} ${y0} ${x1 - x0} ${y1 - y0}`} role="img" aria-label={`${entry.partNumber} seen from above`}>
       {b.shape === 'circle' ? (
-        <circle cx={b.x * STEP} cy={b.z * STEP} r={b.r * STEP} {...line} fill="var(--card)" />
+        <>
+          <circle cx={b.x * STEP} cy={b.z * STEP} r={b.r * STEP} {...line} fill="var(--card)" />
+          {entry.package.type === 'TO-18' && <rect x={(b.x - b.r) * STEP - 20} y={b.z * STEP - 9} width={22} height={18} {...line} fill="var(--card)" />}
+        </>
       ) : entry.package.type === 'TO-92' ? (
         <path d={`M${l} ${t + h}h${w}v${-h * 0.35}a${w / 2} ${h * 0.65} 0 0 0 ${-w} 0Z`} {...line} fill="var(--card)" />
       ) : (
@@ -159,11 +162,16 @@ const SEEN: Record<DevicePackage, string> = {
   'TO-92': 'The flat side is at the bottom here, towards you.',
   'TO-220': 'The side with the marking is at the bottom here, towards you.',
   'TO-225': 'The side with the marking is at the bottom here, towards you.',
+  'TO-18': 'Seen from above, the tab on the rim of the can on the left.',
   TRIMMER: 'The circle is the screw.',
   SLIDE: 'The middle leg is the one that moves.',
   BUTTON: 'The dashed lines are legs that are joined inside.',
   DISPLAY: 'Seen from the front, digit upright.',
   ROUND: 'The longer pin is on the left here.',
+  DIPSW4: 'Seen from above, the side marked ON at the top. Each switch joins the two pins above and below it.',
+  DIPSW8: 'Seen from above, the side marked ON at the top. Each switch joins the two pins above and below it.',
+  RELAY: 'Seen from the top, the coil end on the left. The datasheet draws it from below.',
+  SPEAKER: 'Either way round is the same.',
   NANO: 'Seen from the top, the USB socket on the right.',
   PICO: 'Seen from the top, the USB socket on the right.',
 };

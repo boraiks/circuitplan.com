@@ -1,0 +1,49 @@
+{
+  "id": "TL061CP",
+  "kind": "ic",
+  "description": "One low-power op-amp, FET inputs",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "TL061CP",
+  "printedAs": ["TL061", "TL061C"],
+  "gate": "opamp",
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "NC", "type": "nc" },
+    { "number": 2, "name": "IN-", "type": "input" },
+    { "number": 3, "name": "IN+", "type": "input" },
+    { "number": 4, "name": "VCC-", "type": "negative-supply" },
+    { "number": 5, "name": "NC", "type": "nc" },
+    { "number": 6, "name": "OUT", "type": "output" },
+    { "number": 7, "name": "VCC+", "type": "supply" },
+    { "number": 8, "name": "NC", "type": "nc" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 10, "max": 30 },
+    "absoluteMaxSupplyVolts": 36
+  },
+  "source": {
+    "title": "TL06xx Low-Power JFET-Input Operational Amplifiers",
+    "document": "SLOS078N",
+    "revision": "N, revised August 2023",
+    "url": "https://www.ti.com/lit/ds/symlink/tl061.pdf",
+    "pinoutPage": 4,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 5, Figure 5-1 (TL061x D, P and PS package, top view), which prints pins 1, 5 and 8 as NC; Table 5-1 on page 5 still lists pins 1 and 5 of the TL061 as OFFSET N1 and OFFSET N2, and this file follows the drawing (updated in revision M)",
+    "limitsPage": 6,
+    "limitsReference": "Sections 6.1 and 6.3 on page 6; supply to supply, so +/-5 to +/-15 V recommended is 10 to 30 V, and +18 V plus -18 V absolute is 36 V",
+    "packagePage": 22,
+    "packageReference": "Package option addendum: TL061CP is PDIP (P), 8 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 4, the limits on page 6, and the package on page 22 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

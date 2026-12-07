@@ -90,7 +90,7 @@ export const DOUBT_UNSURE = "The reading wasn't sure about this wire.";
 export const DOUBT_TWO_WIRES = 'The reading put this pin on two different wires.';
 
 const KINDS = new Set<PartKind>(PART_KINDS);
-const POLARIZED = new Set<PartKind>(['capacitor-polarized', 'led', 'diode', 'zener']);
+const POLARIZED = new Set<PartKind>(['capacitor-polarized', 'led', 'diode', 'zener', 'photodiode', 'phototransistor', 'microphone']);
 
 // How marks on a polarized part's legs are written.
 const POLARITY: Record<string, string> = {
@@ -99,6 +99,9 @@ const POLARITY: Record<string, string> = {
   A: 'A', ANODE: 'A',
   K: 'K', C: 'K', CATHODE: 'K',
 };
+
+// A phototransistor's legs: the collector comes first, as a diode's anode does.
+const COLLECTOR: Record<string, string> = { C: '+', COLLECTOR: '+', E: '-', EMITTER: '-' };
 
 // "10uF" -> "10u", "4.7 kΩ" -> "4.7k", "10µ" -> "10u", "1 mH" -> "1m". Anything else is kept as printed so
 // the Check screen shows exactly what was read.
@@ -288,7 +291,7 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
     // A marked leg is that leg, even if the same mark shows up on two wires: the nets
     // step below then joins those wires and doubts the join.
     for (const e of unique) {
-      const mark = POLARIZED.has(kind) ? POLARITY[e.mark ?? ''] : ['1', '2'].includes(e.mark ?? '') ? e.mark : undefined;
+      const mark = kind === 'phototransistor' ? COLLECTOR[e.mark ?? ''] : POLARIZED.has(kind) ? POLARITY[e.mark ?? ''] : ['1', '2'].includes(e.mark ?? '') ? e.mark : undefined;
       const leg = mark === '+' || mark === 'A' ? legs[0] : mark === '-' || mark === 'K' ? legs[1] : mark;
       if (leg && legs.includes(leg)) {
         e.pin = leg;
@@ -297,7 +300,7 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
     }
     const unmarked = unique.filter((e) => !e.pin);
     if (POLARIZED.has(kind) && unmarked.length === 2) {
-      flag(`The ${kind === 'capacitor-polarized' ? '+' : 'anode'} leg of ${ref} wasn't marked on the schematic. Check which way round it goes.`);
+      flag(`The ${kind === 'capacitor-polarized' || kind === 'microphone' ? '+' : kind === 'phototransistor' ? 'collector' : 'anode'} leg of ${ref} wasn't marked on the schematic. Check which way round it goes.`);
     }
     for (const e of unmarked) {
       const free = legs.find((l) => !taken.has(l));

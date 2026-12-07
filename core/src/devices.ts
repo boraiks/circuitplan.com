@@ -1,4 +1,4 @@
-// Transistors, potentiometers, switches, displays and buzzers have symbols of their own on a
+// Transistors, SCRs, triacs, PUTs, UJTs, potentiometers, switches, relays, displays, buzzers and speakers have symbols of their own on a
 // schematic, usually without pin numbers. Here each becomes its catalog part, and the ends of
 // its symbol become that part's pins.
 
@@ -8,14 +8,17 @@ import { isObject, listed, matchPart, normCode, normNet, normRef, text } from '.
 import { addPower } from './symbols.ts';
 
 // How a symbol is drawn on the Check screen.
-export const DEVICE_SYMBOLS = ['npn', 'pnp', 'nmos', 'pmos', 'njf', 'pjf', 'potentiometer', 'button', 'switch', 'display', 'buzzer'] as const;
+export const DEVICE_SYMBOLS = ['npn', 'pnp', 'nmos', 'pmos', 'njf', 'pjf', 'potentiometer', 'button', 'switch', 'display', 'buzzer', 'scr', 'relay', 'speaker', 'triac', 'put', 'ujt'] as const;
 export type DeviceSymbol = (typeof DEVICE_SYMBOLS)[number];
 
 // The parts with a symbol of their own. Regulators, sensors and controller boards are drawn as
 // boxes, like chips.
-export type Drawn = Exclude<Family, 'regulator' | 'sensor' | 'controller'>;
+export type Drawn = Exclude<Family, 'regulator' | 'sensor' | 'controller' | 'dipswitch'>;
 // Three legs whose order only the part number tells.
 export const isThreeLegged = (family: Family | undefined): family is 'transistor' | 'mosfet' | 'jfet' => family === 'transistor' || family === 'mosfet' || family === 'jfet';
+// Those, SCRs, triacs, PUTs and UJTs: every type has its own leg order, so it takes the part
+// number to know them.
+export const legsDiffer = (family: Family | undefined): boolean => isThreeLegged(family) || family === 'scr' || family === 'triac' || family === 'put' || family === 'ujt';
 
 // The symbol of a catalog part, or undefined where it is a box.
 export function symbolOf(entry: CatalogEntry): DeviceSymbol | undefined {
@@ -48,11 +51,35 @@ interface End {
   label: string;
 }
 
-const NAMES: Record<Drawn, string> = { transistor: 'transistor', mosfet: 'MOSFET', jfet: 'JFET', potentiometer: 'potentiometer', button: 'push button', switch: 'switch', display: '7-segment display', buzzer: 'buzzer' };
-// What a transistor without a part number is called. Nobody can tell its legs apart.
-export const isUnnamed = (part: string | undefined): boolean => !!part && [NAMES.transistor, NAMES.mosfet, NAMES.jfet].includes(part);
+const NAMES: Record<Drawn, string> = {
+  transistor: 'transistor',
+  mosfet: 'MOSFET',
+  jfet: 'JFET',
+  scr: 'SCR',
+  triac: 'triac',
+  put: 'PUT',
+  ujt: 'UJT',
+  potentiometer: 'potentiometer',
+  button: 'push button',
+  switch: 'switch',
+  relay: 'relay',
+  display: '7-segment display',
+  buzzer: 'buzzer',
+  speaker: 'speaker',
+};
+// What a transistor, an SCR, a triac, a PUT or a UJT without a part number is called. Nobody can
+// tell its legs apart.
+export const isUnnamed = (part: string | undefined): boolean => !!part && [NAMES.transistor, NAMES.mosfet, NAMES.jfet, NAMES.scr, NAMES.triac, NAMES.put, NAMES.ujt].includes(part);
 export const DRAWN = Object.keys(NAMES) as Drawn[];
 const isDrawn = (kind: unknown): kind is Drawn => typeof kind === 'string' && Object.hasOwn(NAMES, kind);
+// What schematics print at the legs of the parts whose legs only have names, and which leg each is.
+// A triac's main terminals are T1 and T2, A1 and A2, or MT1 and MT2.
+const LEG_NAMES: Partial<Record<Drawn, Record<string, string>>> = {
+  scr: { A: 'A', ANODE: 'A', K: 'K', C: 'K', CATHODE: 'K', G: 'G', GATE: 'G' },
+  triac: { MT1: 'MT1', T1: 'MT1', A1: 'MT1', MT2: 'MT2', T2: 'MT2', A2: 'MT2', G: 'G', GATE: 'G' },
+  put: { A: 'A', ANODE: 'A', K: 'K', C: 'K', CATHODE: 'K', G: 'G', GATE: 'G' },
+  ujt: { E: 'E', EMITTER: 'E', B1: 'B1', BASE1: 'B1', B2: 'B2', BASE2: 'B2' },
+};
 // The fourth leg of a MOSFET's symbol. In a part with three legs it is joined to the source inside.
 const BODY = new Set(['B', 'BODY', 'BULK', 'SUB', 'SUBSTRATE']);
 
@@ -80,7 +107,7 @@ export function resolveDevices(raw: Raw, catalog: Catalog, tell: Tell): Raw & { 
         : [],
     );
     const value = text(item.value);
-    const printed = text(item.partNumber) || (isThreeLegged(item.kind) && matchPart(value, catalog).entry ? value : '');
+    const printed = text(item.partNumber) || ((legsDiffer(item.kind) || item.kind === 'relay') && matchPart(value, catalog).entry ? value : '');
     const inside = isThreeLegged(item.kind) && printed ? matchPart(printed, catalog).entry : undefined;
     if (inside && !inside.family && joinChip(item, ref, inside, ends)) return [];
 
@@ -93,13 +120,13 @@ export function resolveDevices(raw: Raw, catalog: Catalog, tell: Tell): Raw & { 
     if (entry?.polarity && drawn && drawn !== entry.polarity) tell.flag(`${ref} is drawn as ${sayPolarity(drawn)}, but the ${entry.id} is ${sayPolarity(entry.polarity)}. Check it.`);
     symbols.set(ref, isThreeLegged(family) ? legged(family, entry?.polarity ?? drawn) : family);
     if (family === 'potentiometer' && !value) tell.flag(`${ref} has no value on the schematic. Tap it and type one.`);
-    connect(ref, family, entry, ends);
+    connect(ref, family, entry, ends, !!entry && named(printed, entry));
     // One transistor of a chip, without the pin numbers that say which.
     if (inside && !inside.family) tell.flag(`${ref} is inside a ${printed}, but its legs have no pin numbers, so nobody can tell which of its transistors it is.`);
     return [{ ...item, kind: 'ic', partNumber: entry?.id ?? (inside && !inside.family ? `${printed} ${NAMES[family]}` : printed || NAMES[family]), value: family === 'potentiometer' ? item.value : undefined }];
   });
   for (const [entry, refs] of built) {
-    tell.note(`${listed(refs)} ${refs.length === 1 ? 'is' : 'are'} built with the ${entry.id} (${entry.description.toLowerCase()}). Another maker's part works if its legs are the same.`);
+    tell.note(`${listed(refs)} ${refs.length === 1 ? 'is' : 'are'} built with the ${entry.id} (${entry.description.replace(/^[A-Z](?![A-Z])/, (c) => c.toLowerCase())}). Another maker's part works if its legs are the same.`);
   }
   for (const { ref, entry, members } of chips) {
     const mean = (of: (m: { x: unknown; y: unknown }) => unknown) => members.reduce((sum, m) => sum + (typeof of(m) === 'number' ? (of(m) as number) : 500), 0) / members.length;
@@ -144,8 +171,8 @@ export function resolveDevices(raw: Raw, catalog: Catalog, tell: Tell): Raw & { 
   function entryFor(family: Drawn, printed: string, words: string, ends: End[]): CatalogEntry | undefined {
     const match = printed ? matchPart(printed, catalog).entry : undefined;
     if (match) return match.family === family || (isThreeLegged(match.family) && isThreeLegged(family)) ? match : undefined;
-    // Every transistor has its own pin order, so it takes a part number to know it.
-    if (isThreeLegged(family)) return undefined;
+    // Every transistor and SCR has its own pin order, so it takes a part number to know it.
+    if (legsDiffer(family)) return undefined;
     let some = catalog.entries().filter((e) => e.family === family);
     if (family === 'display') {
       const common = commonOf(words, ends);
@@ -169,8 +196,9 @@ export function resolveDevices(raw: Raw, catalog: Catalog, tell: Tell): Raw & { 
     return volts === undefined ? undefined : volts > 0 ? 'anode' : volts === 0 ? 'cathode' : undefined;
   }
 
-  // Gives every end the number of its pin (or its name, when the part isn't known).
-  function connect(ref: string, family: Drawn, entry: CatalogEntry | undefined, ends: End[]): void {
+  // Gives every end the number of its pin (or its name, when the part isn't known). `byNumber`:
+  // the symbol is that part's own, so the numbers at its ends are the part's pin numbers.
+  function connect(ref: string, family: Drawn, entry: CatalogEntry | undefined, ends: End[], byNumber: boolean): void {
     const set = (e: End, name: string) => {
       const pin = entry?.pins.find((p) => p.name === name);
       if (pin) {
@@ -204,6 +232,25 @@ export function resolveDevices(raw: Raw, catalog: Catalog, tell: Tell): Raw & { 
           e.pin.ref = '';
           if (e.net !== source) tell.flag(`The body of ${ref} isn't on its source, but in a part with three legs it always is. Check it.`);
         } else if (!numbered(e)) drop(e, "Couldn't tell which leg is meant");
+      }
+      return;
+    }
+    const names = LEG_NAMES[family];
+    if (names) {
+      for (const e of ends) if (!byName(e, names) && !numbered(e)) drop(e, "Couldn't tell which leg is meant");
+      return;
+    }
+    if (family === 'relay') {
+      relay(ends, byNumber);
+      return;
+    }
+    if (family === 'speaker') {
+      // Either way round is the same.
+      const free = ['1', '2'];
+      for (const e of ends) {
+        const name = free.shift();
+        if (name) set(e, name);
+        else drop(e, 'There is one leg too many');
       }
       return;
     }
@@ -283,6 +330,43 @@ export function resolveDevices(raw: Raw, catalog: Catalog, tell: Tell): Raw & { 
       if (name) set(e, name);
       else drop(e, 'There is one leg too many');
     }
+
+    // A relay's ends by what they are: the coil, and the moving contact (COM) of each pole with
+    // the contact it touches at rest (NC) and the one it touches when the coil is on (NO). Also
+    // by the IEC numbers (A1 and A2 for the coil, 11, 12 and 14 for the first pole, 21, 22 and 24
+    // for the second), or by the part's own pin numbers on its own symbol.
+    function relay(ends: End[], byNumber: boolean): void {
+      const coil = ['COIL1', 'COIL2'];
+      const IEC: Record<string, string> = { 11: 'COM1', 12: 'NC1', 14: 'NO1', 21: 'COM2', 22: 'NC2', 24: 'NO2' };
+      const taken = new Set<string>();
+      const take = (e: End, name: string) => {
+        if (taken.has(name)) return drop(e, `There are two ${name.replace(/\d$/, '')} ends of one pole`);
+        taken.add(name);
+        set(e, name);
+      };
+      for (const e of ends) {
+        const l = e.label.replace(/[\s_-]/g, '');
+        const number = /^\d+$/.test(l) ? Number(l) : e.number;
+        if (byNumber && number !== undefined && entry?.pins.some((p) => p.number === number)) {
+          const pin = entry.pins.find((p) => p.number === number)!;
+          taken.add(pin.name);
+          e.pin.number = number;
+          delete e.pin.label;
+          if (pin.name.startsWith('COIL')) coil.splice(coil.indexOf(pin.name), 1);
+          continue;
+        }
+        const pole = /^(COM|COMMON|C|NC|NO)([12])$/.exec(l);
+        if (/^(COIL|L|A)[12]?$/.test(l) || l === '+' || l === '-') {
+          const name = coil.shift();
+          if (name) set(e, name);
+          else drop(e, 'There is one coil end too many');
+        } else if (IEC[l]) take(e, IEC[l]);
+        else if (pole) take(e, `${pole[1] === 'COMMON' || pole[1] === 'C' ? 'COM' : pole[1]}${pole[2]}`);
+        else if (/^(COM|COMMON|C)$/.test(l)) take(e, 'COM1');
+        else if (l === 'NC' || l === 'NO') take(e, `${l}1`);
+        else drop(e, "Couldn't tell which end of the relay is meant");
+      }
+    }
   }
 }
 
@@ -293,4 +377,7 @@ export const SAME_LEGS: Partial<Record<Family, [string, string][]>> = {
   button: [['1', '3'], ['2', '4']],
   potentiometer: [['1', '3']],
   switch: [['1', '3']],
+  // The coil has no plus and minus.
+  relay: [['COIL1', 'COIL2']],
+  speaker: [['1', '2']],
 };

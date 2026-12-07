@@ -1,0 +1,56 @@
+{
+  "id": "TBD62083APG",
+  "kind": "ic",
+  "description": "Eight DMOS sink drivers, with clamp diodes",
+  "manufacturer": "Toshiba",
+  "partNumber": "TBD62083APG",
+  "printedAs": ["TBD62083A", "TBD62083"],
+  "note": "Toshiba's replacement for its ULN2803APG, with the same pin order as a ULN2803A. Its outputs only pull down: the load goes between your supply and the O pin, and for motors and relays COMMON (pin 10) goes to their supply.",
+  "openOutput": true,
+  "package": { "type": "DIP", "pins": 18 },
+  "pins": [
+    { "number": 1, "name": "I1", "type": "input", "unit": 1 },
+    { "number": 2, "name": "I2", "type": "input", "unit": 2 },
+    { "number": 3, "name": "I3", "type": "input", "unit": 3 },
+    { "number": 4, "name": "I4", "type": "input", "unit": 4 },
+    { "number": 5, "name": "I5", "type": "input", "unit": 5 },
+    { "number": 6, "name": "I6", "type": "input", "unit": 6 },
+    { "number": 7, "name": "I7", "type": "input", "unit": 7 },
+    { "number": 8, "name": "I8", "type": "input", "unit": 8 },
+    { "number": 9, "name": "GND", "type": "ground" },
+    { "number": 10, "name": "COMMON", "type": "terminal" },
+    { "number": 11, "name": "O8", "type": "output", "unit": 8 },
+    { "number": 12, "name": "O7", "type": "output", "unit": 7 },
+    { "number": 13, "name": "O6", "type": "output", "unit": 6 },
+    { "number": 14, "name": "O5", "type": "output", "unit": 5 },
+    { "number": 15, "name": "O4", "type": "output", "unit": 4 },
+    { "number": 16, "name": "O3", "type": "output", "unit": 3 },
+    { "number": 17, "name": "O2", "type": "output", "unit": 2 },
+    { "number": 18, "name": "O1", "type": "output", "unit": 1 }
+  ],
+  "source": {
+    "title": "TBD62083A series, TBD62084A series: 8channel sink type DMOS transistor array",
+    "document": "TBD62083A series, TBD62084A series",
+    "revision": "2026-05-13 (date on every page)",
+    "url": "https://toshiba.semicon-storage.com/info/TBD62083APG_datasheet_en_20160511.pdf?did=29893&prodName=TBD62083APG",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Page 1, Pin connection (top view), TBD62083APG/TBD62084APG drawing (notch on the left, pin 1 at the bottom left), checked against the Pin explanations table on page 2: 1-8 I1-I8, 9 GND, 10 COMMON, 11-18 O8-O1",
+    "limitsPage": 3,
+    "limitsReference": "Absolute Maximum Ratings (page 3): output voltage 50 V, COMMON -0.5 to 50 V, input voltage -0.5 to 30 V, 500 mA per output; Operating Ranges (page 4): TBD62083A input on 2.5 to 25 V, off 0 to 0.6 V. No supply pin",
+    "packagePage": 8,
+    "packageReference": "Page 1: PG type is P-DIP18-300-2.54-001; Package Dimensions on page 8: 2.54 mm pitch, rows 7.62 mm (0.3 inch) apart (7.62BSC)"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on pages 1 and 2, the limits on pages 3 and 4, and the package on pages 1 and 8 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

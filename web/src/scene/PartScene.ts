@@ -9,7 +9,7 @@ import { rowY } from '../../../core/src/board.ts';
 import type { PartKind } from '../../../core/src/circuit.ts';
 import { dipPinPosition } from '../../../core/src/dip.ts';
 import { OUTLINE, socketAt } from '../../../core/src/beside.ts';
-import { pinHole } from '../../../core/src/packages.ts';
+import { pinHole, pinNumbers } from '../../../core/src/packages.ts';
 import type { BesidePackage, DevicePackage, Package } from '../../../core/src/packages.ts';
 import { ADAPTER_HEIGHT, buildAdapter } from './adapter.ts';
 import { buildChip } from './chip.ts';
@@ -37,10 +37,10 @@ export interface LabelSpot {
 }
 
 // How tall the standing parts are, in hole pitches.
-const HEIGHT: Partial<Record<PartKind, number>> = { resistor: 1.4, diode: 1.4, zener: 1.4, capacitor: 3.4, 'capacitor-polarized': 5.6, led: 4.2, inductor: 1.5, photoresistor: 2.3, thermistor: 3.1 };
+const HEIGHT: Partial<Record<PartKind, number>> = { resistor: 1.4, diode: 1.4, zener: 1.4, diac: 1.4, capacitor: 3.4, 'capacitor-polarized': 5.6, led: 4.2, inductor: 1.5, photoresistor: 2.3, thermistor: 3.1, photodiode: 4.2, phototransistor: 4.2, microphone: 3.3 };
 
 // Half the depth of each basic part.
-const BASIC_DEPTH: Partial<Record<PartKind, number>> = { resistor: 0.5, diode: 0.45, zener: 0.45, capacitor: 0.35, 'capacitor-polarized': 1, led: 1.15, inductor: 0.6, photoresistor: 0.85, thermistor: 0.6 };
+const BASIC_DEPTH: Partial<Record<PartKind, number>> = { resistor: 0.5, diode: 0.45, zener: 0.45, diac: 0.45, capacitor: 0.35, 'capacitor-polarized': 1, led: 1.15, inductor: 0.6, photoresistor: 0.85, thermistor: 0.6, photodiode: 1.15, phototransistor: 1.15, microphone: 1.95 };
 
 interface Leg {
   label: THREE.Vector3;
@@ -81,9 +81,12 @@ function build(kit: ModelKit, model: Model): Built {
     const { pins } = model.pack;
     const onAdapter = model.pack.type === 'SOIC';
     const half = pins / 2;
+    // The rows of the board its legs go in: e and f, or c and g for a wide chip.
+    const [top, bottom] = model.pack.wide ? [2, 8] : [4, 7];
+    const mid = (top + bottom) / 2;
     const feet = Array.from({ length: pins }, (_, i) => {
       const at = dipPinPosition(i + 1, pins);
-      return { number: i + 1, col: at.column, z: at.row === 'top' ? 4 : 7 };
+      return { number: i + 1, col: at.column, z: at.row === 'top' ? top : bottom };
     });
     const what = { marking: model.marking, startCol: 0, legs: feet };
     const chip = onAdapter ? buildAdapter(kit, { ...what, drop: 0.9 }, [], paint.material) : buildChip(kit, what, [], paint.material);
@@ -91,12 +94,12 @@ function build(kit: ModelKit, model: Model): Built {
     const [y, out] = onAdapter ? [ADAPTER_HEIGHT.top - 0.6, 0.45] : [0.3, 0.55];
     for (const f of feet) {
       legs.set(f.number, {
-        label: new THREE.Vector3(f.col, y, f.z + (f.z < 5.5 ? -out : out)),
-        middle: new THREE.Vector3(f.col, y, 5.5),
+        label: new THREE.Vector3(f.col, y, f.z + (f.z < mid ? -out : out)),
+        middle: new THREE.Vector3(f.col, y, mid),
       });
     }
     // Centre the chip, then a quarter turn clockwise: the notch from the left to the far end.
-    chip.position.set(-(half - 1) / 2, 0, -5.5);
+    chip.position.set(-(half - 1) / 2, 0, -mid);
     group.add(chip);
     group.rotation.y = -Math.PI / 2;
     group.updateMatrixWorld(true);
@@ -123,12 +126,13 @@ function build(kit: ModelKit, model: Model): Built {
 
 // How far the legs reach below the part here, and half of each body's depth.
 const FOOT = 1.4;
-const HALF_DEPTH: Record<DevicePackage, number> = { 'TO-92': 0.6, 'TO-220': 1, 'TO-225': 0.6, TRIMMER: 0.95, SLIDE: 0.8, BUTTON: 1.5, DISPLAY: 3.75, ROUND: 2.36, NANO: 3.55, PICO: 4.13 };
+const HALF_DEPTH: Record<DevicePackage, number> = { 'TO-92': 0.6, 'TO-220': 1, 'TO-225': 0.6, 'TO-18': 1.2, TRIMMER: 0.95, SLIDE: 0.8, BUTTON: 1.5, DISPLAY: 3.75, ROUND: 2.36, RELAY: 1.95, SPEAKER: 2.95, DIPSW4: 1.93, DIPSW8: 1.93, NANO: 3.55, PICO: 4.13 };
 
 function buildDeviceView(kit: ModelKit, model: Extract<Model, { type: 'device' }>, group: THREE.Group, legs: Map<number, Leg>, paint: LegPaint): Built {
+  const numbers = pinNumbers(model.pack);
   const feet = model.names.map((name, i) => {
-    const h = pinHole(model.pack, i + 1, 0);
-    return { number: i + 1, name, col: h.col, z: rowY(h.row) };
+    const h = pinHole(model.pack, numbers[i], 0);
+    return { number: numbers[i], name, col: h.col, z: rowY(h.row) };
   });
   const mid = (ns: number[]) => (Math.min(...ns) + Math.max(...ns)) / 2;
   const [cx, cz] = [mid(feet.map((f) => f.col)), mid(feet.map((f) => f.z))];
@@ -161,8 +165,9 @@ function buildDeviceView(kit: ModelKit, model: Extract<Model, { type: 'device' }
   const height = DEVICE_HEIGHT[pack].top;
   // The legs and their names need room underneath.
   const centre = (height - FOOT - 0.6) / 2;
-  const wide = pack === 'DISPLAY' ? 4.6 : 3.4;
-  const reach = pack === 'DISPLAY' ? 7.3 : Math.max((height + FOOT) / 2 + 1.7, 3.8);
+  // The longer bodies need more room around them.
+  const wide = pack === 'DISPLAY' ? 4.6 : pack === 'RELAY' ? 5.8 : pack === 'SPEAKER' ? 4.6 : 3.4;
+  const reach = pack === 'DISPLAY' ? 7.3 : pack === 'RELAY' ? 6.4 : pack === 'SPEAKER' ? 5.8 : Math.max((height + FOOT) / 2 + 1.7, 3.8);
   return { group, legs, paint, height, centre, front: !oneRow, wide, reach };
 }
 

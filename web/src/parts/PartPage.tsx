@@ -144,7 +144,7 @@ export function PartPage({ item, onBack, onReview }: { item: LibraryItem; onBack
             <strong>
               {below ? `-${volts.max} to -${volts.min} V` : `${volts.min} to ${volts.max} V`}
             </strong>
-            {chip.family === 'regulator' ? ' at its input' : chip.pins.some((p) => p.type === 'negative-supply') ? ' between its two power pins' : ' supply'}
+            {chip.family === 'regulator' ? ' at its input' : chip.family === 'relay' ? ' on its coil' : chip.pins.some((p) => p.type === 'negative-supply') ? ' between its two power pins' : ' supply'}
           </p>
         )}
         {item.note && <p className="part-note">{item.note}</p>}

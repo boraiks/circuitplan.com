@@ -1,0 +1,57 @@
+{
+  "id": "CD4052BE",
+  "kind": "ic",
+  "description": "Two 4-channel analog multiplexers",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4052BE",
+  "printedAs": ["4052", "CD4052", "CD4052B", "4052B", "HEF4052", "HEF4052B", "MC14052", "MC14052B", "HCF4052"],
+  "note": "Wire VEE (pin 7) to VSS (pin 8) when the signals stay between ground and VDD; it needs a negative supply only for signals below ground.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "Y CH 0 IN/OUT", "type": "input-output" },
+    { "number": 2, "name": "Y CH 2 IN/OUT", "type": "input-output" },
+    { "number": 3, "name": "Y COM OUT/IN", "type": "input-output" },
+    { "number": 4, "name": "Y CH 3 IN/OUT", "type": "input-output" },
+    { "number": 5, "name": "Y CH 1 IN/OUT", "type": "input-output" },
+    { "number": 6, "name": "INH", "type": "input" },
+    { "number": 7, "name": "VEE", "type": "negative-supply" },
+    { "number": 8, "name": "VSS", "type": "ground" },
+    { "number": 9, "name": "B", "type": "input" },
+    { "number": 10, "name": "A", "type": "input" },
+    { "number": 11, "name": "X CH 3 IN/OUT", "type": "input-output" },
+    { "number": 12, "name": "X CH 0 IN/OUT", "type": "input-output" },
+    { "number": 13, "name": "X COM OUT/IN", "type": "input-output" },
+    { "number": 14, "name": "X CH 1 IN/OUT", "type": "input-output" },
+    { "number": 15, "name": "X CH 2 IN/OUT", "type": "input-output" },
+    { "number": 16, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 20 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CD405xB CMOS Single 8-Channel Analog Multiplexer or Demultiplexer With Logic-Level Conversion",
+    "document": "SCHS047O",
+    "revision": "O, revised May 2026",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4052b.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Figure 4-2 (CD4052B top view) on page 3 and Table 4-2 (Pin Functions CD4052B) on page 4",
+    "limitsPage": 5,
+    "limitsReference": "Absolute maximum ratings (section 5.1, page 5); section 5.3 gives no supply range, so the range is the single-supply range in the Features on page 1 (3 V to 20 V; dual supply ±3 V to ±10 V)",
+    "packagePage": 23,
+    "packageReference": "Package option addendum: CD4052BE is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on pages 3 and 4, the limits on pages 1 and 5, and the package on page 23 of the PDF. The names are from Table 4-2, except pin 13: the table prints X COM IN/OUT, but Figure 4-2 says COMMON \"X\" OUT/IN, as pin 3 is Y COM OUT/IN, so it is X COM OUT/IN here."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same. It found no supply range under the recommended conditions either, and took the same 3 to 20 V from the features on page 1."
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "id": "CD4014BE",
+  "kind": "ic",
+  "description": "8-stage parallel-in/serial-out shift register, synchronous load",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4014BE",
+  "printedAs": ["4014", "CD4014", "CD4014B", "4014B", "HEF4014", "HEF4014B", "MC14014", "MC14014B", "HCF4014"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "PI-8", "type": "input" },
+    { "number": 2, "name": "Q6", "type": "output" },
+    { "number": 3, "name": "Q8", "type": "output" },
+    { "number": 4, "name": "PI-4", "type": "input" },
+    { "number": 5, "name": "PI-3", "type": "input" },
+    { "number": 6, "name": "PI-2", "type": "input" },
+    { "number": 7, "name": "PI-1", "type": "input" },
+    { "number": 8, "name": "VSS", "type": "ground" },
+    { "number": 9, "name": "PARALLEL/SERIAL CONTROL", "type": "input" },
+    { "number": 10, "name": "CLOCK", "type": "input" },
+    { "number": 11, "name": "SERIAL IN", "type": "input" },
+    { "number": 12, "name": "Q7", "type": "output" },
+    { "number": 13, "name": "PI-5", "type": "input" },
+    { "number": 14, "name": "PI-6", "type": "input" },
+    { "number": 15, "name": "PI-7", "type": "input" },
+    { "number": 16, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS 8-Stage Static Shift Registers, CD4014B, CD4021B Types",
+    "document": "SCHS024C",
+    "revision": "C, revised October 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4014b.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal diagram CD4014B, CD4021B (top view), checked against the functional diagram on page 1 and the logic diagram for the CD4014B (Fig. 1) on page 2",
+    "limitsPage": 1,
+    "limitsReference": "Recommended operating conditions on page 1; maximum ratings (DC supply -0.5 V to +20 V) on page 3",
+    "packagePage": 17,
+    "packageReference": "Package option addendum (dated 18-Sep-2026): CD4014BE is PDIP (N), 16 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 1 and 3, and the package on page 17 of the PDF. One drawing serves both the CD4014B and the CD4021B. The parallel inputs are printed PI-1 to PI-8; the older addendum on page 6 also lists CD4014BE as an active PDIP (N)."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

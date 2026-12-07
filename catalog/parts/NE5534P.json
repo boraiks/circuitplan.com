@@ -1,0 +1,51 @@
+{
+  "id": "NE5534P",
+  "kind": "ic",
+  "description": "One low-noise op-amp",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "NE5534P",
+  "printedAs": ["NE5534", "5534"],
+  "note": "It is stable on its own only at a gain of 3 or more; for a lower gain, such as a voltage follower, put a small capacitor between COMP (pin 5) and COMP/BAL (pin 8).",
+  "gate": "opamp",
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "BALANCE", "type": "terminal", "optional": true },
+    { "number": 2, "name": "IN-", "type": "input" },
+    { "number": 3, "name": "IN+", "type": "input" },
+    { "number": 4, "name": "VCC-", "type": "negative-supply" },
+    { "number": 5, "name": "COMP", "type": "terminal", "optional": true },
+    { "number": 6, "name": "OUT", "type": "output" },
+    { "number": 7, "name": "VCC+", "type": "supply" },
+    { "number": 8, "name": "COMP/BAL", "type": "terminal", "optional": true }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 10, "max": 30 },
+    "absoluteMaxSupplyVolts": 44
+  },
+  "source": {
+    "title": "NE5534x, SA5534x Low-Noise Operational Amplifiers",
+    "document": "SLOS070D",
+    "revision": "D, revised November 2014",
+    "url": "https://www.ti.com/lit/ds/symlink/ne5534.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 6, NE5534 D, P or PS package drawing (top view) and the Pin Functions table; names as printed (BALANCE, COMP, COMP/BAL); the table's descriptions of pins 1 and 5 look swapped against page 9, but its names and numbers match the drawing",
+    "openPinsReference": "Page 1, Description, and page 9, Overview: the amplifier is compensated internally for a gain of three or more; a compensation capacitor between COMP and COMP/BAL and offset nulling with BALANCE and COMP/BAL (Figure 10 on page 11) are optional",
+    "limitsPage": 4,
+    "limitsReference": "Sections 7.1 and 7.3 on page 4; supply to supply, so +/-5 to +/-15 V recommended is 10 to 30 V, and 0 to +22 V plus -22 to 0 V absolute is 44 V",
+    "packagePage": 17,
+    "packageReference": "Package option addendum: NE5534P is PDIP (P), 8 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 17 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

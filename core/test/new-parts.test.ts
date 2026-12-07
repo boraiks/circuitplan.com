@@ -313,8 +313,9 @@ test('names as lab sheets print them find their part, and a near name does not',
   const id = (name: string) => matchPart(name, catalog).entry?.id;
   for (const [name, want] of Object.entries({
     '555': 'NE555P', LM555: 'NE555P', NE555N: 'NE555P', '556': 'NE556N', '741': 'LM741CN', '7400': 'SN74LS00N', '7805': 'LM7805CT',
-    BC548B: 'BC547', BD139: 'BD135', J111: 'J113', '4N37': '4N35', BC558: 'BC557', LM317T: 'LM317KCS',
+    BC548B: 'BC548', BC546B: 'BC547', BD139: 'BD139', BD137: 'BD135', J111: 'J113', '4N37': '4N35', BC558: 'BC558', BC556: 'BC557',
+    LM317T: 'LM317KCS', LM317L: 'LM317LZ',
   })) assert.equal(id(name), want, name);
-  // A smaller LM317, another family of gates, a transistor nobody read.
-  for (const name of ['LM317LZ', '74ALS00', 'BC108']) assert.equal(id(name), undefined, name);
+  // A smaller LM337, another family of gates, a transistor nobody read.
+  for (const name of ['LM337LZ', '74ALS00', 'BC177']) assert.equal(id(name), undefined, name);
 });

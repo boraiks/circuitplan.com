@@ -136,14 +136,15 @@ export function buildPart(kit: ModelKit, part: PartModel, materials: THREE.MeshS
   const mid = a.clone().add(b).multiplyScalar(0.5);
   const axis = b.clone().sub(a).normalize();
 
-  if (part.kind === 'resistor' || part.kind === 'inductor' || part.kind === 'diode' || part.kind === 'zener') {
+  if (part.kind === 'resistor' || part.kind === 'inductor' || part.kind === 'diode' || part.kind === 'zener' || part.kind === 'diac') {
     // Raised a little off the board, as a bent resistor really sits, so its legs show.
     const y = 0.95;
     const len = Math.min(part.kind === 'resistor' ? 2.4 : part.kind === 'inductor' ? 2.8 : 1.6, a.distanceTo(b) - 0.5);
     // Each lead is one bent wire: up out of the hole, a rounded corner, into the end cap.
     g.add(bentLead(kit, a, mid.clone().sub(axis.clone().multiplyScalar(len / 2 - 0.12)), y, first));
     g.add(bentLead(kit, b, mid.clone().add(axis.clone().multiplyScalar(len / 2 - 0.12)), y, second));
-    const bodyMat = kit.mat(part.kind === 'diode' ? 0x2b2d30 : part.kind === 'zener' ? 0xc9622c : part.kind === 'inductor' ? COIL_HEX : 0xe7d3a8, { roughness: 0.65 });
+    // A diac's coat is blue (ST's DB3), with no band, as either way round is the same.
+    const bodyMat = kit.mat(part.kind === 'diode' ? 0x2b2d30 : part.kind === 'zener' ? 0xc9622c : part.kind === 'diac' ? 0x3d6fb8 : part.kind === 'inductor' ? COIL_HEX : 0xe7d3a8, { roughness: 0.65 });
     materials.push(bodyMat);
     // The familiar dog-bone shape: fat rounded end caps, a slimmer middle.
     const profile = part.kind === 'resistor' ? resistorProfile(len) : part.kind === 'inductor' ? coilProfile(len) : diodeProfile(len);
@@ -161,7 +162,7 @@ export function buildPart(kit: ModelKit, part: PartModel, materials: THREE.MeshS
       if (part.kind === 'inductor' && colours.length) colours[3] = 'silver';
       const offsets = [-0.3, -0.15, 0, 0.3];
       colours.forEach((c, i) => bands.push({ color: BAND_HEX[c], at: offsets[i] * len }));
-    } else {
+    } else if (part.kind !== 'diac') {
       bands.push({ color: 0xd9dde3, at: (leg('K') === part.legs[1] ? 1 : -1) * 0.3 * len });
     }
     for (const band of bands) {
@@ -180,25 +181,31 @@ export function buildPart(kit: ModelKit, part: PartModel, materials: THREE.MeshS
   // Every lead runs on into the body, so nothing floats.
   const legTop = part.kind === 'capacitor' || part.kind === 'thermistor' ? 1.8 : 1.5;
 
-  if (part.kind === 'led') {
+  if (part.kind === 'led' || part.kind === 'photodiode' || part.kind === 'phototransistor') {
     // Clear enough to see inside, as on a real LED: the cathode lead ends in the big
     // flag-shaped plate, the anode in a thin post, joined by a hair-thin bond wire;
-    // the rim is cut flat on the cathode side.
+    // the rim is cut flat on the cathode side. A photodiode is built the same way, in a lens
+    // with no colour; a phototransistor too, with its collector where the cathode is
+    // (Vishay BPV10 and BPW96).
+    const sensor = part.kind !== 'led';
+    const [plate, post] = part.kind === 'phototransistor' ? ['C', 'E'] : ['K', 'A'];
     const colour = LED_HEX[part.value ?? ''] ?? LED_HEX.red;
     const rest = new THREE.Color(colour).multiplyScalar(0.15).getHex();
-    const ledMat = kit.mat(colour, { roughness: 0.2, transparent: true, opacity: 0.8, emissive: rest });
-    ledMat.userData.ledLens = true;
-    ledMat.userData.ledRest = rest;
-    ledMat.userData.ledGlow = colour;
+    const ledMat = sensor ? kit.mat(0xe4ecef, { roughness: 0.15, transparent: true, opacity: 0.55 }) : kit.mat(colour, { roughness: 0.2, transparent: true, opacity: 0.8, emissive: rest });
+    if (!sensor) {
+      ledMat.userData.ledLens = true;
+      ledMat.userData.ledRest = rest;
+      ledMat.userData.ledGlow = colour;
+    }
     const metal = kit.mat(0xa3a9af, { metalness: 0.6, roughness: 0.35 });
     materials.push(ledMat, metal);
-    const k = at(leg('K'));
-    const an = at(leg('A'));
+    const k = at(leg(plate));
+    const an = at(leg(post));
     const toK = k.clone().sub(mid).normalize();
     const turn = Math.atan2(toK.x, toK.z);
 
-    g.add(lead(kit, k.clone().setY(foot(leg('K'))), k.clone().setY(legTop + 0.5), metalOf('K')));
-    g.add(lead(kit, an.clone().setY(foot(leg('A'))), an.clone().setY(legTop + 1.05), metalOf('A')));
+    g.add(lead(kit, k.clone().setY(foot(leg(plate))), k.clone().setY(legTop + 0.5), metalOf(plate)));
+    g.add(lead(kit, an.clone().setY(foot(leg(post))), an.clone().setY(legTop + 1.05), metalOf(post)));
     const anvil = new THREE.Mesh(kit.track(new THREE.BoxGeometry(0.46, 0.6, 0.07)), metal);
     anvil.position.copy(k).sub(toK.clone().multiplyScalar(0.14)).setY(legTop + 0.78);
     anvil.rotation.y = turn - Math.PI / 2;
@@ -219,6 +226,31 @@ export function buildPart(kit: ModelKit, part: PartModel, materials: THREE.MeshS
     const body = new THREE.Mesh(kit.track(new THREE.LatheGeometry([new THREE.Vector2(r, 0), ...dome], 64)), ledMat);
     body.position.copy(mid).setY(legTop);
     g.add(anvil, bond, rim, body);
+    if (sensor) {
+      // The dark chip on the plate, which is what sees the light.
+      const chipMat = kit.mat(0x2b2d30, { roughness: 0.5 });
+      materials.push(chipMat);
+      const chip = new THREE.Mesh(kit.track(new THREE.BoxGeometry(0.3, 0.3, 0.06)), chipMat);
+      chip.position.copy(anvil.position).setY(legTop + 1.12);
+      chip.rotation.y = anvil.rotation.y;
+      g.add(chip);
+    }
+  } else if (part.kind === 'microphone') {
+    // An aluminium can 9.7 mm across and 4.5 mm high, face up on its two pins, with the felt
+    // over the sound hole on top (Same Sky CMA-4544PF-W).
+    const r = 9.7 / 2.54 / 2;
+    const h = 4.5 / 2.54;
+    g.add(lead(kit, a.clone().setY(foot(part.legs[0])), a.clone().setY(legTop + 0.1), first));
+    g.add(lead(kit, b.clone().setY(foot(part.legs[1])), b.clone().setY(legTop + 0.1), second));
+    const canMat = kit.mat(0xc3c7cc, { metalness: 0.55, roughness: 0.35 });
+    const feltMat = kit.mat(0x1f2023, { roughness: 0.95 });
+    materials.push(canMat, feltMat);
+    const can = new THREE.Mesh(kit.track(new THREE.CylinderGeometry(r, r, h, 64)), canMat);
+    can.position.copy(mid).setY(legTop + h / 2);
+    const felt = new THREE.Mesh(kit.track(new THREE.CircleGeometry(r * 0.78, 64)), feltMat);
+    felt.rotation.x = -Math.PI / 2;
+    felt.position.copy(mid).setY(legTop + h + 0.004);
+    g.add(can, felt);
   } else if (part.kind === 'capacitor-polarized') {
     // The sleeve as printed on a real electrolytic: a light stripe of minus signs over the
     // minus leg, the capacitance on the other side; a scored vent on top.

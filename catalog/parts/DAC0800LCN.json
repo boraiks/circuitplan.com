@@ -1,0 +1,57 @@
+{
+  "id": "DAC0800LCN",
+  "kind": "ic",
+  "description": "8-bit digital to analog converter",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "DAC0800LCN",
+  "printedAs": ["DAC0800", "DAC0800LC", "DAC08", "DAC-08"],
+  "note": "It has no ground pin and runs on V+ and V- (for example +15 V and -15 V); Figure 1 of the datasheet ties THRESHOLD CONTROL (pin 1) to ground for TTL inputs and puts 0.01 µF from COMPENSATION (pin 16) to V-.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "THRESHOLD CONTROL, VLC", "type": "input" },
+    { "number": 2, "name": "IOUT'", "type": "output" },
+    { "number": 3, "name": "V-", "type": "negative-supply" },
+    { "number": 4, "name": "IOUT", "type": "output" },
+    { "number": 5, "name": "MSB B1", "type": "input" },
+    { "number": 6, "name": "B2", "type": "input" },
+    { "number": 7, "name": "B3", "type": "input" },
+    { "number": 8, "name": "B4", "type": "input" },
+    { "number": 9, "name": "B5", "type": "input" },
+    { "number": 10, "name": "B6", "type": "input" },
+    { "number": 11, "name": "B7", "type": "input" },
+    { "number": 12, "name": "B8 LSB", "type": "input" },
+    { "number": 13, "name": "V+", "type": "supply" },
+    { "number": 14, "name": "VREF(+)", "type": "terminal" },
+    { "number": 15, "name": "VREF(-)", "type": "terminal" },
+    { "number": 16, "name": "COMPENSATION", "type": "terminal" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 10, "max": 30 },
+    "absoluteMaxSupplyVolts": 36
+  },
+  "source": {
+    "title": "DAC0800/DAC0802 8-Bit Digital-to-Analog Converters",
+    "document": "SNAS538C",
+    "revision": "C, revised February 2013",
+    "url": "https://www.ti.com/lit/ds/symlink/dac0800.pdf",
+    "pinoutPage": 4,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Figure 2, PDIP and CDIP packages, top view (package NFG0016E or NFE0016A) on page 4; the SOIC in Figure 3 has other pin numbers. Pin 2 is I OUT with an overbar (IOUT'), pin 4 is I OUT. The block diagram (Figure 4) on the same page and Figure 1 on page 1 use the same numbers.",
+    "limitsPage": 2,
+    "limitsReference": "Absolute Maximum Ratings (supply voltage V+ - V-: +/-18 V or 36 V) and Operating Conditions (V+ from (V-) + 10 V to (V-) + 30 V, V- from -15 V to -5 V), both on page 2; page 1 also says +/-4.5 V to +/-18 V",
+    "packagePage": 14,
+    "packageReference": "Package option addendum: DAC0800LCN/NOPB is PDIP (NFG), 16 pins, Active, marked DAC0800LCN and DAC-08EP; the NFG0016E outline on page 19 has the rows .300 to .325 inch apart"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read the pins on page 4, the limits on page 2, and the package on page 14 of the PDF. Figure 1 on page 1 (the note) and the NFG0016E outline on page 19 were also read."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

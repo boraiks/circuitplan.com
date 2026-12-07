@@ -1,0 +1,55 @@
+{
+  "id": "IR2110PBF",
+  "kind": "ic",
+  "description": "High-side and low-side MOSFET gate driver",
+  "manufacturer": "Infineon",
+  "partNumber": "IR2110PBF",
+  "printedAs": ["IR2110"],
+  "note": "VB and VS are the floating high-side supply: the bootstrap capacitor goes between them and VS goes to the point between the two transistors, not to ground. VCC and COM are the 10 to 20 V gate supply, VDD and VSS the logic supply.",
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "LO", "type": "output" },
+    { "number": 2, "name": "COM", "type": "ground" },
+    { "number": 3, "name": "VCC", "type": "supply" },
+    { "number": 4, "name": "NC", "type": "nc" },
+    { "number": 5, "name": "VS", "type": "terminal" },
+    { "number": 6, "name": "VB", "type": "terminal" },
+    { "number": 7, "name": "HO", "type": "output" },
+    { "number": 8, "name": "NC", "type": "nc" },
+    { "number": 9, "name": "VDD", "type": "supply" },
+    { "number": 10, "name": "HIN", "type": "input" },
+    { "number": 11, "name": "SD", "type": "input" },
+    { "number": 12, "name": "LIN", "type": "input" },
+    { "number": 13, "name": "VSS", "type": "ground" },
+    { "number": 14, "name": "NC", "type": "nc" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 10, "max": 20 },
+    "absoluteMaxSupplyVolts": 25
+  },
+  "source": {
+    "title": "IR2110(S)PbF/IR2113(S)PbF High and Low Side Driver",
+    "document": "PD60147",
+    "revision": "rev.V, 6/3/2019",
+    "url": "https://www.infineon.com/assets/row/public/documents/24/49/infineon-ir2110-datasheet-en.pdf",
+    "pinoutPage": 5,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Page 5, Lead Assignments, 14 Lead PDIP (IR2110/IR2113), with the Lead Definitions on page 4. The drawing has its notch at the bottom and pin 1 at the bottom right, which is the top view turned upside down. Pins 4, 8 and 14 have no name in the drawing and are NC here. VB and VS (high side floating supply and its return) are terminals, not supply and ground, because VS goes to the switching point",
+    "limitsPage": 2,
+    "limitsReference": "Page 2: Recommended Operating Conditions, VCC (low side fixed supply) 10 to 20 V; Absolute Maximum Ratings, VCC -0.3 to 25 V; both referenced to COM. VDD (logic supply) is VSS + 3 to VSS + 20 V",
+    "packagePage": 16,
+    "packageReference": "Order information on page 17: the 14-lead PDIP IR2110 is ordered as IR2110PbF; the 14-lead PDIP outline (MS-001AC) on page 16 gives 7.62 mm (0.300 inch) row spacing"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on pages 4 and 5, the limits on page 2, and the package on pages 16 and 17 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

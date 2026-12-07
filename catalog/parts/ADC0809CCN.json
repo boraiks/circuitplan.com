@@ -1,0 +1,69 @@
+{
+  "id": "ADC0809CCN",
+  "kind": "ic",
+  "description": "8-bit analog to digital converter with 8-channel multiplexer",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "ADC0809CCN",
+  "printedAs": ["ADC0809", "ADC0809CC"],
+  "note": "CLOCK (pin 10) needs a clock signal of 10 kHz to 1280 kHz (640 kHz typical), and VREF(+) (pin 12) and VREF(-) (pin 16) set the input range, normally wired to VCC and GND.",
+  "package": { "type": "DIP", "pins": 28, "wide": true },
+  "pins": [
+    { "number": 1, "name": "IN3", "type": "input" },
+    { "number": 2, "name": "IN4", "type": "input" },
+    { "number": 3, "name": "IN5", "type": "input" },
+    { "number": 4, "name": "IN6", "type": "input" },
+    { "number": 5, "name": "IN7", "type": "input" },
+    { "number": 6, "name": "START", "type": "input" },
+    { "number": 7, "name": "EOC", "type": "output" },
+    { "number": 8, "name": "2-5", "type": "output" },
+    { "number": 9, "name": "OUTPUT ENABLE", "type": "input" },
+    { "number": 10, "name": "CLOCK", "type": "input" },
+    { "number": 11, "name": "VCC", "type": "supply" },
+    { "number": 12, "name": "VREF(+)", "type": "input" },
+    { "number": 13, "name": "GND", "type": "ground" },
+    { "number": 14, "name": "2-7", "type": "output" },
+    { "number": 15, "name": "2-6", "type": "output" },
+    { "number": 16, "name": "VREF(-)", "type": "input" },
+    { "number": 17, "name": "2-8 LSB", "type": "output" },
+    { "number": 18, "name": "2-4", "type": "output" },
+    { "number": 19, "name": "2-3", "type": "output" },
+    { "number": 20, "name": "2-2", "type": "output" },
+    { "number": 21, "name": "2-1 MSB", "type": "output" },
+    { "number": 22, "name": "ALE", "type": "input" },
+    { "number": 23, "name": "ADD C", "type": "input" },
+    { "number": 24, "name": "ADD B", "type": "input" },
+    { "number": 25, "name": "ADD A", "type": "input" },
+    { "number": 26, "name": "IN0", "type": "input" },
+    { "number": 27, "name": "IN1", "type": "input" },
+    { "number": 28, "name": "IN2", "type": "input" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.5, "max": 6 },
+    "absoluteMaxSupplyVolts": 6.5
+  },
+  "source": {
+    "title": "ADC0808/ADC0809 8-Bit uP Compatible A/D Converters with 8-Channel Multiplexer",
+    "document": "SNAS535H",
+    "revision": "H, revised March 2013",
+    "url": "https://www.ti.com/lit/ds/symlink/adc0809-n.pdf",
+    "pinoutPage": 2,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Figure 1 (PDIP package, see package N0028E) on page 2. It is not labelled top view, but it is drawn as one: pins 1 to 14 down the left side and 15 to 28 up the right. The data outputs are printed as powers of two (2 to the power -1 MSB ... -8 LSB), written inline here as 2-1 MSB ... 2-8 LSB.",
+    "limitsPage": 2,
+    "limitsReference": "Absolute Maximum Ratings (supply voltage VCC 6.5 V) and Operating Conditions (range of VCC 4.5 V to 6.0 V), both on page 2",
+    "packagePage": 20,
+    "packageReference": "N (R-PDIP-T**) plastic dual-in-line outline (MPDI008) on page 20, whose table covers 28 pins: the end view puts the two rows 0.590 to 0.610 inch (14.99 to 15.49 mm) apart, so the PDIP is 0.6 inch wide; Figure 1 on page 2 is the PDIP (package N0028E), and page 3 names the ADC0809CCN. The package option addendum (page 15) lists only obsolete PLCC (FN) parts, no PDIP."
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 2, the limits on page 2, and the package on page 20 of the PDF. The clock range (10 to 1280 kHz) is from the timing table on page 4 and the reference pins from the converter table on page 3; ADC0808 and ADC0809 share the datasheet and the pinout, and differ only in accuracy."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

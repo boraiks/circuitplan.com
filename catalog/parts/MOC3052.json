@@ -1,0 +1,43 @@
+{
+  "id": "MOC3052",
+  "kind": "ic",
+  "description": "Optocoupler, triac driver",
+  "manufacturer": "onsemi",
+  "partNumber": "MOC3052M",
+  "printedAs": ["MOC3051"],
+  "note": "Leave pin 5 unconnected, and give the LED between 15 mA and 60 mA so the triac surely turns on.",
+  "package": { "type": "DIP", "pins": 6 },
+  "pins": [
+    { "number": 1, "name": "A", "type": "terminal" },
+    { "number": 2, "name": "K", "type": "terminal" },
+    { "number": 3, "name": "NC", "type": "nc" },
+    { "number": 4, "name": "MT", "type": "terminal" },
+    { "number": 5, "name": "NC", "type": "nc" },
+    { "number": 6, "name": "MT2", "type": "terminal" }
+  ],
+  "source": {
+    "title": "6-Pin DIP Random-Phase Triac Driver Optocoupler (600 Volt Peak), MOC3051M, MOC3052M, MOC3053M",
+    "document": "MOC3052M/D",
+    "revision": "Rev. 4, September 2022",
+    "url": "https://www.onsemi.com/pdf/datasheet/moc3052m-d.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Pin connections: 1 anode, 2 cathode, 3 N/C, 4 main terminal, 5 NC (do not connect, triac substrate), 6 main terminal",
+    "limitsPage": 3,
+    "limitsReference": "Maximum ratings on page 3: LED 60 mA forward, 3 V reverse, 600 V off-state; LED trigger current 10 mA maximum for the MOC3052M on page 3, and note 2 on page 4: drive the LED with at least 1.5 times that, 15 mA; no supply pin",
+    "packagePage": 10,
+    "packageReference": "Case 646BX outline: rows 7.62 mm apart; ordering information on page 9 (note 4: the same suffixes apply to the MOC3052M): MOC3052M is DIP 6-Pin"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 3 and 4, and the package on page 10 of the PDF. ANODE and CATHODE are A and K here; the two pins both called MAIN TERM. are MT (pin 4) and MT2 (pin 6), and pin 5 (do not connect) is NC."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

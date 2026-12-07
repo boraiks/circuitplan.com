@@ -1,0 +1,56 @@
+{
+  "id": "CD4015BE",
+  "kind": "ic",
+  "description": "Two 4-stage serial-in/parallel-out shift registers",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4015BE",
+  "printedAs": ["4015", "CD4015", "CD4015B", "4015B", "HEF4015", "HEF4015B", "MC14015", "MC14015B", "HCF4015"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "CLOCK B", "type": "input", "unit": 2 },
+    { "number": 2, "name": "Q4B", "type": "output", "unit": 2 },
+    { "number": 3, "name": "Q3A", "type": "output", "unit": 1 },
+    { "number": 4, "name": "Q2A", "type": "output", "unit": 1 },
+    { "number": 5, "name": "Q1A", "type": "output", "unit": 1 },
+    { "number": 6, "name": "RESET A", "type": "input", "unit": 1 },
+    { "number": 7, "name": "DATA A", "type": "input", "unit": 1 },
+    { "number": 8, "name": "VSS", "type": "ground" },
+    { "number": 9, "name": "CLOCK A", "type": "input", "unit": 1 },
+    { "number": 10, "name": "Q4A", "type": "output", "unit": 1 },
+    { "number": 11, "name": "Q3B", "type": "output", "unit": 2 },
+    { "number": 12, "name": "Q2B", "type": "output", "unit": 2 },
+    { "number": 13, "name": "Q1B", "type": "output", "unit": 2 },
+    { "number": 14, "name": "RESET B", "type": "input", "unit": 2 },
+    { "number": 15, "name": "DATA B", "type": "input", "unit": 2 },
+    { "number": 16, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS Dual 4-Stage Static Shift Register, CD4015B Types",
+    "document": "SCHS025D",
+    "revision": "D, revised October 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4015b.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal diagram (top view), checked against the functional diagram and the logic diagram (Fig. 1) on page 1",
+    "limitsPage": 2,
+    "limitsReference": "Maximum ratings and recommended operating conditions on page 2",
+    "packagePage": 5,
+    "packageReference": "Package option addendum (dated 18-Sep-2026): CD4015BE is PDIP (N), 16 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 2, and the package on page 5 of the PDF. The terminal diagram prints the outputs as \"Q4 B\", \"Q3 A\" and so on, the functional diagram as Q with the subscript 4B, 3A; they are written Q4B, Q3A here. Register A is unit 1 and register B unit 2."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

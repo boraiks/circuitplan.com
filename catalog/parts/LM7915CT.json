@@ -1,0 +1,45 @@
+{
+  "id": "LM7915CT",
+  "kind": "ic",
+  "description": "-15 V regulator",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "LM7915CT",
+  "printedAs": ["7915", "LM7915", "L7915", "L7915CV", "MC7915"],
+  "family": "regulator",
+  "outputVolts": -15,
+  "package": { "type": "TO-220", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "GND", "type": "ground" },
+    { "number": 2, "name": "IN", "type": "negative-supply" },
+    { "number": 3, "name": "OUT", "type": "output" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 17.5, "max": 30 },
+    "absoluteMaxSupplyVolts": 35
+  },
+  "source": {
+    "title": "LM79XX Series 3-Terminal Negative Regulators",
+    "document": "SNOSBQ7C",
+    "revision": "C, revised May 2013",
+    "url": "https://www.ti.com/lit/ds/symlink/lm79.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "MARKING_TOWARDS_YOU",
+    "pinoutReference": "Connection diagram, TO-220 package, front view drawn with the legs to the right (OUTPUT, INPUT, GROUND from the top, so GROUND is on the left with the legs down; tab is INPUT)",
+    "limitsPage": 3,
+    "limitsReference": "Absolute Maximum Ratings on page 2 (-35 V for the -12 V and -15 V types); LM7915C output voltage, -30 V to -17.5 V in, on page 3",
+    "packagePage": 10,
+    "packageReference": "Package option addendum: LM7915CT is TO-220 (NDE), 3 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 2 and 3, and the package on page 10 of the PDF. INPUT and OUTPUT are IN and OUT here, and GROUND is GND."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the input range (-17.5 to -30 V, at most -35 V) were the same."
+    }
+  ]
+}

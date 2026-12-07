@@ -1,0 +1,56 @@
+{
+  "id": "CD4022BE",
+  "kind": "ic",
+  "description": "Octal counter with eight outputs",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4022BE",
+  "printedAs": ["4022", "CD4022", "CD4022B", "4022B", "HEF4022", "HEF4022B", "MC14022", "MC14022B", "HCF4022"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "Q1", "type": "output" },
+    { "number": 2, "name": "Q0", "type": "output" },
+    { "number": 3, "name": "Q2", "type": "output" },
+    { "number": 4, "name": "Q5", "type": "output" },
+    { "number": 5, "name": "Q6", "type": "output" },
+    { "number": 6, "name": "NC", "type": "nc" },
+    { "number": 7, "name": "Q3", "type": "output" },
+    { "number": 8, "name": "VSS", "type": "ground" },
+    { "number": 9, "name": "NC", "type": "nc" },
+    { "number": 10, "name": "Q7", "type": "output" },
+    { "number": 11, "name": "Q4", "type": "output" },
+    { "number": 12, "name": "CARRY OUT", "type": "output" },
+    { "number": 13, "name": "CLOCK INHIBIT", "type": "input" },
+    { "number": 14, "name": "CLOCK", "type": "input" },
+    { "number": 15, "name": "RESET", "type": "input" },
+    { "number": 16, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS Counter/Dividers, CD4017B, CD4022B Types",
+    "document": "SCHS027C",
+    "revision": "C, revised February 2004",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4022b.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "CD4022B terminal diagram (top view; NC on 6 and 9), checked against the CD4022B functional diagram on page 1 and the logic diagram (Fig. 3) on page 2",
+    "limitsPage": 1,
+    "limitsReference": "Recommended operating conditions on page 1; maximum ratings (DC supply -0.5 V to +20 V) on page 3",
+    "packagePage": 7,
+    "packageReference": "Package option addendum (dated 18-Sep-2026): CD4022BE is PDIP (N), 16 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 1 and 3, and the package on page 7 of the PDF. The outputs printed \"0\" to \"7\" are Q0 to Q7 here, as in CD4017BE. Pins 6 and 9 are not connected."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

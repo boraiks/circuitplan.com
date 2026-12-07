@@ -1,0 +1,57 @@
+{
+  "id": "CD4035BE",
+  "kind": "ic",
+  "description": "4-stage parallel-in/parallel-out shift register",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4035BE",
+  "printedAs": ["4035", "CD4035", "CD4035B", "4035B", "HEF4035", "HEF4035B", "MC14035", "MC14035B", "HCF4035"],
+  "note": "TRUE/COMP. (pin 2) high puts the stored data on the Q outputs; low puts out its complement.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "Q1/Q1'", "type": "output" },
+    { "number": 2, "name": "TRUE/COMP.", "type": "input" },
+    { "number": 3, "name": "K'", "type": "input" },
+    { "number": 4, "name": "J", "type": "input" },
+    { "number": 5, "name": "RESET", "type": "input" },
+    { "number": 6, "name": "CLOCK", "type": "input" },
+    { "number": 7, "name": "P/S", "type": "input" },
+    { "number": 8, "name": "VSS", "type": "ground" },
+    { "number": 9, "name": "PI-1", "type": "input" },
+    { "number": 10, "name": "PI-2", "type": "input" },
+    { "number": 11, "name": "PI-3", "type": "input" },
+    { "number": 12, "name": "PI-4", "type": "input" },
+    { "number": 13, "name": "Q4/Q4'", "type": "output" },
+    { "number": 14, "name": "Q3/Q3'", "type": "output" },
+    { "number": 15, "name": "Q2/Q2'", "type": "output" },
+    { "number": 16, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS 4-Stage Parallel In/Parallel Out Shift Register, CD4035B Types",
+    "document": "SCHS038C",
+    "revision": "C, revised October 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4035b.pdf",
+    "pinoutPage": 5,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal diagram (top view) on page 5, checked against the functional diagram on page 1",
+    "limitsPage": 2,
+    "limitsReference": "Recommended operating conditions on page 2; maximum ratings (DC supply -0.5 V to +20 V) on page 1",
+    "packagePage": 6,
+    "packageReference": "Package option addendum (dated 5-Dec-2026): CD4035BE is PDIP (N), 16 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 5, the limits on pages 1 and 2, and the package on page 6 of the PDF. The outputs are printed Q1/Q1 with a bar over the second Q1 (true or complement); K has a bar. TRUE/COMP. keeps the drawing's full stop. The note comes from the description on page 1."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. It wrote pin 2 as TRUE/COMP, without the full stop the terminal diagram prints after COMP; this file keeps it as printed. Every other pin and the supply range were the same."
+    }
+  ]
+}

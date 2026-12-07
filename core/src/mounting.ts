@@ -20,12 +20,17 @@ export const MOUNTS: Partial<Record<PartKind, Mount>> = {
   resistor: { style: 'axial', spans: [3, 4, 5, 6], preferred: 4 },
   diode: { style: 'axial', spans: [3, 4, 5, 6], preferred: 4 },
   zener: { style: 'axial', spans: [3, 4, 5, 6], preferred: 4 },
+  diac: { style: 'axial', spans: [3, 4, 5, 6], preferred: 4 },
   inductor: { style: 'axial', spans: [4, 5, 6], preferred: 4 },
   capacitor: { style: 'radial', spans: [1, 2], preferred: 1 },
   'capacitor-polarized': { style: 'radial', spans: [1], preferred: 1 },
   led: { style: 'radial', spans: [1], preferred: 1 },
   photoresistor: { style: 'radial', spans: [1, 2], preferred: 1 },
   thermistor: { style: 'radial', spans: [1, 2], preferred: 1 },
+  photodiode: { style: 'radial', spans: [1], preferred: 1 },
+  phototransistor: { style: 'radial', spans: [1], preferred: 1 },
+  // Its two pins are 2.54 mm apart (Same Sky CMA-4544PF-W).
+  microphone: { style: 'radial', spans: [1], preferred: 1 },
 };
 
 // Natural order for refs, so R2 comes before R10.

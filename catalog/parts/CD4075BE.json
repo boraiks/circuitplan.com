@@ -1,0 +1,55 @@
+{
+  "id": "CD4075BE",
+  "kind": "ic",
+  "description": "Three 3-input OR gates",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4075BE",
+  "printedAs": ["4075", "CD4075", "CD4075B", "4075B", "HEF4075", "HEF4075B", "MC14075", "MC14075B", "HCF4075"],
+  "gate": "or",
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "A", "type": "input", "unit": 1 },
+    { "number": 2, "name": "B", "type": "input", "unit": 1 },
+    { "number": 3, "name": "D", "type": "input", "unit": 2 },
+    { "number": 4, "name": "E", "type": "input", "unit": 2 },
+    { "number": 5, "name": "F", "type": "input", "unit": 2 },
+    { "number": 6, "name": "K", "type": "output", "unit": 2 },
+    { "number": 7, "name": "VSS", "type": "ground" },
+    { "number": 8, "name": "C", "type": "input", "unit": 1 },
+    { "number": 9, "name": "J", "type": "output", "unit": 1 },
+    { "number": 10, "name": "L", "type": "output", "unit": 3 },
+    { "number": 11, "name": "I", "type": "input", "unit": 3 },
+    { "number": 12, "name": "H", "type": "input", "unit": 3 },
+    { "number": 13, "name": "G", "type": "input", "unit": 3 },
+    { "number": 14, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS OR Gates, CD4071B, CD4072B, CD4075B Types",
+    "document": "SCHS056D",
+    "revision": "D, revised August 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4075b.pdf",
+    "pinoutPage": 4,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal assignments (top view) of the CD4075B",
+    "limitsPage": 1,
+    "limitsReference": "Recommended operating conditions on page 1 and maximum ratings on page 2",
+    "packagePage": 17,
+    "packageReference": "Package option addendum: CD4075BE is PDIP (N), 14 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 4, the limits on pages 1 and 2, and the package on page 17 of the PDF. The outputs printed \"J = A+B+C\", \"K = D+E+F\" and \"L = G+H+I\" are J, K and L here. The functional diagram on page 1 letters the inputs of two gates in another order (pin 1 C, pin 8 A, pin 3 F, pin 5 D); the gates and pin numbers are the same, and the names here follow the terminal assignments."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

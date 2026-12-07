@@ -60,6 +60,21 @@ const LEG_WORDS: Partial<Record<Family, Record<string, string>>> = {
   transistor: { B: 'the small current that switches it' },
   mosfet: { G: 'the voltage that switches it' },
   jfet: { G: 'the voltage that holds the current back' },
+  scr: { A: FROM, K: TO, G: 'a small current into it starts the current, which then goes on by itself' },
+  triac: { MT1: 'Main terminal 1, one end of the switched current. The gate current is measured from here', MT2: 'Main terminal 2, the other end of the switched current, often to the load', G: 'a small current into or out of it starts the current, either way' },
+  put: { A: FROM, K: TO, G: 'it fires once the anode rises a little above the voltage you set here' },
+  ujt: { E: 'it fires once it rises to a set part of the voltage between the bases', B1: 'the base towards ground; the pulse comes out here', B2: 'the base towards plus' },
+  relay: {
+    COIL1: 'One end of the coil. Either way round is the same',
+    COIL2: 'The other end of the coil',
+    COM1: 'The contact that moves, in the first switch',
+    NC1: 'Joined to COM1 while the coil is off',
+    NO1: 'Joined to COM1 while the coil is on',
+    COM2: 'The contact that moves, in the second switch',
+    NC2: 'Joined to COM2 while the coil is off',
+    NO2: 'Joined to COM2 while the coil is on',
+  },
+  speaker: { 1: 'Either way round is the same', 2: 'Either way round is the same' },
   potentiometer: { 1: 'End on the side of the screw', W: 'the contact that moves', 3: 'Other end' },
   button: { 1: '1 and 2 are always joined', 2: '1 and 2 are always joined', 3: '3 and 4 are always joined', 4: '3 and 4 are always joined' },
   switch: { COM: 'the contact that moves', 1: 'joined to the middle at one end', 3: 'joined to the middle at the other end' },
@@ -86,11 +101,14 @@ const LEG_WORDS: Partial<Record<Family, Record<string, string>>> = {
   },
 };
 // What its label says: a word instead of a letter or a bare number.
-const LEG_NAME: Record<string, string> = { E: 'Emitter', B: 'Base', C: 'Collector', G: 'Gate', D: 'Drain', S: 'Source', W: 'Wiper', '+': 'Plus', '-': 'Minus' };
+const LEG_NAME: Record<string, string> = { E: 'Emitter', B: 'Base', C: 'Collector', G: 'Gate', D: 'Drain', S: 'Source', W: 'Wiper', A: 'Anode', K: 'Cathode', B1: 'Base 1', B2: 'Base 2', '+': 'Plus', '-': 'Minus' };
 const legName = (e: CatalogEntry, name: string): string => {
   if (e.family === 'button') return name === '1' || name === '2' ? 'Left side' : 'Right side';
   if (e.family === 'potentiometer' && name !== 'W') return 'End';
   if (e.family === 'switch') return name === 'COM' ? 'Middle' : 'End';
+  if (e.family === 'speaker') return 'Pin';
+  if (e.family === 'dipswitch') return `Pin ${name}`;
+  if (e.family === 'relay') return name.startsWith('COIL') ? 'Coil' : name;
   return e.family === 'display' ? (name === 'COM2' ? 'COM' : name) : (LEG_NAME[name] ?? name);
 };
 // An ESP32 board prints its own names beside its pins: TX for GPIO1, 23 for GPIO23, D2 for GPIO2.
@@ -144,6 +162,10 @@ const legWords = (e: CatalogEntry, p: CatalogPin): string => {
   if (e.package.type === 'PICO') return picoWords(p);
   // Which way the current goes through a transistor.
   if (isThreeLegged(e.family) && 'CDES'.includes(name)) return 'CD'.includes(name) === (e.polarity === 'npn' || e.polarity === 'n') ? FROM : TO;
+  if (e.family === 'dipswitch') {
+    const [n, last] = [Number(name), e.pins.length];
+    return `Switch ${n <= last / 2 ? n : last + 1 - n}: joined to pin ${last + 1 - n} while it is at ON`;
+  }
   if (e.family === 'controller' && !LEG_WORDS.controller![name]) return /^A\d$/.test(name) ? 'Analog input, or a pin you program' : 'A pin you program, in or out';
   return LEG_WORDS[e.family!]?.[name] ?? (e.family === 'display' ? `Segment ${name}` : TYPE_WORDS[type]);
 };
@@ -151,10 +173,17 @@ const DEVICE: Record<Family, { group: string; name?: string; about: string }> = 
   potentiometer: { group: 'Basics', name: 'Potentiometer', about: 'A resistor you set with a screw. The middle leg moves along it.' },
   button: { group: 'Basics', name: 'Push button', about: 'Joins two wires while you press it.' },
   switch: { group: 'Basics', name: 'Slide switch', about: 'Joins its middle leg to one end or the other, and stays there.' },
+  dipswitch: { group: 'Basics', name: 'DIP switch', about: 'A row of small slide switches in one body, over the channel like a chip. Slid to ON, each joins the two pins across the channel from each other. Labs use it to set the inputs of logic chips.' },
   buzzer: { group: 'Basics', name: 'Buzzer', about: 'Sounds by itself when it gets power. It has a plus and a minus.' },
+  speaker: { group: 'Basics', name: 'Speaker', about: 'Makes the sound of the signal you give it: a tone, music or a voice. It needs an amplifier or a resistor in front, and either way round is the same.' },
   transistor: { group: 'Transistors', about: 'A small current into the base lets a large one through. Every type has its own leg order.' },
   mosfet: { group: 'Transistors', about: 'A voltage on the gate lets a large current through. Every type has its own leg order.' },
   jfet: { group: 'Transistors', about: 'Lets current through until a voltage on the gate holds it back. Every type has its own leg order.' },
+  scr: { group: 'Others', about: 'A diode that only conducts once a small current goes into its gate, and then goes on conducting until the current through it stops. Every type has its own leg order.' },
+  triac: { group: 'Others', about: 'Two SCRs back to back with one gate, so it switches AC: once a small current goes into or out of its gate, it conducts either way until the current through it stops. Every type has its own leg order.' },
+  put: { group: 'Others', about: 'An SCR with its gate on the anode side: it fires once the anode rises above the gate, so two resistors set the voltage it fires at. Used in timers and pulse makers. Every type has its own leg order.' },
+  ujt: { group: 'Others', about: 'A bar of silicon with a base at each end and an emitter in between: the emitter fires once it rises to a set part of the voltage across the bar. With a capacitor and a resistor it makes pulses.' },
+  relay: { group: 'Others', about: 'A switch worked by a coil: current through the coil moves its contacts, and the circuit it switches stays apart from the one that drives it. The coil needs a diode across it.' },
   regulator: { group: 'Regulators', about: 'Makes a steady voltage from a larger one.' },
   sensor: { group: 'Others', about: 'Turns the temperature into a voltage.' },
   display: { group: 'Displays', about: 'Seven LEDs that make a digit. Each needs its own resistor.' },
@@ -195,6 +224,12 @@ const ALSO: Record<string, string> = {
   button: 'switch pushbutton',
   switch: 'toggle spdt spst on off',
   buzzer: 'beeper speaker sounder',
+  speaker: 'loudspeaker sound audio 8 ohm',
+  scr: 'thyristor silicon controlled rectifier',
+  triac: 'thyristor ac switch dimmer bidirectional',
+  put: 'programmable unijunction transistor thyristor oscillator',
+  ujt: 'unijunction transistor oscillator relaxation pulse',
+  relay: 'coil switch dpdt contact',
   transistor: 'bjt',
   mosfet: 'fet transistor nmos',
   jfet: 'fet transistor',
@@ -211,9 +246,9 @@ const alsoOf = (e: CatalogEntry): string =>
   [e.manufacturer, e.description, ALSO[e.family ?? ''], ALSO[e.gate ?? ''], ...(e.printedAs ?? []), e.partNumber.replace(/^(?:SN|DM)74(LS|HC)(\d+).*$/, '74$2 74$1$2')].filter(Boolean).join(' ');
 
 // What a chip is for, as the groups of the page.
-const OTHERS = /converter|optocoupler|analog switch|MOSFET/i;
+const OTHERS = /converter|optocoupler|analog|MOSFET|motor driver|sink driver|source driver|Darlington|phase-locked|modulator|modulation|PWM|tone decoder|RS-232|EEPROM|static RAM|peripheral interface|function generator/i;
 function groupOf(e: CatalogEntry): string {
-  if (e.gate === 'opamp' || e.gate === 'comparator' || e.gate === 'amplifier') return 'Op-amps';
+  if (e.gate === 'opamp' || e.gate === 'comparator' || e.gate === 'amplifier' || /amplifier|op-amp/i.test(e.description)) return 'Op-amps';
   if (e.gate) return 'Logic gates';
   if (/timer/i.test(e.description)) return 'Timers';
   if (/regulator/i.test(e.description)) return 'Regulators';
@@ -244,10 +279,15 @@ export const BASIC_ALSO: Partial<Record<PartKind, string>> = {
   zener: 'regulator',
   photoresistor: 'light sensor photocell cds',
   thermistor: 'ntc temperature sensor heat',
+  diac: 'trigger diode db3 triac dimmer',
+  photodiode: 'light sensor infrared ir receiver bpw34',
+  phototransistor: 'light sensor infrared ir receiver',
+  microphone: 'mic electret condenser sound audio',
 };
 
-const PLUS = new Set(['A', '+']);
-const MINUS = new Set(['K', '-']);
+// A phototransistor's collector goes towards plus, its emitter towards minus.
+const PLUS = new Set(['A', '+', 'C']);
+const MINUS = new Set(['K', '-', 'E']);
 
 const fromBasic = (b: Basic): LibraryItem => ({
   id: b.id,

@@ -84,7 +84,7 @@ test('more than 6 V between its power pins is a danger', () => {
 test('without an adapter, a chip with the same pins takes its place', () => {
   const c = read(2.5);
   const [a] = needsAdapter(c, catalog);
-  assert.deepEqual([a.chip.id, a.refs, a.choices.map((e) => e.id)], ['TLV9062IDR', ['U1'], ['LM358P']]);
+  assert.deepEqual([a.chip.id, a.refs, a.choices.map((e) => e.id)], ['TLV9062IDR', ['U1'], ['LM358P', 'LM2904P']]);
   const swapped = swapChip(c, a.refs, 'LM358P');
   assert.deepEqual(swapped.nets, c.nets);
   assert.deepEqual(needsAdapter(swapped, catalog), []);

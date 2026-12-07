@@ -1,0 +1,60 @@
+{
+  "id": "SN74LS273N",
+  "kind": "ic",
+  "description": "Eight D flip-flops with clear",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74LS273N",
+  "printedAs": ["74273", "74LS273"],
+  "package": { "type": "DIP", "pins": 20 },
+  "pins": [
+    { "number": 1, "name": "CLR'", "type": "input" },
+    { "number": 2, "name": "1Q", "type": "output" },
+    { "number": 3, "name": "1D", "type": "input" },
+    { "number": 4, "name": "2D", "type": "input" },
+    { "number": 5, "name": "2Q", "type": "output" },
+    { "number": 6, "name": "3Q", "type": "output" },
+    { "number": 7, "name": "3D", "type": "input" },
+    { "number": 8, "name": "4D", "type": "input" },
+    { "number": 9, "name": "4Q", "type": "output" },
+    { "number": 10, "name": "GND", "type": "ground" },
+    { "number": 11, "name": "CLK", "type": "input" },
+    { "number": 12, "name": "5Q", "type": "output" },
+    { "number": 13, "name": "5D", "type": "input" },
+    { "number": 14, "name": "6D", "type": "input" },
+    { "number": 15, "name": "6Q", "type": "output" },
+    { "number": 16, "name": "7Q", "type": "output" },
+    { "number": 17, "name": "7D", "type": "input" },
+    { "number": 18, "name": "8D", "type": "input" },
+    { "number": 19, "name": "8Q", "type": "output" },
+    { "number": 20, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "Octal D-Type Flip-Flop With Clear",
+    "document": "SDLS090",
+    "revision": "revised March 1988",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74ls273.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The top-view drawing for the SN74LS273 (DW or N package); pin numbers checked against the logic symbol on page 1",
+    "limitsPage": 4,
+    "limitsReference": "Absolute maximum ratings and recommended operating conditions on page 4 (SN74LS273 column)",
+    "packagePage": 7,
+    "packageReference": "Package option addendum: SN74LS273N is PDIP (N), 20 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 4, and the package on page 7 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

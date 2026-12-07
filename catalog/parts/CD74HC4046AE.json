@@ -1,0 +1,57 @@
+{
+  "id": "CD74HC4046AE",
+  "kind": "ic",
+  "description": "Phase-locked loop",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD74HC4046AE",
+  "printedAs": ["74HC4046", "74HC4046A"],
+  "note": "Pin 15 is the output of a third phase comparator, not the zener of the CD4046B, and VCC takes 2 V to 6 V only (at least 3 V for the VCO).",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "PCPOUT", "type": "output" },
+    { "number": 2, "name": "PC1OUT", "type": "output" },
+    { "number": 3, "name": "COMPIN", "type": "input" },
+    { "number": 4, "name": "VCOOUT", "type": "output" },
+    { "number": 5, "name": "INH", "type": "input" },
+    { "number": 6, "name": "C1A", "type": "terminal" },
+    { "number": 7, "name": "C1B", "type": "terminal" },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "VCOIN", "type": "input" },
+    { "number": 10, "name": "DEMOUT", "type": "output" },
+    { "number": 11, "name": "R1", "type": "terminal" },
+    { "number": 12, "name": "R2", "type": "terminal" },
+    { "number": 13, "name": "PC2OUT", "type": "output" },
+    { "number": 14, "name": "SIGIN", "type": "input" },
+    { "number": 15, "name": "PC3OUT", "type": "output" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 6 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "CD54HC4046A, CD74HC4046A, CD54HCT4046A, CD74HCT4046A High-Speed CMOS Logic Phase-Locked Loop with VCO",
+    "document": "SCHS204J",
+    "revision": "J, revised December 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd74hc4046a.pdf",
+    "pinoutPage": 2,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Pinout on page 2: CD74HC4046A (PDIP, SOIC, SOP, TSSOP) top view, checked against the functional diagram and the Pin Descriptions table on the same page",
+    "limitsPage": 6,
+    "limitsReference": "Absolute Maximum Ratings and Operating Conditions (HC Types) on page 6; the VCO section needs 3 V to 6 V (Features, page 1)",
+    "packagePage": 21,
+    "packageReference": "Package option addendum: CD74HC4046AE is PDIP (N), 16 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 2, the limits on page 6, and the package on page 21 of the PDF. The subscripts are written inline (PCP with OUT below is PCPOUT, C1 with A below is C1A, R with 1 below is R1). C1A and C1B are the two ends of capacitor C1, and R1 and R2 go through resistors to GND (General Description, page 3), so they are typed terminal, as in the CD4046BE file. Pin 15 is PC3OUT, where the CD4046B has its zener."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

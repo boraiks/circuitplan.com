@@ -1,0 +1,56 @@
+{
+  "id": "CD4060BE",
+  "kind": "ic",
+  "description": "14-stage binary counter with oscillator",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4060BE",
+  "printedAs": ["4060", "CD4060", "CD4060B", "4060B", "HEF4060", "HEF4060B", "MC14060", "MC14060B", "HCF4060"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "Q12", "type": "output" },
+    { "number": 2, "name": "Q13", "type": "output" },
+    { "number": 3, "name": "Q14", "type": "output" },
+    { "number": 4, "name": "Q6", "type": "output" },
+    { "number": 5, "name": "Q5", "type": "output" },
+    { "number": 6, "name": "Q7", "type": "output" },
+    { "number": 7, "name": "Q4", "type": "output" },
+    { "number": 8, "name": "VSS", "type": "ground" },
+    { "number": 9, "name": "φO", "type": "output" },
+    { "number": 10, "name": "φO'", "type": "output" },
+    { "number": 11, "name": "φI", "type": "input" },
+    { "number": 12, "name": "RESET", "type": "input" },
+    { "number": 13, "name": "Q9", "type": "output" },
+    { "number": 14, "name": "Q8", "type": "output" },
+    { "number": 15, "name": "Q10", "type": "output" },
+    { "number": 16, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS 14-Stage Ripple-Carry Binary Counter/Divider and Oscillator, CD4060B Types",
+    "document": "SCHS049C",
+    "revision": "C, revised October 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4060b.pdf",
+    "pinoutPage": 4,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal diagram (top view) on page 4; the functional diagram on page 1 gives the same pin numbers",
+    "limitsPage": 2,
+    "limitsReference": "Recommended operating conditions on page 2; maximum ratings (DC supply -0.5 V to +20 V) on page 1",
+    "packagePage": 15,
+    "packageReference": "Package option addendum: CD4060BE is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 4, the limits on pages 1 and 2, and the package on page 15 of the PDF. The oscillator pins are printed φI (11), φO (9) and φO with a bar over the φ (10). The PDF also holds an older addendum (page 5); page 15 is the current one."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

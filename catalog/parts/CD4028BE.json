@@ -1,0 +1,56 @@
+{
+  "id": "CD4028BE",
+  "kind": "ic",
+  "description": "BCD to decimal decoder",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4028BE",
+  "printedAs": ["4028", "CD4028", "CD4028B", "4028B", "HEF4028", "HEF4028B", "MC14028", "MC14028B", "HCF4028"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "Q4", "type": "output" },
+    { "number": 2, "name": "Q2", "type": "output" },
+    { "number": 3, "name": "Q0", "type": "output" },
+    { "number": 4, "name": "Q7", "type": "output" },
+    { "number": 5, "name": "Q9", "type": "output" },
+    { "number": 6, "name": "Q5", "type": "output" },
+    { "number": 7, "name": "Q6", "type": "output" },
+    { "number": 8, "name": "VSS", "type": "ground" },
+    { "number": 9, "name": "Q8", "type": "output" },
+    { "number": 10, "name": "A", "type": "input" },
+    { "number": 11, "name": "D", "type": "input" },
+    { "number": 12, "name": "C", "type": "input" },
+    { "number": 13, "name": "B", "type": "input" },
+    { "number": 14, "name": "Q1", "type": "output" },
+    { "number": 15, "name": "Q3", "type": "output" },
+    { "number": 16, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS BCD-to-Decimal Decoder, CD4028B Types",
+    "document": "SCHS033C",
+    "revision": "C, revised October 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4028b.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal diagram (top view), checked against the functional diagram and the logic diagram (Fig. 1)",
+    "limitsPage": 2,
+    "limitsReference": "Recommended operating conditions on page 2; maximum ratings (DC supply -0.5 V to +20 V) on page 1",
+    "packagePage": 5,
+    "packageReference": "Package option addendum: CD4028BE is PDIP (N), 16 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 1 and 2, and the package on page 5 of the PDF. The outputs printed \"0\" to \"9\" are Q0 to Q9 here, as in CD4017BE."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

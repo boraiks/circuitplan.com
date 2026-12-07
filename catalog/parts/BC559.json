@@ -1,0 +1,40 @@
+{
+  "id": "BC559",
+  "kind": "ic",
+  "description": "Low-noise PNP transistor",
+  "manufacturer": "onsemi",
+  "partNumber": "BC559",
+  "printedAs": ["BC559B", "BC559C", "BC560", "BC560C"],
+  "note": "Other makers' BC559 may have the legs in a different order, so check the datasheet of the brand you have.",
+  "family": "transistor",
+  "polarity": "pnp",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "C", "type": "terminal" },
+    { "number": 2, "name": "B", "type": "terminal" },
+    { "number": 3, "name": "E", "type": "terminal" }
+  ],
+  "source": {
+    "title": "BC556, BC557, BC558, BC559, BC560, PNP Epitaxial Silicon Transistor",
+    "document": "BC556BTA/D",
+    "revision": "Rev. 3, June 2024",
+    "url": "https://www.onsemi.com/pdf/datasheet/bc556bta-d.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "TO-92-3 drawings (case 135AN and 135AR) with 1. Collector 2. Base 3. Emitter. The case 135AR outline on page 6 shows pins 1, 2, 3 from left to right in the front view; its side view and its end view from below (flat side at the top, 1, 2, 3 from left to right) show that the front view has the flat side in front, so no conversion was needed. The case 135AN outline on page 5 is the same",
+    "packagePage": 6,
+    "packageReference": "Case 135AR outline (TO-92-3, leadformed), flat side in front with pin 1 on the left; page 2 lists BC559CTA in case 135AR as active (BC559BTA is under DISCONTINUED)"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, and the package on page 6 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

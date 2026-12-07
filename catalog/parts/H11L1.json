@@ -1,0 +1,47 @@
+{
+  "id": "H11L1",
+  "kind": "ic",
+  "description": "Optocoupler, Schmitt trigger logic output",
+  "manufacturer": "onsemi",
+  "partNumber": "H11L1M",
+  "note": "The output is open collector: put a pull-up resistor from pin 4 (VO) to VCC, and it goes low while the LED is lit.",
+  "openOutput": true,
+  "package": { "type": "DIP", "pins": 6 },
+  "pins": [
+    { "number": 1, "name": "A", "type": "terminal" },
+    { "number": 2, "name": "K", "type": "terminal" },
+    { "number": 3, "name": "NC", "type": "nc" },
+    { "number": 4, "name": "VO", "type": "output" },
+    { "number": 5, "name": "GND", "type": "ground" },
+    { "number": 6, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 15 },
+    "absoluteMaxSupplyVolts": 16
+  },
+  "source": {
+    "title": "6-Pin DIP Schmitt Trigger Output Optocoupler, H11L1M, H11L2M, H11L3M",
+    "document": "H11L3M/D",
+    "revision": "Rev. 4, September 2024",
+    "url": "https://www.onsemi.com/pdf/datasheet/h11l3m-d.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Schematic: 1 anode, 2 cathode, 3 (no label, not connected inside), 4 VO, 5 GND, 6 VCC; truth table: LED on gives output low",
+    "limitsPage": 3,
+    "limitsReference": "Electrical characteristics on page 3: detector operating voltage range VCC 3 V to 15 V, RL = 270 Ω in the tests, turn-on threshold 1.6 mA maximum for the H11L1M; absolute maximum ratings on page 2: V65 (VCC) allowed range 3 V to 16 V, V45 0 V to 16 V, LED 30 mA",
+    "packagePage": 6,
+    "packageReference": "Case 646BX outline: rows 7.62 mm apart; ordering information on page 5: H11L1M is DIP 6-Pin; page 1: the output is open collector"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 2 and 3, and the package on page 6 of the PDF. ANODE and CATHODE are A and K here, and pin 3, which has no label, is NC."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

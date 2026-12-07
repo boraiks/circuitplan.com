@@ -1,0 +1,46 @@
+{
+  "id": "LM2931AZ-5.0",
+  "kind": "ic",
+  "description": "5 V regulator, low dropout, small",
+  "manufacturer": "onsemi",
+  "partNumber": "LM2931AZ-5.0",
+  "printedAs": ["LM2931AZ-5.0G"],
+  "note": "It needs at least 10 µF (22 µF is best) from OUT to GND or its output can oscillate, and the TO-220 LM2931 has IN and OUT the other way round.",
+  "family": "regulator",
+  "outputVolts": 5,
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "OUT", "type": "output" },
+    { "number": 2, "name": "GND", "type": "ground" },
+    { "number": 3, "name": "IN", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 6, "max": 26 },
+    "absoluteMaxSupplyVolts": 40
+  },
+  "source": {
+    "title": "LDO Voltage Regulator - Adjustable Output, Load Dump Protection, 60 V, 100 mA (LM2931, NCV2931 Series)",
+    "document": "LM2931/D",
+    "revision": "Rev. 30, January 2024",
+    "url": "https://www.onsemi.com/pdf/datasheet/lm2931-d.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "TO-92 Z suffix, case 29-10, fixed output: Pin 1 Output, 2 Ground, 3 Input, with a picture numbering the legs 1, 2, 3. The case 29-10 outline on page 16 shows the end view with the flat side at the top and 1, 2, 3 from the left, read as pin 1 on the left with the flat side towards you",
+    "limitsPage": 4,
+    "limitsReference": "Maximum Ratings on page 3: input voltage continuous 40 V (60 V transient); LM2931A-5.0 output voltage held for Vin = 6.0 V to 26 V on page 4 (over-voltage shutdown from 26 V)",
+    "packagePage": 12,
+    "packageReference": "Ordering information: LM2931AZ-5.0G is 5.0 V, TO-92 (Pb-free); case 29-10 TO-92 outline on page 16"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on pages 1 and 16, the limits on pages 3 and 4, and the package on pages 12 and 16 of the PDF. Output, Ground and Input are OUT, GND and IN here. The note comes from pages 8 and 10 (output capacitor for stability, below 10 µF not recommended) and page 1 (TO-220 T suffix: Pin 1 Input, 3 Output)."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

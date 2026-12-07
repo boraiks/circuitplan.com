@@ -1,0 +1,40 @@
+{
+  "id": "MPSA13",
+  "kind": "ic",
+  "description": "NPN Darlington transistor",
+  "manufacturer": "onsemi",
+  "partNumber": "MPSA13",
+  "printedAs": ["MPSA14"],
+  "note": "Other makers' MPSA13 may have the legs in a different order, so check the datasheet of the brand you have.",
+  "family": "transistor",
+  "polarity": "npn",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "E", "type": "terminal" },
+    { "number": 2, "name": "B", "type": "terminal" },
+    { "number": 3, "name": "C", "type": "terminal" }
+  ],
+  "source": {
+    "title": "MPSA13, MPSA14, Darlington Transistors, NPN Silicon",
+    "document": "MPSA13/D",
+    "revision": "Rev. 4, April 2007",
+    "url": "https://www.onsemi.com/pdf/datasheet/mpsa13-d.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "Darlington symbol with emitter 1, base 2, collector 3, and the TO-92 drawing (case 29, style 1). The case 29-11 outline on page 6 draws the front view with the rounded back dashed, so the flat side is in front, and its end view from below has the flat side at the top and pin 1 on the left, so no conversion was needed; style 1 on page 7 is 1 emitter, 2 base, 3 collector",
+    "packagePage": 6,
+    "packageReference": "Case 29-11 outline, straight lead bulk pack and bent lead tape and reel; page 2 lists MPSA13, MPSA13G and the reel and ammo versions in TO-92"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, and the package on page 6 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

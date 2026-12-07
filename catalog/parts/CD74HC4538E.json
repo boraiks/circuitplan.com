@@ -1,0 +1,57 @@
+{
+  "id": "CD74HC4538E",
+  "kind": "ic",
+  "description": "Two retriggerable monostable multivibrators with reset",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD74HC4538E",
+  "printedAs": ["74HC4538"],
+  "note": "Pins 1 and 15 (1CX, 2CX) are joined to GND inside the chip, so each timing capacitor goes from RXCX to CX and its resistor (at least 5 kΩ) from RXCX to VCC, and VCC takes 2 V to 6 V only.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "1CX", "type": "terminal", "unit": 1 },
+    { "number": 2, "name": "1RXCX", "type": "terminal", "unit": 1 },
+    { "number": 3, "name": "1R'", "type": "input", "unit": 1 },
+    { "number": 4, "name": "1A", "type": "input", "unit": 1 },
+    { "number": 5, "name": "1B'", "type": "input", "unit": 1 },
+    { "number": 6, "name": "1Q", "type": "output", "unit": 1 },
+    { "number": 7, "name": "1Q'", "type": "output", "unit": 1 },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "2Q'", "type": "output", "unit": 2 },
+    { "number": 10, "name": "2Q", "type": "output", "unit": 2 },
+    { "number": 11, "name": "2B'", "type": "input", "unit": 2 },
+    { "number": 12, "name": "2A", "type": "input", "unit": 2 },
+    { "number": 13, "name": "2R'", "type": "input", "unit": 2 },
+    { "number": 14, "name": "2RXCX", "type": "terminal", "unit": 2 },
+    { "number": 15, "name": "2CX", "type": "terminal", "unit": 2 },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 6 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "CD54HC4538, CD74HC4538, CD54HCT4538, CD74HCT4538 High-Speed CMOS Logic Dual Retriggerable Precision Monostable Multivibrator",
+    "document": "SCHS123E",
+    "revision": "E, revised October 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd74hc4538.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Pinout on page 1: CD74HC4538 (PDIP, SOIC, SOP, TSSOP) top view; checked against the functional diagram on page 2 and Figure 2 (logic diagram, page 3), which wires pin 1(15) to pin 8 (GND) inside",
+    "limitsPage": 4,
+    "limitsReference": "Absolute Maximum Ratings (DC supply voltage -0.5 V to 7 V) and Operating Conditions (HC types 2 V to 6 V; RX at least 5 kΩ)",
+    "packagePage": 11,
+    "packageReference": "Package option addendum: CD74HC4538E is PDIP (N), 16 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 4, and the package on page 11 of the PDF. 1R, 1B, 1Q (pins 3, 5, 7) and 2R, 2B, 2Q (pins 13, 11, 9) carry an overbar across the whole name, so they are 1R', 1B', 1Q', 2R', 2B', 2Q'. CX and RXCX are printed C with subscript X and R with subscript X, C with subscript X; they are typed terminal (the timing parts), as in the CD4098BE file."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "id": "LM337KCSE3",
+  "kind": "ic",
+  "description": "Adjustable negative regulator",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "LM337KCSE3",
+  "printedAs": ["LM337", "LM337T", "LM337KCS"],
+  "note": "Its legs are not in the LM317 order: ADJ, IN, OUT from the left, and the metal tab is joined to IN.",
+  "family": "regulator",
+  "package": { "type": "TO-220", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "ADJ", "type": "terminal" },
+    { "number": 2, "name": "IN", "type": "negative-supply" },
+    { "number": 3, "name": "OUT", "type": "output" }
+  ],
+  "source": {
+    "title": "LMx37 3-Terminal Adjustable Regulators",
+    "document": "SLVS047L",
+    "revision": "L, revised January 2015",
+    "url": "https://www.ti.com/lit/ds/symlink/lm337.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "MARKING_TOWARDS_YOU",
+    "pinoutReference": "LM337...KCS (TO-220) package, top view, drawn on its side with the legs to the right: OUTPUT, INPUT, ADJUSTMENT from the top, and the tab marked INPUT. Turned so the legs point down, ADJUSTMENT is on the left and OUTPUT on the right; the Pin Functions table gives ADJUSTMENT 1, INPUT 2, OUTPUT 3",
+    "limitsPage": 4,
+    "limitsReference": "Absolute Maximum Ratings: input-to-output differential -40 V; Recommended Operating Conditions: -2.5 V to -37 V. No supply range is stored because the input range depends on the output voltage it is set to",
+    "packagePage": 12,
+    "packageReference": "Package option addendum: LM337KCSE3 is TO-220 (KCS), 3 pins, Active (the only TO-220 orderable LM337 in the list); KCS0003B outline on page 17"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3 and the package on pages 12 and 17 of the PDF. ADJUSTMENT, INPUT and OUTPUT are ADJ, IN and OUT here. The input-to-output limits are on page 4; no limits are stored, as for LM317KCS."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

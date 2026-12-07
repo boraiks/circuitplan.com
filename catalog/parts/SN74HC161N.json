@@ -1,0 +1,56 @@
+{
+  "id": "SN74HC161N",
+  "kind": "ic",
+  "description": "4-bit counter, clears at once",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74HC161N",
+  "printedAs": ["74HC161"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "CLR'", "type": "input" },
+    { "number": 2, "name": "CLK", "type": "input" },
+    { "number": 3, "name": "A", "type": "input" },
+    { "number": 4, "name": "B", "type": "input" },
+    { "number": 5, "name": "C", "type": "input" },
+    { "number": 6, "name": "D", "type": "input" },
+    { "number": 7, "name": "ENP", "type": "input" },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "LOAD'", "type": "input" },
+    { "number": 10, "name": "ENT", "type": "input" },
+    { "number": 11, "name": "QD", "type": "output" },
+    { "number": 12, "name": "QC", "type": "output" },
+    { "number": 13, "name": "QB", "type": "output" },
+    { "number": 14, "name": "QA", "type": "output" },
+    { "number": 15, "name": "RCO", "type": "output" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 6 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "4-Bit Synchronous Binary Counters",
+    "document": "SCLS297D",
+    "revision": "D, revised September 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74hc161.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The top-view drawing for the SN74HC161 (D, N, NS or PW package)",
+    "limitsPage": 6,
+    "limitsReference": "Absolute maximum ratings and recommended operating conditions (SN74HC161 column)",
+    "packagePage": 14,
+    "packageReference": "Package option addendum: SN74HC161N is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 6, and the package on page 14 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

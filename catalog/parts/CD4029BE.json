@@ -1,0 +1,57 @@
+{
+  "id": "CD4029BE",
+  "kind": "ic",
+  "description": "Presettable up/down counter, binary or decade",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4029BE",
+  "printedAs": ["4029", "CD4029", "CD4029B", "4029B", "HEF4029", "HEF4029B", "MC14029", "MC14029B", "HCF4029"],
+  "note": "CARRY IN' (pin 5) is active low: wire it to VSS when it is not used, or the counter does not count.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "PRESET ENABLE", "type": "input" },
+    { "number": 2, "name": "Q4", "type": "output" },
+    { "number": 3, "name": "JAM 4", "type": "input" },
+    { "number": 4, "name": "JAM 1", "type": "input" },
+    { "number": 5, "name": "CARRY IN'", "type": "input" },
+    { "number": 6, "name": "Q1", "type": "output" },
+    { "number": 7, "name": "CARRY OUT'", "type": "output" },
+    { "number": 8, "name": "VSS", "type": "ground" },
+    { "number": 9, "name": "BINARY/DECADE", "type": "input" },
+    { "number": 10, "name": "UP/DOWN", "type": "input" },
+    { "number": 11, "name": "Q2", "type": "output" },
+    { "number": 12, "name": "JAM 2", "type": "input" },
+    { "number": 13, "name": "JAM 3", "type": "input" },
+    { "number": 14, "name": "Q3", "type": "output" },
+    { "number": 15, "name": "CLOCK", "type": "input" },
+    { "number": 16, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS Presettable Up/Down Counter, CD4029B Types",
+    "document": "SCHS034C",
+    "revision": "C, revised October 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4029b.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "CD4029B terminal diagram, checked against the functional diagram with the pin numbers",
+    "limitsPage": 1,
+    "limitsReference": "Recommended operating conditions on page 1; maximum ratings on page 2",
+    "packagePage": 7,
+    "packageReference": "Package option addendum: CD4029BE is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 1 and 2, and the package on page 7 of the PDF. The page is a scan; the terminal diagram and the functional diagram give the same pin numbers."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

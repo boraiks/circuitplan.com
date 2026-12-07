@@ -1,0 +1,56 @@
+{
+  "id": "ULN2803A",
+  "kind": "ic",
+  "description": "Eight Darlington drivers, with clamp diodes",
+  "manufacturer": "STMicroelectronics",
+  "partNumber": "ULN2803A",
+  "printedAs": ["ULN2803"],
+  "note": "Its outputs only pull down: the load goes between your supply and the OUT pin, and for motors and relays COMMON (pin 10) goes to their supply.",
+  "openOutput": true,
+  "package": { "type": "DIP", "pins": 18 },
+  "pins": [
+    { "number": 1, "name": "IN1", "type": "input", "unit": 1 },
+    { "number": 2, "name": "IN2", "type": "input", "unit": 2 },
+    { "number": 3, "name": "IN3", "type": "input", "unit": 3 },
+    { "number": 4, "name": "IN4", "type": "input", "unit": 4 },
+    { "number": 5, "name": "IN5", "type": "input", "unit": 5 },
+    { "number": 6, "name": "IN6", "type": "input", "unit": 6 },
+    { "number": 7, "name": "IN7", "type": "input", "unit": 7 },
+    { "number": 8, "name": "IN8", "type": "input", "unit": 8 },
+    { "number": 9, "name": "GND", "type": "ground" },
+    { "number": 10, "name": "COMMON", "type": "terminal" },
+    { "number": 11, "name": "OUT8", "type": "output", "unit": 8 },
+    { "number": 12, "name": "OUT7", "type": "output", "unit": 7 },
+    { "number": 13, "name": "OUT6", "type": "output", "unit": 6 },
+    { "number": 14, "name": "OUT5", "type": "output", "unit": 5 },
+    { "number": 15, "name": "OUT4", "type": "output", "unit": 4 },
+    { "number": 16, "name": "OUT3", "type": "output", "unit": 3 },
+    { "number": 17, "name": "OUT2", "type": "output", "unit": 2 },
+    { "number": 18, "name": "OUT1", "type": "output", "unit": 1 }
+  ],
+  "source": {
+    "title": "ULN2801A, ULN2802A, ULN2803A, ULN2804A Eight Darlington arrays",
+    "document": "DocID1536",
+    "revision": "Rev 4, June 2018",
+    "url": "https://www.st.com/resource/en/datasheet/uln2801a.pdf",
+    "pinoutPage": 4,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Figure 2, Pin connections (top view), one drawing for all four types. It prints the names letter-spaced (\"IN 1\", \"OUT 1\"), written IN1 and OUT1 here; pin 10 is labelled COMMON FREE WHEELING DIODES, written COMMON",
+    "limitsPage": 5,
+    "limitsReference": "Table 2, Absolute maximum ratings: output voltage 50 V, input voltage 30 V, 500 mA continuous collector current; no supply pin",
+    "packagePage": 12,
+    "packageReference": "Table 1 (page 1): ULN2803A is DIP-18; Figure 19 and Table 5 on page 12: DIP-18, 2.54 mm pitch, body width F 7.1 mm max, lead spread E 8.5 mm typical (a 0.3 inch DIP)"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 4, the limits on page 5, and the package on pages 1 and 12 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

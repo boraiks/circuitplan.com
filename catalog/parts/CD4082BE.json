@@ -1,0 +1,55 @@
+{
+  "id": "CD4082BE",
+  "kind": "ic",
+  "description": "Two 4-input AND gates",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4082BE",
+  "printedAs": ["4082", "CD4082", "CD4082B", "4082B", "HEF4082", "HEF4082B", "MC14082", "MC14082B", "HCF4082"],
+  "gate": "and",
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "J", "type": "output", "unit": 1 },
+    { "number": 2, "name": "D", "type": "input", "unit": 1 },
+    { "number": 3, "name": "C", "type": "input", "unit": 1 },
+    { "number": 4, "name": "B", "type": "input", "unit": 1 },
+    { "number": 5, "name": "A", "type": "input", "unit": 1 },
+    { "number": 6, "name": "NC", "type": "nc" },
+    { "number": 7, "name": "VSS", "type": "ground" },
+    { "number": 8, "name": "NC", "type": "nc" },
+    { "number": 9, "name": "E", "type": "input", "unit": 2 },
+    { "number": 10, "name": "F", "type": "input", "unit": 2 },
+    { "number": 11, "name": "G", "type": "input", "unit": 2 },
+    { "number": 12, "name": "H", "type": "input", "unit": 2 },
+    { "number": 13, "name": "K", "type": "output", "unit": 2 },
+    { "number": 14, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS AND Gates, CD4073B, CD4081B, CD4082B Types",
+    "document": "SCHS057C",
+    "revision": "C, revised September 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4082b.pdf",
+    "pinoutPage": 4,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal assignments (top view) of the CD4082B; the CD4082B functional diagram on page 1 agrees",
+    "limitsPage": 1,
+    "limitsReference": "Maximum ratings and recommended operating conditions",
+    "packagePage": 17,
+    "packageReference": "Package option addendum: CD4082BE is PDIP (N), 14 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 4, the limits on page 1, and the package on page 17 of the PDF. The outputs printed \"J = A·B·C·D\" and \"K = E·F·G·H\" are J and K here. Pins 2 to 5 are printed D, C, B, A in that order."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "id": "AS6C62256-55PCN",
+  "kind": "ic",
+  "description": "256-Kbit (32K x 8) static RAM",
+  "manufacturer": "Alliance Memory",
+  "partNumber": "AS6C62256-55PCN",
+  "printedAs": ["AS6C62256", "62256"],
+  "package": { "type": "DIP", "pins": 28, "wide": true },
+  "pins": [
+    { "number": 1, "name": "A14", "type": "input" },
+    { "number": 2, "name": "A12", "type": "input" },
+    { "number": 3, "name": "A7", "type": "input" },
+    { "number": 4, "name": "A6", "type": "input" },
+    { "number": 5, "name": "A5", "type": "input" },
+    { "number": 6, "name": "A4", "type": "input" },
+    { "number": 7, "name": "A3", "type": "input" },
+    { "number": 8, "name": "A2", "type": "input" },
+    { "number": 9, "name": "A1", "type": "input" },
+    { "number": 10, "name": "A0", "type": "input" },
+    { "number": 11, "name": "DQ0", "type": "input-output" },
+    { "number": 12, "name": "DQ1", "type": "input-output" },
+    { "number": 13, "name": "DQ2", "type": "input-output" },
+    { "number": 14, "name": "Vss", "type": "ground" },
+    { "number": 15, "name": "DQ3", "type": "input-output" },
+    { "number": 16, "name": "DQ4", "type": "input-output" },
+    { "number": 17, "name": "DQ5", "type": "input-output" },
+    { "number": 18, "name": "DQ6", "type": "input-output" },
+    { "number": 19, "name": "DQ7", "type": "input-output" },
+    { "number": 20, "name": "CE'", "type": "input" },
+    { "number": 21, "name": "A10", "type": "input" },
+    { "number": 22, "name": "OE'", "type": "input" },
+    { "number": 23, "name": "A11", "type": "input" },
+    { "number": 24, "name": "A9", "type": "input" },
+    { "number": 25, "name": "A8", "type": "input" },
+    { "number": 26, "name": "A13", "type": "input" },
+    { "number": 27, "name": "WE'", "type": "input" },
+    { "number": 28, "name": "Vcc", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2.7, "max": 5.5 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "AS6C62256 32K X 8 BIT LOW POWER CMOS SRAM",
+    "document": "AS6C62256 v1.2",
+    "revision": "Rev 1.2, March 23, 2016",
+    "url": "https://www.alliancememory.com/wp-content/uploads/AS6C62256-23-March-2016-rev1.2.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Pin Configuration on page 3, AS6C62256 PDIP/SOP drawing; the active-low CE#, OE# and WE# are written CE', OE' and WE'; Vcc and Vss in the drawing's case; types from the Pin Description on page 2 (A0-A14 address inputs, DQ0-DQ7 data inputs/outputs)",
+    "limitsPage": 4,
+    "limitsReference": "DC Electrical Characteristics on page 4 (supply voltage VCC 2.7 V min, 5.5 V max) and Absolute Maximum Ratings on page 3 (terminal voltage with respect to Vss, VTERM -0.5 to 7.0 V)",
+    "packagePage": 9,
+    "packageReference": "Ordering Information on page 12: AS6C62256-55PCN is a 28pin 600mil PDIP (P = 28 pin 600 mil P-DIP). Page 9 shows the 28 pin 600 mil PDIP Package Outline Dimension with row spacing E 0.6 inch (15.24 mm) typical, so it is a wide DIP"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on pages 2 and 3, the limits on pages 3 and 4, and the package on pages 9 and 12 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers, and the 2.7 to 5.5 V supply, were the same. It found no separate absolute maximum for the supply, only the 7 V limit on every pin, which is used here."
+    }
+  ]
+}

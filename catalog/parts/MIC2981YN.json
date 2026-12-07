@@ -1,0 +1,59 @@
+{
+  "id": "MIC2981YN",
+  "kind": "ic",
+  "description": "Eight high-voltage source drivers",
+  "manufacturer": "Microchip Technology",
+  "partNumber": "MIC2981YN",
+  "printedAs": ["MIC2981/82YN", "MIC2981", "MIC2982", "MIC2981/82"],
+  "note": "Its outputs only pull up, to VS (pin 9): the load goes between the OUT pin and ground, the opposite of a ULN2803A.",
+  "package": { "type": "DIP", "pins": 18 },
+  "pins": [
+    { "number": 1, "name": "IN1", "type": "input", "unit": 1 },
+    { "number": 2, "name": "IN2", "type": "input", "unit": 2 },
+    { "number": 3, "name": "IN3", "type": "input", "unit": 3 },
+    { "number": 4, "name": "IN4", "type": "input", "unit": 4 },
+    { "number": 5, "name": "IN5", "type": "input", "unit": 5 },
+    { "number": 6, "name": "IN6", "type": "input", "unit": 6 },
+    { "number": 7, "name": "IN7", "type": "input", "unit": 7 },
+    { "number": 8, "name": "IN8", "type": "input", "unit": 8 },
+    { "number": 9, "name": "VS", "type": "supply" },
+    { "number": 10, "name": "GND", "type": "ground" },
+    { "number": 11, "name": "OUT8", "type": "output", "unit": 8 },
+    { "number": 12, "name": "OUT7", "type": "output", "unit": 7 },
+    { "number": 13, "name": "OUT6", "type": "output", "unit": 6 },
+    { "number": 14, "name": "OUT5", "type": "output", "unit": 5 },
+    { "number": 15, "name": "OUT4", "type": "output", "unit": 4 },
+    { "number": 16, "name": "OUT3", "type": "output", "unit": 3 },
+    { "number": 17, "name": "OUT2", "type": "output", "unit": 2 },
+    { "number": 18, "name": "OUT1", "type": "output", "unit": 1 }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 5, "max": 50 },
+    "absoluteMaxSupplyVolts": 50
+  },
+  "source": {
+    "title": "MIC2981/82 High-Voltage, High-Current Source Driver Array",
+    "document": "DS20006727A",
+    "revision": "A, September 2022",
+    "url": "https://ww1.microchip.com/downloads/aemDocuments/documents/APID/ProductDocuments/DataSheets/MIC2981-82-High-Voltage-High-Current-Source-Driver-Array-DS20006727.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Page 1, Package Type: 18-Lead SOIC (WM) and 18-Lead PDIP (N), top view, and Table 1, Pin Description (VS with a subscript S)",
+    "limitsPage": 3,
+    "limitsReference": "Section 1.0: Operating Ratings, supply voltage VS +5 V to +50 V; Absolute Maximum Ratings, VS +50 V, output voltage 50 V, input voltage 30 V, 500 mA per output",
+    "packagePage": 6,
+    "packageReference": "Page 5 (Package Marking Information): orders for MIC2981YN are filled with the dual-marked MIC2981/82YN, 18-lead PDIP; page 6, 18-Lead Plastic Dual In-Line (P), 300 mil body [PDIP]: pitch .100 BSC, shoulder to shoulder width E .300 to .325 inch"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 3, and the package on pages 5, 6 and 13 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

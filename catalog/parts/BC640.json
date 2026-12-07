@@ -1,0 +1,42 @@
+{
+  "id": "BC640",
+  "kind": "ic",
+  "description": "PNP transistor, 1 A, 80 V",
+  "manufacturer": "onsemi",
+  "partNumber": "BC640",
+  "printedAs": ["BC640-16"],
+  "note": "The middle leg is the collector (E, C, B), not the base as on a BC557.",
+  "family": "transistor",
+  "polarity": "pnp",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "E", "type": "terminal" },
+    { "number": 2, "name": "C", "type": "terminal" },
+    { "number": 3, "name": "B", "type": "terminal" }
+  ],
+  "source": {
+    "title": "BC640 PNP Epitaxial Silicon Transistor",
+    "document": "BC640_FCS/D",
+    "revision": "Rev. 2, November 2021",
+    "url": "https://www.onsemi.com/pdf/datasheet/bc640_fcs-d.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "Pin list 1. Emitter, 2. Collector, 3. Base beside the TO-92-3 drawing (case 135AR, bent lead). The case 135AR outline on page 4 shows legs 1, 2, 3 from the left in the front view; its end view from below has the flat side at the top with 1, 2, 3 from the left, so the front view has the flat side in front and no conversion was needed",
+    "limitsPage": 1,
+    "limitsReference": "Absolute maximum ratings: VCEO -80 V, IC -1 A",
+    "packagePage": 4,
+    "packageReference": "Case 135AR outline (TO-92-3 4.83x4.76 leadformed, issue O); page 2 lists BC640TA in TO-92-3, case 135AR"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, and the package on page 4 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

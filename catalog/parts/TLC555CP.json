@@ -1,0 +1,49 @@
+{
+  "id": "TLC555CP",
+  "kind": "ic",
+  "description": "CMOS timer",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "TLC555CP",
+  "printedAs": ["TLC555", "TLC555C"],
+  "note": "A CMOS 555 with the NE555's pins, but its output can give out at most 15 mA, so a relay or a loudspeaker needs a transistor.",
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "GND", "type": "ground" },
+    { "number": 2, "name": "TRIG", "type": "input" },
+    { "number": 3, "name": "OUT", "type": "output" },
+    { "number": 4, "name": "RESET", "type": "input" },
+    { "number": 5, "name": "CONT", "type": "input-output" },
+    { "number": 6, "name": "THRES", "type": "input" },
+    { "number": 7, "name": "DISCH", "type": "output" },
+    { "number": 8, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 15 },
+    "absoluteMaxSupplyVolts": 18
+  },
+  "source": {
+    "title": "TLC555 CMOS Timer",
+    "document": "SLFS043K",
+    "revision": "K, revised January 2026",
+    "url": "https://www.ti.com/lit/ds/symlink/tlc555.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 4, Figure 4-1 (D, P, PS and JG packages, top view) and Table 4-1; the printed names GND, TRIG, OUT, RESET, CONT, THRES and DISCH are the same as NE555P's and mean the same, VDD is kept as printed where NE555P has VCC, and the types follow NE555P (CONT input-output, though the table says Input)",
+    "limitsPage": 4,
+    "limitsReference": "Sections 5.1 (VDD 18 V; output source current 15 mA) and 5.3 (TLC555C, VDD 2 to 15 V)",
+    "packagePage": 29,
+    "packageReference": "Package option addendum: TLC555CP is PDIP (P), 8 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 29 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

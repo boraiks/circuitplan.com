@@ -4,7 +4,7 @@
   "description": "NPN transistor",
   "manufacturer": "onsemi",
   "partNumber": "BC547",
-  "printedAs": ["BC547A", "BC547B", "BC547C", "BC546", "BC546A", "BC546B", "BC546C", "BC548", "BC548A", "BC548B", "BC548C", "BC549", "BC550"],
+  "printedAs": ["BC547A", "BC547B", "BC547C", "BC546", "BC546A", "BC546B", "BC546C", "BC550"],
   "usual": true,
   "family": "transistor",
   "polarity": "npn",

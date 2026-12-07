@@ -155,13 +155,14 @@ type Role =
 
 const SOURCE = /^(VDC|VSIN|VPULSE|VPWL|VEXP|VAM|VFM|VSFFM|VTRNOISE|VTRRANDOM|VAC|VSOURCE|V)$/;
 const CURRENT = /^(IDC|ISIN|IPULSE|IPWL|IEXP|IAM|IFM|ISFFM|ITRNOISE|ITRRANDOM|IAC|ISOURCE|I)$/;
-const threeLegged = (k: Kind) => k === 'transistor' || k === 'mosfet' || k === 'jfet';
+// Its symbol's pin numbers are the symbol's own, not the part's legs.
+const threeLegged = (k: Kind) => k === 'transistor' || k === 'mosfet' || k === 'jfet' || k === 'scr' || k === 'triac' || k === 'put' || k === 'ujt';
 const NO_CATALOG = { entries: () => [] } as unknown as Catalog;
 
 // KiCad 6 keeps its own copy of a symbol in the project as "<project>:<Name>-<Library>". The
 // library it came from says what it is: "v_i_sources:R-Device" is "Device:R".
 const LIBRARIES =
-  /^(Device|power|pspice|Simulation_SPICE|SPICE_\w+|XSPICE_\w+|Transistor_\w+|Diode\w*|LED|Connector\w*|Switch|Amplifier_\w+|Timer\w*|Regulator_\w+|Sensor\w*|Display_\w+|Logic_\w+|74xx\w*|4xxx\w*|Relay\w*|Buzzer_Beeper|Battery\w*|Mechanical|Graphic|Analog\w*|Comparator\w*|MCU_\w+|Interface\w*|Driver_\w+|Isolator\w*|Oscillator\w*|Reference_\w+|Potentiometer\w*)$/;
+  /^(Device|power|pspice|Simulation_SPICE|SPICE_\w+|XSPICE_\w+|Transistor_\w+|Diode\w*|LED|Connector\w*|Switch|Amplifier_\w+|Timer\w*|Regulator_\w+|Sensor\w*|Display_\w+|Logic_\w+|74xx\w*|4xxx\w*|Relay\w*|Triac_Thyristor|Buzzer_Beeper|Battery\w*|Mechanical|Graphic|Analog\w*|Comparator\w*|MCU_\w+|Interface\w*|Driver_\w+|Isolator\w*|Oscillator\w*|Reference_\w+|Potentiometer\w*)$/;
 export function libraryId(libId: string): string {
   const colon = libId.indexOf(':');
   const m = /^(.+)-([A-Za-z]\w*)$/.exec(colon >= 0 ? libId.slice(colon + 1) : libId);
@@ -183,8 +184,10 @@ const isParams = (v: string) => /=/.test(v);
 const namesAPart = (name: string) => /\d/.test(name) && !DEFAULT_VALUE.test(name) && !/^(Q_|D_|LED|R_|C_|L_|CP_|SW_|CONN|BATTERY|BUZZER)/i.test(name);
 
 // The part a name stands for: SPICE models put a Q before a transistor's number (Q2N2222), and
-// KiCad adds the package to some symbol names (LM317_TO-220).
+// KiCad adds the package to some symbol names (LM317_TO-220). Its DIP switches are named SW_DIP_x04,
+// which is no package.
 export function partOf(name: string): string {
+  if (/^SW_DIP_x\d+$/i.test(name)) return name;
   return name.replace(/^Q(?=(2N|PN|BC|BD|BF|MPS)\d)/i, '').replace(/_(TO|SOT|DIP|SOIC|SO|TSSOP|DPAK|D2PAK|DFN|QFN|PDIP)[-\w.]*$/i, '');
 }
 
@@ -221,7 +224,7 @@ function roleOf(libId: string, value: string, pinCount: number, catalog: Catalog
   const known = (p: string) => matchPart(p, catalog).entry ?? matchPart(partOf(p), catalog).entry;
   const printed = [value, name].find((p) => p && !isParams(p) && known(p));
   const entry = printed ? known(printed) : undefined;
-  if (entry?.family && entry.family !== 'regulator' && entry.family !== 'sensor' && entry.family !== 'controller') {
+  if (entry?.family && entry.family !== 'regulator' && entry.family !== 'sensor' && entry.family !== 'controller' && entry.family !== 'dipswitch') {
     return { is: 'part', kind: entry.family, polarity: entry.polarity as ReadPart['polarity'], partNumber: printed };
   }
   if (entry) return { is: 'part', kind: 'ic', partNumber: printed };
@@ -236,6 +239,10 @@ function roleOf(libId: string, value: string, pinCount: number, catalog: Catalog
   if (two && /^(C|CAP|CAPACITOR)(_|$)/.test(n)) return { is: 'part', kind: 'capacitor' };
   if (two && /^(L|IND|INDUCTOR)(_|$)/.test(n)) return { is: 'part', kind: 'inductor' };
   if (two && (/^LED/.test(n) || lib === 'LED')) return { is: 'part', kind: 'led' };
+  if (two && /^(D_PHOTO|PHOTODIODE)/.test(n)) return { is: 'part', kind: 'photodiode' };
+  if (two && /^(Q_PHOTO|PHOTOTRANSISTOR)/.test(n)) return { is: 'part', kind: 'phototransistor' };
+  if (two && /^(MICROPHONE|MIC)(_|$)/.test(n)) return { is: 'part', kind: 'microphone' };
+  if (two && (/DIAC/.test(n) || /^DB[34](_|$)/.test(n))) return { is: 'part', kind: 'diac' };
   if (two && (/ZENER/.test(n) || /^BZ[XVT]/.test(n))) return { is: 'part', kind: 'zener' };
   if (two && (/^(D|DIODE)(_|$)/.test(n) || lib === 'Diode')) return { is: 'part', kind: 'diode' };
   const q = /^(?:Q_|Q|M)?(NPN|PNP|NMOS|PMOS|NJFET|PJFET)(_|$)/.exec(n);
@@ -250,6 +257,12 @@ function roleOf(libId: string, value: string, pinCount: number, catalog: Catalog
   if (/^(SW_PUSH|PUSHBUTTON|BUTTON)/.test(n)) return { is: 'part', kind: 'button' };
   if (/^SW_(SPST|SPDT|SLIDE|TOGGLE)/.test(n)) return { is: 'part', kind: 'switch' };
   if (/^BUZZER/.test(n)) return { is: 'part', kind: 'buzzer' };
+  if (two && /^(SPEAKER|LOUDSPEAKER)(_|$)/.test(n)) return { is: 'part', kind: 'speaker' };
+  if (/TRIAC/.test(n)) return { is: 'part', kind: 'triac' };
+  if (/^(Q_)?PUT(_|$)/.test(n)) return { is: 'part', kind: 'put' };
+  if (/UJT/.test(n)) return { is: 'part', kind: 'ujt' };
+  if (/^(Q_)?SCR(_|$)|THYRISTOR/.test(n)) return { is: 'part', kind: 'scr' };
+  if (lib === 'Relay' || /^RELAY(_|$)/.test(n)) return { is: 'part', kind: 'relay' };
   if (lib === 'Display_Character') return { is: 'part', kind: 'display' };
   return { is: 'part', kind: 'ic' };
 }
@@ -636,9 +649,14 @@ export function readKicad(text: string, title: string, catalog: Catalog = NO_CAT
         if (kind === 'capacitor-polarized') {
           // Named + and -, or KiCad's own C_Polarized, whose + mark is at pin 1.
           label = name === '+' || name === '-' ? name : /^C_Polarized/i.test(libName) ? { '1': '+', '2': '-' }[x.pin.number] : undefined;
-        } else if (kind === 'led' || kind === 'diode' || kind === 'zener') {
+        } else if (kind === 'led' || kind === 'diode' || kind === 'zener' || kind === 'photodiode') {
           label = name === 'A' || name === 'ANODE' ? 'A' : name === 'K' || name === 'CATHODE' ? 'K' : undefined;
-        } else if (!['resistor', 'capacitor', 'inductor', 'photoresistor', 'thermistor'].includes(kind)) {
+        } else if (kind === 'phototransistor') {
+          label = name === 'C' || name === 'COLLECTOR' ? 'C' : name === 'E' || name === 'EMITTER' ? 'E' : undefined;
+        } else if (kind === 'microphone') {
+          // Only a printed + or -: which number a library gives the plus pin is not the same everywhere.
+          label = name === '+' || name === '-' ? name : undefined;
+        } else if (!['resistor', 'capacitor', 'inductor', 'photoresistor', 'thermistor', 'diac'].includes(kind)) {
           // Transistors, potentiometers, switches, displays, buzzers: by the names of their ends.
           // A transistor symbol's numbers are the symbol's own, not the part's legs.
           label = cleanName(x.pin.name) || (threeLegged(kind) ? undefined : x.pin.number) || undefined;
@@ -675,7 +693,7 @@ export function readKicad(text: string, title: string, catalog: Catalog = NO_CAT
         if (typed) part.value = typed;
       } else if (kind !== 'ic' && !threeLegged(kind) && own) part.value = own;
       if (ends.length === 2 && kind !== 'ic') {
-        const first = ends.find((e) => e.pin.label === '+' || e.pin.label === 'A') ?? ends[0];
+        const first = ends.find((e) => e.pin.label === '+' || e.pin.label === 'A' || e.pin.label === 'C') ?? ends[0];
         const second = ends.find((e) => e !== first)!;
         part.rotation = rotationOf(first.at, second.at, !!first.pin.label);
       }

@@ -4,7 +4,7 @@ import type { CatalogEntry, Family } from '../../../core/src/catalog.ts';
 import type { Circuit, Part, PartKind } from '../../../core/src/circuit.ts';
 import { netInWords, pinInFull } from '../../../core/src/describe.ts';
 import type { PinWords } from '../../../core/src/describe.ts';
-import { isThreeLegged } from '../../../core/src/devices.ts';
+import { legsDiffer } from '../../../core/src/devices.ts';
 import { changeKind, changePart, moveLeg, swapLegs, voltsName } from '../../../core/src/edit.ts';
 import { listed } from '../../../core/src/naming.ts';
 import { catalog } from '../data.ts';
@@ -18,6 +18,10 @@ export const KIND_NAME: Record<string, string> = {
   inductor: 'Inductor',
   photoresistor: 'Photoresistor',
   thermistor: 'Thermistor',
+  diac: 'Diac',
+  photodiode: 'Photodiode',
+  phototransistor: 'Phototransistor',
+  microphone: 'Microphone',
   led: 'LED',
   diode: 'Diode',
   ic: 'Chip',
@@ -25,17 +29,24 @@ export const KIND_NAME: Record<string, string> = {
   transistor: 'Transistor',
   mosfet: 'MOSFET',
   jfet: 'JFET',
+  scr: 'SCR',
+  triac: 'Triac',
+  put: 'PUT',
+  ujt: 'UJT',
   regulator: 'Regulator',
   sensor: 'Sensor',
   switch: 'Slide switch',
+  dipswitch: 'DIP switch',
   potentiometer: 'Potentiometer',
   button: 'Push button',
   display: '7-segment display',
   buzzer: 'Buzzer',
+  relay: 'Relay',
+  speaker: 'Speaker',
   controller: 'Controller board',
 };
-export const kindInWords = (kind: string): string => (KIND_NAME[kind] ?? '').replace(/^(?!LED|MOSFET|JFET)./, (a) => a.toLowerCase());
-const EXAMPLE: Partial<Record<PartKind, string>> = { capacitor: '100n', 'capacitor-polarized': '10u', inductor: '10m', diode: '1N4148', zener: '5V1' };
+export const kindInWords = (kind: string): string => (KIND_NAME[kind] ?? '').replace(/^(?!LED|MOSFET|JFET|SCR|PUT|UJT)./, (a) => a.toLowerCase());
+const EXAMPLE: Partial<Record<PartKind, string>> = { capacitor: '100n', 'capacitor-polarized': '10u', inductor: '10m', diode: '1N4148', zener: '5V1', diac: 'DB3' };
 // Values that are in most kits, to pick instead of typing.
 const USUAL: Partial<Record<PartKind, string[]>> = {
   resistor: ['220', '330', '1k', '4k7', '10k', '100k'],
@@ -47,9 +58,9 @@ const USUAL: Partial<Record<PartKind, string[]>> = {
   zener: ['3V3', '5V1'],
   ic: ['1k', '10k', '100k'],
 };
-const TWO_LEGS: PartKind[] = ['resistor', 'capacitor', 'capacitor-polarized', 'inductor', 'led', 'diode', 'zener', 'photoresistor', 'thermistor'];
+const TWO_LEGS: PartKind[] = ['resistor', 'capacitor', 'capacitor-polarized', 'inductor', 'led', 'diode', 'zener', 'photoresistor', 'thermistor', 'diac', 'photodiode', 'phototransistor', 'microphone'];
 // Their part number says what they are. Of the others there is one kind each.
-export const byNumber = (family: Family | undefined): boolean => isThreeLegged(family) || family === 'regulator' || family === 'sensor' || family === 'controller';
+export const byNumber = (family: Family | undefined): boolean => legsDiffer(family) || family === 'regulator' || family === 'sensor' || family === 'controller';
 
 interface Props {
   circuit: Circuit;

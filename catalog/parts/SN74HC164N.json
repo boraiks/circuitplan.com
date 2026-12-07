@@ -1,0 +1,54 @@
+{
+  "id": "SN74HC164N",
+  "kind": "ic",
+  "description": "8-bit shift register, serial in, parallel out",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74HC164N",
+  "printedAs": ["74HC164"],
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "A", "type": "input" },
+    { "number": 2, "name": "B", "type": "input" },
+    { "number": 3, "name": "QA", "type": "output" },
+    { "number": 4, "name": "QB", "type": "output" },
+    { "number": 5, "name": "QC", "type": "output" },
+    { "number": 6, "name": "QD", "type": "output" },
+    { "number": 7, "name": "GND", "type": "ground" },
+    { "number": 8, "name": "CLK", "type": "input" },
+    { "number": 9, "name": "CLR'", "type": "input" },
+    { "number": 10, "name": "QE", "type": "output" },
+    { "number": 11, "name": "QF", "type": "output" },
+    { "number": 12, "name": "QG", "type": "output" },
+    { "number": 13, "name": "QH", "type": "output" },
+    { "number": 14, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 6 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "SNx4HC164 8-Bit Parallel-Out Serial Shift Registers",
+    "document": "SCLS115G",
+    "revision": "G, revised September 2015",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74hc164.pdf",
+    "pinoutPage": 4,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 6: D, N, NS, J, W or PW package top view, and the Pin Functions table",
+    "limitsPage": 6,
+    "limitsReference": "Sections 7.1 Absolute Maximum Ratings and 7.3 Recommended Operating Conditions (SN74HC164 column)",
+    "packagePage": 19,
+    "packageReference": "Package option addendum: SN74HC164N is PDIP (N), 14 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 4, the limits on page 6, and the package on page 19 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

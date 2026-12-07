@@ -1,0 +1,57 @@
+{
+  "id": "CD4099BE",
+  "kind": "ic",
+  "description": "8-bit addressable latch",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4099BE",
+  "printedAs": ["4099", "CD4099", "CD4099B", "4099B", "HEF4099", "HEF4099B", "MC14099", "MC14099B", "HCF4099"],
+  "note": "Keep RESET (pin 2) low to use it as a latch; the addressed latch takes DATA only while WRITE DISABLE (pin 4) is low.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "Q7", "type": "output" },
+    { "number": 2, "name": "RESET", "type": "input" },
+    { "number": 3, "name": "DATA", "type": "input" },
+    { "number": 4, "name": "WRITE DISABLE", "type": "input" },
+    { "number": 5, "name": "A0", "type": "input" },
+    { "number": 6, "name": "A1", "type": "input" },
+    { "number": 7, "name": "A2", "type": "input" },
+    { "number": 8, "name": "VSS", "type": "ground" },
+    { "number": 9, "name": "Q0", "type": "output" },
+    { "number": 10, "name": "Q1", "type": "output" },
+    { "number": 11, "name": "Q2", "type": "output" },
+    { "number": 12, "name": "Q3", "type": "output" },
+    { "number": 13, "name": "Q4", "type": "output" },
+    { "number": 14, "name": "Q5", "type": "output" },
+    { "number": 15, "name": "Q6", "type": "output" },
+    { "number": 16, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS 8-Bit Addressable Latch, CD4099B Types",
+    "document": "SCHS066C",
+    "revision": "C, revised October 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4099b.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal assignment (top view), checked against the functional diagram and the logic diagram (Fig. 1) with the pin numbers",
+    "limitsPage": 2,
+    "limitsReference": "Recommended operating conditions on page 2; maximum ratings on page 1",
+    "packagePage": 5,
+    "packageReference": "Package option addendum: CD4099BE is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 1 and 2, and the package on page 5 of the PDF. The page is a scan; the terminal assignment, the functional diagram and the logic diagram give the same pin numbers."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

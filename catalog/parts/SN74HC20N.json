@@ -1,0 +1,55 @@
+{
+  "id": "SN74HC20N",
+  "kind": "ic",
+  "description": "Two 4-input NAND gates",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74HC20N",
+  "printedAs": ["74HC20"],
+  "gate": "nand",
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "1A", "type": "input", "unit": 1 },
+    { "number": 2, "name": "1B", "type": "input", "unit": 1 },
+    { "number": 3, "name": "NC", "type": "nc" },
+    { "number": 4, "name": "1C", "type": "input", "unit": 1 },
+    { "number": 5, "name": "1D", "type": "input", "unit": 1 },
+    { "number": 6, "name": "1Y", "type": "output", "unit": 1 },
+    { "number": 7, "name": "GND", "type": "ground" },
+    { "number": 8, "name": "2Y", "type": "output", "unit": 2 },
+    { "number": 9, "name": "2A", "type": "input", "unit": 2 },
+    { "number": 10, "name": "2B", "type": "input", "unit": 2 },
+    { "number": 11, "name": "NC", "type": "nc" },
+    { "number": 12, "name": "2C", "type": "input", "unit": 2 },
+    { "number": 13, "name": "2D", "type": "input", "unit": 2 },
+    { "number": 14, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 6 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "SNx4HC20 Dual 4-Input NAND Gates",
+    "document": "SCLS086G",
+    "revision": "G, revised April 2021",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74hc20.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Figure 5-1: D, N, NS, PW, J or W package top view, and the Pin Functions table (pins 3 and 11 not internally connected)",
+    "limitsPage": 4,
+    "limitsReference": "Sections 6.1 Absolute Maximum Ratings and 6.2 Recommended Operating Conditions",
+    "packagePage": 15,
+    "packageReference": "Package option addendum: SN74HC20N is PDIP (N), 14 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 15 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

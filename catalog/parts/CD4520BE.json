@@ -1,0 +1,56 @@
+{
+  "id": "CD4520BE",
+  "kind": "ic",
+  "description": "Two 4-bit binary up-counters",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4520BE",
+  "printedAs": ["4520", "CD4520", "CD4520B", "4520B", "HEF4520", "HEF4520B", "MC14520", "MC14520B", "HCF4520"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "CLOCK A", "type": "input", "unit": 1 },
+    { "number": 2, "name": "ENABLE A", "type": "input", "unit": 1 },
+    { "number": 3, "name": "Q1A", "type": "output", "unit": 1 },
+    { "number": 4, "name": "Q2A", "type": "output", "unit": 1 },
+    { "number": 5, "name": "Q3A", "type": "output", "unit": 1 },
+    { "number": 6, "name": "Q4A", "type": "output", "unit": 1 },
+    { "number": 7, "name": "RESET A", "type": "input", "unit": 1 },
+    { "number": 8, "name": "VSS", "type": "ground" },
+    { "number": 9, "name": "CLOCK B", "type": "input", "unit": 2 },
+    { "number": 10, "name": "ENABLE B", "type": "input", "unit": 2 },
+    { "number": 11, "name": "Q1B", "type": "output", "unit": 2 },
+    { "number": 12, "name": "Q2B", "type": "output", "unit": 2 },
+    { "number": 13, "name": "Q3B", "type": "output", "unit": 2 },
+    { "number": 14, "name": "Q4B", "type": "output", "unit": 2 },
+    { "number": 15, "name": "RESET B", "type": "input", "unit": 2 },
+    { "number": 16, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS Dual Up-Counters, CD4518B, CD4520B Types",
+    "document": "SCHS076D",
+    "revision": "D, revised March 2004",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4520b.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "CD4518B, CD4520B terminal assignment (top view), and the functional diagram",
+    "limitsPage": 3,
+    "limitsReference": "Recommended operating conditions on page 3; maximum ratings (DC supply -0.5 V to +20 V) on page 1",
+    "packagePage": 6,
+    "packageReference": "Package option addendum: CD4520BE is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 1 and 3, and the package on page 6 of the PDF. The CD4518B and CD4520B share this pinout."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "id": "IL300",
+  "kind": "ic",
+  "description": "Linear optocoupler",
+  "manufacturer": "Vishay",
+  "partNumber": "IL300",
+  "printedAs": ["IL300-DEFG", "IL300-EF", "IL300-E", "IL300-F", "IL300-G"],
+  "note": "Pins 1 and 2 are the LED, pins 3 and 4 the feedback photodiode and pins 5 and 6 the output photodiode; it is used with op-amps that servo the LED current.",
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "K", "type": "terminal" },
+    { "number": 2, "name": "A", "type": "terminal" },
+    { "number": 3, "name": "K1", "type": "terminal" },
+    { "number": 4, "name": "A1", "type": "terminal" },
+    { "number": 5, "name": "A2", "type": "terminal" },
+    { "number": 6, "name": "K2", "type": "terminal" },
+    { "number": 7, "name": "NC", "type": "nc" },
+    { "number": 8, "name": "NC", "type": "nc" }
+  ],
+  "source": {
+    "title": "IL300 Linear Optocoupler, High Gain Stability, Wide Bandwidth",
+    "document": "83622",
+    "revision": "Rev. 2.8, 17-Jul-2026",
+    "url": "https://www.vishay.com/docs/83622/il300.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The drawing of the 8-pin DIP: 1 C and 2 A of the LED; 3 C and 4 A of the servo photodiode (gain K1, current IP1); 5 A and 6 C of the output photodiode (gain K2, current IP2); 7 NC, 8 NC",
+    "limitsPage": 2,
+    "limitsReference": "Absolute maximum ratings: LED 60 mA forward, 5 V reverse; photodiodes 50 V reverse; no supply pin",
+    "packagePage": 6,
+    "packageReference": "Package dimensions: DIP-8 with rows 7.62 mm apart (option 6 is the 400 mil one); ordering information on page 1: IL300 is DIP-8"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 2, and the package on page 6 of the PDF. Each C (cathode) is K here; the datasheet prints C and A three times, so the servo photodiode's pins are K1 and A1 and the output photodiode's are A2 and K2, after its gains K1 and K2."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

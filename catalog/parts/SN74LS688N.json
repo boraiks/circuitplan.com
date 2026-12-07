@@ -1,0 +1,61 @@
+{
+  "id": "SN74LS688N",
+  "kind": "ic",
+  "description": "8-bit identity comparator",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74LS688N",
+  "printedAs": ["74688", "74LS688"],
+  "note": "Q0 to Q7 are inputs (the second 8-bit word), not outputs; the only output is P = Q' on pin 19, low when the two words match.",
+  "package": { "type": "DIP", "pins": 20 },
+  "pins": [
+    { "number": 1, "name": "G'", "type": "input" },
+    { "number": 2, "name": "P0", "type": "input" },
+    { "number": 3, "name": "Q0", "type": "input" },
+    { "number": 4, "name": "P1", "type": "input" },
+    { "number": 5, "name": "Q1", "type": "input" },
+    { "number": 6, "name": "P2", "type": "input" },
+    { "number": 7, "name": "Q2", "type": "input" },
+    { "number": 8, "name": "P3", "type": "input" },
+    { "number": 9, "name": "Q3", "type": "input" },
+    { "number": 10, "name": "GND", "type": "ground" },
+    { "number": 11, "name": "P4", "type": "input" },
+    { "number": 12, "name": "Q4", "type": "input" },
+    { "number": 13, "name": "P5", "type": "input" },
+    { "number": 14, "name": "Q5", "type": "input" },
+    { "number": 15, "name": "P6", "type": "input" },
+    { "number": 16, "name": "Q6", "type": "input" },
+    { "number": 17, "name": "P7", "type": "input" },
+    { "number": 18, "name": "Q7", "type": "input" },
+    { "number": 19, "name": "P = Q'", "type": "output" },
+    { "number": 20, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.85, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "8-Bit Magnitude/Identity Comparators",
+    "document": "SDLS008",
+    "revision": "revised March 1988",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74ls688.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The top-view drawing for the SN74LS688 (DW or N package); the line covers all of P = Q on pin 19; pin numbers checked against the 'LS688 logic symbol on page 3",
+    "limitsPage": 7,
+    "limitsReference": "Absolute maximum ratings on page 6 and recommended operating conditions on page 7 (SN74LS' column, which prints 4.85 V as the minimum supply)",
+    "packagePage": 12,
+    "packageReference": "Package option addendum: SN74LS688N is PDIP (N), 20 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 6 and 7, and the package on page 12 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

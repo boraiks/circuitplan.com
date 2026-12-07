@@ -1,0 +1,57 @@
+{
+  "id": "CD4556BE",
+  "kind": "ic",
+  "description": "Two 1-of-4 decoders, outputs low on select",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4556BE",
+  "printedAs": ["4556", "CD4556", "CD4556B", "4556B", "HEF4556", "HEF4556B", "MC14556", "MC14556B", "HCF4556"],
+  "note": "The selected output goes low and the others stay high while E' is low; the CD4555B has the same pins but the opposite outputs.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "1E'", "type": "input", "unit": 1 },
+    { "number": 2, "name": "1A", "type": "input", "unit": 1 },
+    { "number": 3, "name": "1B", "type": "input", "unit": 1 },
+    { "number": 4, "name": "1Q0'", "type": "output", "unit": 1 },
+    { "number": 5, "name": "1Q1'", "type": "output", "unit": 1 },
+    { "number": 6, "name": "1Q2'", "type": "output", "unit": 1 },
+    { "number": 7, "name": "1Q3'", "type": "output", "unit": 1 },
+    { "number": 8, "name": "VSS", "type": "ground" },
+    { "number": 9, "name": "2Q3'", "type": "output", "unit": 2 },
+    { "number": 10, "name": "2Q2'", "type": "output", "unit": 2 },
+    { "number": 11, "name": "2Q1'", "type": "output", "unit": 2 },
+    { "number": 12, "name": "2Q0'", "type": "output", "unit": 2 },
+    { "number": 13, "name": "2B", "type": "input", "unit": 2 },
+    { "number": 14, "name": "2A", "type": "input", "unit": 2 },
+    { "number": 15, "name": "2E'", "type": "input", "unit": 2 },
+    { "number": 16, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS Dual Binary to 1 of 4 Decoder/Demultiplexers, CD4555B, CD4556B Types",
+    "document": "SCHS087D",
+    "revision": "D, revised October 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4556b.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "CD4556B terminal assignment (top view), checked against the CD4556B functional diagram with the pin numbers; both halves are printed E-bar, A, B, Q0-bar to Q3-bar, so the names here carry the half number in front (1 = pins 1 to 7, 2 = pins 9 to 15)",
+    "limitsPage": 1,
+    "limitsReference": "Recommended operating conditions and maximum ratings",
+    "packagePage": 6,
+    "packageReference": "Package option addendum: CD4556BE is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 1, and the package on page 6 of the PDF. The page is a scan; the terminal assignment and the functional diagram give the same pin numbers, with a bar over every Q output. The datasheet prints the same names on both halves, so 1 and 2 were put in front to keep the names unique."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

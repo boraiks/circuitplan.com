@@ -1,0 +1,56 @@
+{
+  "id": "CD74HC85E",
+  "kind": "ic",
+  "description": "4-bit comparator",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD74HC85E",
+  "printedAs": ["74HC85"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "B3", "type": "input" },
+    { "number": 2, "name": "(A < B) IN", "type": "input" },
+    { "number": 3, "name": "(A = B) IN", "type": "input" },
+    { "number": 4, "name": "(A > B) IN", "type": "input" },
+    { "number": 5, "name": "(A > B) OUT", "type": "output" },
+    { "number": 6, "name": "(A = B) OUT", "type": "output" },
+    { "number": 7, "name": "(A < B) OUT", "type": "output" },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "B0", "type": "input" },
+    { "number": 10, "name": "A0", "type": "input" },
+    { "number": 11, "name": "B1", "type": "input" },
+    { "number": 12, "name": "A1", "type": "input" },
+    { "number": 13, "name": "A2", "type": "input" },
+    { "number": 14, "name": "B2", "type": "input" },
+    { "number": 15, "name": "A3", "type": "input" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 6 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "CDx4HC85, CDx4HCT85 High-Speed CMOS Logic 4-Bit Magnitude Comparator",
+    "document": "SCHS136F",
+    "revision": "F, revised February 2022",
+    "url": "https://www.ti.com/lit/ds/symlink/cd74hc85.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 4: the top view for the J, N, D, NS or PW package (a raster drawing; there is no pin table)",
+    "limitsPage": 4,
+    "limitsReference": "Absolute Maximum Ratings and Recommended Operating Conditions (HC types)",
+    "packagePage": 13,
+    "packageReference": "Package option addendum: CD74HC85E is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 13 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

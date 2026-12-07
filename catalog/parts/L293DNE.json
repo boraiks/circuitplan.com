@@ -1,0 +1,53 @@
+{
+  "id": "L293DNE",
+  "kind": "ic",
+  "description": "Quadruple half-H motor driver, with clamp diodes",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "L293DNE",
+  "printedAs": ["L293D", "L293DN"],
+  "note": "VCC1 (pin 16) is the 5 V for its logic and VCC2 (pin 8) the motors' supply, up to 36 V: don't swap them. Wire all four GND pins, which also take its heat away.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "1,2EN", "type": "input" },
+    { "number": 2, "name": "1A", "type": "input", "unit": 1 },
+    { "number": 3, "name": "1Y", "type": "output", "unit": 1 },
+    { "number": 4, "name": "GND", "type": "ground" },
+    { "number": 5, "name": "GND2", "type": "ground" },
+    { "number": 6, "name": "2Y", "type": "output", "unit": 2 },
+    { "number": 7, "name": "2A", "type": "input", "unit": 2 },
+    { "number": 8, "name": "VCC2", "type": "supply" },
+    { "number": 9, "name": "3,4EN", "type": "input" },
+    { "number": 10, "name": "3A", "type": "input", "unit": 3 },
+    { "number": 11, "name": "3Y", "type": "output", "unit": 3 },
+    { "number": 12, "name": "GND3", "type": "ground" },
+    { "number": 13, "name": "GND4", "type": "ground" },
+    { "number": 14, "name": "4Y", "type": "output", "unit": 4 },
+    { "number": 15, "name": "4A", "type": "input", "unit": 4 },
+    { "number": 16, "name": "VCC1", "type": "supply" }
+  ],
+  "source": {
+    "title": "L293x Quadruple Half-H Drivers",
+    "document": "SLRS008D",
+    "revision": "D, revised January 2016",
+    "url": "https://www.ti.com/lit/ds/symlink/l293d.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "NE package, 16-pin PDIP, top view, and the Pin Functions table: pins 4, 5, 12 and 13 are all GROUND (heat sink and ground), numbered GND to GND4 here",
+    "limitsPage": 4,
+    "limitsReference": "Recommended Operating Conditions: VCC1 4.5 to 7 V, VCC2 from VCC1 to 36 V; Absolute Maximum Ratings: 36 V each",
+    "packagePage": 16,
+    "packageReference": "Package option addendum: L293DNE is PDIP (NE), 16 pins; its row spacing of 0.290 to 0.310 inch is on TI drawing MPDI003, page 1"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on page 4 and the package on page 16 of the PDF, and the row spacing on TI drawing MPDI003. The two drivers on each enable pin are units 1 to 4, so a driver nothing is wired to is spare."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the same pages, without seeing this file: the same 16 pins, the same two supplies and the same package."
+    }
+  ]
+}

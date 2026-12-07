@@ -1,0 +1,43 @@
+{
+  "id": "MOC3041",
+  "kind": "ic",
+  "description": "Optocoupler, zero-cross triac driver",
+  "manufacturer": "onsemi",
+  "partNumber": "MOC3041M",
+  "printedAs": ["MOC3031"],
+  "note": "Leave pin 5 unconnected and give the LED between 15 mA and 60 mA; it only turns on while the voltage across pins 4 and 6 is below 20 V, near the zero crossing of the AC.",
+  "package": { "type": "DIP", "pins": 6 },
+  "pins": [
+    { "number": 1, "name": "A", "type": "terminal" },
+    { "number": 2, "name": "K", "type": "terminal" },
+    { "number": 3, "name": "NC", "type": "nc" },
+    { "number": 4, "name": "MT", "type": "terminal" },
+    { "number": 5, "name": "NC", "type": "nc" },
+    { "number": 6, "name": "MT2", "type": "terminal" }
+  ],
+  "source": {
+    "title": "6-Pin DIP Zero-Cross Triac Driver Output Optocoupler (250/400 Volt Peak), MOC3031M, MOC3032M, MOC3033M, MOC3041M, MOC3042M, MOC3043M",
+    "document": "MOC3043M/D",
+    "revision": "Rev. 4, September 2022",
+    "url": "https://www.onsemi.com/pdf/datasheet/moc3043m-d.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Schematic: 1 anode, 2 cathode, 3 N/C, 4 main terminal, 5 NC (do not connect, triac substrate), 6 main terminal",
+    "limitsPage": 2,
+    "limitsReference": "Absolute maximum ratings on page 2: LED 60 mA forward, 6 V reverse, 400 V off-state for the MOC3041M; LED trigger current 15 mA maximum and inhibit voltage 20 V on page 3; no supply pin",
+    "packagePage": 9,
+    "packageReference": "Case 646BX outline: rows 7.62 mm apart; ordering information on page 8: MOC3041M is DIP 6-pin"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 2 and 3, and the package on page 9 of the PDF. ANODE and CATHODE are A and K here; the two pins both called MAIN TERM. are MT (pin 4) and MT2 (pin 6), and pin 5 (do not connect) is NC."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

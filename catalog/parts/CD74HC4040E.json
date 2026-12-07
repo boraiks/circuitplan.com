@@ -1,0 +1,57 @@
+{
+  "id": "CD74HC4040E",
+  "kind": "ic",
+  "description": "12-stage binary counter",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD74HC4040E",
+  "printedAs": ["74HC4040"],
+  "note": "Takes 2 V to 6 V only, so not the 9 V or 12 V a CD4040B circuit may use.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "Q12", "type": "output" },
+    { "number": 2, "name": "Q6", "type": "output" },
+    { "number": 3, "name": "Q5", "type": "output" },
+    { "number": 4, "name": "Q7", "type": "output" },
+    { "number": 5, "name": "Q4", "type": "output" },
+    { "number": 6, "name": "Q3", "type": "output" },
+    { "number": 7, "name": "Q2", "type": "output" },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "Q1", "type": "output" },
+    { "number": 10, "name": "CP", "type": "input" },
+    { "number": 11, "name": "MR", "type": "input" },
+    { "number": 12, "name": "Q9", "type": "output" },
+    { "number": 13, "name": "Q8", "type": "output" },
+    { "number": 14, "name": "Q10", "type": "output" },
+    { "number": 15, "name": "Q11", "type": "output" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 6 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "CDx4HC4040, CDx4HCT4040 High-Speed CMOS Logic 12-Stage Binary Counter",
+    "document": "SCHS203E",
+    "revision": "E, revised July 2022",
+    "url": "https://www.ti.com/lit/ds/symlink/cd74hc4040.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 4 Pin Configuration and Functions: J, D, or N package, 16-pin CDIP, SOIC, or PDIP, top view; checked against Figure 7-1 (functional block diagram, page 10)",
+    "limitsPage": 4,
+    "limitsReference": "5.1 Absolute Maximum Ratings (VCC -0.5 V to 7 V) and 5.2 Recommended Operating Conditions (HC types 2 V to 6 V)",
+    "packagePage": 14,
+    "packageReference": "Package option addendum: CD74HC4040E is PDIP (N), 16 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 14 of the PDF. Pin 9 is printed Q1 with a small raised tick after it, in the pinout and in Figure 7-1; it is not an overbar (the part has no inverted output, and Figure 7-1 drives pin 9 through the same two buffers as Q2 to Q12), so it is written Q1 here. CP and MR have no bar; the count advances on the falling edge of CP (function table, page 11)."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. It wrote pin 9 as Q1', from a small mark after the name in the top view on page 3; the mark sits beside the subscript, not over the name, and pin 9 is the counter's first output, so this file keeps Q1. Every other pin and the supply range were the same."
+    }
+  ]
+}

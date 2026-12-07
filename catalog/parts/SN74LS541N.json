@@ -1,0 +1,60 @@
+{
+  "id": "SN74LS541N",
+  "kind": "ic",
+  "description": "Eight buffers with 3-state outputs, inputs on one side and outputs on the other",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74LS541N",
+  "printedAs": ["74541", "74LS541"],
+  "package": { "type": "DIP", "pins": 20 },
+  "pins": [
+    { "number": 1, "name": "G1'", "type": "input" },
+    { "number": 2, "name": "A1", "type": "input" },
+    { "number": 3, "name": "A2", "type": "input" },
+    { "number": 4, "name": "A3", "type": "input" },
+    { "number": 5, "name": "A4", "type": "input" },
+    { "number": 6, "name": "A5", "type": "input" },
+    { "number": 7, "name": "A6", "type": "input" },
+    { "number": 8, "name": "A7", "type": "input" },
+    { "number": 9, "name": "A8", "type": "input" },
+    { "number": 10, "name": "GND", "type": "ground" },
+    { "number": 11, "name": "Y8", "type": "output" },
+    { "number": 12, "name": "Y7", "type": "output" },
+    { "number": 13, "name": "Y6", "type": "output" },
+    { "number": 14, "name": "Y5", "type": "output" },
+    { "number": 15, "name": "Y4", "type": "output" },
+    { "number": 16, "name": "Y3", "type": "output" },
+    { "number": 17, "name": "Y2", "type": "output" },
+    { "number": 18, "name": "Y1", "type": "output" },
+    { "number": 19, "name": "G2'", "type": "input" },
+    { "number": 20, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "Octal Buffers and Line Drivers With 3-State Outputs",
+    "document": "SDLS180",
+    "revision": "revised March 1988",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74ls541.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The top-view drawing for the SN74LS540 and SN74LS541 (DW or N package); the line over G1 and G2 covers only the G, here G1' and G2'; pin numbers checked against the 'LS541 logic symbol on page 2",
+    "limitsPage": 3,
+    "limitsReference": "Absolute maximum ratings on page 2 and recommended operating conditions on page 3 (SN74LS' column)",
+    "packagePage": 7,
+    "packageReference": "Package option addendum: SN74LS541N is PDIP (N), 20 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 2 and 3, and the package on page 7 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

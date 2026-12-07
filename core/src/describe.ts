@@ -21,6 +21,11 @@ const DEVICE_LEG: Record<string, Record<string, string>> = {
   transistor: { B: 'base', C: 'collector', E: 'emitter' },
   mosfet: { G: 'gate', D: 'drain', S: 'source' },
   jfet: { G: 'gate', D: 'drain', S: 'source' },
+  scr: { A: 'anode', K: 'cathode', G: 'gate' },
+  triac: { MT1: 'main terminal 1', MT2: 'main terminal 2', G: 'gate' },
+  put: { A: 'anode', K: 'cathode', G: 'gate' },
+  ujt: { E: 'emitter', B1: 'base 1', B2: 'base 2' },
+  relay: { COIL1: 'coil', COIL2: 'coil', COM1: 'common 1', NC1: 'normally closed 1', NO1: 'normally open 1', COM2: 'common 2', NC2: 'normally closed 2', NO2: 'normally open 2' },
   switch: { 1: 'side 1', 3: 'side 2', COM: 'middle' },
   potentiometer: { 1: 'end 1', 3: 'end 2', W: 'wiper' },
   button: { 1: 'side 1', 2: 'side 1', 3: 'side 2', 4: 'side 2' },
@@ -35,6 +40,7 @@ export function pinName(c: Circuit, catalog: Catalog, pin: string): string {
   if (part?.kind !== 'ic') return LEG[name] ?? (name === '+' ? 'plus leg' : name === '-' ? 'minus leg' : `leg ${name}`);
   const family = part.part ? catalog.entry(part.part)?.family : undefined;
   if (family === 'buzzer') return name === '+' ? 'plus leg' : 'minus leg';
+  if (family === 'dipswitch') return `pin ${name}`;
   return (family && DEVICE_LEG[family]?.[name]) ?? name;
 }
 
@@ -42,7 +48,8 @@ export function pinName(c: Circuit, catalog: Catalog, pin: string): string {
 const sameLegs = (c: Circuit, catalog: Catalog, ref: string): boolean => {
   const part = c.parts.find((p) => p.ref === ref);
   if (part && SAME_ENDS.has(part.kind)) return true;
-  return !!part?.part && catalog.entry(part.part)?.family === 'button';
+  const family = part?.part ? catalog.entry(part.part)?.family : undefined;
+  return family === 'button' || family === 'speaker';
 };
 
 export const pinInFull = (c: Circuit, catalog: Catalog, pin: string): string => {

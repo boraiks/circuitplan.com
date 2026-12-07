@@ -1,0 +1,56 @@
+{
+  "id": "CD74HC42E",
+  "kind": "ic",
+  "description": "4-line BCD to 10-line decimal decoder",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD74HC42E",
+  "printedAs": ["74HC42"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "Y0'", "type": "output" },
+    { "number": 2, "name": "Y1'", "type": "output" },
+    { "number": 3, "name": "Y2'", "type": "output" },
+    { "number": 4, "name": "Y3'", "type": "output" },
+    { "number": 5, "name": "Y4'", "type": "output" },
+    { "number": 6, "name": "Y5'", "type": "output" },
+    { "number": 7, "name": "Y6'", "type": "output" },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "Y7'", "type": "output" },
+    { "number": 10, "name": "Y8'", "type": "output" },
+    { "number": 11, "name": "Y9'", "type": "output" },
+    { "number": 12, "name": "A3", "type": "input" },
+    { "number": 13, "name": "A2", "type": "input" },
+    { "number": 14, "name": "A1", "type": "input" },
+    { "number": 15, "name": "A0", "type": "input" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 6 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "CD54HC42, CD74HC42, CD74HCT42 High-Speed CMOS Logic BCD-to-Decimal Decoders (1 of 10)",
+    "document": "SCHS133C",
+    "revision": "C, revised May 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd74hc42.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Pinout on page 1: CD74HC42 (PDIP, SOIC) top view, checked against the functional diagram on page 2",
+    "limitsPage": 3,
+    "limitsReference": "Absolute Maximum Ratings and Operating Conditions (HC Types)",
+    "packagePage": 6,
+    "packageReference": "Package option addendum: CD74HC42E is PDIP (N), 16 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 3, and the package on page 6 of the PDF. Every output Y0 to Y9 carries an overbar in the pinout and in the functional diagram (outputs are low on select), so they are written Y0' to Y9'. The inputs are A0 (pin 15, least significant) to A3 (pin 12)."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "id": "PC817XNNSZ1B",
+  "kind": "ic",
+  "description": "Optocoupler",
+  "manufacturer": "Sharp",
+  "partNumber": "PC817XNNSZ1B",
+  "printedAs": ["PC817"],
+  "note": "The dot on its top is at pin 1, the LED's anode. The LED needs a series resistor.",
+  "package": { "type": "DIP", "pins": 4 },
+  "pins": [
+    { "number": 1, "name": "A", "type": "terminal" },
+    { "number": 2, "name": "K", "type": "terminal" },
+    { "number": 3, "name": "E", "type": "terminal" },
+    { "number": 4, "name": "C", "type": "terminal" }
+  ],
+  "source": {
+    "title": "PC817XxNSZ1B Series, DIP 4pin Photocoupler",
+    "document": "Sheet No. OP18002EN",
+    "revision": "Jan. 15, 2018",
+    "url": "https://global.sharp/products/device/lineup/data/pdf/datasheet/PC817XxNSZ1B_e.pdf",
+    "pinoutPage": 2,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Internal connection diagram (1 anode, 2 cathode, 3 emitter, 4 collector) and the through-hole outline seen from the top, the anode mark by pin 1",
+    "limitsPage": 4,
+    "limitsReference": "Absolute Maximum Ratings: LED 50 mA forward, 6 V reverse; transistor 80 V collector-emitter, 50 mA; no supply pin",
+    "packagePage": 2,
+    "packageReference": "Outline 1, through-hole: pitch 2.54 mm, rows 7.62 mm apart; PC817XNNSZ1B is the through-hole part without rank (model line-up, page 5)"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins and the package on page 2, the limits on page 4 and the model line-up on page 5 of the PDF. The anode is A and the cathode K, as on the 4N35."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the same pages, without seeing this file: the same four pins, the anode mark at pin 1 and the same 7.62 mm rows."
+    }
+  ]
+}

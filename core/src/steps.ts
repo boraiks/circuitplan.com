@@ -86,10 +86,18 @@ function partItem(kind: string, value: string | undefined): KitItem {
       return { kind, label: v !== undefined ? formatHenries(v) : (value ?? ''), count: 1 };
     case 'photoresistor':
       return { kind, label: 'Photoresistor', count: 1 };
+    case 'diac':
+      return { kind, label: value ? `${value} diac` : 'Diac', count: 1 };
     case 'thermistor':
       return { kind, label: `${v !== undefined ? `${formatOhms(v)} thermistor` : 'Thermistor'}`, count: 1 };
     case 'led':
       return { kind, label: value ? `${value} LED` : 'LED', count: 1, colour: value };
+    case 'photodiode':
+      return { kind, label: 'Photodiode', count: 1 };
+    case 'phototransistor':
+      return { kind, label: 'Phototransistor', count: 1 };
+    case 'microphone':
+      return { kind, label: 'Electret microphone', count: 1 };
     default:
       return kind === 'zener' ? { kind, label: value ? `${value} zener` : 'Zener diode', count: 1 } : { kind: 'diode', label: value ?? 'Diode', count: 1 };
   }
@@ -270,9 +278,11 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     steps.push({
       group: 'Chips',
       title: `Place ${ic.ref} (${entry.partNumber})`,
-      detail: `${entry.description}, ${ic.pins.length}-pin ${onAdapter ? 'chip on an adapter board' : 'DIP'}`,
-      at: [`e${ic.startCol}-e${last}`, `f${ic.startCol}-f${last}`],
-      notes: onAdapter
+      detail: `${entry.description}, ${ic.pins.length}-pin ${onAdapter ? 'chip on an adapter board' : entry.package.wide ? 'wide DIP' : 'DIP'}`,
+      at: entry.package.wide ? [`c${ic.startCol}-c${last}`, `g${ic.startCol}-g${last}`] : [`e${ic.startCol}-e${last}`, `f${ic.startCol}-f${last}`],
+      notes: entry.package.wide
+        ? ['It is a wide chip: it straddles the center channel with its legs in rows c and g, over rows d, e and f.', `Notch faces left. The dot marks pin 1, at ${holeName(pin1.hole)}.`]
+        : onAdapter
         ? [
             'The adapter board straddles the center channel.',
             `Its pin 1 goes in ${holeName(pin1.hole)}, at the bottom left. Look for a 1 or a square pad.`,
@@ -372,6 +382,10 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
         detail = 'Thermistor (NTC)';
         notes = ['Either direction works.'];
         break;
+      case 'diac':
+        detail = `Diac${part.value ? `, ${part.value}` : ''}`;
+        notes = ['Either direction works.'];
+        break;
       case 'diode':
       case 'zener':
         detail = part.kind === 'zener' ? 'Zener diode' : 'Diode';
@@ -380,6 +394,18 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
       case 'led':
         detail = `LED${part.value ? `, ${part.value}` : ''}`;
         notes = [`Long leg (anode) in ${holeName(leg('A'))}, short leg (cathode) in ${holeName(leg('K'))}.`];
+        break;
+      case 'photodiode':
+        detail = 'Photodiode';
+        notes = [`Short leg (cathode, on the flat side of the rim) in ${holeName(leg('K'))}, long leg (anode) in ${holeName(leg('A'))}.`];
+        break;
+      case 'phototransistor':
+        detail = 'Phototransistor';
+        notes = [`Short leg (collector, on the flat side of the rim) in ${holeName(leg('C'))}, long leg (emitter) in ${holeName(leg('E'))}. Not the way round of an LED.`];
+        break;
+      case 'microphone':
+        detail = 'Electret microphone';
+        notes = [`The minus pin, the one joined to the metal case, in ${holeName(leg('-'))}; the other pin in ${holeName(leg('+'))}.`];
         break;
       case 'capacitor-polarized':
         detail = 'Electrolytic capacitor';
@@ -420,7 +446,9 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
   const onlyAi = [...placement.beside, ...placement.ics].filter((ic) => checkedBy(catalog.entry(ic.part)!) === 'ai').map((ic) => `${ic.ref} (${catalog.entry(ic.part)!.partNumber})`);
   if (onlyAi.length) checklist.push(`You compared ${listed(onlyAi)} with the datasheet: only AI has checked ${onlyAi.length === 1 ? 'its' : 'their'} pins so far.`);
   for (const part of placement.parts) {
-    if (part.kind === 'led') checklist.push(`${part.ref} short leg is in ${holeName(part.legs.find((l) => l.pin === 'K')!.hole)}.`);
+    if (part.kind === 'led' || part.kind === 'photodiode') checklist.push(`${part.ref} short leg is in ${holeName(part.legs.find((l) => l.pin === 'K')!.hole)}.`);
+    if (part.kind === 'phototransistor') checklist.push(`${part.ref} short leg is in ${holeName(part.legs.find((l) => l.pin === 'C')!.hole)}.`);
+    if (part.kind === 'microphone') checklist.push(`${part.ref} pin joined to the case is in ${holeName(part.legs.find((l) => l.pin === '-')!.hole)}.`);
     if (part.kind === 'capacitor-polarized') {
       checklist.push(`${part.ref} stripe faces ${holeName(part.legs.find((l) => l.pin === '-')!.hole)}.`);
     }
@@ -483,8 +511,12 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
   }
   if (flat.length) look.push(`The flat side of each ${flat.every((e) => isThreeLegged(e.family)) ? 'transistor' : 'small part with three legs'} faces you.`);
   if (placement.ics.some((ic) => ic.package.type === 'TO-220' || ic.package.type === 'TO-225')) look.push('The printed side of each power part faces you, with the metal at the back.');
+  if (placement.ics.some((ic) => ic.package.type === 'TO-18')) look.push('The tab on the rim of each metal can points left.');
   if (families.has('buzzer')) look.push('The longer pin of the buzzer is on the left.');
+  if (families.has('relay')) look.push('The coil end of each relay, where its pins are further apart, is on the left.');
+  if (families.has('dipswitch')) look.push('Each DIP switch has its side marked ON away from you, and each of its switches is set the way you want it.');
   if (placement.parts.some((p) => p.kind === 'led')) look.push('The long leg of each LED is where its step says.');
+  if (placement.parts.some((p) => p.kind === 'photodiode' || p.kind === 'phototransistor')) look.push('The flat side of each light sensor is where its step says.');
   if (placement.parts.some((p) => p.kind === 'capacitor-polarized')) look.push('The stripe of each tall capacitor is on its minus side.');
   look.push('Every wire is pushed all the way in, and in the right hole.');
   steps.push({
@@ -507,7 +539,7 @@ const CORNERS: Partial<Record<PackageType, { first: { pin: string; said: string;
 };
 
 // Parts whose number says which one it is, so it is in the title of their step.
-const BY_NUMBER = new Set<Family>(['transistor', 'mosfet', 'jfet', 'regulator', 'sensor', 'display', 'controller']);
+const BY_NUMBER = new Set<Family>(['transistor', 'mosfet', 'jfet', 'scr', 'triac', 'put', 'ujt', 'regulator', 'sensor', 'dipswitch', 'relay', 'display', 'controller']);
 
 // Which way round it goes, for the check before power on.
 const FACES: Record<PackageType, string> = {
@@ -516,11 +548,16 @@ const FACES: Record<PackageType, string> = {
   'TO-92': 'flat side faces you',
   'TO-220': 'printed side faces you, metal tab at the back',
   'TO-225': 'printed side faces you, metal at the back',
+  'TO-18': 'tab on the rim points left',
   TRIMMER: 'screw is on the left',
   SLIDE: 'is pushed all the way in',
   BUTTON: 'sits across the channel',
   DISPLAY: 'decimal point is at the bottom right',
   ROUND: 'longer pin is on the left',
+  RELAY: 'end where the pins are further apart, the coil, is on the left',
+  SPEAKER: 'pins are in e and f, either side of the channel',
+  DIPSW4: 'side marked ON is away from you',
+  DIPSW8: 'side marked ON is away from you',
   NANO: 'USB socket is on the right',
   PICO: 'USB socket is on the right',
   UNO: 'lies to the left of the breadboard, with its USB socket at the far left',
@@ -570,6 +607,10 @@ function wayRound(entry: CatalogEntry, pins: { name: string; hole: Hole }[]): st
     case 'transistor':
     case 'mosfet':
     case 'jfet':
+    case 'scr':
+    case 'triac':
+    case 'put':
+    case 'ujt':
     case 'regulator':
     case 'sensor':
       return [STANDS[entry.package.type]!, `From left to right: ${pins.map((p) => `${LEG[p.name] ?? p.name} in ${holeName(p.hole)}`).join(', ')}.`];
@@ -583,22 +624,34 @@ function wayRound(entry: CatalogEntry, pins: { name: string; hole: Hole }[]): st
       return ['The decimal point is at the bottom right.', `Pin 1 is at the bottom left, in ${at('e')}.`];
     case 'buzzer':
       return [`The longer pin is plus. It goes in ${at('+')}, on the left.`];
+    case 'relay':
+      return [
+        'The end where the pins are further apart is the coil end, with pins 1 and 16. It goes on the left.',
+        `The coil is between ${at('COIL1')} and ${at('COIL2')}. The moving contacts are in ${at('COM1')} and ${at('COM2')}.`,
+      ];
+    case 'speaker':
+      return ['Its two pins go either side of the channel. Either way round is the same.'];
+    case 'dipswitch': {
+      const last = pins.length;
+      return [`It sits across the channel like a chip, with the side marked ON away from you (towards row a). Switch 1 is then on the left: slid to ON it joins ${at('1')} and ${at(String(last))}.`, `Each switch joins the two pins across the channel from each other: pin 2 and pin ${last - 1}, and so on.`];
+    }
     default:
       return [];
   }
 }
-const LEG: Record<string, string> = { B: 'base', C: 'collector', E: 'emitter', G: 'gate', D: 'drain', S: 'source', IN: 'input', INPUT: 'input', OUT: 'output', OUTPUT: 'output', VOUT: 'output', '+VS': 'supply', GND: 'ground', ADJUST: 'adjust' };
+const LEG: Record<string, string> = { A: 'anode', K: 'cathode', B: 'base', C: 'collector', E: 'emitter', G: 'gate', D: 'drain', S: 'source', MT1: 'main terminal 1', MT2: 'main terminal 2', B1: 'base 1', B2: 'base 2', IN: 'input', INPUT: 'input', OUT: 'output', OUTPUT: 'output', VOUT: 'output', '+VS': 'supply', GND: 'ground', ADJUST: 'adjust' };
 const STANDS: Partial<Record<PackageType, string>> = {
   'TO-92': 'The flat side faces you (towards row j). Spread the legs to three holes.',
   'TO-220': 'The printed side faces you (towards row j), and the metal tab is at the back.',
   'TO-225': 'The printed side faces you (towards row j), and the metal is at the back.',
+  'TO-18': 'The small tab on the rim of the can points left. Bend the legs into a line and spread them to three holes.',
 };
 
 // What one chip, or part with fixed feet, looks like on the parts list.
 function icItem(entry: CatalogEntry, value?: string): KitItem {
   if (entry.package.type === 'SOIC') return { kind: 'adapter', label: `${entry.partNumber} on an adapter board`, count: 1 };
   const ohms = parseValue(value ?? '');
-  const label = entry.family === 'potentiometer' && value ? `${ohms !== undefined ? formatOhms(ohms) : value} potentiometer` : entry.family === 'button' ? 'Push button' : entry.family === 'switch' ? 'Slide switch' : entry.family === 'buzzer' ? 'Buzzer' : entry.partNumber;
+  const label = entry.family === 'potentiometer' && value ? `${ohms !== undefined ? formatOhms(ohms) : value} potentiometer` : entry.family === 'button' ? 'Push button' : entry.family === 'switch' ? 'Slide switch' : entry.family === 'dipswitch' ? `DIP switch, ${entry.pins.length / 2} ways (${entry.partNumber})` : entry.family === 'buzzer' ? 'Buzzer' : entry.family === 'speaker' ? 'Speaker' : entry.partNumber;
   return { kind: entry.family ?? 'ic', ...(entry.family ? { pack: entry.package.type } : {}), label, count: 1 };
 }
 

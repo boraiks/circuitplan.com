@@ -1,0 +1,55 @@
+{
+  "id": "ULN2004AN",
+  "kind": "ic",
+  "description": "Seven Darlington drivers for 6 to 15 V CMOS, with clamp diodes",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "ULN2004AN",
+  "printedAs": ["ULN2004A", "ULN2004"],
+  "note": "Its inputs are made for 6 to 15 V CMOS (a 5 V input only guarantees 125 mA), so from 5 V logic use the ULN2003A. Its outputs only pull down: the load goes between your supply and the C pin, and for motors and relays COM (pin 9) goes to their supply.",
+  "openOutput": true,
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "1B", "type": "input", "unit": 1 },
+    { "number": 2, "name": "2B", "type": "input", "unit": 2 },
+    { "number": 3, "name": "3B", "type": "input", "unit": 3 },
+    { "number": 4, "name": "4B", "type": "input", "unit": 4 },
+    { "number": 5, "name": "5B", "type": "input", "unit": 5 },
+    { "number": 6, "name": "6B", "type": "input", "unit": 6 },
+    { "number": 7, "name": "7B", "type": "input", "unit": 7 },
+    { "number": 8, "name": "E", "type": "ground" },
+    { "number": 9, "name": "COM", "type": "terminal", "optional": true },
+    { "number": 10, "name": "7C", "type": "output", "unit": 7 },
+    { "number": 11, "name": "6C", "type": "output", "unit": 6 },
+    { "number": 12, "name": "5C", "type": "output", "unit": 5 },
+    { "number": 13, "name": "4C", "type": "output", "unit": 4 },
+    { "number": 14, "name": "3C", "type": "output", "unit": 3 },
+    { "number": 15, "name": "2C", "type": "output", "unit": 2 },
+    { "number": 16, "name": "1C", "type": "output", "unit": 1 }
+  ],
+  "source": {
+    "title": "ULN200x, ULQ200x High-Voltage, High-Current Darlington Transistor Arrays",
+    "document": "SLRS027T",
+    "revision": "T, revised March 2025",
+    "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Figure 4-1, D, N, NS and PW packages, 16-pin, top view, and Table 4-1 (one pinout for the whole family, ULN2004A included)",
+    "openPinsReference": "Section 7.4.2, Resistive Load Drive (page 15): the COM pin can be left floating for these applications",
+    "limitsPage": 4,
+    "limitsReference": "Section 5.1, Absolute Maximum Ratings: collector-emitter voltage 50 V, input voltage 30 V, 500 mA per output; no supply pin. Section 5.6 (page 5): ULN2004A on-state input voltage 5 V max at 125 mA, 6 V at 200 mA",
+    "packagePage": 24,
+    "packageReference": "Package option addendum: ULN2004AN is PDIP (N), 16 pins, Active; N package (R-PDIP-T16) drawing on page 41: 0.100 inch pitch, rows 0.300 to 0.325 inch apart"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, COM on page 15, the limits on pages 4 and 5, and the package on pages 24 and 41 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

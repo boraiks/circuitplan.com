@@ -1,5 +1,6 @@
 // 3D models of the parts with fixed feet that aren't chips: what stands on three legs, trimming
-// potentiometer, push button, slide switch, 7-segment display, buzzer, Arduino Nano and Raspberry Pi Pico. Sizes are those of
+// potentiometer, push button, slide switch, 7-segment display, buzzer, relay, speaker, Arduino Nano
+// and Raspberry Pi Pico. Sizes are those of
 // core/src/packages.ts. Built where they stand on the board: x is the column, z the row position.
 
 import * as THREE from 'three';
@@ -23,11 +24,20 @@ export const DEVICE_HEIGHT: Record<DevicePackage, { bottom: number; top: number 
   'TO-92': { bottom: 1.5, top: 3.5 },
   'TO-220': { bottom: 1.3, top: 7.5 },
   'TO-225': { bottom: 1.5, top: 5.9 },
+  // A can about 5.3 mm high, raised on its bent legs.
+  'TO-18': { bottom: 1.3, top: 3.4 },
   TRIMMER: { bottom: 0.15, top: 4.5 },
   SLIDE: { bottom: 0.05, top: 4 },
   BUTTON: { bottom: 0.25, top: 2.1 },
   DISPLAY: { bottom: 0.05, top: 2.75 },
   ROUND: { bottom: 0.7, top: 3.7 },
+  // 11.4 mm high, on the board.
+  RELAY: { bottom: 0.05, top: 4.54 },
+  // 7.5 mm high, on the board.
+  SPEAKER: { bottom: 0.05, top: 3 },
+  // 7.6 mm high on a 0.38 mm standoff, the sliders 0.89 mm above that (CTS 206).
+  DIPSW4: { bottom: 0.15, top: 3.34 },
+  DIPSW8: { bottom: 0.15, top: 3.34 },
   // The board raised on its pin headers (see the model), 1.6 mm thick, the USB socket 4 mm above it.
   NANO: { bottom: 1.5, top: 3.72 },
   // The same, 1 mm thick, the micro USB socket 2.6 mm above it.
@@ -90,6 +100,31 @@ export function buildDevice(
       device.legs.forEach((l, i) => {
         const near = x + (i - 1) * 0.5;
         add(tube(kit, [new THREE.Vector3(l.col, foot, l.z), new THREE.Vector3(l.col, 0.5, l.z), new THREE.Vector3(near, 1.15, l.z), new THREE.Vector3(near, 1.6, l.z)], of(l)), l);
+      });
+      break;
+    }
+    case 'TO-18': {
+      // A metal can, 5.8 mm across at its rim and 4.8 mm above it, with a small tab on the rim
+      // that points left. Its legs come out of a circle 2.54 mm across and are bent into a line.
+      const metal = kit.mat(0xb8bcc2, { metalness: 0.6, roughness: 0.35 });
+      materials.push(metal);
+      const { bottom, top } = DEVICE_HEIGHT['TO-18'];
+      const rim = 0.2;
+      const base = add(new THREE.Mesh(kit.track(new THREE.CylinderGeometry(1.14, 1.14, rim, 48)), metal));
+      base.position.set(x, bottom + rim / 2, z);
+      const cap = add(new THREE.Mesh(kit.track(new THREE.CylinderGeometry(0.94, 0.94, top - bottom - rim, 48)), metal));
+      cap.position.set(x, (bottom + rim + top) / 2, z);
+      const tab = add(new THREE.Mesh(kit.track(new THREE.BoxGeometry(0.4, rim, 0.38)), metal));
+      tab.position.set(x - 1.26, bottom + rim / 2, z);
+      const label = kit.printedLabel(device.marking, 1.6, 0.6, '#3a3d42', materials);
+      label.rotation.x = -Math.PI / 2;
+      label.position.set(x, top + 0.01, z);
+      g.add(label);
+      // Pin 1 behind the tab, the others a quarter turn on each.
+      const ring = [[-0.35, -0.35], [0.35, -0.35], [0.35, 0.35]];
+      device.legs.forEach((l, i) => {
+        const [dx, dz] = ring[i] ?? [0, 0];
+        add(tube(kit, [new THREE.Vector3(l.col, foot, l.z), new THREE.Vector3(l.col, 0.5, l.z), new THREE.Vector3(x + dx, bottom - 0.35, z + dz), new THREE.Vector3(x + dx, bottom + 0.05, z + dz)], of(l)), l);
       });
       break;
     }
@@ -572,6 +607,74 @@ export function buildDevice(
       plus.position.set(x - 1.5, 3.67, z);
       g.add(plus);
       straightLegs(0.8);
+      break;
+    }
+    case 'RELAY': {
+      // A black box, 20.3 x 9.9 x 11.4 mm, the part number printed on top.
+      const { bottom, top } = DEVICE_HEIGHT.RELAY;
+      const body = add(new THREE.Mesh(kit.track(new RoundedBoxGeometry(8, top - bottom, 3.9, 2, 0.08)), dark));
+      body.position.set(x, bottom + (top - bottom) / 2, z);
+      const name = kit.printedLabel(device.marking, 4.6, 1, '#f2f2ee', materials);
+      name.rotation.x = -Math.PI / 2;
+      name.position.set(x + 0.4, top + 0.01, z);
+      g.add(name);
+      // The mark at the coil end.
+      const markMat = kit.mat(0xf2f2ee, { roughness: 0.8 });
+      materials.push(markMat);
+      const mark = add(new THREE.Mesh(kit.track(new THREE.PlaneGeometry(0.35, 1.1)), markMat));
+      mark.rotation.x = -Math.PI / 2;
+      mark.position.set(x - 3.5, top + 0.01, z);
+      straightLegs(bottom + 0.1);
+      break;
+    }
+    case 'DIPSW4':
+    case 'DIPSW8': {
+      // A blue box 9.78 mm across the channel (CTS 206), with a dark window over each switch and
+      // a white slider in it, shown at OFF, towards you. ON and the switch numbers are printed
+      // along the far side, as on the part.
+      const { bottom, top } = DEVICE_HEIGHT[device.pack];
+      const switches = device.legs.length / 2;
+      const length = (switches === 4 ? 12.34 : 22.5) / 2.54;
+      const roof = top - 0.35;
+      const blue = kit.mat(0x5b8fc9, { roughness: 0.6 });
+      const white = kit.mat(0xf2f2ee, { roughness: 0.5 });
+      materials.push(blue, white);
+      const body = add(new THREE.Mesh(kit.track(new RoundedBoxGeometry(length, roof - bottom, 9.78 / 2.54, 2, 0.06)), blue));
+      body.position.set(x, bottom + (roof - bottom) / 2, z);
+      for (const l of device.legs.filter((leg) => leg.number <= switches)) {
+        const window = add(new THREE.Mesh(kit.track(new THREE.PlaneGeometry(0.62, 1.6)), dark));
+        window.rotation.x = -Math.PI / 2;
+        window.position.set(l.col, roof + 0.005, z);
+        const slider = add(new THREE.Mesh(kit.track(new THREE.BoxGeometry(0.5, 0.35, 0.6)), white));
+        slider.position.set(l.col, roof + 0.175, z + 0.45);
+        const number = kit.printedLabel(String(l.number), 0.45, 0.45, '#f2f2ee', materials);
+        number.rotation.x = -Math.PI / 2;
+        number.position.set(l.col, roof + 0.01, z - 1.3);
+        g.add(number);
+      }
+      const on = kit.printedLabel('ON', 0.6, 0.4, '#f2f2ee', materials);
+      on.rotation.x = -Math.PI / 2;
+      on.position.set(x - length / 2 + 0.38, roof + 0.01, z - 1.3);
+      g.add(on);
+      straightLegs(bottom + 0.1);
+      break;
+    }
+    case 'SPEAKER': {
+      // A round black can, 15 mm across and 7.5 mm high, with nine sound holes in its top: one in
+      // the middle and eight round it, as the datasheet's drawing has them.
+      const inside = kit.mat(0x0c0d0e);
+      materials.push(inside);
+      const { bottom, top } = DEVICE_HEIGHT.SPEAKER;
+      const can = add(new THREE.Mesh(kit.track(new THREE.CylinderGeometry(2.95, 2.95, top - bottom, 128)), dark));
+      can.position.set(x, bottom + (top - bottom) / 2, z);
+      const hole = kit.track(new THREE.CircleGeometry(0.45, 32));
+      for (let i = 0; i < 9; i++) {
+        const [a, d] = [(i * Math.PI) / 4, i === 8 ? 0 : 1.55];
+        const h = add(new THREE.Mesh(hole, inside));
+        h.rotation.x = -Math.PI / 2;
+        h.position.set(x + Math.cos(a) * d, top + 0.01, z + Math.sin(a) * d);
+      }
+      straightLegs(bottom + 0.1);
       break;
     }
   }

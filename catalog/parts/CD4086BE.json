@@ -1,0 +1,55 @@
+{
+  "id": "CD4086BE",
+  "kind": "ic",
+  "description": "Expandable 4-wide 2-input AND-OR-INVERT gate",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4086BE",
+  "printedAs": ["4086", "CD4086", "CD4086B", "4086B"],
+  "note": "For a plain 4-wide AND-OR-INVERT gate, wire INHIBIT/EXP' (pin 10) to VSS and ENABLE/EXP (pin 11) to VDD.",
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "A", "type": "input" },
+    { "number": 2, "name": "B", "type": "input" },
+    { "number": 3, "name": "J", "type": "output" },
+    { "number": 4, "name": "NC", "type": "nc" },
+    { "number": 5, "name": "E", "type": "input" },
+    { "number": 6, "name": "F", "type": "input" },
+    { "number": 7, "name": "VSS", "type": "ground" },
+    { "number": 8, "name": "G", "type": "input" },
+    { "number": 9, "name": "H", "type": "input" },
+    { "number": 10, "name": "INHIBIT/EXP'", "type": "input" },
+    { "number": 11, "name": "ENABLE/EXP", "type": "input" },
+    { "number": 12, "name": "C", "type": "input" },
+    { "number": 13, "name": "D", "type": "input" },
+    { "number": 14, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS Expandable 4-Wide 2-Input AND-OR-INVERT Gate, CD4086B Types",
+    "document": "SCHS061C",
+    "revision": "C, revised September 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4086b.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Top view terminal assignment (pin 3 printed J = INH + ENABLE-bar + AB + CD + EF + GH), checked against the functional diagram with the pin numbers",
+    "limitsPage": 1,
+    "limitsReference": "Maximum ratings and recommended operating conditions",
+    "packagePage": 5,
+    "packageReference": "Package option addendum: CD4086BE is PDIP (N), 14 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 1, and the package on page 5 of the PDF. The page is a scan; the terminal assignment and the functional diagram give the same pin numbers. The bar on pin 10 covers only EXP; pin 11 has no bar; pin 4 is NC."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

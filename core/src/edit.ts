@@ -211,8 +211,8 @@ export function removePart(c: Circuit, ref: string): Circuit {
   return { ...c, parts: c.parts.filter((p) => p.ref !== ref), nets, layout, ...(terminals ? { terminals } : {}), doubts: dropDoubts(c, (d) => d.pins.some(mine)) };
 }
 
-const PREFIX: Record<PartKind, string> = { resistor: 'R', capacitor: 'C', 'capacitor-polarized': 'C', inductor: 'L', led: 'D', diode: 'D', zener: 'D', photoresistor: 'LDR', thermistor: 'TH', ic: 'U' };
-const FAMILY_PREFIX: Record<Family, string> = { transistor: 'Q', mosfet: 'Q', jfet: 'Q', regulator: 'U', sensor: 'U', potentiometer: 'RV', button: 'SW', switch: 'SW', display: 'DS', buzzer: 'BZ', controller: 'U' };
+const PREFIX: Record<PartKind, string> = { resistor: 'R', capacitor: 'C', 'capacitor-polarized': 'C', inductor: 'L', led: 'D', diode: 'D', zener: 'D', photoresistor: 'LDR', thermistor: 'TH', diac: 'D', photodiode: 'D', phototransistor: 'Q', microphone: 'MK', ic: 'U' };
+const FAMILY_PREFIX: Record<Family, string> = { transistor: 'Q', mosfet: 'Q', jfet: 'Q', regulator: 'U', sensor: 'U', potentiometer: 'RV', button: 'SW', switch: 'SW', dipswitch: 'SW', display: 'DS', buzzer: 'BZ', controller: 'U', scr: 'Q', triac: 'Q', put: 'Q', ujt: 'Q', relay: 'K', speaker: 'LS' };
 
 // Adds a part the reader missed. It starts unconnected, drawn beside the rest unless it is
 // given a place, and gets the next free reference for its kind (R4, C3, ...).

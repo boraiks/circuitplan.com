@@ -1,0 +1,57 @@
+{
+  "id": "CD4046BE",
+  "kind": "ic",
+  "description": "Phase-locked loop",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4046BE",
+  "printedAs": ["4046", "CD4046", "CD4046B", "4046B", "HEF4046", "HEF4046B", "MC14046", "MC14046B", "HCF4046"],
+  "note": "As a phase-locked loop it needs at least 5 V; 3 V is enough only for the VCO as a fixed oscillator or for the phase comparators alone.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "PHASE PULSES", "type": "output" },
+    { "number": 2, "name": "PHASE COMP I OUT", "type": "output" },
+    { "number": 3, "name": "COMPARATOR IN", "type": "input" },
+    { "number": 4, "name": "VCO OUT", "type": "output" },
+    { "number": 5, "name": "INHIBIT", "type": "input" },
+    { "number": 6, "name": "C1(1)", "type": "terminal" },
+    { "number": 7, "name": "C1(2)", "type": "terminal" },
+    { "number": 8, "name": "VSS", "type": "ground" },
+    { "number": 9, "name": "VCO IN", "type": "input" },
+    { "number": 10, "name": "DEMODULATOR OUT", "type": "output" },
+    { "number": 11, "name": "R1 TO VSS", "type": "terminal" },
+    { "number": 12, "name": "R2 TO VSS", "type": "terminal" },
+    { "number": 13, "name": "PHASE COMP II OUT", "type": "output" },
+    { "number": 14, "name": "SIGNAL IN", "type": "input" },
+    { "number": 15, "name": "ZENER", "type": "terminal" },
+    { "number": 16, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS Micropower Phase-Locked Loop, CD4046B Types",
+    "document": "SCHS043B",
+    "revision": "B, revised July 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4046b.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal assignment (top view), checked against Fig. 1 (block diagram with the pin numbers)",
+    "limitsPage": 2,
+    "limitsReference": "Recommended operating conditions on page 2; maximum ratings on page 1",
+    "packagePage": 7,
+    "packageReference": "Package option addendum: CD4046BE is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 1 and 2, and the package on page 7 of the PDF. The scan prints the 1 like an I: pins 6 and 7 are the two ends of capacitor C1 and pins 11 and 12 go through R1 and R2 to VSS, as Fig. 1 shows."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

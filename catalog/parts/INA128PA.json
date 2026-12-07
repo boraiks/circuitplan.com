@@ -1,0 +1,48 @@
+{
+  "id": "INA128PA",
+  "kind": "ic",
+  "description": "Instrumentation amplifier",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "INA128PA",
+  "printedAs": ["INA128", "INA128P"],
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "RG", "type": "terminal" },
+    { "number": 2, "name": "VIN-", "type": "input" },
+    { "number": 3, "name": "VIN+", "type": "input" },
+    { "number": 4, "name": "V-", "type": "negative-supply" },
+    { "number": 5, "name": "REF", "type": "input" },
+    { "number": 6, "name": "VO", "type": "output" },
+    { "number": 7, "name": "V+", "type": "supply" },
+    { "number": 8, "name": "RG2", "type": "terminal" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.5, "max": 36 },
+    "absoluteMaxSupplyVolts": 36
+  },
+  "source": {
+    "title": "INA12x Precision, Low-Power Instrumentation Amplifiers",
+    "document": "SBOS051G",
+    "revision": "G, revised January 2026",
+    "url": "https://www.ti.com/lit/ds/symlink/ina128.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 5, Figure 5-1 (D and P packages, top view) and Table 5-1; names from Table 5-1 (the drawing writes V-IN, V+IN and Ref for pins 2, 3 and 5), and the second RG (pin 8) is RG2",
+    "limitsPage": 4,
+    "limitsReference": "Section 6.1 (dual +-18 V, single 36 V) and Section 6.3 (single supply 4.5 to 36 V, dual +-2.25 to +-18 V)",
+    "packagePage": 31,
+    "packageReference": "Package option addendum: INA128PA is PDIP (P), 8 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 31 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "id": "CD4042BE",
+  "kind": "ic",
+  "description": "Four clocked D latches",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4042BE",
+  "printedAs": ["4042", "CD4042", "CD4042B", "4042B", "HEF4042", "HEF4042B", "MC14042", "MC14042B", "HCF4042"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "Q4", "type": "output" },
+    { "number": 2, "name": "Q1", "type": "output" },
+    { "number": 3, "name": "Q1'", "type": "output" },
+    { "number": 4, "name": "D1", "type": "input" },
+    { "number": 5, "name": "CLOCK", "type": "input" },
+    { "number": 6, "name": "POLARITY", "type": "input" },
+    { "number": 7, "name": "D2", "type": "input" },
+    { "number": 8, "name": "VSS", "type": "ground" },
+    { "number": 9, "name": "Q2'", "type": "output" },
+    { "number": 10, "name": "Q2", "type": "output" },
+    { "number": 11, "name": "Q3", "type": "output" },
+    { "number": 12, "name": "Q3'", "type": "output" },
+    { "number": 13, "name": "D3", "type": "input" },
+    { "number": 14, "name": "D4", "type": "input" },
+    { "number": 15, "name": "Q4'", "type": "output" },
+    { "number": 16, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS Quad Clocked \"D\" Latch, CD4042B Types",
+    "document": "SCHS040D",
+    "revision": "D, revised October 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4042b.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal assignment (top view), checked against the functional diagram",
+    "limitsPage": 2,
+    "limitsReference": "Maximum ratings and recommended operating conditions on page 2",
+    "packagePage": 16,
+    "packageReference": "Package option addendum (dated 18-Sep-2026): CD4042BE is PDIP (N), 16 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 2, and the package on page 16 of the PDF. The PDF also holds an older addendum on page 5 that lists CD4042BE as an active PDIP (N) too. The four latches share CLOCK and POLARITY, so no pin has a unit (like the existing four-latch parts)."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

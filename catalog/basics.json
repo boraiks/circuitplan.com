@@ -92,6 +92,28 @@
     }
   },
   {
+    "id": "diac",
+    "kind": "diac",
+    "name": "Diac",
+    "group": "Basics",
+    "about": "Blocks until the voltage across it reaches about 32 V, either way, then lets a short pulse through. It fires a triac in a lamp dimmer.",
+    "value": "DB3",
+    "span": 4,
+    "legs": [
+      { "pin": "1", "name": "Either leg", "tell": "No direction. Both legs are the same." },
+      { "pin": "2", "name": "Either leg", "tell": "No direction. Both legs are the same." }
+    ],
+    "source": {
+      "maker": "STMicroelectronics",
+      "part": "DB3, DB4",
+      "document": "DS2125",
+      "revision": "Rev 3, December 2018",
+      "url": "https://www.st.com/resource/en/datasheet/db3.pdf",
+      "page": 2,
+      "reference": "Electrical characteristics: the values apply to both forward and reverse directions. The DO-35 outline on page 8 has no band"
+    }
+  },
+  {
     "id": "zener",
     "kind": "zener",
     "name": "Zener diode",
@@ -185,6 +207,72 @@
       "url": "https://www.vishay.com/docs/29049/ntcle100.pdf",
       "page": 2,
       "reference": "Physical dimensions: 330 ohm to 470 kilohm, 3.3 mm wide, at most 3 mm thick, leads 2.54 mm apart, no mark for a direction"
+    }
+  },
+  {
+    "id": "photodiode",
+    "kind": "photodiode",
+    "name": "Photodiode, 5 mm",
+    "group": "Basics",
+    "about": "Lets a small current through when light falls on it. It is used the wrong way round: cathode to plus, with a resistor that turns the current into a voltage.",
+    "value": "",
+    "span": 1,
+    "legs": [
+      { "pin": "A", "name": "Anode", "tell": "The longer leg." },
+      { "pin": "K", "name": "Cathode", "tell": "The shorter leg, on the flat side of the rim." }
+    ],
+    "source": {
+      "maker": "Vishay",
+      "part": "BPV10",
+      "document": "81502",
+      "revision": "Rev. 2.1, 26 July 2021",
+      "url": "https://www.vishay.com/docs/81502/bpv10.pdf",
+      "page": 4,
+      "reference": "Package dimensions: C on the flat side of the rim, its lead 1.5 mm shorter than the A lead, the two 2.54 mm apart"
+    }
+  },
+  {
+    "id": "phototransistor",
+    "kind": "phototransistor",
+    "name": "Phototransistor, 5 mm",
+    "group": "Basics",
+    "about": "A transistor that light turns on instead of a base current: the more light, the more current from the collector to the emitter. It needs a resistor.",
+    "value": "",
+    "span": 1,
+    "legs": [
+      { "pin": "C", "name": "Collector", "tell": "The shorter leg, on the flat side of the rim: not the way round of an LED." },
+      { "pin": "E", "name": "Emitter", "tell": "The longer leg." }
+    ],
+    "source": {
+      "maker": "Vishay",
+      "part": "BPW96",
+      "document": "81532",
+      "revision": "Rev. 1.8, 23 August 2011",
+      "url": "https://www.vishay.com/docs/81532/bpw96.pdf",
+      "page": 4,
+      "reference": "Package dimensions: C on the flat side of the rim, its lead 1.5 mm shorter than the E lead, the two 2.54 mm apart"
+    }
+  },
+  {
+    "id": "microphone",
+    "kind": "microphone",
+    "name": "Electret microphone",
+    "group": "Basics",
+    "about": "Turns sound into a small voltage. Its plus pin needs a resistor to the supply, about 2.2 k, and a capacitor to take the sound off.",
+    "value": "",
+    "span": 1,
+    "legs": [
+      { "pin": "+", "name": "Output (+)", "tell": "The pin that is not joined to the metal case." },
+      { "pin": "-", "name": "Ground (-)", "tell": "The pin joined to the metal case by the marks on the back." }
+    ],
+    "source": {
+      "maker": "Same Sky (formerly CUI Devices)",
+      "part": "CMA-4544PF-W",
+      "document": "CMA-4544PF-W",
+      "revision": "dated 09/11/2024",
+      "url": "https://www.sameskydevices.com/product/resource/cma-4544pf-w.pdf",
+      "page": 1,
+      "reference": "Mechanical drawing and measurement circuit: two pins 2.54 mm apart, 9.7 mm across; Term.2 is the ground and is joined to the shield case, Term.1 goes through 2.2 k to plus"
     }
   }
 ]

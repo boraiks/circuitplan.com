@@ -1,0 +1,56 @@
+{
+  "id": "CD74HC191E",
+  "kind": "ic",
+  "description": "4-bit up/down counter with one clock",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD74HC191E",
+  "printedAs": ["74HC191"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "B", "type": "input" },
+    { "number": 2, "name": "QB", "type": "output" },
+    { "number": 3, "name": "QA", "type": "output" },
+    { "number": 4, "name": "CTEN'", "type": "input" },
+    { "number": 5, "name": "D/U'", "type": "input" },
+    { "number": 6, "name": "QC", "type": "output" },
+    { "number": 7, "name": "QD", "type": "output" },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "D", "type": "input" },
+    { "number": 10, "name": "C", "type": "input" },
+    { "number": 11, "name": "LOAD'", "type": "input" },
+    { "number": 12, "name": "MAX/MIN", "type": "output" },
+    { "number": 13, "name": "RCO'", "type": "output" },
+    { "number": 14, "name": "CLK", "type": "input" },
+    { "number": 15, "name": "A", "type": "input" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 6 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "CD54HC190, CD74HC190, CD54HC191, CD74HC191, CD54HCT191, CD74HCT191 Synchronous Up/Down Counters With Down/Up Mode Control",
+    "document": "SCHS275E",
+    "revision": "E, revised October 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd74hc191.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Top view on page 1 for the CD74HC191, CD74HCT191 (E or M package)",
+    "limitsPage": 11,
+    "limitsReference": "Absolute maximum ratings and recommended operating conditions for 'HC190 and 'HC191 on page 11",
+    "packagePage": 19,
+    "packageReference": "Package option addendum: CD74HC191E is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 11, and the package on page 19 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

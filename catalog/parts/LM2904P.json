@@ -1,0 +1,50 @@
+{
+  "id": "LM2904P",
+  "kind": "ic",
+  "description": "Two op-amps, wide temperature range",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "LM2904P",
+  "printedAs": ["LM2904"],
+  "note": "Same pins as the LM358, but keep the supply at 26 V or less (the LM358 allows 30 V).",
+  "gate": "opamp",
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "OUT1", "type": "output", "unit": 1 },
+    { "number": 2, "name": "IN1-", "type": "input", "unit": 1 },
+    { "number": 3, "name": "IN1+", "type": "input", "unit": 1 },
+    { "number": 4, "name": "V-", "type": "negative-supply" },
+    { "number": 5, "name": "IN2+", "type": "input", "unit": 2 },
+    { "number": 6, "name": "IN2-", "type": "input", "unit": 2 },
+    { "number": 7, "name": "OUT2", "type": "output", "unit": 2 },
+    { "number": 8, "name": "V+", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 26 },
+    "absoluteMaxSupplyVolts": 26
+  },
+  "source": {
+    "title": "Industry-Standard Dual Operational Amplifiers",
+    "document": "SLOS068AB",
+    "revision": "AB, revised October 2024",
+    "url": "https://www.ti.com/lit/ds/symlink/lm2904.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 4, Figure 4-1 (P package, top view) and Table 4-1",
+    "limitsPage": 5,
+    "limitsReference": "Section 5.1 on page 4 and Section 5.3 on page 5 (LM2904 rows: 3 to 26 V recommended, 26 V absolute)",
+    "packagePage": 36,
+    "packageReference": "Package option addendum: LM2904P is PDIP (P), 8 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on pages 4 and 5, and the package on page 36 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

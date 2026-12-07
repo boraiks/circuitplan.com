@@ -1,0 +1,55 @@
+{
+  "id": "CD4541BE",
+  "kind": "ic",
+  "description": "Programmable timer with oscillator",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4541BE",
+  "printedAs": ["4541", "CD4541", "CD4541B", "4541B", "HEF4541", "HEF4541B", "MC14541", "MC14541B", "HCF4541"],
+  "note": "MASTER RESET (pin 6) must be low for it to count; AUTO RESET (pin 5) low resets it at power-on (this needs VDD above 5 V), high turns that off and saves power.",
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "RTC", "type": "terminal" },
+    { "number": 2, "name": "CTC", "type": "terminal" },
+    { "number": 3, "name": "RS", "type": "input" },
+    { "number": 4, "name": "NC", "type": "nc" },
+    { "number": 5, "name": "AUTO RESET", "type": "input" },
+    { "number": 6, "name": "MASTER RESET", "type": "input" },
+    { "number": 7, "name": "VSS", "type": "ground" },
+    { "number": 8, "name": "OUTPUT", "type": "output" },
+    { "number": 9, "name": "Q/Q' SELECT", "type": "input" },
+    { "number": 10, "name": "MODE", "type": "input" },
+    { "number": 11, "name": "NC", "type": "nc" },
+    { "number": 12, "name": "A", "type": "input" },
+    { "number": 13, "name": "B", "type": "input" },
+    { "number": 14, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CD4541B CMOS Programmable Timer, High Voltage Types (20V Rating)",
+    "document": "SCHS085E",
+    "revision": "E, revised September 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4541b.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Pinout, CD4541B (CERDIP, PDIP, SOIC, SOP, TSSOP) top view, checked against the functional diagram (Figure 1) on page 2",
+    "limitsPage": 3,
+    "limitsReference": "Absolute maximum ratings and operating conditions",
+    "packagePage": 6,
+    "packageReference": "Package option addendum: CD4541BE is PDIP (N), 14 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 3, and the package on page 6 of the PDF. The operating conditions print the supply as 3V (Min), 18V (Typ); 18 V is taken as the maximum. RTC and CTC (R and C with subscript TC) are typed terminal as timing parts; RS is an input because an external clock can be applied to pin 3."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

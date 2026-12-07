@@ -1,0 +1,51 @@
+{
+  "id": "CA3130EZ",
+  "kind": "ic",
+  "description": "Op-amp, MOSFET inputs, CMOS output",
+  "manufacturer": "Renesas",
+  "partNumber": "CA3130EZ",
+  "printedAs": ["CA3130", "CA3130E", "3130"],
+  "note": "It has no compensation inside, so as an amplifier at low gain it needs a capacitor between pins 1 and 8 (47 pF for unity gain), and its supply must stay at 16 V or less.",
+  "gate": "opamp",
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "OFFSET NULL", "type": "input", "optional": true },
+    { "number": 2, "name": "IN-", "type": "input" },
+    { "number": 3, "name": "IN+", "type": "input" },
+    { "number": 4, "name": "V-", "type": "negative-supply" },
+    { "number": 5, "name": "OFFSET NULL2", "type": "input", "optional": true },
+    { "number": 6, "name": "OUT", "type": "output" },
+    { "number": 7, "name": "V+", "type": "supply" },
+    { "number": 8, "name": "STROBE", "type": "terminal", "optional": true }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 5, "max": 16 },
+    "absoluteMaxSupplyVolts": 16
+  },
+  "source": {
+    "title": "CA3130, CA3130A 15MHz, BiMOS Operational Amplifier with MOSFET Input/CMOS Output",
+    "document": "FN817",
+    "revision": "Rev.6.00, Aug 1, 2005",
+    "url": "https://www.renesas.com/en/document/dst/ca3130-ca3130a-datasheet",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Page 1, Pinout, CA3130 (PDIP, SOIC) top view; INV. INPUT is IN-, NON-INV. INPUT is IN+, OUTPUT is OUT, and the second OFFSET NULL (pin 5) is OFFSET NULL2",
+    "openPinsReference": "Page 4, Circuit Description: offset nulling with a potentiometer across pins 1 and 5 is done only when desired, and pin 8 serves phase compensation and strobing; page 5, Second-Stage: the compensation capacitor goes between pins 1 and 8 (47 pF for stable unity gain)",
+    "limitsPage": 2,
+    "limitsReference": "Absolute Maximum Ratings on page 2 (16 V between V+ and V-); there is no recommended-conditions table, so 5 to 16 V is the operating range stated in the description on page 1",
+    "packagePage": 1,
+    "packageReference": "Ordering Information on page 1: CA3130EZ is an 8 Ld PDIP (Pb-free), drawing E8.3, which page 16 shows with 0.300 inch row spacing"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 1 and 2, and the package on pages 1 and 16 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

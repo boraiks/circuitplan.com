@@ -1,0 +1,48 @@
+{
+  "id": "LM833N",
+  "kind": "ic",
+  "description": "Two audio op-amps",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "LM833N",
+  "printedAs": ["LM833"],
+  "gate": "opamp",
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "OUT A", "type": "output", "unit": 1 },
+    { "number": 2, "name": "IN A-", "type": "input", "unit": 1 },
+    { "number": 3, "name": "IN A+", "type": "input", "unit": 1 },
+    { "number": 4, "name": "-VEE", "type": "negative-supply" },
+    { "number": 5, "name": "IN B+", "type": "input", "unit": 2 },
+    { "number": 6, "name": "IN B-", "type": "input", "unit": 2 },
+    { "number": 7, "name": "OUT B", "type": "output", "unit": 2 },
+    { "number": 8, "name": "+VCC", "type": "supply" }
+  ],
+  "limits": {
+    "absoluteMaxSupplyVolts": 36
+  },
+  "source": {
+    "title": "LM833-N Dual Audio Operational Amplifier",
+    "document": "SNOSBD8E",
+    "revision": "E, revised May 2012",
+    "url": "https://www.ti.com/lit/ds/symlink/lm833-n.pdf",
+    "pinoutPage": 2,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Figure 1, Connection Diagram (8-pin DIP drawn from the top, notch up); OUT A, OUT B, -VEE and +VCC as printed, and -IN A is IN A-, +IN A is IN A+ and the same for B, so that the inputs end in + or -",
+    "limitsPage": 2,
+    "limitsReference": "Absolute Maximum Ratings on page 2: supply voltage VCC-VEE 36 V; the datasheet gives no recommended supply range (its tables are at VS = +/-15 V), so none is stored",
+    "packagePage": 17,
+    "packageReference": "Package option addendum: LM833N/NOPB is PDIP (P), 8 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 2, the limits on page 2, and the package on page 17 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

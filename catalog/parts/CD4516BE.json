@@ -1,0 +1,57 @@
+{
+  "id": "CD4516BE",
+  "kind": "ic",
+  "description": "Presettable 4-bit binary up/down counter",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4516BE",
+  "printedAs": ["4516", "CD4516", "CD4516B", "4516B", "HEF4516", "HEF4516B", "MC14516", "MC14516B", "HCF4516"],
+  "note": "CARRY IN' (pin 5) must be low for the counter to count.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "PRESET ENABLE", "type": "input" },
+    { "number": 2, "name": "Q4", "type": "output" },
+    { "number": 3, "name": "P4", "type": "input" },
+    { "number": 4, "name": "P1", "type": "input" },
+    { "number": 5, "name": "CARRY IN'", "type": "input" },
+    { "number": 6, "name": "Q1", "type": "output" },
+    { "number": 7, "name": "CARRY OUT'", "type": "output" },
+    { "number": 8, "name": "VSS", "type": "ground" },
+    { "number": 9, "name": "RESET", "type": "input" },
+    { "number": 10, "name": "UP/DOWN", "type": "input" },
+    { "number": 11, "name": "Q2", "type": "output" },
+    { "number": 12, "name": "P2", "type": "input" },
+    { "number": 13, "name": "P3", "type": "input" },
+    { "number": 14, "name": "Q3", "type": "output" },
+    { "number": 15, "name": "CLOCK", "type": "input" },
+    { "number": 16, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS Presettable Up/Down Counters, CD4510B, CD4516B Types",
+    "document": "SCHS071B",
+    "revision": "B, revised July 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4516b.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "CD4510B, CD4516B terminal assignment (top view), checked against the functional diagram and the CD4516B logic diagram (Fig. 10, page 3)",
+    "limitsPage": 1,
+    "limitsReference": "Operating conditions on page 1; maximum ratings (DC supply -0.5 V to +20 V) on page 2",
+    "packagePage": 7,
+    "packageReference": "Package option addendum: CD4516BE is PDIP (N), 16 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 1 and 2, and the package on page 7 of the PDF. The CD4510B and CD4516B share this pinout. CARRY IN and CARRY OUT have a bar (active low); UP/DOWN is printed without a bar."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "id": "CD4077BE",
+  "kind": "ic",
+  "description": "Four 2-input XNOR gates",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4077BE",
+  "printedAs": ["4077", "CD4077", "CD4077B", "4077B", "HEF4077", "HEF4077B", "MC14077", "MC14077B", "HCF4077"],
+  "gate": "xnor",
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "A", "type": "input", "unit": 1 },
+    { "number": 2, "name": "B", "type": "input", "unit": 1 },
+    { "number": 3, "name": "J", "type": "output", "unit": 1 },
+    { "number": 4, "name": "K", "type": "output", "unit": 2 },
+    { "number": 5, "name": "C", "type": "input", "unit": 2 },
+    { "number": 6, "name": "D", "type": "input", "unit": 2 },
+    { "number": 7, "name": "VSS", "type": "ground" },
+    { "number": 8, "name": "E", "type": "input", "unit": 3 },
+    { "number": 9, "name": "F", "type": "input", "unit": 3 },
+    { "number": 10, "name": "L", "type": "output", "unit": 3 },
+    { "number": 11, "name": "M", "type": "output", "unit": 4 },
+    { "number": 12, "name": "G", "type": "input", "unit": 4 },
+    { "number": 13, "name": "H", "type": "input", "unit": 4 },
+    { "number": 14, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CD4070B, CD4077B CMOS Quad Exclusive-OR and Exclusive-NOR Gate",
+    "document": "SCHS055E",
+    "revision": "E, revised September 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4077b.pdf",
+    "pinoutPage": 2,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Pinouts: CD4077B (PDIP, CERDIP, SOIC, SOP, TSSOP) top view, and the CD4077B functional diagram",
+    "limitsPage": 4,
+    "limitsReference": "Absolute Maximum Ratings and Operating Conditions",
+    "packagePage": 17,
+    "packageReference": "Package option addendum: CD4077BE is PDIP (N), 14 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 2, the limits on page 4, and the package on page 17 of the PDF. The outputs printed \"J = A ⊕ B\" (with a bar over A ⊕ B) and so on are J to M here; the functional diagram draws a bar over the output letters, the pinout does not."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

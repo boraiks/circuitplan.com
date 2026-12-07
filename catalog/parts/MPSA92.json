@@ -1,0 +1,39 @@
+{
+  "id": "MPSA92",
+  "kind": "ic",
+  "description": "PNP high-voltage transistor",
+  "manufacturer": "onsemi",
+  "partNumber": "MPSA92",
+  "printedAs": ["MPSA92G"],
+  "family": "transistor",
+  "polarity": "pnp",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "E", "type": "terminal" },
+    { "number": 2, "name": "B", "type": "terminal" },
+    { "number": 3, "name": "C", "type": "terminal" }
+  ],
+  "source": {
+    "title": "MPSA92, MPSA93 High Voltage Transistors, PNP Silicon",
+    "document": "MPSA92/D",
+    "revision": "Rev. 6, July 2010",
+    "url": "https://www.onsemi.com/pdf/datasheet/mpsa92-d.pdf",
+    "pinoutPage": 2,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "Symbol with 1 emitter, 2 base, 3 collector beside the TO-92 (case 29-11) pictures with legs 1, 2, 3 (PDF page 2 is the datasheet's page 1; PDF page 1 is an onsemi cover page). The case 029-11 outline on PDF page 6 prints style 14 (1 emitter, 2 collector, 3 base), which disagrees with this symbol; this file follows the numbered symbol",
+    "packagePage": 6,
+    "packageReference": "TO-92 (case 029-11) outline, flat side in front, with pin 1 on the left (the view under the side view has the flat side at the top and pin 1 on the left). The ordering information on PDF page 4 lists MPSA92G in TO-92"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 2, and the package on pages 4 and 6 of the PDF. Page 6 names style 14 (emitter, collector, base), which disagrees with the numbered symbol on page 2."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. The legs were the same: it too found that the case outline on page 6 (STYLE 14) lists 1 E, 2 C, 3 B against the numbered symbol on page 2, and took the symbol, as this file does."
+    }
+  ]
+}

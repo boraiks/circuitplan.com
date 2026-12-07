@@ -1,0 +1,80 @@
+{
+  "id": "ICL7106CPLZ",
+  "kind": "ic",
+  "description": "3.5-digit A/D converter with LCD driver",
+  "manufacturer": "Renesas",
+  "partNumber": "ICL7106CPLZ",
+  "printedAs": ["ICL7106", "7106"],
+  "note": "The ICL7107 has the same pinout but drives LEDs from +5 V and -5 V, and its pin 21 is ground where the ICL7106 has the LCD backplane, so the two cannot be swapped.",
+  "package": { "type": "DIP", "pins": 40, "wide": true },
+  "pins": [
+    { "number": 1, "name": "V+", "type": "supply" },
+    { "number": 2, "name": "D1", "type": "output" },
+    { "number": 3, "name": "C1", "type": "output" },
+    { "number": 4, "name": "B1", "type": "output" },
+    { "number": 5, "name": "A1", "type": "output" },
+    { "number": 6, "name": "F1", "type": "output" },
+    { "number": 7, "name": "G1", "type": "output" },
+    { "number": 8, "name": "E1", "type": "output" },
+    { "number": 9, "name": "D2", "type": "output" },
+    { "number": 10, "name": "C2", "type": "output" },
+    { "number": 11, "name": "B2", "type": "output" },
+    { "number": 12, "name": "A2", "type": "output" },
+    { "number": 13, "name": "F2", "type": "output" },
+    { "number": 14, "name": "E2", "type": "output" },
+    { "number": 15, "name": "D3", "type": "output" },
+    { "number": 16, "name": "B3", "type": "output" },
+    { "number": 17, "name": "F3", "type": "output" },
+    { "number": 18, "name": "E3", "type": "output" },
+    { "number": 19, "name": "AB4", "type": "output" },
+    { "number": 20, "name": "POL", "type": "output" },
+    { "number": 21, "name": "BP", "type": "output" },
+    { "number": 22, "name": "G3", "type": "output" },
+    { "number": 23, "name": "A3", "type": "output" },
+    { "number": 24, "name": "C3", "type": "output" },
+    { "number": 25, "name": "G2", "type": "output" },
+    { "number": 26, "name": "V-", "type": "negative-supply" },
+    { "number": 27, "name": "INT", "type": "terminal" },
+    { "number": 28, "name": "BUFF", "type": "terminal" },
+    { "number": 29, "name": "A-Z", "type": "terminal" },
+    { "number": 30, "name": "IN LO", "type": "input" },
+    { "number": 31, "name": "IN HI", "type": "input" },
+    { "number": 32, "name": "COMMON", "type": "input-output" },
+    { "number": 33, "name": "CREF-", "type": "terminal" },
+    { "number": 34, "name": "CREF+", "type": "terminal" },
+    { "number": 35, "name": "REF LO", "type": "input" },
+    { "number": 36, "name": "REF HI", "type": "input" },
+    { "number": 37, "name": "TEST", "type": "input-output" },
+    { "number": 38, "name": "OSC 3", "type": "output" },
+    { "number": 39, "name": "OSC 2", "type": "output" },
+    { "number": 40, "name": "OSC 1", "type": "input" }
+  ],
+  "limits": {
+    "absoluteMaxSupplyVolts": 15
+  },
+  "source": {
+    "title": "ICL7106, ICL7107, ICL7107S 3 1/2 Digit, LCD/LED Display, A/D Converters",
+    "document": "FN3082",
+    "revision": "Rev 10.00, Dec 19, 2025",
+    "url": "https://www.renesas.com/en/document/dst/icl7106-icl7107-icl7107s-datasheet",
+    "pinoutPage": 2,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Pin Assignments on page 2, ICL7106, ICL7107, ICL7107S (PDIP) top view. Pin 21 is printed BP/GND; it is named BP here, as Figure 1 (ICL7106 test circuit, page 4) labels it. The digit labels (1's), (10's), (100's), (1000) and (MINUS) are left out of the names (G2 (10's) is G2, (1000) AB4 is AB4); CREF+ and CREF- have the REF subscript written inline. Types of the analog pins follow the descriptions on pages 6 to 9: COMMON (page 7) and TEST (page 7) both give and take a voltage, INT, BUFF, A-Z, CREF+ and CREF- go to the external capacitors and resistor, OSC 1 takes an external clock (Figure 9A, page 9)",
+    "limitsPage": 3,
+    "limitsReference": "Absolute Maximum Ratings on page 3: ICL7106, V+ to V- 15 V. The datasheet gives no recommended supply range, only the nominal single 9 V supply (page 5, V+ - V- = 9 V; regulation is lost below 6.8 V), so supplyVolts is left out",
+    "packagePage": 16,
+    "packageReference": "Ordering Information on page 1: ICL7106CPLZ is a 40 Ld PDIP, drawing E40.6. Page 16 shows E40.6 (JEDEC MS-011-AC) with row spacing eA 0.600 inch BSC (15.24 mm), so it is a wide DIP"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 2, the limits on page 3, and the package on pages 1 and 16 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "id": "CNY17-3",
+  "kind": "ic",
+  "description": "Optocoupler",
+  "manufacturer": "Vishay",
+  "partNumber": "CNY17-3",
+  "printedAs": ["CNY17"],
+  "package": { "type": "DIP", "pins": 6 },
+  "pins": [
+    { "number": 1, "name": "A", "type": "terminal" },
+    { "number": 2, "name": "K", "type": "terminal" },
+    { "number": 3, "name": "NC", "type": "nc" },
+    { "number": 4, "name": "E", "type": "terminal" },
+    { "number": 5, "name": "C", "type": "terminal" },
+    { "number": 6, "name": "B", "type": "terminal", "optional": true }
+  ],
+  "source": {
+    "title": "CNY17 Optocoupler, Phototransistor Output, with Base Connection",
+    "document": "83606",
+    "revision": "Rev. 2.1, 08-Jan-14",
+    "url": "https://www.vishay.com/docs/83606/cny17.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The drawing of the 6-pin DIP with its pins: 1 A, 2 C (the LED's cathode), 3 NC, 4 E, 5 C, 6 B",
+    "openPinsReference": "Page 4, Figs. 2 and 3: the test circuits leave the base unconnected; page 3 gives the collector emitter leakage ICEO, with the base open",
+    "limitsPage": 2,
+    "limitsReference": "Absolute maximum ratings: LED 60 mA forward, 6 V reverse; transistor 70 V collector emitter, 50 mA collector current; no supply pin",
+    "packagePage": 7,
+    "packageReference": "Package dimensions: DIP-6 with rows 7.62 mm apart (options 6, 7 and 9 are the 400 mil and SMD ones); ordering information on page 1: CNY17-3 is DIP-6, CTR 100 % to 200 %"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 2, and the package on page 7 of the PDF. The LED's cathode, C there, is K here."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

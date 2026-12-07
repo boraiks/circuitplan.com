@@ -1,0 +1,55 @@
+{
+  "id": "CD4012BE",
+  "kind": "ic",
+  "description": "Two 4-input NAND gates",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4012BE",
+  "printedAs": ["4012", "CD4012", "CD4012B", "4012B", "HEF4012", "HEF4012B", "MC14012", "MC14012B", "HCF4012"],
+  "gate": "nand",
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "J", "type": "output", "unit": 1 },
+    { "number": 2, "name": "A", "type": "input", "unit": 1 },
+    { "number": 3, "name": "B", "type": "input", "unit": 1 },
+    { "number": 4, "name": "C", "type": "input", "unit": 1 },
+    { "number": 5, "name": "D", "type": "input", "unit": 1 },
+    { "number": 6, "name": "NC", "type": "nc" },
+    { "number": 7, "name": "VSS", "type": "ground" },
+    { "number": 8, "name": "NC", "type": "nc" },
+    { "number": 9, "name": "E", "type": "input", "unit": 2 },
+    { "number": 10, "name": "F", "type": "input", "unit": 2 },
+    { "number": 11, "name": "G", "type": "input", "unit": 2 },
+    { "number": 12, "name": "H", "type": "input", "unit": 2 },
+    { "number": 13, "name": "K", "type": "output", "unit": 2 },
+    { "number": 14, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS NAND Gates, CD4011B, CD4012B, CD4023B Types",
+    "document": "SCHS021D",
+    "revision": "D, revised September 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4012b.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal assignments (top view) and functional diagram of the CD4012B",
+    "limitsPage": 1,
+    "limitsReference": "Maximum ratings and recommended operating conditions",
+    "packagePage": 5,
+    "packageReference": "Package option addendum: CD4012BE is PDIP (N), 14 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 1, and the package on page 5 of the PDF. The outputs printed \"J = ABCD\" and \"K = EFGH\" (with a bar) are J and K here."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

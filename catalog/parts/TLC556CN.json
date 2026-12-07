@@ -1,0 +1,55 @@
+{
+  "id": "TLC556CN",
+  "kind": "ic",
+  "description": "Two CMOS 555 timers",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "TLC556CN",
+  "printedAs": ["TLC556", "TLC556C"],
+  "note": "A CMOS 556 with the NE556's pins, but each output can give out at most 15 mA, so a relay or a loudspeaker needs a transistor.",
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "1 DISCH", "type": "output", "unit": 1 },
+    { "number": 2, "name": "1 THRES", "type": "input", "unit": 1 },
+    { "number": 3, "name": "1 CONT", "type": "input-output", "unit": 1 },
+    { "number": 4, "name": "1 RESET", "type": "input", "unit": 1 },
+    { "number": 5, "name": "1 OUT", "type": "output", "unit": 1 },
+    { "number": 6, "name": "1 TRIG", "type": "input", "unit": 1 },
+    { "number": 7, "name": "GND", "type": "ground" },
+    { "number": 8, "name": "2 TRIG", "type": "input", "unit": 2 },
+    { "number": 9, "name": "2 OUT", "type": "output", "unit": 2 },
+    { "number": 10, "name": "2 RESET", "type": "input", "unit": 2 },
+    { "number": 11, "name": "2 CONT", "type": "input-output", "unit": 2 },
+    { "number": 12, "name": "2 THRES", "type": "input", "unit": 2 },
+    { "number": 13, "name": "2 DISCH", "type": "output", "unit": 2 },
+    { "number": 14, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 15 },
+    "absoluteMaxSupplyVolts": 18
+  },
+  "source": {
+    "title": "TLC556x Dual CMOS Timers",
+    "document": "SLFS047D",
+    "revision": "D, revised March 2026",
+    "url": "https://www.ti.com/lit/ds/symlink/tlc556.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 4, Figure 4-1 (D, J, or N package, top view) and Table 4-1; the drawing prints a space after the timer number (1 DISCH), unlike the NE556 sheet",
+    "limitsPage": 4,
+    "limitsReference": "Section 5.1 (supply voltage 18 V; source current, output 15 mA) and Section 5.3 (VDD 2 to 15 V)",
+    "packagePage": 22,
+    "packageReference": "Package option addendum: TLC556CN is PDIP (N), 14 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 22 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

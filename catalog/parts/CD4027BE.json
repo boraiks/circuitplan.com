@@ -1,0 +1,56 @@
+{
+  "id": "CD4027BE",
+  "kind": "ic",
+  "description": "Two J-K flip-flops with set and reset",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4027BE",
+  "printedAs": ["4027", "CD4027", "CD4027B", "4027B", "HEF4027", "HEF4027B", "MC14027", "MC14027B", "HCF4027"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "Q2", "type": "output", "unit": 2 },
+    { "number": 2, "name": "Q2'", "type": "output", "unit": 2 },
+    { "number": 3, "name": "CLOCK2", "type": "input", "unit": 2 },
+    { "number": 4, "name": "RESET2", "type": "input", "unit": 2 },
+    { "number": 5, "name": "K2", "type": "input", "unit": 2 },
+    { "number": 6, "name": "J2", "type": "input", "unit": 2 },
+    { "number": 7, "name": "SET2", "type": "input", "unit": 2 },
+    { "number": 8, "name": "VSS", "type": "ground" },
+    { "number": 9, "name": "SET1", "type": "input", "unit": 1 },
+    { "number": 10, "name": "J1", "type": "input", "unit": 1 },
+    { "number": 11, "name": "K1", "type": "input", "unit": 1 },
+    { "number": 12, "name": "RESET1", "type": "input", "unit": 1 },
+    { "number": 13, "name": "CLOCK1", "type": "input", "unit": 1 },
+    { "number": 14, "name": "Q1'", "type": "output", "unit": 1 },
+    { "number": 15, "name": "Q1", "type": "output", "unit": 1 },
+    { "number": 16, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CD4027B CMOS Dual J-K Flip Flop",
+    "document": "SCHS032D",
+    "revision": "D, revised July 2021",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4027b.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Figure 5-1 (Terminal Assignment) and Table 5-1 (Pin Functions)",
+    "limitsPage": 4,
+    "limitsReference": "Sections 6.1 and 6.2",
+    "packagePage": 11,
+    "packageReference": "Package option addendum: CD4027BE is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 11 of the PDF. Figure 5-1 prints pins 13 and 12 as CLOCK and RESET without the 1; Table 5-1 names them CLOCK1 and RESET1."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pins and the supply range were the same, except that it wrote pins 12 and 13 as RESET and CLOCK, as Figure 5-1 prints them. Table 5-1 calls them RESET1 and CLOCK1, which keeps them apart from RESET2 and CLOCK2."
+    }
+  ]
+}

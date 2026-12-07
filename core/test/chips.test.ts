@@ -61,18 +61,64 @@ test('LM741CN pins match the second reading of its datasheet', () => {
   assert.deepEqual(names, ['OFFSET NULL 1', 'IN-', 'IN+', 'V-', 'OFFSET NULL 2', 'OUT', 'V+', 'NC']);
 });
 
-// Two grounds (analog and digital), a ground and a negative supply, or no supply at all: as their
-// datasheets have them.
-const OTHER_POWER: Record<string, [number, number]> = { ADC0804LCN: [1, 2], DAC0808LCN: [1, 2], '4N35': [0, 0] };
+// Two grounds (analog and digital), a ground and a negative supply, two supplies, or no supply at
+// all: as their datasheets have them.
+const OTHER_POWER: Record<string, [number, number]> = {
+  ADC0804LCN: [1, 2],
+  DAC0808LCN: [1, 2],
+  '4N35': [0, 0],
+  PC817XNNSZ1B: [0, 0],
+  '4N25': [0, 0],
+  '4N33': [0, 0],
+  'CNY17-3': [0, 0],
+  H11AA1: [0, 0],
+  // A linear optocoupler: the LED and two photodiodes.
+  IL300: [0, 0],
+  // Triac-output optocouplers: the LED and the triac, no supply.
+  MOC3021: [0, 0],
+  MOC3041: [0, 0],
+  MOC3063: [0, 0],
+  MOC3052: [0, 0],
+  // Analog multiplexers: a negative supply for the signals as well as the logic ground.
+  CD4051BE: [1, 2],
+  CD4052BE: [1, 2],
+  CD4053BE: [1, 2],
+  CD74HC4051E: [1, 2],
+  CD74HC4052E: [1, 2],
+  CD74HC4053E: [1, 2],
+  // One supply for its logic and one for the motors, and four grounds that also cool it.
+  L293DNE: [2, 4],
+  SN754410NE: [2, 4],
+  // Darlington arrays: the load brings its own supply.
+  ULN2003AN: [0, 1],
+  ULN2004AN: [0, 1],
+  ULN2803A: [0, 1],
+  TBD62083APG: [0, 1],
+  // A power shift register: three grounds for the current of its eight outputs.
+  TPIC6B595N: [1, 3],
+  // A modulator: the positive supply reaches it through the resistors on its pins.
+  MC1496P: [0, 1],
+  // A meter chip that drives LEDs: their ground as well as the negative supply.
+  ICL7107CPLZ: [1, 2],
+  // PWM controllers and gate drivers: a separate supply for the outputs, and on the IR2110 a
+  // separate ground for the logic.
+  SG3525AN: [2, 1],
+  IR2110PBF: [2, 2],
+  // Two op-amps with a supply pin each, joined inside.
+  LM747CN: [2, 1],
+};
+// Pins whose names look like outputs: the multiplier's X and Y inputs, and the analog switch's
+// ends, which pass signals both ways.
+const NOT_OUTPUTS = new Set(['AD633JNZ Y1', 'AD633JNZ Y2', 'CD74HC4066E 1Y', 'CD74HC4066E 2Y', 'CD74HC4066E 3Y', 'CD74HC4066E 4Y']);
 // Their pieces have letters instead of numbers in the pin names.
-const LETTERED = /^CD40|^LF353/;
+const LETTERED = /^CD4\d|^LF353|^LM747|^LM833|^MCP6002|^OPA2134/;
 
 test('every chip has one supply pin and one ground or negative supply pin, and outputs are outputs', () => {
   for (const e of catalog.entries().filter((x) => !x.family)) {
     const [supplies, grounds] = OTHER_POWER[e.id] ?? [1, 1];
     assert.equal(e.pins.filter((p) => p.type === 'supply').length, supplies, e.id);
     assert.equal(e.pins.filter((p) => p.type === 'ground' || p.type === 'negative-supply').length, grounds, e.id);
-    for (const p of e.pins.filter((x) => /^\d?(Y\d?|Q[A-H]?'?|OUT\d?)$|^[a-g]$|^OUT\d$/.test(x.name))) assert.equal(p.type, 'output', `${e.id} ${p.name}`);
+    for (const p of e.pins.filter((x) => /^\d?(Y\d?|Q[A-H]?'?|OUT\d?)$|^[a-g]$|^OUT\d$/.test(x.name) && !NOT_OUTPUTS.has(`${e.id} ${x.name}`))) assert.equal(p.type, 'output', `${e.id} ${p.name}`);
     for (const p of e.pins.filter((x) => x.unit !== undefined)) if (!LETTERED.test(e.id)) assert.match(p.name, new RegExp(`${p.unit}`), `${e.id} ${p.name}`);
   }
 });

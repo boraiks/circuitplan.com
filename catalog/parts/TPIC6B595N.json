@@ -1,0 +1,61 @@
+{
+  "id": "TPIC6B595N",
+  "kind": "ic",
+  "description": "8-bit shift register with open-drain power outputs",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "TPIC6B595N",
+  "printedAs": ["TPIC6B595"],
+  "note": "The DRAIN outputs only pull down (up to 50 V, 150 mA each): put each load between its own supply and its DRAIN pin, and wire all three GND pins.",
+  "package": { "type": "DIP", "pins": 20 },
+  "pins": [
+    { "number": 1, "name": "NC", "type": "nc" },
+    { "number": 2, "name": "VCC", "type": "supply" },
+    { "number": 3, "name": "SER IN", "type": "input" },
+    { "number": 4, "name": "DRAIN0", "type": "output" },
+    { "number": 5, "name": "DRAIN1", "type": "output" },
+    { "number": 6, "name": "DRAIN2", "type": "output" },
+    { "number": 7, "name": "DRAIN3", "type": "output" },
+    { "number": 8, "name": "SRCLR'", "type": "input" },
+    { "number": 9, "name": "G'", "type": "input" },
+    { "number": 10, "name": "GND", "type": "ground" },
+    { "number": 11, "name": "GND2", "type": "ground" },
+    { "number": 12, "name": "RCK", "type": "input" },
+    { "number": 13, "name": "SRCK", "type": "input" },
+    { "number": 14, "name": "DRAIN4", "type": "output" },
+    { "number": 15, "name": "DRAIN5", "type": "output" },
+    { "number": 16, "name": "DRAIN6", "type": "output" },
+    { "number": 17, "name": "DRAIN7", "type": "output" },
+    { "number": 18, "name": "SER OUT", "type": "output" },
+    { "number": 19, "name": "GND3", "type": "ground" },
+    { "number": 20, "name": "NC", "type": "nc" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.5, "max": 5.5 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "TPIC6B595 Power Logic 8-Bit Shift Register",
+    "document": "SLIS032D",
+    "revision": "D, revised April 2025",
+    "url": "https://www.ti.com/lit/ds/symlink/tpic6b595.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Figure 4-1, DW or N package, 20-pin, top view, and Table 4-1; SRCLR and G have overbars (active low). The three GND pins (10, 11, 19) are GND to GND3 here. Table 4-1 gives SRCK as pin 15, but the drawing and the logic symbol on page 1 put SRCK on pin 13 and DRAIN5 on pin 15, so the drawing is used",
+    "limitsPage": 4,
+    "limitsReference": "Section 5.3, Recommended Operating Conditions: logic supply VCC 4.5 to 5.5 V; Section 5.1, Absolute Maximum Ratings: VCC 7 V, drain-to-source 50 V, 150 mA continuous per output",
+    "packagePage": 19,
+    "packageReference": "Package option addendum: TPIC6B595N is PDIP (N), 20 pins, status NRND; N package (R-PDIP-T**) drawing on page 24: 0.100 inch pitch, rows 0.300 to 0.325 inch apart"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on pages 1 and 3, the limits on page 4, and the package on pages 19 and 24 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. It wrote pins 3 and 18 as SERIN and SEROUT, as the pin table prints them; the drawing prints SER IN and SER OUT, which this file keeps. It also put SRCK on pin 13 from the drawing, where the pin table wrongly says 15. Every other pin and the supply range were the same."
+    }
+  ]
+}

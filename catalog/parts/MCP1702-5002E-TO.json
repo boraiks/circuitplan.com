@@ -1,0 +1,46 @@
+{
+  "id": "MCP1702-5002E-TO",
+  "kind": "ic",
+  "description": "5 V regulator, low dropout, small",
+  "manufacturer": "Microchip Technology",
+  "partNumber": "MCP1702-5002E/TO",
+  "printedAs": ["MCP1702-5002E", "MCP1702-50"],
+  "note": "Its legs are GND, IN, OUT from the left, not the 78L05 order.",
+  "family": "regulator",
+  "outputVolts": 5,
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "GND", "type": "ground" },
+    { "number": 2, "name": "IN", "type": "supply" },
+    { "number": 3, "name": "OUT", "type": "output" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 5.8, "max": 13.2 },
+    "absoluteMaxSupplyVolts": 14.5
+  },
+  "source": {
+    "title": "MCP1702 250 mA Low Quiescent Current LDO Regulator",
+    "document": "DS20002008F",
+    "revision": "F, October 2022",
+    "url": "https://ww1.microchip.com/downloads/aemDocuments/documents/APID/ProductDocuments/DataSheets/MCP1702-Data-Sheet-DS20002008.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "Package Types, 3-pin TO-92: a drawing with the flat face towards you and the legs labelled GND, VIN, VOUT from the left, and a bottom view with the flat side at the top numbered 1 2 3 from the left (the same order seen from the flat side); Table 3-1 on page 11 gives TO-92 GND 1, VIN 2, VOUT 3",
+    "limitsPage": 3,
+    "limitsReference": "Absolute Maximum Ratings: VDD 14.5 V; DC Characteristics: input operating voltage 2.7 V to 13.2 V, and Note 1 says VIN must also be at least VOUT(MAX) + VDROPOUT(MAX), which is 5.0 V x 1.03 + 0.65 V (dropout max at 250 mA for VR = 5.0 V, page 4) = 5.8 V",
+    "packagePage": 28,
+    "packageReference": "Product Identification System, example i): MCP1702-5002E/TO is the 5.0 V regulator in the TO-92 package; 3-lead TO-92 outline on pages 24 and 25"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on pages 1 and 11, the limits on pages 3 and 4, and the package on pages 28 and 24 of the PDF. VIN and VOUT are IN and OUT here."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same. It gave the general 2.7 V to 13.2 V, and about 5.7 V from Note 1 for this 5 V part; this file keeps 5.8 V, Note 1 worked out with the largest output and dropout. The top of the range and the absolute maximum were the same."
+    }
+  ]
+}

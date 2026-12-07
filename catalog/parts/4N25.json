@@ -1,0 +1,43 @@
+{
+  "id": "4N25",
+  "kind": "ic",
+  "description": "Optocoupler",
+  "manufacturer": "Vishay",
+  "partNumber": "4N25",
+  "printedAs": ["4N25M", "4N26", "4N27", "4N28"],
+  "package": { "type": "DIP", "pins": 6 },
+  "pins": [
+    { "number": 1, "name": "A", "type": "terminal" },
+    { "number": 2, "name": "K", "type": "terminal" },
+    { "number": 3, "name": "NC", "type": "nc" },
+    { "number": 4, "name": "E", "type": "terminal" },
+    { "number": 5, "name": "C", "type": "terminal" },
+    { "number": 6, "name": "B", "type": "terminal", "optional": true }
+  ],
+  "source": {
+    "title": "4N25, 4N26, 4N27, 4N28 Optocoupler, Phototransistor Output, with Base Connection",
+    "document": "83725",
+    "revision": "Rev. 1.8, 07-Jan-10",
+    "url": "https://www.vishay.com/docs/83725/4n25.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The drawing of the 6-pin DIP with its pins: 1 A, 2 C (the LED's cathode), 3 NC, 4 E, 5 C, 6 B",
+    "openPinsReference": "Page 2: the base of the phototransistor is brought out to pin 6, and the dark current ICEO is given with the base open",
+    "limitsPage": 1,
+    "limitsReference": "Absolute maximum ratings: LED 60 mA forward, 5 V reverse; transistor 50 mA collector current; no supply pin",
+    "packagePage": 6,
+    "packageReference": "Package dimensions: DIP-6 with rows 7.62 mm apart, pins 1 to 3 and 4 to 6 seen from the top; order information on page 1: 4N25, DIP-6"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 1, and the package on page 6 of the PDF. The LED's cathode, C there, is K here."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

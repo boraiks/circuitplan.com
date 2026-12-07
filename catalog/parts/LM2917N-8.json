@@ -1,0 +1,49 @@
+{
+  "id": "LM2917N-8",
+  "kind": "ic",
+  "description": "Frequency to voltage converter, with zener regulator",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "LM2917N-8",
+  "printedAs": ["LM2917-8"],
+  "note": "This is the 8-pin LM2917; the 14-pin LM2917N has its pins in a different order. A 7.6 V zener sits across V+ (pin 6), so above that feed V+ through a resistor (470 Ω in the datasheet), and wire pin 8 (TACH-/GND) to ground.",
+  "openOutput": true,
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "TACH+", "type": "input" },
+    { "number": 2, "name": "CP1", "type": "terminal" },
+    { "number": 3, "name": "CP2/IN+", "type": "input-output" },
+    { "number": 4, "name": "EMIT", "type": "terminal" },
+    { "number": 5, "name": "COL", "type": "output" },
+    { "number": 6, "name": "V+", "type": "supply" },
+    { "number": 7, "name": "IN-", "type": "input" },
+    { "number": 8, "name": "TACH-/GND", "type": "ground" }
+  ],
+  "limits": {
+    "absoluteMaxSupplyVolts": 28
+  },
+  "source": {
+    "title": "LM2907 and LM2917 Frequency to Voltage Converter",
+    "document": "SNAS555D",
+    "revision": "D, revised December 2016",
+    "url": "https://www.ti.com/lit/ds/symlink/lm2907-n.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 6, P and D package (8-pin PDIP and SOIC, top view) and Pin Functions: 8 Pins, shared by the 8-pin LM2907 and LM2917; the drawing prints TACH-/GND and IN- with a long dash. TACH-/GND is ground here because the table says it is joined to ground inside and must be tied to ground. EMIT and COL are the ends of the floating output transistor: COL is the output and EMIT a terminal, as in LM2907N-8, although the table types COL as I and EMIT as O",
+    "limitsPage": 5,
+    "limitsReference": "Section 7.1 on page 5: supply voltage 28 V, supply current of the zener options 25 mA. Section 7.3 gives no supply range, so none is stored. Section 7.5 (page 6): zener regulator voltage 7.56 V typical with RDROP = 470 Ω; Section 10.2.1.2.2 (page 15) explains the dropping resistor",
+    "packagePage": 31,
+    "packageReference": "Package option addendum: LM2917N-8/NOPB is PDIP (P), 8 pins, Active; P (R-PDIP-T8) drawing on page 42: 0.100 inch pitch, rows 0.300 to 0.325 inch apart"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on pages 5, 6 and 15, and the package on pages 31 and 42 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

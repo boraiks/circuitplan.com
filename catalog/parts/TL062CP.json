@@ -1,0 +1,49 @@
+{
+  "id": "TL062CP",
+  "kind": "ic",
+  "description": "Two low-power op-amps, FET inputs",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "TL062CP",
+  "printedAs": ["TL062", "TL062C"],
+  "gate": "opamp",
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "1OUT", "type": "output", "unit": 1 },
+    { "number": 2, "name": "1IN-", "type": "input", "unit": 1 },
+    { "number": 3, "name": "1IN+", "type": "input", "unit": 1 },
+    { "number": 4, "name": "VCC-", "type": "negative-supply" },
+    { "number": 5, "name": "2IN+", "type": "input", "unit": 2 },
+    { "number": 6, "name": "2IN-", "type": "input", "unit": 2 },
+    { "number": 7, "name": "2OUT", "type": "output", "unit": 2 },
+    { "number": 8, "name": "VCC+", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 10, "max": 30 },
+    "absoluteMaxSupplyVolts": 36
+  },
+  "source": {
+    "title": "TL06xx Low-Power JFET-Input Operational Amplifiers",
+    "document": "SLOS078N",
+    "revision": "N, revised August 2023",
+    "url": "https://www.ti.com/lit/ds/symlink/tl062.pdf",
+    "pinoutPage": 4,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 5, Figure 5-2 (TL062x D, JG, P, PS and PW package, top view) and Table 5-1 on page 5",
+    "limitsPage": 6,
+    "limitsReference": "Sections 6.1 and 6.3 on page 6; supply to supply, so +/-5 to +/-15 V recommended is 10 to 30 V, and +18 V plus -18 V absolute is 36 V",
+    "packagePage": 23,
+    "packageReference": "Package option addendum: TL062CP is PDIP (P), 8 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 4, the limits on page 6, and the package on page 23 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

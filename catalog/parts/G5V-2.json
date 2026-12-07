@@ -1,0 +1,56 @@
+{
+  "id": "G5V-2",
+  "kind": "ic",
+  "description": "Relay with two changeover contacts (DPDT), 5 V coil",
+  "manufacturer": "Omron",
+  "partNumber": "G5V-2 DC5",
+  "note": "This is the one with a 5 V coil. The coil takes 100 mA, more than a chip's output gives, so drive it through a transistor, with a diode across the coil.",
+  "family": "relay",
+  "package": { "type": "RELAY", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "COIL1", "type": "terminal" },
+    { "number": 4, "name": "COM1", "type": "terminal" },
+    { "number": 6, "name": "NC1", "type": "terminal" },
+    { "number": 8, "name": "NO1", "type": "terminal" },
+    { "number": 9, "name": "NO2", "type": "terminal" },
+    { "number": 11, "name": "NC2", "type": "terminal" },
+    { "number": 13, "name": "COM2", "type": "terminal" },
+    { "number": 16, "name": "COIL2", "type": "terminal" }
+  ],
+  "limits": {
+    "supplyVolts": {
+      "min": 3.75,
+      "max": 6
+    }
+  },
+  "source": {
+    "title": "G5V-2 Low Signal Relay",
+    "document": "Cat. No. K046-E1-06",
+    "revision": "0316(0207)(O)",
+    "url": "https://omronfs.omron.com/en_US/ecb/products/pdf/en-g5v_2.pdf",
+    "pinoutPage": 4,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal arrangement, drawn from below: coil 1 and 16 with no polarity; in each pole the contact that moves is wired to 4 (13), rests on 6 (11) and is pulled to 8 (9). Seen from the top, the pins are where a 16-pin DIP has the same numbers.",
+    "limitsPage": 2,
+    "limitsReference": "Coil ratings, standard 5 VDC: 100 mA, 50 ohm, must operate at 75% of the rated voltage at most, 120% at most",
+    "packagePage": 4,
+    "packageReference": "Dimensions, and PCB mounting holes from below: rows 7.62 mm apart, pins at 0, 7.62, 12.70 and 17.78 mm"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the coil ratings on page 2, and the terminal arrangement and the dimensions on page 4 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. The coil, the pin numbers and the hole layout were the same, but it took 6 and 11 for the contacts that move."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "The contacts read a third time by another AI model, from the drawing on page 4 and the lines it is made of in the PDF, without seeing this file. The hinge of each moving contact is wired to 4 and 13, and it touches 6 and 11 with the coil off: common 4 and 13, normally closed 6 and 11, normally open 8 and 9, as stored."
+    }
+  ]
+}

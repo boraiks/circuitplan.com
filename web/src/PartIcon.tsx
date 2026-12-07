@@ -182,11 +182,47 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
           </>
         );
       }
+      case 'photodiode':
+      case 'phototransistor': {
+        // A clear 5 mm lens. The short leg is on the flat side: the cathode, or the collector.
+        const short = item.kind === 'photodiode' ? 'M27 30V43M37 30V39' : 'M27 30V39M37 30V43';
+        return (
+          <>
+            <path d={short} {...s} />
+            <path d="M22 30V16a10 10 0 0 1 20 0V30Z" {...s} fill="#dfe8ec" />
+            <rect x={29} y={19} width={6} height={4} fill="#3a3d40" />
+            <path d="M20 30H44" {...s} />
+          </>
+        );
+      }
+      case 'microphone':
+        // A metal can with felt on top, on two short pins.
+        return (
+          <>
+            <path d="M29 34V42M35 34V42" {...s} />
+            <rect x={18} y={16} width={28} height={18} rx={2} {...s} fill="#c3c7cc" />
+            <rect x={21} y={14} width={22} height={3} rx={1} fill="#2b2d30" />
+          </>
+        );
       case 'transistor':
       case 'mosfet':
       case 'jfet':
+      case 'scr':
+      case 'triac':
+      case 'put':
+      case 'ujt':
       case 'regulator':
       case 'sensor':
+        if (item.pack === 'TO-18')
+          // A metal can with a tab on its rim.
+          return (
+            <>
+              <path d="M25 30V42M32 30V42M39 30V42" {...s} />
+              <rect x={20} y={11} width={24} height={16} rx={2.5} {...s} fill="#c3c7cc" />
+              <rect x={18} y={26} width={28} height={4} rx={1} {...s} fill="#aeb3b9" />
+              <rect x={13} y={26} width={6} height={4} {...s} fill="#aeb3b9" />
+            </>
+          );
         if (item.pack === 'TO-220' || item.pack === 'TO-225') {
           const tab = item.pack === 'TO-220';
           return (
@@ -247,12 +283,51 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
             <circle cx={35} cy={13} r={2} fill="#777" />
           </>
         );
+      case 'dipswitch':
+        // A blue box from above, a white slider in each window.
+        return (
+          <>
+            <rect x={8} y={10} width={48} height={24} rx={1.5} {...s} fill="#5b8fc9" />
+            {[14, 24, 34, 44].map((x) => (
+              <g key={x}>
+                <rect x={x} y={14} width={6} height={16} fill="#26282b" />
+                <rect x={x + 1} y={22} width={4} height={7} fill="#f2f2ee" />
+              </g>
+            ))}
+          </>
+        );
+      case 'relay':
+        // A black box from the side, its legs further apart at the coil end on the left.
+        return (
+          <>
+            <path d="M21.5 34V42M30.5 34V42M36.5 34V42M42.5 34V42" {...s} />
+            <rect x={14} y={6} width={36} height={28} rx={2} {...s} fill="var(--chip)" stroke="var(--chip-edge)" />
+            <path d="M22 15H42M22 20H36" stroke="#9aa0a6" strokeWidth={1.3} />
+            <rect x={17} y={11} width={2} height={14} fill="#9aa0a6" />
+          </>
+        );
+      case 'speaker':
+        return (
+          <>
+            <path d="M27 34V42M37 34V42" {...s} />
+            <ellipse cx={32} cy={20} rx={20} ry={14} {...s} fill="var(--chip)" stroke="var(--chip-edge)" />
+            <ellipse cx={32} cy={20} rx={14} ry={9.5} fill="#3a3b3d" />
+            <ellipse cx={32} cy={20} rx={5} ry={3.4} fill="#0c0d0e" />
+          </>
+        );
       case 'zener':
         return (
           <>
             <path d="M4 22H20M44 22H60" {...s} />
             <rect x={20} y={16} width={24} height={12} rx={4} {...s} fill="#c9622c" />
             <rect x={36} y={16} width={3} height={12} fill="#1b1b1b" />
+          </>
+        );
+      case 'diac':
+        return (
+          <>
+            <path d="M4 22H20M44 22H60" {...s} />
+            <rect x={20} y={16} width={24} height={12} rx={4} {...s} fill="#3d6fb8" />
           </>
         );
       case 'diode':

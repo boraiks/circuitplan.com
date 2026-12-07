@@ -1,0 +1,46 @@
+{
+  "id": "MCP1700-3302E-TO",
+  "kind": "ic",
+  "description": "3.3 V regulator, low dropout, small",
+  "manufacturer": "Microchip Technology",
+  "partNumber": "MCP1700-3302E/TO",
+  "printedAs": ["MCP1700-3302E", "MCP1700-33"],
+  "note": "Its legs are GND, IN, OUT from the left (not the 78L05 order), and its input must stay at 6 V or less.",
+  "family": "regulator",
+  "outputVolts": 3.3,
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "GND", "type": "ground" },
+    { "number": 2, "name": "IN", "type": "supply" },
+    { "number": 3, "name": "OUT", "type": "output" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3.75, "max": 6 },
+    "absoluteMaxSupplyVolts": 6.5
+  },
+  "source": {
+    "title": "MCP1700 Low Quiescent Current LDO",
+    "document": "DS20001826F",
+    "revision": "F, December 2020",
+    "url": "https://ww1.microchip.com/downloads/aemDocuments/documents/APID/ProductDocuments/DataSheets/MCP1700-Data-Sheet-20001826F.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "Package Types, 3-pin TO-92: front view of the marked flat face with the legs down, 1 GND, 2 VIN, 3 VOUT from the left; Table 3-1 on page 11 gives the same TO-92 numbers",
+    "limitsPage": 3,
+    "limitsReference": "Absolute Maximum Ratings: VDD 6.5 V; DC Characteristics: input operating voltage 2.3 V to 6.0 V, and Note 1 says VIN must also be at least (VR + 3.0%) + VDROPOUT, which is 3.3 V x 1.03 + 0.35 V (dropout max at 250 mA) = 3.75 V for this 3.3 V part",
+    "packagePage": 29,
+    "packageReference": "Product Identification System: MCP1700-3302E/TO is the 3.3 V TO-92 part (TO = 3-lead TO-92); 3-lead TO-92 outline (drawing C04-101) on pages 23 and 24"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on pages 1 and 11, the limits on page 3, and the package on pages 29 and 23 of the PDF. VIN and VOUT are IN and OUT here."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same. It gave the general 2.3 V to 6.0 V, and about 3.6 V from Note 1 for this 3.3 V part; this file keeps 3.75 V, Note 1 worked out with the dropout at 250 mA. The top of the range and the absolute maximum were the same."
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "id": "CD4050BE",
+  "kind": "ic",
+  "description": "Six non-inverting buffers",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4050BE",
+  "printedAs": ["4050", "CD4050", "CD4050B", "4050B", "HEF4050", "HEF4050B", "MC14050", "MC14050B", "HCF4050"],
+  "note": "Its supply goes to pin 1, not to pin 16 as on most 16-pin chips, and pins 13 and 16 are not connected.",
+  "gate": "buffer",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "VCC", "type": "supply" },
+    { "number": 2, "name": "G", "type": "output", "unit": 1 },
+    { "number": 3, "name": "A", "type": "input", "unit": 1 },
+    { "number": 4, "name": "H", "type": "output", "unit": 2 },
+    { "number": 5, "name": "B", "type": "input", "unit": 2 },
+    { "number": 6, "name": "I", "type": "output", "unit": 3 },
+    { "number": 7, "name": "C", "type": "input", "unit": 3 },
+    { "number": 8, "name": "VSS", "type": "ground" },
+    { "number": 9, "name": "D", "type": "input", "unit": 4 },
+    { "number": 10, "name": "J", "type": "output", "unit": 4 },
+    { "number": 11, "name": "E", "type": "input", "unit": 5 },
+    { "number": 12, "name": "K", "type": "output", "unit": 5 },
+    { "number": 13, "name": "NC", "type": "nc" },
+    { "number": 14, "name": "F", "type": "input", "unit": 6 },
+    { "number": 15, "name": "L", "type": "output", "unit": 6 },
+    { "number": 16, "name": "NC", "type": "nc" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CD4049UB and CD4050B CMOS Hex Inverting Buffer and Converter",
+    "document": "SCHS046L",
+    "revision": "L, revised February 2026",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4050b.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Figure 4-2 (CD4050B top view) and the Pin Functions table for the CD4050B on page 4",
+    "limitsPage": 5,
+    "limitsReference": "Section 5.1 on page 5 and section 5.3 on page 6",
+    "packagePage": 20,
+    "packageReference": "Package option addendum: CD4050BE is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on pages 5 and 6, and the package on page 20 of the PDF. The pairs (A to G, B to H, C to I, D to J, E to K, F to L) are from the Pin Functions table and the functional block diagram on page 15. The pinout prints the supply pin as VCC."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "id": "6N137",
+  "kind": "ic",
+  "description": "High-speed optocoupler, 10 MBd",
+  "manufacturer": "Vishay",
+  "partNumber": "6N137",
+  "printedAs": ["6N137M"],
+  "note": "Put a 0.1 µF capacitor between pin 8 (VCC) and pin 5 (GND) close to the chip, and a pull-up resistor of 330 Ω to 4 kΩ from the output to VCC.",
+  "openOutput": true,
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "NC", "type": "nc" },
+    { "number": 2, "name": "A", "type": "terminal" },
+    { "number": 3, "name": "K", "type": "terminal" },
+    { "number": 4, "name": "NC", "type": "nc" },
+    { "number": 5, "name": "GND", "type": "ground" },
+    { "number": 6, "name": "VO", "type": "output" },
+    { "number": 7, "name": "VE", "type": "input", "optional": true },
+    { "number": 8, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.5, "max": 5.5 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "6N137, VO2601, VO2611, VO2630, VO2631, VO4661 High Speed Optocoupler, Single and Dual, 10 MBd",
+    "document": "84732",
+    "revision": "Rev. 2.2, 15-Mar-2023",
+    "url": "https://www.vishay.com/docs/84732/6n137.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The single channel drawing (6N137, VO2601, VO2611): 1 NC, 2 A, 3 C (the LED's cathode), 4 NC, 5 GND, 6 VO, 7 VE, 8 VCC",
+    "openPinsReference": "Page 2, truth table: with the enable pin not connected (NC) the output follows the LED; page 1: the detector has an open drain output",
+    "limitsPage": 3,
+    "limitsReference": "Absolute maximum ratings on page 2 (supply voltage 7 V) and recommended operating conditions on page 3 (VCC 4.5 V to 5.5 V, pull-up resistor 330 Ω to 4 kΩ)",
+    "packagePage": 11,
+    "packageReference": "DIP-8 package dimensions: rows 7.62 mm apart (not the 400 mil option 6); ordering information on page 1: 6N137 is DIP-8"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 2 and 3, and the package on page 11 of the PDF. The LED's cathode, C there, is K here."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

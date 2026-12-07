@@ -1,0 +1,54 @@
+{
+  "id": "CD4016BE",
+  "kind": "ic",
+  "description": "Four analog switches",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4016BE",
+  "printedAs": ["4016", "CD4016", "CD4016B", "4016B", "HEF4016", "HEF4016B", "MC14016", "MC14016B", "HCF4016"],
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "SIG A IN", "type": "input-output", "unit": 1 },
+    { "number": 2, "name": "SIG A OUT", "type": "input-output", "unit": 1 },
+    { "number": 3, "name": "SIG B IN", "type": "input-output", "unit": 2 },
+    { "number": 4, "name": "SIG B OUT", "type": "input-output", "unit": 2 },
+    { "number": 5, "name": "CONTROL B", "type": "input", "unit": 2 },
+    { "number": 6, "name": "CONTROL C", "type": "input", "unit": 3 },
+    { "number": 7, "name": "VSS", "type": "ground" },
+    { "number": 8, "name": "SIG C IN", "type": "input-output", "unit": 3 },
+    { "number": 9, "name": "SIG C OUT", "type": "input-output", "unit": 3 },
+    { "number": 10, "name": "SIG D OUT", "type": "input-output", "unit": 4 },
+    { "number": 11, "name": "SIG D IN", "type": "input-output", "unit": 4 },
+    { "number": 12, "name": "CONTROL D", "type": "input", "unit": 4 },
+    { "number": 13, "name": "CONTROL A", "type": "input", "unit": 1 },
+    { "number": 14, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CD4016B Types CMOS Quad Bilateral Switch",
+    "document": "SCHS026E",
+    "revision": "E, revised August 2024",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4016b.pdf",
+    "pinoutPage": 2,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal Assignment (top view) on page 2; the Functional Diagram beside it agrees on every pin number but names the switch ends IN/OUT and OUT/IN, with pins 3 and 4 the other way round (3 OUT/IN, 4 IN/OUT)",
+    "limitsPage": 4,
+    "limitsReference": "Sections 4.1 (Absolute Maximum Ratings) and 4.3 (Recommended Operating Conditions)",
+    "packagePage": 14,
+    "packageReference": "Package option addendum (dated 18-Sep-2026): CD4016BE is PDIP (N), 14 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 2, the limits on page 4, and the package on page 14 of the PDF. Names are those of the Terminal Assignment; each switch is bilateral, so both of its ends are input-output whatever they are called. Switch A is unit 1 to D unit 4, as in CD4066BE."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. It put every pin in the same place and wrote the switch ends as IN_A, OUT_A and so on. The terminal assignment prints IN or OUT on each pin, with SIG A to SIG D as group labels, so this file writes SIG A IN, as CD4066BE writes SIG A IN/OUT. The supply range was the same."
+    }
+  ]
+}

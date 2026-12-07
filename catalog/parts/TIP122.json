@@ -1,0 +1,39 @@
+{
+  "id": "TIP122",
+  "kind": "ic",
+  "description": "NPN Darlington transistor",
+  "manufacturer": "onsemi",
+  "partNumber": "TIP122",
+  "printedAs": ["TIP122G"],
+  "family": "transistor",
+  "polarity": "npn",
+  "package": { "type": "TO-220", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "B", "type": "terminal" },
+    { "number": 2, "name": "C", "type": "terminal" },
+    { "number": 3, "name": "E", "type": "terminal" }
+  ],
+  "source": {
+    "title": "Plastic Medium-Power Complementary Silicon Transistors, TIP120, TIP121, TIP122",
+    "document": "TIP120/D",
+    "revision": "Rev. 10, June 2024",
+    "url": "https://www.onsemi.com/pdf/datasheet/tip120-d.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "MARKING_TOWARDS_YOU",
+    "pinoutReference": "Pin list 1. Base, 2. Collector, 3. Emitter, 4. Collector beside the TO-220AB picture (case 221A, style 1), plastic face in front and legs 1, 2, 3 from the left",
+    "packagePage": 8,
+    "packageReference": "Case 221A outline: front view with pins 1, 2, 3 from the left and back view 3, 2, 1; style 1 is 1 base, 2 collector, 3 emitter, 4 collector. The ordering information on page 7 lists TIP122 and TIP122G in TO-220"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, and the package on pages 7 and 8 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

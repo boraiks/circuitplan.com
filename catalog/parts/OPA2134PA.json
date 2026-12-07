@@ -1,0 +1,49 @@
+{
+  "id": "OPA2134PA",
+  "kind": "ic",
+  "description": "Two audio op-amps, FET inputs",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "OPA2134PA",
+  "printedAs": ["OPA2134"],
+  "gate": "opamp",
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "OUT A", "type": "output", "unit": 1 },
+    { "number": 2, "name": "IN A-", "type": "input", "unit": 1 },
+    { "number": 3, "name": "IN A+", "type": "input", "unit": 1 },
+    { "number": 4, "name": "V-", "type": "negative-supply" },
+    { "number": 5, "name": "IN B+", "type": "input", "unit": 2 },
+    { "number": 6, "name": "IN B-", "type": "input", "unit": 2 },
+    { "number": 7, "name": "OUT B", "type": "output", "unit": 2 },
+    { "number": 8, "name": "V+", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 5, "max": 36 },
+    "absoluteMaxSupplyVolts": 36
+  },
+  "source": {
+    "title": "OPAx134 High-Performance, SoundPlus Audio Operational Amplifiers",
+    "document": "SBOS058B",
+    "revision": "B, revised November 2024",
+    "url": "https://www.ti.com/lit/ds/symlink/opa2134.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 4, Figure 4-2 (OPA2134, P package, top view) and Table 4-1; the drawing writes -IN A and +IN A, stored as IN A- and IN A+ so the sign comes last, as in LF353N",
+    "limitsPage": 5,
+    "limitsReference": "Section 5.1 (supply voltage (V+) - (V-) 36 V) and Section 5.3 (single supply 5 to 36 V, dual +-2.5 to +-18 V)",
+    "packagePage": 23,
+    "packageReference": "Package option addendum: OPA2134PA is PDIP (P), 8 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on page 5, and the package on page 23 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

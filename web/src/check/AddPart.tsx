@@ -45,10 +45,14 @@ const BASIC: Item[] = (
     ['zener', 'Zener diode'],
     ['photoresistor', 'Photoresistor (LDR)'],
     ['thermistor', 'Thermistor'],
+    ['diac', 'Diac'],
+    ['photodiode', 'Photodiode'],
+    ['phototransistor', 'Phototransistor'],
+    ['microphone', 'Electret microphone'],
   ] as const
 ).map(([kind, label]) => ({ id: kind, label, icon: kind, also: BASIC_ALSO[kind], part: kind === 'led' ? { kind, value: 'red' } : { kind } }));
 
-const iconOf = (e: CatalogEntry): IconName => symbolOf(e) ?? (e.family ? 'three' : e.gate ? drawnAs(e.gate) : 'chip');
+const iconOf = (e: CatalogEntry): IconName => symbolOf(e) ?? (e.family && e.family !== 'dipswitch' ? 'three' : e.gate ? drawnAs(e.gate) : 'chip');
 
 // Everything in the catalog that may be built, in the groups of the parts page.
 const GROUPS: { name: string; items: Item[] }[] = groups

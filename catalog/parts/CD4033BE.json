@@ -1,0 +1,57 @@
+{
+  "id": "CD4033BE",
+  "kind": "ic",
+  "description": "Decade counter with 7-segment outputs and ripple blanking",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4033BE",
+  "printedAs": ["4033", "CD4033", "CD4033B", "4033B", "HEF4033", "HEF4033B", "MC14033", "MC14033B", "HCF4033"],
+  "note": "RIPPLE BLANKING IN (pin 3) must be high for a 0 to show (low blanks it), and LAMP TEST (pin 14) high lights all seven segments.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "CLOCK", "type": "input" },
+    { "number": 2, "name": "CLOCK INHIBIT", "type": "input" },
+    { "number": 3, "name": "RIPPLE BLANKING IN", "type": "input" },
+    { "number": 4, "name": "RIPPLE BLANKING OUT", "type": "output" },
+    { "number": 5, "name": "CARRY OUT", "type": "output" },
+    { "number": 6, "name": "f", "type": "output" },
+    { "number": 7, "name": "g", "type": "output" },
+    { "number": 8, "name": "VSS", "type": "ground" },
+    { "number": 9, "name": "d", "type": "output" },
+    { "number": 10, "name": "a", "type": "output" },
+    { "number": 11, "name": "e", "type": "output" },
+    { "number": 12, "name": "b", "type": "output" },
+    { "number": 13, "name": "c", "type": "output" },
+    { "number": 14, "name": "LAMP TEST", "type": "input" },
+    { "number": 15, "name": "RESET", "type": "input" },
+    { "number": 16, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS Decade Counters/Dividers, CD4026B, CD4033B Types",
+    "document": "SCHS031B",
+    "revision": "B, revised July 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4033b.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal diagram of the CD4033B (top view, the lower of the two), checked against the CD4033B functional diagram",
+    "limitsPage": 2,
+    "limitsReference": "Recommended operating conditions on page 2; maximum ratings (DC supply -0.5 V to +20 V) on page 1",
+    "packagePage": 7,
+    "packageReference": "Package option addendum (dated 14-Jun-2026): CD4033BE is PDIP (N), 16 pins, status NRND"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 1 and 2, and the package on page 7 of the PDF. I used the CD4033B drawing, not the CD4026B one above it. The note comes from the CD4033B text on page 2 (RBI low blanks a zero; LAMP TEST high turns on all seven outputs)."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

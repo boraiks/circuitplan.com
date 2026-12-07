@@ -1,0 +1,46 @@
+{
+  "id": "LP2950-50LPRE3",
+  "kind": "ic",
+  "description": "5 V regulator, low dropout, small",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "LP2950-50LPRE3",
+  "printedAs": ["LP2950-50", "LP2950-50LP", "LP2950-5.0"],
+  "note": "It needs a capacitor of at least 1 µF (2.2 µF is the usual value) from OUT to GND, or its output can oscillate.",
+  "family": "regulator",
+  "outputVolts": 5,
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "OUT", "type": "output" },
+    { "number": 2, "name": "GND", "type": "ground" },
+    { "number": 3, "name": "IN", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 6, "max": 30 },
+    "absoluteMaxSupplyVolts": 35
+  },
+  "source": {
+    "title": "LP295x 100mA, 30V, Adjustable Voltage Regulator With Shutdown",
+    "document": "SLVS582L",
+    "revision": "L, revised June 2026",
+    "url": "https://www.ti.com/lit/ds/symlink/lp2950.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "LP2950 LP package, bottom view, drawn with the flat side on the right: OUTPUT, GND, INPUT from the top. Seen from below with the flat side on the right, the top leg is on the left when the flat side faces you, so the order is OUTPUT, GND, INPUT from the left; Table 4-1 gives LP2950 OUTPUT 1, GND 2, INPUT 3",
+    "limitsPage": 6,
+    "limitsReference": "Absolute Maximum Ratings on page 4 (35 V for the legacy chip, 42 V for the new chip); output voltage accuracy and line regulation specified for VIN = VOUT(NOM) + 1 V to 30 V on page 6 (recommended VIN 2.0 V to 30 V on page 5 covers all versions)",
+    "packagePage": 33,
+    "packageReference": "Package option addendum: LP2950-50LPRE3 is TO-92 (LP), 3 pins, Active (the only 5 V TO-92 orderable, tape and reel); LP0003A outline on page 46"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on pages 4 to 6, and the package on pages 33 and 46 of the PDF. INPUT and OUTPUT are IN and OUT here."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same. It gave 2.0 V to 30 V from the recommended table, adding that a 5 V output needs about 6 V; this file starts the range at 6 V. The top of the range and the absolute maximum were the same."
+    }
+  ]
+}

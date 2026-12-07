@@ -1,0 +1,57 @@
+{
+  "id": "CD4063BE",
+  "kind": "ic",
+  "description": "4-bit magnitude comparator",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4063BE",
+  "printedAs": ["4063", "CD4063", "CD4063B", "4063B", "HCF4063"],
+  "note": "With one chip (or the lowest chip of a chain), wire (A=B)IN (pin 3) to VDD and (A<B)IN (pin 2) and (A>B)IN (pin 4) to VSS.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "B3", "type": "input" },
+    { "number": 2, "name": "(A<B)IN", "type": "input" },
+    { "number": 3, "name": "(A=B)IN", "type": "input" },
+    { "number": 4, "name": "(A>B)IN", "type": "input" },
+    { "number": 5, "name": "(A>B)OUT", "type": "output" },
+    { "number": 6, "name": "(A=B)OUT", "type": "output" },
+    { "number": 7, "name": "(A<B)OUT", "type": "output" },
+    { "number": 8, "name": "VSS", "type": "ground" },
+    { "number": 9, "name": "B0", "type": "input" },
+    { "number": 10, "name": "A0", "type": "input" },
+    { "number": 11, "name": "B1", "type": "input" },
+    { "number": 12, "name": "A1", "type": "input" },
+    { "number": 13, "name": "A2", "type": "input" },
+    { "number": 14, "name": "B2", "type": "input" },
+    { "number": 15, "name": "A3", "type": "input" },
+    { "number": 16, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS 4-Bit Magnitude Comparator, CD4063B Types",
+    "document": "SCHS050C",
+    "revision": "C, revised October 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4063b.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal assignment (top view)",
+    "limitsPage": 1,
+    "limitsReference": "Maximum ratings and recommended operating conditions",
+    "packagePage": 5,
+    "packageReference": "Package option addendum: CD4063BE is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 1, and the package on page 5 of the PDF. The page is a scan; IN and OUT are printed as subscripts after (A<B), (A=B) and (A>B)."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

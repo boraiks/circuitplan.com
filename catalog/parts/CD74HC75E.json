@@ -1,0 +1,57 @@
+{
+  "id": "CD74HC75E",
+  "kind": "ic",
+  "description": "Two 2-bit transparent latches",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD74HC75E",
+  "printedAs": ["74HC75"],
+  "note": "Despite the bar in their names, 1E' and 2E' let data through while high and hold it while low (truth table on page 2).",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "1Q0'", "type": "output", "unit": 1 },
+    { "number": 2, "name": "1D0", "type": "input", "unit": 1 },
+    { "number": 3, "name": "1D1", "type": "input", "unit": 1 },
+    { "number": 4, "name": "2E'", "type": "input", "unit": 2 },
+    { "number": 5, "name": "VCC", "type": "supply" },
+    { "number": 6, "name": "2D0", "type": "input", "unit": 2 },
+    { "number": 7, "name": "2D1", "type": "input", "unit": 2 },
+    { "number": 8, "name": "2Q1'", "type": "output", "unit": 2 },
+    { "number": 9, "name": "2Q1", "type": "output", "unit": 2 },
+    { "number": 10, "name": "2Q0", "type": "output", "unit": 2 },
+    { "number": 11, "name": "2Q0'", "type": "output", "unit": 2 },
+    { "number": 12, "name": "GND", "type": "ground" },
+    { "number": 13, "name": "1E'", "type": "input", "unit": 1 },
+    { "number": 14, "name": "1Q1'", "type": "output", "unit": 1 },
+    { "number": 15, "name": "1Q1", "type": "output", "unit": 1 },
+    { "number": 16, "name": "1Q0", "type": "output", "unit": 1 }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 6 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "CD54HC75, CD74HC75, CD54HCT75, CD74HCT75 Dual 2-Bit Bistable Transparent Latch",
+    "document": "SCHS135F",
+    "revision": "F, revised October 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd74hc75.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Pinout on page 1: CD74HC75 (PDIP, SOIC, SOP, TSSOP) top view; the functional and logic diagrams on page 2 give the same pin numbers",
+    "limitsPage": 3,
+    "limitsReference": "Absolute Maximum Ratings and Operating Conditions on page 3 (HC Types)",
+    "packagePage": 8,
+    "packageReference": "Package option addendum: CD74HC75E is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 3, and the package on page 8 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

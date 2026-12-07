@@ -1,0 +1,80 @@
+{
+  "id": "CP82C55AZ",
+  "kind": "ic",
+  "description": "Programmable peripheral interface with 24 I/O pins",
+  "manufacturer": "Renesas",
+  "partNumber": "CP82C55AZ",
+  "printedAs": ["82C55A", "82C55", "8255A", "8255"],
+  "package": { "type": "DIP", "pins": 40, "wide": true },
+  "pins": [
+    { "number": 1, "name": "PA3", "type": "input-output" },
+    { "number": 2, "name": "PA2", "type": "input-output" },
+    { "number": 3, "name": "PA1", "type": "input-output" },
+    { "number": 4, "name": "PA0", "type": "input-output" },
+    { "number": 5, "name": "RD'", "type": "input" },
+    { "number": 6, "name": "CS'", "type": "input" },
+    { "number": 7, "name": "GND", "type": "ground" },
+    { "number": 8, "name": "A1", "type": "input" },
+    { "number": 9, "name": "A0", "type": "input" },
+    { "number": 10, "name": "PC7", "type": "input-output" },
+    { "number": 11, "name": "PC6", "type": "input-output" },
+    { "number": 12, "name": "PC5", "type": "input-output" },
+    { "number": 13, "name": "PC4", "type": "input-output" },
+    { "number": 14, "name": "PC0", "type": "input-output" },
+    { "number": 15, "name": "PC1", "type": "input-output" },
+    { "number": 16, "name": "PC2", "type": "input-output" },
+    { "number": 17, "name": "PC3", "type": "input-output" },
+    { "number": 18, "name": "PB0", "type": "input-output" },
+    { "number": 19, "name": "PB1", "type": "input-output" },
+    { "number": 20, "name": "PB2", "type": "input-output" },
+    { "number": 21, "name": "PB3", "type": "input-output" },
+    { "number": 22, "name": "PB4", "type": "input-output" },
+    { "number": 23, "name": "PB5", "type": "input-output" },
+    { "number": 24, "name": "PB6", "type": "input-output" },
+    { "number": 25, "name": "PB7", "type": "input-output" },
+    { "number": 26, "name": "VCC", "type": "supply" },
+    { "number": 27, "name": "D7", "type": "input-output" },
+    { "number": 28, "name": "D6", "type": "input-output" },
+    { "number": 29, "name": "D5", "type": "input-output" },
+    { "number": 30, "name": "D4", "type": "input-output" },
+    { "number": 31, "name": "D3", "type": "input-output" },
+    { "number": 32, "name": "D2", "type": "input-output" },
+    { "number": 33, "name": "D1", "type": "input-output" },
+    { "number": 34, "name": "D0", "type": "input-output" },
+    { "number": 35, "name": "RESET", "type": "input" },
+    { "number": 36, "name": "WR'", "type": "input" },
+    { "number": 37, "name": "PA7", "type": "input-output" },
+    { "number": 38, "name": "PA6", "type": "input-output" },
+    { "number": 39, "name": "PA5", "type": "input-output" },
+    { "number": 40, "name": "PA4", "type": "input-output" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.5, "max": 5.5 },
+    "absoluteMaxSupplyVolts": 8
+  },
+  "source": {
+    "title": "82C55A CMOS Programmable Peripheral Interface",
+    "document": "FN2969",
+    "revision": "Rev 11.00, Dec 8, 2015",
+    "url": "https://www.renesas.com/en/document/dst/82c55a-datasheet",
+    "pinoutPage": 2,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Pinouts on page 2, 82C55A (PDIP, CERDIP) top view; overbars on RD, CS and WR; types from the Pin Description table on page 3 (D0-D7 and the ports I/O, RESET, CS, RD, WR, A0 and A1 inputs)",
+    "limitsPage": 18,
+    "limitsReference": "Absolute Maximum Ratings on page 18 (supply voltage +8.0 V) and Operating Conditions on page 18 (voltage range +4.5 V to 5.5 V)",
+    "packagePage": 26,
+    "packageReference": "Ordering Information on page 1: CP82C55AZ (8 MHz, 0 to +70 C) is a 40 Ld PDIP (Pb-free), drawing E40.6. Page 26 shows E40.6 (JEDEC MS-011-AC) with row spacing eA 0.600 inch BSC (15.24 mm), so it is a wide DIP"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on pages 2 and 3, the limits on page 18, and the package on pages 1 and 26 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin numbers and names were the same, except that it wrote the supply pin as Vcc: the drawing prints a capital V with a small CC beside it, kept here as VCC. The supply range was the same too."
+    }
+  ]
+}

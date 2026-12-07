@@ -1,0 +1,50 @@
+{
+  "id": "MCP6002-I-P",
+  "kind": "ic",
+  "description": "Two low-voltage op-amps, rail-to-rail",
+  "manufacturer": "Microchip Technology",
+  "partNumber": "MCP6002-I/P",
+  "printedAs": ["MCP6002"],
+  "note": "A low-voltage op-amp: its supply must stay between 1.8 and 6 V, so it can't share a 9 V or +-12 V supply with an LM358.",
+  "gate": "opamp",
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "VOUTA", "type": "output", "unit": 1 },
+    { "number": 2, "name": "VINA-", "type": "input", "unit": 1 },
+    { "number": 3, "name": "VINA+", "type": "input", "unit": 1 },
+    { "number": 4, "name": "VSS", "type": "negative-supply" },
+    { "number": 5, "name": "VINB+", "type": "input", "unit": 2 },
+    { "number": 6, "name": "VINB-", "type": "input", "unit": 2 },
+    { "number": 7, "name": "VOUTB", "type": "output", "unit": 2 },
+    { "number": 8, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 1.8, "max": 6 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "MCP6001/1R/1U/2/4 1 MHz, Low-Power Op Amp",
+    "document": "DS20001733L",
+    "revision": "L, March 2020",
+    "url": "https://ww1.microchip.com/downloads/aemDocuments/documents/MSLD/ProductDocuments/DataSheets/MCP6001-1R-1U-2-4-1-MHz-Low-Power-Op-Amp-DS20001733L.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Page 1, Package Types, MCP6002 8-Lead PDIP, SOIC, MSOP (top view), checked against Table 3-1 Pin Function Table on page 11; the channels are lettered A and B, stored as units 1 and 2",
+    "limitsPage": 3,
+    "limitsReference": "Absolute Maximum Ratings (VDD - VSS 7.0 V) and DC Electrical Specifications, Power Supply, Supply Voltage VDD 1.8 to 6.0 V",
+    "packagePage": 47,
+    "packageReference": "Product Identification System: MCP6002-I/P is the industrial-temperature 8-lead PDIP, P = Plastic DIP, 300 mil body; the outline (drawing C04-018-P) is on pages 29 and 30"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 3, and the package on page 47 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

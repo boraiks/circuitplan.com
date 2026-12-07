@@ -2,7 +2,7 @@
 // and every entry must say exactly where in the manufacturer's datasheet they were read.
 // A part becomes usable once enough people have checked it against that datasheet.
 
-import { isChip, PACKAGES } from './packages.ts';
+import { isChip, PACKAGES, pinNumbers } from './packages.ts';
 import type { Package, PackageType } from './packages.ts';
 import type { PinCatalog } from './validate.ts';
 
@@ -11,13 +11,18 @@ import type { PinCatalog } from './validate.ts';
 export type PinType = 'supply' | 'negative-supply' | 'ground' | 'input' | 'output' | 'input-output' | 'terminal' | 'nc';
 
 // Parts with their own symbol. Everything else in the catalog is a chip. A controller is a
-// microcontroller board such as an Arduino: it runs a program and is powered over USB.
-export const FAMILIES = ['transistor', 'mosfet', 'jfet', 'regulator', 'sensor', 'potentiometer', 'button', 'switch', 'display', 'buzzer', 'controller'] as const;
+// microcontroller board such as an Arduino: it runs a program and is powered over USB. An SCR
+// (thyristor) is a diode that only starts to conduct when its gate is given a current; a triac is
+// two of them back to back, so it conducts either way. A PUT (programmable unijunction transistor)
+// is an SCR with its gate on the anode side, and a UJT (unijunction transistor) a bar of silicon
+// whose emitter fires once it rises to a set part of the voltage across the bar. A DIP switch is
+// a row of small switches, each joining the two pins across the channel from each other.
+export const FAMILIES = ['transistor', 'mosfet', 'jfet', 'scr', 'triac', 'put', 'ujt', 'regulator', 'sensor', 'potentiometer', 'button', 'switch', 'dipswitch', 'relay', 'display', 'buzzer', 'speaker', 'controller'] as const;
 export type Family = (typeof FAMILIES)[number];
 
-// Drawn as a box with its pin numbers: chips, controller boards, and the regulators and sensors
-// that only look like a transistor. The other families have a symbol of their own.
-export const isBox = (e: { family?: Family } | undefined): boolean => !e?.family || e.family === 'regulator' || e.family === 'sensor' || e.family === 'controller';
+// Drawn as a box with its pin numbers: chips, controller boards, DIP switches, and the regulators
+// and sensors that only look like a transistor. The other families have a symbol of their own.
+export const isBox = (e: { family?: Family } | undefined): boolean => !e?.family || e.family === 'regulator' || e.family === 'sensor' || e.family === 'controller' || e.family === 'dipswitch';
 
 // How the pinout is seen in the source. Chips are always stored as the datasheet's top view.
 // The others by the mark that tells their ends apart on the part itself.
@@ -29,9 +34,14 @@ const VIEWS: Record<PackageType, string> = {
   'TO-92': 'FLAT_SIDE_TOWARDS_YOU',
   'TO-220': 'MARKING_TOWARDS_YOU',
   'TO-225': 'MARKING_TOWARDS_YOU',
+  'TO-18': 'TAB_ON_THE_LEFT',
   SLIDE: 'TOP_VIEW',
   TRIMMER: 'PIN_1_AT_THE_SCREW',
   ROUND: 'PIN_1_IS_THE_LONGER',
+  RELAY: 'TOP_VIEW',
+  SPEAKER: 'TOP_VIEW',
+  DIPSW4: 'TOP_VIEW',
+  DIPSW8: 'TOP_VIEW',
   NANO: 'TOP_VIEW',
   PICO: 'TOP_VIEW',
   UNO: 'TOP_VIEW',
@@ -166,6 +176,7 @@ export function checkEntry(raw: unknown): CatalogEntry {
   const fixed = PACKAGES[e.package.type].pins;
   if (fixed !== undefined && count !== fixed) fail(id, `a ${e.package.type} has ${fixed} pins, got ${count}`);
   if (fixed === undefined && (!Number.isInteger(count) || count < 4 || count % 2 !== 0)) fail(id, `a DIP needs an even pin count, got ${count}`);
+  if (e.package.wide !== undefined && (e.package.wide !== true || e.package.type !== 'DIP')) fail(id, 'only a DIP can be wide');
   if (e.family !== undefined && !FAMILIES.includes(e.family)) fail(id, `unknown family "${String(e.family)}"`);
   if ((e.family === undefined) !== isChip(e.package)) fail(id, 'a chip is a DIP or a SOIC, and the other packages need a family');
   if (e.family === 'transistor' && e.polarity !== 'npn' && e.polarity !== 'pnp') fail(id, 'a transistor is npn or pnp');
@@ -186,7 +197,7 @@ export function checkEntry(raw: unknown): CatalogEntry {
   const numbers = new Set<number>();
   const names = new Set<string>();
   for (const pin of e.pins) {
-    if (!Number.isInteger(pin.number) || pin.number < 1 || pin.number > count) fail(id, `pin number ${pin.number} is out of range`);
+    if (!pinNumbers(e.package).includes(pin.number)) fail(id, `pin number ${pin.number} is out of range`);
     if (numbers.has(pin.number)) fail(id, `pin ${pin.number} is listed twice`);
     numbers.add(pin.number);
     if (!PIN_TYPES.has(pin.type)) fail(id, `pin ${pin.number} has unknown type "${String(pin.type)}"`);

@@ -1,0 +1,39 @@
+{
+  "id": "2N5401",
+  "kind": "ic",
+  "description": "High-voltage PNP transistor",
+  "manufacturer": "onsemi",
+  "partNumber": "2N5401",
+  "note": "A 2N5401C has the collector in the middle (emitter, collector, base), and other makers' 2N5401 may differ too, so check the datasheet of the brand you have.",
+  "family": "transistor",
+  "polarity": "pnp",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "E", "type": "terminal" },
+    { "number": 2, "name": "B", "type": "terminal" },
+    { "number": 3, "name": "C", "type": "terminal" }
+  ],
+  "source": {
+    "title": "2N5401 Amplifier Transistor",
+    "document": "2N5401",
+    "revision": "Rev. 2.1, May 2016",
+    "url": "https://www.onsemi.com/pdf/datasheet/2n5401-d.pdf",
+    "pinoutPage": 2,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "TO-92 drawing with 1. Emitter 2. Base 3. Collector (page 1 of the PDF is the onsemi cover sheet). The drawing looks at the legs from below with the flat side at the top and leg 1 on the left, which is pin 1 on the left when the flat side faces you and the legs point down. The outlines on page 5 (leadformed) and page 6 (straight leads) agree: front view 1, 2, 3 from left to right, with the flat side in front (side view, and end view from below with the flat side at the top)",
+    "packagePage": 6,
+    "packageReference": "TO-92 outline with straight leads (page 6) and the leadformed version (page 5), flat side in front with pin 1 on the left; page 2 lists 2N5401YBU (bulk) and 2N5401YTA (ammo) in TO-92 3L"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 2, and the package on page 6 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

@@ -34,7 +34,9 @@ export interface CheckResult {
     | 'BOARD_VIN'
     | 'BOARD_PINS_JOINED'
     | 'BOARD_RESERVED_PIN'
-    | 'BOARD_PIN_VOLTAGE';
+    | 'BOARD_PIN_VOLTAGE'
+    | 'RELAY_COIL_VOLTAGE'
+    | 'RELAY_NO_DIODE';
   message: string;
   refs: string[];
 }
@@ -68,7 +70,7 @@ export function electricalChecks(drawn: Circuit, catalog: Catalog): CheckResult[
     const part = c.parts.find((x) => x.ref === pin.slice(0, pin.indexOf('.')));
     if (part?.kind === 'diode' || part?.kind === 'inductor') return true;
     const family = part?.part ? catalog.entry(part.part)?.family : undefined;
-    return family === 'switch' || family === 'button' || family === 'transistor' || family === 'mosfet' || family === 'controller';
+    return family === 'switch' || family === 'dipswitch' || family === 'button' || family === 'transistor' || family === 'mosfet' || family === 'controller';
   };
   const signed = (v: number) => `${v > 0 ? '+' : ''}${v} V`;
   const hasResistor = (pin: string) => {
@@ -126,6 +128,7 @@ export function electricalChecks(drawn: Circuit, catalog: Catalog): CheckResult[
         out.push({ severity: 'warning', code: 'DISPLAY_NO_RESISTOR', message: `${ref} has no resistor on segment ${bare.join(', ')}. Every segment needs one to limit the current.`, refs: [ref] });
       }
     }
+    if (entry.family === 'relay') relayChecks(ref, entry, pin);
     if (entry.family === 'buzzer') {
       const [vp, vm] = [voltsOf(pin('+')), voltsOf(pin('-'))];
       const range = entry.limits?.supplyVolts;
@@ -134,6 +137,32 @@ export function electricalChecks(drawn: Circuit, catalog: Catalog): CheckResult[
       if (v < 0) out.push({ severity: 'danger', code: 'BUZZER_VOLTAGE', message: `${ref} is the wrong way round: its plus leg is on the lower voltage.`, refs: [ref] });
       else if (v > range.max) out.push({ severity: 'danger', code: 'BUZZER_VOLTAGE', message: `${ref} takes ${range.min} to ${range.max} V, and this circuit gives it ${v} V.`, refs: [ref] });
       else if (v > 0 && v < range.min) out.push({ severity: 'warning', code: 'BUZZER_VOLTAGE', message: `${ref} needs at least ${range.min} V, and this circuit gives it ${v} V.`, refs: [ref] });
+    }
+  }
+
+  // The coil: its voltage, and the diode that takes the spike it makes when it turns off.
+  function relayChecks(ref: string, entry: CatalogEntry, pin: (name: string) => string): void {
+    const [a, b] = [netOf(pin('COIL1')), netOf(pin('COIL2'))];
+    const [va, vb] = [voltsOf(pin('COIL1')), voltsOf(pin('COIL2'))];
+    const range = entry.limits?.supplyVolts;
+    if (va !== undefined && vb !== undefined && range) {
+      const v = Math.abs(va - vb);
+      if (v > range.max) out.push({ severity: 'danger', code: 'RELAY_COIL_VOLTAGE', message: `The coil of ${ref} takes at most ${range.max} V, and this circuit gives it ${v} V.`, refs: [ref] });
+      else if (v > 0 && v < range.min) out.push({ severity: 'warning', code: 'RELAY_COIL_VOLTAGE', message: `The coil of ${ref} needs at least ${range.min} V to switch, and this circuit gives it ${v} V.`, refs: [ref] });
+    }
+    if (!a || !b || a === b) return;
+    const across = c.parts.some((part) => {
+      if (part.kind !== 'diode' && part.kind !== 'zener') return false;
+      const legs = [netOf(`${part.ref}.A`), netOf(`${part.ref}.K`)];
+      return legs.includes(a) && legs.includes(b);
+    });
+    if (!across) {
+      out.push({
+        severity: 'warning',
+        code: 'RELAY_NO_DIODE',
+        message: `${ref} has no diode across its coil. When the coil turns off it gives a high voltage spike that can break the transistor or chip that drives it. Put a diode such as a 1N4148 across the coil, its stripe on the side towards plus.`,
+        refs: [ref],
+      });
     }
   }
 
@@ -243,7 +272,7 @@ export function electricalChecks(drawn: Circuit, catalog: Catalog): CheckResult[
   }
 
   for (const part of c.parts) {
-    if (part.kind === 'zener' || part.kind === 'diode') {
+    if (part.kind === 'zener' || part.kind === 'diode' || part.kind === 'photodiode') {
       const [va, vk] = [voltsOf(`${part.ref}.A`), voltsOf(`${part.ref}.K`)];
       if (va !== undefined && vk !== undefined && (part.kind === 'zener' ? va !== vk : va > vk)) {
         out.push({ severity: 'danger', code: 'ZENER_NO_RESISTOR', message: `${part.ref} goes straight across the supply. It needs a resistor in series or it will burn out.`, refs: [part.ref] });

@@ -1,0 +1,41 @@
+{
+  "id": "Z0103MA",
+  "kind": "ic",
+  "description": "Triac, 1 A, 600 V",
+  "manufacturer": "STMicroelectronics",
+  "partNumber": "Z0103MA 1AA2",
+  "printedAs": ["Z0103"],
+  "note": "Its gate needs at most 3 mA to turn it on (5 mA when MT2 is negative and the gate positive), so a microcontroller pin can drive it through a resistor.",
+  "family": "triac",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "MT1", "type": "terminal" },
+    { "number": 2, "name": "G", "type": "terminal" },
+    { "number": 3, "name": "MT2", "type": "terminal" }
+  ],
+  "source": {
+    "title": "Z01 Standard 1 A Triacs",
+    "document": "DS2116",
+    "revision": "Rev 14, June 2026",
+    "url": "https://www.st.com/resource/en/datasheet/z01.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "The TO-92 (straight) 3D drawing on page 1: the flat face is on top, facing up, and the legs point to the lower right, labelled A1, G, A2 from the nearest leg to the farthest. Seen with the flat side towards you and the legs down, that is A1, G, A2 from the left. The datasheet prints no pin numbers, so they count from the left. A1 is stored as MT1 and A2 as MT2.",
+    "limitsPage": 2,
+    "limitsReference": "Table 1: IT(RMS) 1 A in TO-92; Table 2, Z0103: IGT max 3 mA in quadrants I-II-III and 5 mA in IV; ordering scheme on page 13: M = 600 V",
+    "packagePage": 9,
+    "packageReference": "Figure 16 TO-92 with straight leads package outline; Table 9 on page 13: Z01xxyA 1AA2, TO-92, bulk (leads not bent); Table 10 on page 14: Z0103MA is 600 V, 3 mA, TO-92"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, and the package on page 9 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

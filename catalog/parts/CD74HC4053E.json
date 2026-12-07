@@ -1,0 +1,57 @@
+{
+  "id": "CD74HC4053E",
+  "kind": "ic",
+  "description": "Three 2-channel analog multiplexers",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD74HC4053E",
+  "printedAs": ["74HC4053"],
+  "note": "Wire VEE (pin 7) to GND (pin 8) unless the signals go below ground, and keep VCC at 2 V to 6 V, not the 9 V or 12 V a CD4053B circuit may use.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "B1 IN/OUT", "type": "input-output" },
+    { "number": 2, "name": "B0 IN/OUT", "type": "input-output" },
+    { "number": 3, "name": "C1 IN/OUT", "type": "input-output" },
+    { "number": 4, "name": "COM C OUT/IN", "type": "input-output" },
+    { "number": 5, "name": "C0 IN/OUT", "type": "input-output" },
+    { "number": 6, "name": "E'", "type": "input" },
+    { "number": 7, "name": "VEE", "type": "negative-supply" },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "S2", "type": "input" },
+    { "number": 10, "name": "S1", "type": "input" },
+    { "number": 11, "name": "S0", "type": "input" },
+    { "number": 12, "name": "A0 IN/OUT", "type": "input-output" },
+    { "number": 13, "name": "A1 IN/OUT", "type": "input-output" },
+    { "number": 14, "name": "COM A OUT/IN", "type": "input-output" },
+    { "number": 15, "name": "COM B OUT/IN", "type": "input-output" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 6 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "CDx4HC405x, CD4HCT405x High-Speed CMOS Logic Analog Multiplexer and Demultiplexer",
+    "document": "SCHS122O",
+    "revision": "O, revised January 2026",
+    "pinoutView": "TOP_VIEW",
+    "limitsPage": 7,
+    "limitsReference": "5.4 Recommended Operating Conditions on page 7 (VCC 2 V to 6 V for HC types; VCC - VEE 2 V to 10 V; VEE 0 to -6 V) and 5.1 Absolute Maximum Ratings on page 6 (VCC -0.5 V to 7 V; VCC - VEE 10.5 V). The range stored is VCC to GND.",
+    "url": "https://www.ti.com/lit/ds/symlink/cd74hc4053.pdf",
+    "pinoutPage": 5,
+    "pinoutReference": "Figure 4-3 (CDx4HCx4053 J, N, D, NS, PW packages, top view) and Table 4-3 (Pin Functions CDx4HCx4053B); the names are the table's",
+    "packagePage": 32,
+    "packageReference": "Package option addendum: CD74HC4053E is PDIP (N), 16 pins, NRND (not recommended for new designs)"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 5, the limits on pages 6 and 7, and the package on page 32 of the PDF. The names are those of Table 4-3, as in the CD4053BE file; Figure 4-3 prints the same pins as A0, A1, B0, B1, C0, C1, AN, BN, CN (COM OUT/IN), E with a bar, S0 to S2. The table prints pin 1 as B1IN/OUT with no space; it is written B1 IN/OUT like the other rows. S0, S1 and S2 select switches A, B and C; E' is shared, so there are no units (the names carry no unit numbers)."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

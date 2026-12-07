@@ -1,0 +1,56 @@
+{
+  "id": "SN74LS367AN",
+  "kind": "ic",
+  "description": "Six buffers with 3-state outputs",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74LS367AN",
+  "printedAs": ["74367", "74LS367", "74LS367A"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "1G'", "type": "input" },
+    { "number": 2, "name": "1A1", "type": "input" },
+    { "number": 3, "name": "1Y1", "type": "output" },
+    { "number": 4, "name": "1A2", "type": "input" },
+    { "number": 5, "name": "1Y2", "type": "output" },
+    { "number": 6, "name": "1A3", "type": "input" },
+    { "number": 7, "name": "1Y3", "type": "output" },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "1Y4", "type": "output" },
+    { "number": 10, "name": "1A4", "type": "input" },
+    { "number": 11, "name": "2Y1", "type": "output" },
+    { "number": 12, "name": "2A1", "type": "input" },
+    { "number": 13, "name": "2Y2", "type": "output" },
+    { "number": 14, "name": "2A2", "type": "input" },
+    { "number": 15, "name": "2G'", "type": "input" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "Hex Bus Drivers With 3-State Outputs",
+    "document": "SDLS102",
+    "revision": "revised March 1988",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74ls367a.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The top-view drawing for the SN74LS367A and SN74LS368A (D or N package); pin numbers checked against the '367A logic symbol on page 3 and logic diagram on page 2",
+    "limitsPage": 6,
+    "limitsReference": "Absolute maximum ratings on page 3 and recommended operating conditions on page 6 (SN74LS367A column)",
+    "packagePage": 12,
+    "packageReference": "Package option addendum: SN74LS367AN is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 3 and 6, and the package on page 12 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

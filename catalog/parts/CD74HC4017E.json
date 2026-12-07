@@ -1,0 +1,57 @@
+{
+  "id": "CD74HC4017E",
+  "kind": "ic",
+  "description": "Decade counter with ten outputs",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD74HC4017E",
+  "printedAs": ["74HC4017"],
+  "note": "Takes 2 V to 6 V only, so not the 9 V or 12 V a CD4017B circuit may use.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "Q5", "type": "output" },
+    { "number": 2, "name": "Q1", "type": "output" },
+    { "number": 3, "name": "Q0", "type": "output" },
+    { "number": 4, "name": "Q2", "type": "output" },
+    { "number": 5, "name": "Q6", "type": "output" },
+    { "number": 6, "name": "Q7", "type": "output" },
+    { "number": 7, "name": "Q3", "type": "output" },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "Q8", "type": "output" },
+    { "number": 10, "name": "Q4", "type": "output" },
+    { "number": 11, "name": "Q9", "type": "output" },
+    { "number": 12, "name": "TC", "type": "output" },
+    { "number": 13, "name": "CE'", "type": "input" },
+    { "number": 14, "name": "CP", "type": "input" },
+    { "number": 15, "name": "MR", "type": "input" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 6 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "CD54HC4017, CD74HC4017 High-Speed CMOS Logic Decade Counter/Divider with 10 Decoded Outputs",
+    "document": "SCHS200D",
+    "revision": "D, revised October 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd74hc4017.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Pinout on page 1: CD74HC4017 (PDIP, SOIC, SOP, TSSOP) top view",
+    "limitsPage": 3,
+    "limitsReference": "Absolute Maximum Ratings and Operating Conditions (HC Types)",
+    "packagePage": 7,
+    "packageReference": "Package option addendum: CD74HC4017E is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 3, and the package on page 7 of the PDF. The outputs printed \"0\" to \"9\" are Q0 to Q9 here, as in the CD4017BE file."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin numbers and the supply range were the same. It wrote the outputs as the bare digits the drawing prints (5 1 0 2 6 7 3, 8 4 9), which are Q0 to Q9 here."
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "id": "UC3842BN",
+  "kind": "ic",
+  "description": "Current-mode PWM controller",
+  "manufacturer": "onsemi",
+  "partNumber": "UC3842BN",
+  "printedAs": ["UC3842B", "UC3842BNG"],
+  "note": "It starts only when VCC rises above about 16 V (14.5 to 17.5 V) and then keeps running down to about 10 V, so a 12 V supply does not start it; the UC3843B is the version that starts at 8.4 V.",
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "Compensation", "type": "output" },
+    { "number": 2, "name": "Voltage Feedback", "type": "input" },
+    { "number": 3, "name": "Current Sense", "type": "input" },
+    { "number": 4, "name": "RT/CT", "type": "terminal" },
+    { "number": 5, "name": "GND", "type": "ground" },
+    { "number": 6, "name": "Output", "type": "output" },
+    { "number": 7, "name": "VCC", "type": "supply" },
+    { "number": 8, "name": "Vref", "type": "output" }
+  ],
+  "limits": {
+    "absoluteMaxSupplyVolts": 30
+  },
+  "source": {
+    "title": "UC3842B, UC3843B, UC2842B, UC2843B High Performance Current Mode Controllers",
+    "document": "UC3842B/D",
+    "revision": "Rev. 18, August 2021",
+    "url": "https://www.onsemi.com/pdf/datasheet/uc3842b-d.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Page 1, Pin Connections, the 8-pin drawing (Top View), not the SOIC-14 one below it; RT/CT, VCC and Vref are printed with subscripts. Pin 1 (Compensation) is the error amplifier's output in Figure 1",
+    "limitsPage": 2,
+    "limitsReference": "Maximum Ratings on page 2: VCC and VC 30 V. The datasheet has no recommended supply range, so none is stored; the startup threshold (UC384XB 14.5 to 17.5 V) and the minimum operating voltage after turn-on (8.5 to 11.5 V) are on page 4",
+    "packagePage": 20,
+    "packageReference": "Ordering information on page 17: UC3842BNG is PDIP-8 (N suffix, case 626); the case 626-05 outline on page 20 gives row spacing E of 0.300 to 0.325 inch"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 2 and 4, and the package on pages 17 and 20 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

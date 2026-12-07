@@ -1,0 +1,55 @@
+{
+  "id": "ULN2003AN",
+  "kind": "ic",
+  "description": "Seven Darlington drivers, with clamp diodes",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "ULN2003AN",
+  "printedAs": ["ULN2003A", "ULN2003"],
+  "note": "Its outputs only pull down: the load goes between your supply and the C pin. For motors and relays, wire COM (pin 9) to their supply.",
+  "openOutput": true,
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "1B", "type": "input", "unit": 1 },
+    { "number": 2, "name": "2B", "type": "input", "unit": 2 },
+    { "number": 3, "name": "3B", "type": "input", "unit": 3 },
+    { "number": 4, "name": "4B", "type": "input", "unit": 4 },
+    { "number": 5, "name": "5B", "type": "input", "unit": 5 },
+    { "number": 6, "name": "6B", "type": "input", "unit": 6 },
+    { "number": 7, "name": "7B", "type": "input", "unit": 7 },
+    { "number": 8, "name": "E", "type": "ground" },
+    { "number": 9, "name": "COM", "type": "terminal", "optional": true },
+    { "number": 10, "name": "7C", "type": "output", "unit": 7 },
+    { "number": 11, "name": "6C", "type": "output", "unit": 6 },
+    { "number": 12, "name": "5C", "type": "output", "unit": 5 },
+    { "number": 13, "name": "4C", "type": "output", "unit": 4 },
+    { "number": 14, "name": "3C", "type": "output", "unit": 3 },
+    { "number": 15, "name": "2C", "type": "output", "unit": 2 },
+    { "number": 16, "name": "1C", "type": "output", "unit": 1 }
+  ],
+  "source": {
+    "title": "ULN200x, ULQ200x High-Voltage, High-Current Darlington Transistor Arrays",
+    "document": "SLRS027T",
+    "revision": "T, revised March 2025",
+    "url": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Figure 4-1, D, N, NS and PW packages, 16-pin, top view, and the pin functions table",
+    "openPinsReference": "Section 7.4.1 (page 15): for resistive loads the COM pin can be left floating",
+    "limitsPage": 4,
+    "limitsReference": "Absolute Maximum Ratings: collector-emitter voltage 50 V, input voltage 30 V, 500 mA per output; no supply pin",
+    "packagePage": 41,
+    "packageReference": "N package (R-PDIP-T16) drawing: 0.100 inch pitch, rows 0.300 to 0.325 inch apart; ULN2003AN is PDIP (N) in the package addendum"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, COM on page 15, the limits on page 4 and the package on page 41 of the PDF. Each input and its output are one unit, so a channel nothing is wired to is spare."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the same pages, without seeing this file: the same 16 pins, open-collector outputs, and COM free for resistive loads."
+    }
+  ]
+}

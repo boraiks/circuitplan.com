@@ -1,0 +1,53 @@
+{
+  "id": "SN754410NE",
+  "kind": "ic",
+  "description": "Quadruple half-H motor driver, 1 A per driver",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN754410NE",
+  "printedAs": ["SN754410", "754410"],
+  "note": "VCC1 (pin 16) is the 5 V for its logic and VCC2 (pin 8) the motors' supply, 4.5 to 36 V: don't swap them. Wire all four GND pins, which also take its heat away.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "1,2EN", "type": "input" },
+    { "number": 2, "name": "1A", "type": "input", "unit": 1 },
+    { "number": 3, "name": "1Y", "type": "output", "unit": 1 },
+    { "number": 4, "name": "GND", "type": "ground" },
+    { "number": 5, "name": "GND2", "type": "ground" },
+    { "number": 6, "name": "2Y", "type": "output", "unit": 2 },
+    { "number": 7, "name": "2A", "type": "input", "unit": 2 },
+    { "number": 8, "name": "VCC2", "type": "supply" },
+    { "number": 9, "name": "3,4EN", "type": "input" },
+    { "number": 10, "name": "3A", "type": "input", "unit": 3 },
+    { "number": 11, "name": "3Y", "type": "output", "unit": 3 },
+    { "number": 12, "name": "GND3", "type": "ground" },
+    { "number": 13, "name": "GND4", "type": "ground" },
+    { "number": 14, "name": "4Y", "type": "output", "unit": 4 },
+    { "number": 15, "name": "4A", "type": "input", "unit": 4 },
+    { "number": 16, "name": "VCC1", "type": "supply" }
+  ],
+  "source": {
+    "title": "SN754410 Quadruple Half-H Driver",
+    "document": "SLRS007C",
+    "revision": "C, revised January 2015",
+    "url": "https://www.ti.com/lit/ds/symlink/sn754410.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 6, NE package (top view) and the Pin Functions table: pins 4, 5, 12 and 13 are drawn as HEAT SINK AND GROUND and listed as GROUND (device ground and heat sink), numbered GND to GND4 here",
+    "limitsPage": 4,
+    "limitsReference": "Section 7.2, Recommended Operating Conditions: VCC1 4.5 to 5.5 V, VCC2 4.5 to 36 V; Section 7.1, Absolute Maximum Ratings: 36 V each. Two supplies with different ranges, so none is stored, as in L293DNE",
+    "packagePage": 13,
+    "packageReference": "Package option addendum: SN754410NE is PDIP (NE), 16 pins, Active; its row spacing of 0.290 to 0.310 inch is on TI drawing MPDI003, page 15"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on pages 13 and 15 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

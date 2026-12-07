@@ -1,0 +1,50 @@
+{
+  "id": "TLC272CP",
+  "kind": "ic",
+  "description": "Two CMOS op-amps",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "TLC272CP",
+  "printedAs": ["TLC272", "TLC272C"],
+  "note": "Keep the supply at 16 V or less in total (for example +/-8 V), not the +/-15 V many op-amp circuits use.",
+  "gate": "opamp",
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "1OUT", "type": "output", "unit": 1 },
+    { "number": 2, "name": "1IN-", "type": "input", "unit": 1 },
+    { "number": 3, "name": "1IN+", "type": "input", "unit": 1 },
+    { "number": 4, "name": "GND", "type": "ground" },
+    { "number": 5, "name": "2IN+", "type": "input", "unit": 2 },
+    { "number": 6, "name": "2IN-", "type": "input", "unit": 2 },
+    { "number": 7, "name": "2OUT", "type": "output", "unit": 2 },
+    { "number": 8, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 16 },
+    "absoluteMaxSupplyVolts": 18
+  },
+  "source": {
+    "title": "TLC27xx Precision Dual Operational Amplifiers",
+    "document": "SLOS091F",
+    "revision": "F, revised January 2026",
+    "url": "https://www.ti.com/lit/ds/symlink/tlc272.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 3, Figure 3-1 (D, JG, P or PW package, top view)",
+    "limitsPage": 4,
+    "limitsReference": "Sections 4.1 and 4.2 on page 4 (C suffix: VDD 3 to 16 V recommended, 18 V absolute)",
+    "packagePage": 21,
+    "packageReference": "Package option addendum: TLC272CP is PDIP (P), 8 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 21 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

@@ -5,6 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "SN74LS47N",
   "printedAs": ["7447", "74LS47"],
+  "openOutput": true,
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
     { "number": 1, "name": "B", "type": "input" },

@@ -7,7 +7,7 @@ import type { DeviceSymbol } from './devices.ts';
 
 export const CIRCUIT_FORMAT = 'circuitplan/circuit@0';
 
-export const PART_KINDS = ['resistor', 'capacitor', 'capacitor-polarized', 'inductor', 'led', 'diode', 'zener', 'photoresistor', 'thermistor', 'ic'] as const;
+export const PART_KINDS = ['resistor', 'capacitor', 'capacitor-polarized', 'inductor', 'led', 'diode', 'zener', 'photoresistor', 'thermistor', 'diac', 'photodiode', 'phototransistor', 'microphone', 'ic'] as const;
 export type PartKind = (typeof PART_KINDS)[number];
 
 export interface Part {
@@ -84,10 +84,14 @@ export const GENERIC_PINS: Partial<Record<PartKind, readonly string[]>> = {
   zener: ['A', 'K'],
   photoresistor: ['1', '2'],
   thermistor: ['1', '2'],
+  diac: ['1', '2'],
+  photodiode: ['A', 'K'],
+  phototransistor: ['C', 'E'],
+  microphone: ['+', '-'],
 };
 
 // Either way round is the same.
-export const SAME_ENDS: ReadonlySet<PartKind> = new Set<PartKind>(['resistor', 'capacitor', 'inductor', 'photoresistor', 'thermistor']);
+export const SAME_ENDS: ReadonlySet<PartKind> = new Set<PartKind>(['resistor', 'capacitor', 'inductor', 'photoresistor', 'thermistor', 'diac']);
 
 export interface PinRef {
   ref: string;

@@ -1,0 +1,57 @@
+{
+  "id": "CD4020BE",
+  "kind": "ic",
+  "description": "14-stage binary counter",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4020BE",
+  "printedAs": ["4020", "CD4020", "CD4020B", "4020B", "HEF4020", "HEF4020B", "MC14020", "MC14020B", "HCF4020"],
+  "note": "There are no Q2 and Q3 pins: the outputs are Q1 and Q4 to Q14.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "Q12", "type": "output" },
+    { "number": 2, "name": "Q13", "type": "output" },
+    { "number": 3, "name": "Q14", "type": "output" },
+    { "number": 4, "name": "Q6", "type": "output" },
+    { "number": 5, "name": "Q5", "type": "output" },
+    { "number": 6, "name": "Q7", "type": "output" },
+    { "number": 7, "name": "Q4", "type": "output" },
+    { "number": 8, "name": "VSS", "type": "ground" },
+    { "number": 9, "name": "Q1", "type": "output" },
+    { "number": 10, "name": "φ", "type": "input" },
+    { "number": 11, "name": "RESET", "type": "input" },
+    { "number": 12, "name": "Q9", "type": "output" },
+    { "number": 13, "name": "Q8", "type": "output" },
+    { "number": 14, "name": "Q10", "type": "output" },
+    { "number": 15, "name": "Q11", "type": "output" },
+    { "number": 16, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS Ripple-Carry Binary Counter/Dividers, CD4020B, CD4024B, CD4040B Types",
+    "document": "SCHS030D",
+    "revision": "D, revised December 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4020b.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal assignments: CD4020B (top view), checked against the CD4020B functional diagram",
+    "limitsPage": 2,
+    "limitsReference": "Recommended operating conditions on page 2; maximum ratings (DC supply -0.5 V to +20 V) on page 1",
+    "packagePage": 5,
+    "packageReference": "Package option addendum: CD4020BE is PDIP (N), 16 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 1 and 2, and the package on page 5 of the PDF. Pin 10 is the clock input, printed as φ (the functional diagram calls it INPUT PULSES); pin 11 is printed RESET for the CD4020B (R only on the CD4040B)."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. It had Q8 on pin 12 and Q9 on pin 13; the terminal assignment and the functional diagram on page 1 both have Q9 on pin 12 and Q8 on pin 13, as this file and the CD4040BE from the same sheet have them. Every other pin and the supply range were the same."
+    }
+  ]
+}

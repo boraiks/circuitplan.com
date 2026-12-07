@@ -1,0 +1,55 @@
+{
+  "id": "CD4068BE",
+  "kind": "ic",
+  "description": "8-input NAND/AND gate",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4068BE",
+  "printedAs": ["4068", "CD4068", "CD4068B", "4068B", "HEF4068", "HEF4068B", "MC14068", "MC14068B", "HCF4068"],
+  "note": "Pin 13 (J) is the NAND of the eight inputs and pin 1 (K) is their AND.",
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "K", "type": "output" },
+    { "number": 2, "name": "A", "type": "input" },
+    { "number": 3, "name": "B", "type": "input" },
+    { "number": 4, "name": "C", "type": "input" },
+    { "number": 5, "name": "D", "type": "input" },
+    { "number": 6, "name": "NC", "type": "nc" },
+    { "number": 7, "name": "VSS", "type": "ground" },
+    { "number": 8, "name": "NC", "type": "nc" },
+    { "number": 9, "name": "E", "type": "input" },
+    { "number": 10, "name": "F", "type": "input" },
+    { "number": 11, "name": "G", "type": "input" },
+    { "number": 12, "name": "H", "type": "input" },
+    { "number": 13, "name": "J", "type": "output" },
+    { "number": 14, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS 8-Input NAND/AND Gate, CD4068B Types",
+    "document": "SCHS053C",
+    "revision": "C, revised September 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4068b.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal assignment (top view), checked against the functional diagram and the logic diagram (Fig. 1) on page 1",
+    "limitsPage": 1,
+    "limitsReference": "Recommended operating conditions on page 1; maximum ratings (DC supply -0.5 V to +20 V) on page 2",
+    "packagePage": 4,
+    "packageReference": "Package option addendum (dated 18-Sep-2026): CD4068BE is PDIP (N), 14 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 1 and 2, and the package on page 4 of the PDF. Pin 13 is printed \"J = A.B.C.D.E.F.G.H\" with a bar (NAND) and pin 1 \"K = A.B.C.D.E.F.G.H\" (AND). It has two different outputs, so it has no gate and no units, as in CD4078BE."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

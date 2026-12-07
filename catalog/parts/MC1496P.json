@@ -1,0 +1,51 @@
+{
+  "id": "MC1496P",
+  "kind": "ic",
+  "description": "Balanced modulator/demodulator",
+  "manufacturer": "onsemi",
+  "partNumber": "MC1496P",
+  "printedAs": ["MC1496"],
+  "note": "There is no positive supply pin: the positive supply reaches the chip through the load resistors on the outputs (pins 6 and 12) and the bias resistors on the inputs, as in the datasheet's circuits.",
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "Signal Input", "type": "input" },
+    { "number": 2, "name": "Gain Adjust", "type": "terminal" },
+    { "number": 3, "name": "Gain Adjust2", "type": "terminal" },
+    { "number": 4, "name": "Signal Input2", "type": "input" },
+    { "number": 5, "name": "Bias", "type": "terminal" },
+    { "number": 6, "name": "Output", "type": "output" },
+    { "number": 7, "name": "NC", "type": "nc" },
+    { "number": 8, "name": "Input Carrier", "type": "input" },
+    { "number": 9, "name": "NC", "type": "nc" },
+    { "number": 10, "name": "Carrier Input", "type": "input" },
+    { "number": 11, "name": "NC", "type": "nc" },
+    { "number": 12, "name": "Output2", "type": "output" },
+    { "number": 13, "name": "NC", "type": "nc" },
+    { "number": 14, "name": "VEE", "type": "negative-supply" }
+  ],
+  "source": {
+    "title": "MC1496, MC1496B Balanced Modulators/Demodulators",
+    "document": "MC1496/D",
+    "revision": "Rev. 11, September 2025",
+    "url": "https://www.onsemi.com/pdf/datasheet/mc1496-d.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Page 1, Pin Connections (PDIP-14 and SOIC-14); the datasheet prints pin 8 as Input Carrier and pin 10 as Carrier Input, and the second Signal Input (pin 4), Gain Adjust (pin 3) and Output (pin 12) get a 2; N/C pins are NC",
+    "limitsPage": 2,
+    "limitsReference": "Maximum Ratings: 30 Vdc applied voltage between the listed pin pairs (none of them pin 14); the datasheet gives no supply range, only the test conditions VCC = 12 V, VEE = -8 V on page 3, so no limits are stored",
+    "packagePage": 14,
+    "packageReference": "Ordering Information on page 12 lists MC1496P as PDIP-14 (marked DISCONTINUED); case outline 646-06 on page 14 shows PDIP-14 with 0.300 inch row spacing"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, and the package on pages 12 and 14 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

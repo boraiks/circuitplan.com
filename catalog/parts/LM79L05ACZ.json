@@ -1,0 +1,45 @@
+{
+  "id": "LM79L05ACZ",
+  "kind": "ic",
+  "description": "-5 V regulator, small",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "LM79L05ACZ",
+  "printedAs": ["79L05", "LM79L05", "LM79L05A", "MC79L05", "MC79L05A", "L79L05", "UA79L05"],
+  "family": "regulator",
+  "outputVolts": -5,
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "GND", "type": "ground" },
+    { "number": 2, "name": "IN", "type": "negative-supply" },
+    { "number": 3, "name": "OUT", "type": "output" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 7.5, "max": 20 },
+    "absoluteMaxSupplyVolts": 35
+  },
+  "source": {
+    "title": "LM79LXXAC Series 3-Terminal Negative Regulators",
+    "document": "SNOSBR8K",
+    "revision": "K, revised April 2013",
+    "url": "https://www.ti.com/lit/ds/symlink/lm79l.pdf",
+    "pinoutPage": 2,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "Figure 4, 3-lead TO-226 (LP), bottom view, drawn with the flat side at the top: GND, -VIN, -VOUT from the left, which is the same order with the flat side towards you and legs down (no pin numbers printed)",
+    "limitsPage": 3,
+    "limitsReference": "Absolute Maximum Ratings (-35 V) and the -5 V output voltage, -20 V to -7.5 V in for 1 mA to 100 mA, on page 3",
+    "packagePage": 9,
+    "packageReference": "Package option addendum: LM79L05ACZ/NOPB is TO-92 (LP), 3 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 2, the limits on page 3, and the package on page 9 of the PDF. -VIN and -VOUT are IN and OUT here."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the input range (-7.5 to -20 V, at most -35 V) were the same."
+    }
+  ]
+}

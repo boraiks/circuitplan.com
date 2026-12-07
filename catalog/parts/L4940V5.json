@@ -1,0 +1,44 @@
+{
+  "id": "L4940V5",
+  "kind": "ic",
+  "description": "5 V regulator, low dropout",
+  "manufacturer": "STMicroelectronics",
+  "partNumber": "L4940V5",
+  "family": "regulator",
+  "outputVolts": 5,
+  "package": { "type": "TO-220", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "IN", "type": "supply" },
+    { "number": 2, "name": "GND", "type": "ground" },
+    { "number": 3, "name": "OUT", "type": "output" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 6.5, "max": 17 },
+    "absoluteMaxSupplyVolts": 30
+  },
+  "source": {
+    "title": "L4940 1.5 A very low drop voltage regulator IC",
+    "document": "DocID2141",
+    "revision": "Rev 14, April 2015",
+    "url": "https://www.st.com/resource/en/datasheet/l4940.pdf",
+    "pinoutPage": 4,
+    "pinoutView": "MARKING_TOWARDS_YOU",
+    "pinoutReference": "Figure 2, pin connections (top view), TO-220: drawn on its side with the legs to the right, OUTPUT, GROUND, INPUT from the top, no pin numbers. Turned so the legs point down, INPUT is on the left and OUTPUT on the right; the TO-220 outline (Figure 28, page 16) numbers the legs 1, 2, 3 from the left in the same front view",
+    "limitsPage": 7,
+    "limitsReference": "Absolute Maximum Ratings on page 5: forward input voltage 30 V; Table 4 (L4940#5) on page 7: output voltage held for VI = 6.5 V to 15 V, maximum input voltage 17 V",
+    "packagePage": 1,
+    "packageReference": "Table 1 device summary: L4940V5 is the TO-220 order code for 5 V; TO-220 (dual gauge) outline in Figure 28 on page 16"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on pages 4 and 16, the limits on pages 5 and 7, and the package on pages 1 and 16 of the PDF. INPUT, GROUND and OUTPUT are IN, GND and OUT here."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same. It gave 6.5 V to 15 V, the range over which page 7 holds the output at full current; this file ends at 17 V, the maximum input voltage on the same page. The bottom of the range and the absolute maximum were the same."
+    }
+  ]
+}

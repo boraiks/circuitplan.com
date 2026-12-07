@@ -1,0 +1,55 @@
+{
+  "id": "SN74121N",
+  "kind": "ic",
+  "description": "Monostable with Schmitt-trigger input",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74121N",
+  "printedAs": ["74121"],
+  "note": "Wire Rint to VCC to use the internal 2 kΩ timing resistor, or put your own from Rext/Cext to VCC; the timing capacitor goes between Cext (its + leg) and Rext/Cext.",
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "Q'", "type": "output" },
+    { "number": 2, "name": "NC", "type": "nc" },
+    { "number": 3, "name": "A1", "type": "input" },
+    { "number": 4, "name": "A2", "type": "input" },
+    { "number": 5, "name": "B", "type": "input" },
+    { "number": 6, "name": "Q", "type": "output" },
+    { "number": 7, "name": "GND", "type": "ground" },
+    { "number": 8, "name": "NC", "type": "nc" },
+    { "number": 9, "name": "Rint", "type": "terminal" },
+    { "number": 10, "name": "Cext", "type": "terminal" },
+    { "number": 11, "name": "Rext/Cext", "type": "terminal" },
+    { "number": 12, "name": "NC", "type": "nc" },
+    { "number": 13, "name": "NC", "type": "nc" },
+    { "number": 14, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "Monostable Multivibrators With Schmitt-Trigger Inputs",
+    "document": "SDLS042A",
+    "revision": "A, revised May 2005",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74121.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The top-view drawing for the SN74121 (N package)",
+    "limitsPage": 3,
+    "limitsReference": "Absolute maximum ratings and recommended operating conditions on page 3 (74 Family rows)",
+    "packagePage": 15,
+    "packageReference": "Package option addendum: SN74121N is PDIP (N), 14 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 3, and the package on page 15 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

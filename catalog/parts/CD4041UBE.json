@@ -1,0 +1,54 @@
+{
+  "id": "CD4041UBE",
+  "kind": "ic",
+  "description": "Four true/complement buffers",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4041UBE",
+  "printedAs": ["4041", "CD4041", "CD4041UB", "4041UB", "MC14041", "MC14041UB", "HCF4041"],
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "E", "type": "output", "unit": 1 },
+    { "number": 2, "name": "F", "type": "output", "unit": 1 },
+    { "number": 3, "name": "A", "type": "input", "unit": 1 },
+    { "number": 4, "name": "G", "type": "output", "unit": 2 },
+    { "number": 5, "name": "H", "type": "output", "unit": 2 },
+    { "number": 6, "name": "B", "type": "input", "unit": 2 },
+    { "number": 7, "name": "VSS", "type": "ground" },
+    { "number": 8, "name": "K", "type": "output", "unit": 3 },
+    { "number": 9, "name": "L", "type": "output", "unit": 3 },
+    { "number": 10, "name": "C", "type": "input", "unit": 3 },
+    { "number": 11, "name": "M", "type": "output", "unit": 4 },
+    { "number": 12, "name": "N", "type": "output", "unit": 4 },
+    { "number": 13, "name": "D", "type": "input", "unit": 4 },
+    { "number": 14, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS Quad True/Complement Buffer, CD4041UB Types",
+    "document": "SCHS039C",
+    "revision": "C, revised September 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4041ub.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Top view terminal assignment (E = A, F = A-bar and so on), checked against the functional diagram with the pin numbers",
+    "limitsPage": 1,
+    "limitsReference": "Maximum ratings and recommended operating conditions",
+    "packagePage": 4,
+    "packageReference": "Package option addendum: CD4041UBE is PDIP (N), 14 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 1, and the package on page 4 of the PDF. The page is a scan; the terminal assignment and the functional diagram give the same pin numbers. Each buffer has a true output (E, G, K, M) and a complement output (F, H, L, N)."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

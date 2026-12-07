@@ -1,0 +1,41 @@
+{
+  "id": "BT137-600E",
+  "kind": "ic",
+  "description": "Sensitive-gate triac, 8 A, 600 V",
+  "manufacturer": "WeEn Semiconductors",
+  "partNumber": "BT137-600E",
+  "printedAs": ["BT137", "BT137-600"],
+  "note": "The metal tab is joined to MT2. This E version turns on with at most 10 mA into its gate (25 mA when MT2 is negative and the gate positive); a BT137-600 without the E needs more.",
+  "family": "triac",
+  "package": { "type": "TO-220", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "MT1", "type": "terminal" },
+    { "number": 2, "name": "MT2", "type": "terminal" },
+    { "number": 3, "name": "G", "type": "terminal" }
+  ],
+  "source": {
+    "title": "BT137-600E 4Q Triac",
+    "document": "BT137-600E",
+    "revision": "Rev.01, 15 March 2018",
+    "url": "https://www.ween-semi.com/datasheet/BT137-600E.pdf",
+    "pinoutPage": 2,
+    "pinoutView": "MARKING_TOWARDS_YOU",
+    "pinoutReference": "Table 2 pinning information: pin 1 T1 (main terminal 1), pin 2 T2 (main terminal 2), pin 3 G (gate), mb (mounting base) T2. The simplified outline is the front view, mounting hole at the top and legs 1, 2, 3 from the left. T1 is stored as MT1 and T2 as MT2. The tab is MT2 (mb row of Table 2, page 2).",
+    "limitsPage": 1,
+    "limitsReference": "Table 1 quick reference data: VDRM 600 V, IT(RMS) 8 A; IGT max 10 mA (T2+ G+, T2+ G-, T2- G-) and 25 mA (T2- G+)",
+    "packagePage": 10,
+    "packageReference": "SOT78 (3-lead TO-220AB) package outline, front view with legs 1, 2, 3 from the left; Table 3 on page 2: BT137-600E is TO-220AB, SOT78"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins and the tab on page 2, and the package on page 10 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

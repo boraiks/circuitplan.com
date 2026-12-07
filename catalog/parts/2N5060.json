@@ -1,0 +1,41 @@
+{
+  "id": "2N5060",
+  "kind": "ic",
+  "description": "Sensitive-gate SCR, 0.8 A, 30 V",
+  "manufacturer": "onsemi",
+  "partNumber": "2N5060",
+  "printedAs": ["2N5060G"],
+  "note": "It blocks at most 30 V. Its gate needs only 200 µA, so a resistor from a logic output is enough.",
+  "family": "scr",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "K", "type": "terminal" },
+    { "number": 2, "name": "G", "type": "terminal" },
+    { "number": 3, "name": "A", "type": "terminal" }
+  ],
+  "source": {
+    "title": "Sensitive Gate Silicon Controlled Rectifiers, 2N5060 Series",
+    "document": "2N5060/D",
+    "revision": "Rev. 11, October 2024",
+    "url": "https://www.onsemi.com/download/data-sheet/pdf/2n5060-d.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "Pin assignment table with 1 cathode, 2 gate, 3 anode, and the TO-92 drawing (case 29, style 10)",
+    "limitsPage": 1,
+    "limitsReference": "Maximum ratings: VDRM 30 V for the 2N5060, 0.8 A RMS; features: gate trigger current 200 µA maximum",
+    "packagePage": 7,
+    "packageReference": "Case 29-11 outline; style 10 on page 8"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pin assignment on page 1, style 10 on page 8 and the package on page 7 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

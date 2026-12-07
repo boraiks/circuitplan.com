@@ -186,7 +186,7 @@ export function matchPart(printed: string, catalog: Catalog): { entry?: CatalogE
   return same.length === 1 ? { entry: same[0], widened: true } : { widened: false };
 }
 
-const LEGS_DIFFER = new Set(['transistor', 'mosfet', 'jfet']);
+const LEGS_DIFFER = new Set(['transistor', 'mosfet', 'jfet', 'scr', 'triac', 'put', 'ujt']);
 
 // What a chip is called whoever makes it: "DM74LS00N" and "SN74LS00D" are 74LS00, "HEF4011BP"
 // is 4011, "L7805CV" is 7805. Any other name only loses the letters at its end,

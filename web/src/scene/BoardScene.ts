@@ -41,6 +41,9 @@ const POLARITY: Partial<Record<PlacedPart['kind'], Record<string, '+' | '-'>>> =
   diode: { A: '+', K: '-' },
   zener: { A: '+', K: '-' },
   'capacitor-polarized': { '+': '+', '-': '-' },
+  photodiode: { A: '+', K: '-' },
+  phototransistor: { C: '+', E: '-' },
+  microphone: { '+': '+', '-': '-' },
 };
 
 // When the finish screen's tick lands (styles.css, .finish-tick): the LEDs come on with it.
@@ -61,12 +64,16 @@ const BODY_HEIGHT: Record<PartKind, { bottom: number; top: number }> = {
   resistor: { bottom: 0.45, top: 1.45 },
   diode: { bottom: 0.5, top: 1.35 },
   zener: { bottom: 0.5, top: 1.35 },
+  diac: { bottom: 0.5, top: 1.35 },
   inductor: { bottom: 0.4, top: 1.5 },
   capacitor: { bottom: 1.75, top: 3.35 },
   photoresistor: { bottom: 1.5, top: 2.3 },
   thermistor: { bottom: 1.75, top: 3.15 },
   'capacitor-polarized': { bottom: 1.5, top: 5.6 },
   led: { bottom: 1.5, top: 4.15 },
+  photodiode: { bottom: 1.5, top: 4.15 },
+  phototransistor: { bottom: 1.5, top: 4.15 },
+  microphone: { bottom: 1.5, top: 3.3 },
   ic: { bottom: 0.45, top: 1.32 },
 };
 const WIRE_RADIUS = 0.17;
@@ -172,6 +179,14 @@ function partTip(part: PlacedPart): Tip {
       return { title: part.ref, sub: 'Diode', swatch: '#2b2d30' };
     case 'zener':
       return { title: part.ref, sub: `${part.value ?? ''} zener diode`.trim(), swatch: '#c9622c' };
+    case 'diac':
+      return { title: part.ref, sub: `${part.value ?? ''} diac`.trim(), swatch: '#3d6fb8' };
+    case 'photodiode':
+      return { title: part.ref, sub: 'Photodiode', swatch: '#dfe8ec' };
+    case 'phototransistor':
+      return { title: part.ref, sub: 'Phototransistor', swatch: '#dfe8ec' };
+    case 'microphone':
+      return { title: part.ref, sub: 'Electret microphone', swatch: '#a3a9af' };
     default:
       return { title: part.ref, sub: part.kind };
   }

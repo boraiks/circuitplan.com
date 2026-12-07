@@ -407,6 +407,35 @@ test('a KiCad transistor is read by the names of its legs, not the numbers of it
   assert.deepEqual(net('EMIT'), ['Q1.E', 'R3']);
 });
 
+test('KiCad light sensors and a microphone are read by the names of their legs', () => {
+  const pt = klib('Device:Q_Photo_NPN', [[kpin('passive', 2.54, 5.08, 270, 'C', '1'), kpin('passive', 2.54, -5.08, 90, 'E', '2')]]);
+  const pd = klib('Device:D_Photo', [[kpin('passive', -3.81, 0, 0, 'K', '1'), kpin('passive', 3.81, 0, 180, 'A', '2')]]);
+  const mk = klib('Device:Microphone_Condenser', [[kpin('passive', 0, 5.08, 270, '+', '1'), kpin('passive', 0, -5.08, 90, '-', '2')]]);
+  const sch = ksch([pt, pd, mk], [
+    ksym('Device:Q_Photo_NPN', 'Q1', 'BPW96', 50, 50), klabel('N1', 52.54, 44.92), klabel('N2', 52.54, 55.08),
+    ksym('Device:D_Photo', 'D1', 'BPV10', 30, 30), klabel('N1', 26.19, 30), klabel('N3', 33.81, 30),
+    ksym('Device:Microphone_Condenser', 'MK1', 'MIC', 70, 70), klabel('N3', 70, 64.92), klabel('N2', 70, 75.08),
+  ]);
+  const { circuit } = importSchematic([{ name: 'light.kicad_sch', text: sch }], catalog);
+  assert.deepEqual(Object.fromEntries(circuit.parts.map((p) => [p.ref, p.kind])), { Q1: 'phototransistor', D1: 'photodiode', MK1: 'microphone' });
+  const net = (name: string) => circuit.nets.find((n) => n.name === name)?.pins.sort();
+  assert.deepEqual(net('N1'), ['D1.K', 'Q1.C']);
+  assert.deepEqual(net('N2'), ['MK1.-', 'Q1.E']);
+  assert.deepEqual(net('N3'), ['D1.A', 'MK1.+']);
+});
+
+test("KiCad's DIP switch of four is the 206-4, pin by pin", () => {
+  const left = [1, 2, 3, 4].map((n) => kpin('passive', -7.62, 3.81 - (n - 1) * 2.54, 0, '~', String(n)));
+  const right = [5, 6, 7, 8].map((n) => kpin('passive', 7.62, -3.81 + (n - 5) * 2.54, 180, '~', String(n)));
+  const sw = klib('Switch:SW_DIP_x04', [[...left, ...right]]);
+  const sch = ksch([sw, RES], [ksym('Switch:SW_DIP_x04', 'SW1', 'SW_DIP_x04', 50, 50), klabel('A', 42.38, 46.19), klabel('B', 57.62, 46.19), ksym('demo:R', 'R1', '10k', 30, 50), klabel('A', 30, 46.19), klabel('B', 30, 53.81)]);
+  const { circuit } = importSchematic([{ name: 'dip.kicad_sch', text: sch }], catalog);
+  assert.equal(circuit.parts.find((p) => p.ref === 'SW1')?.part, '206-4');
+  const net = (name: string) => circuit.nets.find((n) => n.name === name)?.pins.filter((p) => p.startsWith('SW1')).sort();
+  assert.deepEqual(net('A'), ['SW1.1']);
+  assert.deepEqual(net('B'), ['SW1.8']);
+});
+
 test('KiCad odds and ends: no annotation, a missing symbol, sub-sheets, escaped text', () => {
   const sch = ksch([RES], [ksym('demo:R', 'R?', '1k', 0, 0), ksym('demo:R', 'R?', '2k', 20, 0), ksym('demo:Gone', 'U1', 'X', 40, 0), '(sheet (at 0 0) (size 10 10) (property "Sheetname" "Power"))']);
   const read = readKicad(sch, 'odds', catalog);

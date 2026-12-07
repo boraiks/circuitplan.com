@@ -1,0 +1,57 @@
+{
+  "id": "CD4053BE",
+  "kind": "ic",
+  "description": "Three 2-channel analog multiplexers",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4053BE",
+  "printedAs": ["4053", "CD4053", "CD4053B", "4053B", "HEF4053", "HEF4053B", "MC14053", "MC14053B", "HCF4053"],
+  "note": "On a single supply, tie VEE (pin 7) to VSS (ground) as well; the switched signals can swing from VEE to VDD.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "BY IN/OUT", "type": "input-output", "unit": 2 },
+    { "number": 2, "name": "BX IN/OUT", "type": "input-output", "unit": 2 },
+    { "number": 3, "name": "CY IN/OUT", "type": "input-output", "unit": 3 },
+    { "number": 4, "name": "CX OR CY OUT/IN", "type": "input-output", "unit": 3 },
+    { "number": 5, "name": "CX IN/OUT", "type": "input-output", "unit": 3 },
+    { "number": 6, "name": "INH", "type": "input" },
+    { "number": 7, "name": "VEE", "type": "negative-supply" },
+    { "number": 8, "name": "VSS", "type": "ground" },
+    { "number": 9, "name": "C", "type": "input", "unit": 3 },
+    { "number": 10, "name": "B", "type": "input", "unit": 2 },
+    { "number": 11, "name": "A", "type": "input", "unit": 1 },
+    { "number": 12, "name": "AX IN/OUT", "type": "input-output", "unit": 1 },
+    { "number": 13, "name": "AY IN/OUT", "type": "input-output", "unit": 1 },
+    { "number": 14, "name": "AX OR AY OUT/IN", "type": "input-output", "unit": 1 },
+    { "number": 15, "name": "BX OR BY OUT/IN", "type": "input-output", "unit": 2 },
+    { "number": 16, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 20 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CD405xB CMOS Single 8-Channel Analog Multiplexer or Demultiplexer With Logic-Level Conversion",
+    "document": "SCHS047O",
+    "revision": "O, revised May 2026",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4053b.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Figure 4-3: CD4053B top view (page 3), with the names of Table 4-3, Pin Functions CD4053B (page 4)",
+    "limitsPage": 1,
+    "limitsReference": "Features: single supply 3 V to 20 V, dual supply ±3 V to ±10 V (page 1); Recommended Operating Conditions (5.3, page 5) give no supply range; Absolute Maximum Ratings (5.1, page 5): 20 V from V+ to V-",
+    "packagePage": 24,
+    "packageReference": "Package option addendum: CD4053BE is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on pages 3 and 4, the limits on pages 1 and 5, and the package on page 24 of the PDF. The names are those of Table 4-3; the drawing prints the same pins as by, bx, cy, ax, ay and \"OUT/IN CX OR CY\". Pieces 1 to 3 are the switches a, b and c, each with its select input A, B or C; INH is shared."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. It found the same pins and the same 3 to 20 V supply from the features on page 1, but took the names from Figure 4-3, which prints them in lower case and in another word order (by, OUT/IN CX OR CY). The names here are Table 4-3's, for the same pins."
+    }
+  ]
+}

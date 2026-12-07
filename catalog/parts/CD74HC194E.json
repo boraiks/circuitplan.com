@@ -1,0 +1,56 @@
+{
+  "id": "CD74HC194E",
+  "kind": "ic",
+  "description": "4-bit shift register, both directions",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD74HC194E",
+  "printedAs": ["74HC194"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "MR'", "type": "input" },
+    { "number": 2, "name": "DSR", "type": "input" },
+    { "number": 3, "name": "D0", "type": "input" },
+    { "number": 4, "name": "D1", "type": "input" },
+    { "number": 5, "name": "D2", "type": "input" },
+    { "number": 6, "name": "D3", "type": "input" },
+    { "number": 7, "name": "DSL", "type": "input" },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "S0", "type": "input" },
+    { "number": 10, "name": "S1", "type": "input" },
+    { "number": 11, "name": "CP", "type": "input" },
+    { "number": 12, "name": "Q3", "type": "output" },
+    { "number": 13, "name": "Q2", "type": "output" },
+    { "number": 14, "name": "Q1", "type": "output" },
+    { "number": 15, "name": "Q0", "type": "output" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 6 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "CD54HC194, CD74HC194, CD74HCT194 High-Speed CMOS Logic 4-Bit Bidirectional Universal Shift Register",
+    "document": "SCHS164G",
+    "revision": "G, revised May 2006",
+    "url": "https://www.ti.com/lit/ds/symlink/cd74hc194.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Pinout on page 1: CD74HC194 (PDIP, SOIC, SOP, TSSOP) top view",
+    "limitsPage": 3,
+    "limitsReference": "Absolute Maximum Ratings and Operating Conditions (HC Types)",
+    "packagePage": 8,
+    "packageReference": "Package option addendum: CD74HC194E is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 3, and the package on page 8 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

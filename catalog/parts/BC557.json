@@ -4,7 +4,7 @@
   "description": "PNP transistor",
   "manufacturer": "onsemi",
   "partNumber": "BC557",
-  "printedAs": ["BC557A", "BC557B", "BC557C", "BC556", "BC556B", "BC558", "BC558B"],
+  "printedAs": ["BC557A", "BC557B", "BC557C", "BC556", "BC556B"],
   "usual": true,
   "family": "transistor",
   "polarity": "pnp",

@@ -1,0 +1,57 @@
+{
+  "id": "CD74HC147E",
+  "kind": "ic",
+  "description": "Decimal to BCD priority encoder",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD74HC147E",
+  "printedAs": ["74HC147", "74147", "74LS147"],
+  "note": "This is the HC version of the 74147 and 74LS147: the same pins under other names, but a 2 V to 6 V supply.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "I4'", "type": "input" },
+    { "number": 2, "name": "I5'", "type": "input" },
+    { "number": 3, "name": "I6'", "type": "input" },
+    { "number": 4, "name": "I7'", "type": "input" },
+    { "number": 5, "name": "I8'", "type": "input" },
+    { "number": 6, "name": "Y2'", "type": "output" },
+    { "number": 7, "name": "Y1'", "type": "output" },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "Y0'", "type": "output" },
+    { "number": 10, "name": "I9'", "type": "input" },
+    { "number": 11, "name": "I1'", "type": "input" },
+    { "number": 12, "name": "I2'", "type": "input" },
+    { "number": 13, "name": "I3'", "type": "input" },
+    { "number": 14, "name": "Y3'", "type": "output" },
+    { "number": 15, "name": "NC", "type": "nc" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 6 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "CDx4HC147, CD74HCT147 High-Speed CMOS Logic 10- to 4-Line Priority Encoder",
+    "document": "SCHS149G",
+    "revision": "G, revised January 2025",
+    "url": "https://www.ti.com/lit/ds/symlink/cd74hc147.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 3: the top view for the N, D or PW package. Table 3-1 on the same page calls pin 9 I0, an input; the drawing and the block diagram and truth table on page 8 show it is the output Y0 (with a bar)",
+    "limitsPage": 4,
+    "limitsReference": "Absolute Maximum Ratings and Recommended Operating Conditions (HC Types)",
+    "packagePage": 13,
+    "packageReference": "Package option addendum: CD74HC147E is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 13 of the PDF. The pin positions were also compared with the SN74LS147 drawing on page 1 of TI's SDLS053B (sn74ls148.pdf): 4 5 6 7 8 C B GND A 9 1 2 3 D NC VCC, the same functions in the same places."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

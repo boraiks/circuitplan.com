@@ -1,0 +1,43 @@
+{
+  "id": "4N33",
+  "kind": "ic",
+  "description": "Optocoupler, Darlington output",
+  "manufacturer": "onsemi",
+  "partNumber": "4N33M",
+  "printedAs": ["4N32", "4N32M"],
+  "package": { "type": "DIP", "pins": 6 },
+  "pins": [
+    { "number": 1, "name": "A", "type": "terminal" },
+    { "number": 2, "name": "K", "type": "terminal" },
+    { "number": 3, "name": "NC", "type": "nc" },
+    { "number": 4, "name": "E", "type": "terminal" },
+    { "number": 5, "name": "C", "type": "terminal" },
+    { "number": 6, "name": "B", "type": "terminal", "optional": true }
+  ],
+  "source": {
+    "title": "6-Pin DIP General Purpose Photodarlington Optocoupler, 4N29M, 4N30M, 4N32M, 4N33M, H11B1M, TIL113M",
+    "document": "H11B1M/D",
+    "revision": "Rev. 2, April 2022",
+    "url": "https://www.onsemi.com/pdf/datasheet/h11b1m-d.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Schematic: 1 anode, 2 cathode, 3 N/C, 4 emitter, 5 collector, 6 base",
+    "openPinsReference": "Page 3: the dark current ICEO is given with the base open, and on page 4 the collector output current with IB = 0",
+    "limitsPage": 3,
+    "limitsReference": "Absolute maximum ratings: LED 80 mA forward, 3 V reverse; Darlington 30 V collector-emitter, 150 mA collector current; no supply pin",
+    "packagePage": 9,
+    "packageReference": "Case 646BX outline (the plain PDIP6, without S or T suffix, page 1): rows 7.62 mm apart; ordering information on page 8: 4N33M is DIP 6-pin"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 3, and the package on page 9 of the PDF. ANODE, CATHODE, EMITTER, COLLECTOR and BASE are A, K, E, C and B here, as on the 4N35."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

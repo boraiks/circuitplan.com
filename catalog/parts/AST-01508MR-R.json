@@ -1,0 +1,39 @@
+{
+  "id": "AST-01508MR-R",
+  "kind": "ic",
+  "description": "Speaker, 8 ohm, 15 mm",
+  "manufacturer": "PUI Audio",
+  "partNumber": "AST-01508MR-R",
+  "note": "It takes 0.3 W, 0.5 W at most: drive it through an amplifier such as the LM386, or through a resistor and a capacitor, never straight from a supply. It is made for 1.7 kHz and up, so low notes come out quiet.",
+  "family": "speaker",
+  "package": { "type": "SPEAKER", "pins": 2 },
+  "pins": [
+    { "number": 1, "name": "1", "type": "terminal" },
+    { "number": 2, "name": "2", "type": "terminal" }
+  ],
+  "source": {
+    "title": "AST-01508MR-R 15mm Speaker",
+    "document": "AST-01508MR-R",
+    "revision": "Drawing revision E, 3/1/2017",
+    "url": "https://puiaudio.com/file/specs-AST-01508MR-R.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Drawing: two pins, 0.8 mm across and 7.6 mm apart, with no plus or minus mark",
+    "limitsPage": 3,
+    "limitsReference": "Specifications: rated input power 0.3 W, max 0.5 W, impedance 8 ohm, frequency range 1,700 to 20,000 Hz",
+    "packagePage": 3,
+    "packageReference": "Drawing: 15 mm across, 7.5 mm high, pins 5.8 mm long"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the specifications and the drawing on page 3 of the PDF. The pins are not marked, so either is 1."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read first by another AI model from the drawing on page 3, while looking for a speaker that fits a breadboard, before this file was made. The pins, their spacing and the missing plus mark were the same."
+    }
+  ]
+}

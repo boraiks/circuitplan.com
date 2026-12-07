@@ -1,0 +1,55 @@
+{
+  "id": "LM3900N",
+  "kind": "ic",
+  "description": "Four Norton op-amps",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "LM3900N",
+  "printedAs": ["LM3900"],
+  "note": "A Norton (current-input) amplifier with its own pin order: it is not a drop-in for an LM324.",
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "1IN+", "type": "input", "unit": 1 },
+    { "number": 2, "name": "2IN+", "type": "input", "unit": 2 },
+    { "number": 3, "name": "2IN-", "type": "input", "unit": 2 },
+    { "number": 4, "name": "2OUT", "type": "output", "unit": 2 },
+    { "number": 5, "name": "1OUT", "type": "output", "unit": 1 },
+    { "number": 6, "name": "1IN-", "type": "input", "unit": 1 },
+    { "number": 7, "name": "GND", "type": "ground" },
+    { "number": 8, "name": "3IN-", "type": "input", "unit": 3 },
+    { "number": 9, "name": "3OUT", "type": "output", "unit": 3 },
+    { "number": 10, "name": "4OUT", "type": "output", "unit": 4 },
+    { "number": 11, "name": "4IN-", "type": "input", "unit": 4 },
+    { "number": 12, "name": "4IN+", "type": "input", "unit": 4 },
+    { "number": 13, "name": "3IN+", "type": "input", "unit": 3 },
+    { "number": 14, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.5, "max": 32 },
+    "absoluteMaxSupplyVolts": 36
+  },
+  "source": {
+    "title": "LM2900, LM3900 Quadruple Norton Operational Amplifiers",
+    "document": "SLOS059",
+    "revision": "revised September 1990",
+    "url": "https://www.ti.com/lit/ds/symlink/lm3900.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Page 1, N package (top view)",
+    "limitsPage": 2,
+    "limitsReference": "Absolute maximum ratings (supply voltage 36 V) and recommended operating conditions (single supply 4.5 to 32 V), LM3900 columns",
+    "packagePage": 8,
+    "packageReference": "Package option addendum: LM3900N is PDIP (N), 14 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 2, and the package on page 8 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

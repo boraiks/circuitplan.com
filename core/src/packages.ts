@@ -12,7 +12,7 @@ import type { Footprint } from './bodies.ts';
 import { dipPinPosition } from './dip.ts';
 
 export const PACKAGES = {
-  // A chip with two rows of legs, 7.62 mm apart.
+  // A chip with two rows of legs, 7.62 mm apart; a wide one (Package.wide) has them 15.24 mm apart.
   DIP: { pins: undefined },
   // A small chip for soldering, which doesn't fit a breadboard by itself. It sits on an adapter
   // board, 11 x 10 mm, that brings its legs out as two rows of pins 7.62 mm apart, numbered like
@@ -26,6 +26,12 @@ export const PACKAGES = {
   'TO-220': { pins: 3 },
   // A small power transistor without a tab that sticks out. Same way round.
   'TO-225': { pins: 3 },
+  // A small round metal can, 5.8 mm across, with a tab at its rim. Its three legs come out on a
+  // circle; they are bent into a line with the leg that lies between the other two round the
+  // circle in the middle, and the tab towards the left end of the board. Pins 1, 2, 3 are the
+  // legs from left to right then, not the maker's lead numbers: pin 1 is the outer leg on the
+  // tab's side.
+  'TO-18': { pins: 3 },
   // A trimming potentiometer, 9.5 x 4.8 mm, its three pins in line. Screw at the left end.
   TRIMMER: { pins: 3 },
   // A slide switch, 11.6 x 4 mm, its three pins in line. Either way round is the same.
@@ -37,6 +43,19 @@ export const PACKAGES = {
   DISPLAY: { pins: 10 },
   // A round buzzer, 12 mm across, its two pins 7.6 mm apart. Plus on the left.
   ROUND: { pins: 2 },
+  // A relay, 20.3 x 9.9 mm, over the channel: two rows 7.62 mm apart, with pins only where a 16-pin
+  // DIP has its pins 1, 4, 6, 8, 9, 11, 13 and 16, and numbered like them. The end with pins 1 and
+  // 16, the coil, is on the left; there the pins are 7.62 mm apart, and 5.08 mm further on.
+  RELAY: { pins: 8 },
+  // A round speaker, 15 mm across, its two pins 7.6 mm apart. They go in either side of the
+  // channel, either way round.
+  SPEAKER: { pins: 2 },
+  // A DIP switch over the channel: a row of slide switches, 9.78 mm wide, its two rows of pins
+  // 7.62 mm apart and numbered like a DIP (its datasheet only numbers the switches). The side
+  // marked ON is away from you, so switch 1 is on the left and joins pin 1 to the pin across the
+  // channel from it, the last one. 12.34 mm long with four switches, 22.50 mm with eight.
+  DIPSW4: { pins: 8 },
+  DIPSW8: { pins: 16 },
   // An Arduino Nano, 43.2 x 18 mm: two rows of fifteen pins, 15.24 mm apart, numbered like a
   // DIP seen from the top. USB socket on the right, so pin 1 (D1/TX) is at the bottom left.
   NANO: { pins: 30 },
@@ -61,7 +80,14 @@ export type PackageType = keyof typeof PACKAGES;
 export interface Package {
   type: PackageType;
   pins: number;
+  // A DIP whose two rows are 15.24 mm (0.6 inch) apart, as most chips with 24 or more pins are.
+  // It still goes over the channel, its legs in rows c and g.
+  wide?: true;
 }
+
+// The numbers its pins have: 1 to the count, except where the maker left some out.
+const NUMBERS: Partial<Record<PackageType, readonly number[]>> = { RELAY: [1, 4, 6, 8, 9, 11, 13, 16] };
+export const pinNumbers = (p: Package): number[] => [...(NUMBERS[p.type] ?? Array.from({ length: p.pins }, (_, i) => i + 1))];
 
 interface Shape {
   columns: number;
@@ -91,9 +117,22 @@ const ADAPTER = { length: 11 / 2.54, width: 10 / 2.54 };
 
 // Where a chip's body, or its adapter board, lies.
 function chipBody(p: Package, c: number): Footprint {
-  if (p.type === 'DIP') return chipFootprint(c, p.pins);
+  if (p.type === 'DIP') return chipFootprint(c, p.pins, p.wide);
   const x = c + (p.pins / 2 - 1) / 2;
   return { shape: 'box', minX: x - ADAPTER.length / 2, maxX: x + ADAPTER.length / 2, minZ: MIDDLE - ADAPTER.width / 2, maxZ: MIDDLE + ADAPTER.width / 2 };
+}
+
+// A DIP switch sits like a chip, its body 9.78 mm across the channel.
+function dipSwitch(pins: number, length: number): Shape {
+  const middle = (pins / 2 - 1) / 2;
+  return {
+    columns: pins / 2,
+    at: (pin) => {
+      const at = dipPinPosition(pin, pins);
+      return { column: at.column, row: at.row === 'bottom' ? 'f' : 'e' };
+    },
+    body: (c) => ({ shape: 'box', minX: c + middle - length / 2.54 / 2, maxX: c + middle + length / 2.54 / 2, minZ: MIDDLE - 9.78 / 2.54 / 2, maxZ: MIDDLE + 9.78 / 2.54 / 2 }),
+  };
 }
 
 const SHAPES: Record<DevicePackage, Shape> = {
@@ -108,6 +147,12 @@ const SHAPES: Record<DevicePackage, Shape> = {
     columns: 5,
     at: (pin) => ({ column: pin, row: 'f' }),
     body: (c) => ({ shape: 'box', minX: c + 2 - 2.1, maxX: c + 2 + 2.1, minZ: F - 1.1, maxZ: F + 1.1 }),
+  },
+  // A can 5.8 mm across over the middle leg.
+  'TO-18': {
+    columns: 3,
+    at: (pin) => ({ column: pin - 1, row: 'f' }),
+    body: (c) => ({ shape: 'circle', x: c + 1, z: F, r: 1.14 }),
   },
   // Body at most 7.8 x 3 mm.
   'TO-225': {
@@ -154,6 +199,24 @@ const SHAPES: Record<DevicePackage, Shape> = {
     at: (pin) => ({ column: pin === 1 ? 1 : 4, row: 'f' }),
     body: (c) => ({ shape: 'circle', x: c + 2.5, z: F, r: 2.36 }),
   },
+  // Its pins sit 1.3 mm in from the short ends.
+  RELAY: {
+    columns: 8,
+    at: (pin) => {
+      const at = dipPinPosition(pin, 16);
+      return { column: at.column, row: at.row === 'bottom' ? 'f' : 'e' };
+    },
+    body: (c) => ({ shape: 'box', minX: c + 3.5 - 4, maxX: c + 3.5 + 4, minZ: MIDDLE - 1.95, maxZ: MIDDLE + 1.95 }),
+  },
+  DIPSW4: dipSwitch(8, 12.34),
+  DIPSW8: dipSwitch(16, 22.5),
+  // Pins in e and f of the middle column, the body round them. Three columns on either side keep
+  // its edge clear of the next part.
+  SPEAKER: {
+    columns: 7,
+    at: (pin) => ({ column: 3, row: pin === 1 ? 'e' : 'f' }),
+    body: (c) => ({ shape: 'circle', x: c + 3, z: MIDDLE, r: 2.95 }),
+  },
 };
 
 export const columnsOf = (p: Package): number => (p.type === 'DIP' || p.type === 'SOIC' ? p.pins / 2 : isBeside(p.type) ? notOnTheBoard(p) : SHAPES[p.type].columns);
@@ -161,11 +224,11 @@ export const columnsOf = (p: Package): number => (p.type === 'DIP' || p.type ===
 export function pinHole(p: Package, pin: number, startCol: number): Hole {
   if (p.type === 'DIP' || p.type === 'SOIC') {
     const at = dipPinPosition(pin, p.pins);
+    if (p.wide) return hole(startCol + at.column, at.row === 'bottom' ? 'g' : 'c');
     return hole(startCol + at.column, at.row === 'bottom' ? 'f' : 'e');
   }
   if (isBeside(p.type)) return notOnTheBoard(p);
-  const count = PACKAGES[p.type].pins;
-  if (!Number.isInteger(pin) || pin < 1 || pin > count) throw new RangeError(`Pin ${pin} does not exist on a ${p.type}`);
+  if (!pinNumbers(p).includes(pin)) throw new RangeError(`Pin ${pin} does not exist on a ${p.type}`);
   const at = SHAPES[p.type].at(pin);
   return hole(startCol + at.column, at.row);
 }
@@ -173,11 +236,12 @@ export function pinHole(p: Package, pin: number, startCol: number): Hole {
 export const bodyOf = (p: Package, startCol: number): Footprint =>
   p.type === 'DIP' || p.type === 'SOIC' ? chipBody(p, startCol) : isBeside(p.type) ? notOnTheBoard(p) : SHAPES[p.type].body(startCol);
 
-// Holes the body lies over, so nothing can be pushed in there.
+// Holes the body lies over, so nothing can be pushed in there. A chip lies over the channel,
+// unless it is a wide one.
 export function coveredHoles(p: Package, startCol: number): Hole[] {
-  if (isChip(p)) return [];
+  if (isChip(p) && !p.wide) return [];
   const body = bodyOf(p, startCol);
-  const pins = new Set(Array.from({ length: p.pins }, (_, i) => key(pinHole(p, i + 1, startCol))));
+  const pins = new Set(pinNumbers(p).map((n) => key(pinHole(p, n, startCol))));
   const out: Hole[] = [];
   // A hole half under the edge is no use either.
   const EDGE = 0.2;

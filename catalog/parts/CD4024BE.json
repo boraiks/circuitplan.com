@@ -1,0 +1,54 @@
+{
+  "id": "CD4024BE",
+  "kind": "ic",
+  "description": "7-stage binary counter",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4024BE",
+  "printedAs": ["4024", "CD4024", "CD4024B", "4024B", "HEF4024", "HEF4024B", "MC14024", "MC14024B", "HCF4024"],
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "φ", "type": "input" },
+    { "number": 2, "name": "RESET", "type": "input" },
+    { "number": 3, "name": "Q7", "type": "output" },
+    { "number": 4, "name": "Q6", "type": "output" },
+    { "number": 5, "name": "Q5", "type": "output" },
+    { "number": 6, "name": "Q4", "type": "output" },
+    { "number": 7, "name": "VSS", "type": "ground" },
+    { "number": 8, "name": "NC", "type": "nc" },
+    { "number": 9, "name": "Q3", "type": "output" },
+    { "number": 10, "name": "NC", "type": "nc" },
+    { "number": 11, "name": "Q2", "type": "output" },
+    { "number": 12, "name": "Q1", "type": "output" },
+    { "number": 13, "name": "NC", "type": "nc" },
+    { "number": 14, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS Ripple-Carry Binary Counter/Dividers, CD4020B, CD4024B, CD4040B Types",
+    "document": "SCHS030D",
+    "revision": "D, revised December 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4024b.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal assignments: CD4024B (top view), checked against the CD4024B functional diagram (NC = 8, 10, 13)",
+    "limitsPage": 2,
+    "limitsReference": "Recommended operating conditions on page 2; maximum ratings (DC supply -0.5 V to +20 V) on page 1",
+    "packagePage": 5,
+    "packageReference": "Package option addendum: CD4024BE is PDIP (N), 14 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 1 and 2, and the package on page 5 of the PDF. Pin 1 is the clock input, printed as φ (INPUT PULSES in the functional diagram); pins 8, 10 and 13 are not connected."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

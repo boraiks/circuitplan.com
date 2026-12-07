@@ -1,0 +1,55 @@
+{
+  "id": "CD4078BE",
+  "kind": "ic",
+  "description": "8-input NOR/OR gate",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4078BE",
+  "printedAs": ["4078", "CD4078", "CD4078B", "4078B", "HEF4078", "HEF4078B", "MC14078", "MC14078B", "HCF4078"],
+  "note": "Pin 13 (J) is the NOR of the eight inputs and pin 1 (K) is their OR.",
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "K", "type": "output" },
+    { "number": 2, "name": "A", "type": "input" },
+    { "number": 3, "name": "B", "type": "input" },
+    { "number": 4, "name": "C", "type": "input" },
+    { "number": 5, "name": "D", "type": "input" },
+    { "number": 6, "name": "NC", "type": "nc" },
+    { "number": 7, "name": "VSS", "type": "ground" },
+    { "number": 8, "name": "NC", "type": "nc" },
+    { "number": 9, "name": "E", "type": "input" },
+    { "number": 10, "name": "F", "type": "input" },
+    { "number": 11, "name": "G", "type": "input" },
+    { "number": 12, "name": "H", "type": "input" },
+    { "number": 13, "name": "J", "type": "output" },
+    { "number": 14, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS 8-Input NOR/OR Gate, CD4078B Types",
+    "document": "SCHS059C",
+    "revision": "C, revised September 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4078b.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal assignment (top view) of the CD4078B; the functional diagram on page 1 agrees",
+    "limitsPage": 1,
+    "limitsReference": "Maximum ratings and recommended operating conditions",
+    "packagePage": 4,
+    "packageReference": "Package option addendum: CD4078BE is PDIP (N), 14 pins, status NRND"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on page 1, and the package on page 4 of the PDF. Pin 13 is printed \"J = A+B+...+H\" with a bar (NOR) and pin 1 \"K = A+B+...+H\" (OR). It has two different outputs, so it has no gate and no units."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

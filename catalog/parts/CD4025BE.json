@@ -1,0 +1,55 @@
+{
+  "id": "CD4025BE",
+  "kind": "ic",
+  "description": "Three 3-input NOR gates",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4025BE",
+  "printedAs": ["4025", "CD4025", "CD4025B", "4025B", "HEF4025", "HEF4025B", "MC14025", "MC14025B", "HCF4025"],
+  "gate": "nor",
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "A", "type": "input", "unit": 1 },
+    { "number": 2, "name": "B", "type": "input", "unit": 1 },
+    { "number": 3, "name": "D", "type": "input", "unit": 2 },
+    { "number": 4, "name": "E", "type": "input", "unit": 2 },
+    { "number": 5, "name": "F", "type": "input", "unit": 2 },
+    { "number": 6, "name": "K", "type": "output", "unit": 2 },
+    { "number": 7, "name": "VSS", "type": "ground" },
+    { "number": 8, "name": "C", "type": "input", "unit": 1 },
+    { "number": 9, "name": "J", "type": "output", "unit": 1 },
+    { "number": 10, "name": "L", "type": "output", "unit": 3 },
+    { "number": 11, "name": "I", "type": "input", "unit": 3 },
+    { "number": 12, "name": "H", "type": "input", "unit": 3 },
+    { "number": 13, "name": "G", "type": "input", "unit": 3 },
+    { "number": 14, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS NOR Gates, CD4001B, CD4002B, CD4025B Types",
+    "document": "SCHS015C",
+    "revision": "C, revised August 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4025b.pdf",
+    "pinoutPage": 4,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal assignments (top view) of the CD4025B; the CD4025B functional diagram on page 1 agrees",
+    "limitsPage": 2,
+    "limitsReference": "Recommended operating conditions and maximum ratings",
+    "packagePage": 6,
+    "packageReference": "Package option addendum: CD4025BE is PDIP (N), 14 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 4, the limits on page 2, and the package on page 6 of the PDF. The outputs printed \"J = A+B+C\", \"K = D+E+F\" and \"L = G+H+I\" (with a bar) are J, K and L here."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

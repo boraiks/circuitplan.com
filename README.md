@@ -23,7 +23,7 @@ It picks a hole for every leg, lays out the wires (jumper or flat) and shows the
 Files are read in your browser without AI. Photos are read with Claude, and you compare each part with
 your photo before you build.
 
-It knows 145 parts, from resistors and 555s to logic chips, plus the Arduino Uno and Nano, two ESP32
+It knows 453 parts, from resistors and 555s to logic chips, plus the Arduino Uno and Nano, two ESP32
 boards and the Raspberry Pi Pico. The list, with datasheets, is in [`catalog/`](catalog/).
 
 ## Limits

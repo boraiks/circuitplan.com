@@ -1,0 +1,57 @@
+{
+  "id": "CD4044BE",
+  "kind": "ic",
+  "description": "Four NAND R/S latches with 3-state outputs",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4044BE",
+  "printedAs": ["4044", "CD4044", "CD4044B", "4044B", "HEF4044", "HEF4044B", "MC14044", "MC14044B", "HCF4044"],
+  "note": "S and R are active low (a low sets or resets the latch), and ENABLE (pin 5) must be high for the Q outputs to drive; low leaves them open.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "Q4", "type": "output" },
+    { "number": 2, "name": "NC", "type": "nc" },
+    { "number": 3, "name": "S1", "type": "input" },
+    { "number": 4, "name": "R1", "type": "input" },
+    { "number": 5, "name": "ENABLE", "type": "input" },
+    { "number": 6, "name": "R2", "type": "input" },
+    { "number": 7, "name": "S2", "type": "input" },
+    { "number": 8, "name": "VSS", "type": "ground" },
+    { "number": 9, "name": "Q2", "type": "output" },
+    { "number": 10, "name": "Q3", "type": "output" },
+    { "number": 11, "name": "S3", "type": "input" },
+    { "number": 12, "name": "R3", "type": "input" },
+    { "number": 13, "name": "Q1", "type": "output" },
+    { "number": 14, "name": "R4", "type": "input" },
+    { "number": 15, "name": "S4", "type": "input" },
+    { "number": 16, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS Quad 3-State R/S Latches, CD4043B, CD4044B Types",
+    "document": "SCHS041D",
+    "revision": "D, revised October 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4044b.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal assignments: CD4044B (top view, the right-hand one), checked against the CD4044B functional diagram (not the CD4043B one above it)",
+    "limitsPage": 1,
+    "limitsReference": "Maximum ratings and recommended operating conditions on page 1",
+    "packagePage": 17,
+    "packageReference": "Package option addendum (dated 18-Sep-2026): CD4044BE is PDIP (N), 16 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 1, and the package on page 17 of the PDF. The PDF also holds an older addendum on page 6 that lists CD4044BE as an active PDIP (N) too. Pin 2 is NC. S and R carry no bar in the drawings; the CD4044B truth table shows them active low. The four latches share ENABLE, so no pin has a unit, as in CD4043BE."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

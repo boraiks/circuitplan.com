@@ -1,0 +1,57 @@
+{
+  "id": "CD74HC4020E",
+  "kind": "ic",
+  "description": "14-stage binary counter",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD74HC4020E",
+  "printedAs": ["74HC4020"],
+  "note": "Takes 2 V to 6 V only, so not the 9 V or 12 V a CD4020B circuit may use, and there are no Q2 and Q3 pins.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "Q12", "type": "output" },
+    { "number": 2, "name": "Q13", "type": "output" },
+    { "number": 3, "name": "Q14", "type": "output" },
+    { "number": 4, "name": "Q6", "type": "output" },
+    { "number": 5, "name": "Q5", "type": "output" },
+    { "number": 6, "name": "Q7", "type": "output" },
+    { "number": 7, "name": "Q4", "type": "output" },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "Q1", "type": "output" },
+    { "number": 10, "name": "CP'", "type": "input" },
+    { "number": 11, "name": "MR", "type": "input" },
+    { "number": 12, "name": "Q9", "type": "output" },
+    { "number": 13, "name": "Q8", "type": "output" },
+    { "number": 14, "name": "Q10", "type": "output" },
+    { "number": 15, "name": "Q11", "type": "output" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 6 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "CDx4HC4020, CDx4HCT4020 High-Speed CMOS Logic 14-Stage Binary Counter",
+    "document": "SCHS201D",
+    "revision": "D, revised August 2022",
+    "url": "https://www.ti.com/lit/ds/symlink/cd74hc4020.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 4 Pin Configuration and Functions: J, N, or D package top view (a raster drawing; there is no pin table); checked against the functional block diagram on page 1 and the logic diagram on page 9",
+    "limitsPage": 4,
+    "limitsReference": "Sections 5.1 Absolute Maximum Ratings and 5.2 Recommended Operating Conditions (HC types)",
+    "packagePage": 13,
+    "packageReference": "Package option addendum: CD74HC4020E is PDIP (N), 16 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 13 of the PDF. Pin 10 carries an overbar in the top view, so it is CP' (the count advances on the falling edge, Table 7-1; the logic diagram on page 9 prints it CP with no bar). Pin 9 is printed Q1 with a prime mark after it in every drawing and in the switching table; it is not an overbar: the logic diagram drives it from the first stage through two inverters like the other outputs, and Table 7-1 says MR makes all outputs low, so it is written Q1 here, as in the CD74HC4040E file."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. It wrote pin 9 as Q1', from the small raised tick after the name in the top view on page 3. The tick is not an overbar, and pin 9 is the counter's first output (Table 7-1: MR makes all outputs low), so this file keeps Q1, as CD74HC4040E does. Every other pin and the supply range were the same."
+    }
+  ]
+}

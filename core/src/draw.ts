@@ -29,7 +29,7 @@ export interface ToDo {
   wrong?: boolean;
 }
 
-const ALL_LEGS = new Set<Family>(['transistor', 'mosfet', 'jfet', 'regulator', 'sensor', 'buzzer']);
+const ALL_LEGS = new Set<Family>(['transistor', 'mosfet', 'jfet', 'scr', 'triac', 'put', 'ujt', 'regulator', 'sensor', 'buzzer', 'speaker']);
 
 // The legs a part can't do without, where the catalog doesn't say it. The other legs of a chip
 // may stay free: the electrical checks know which ones matter.

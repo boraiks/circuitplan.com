@@ -1,0 +1,50 @@
+{
+  "id": "CA3140EZ",
+  "kind": "ic",
+  "description": "Op-amp, MOSFET inputs",
+  "manufacturer": "Renesas",
+  "partNumber": "CA3140EZ",
+  "printedAs": ["CA3140", "CA3140E", "3140"],
+  "gate": "opamp",
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "OFFSET NULL", "type": "input", "optional": true },
+    { "number": 2, "name": "IN-", "type": "input" },
+    { "number": 3, "name": "IN+", "type": "input" },
+    { "number": 4, "name": "V-", "type": "negative-supply" },
+    { "number": 5, "name": "OFFSET NULL2", "type": "input", "optional": true },
+    { "number": 6, "name": "OUT", "type": "output" },
+    { "number": 7, "name": "V+", "type": "supply" },
+    { "number": 8, "name": "STROBE", "type": "terminal", "optional": true }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4, "max": 36 },
+    "absoluteMaxSupplyVolts": 36
+  },
+  "source": {
+    "title": "CA3140, CA3140A 4.5MHz, BiMOS Operational Amplifier with MOSFET Input/Bipolar Output",
+    "document": "FN957",
+    "revision": "Rev.10.01, February 19, 2026",
+    "url": "https://www.renesas.com/en/document/dst/ca3140-ca3140a-datasheet",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Page 1, Pinout, CA3140 (PDIP, SOIC) top view; INV. INPUT is IN-, NON-INV. INPUT is IN+, OUTPUT is OUT, and the second OFFSET NULL (pin 5) is OFFSET NULL2",
+    "openPinsReference": "Page 6, Circuit Description, and page 7, Offset Voltage Nulling: pins 1 and 5 take a nulling potentiometer only when desired, and pin 8 takes an optional roll-off capacitor or pulls the output low when tied to V-",
+    "limitsPage": 3,
+    "limitsReference": "Absolute Maximum Ratings on page 3 (36 V between V+ and V-); there is no recommended-conditions table, so 4 to 36 V is the operating range stated in the description on page 1",
+    "packagePage": 2,
+    "packageReference": "Ordering Information: CA3140EZ is an 8 Ld PDIP, drawing E8.3, which page 22 shows with 0.300 inch row spacing"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 1 and 3, and the package on pages 2 and 22 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "id": "CD74HC238E",
+  "kind": "ic",
+  "description": "3-to-8 line decoder with active-high outputs",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD74HC238E",
+  "printedAs": ["74HC238"],
+  "note": "The same pins as the 74HC138, but the selected output goes high and the others stay low.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "A0", "type": "input" },
+    { "number": 2, "name": "A1", "type": "input" },
+    { "number": 3, "name": "A2", "type": "input" },
+    { "number": 4, "name": "G0'", "type": "input" },
+    { "number": 5, "name": "G1'", "type": "input" },
+    { "number": 6, "name": "G2", "type": "input" },
+    { "number": 7, "name": "Y7", "type": "output" },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "Y6", "type": "output" },
+    { "number": 10, "name": "Y5", "type": "output" },
+    { "number": 11, "name": "Y4", "type": "output" },
+    { "number": 12, "name": "Y3", "type": "output" },
+    { "number": 13, "name": "Y2", "type": "output" },
+    { "number": 14, "name": "Y1", "type": "output" },
+    { "number": 15, "name": "Y0", "type": "output" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 6 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "CDx4HC138, CDx4HCT138, CDx4HC238, CDx4HCT238 High-Speed CMOS Logic 3- to 8-Line Decoder/Demultiplexer Inverting and Noninverting",
+    "document": "SCHS147J",
+    "revision": "J, revised November 2021",
+    "url": "https://www.ti.com/lit/ds/symlink/cd74hc238.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 4: J, N, D, NS or PW package top view, shared by the '138 and '238, and the Pin Functions table",
+    "limitsPage": 4,
+    "limitsReference": "Sections 5.1 Absolute Maximum Ratings and 5.2 Recommended Operating Conditions (HC types)",
+    "packagePage": 14,
+    "packageReference": "Package option addendum: CD74HC238E is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 14 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

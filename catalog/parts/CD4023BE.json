@@ -1,0 +1,55 @@
+{
+  "id": "CD4023BE",
+  "kind": "ic",
+  "description": "Three 3-input NAND gates",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4023BE",
+  "printedAs": ["4023", "CD4023", "CD4023B", "4023B", "HEF4023", "HEF4023B", "MC14023", "MC14023B", "HCF4023"],
+  "gate": "nand",
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "A", "type": "input", "unit": 1 },
+    { "number": 2, "name": "B", "type": "input", "unit": 1 },
+    { "number": 3, "name": "D", "type": "input", "unit": 2 },
+    { "number": 4, "name": "E", "type": "input", "unit": 2 },
+    { "number": 5, "name": "F", "type": "input", "unit": 2 },
+    { "number": 6, "name": "K", "type": "output", "unit": 2 },
+    { "number": 7, "name": "VSS", "type": "ground" },
+    { "number": 8, "name": "C", "type": "input", "unit": 1 },
+    { "number": 9, "name": "J", "type": "output", "unit": 1 },
+    { "number": 10, "name": "L", "type": "output", "unit": 3 },
+    { "number": 11, "name": "I", "type": "input", "unit": 3 },
+    { "number": 12, "name": "H", "type": "input", "unit": 3 },
+    { "number": 13, "name": "G", "type": "input", "unit": 3 },
+    { "number": 14, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS NAND Gates, CD4011B, CD4012B, CD4023B Types",
+    "document": "SCHS021D",
+    "revision": "D, revised September 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4023b.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal assignments (top view) and functional diagram of the CD4023B",
+    "limitsPage": 1,
+    "limitsReference": "Maximum ratings and recommended operating conditions",
+    "packagePage": 6,
+    "packageReference": "Package option addendum: CD4023BE is PDIP (N), 14 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 1, and the package on page 6 of the PDF. The outputs printed \"J = ABC\", \"K = DEF\" and \"L = GHI\" (with a bar) are J, K and L here."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

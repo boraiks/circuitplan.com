@@ -1,0 +1,57 @@
+{
+  "id": "CD74HC4518E",
+  "kind": "ic",
+  "description": "Two BCD up-counters",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD74HC4518E",
+  "printedAs": ["74HC4518"],
+  "note": "Takes 2 V to 6 V only, so not the 9 V or 12 V a CD4518B circuit may use.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "1CP", "type": "input", "unit": 1 },
+    { "number": 2, "name": "1E", "type": "input", "unit": 1 },
+    { "number": 3, "name": "1Q0", "type": "output", "unit": 1 },
+    { "number": 4, "name": "1Q1", "type": "output", "unit": 1 },
+    { "number": 5, "name": "1Q2", "type": "output", "unit": 1 },
+    { "number": 6, "name": "1Q3", "type": "output", "unit": 1 },
+    { "number": 7, "name": "1MR", "type": "input", "unit": 1 },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "2CP", "type": "input", "unit": 2 },
+    { "number": 10, "name": "2E", "type": "input", "unit": 2 },
+    { "number": 11, "name": "2Q0", "type": "output", "unit": 2 },
+    { "number": 12, "name": "2Q1", "type": "output", "unit": 2 },
+    { "number": 13, "name": "2Q2", "type": "output", "unit": 2 },
+    { "number": 14, "name": "2Q3", "type": "output", "unit": 2 },
+    { "number": 15, "name": "2MR", "type": "input", "unit": 2 },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 6 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "CD74HC4518, CD54HC4520, CD74HC4520, CD74HCT4520 High-Speed CMOS Logic Dual Synchronous Counters",
+    "document": "SCHS216D",
+    "revision": "D, revised October 2003",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Pinout on page 1: CD74HC4518 (PDIP), CD74HC4520 and CD74HCT4520 (PDIP, SOIC) top view; checked against the functional diagram on page 2",
+    "limitsPage": 3,
+    "limitsReference": "Absolute Maximum Ratings (DC supply voltage -0.5 V to 7 V) and Operating Conditions (HC types 2 V to 6 V)",
+    "packagePage": 8,
+    "url": "https://www.ti.com/lit/ds/symlink/cd74hc4518.pdf",
+    "packageReference": "Package option addendum: CD74HC4518E is PDIP (N), 16 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 3, and the package on page 8 of the PDF. The CD74HC4518 and CD74HC4520 share this pinout (one drawing); the 4518 counts in BCD, the 4520 in binary."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

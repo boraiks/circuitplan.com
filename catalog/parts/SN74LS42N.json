@@ -1,0 +1,56 @@
+{
+  "id": "SN74LS42N",
+  "kind": "ic",
+  "description": "4-line BCD to 10-line decimal decoder",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74LS42N",
+  "printedAs": ["7442", "74LS42"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "Y0", "type": "output" },
+    { "number": 2, "name": "Y1", "type": "output" },
+    { "number": 3, "name": "Y2", "type": "output" },
+    { "number": 4, "name": "Y3", "type": "output" },
+    { "number": 5, "name": "Y4", "type": "output" },
+    { "number": 6, "name": "Y5", "type": "output" },
+    { "number": 7, "name": "Y6", "type": "output" },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "Y7", "type": "output" },
+    { "number": 10, "name": "Y8", "type": "output" },
+    { "number": 11, "name": "Y9", "type": "output" },
+    { "number": 12, "name": "D", "type": "input" },
+    { "number": 13, "name": "C", "type": "input" },
+    { "number": 14, "name": "B", "type": "input" },
+    { "number": 15, "name": "A", "type": "input" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "4-Line BCD to 10-Line Decimal Decoders",
+    "document": "SDLS109",
+    "revision": "revised March 1988",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74ls42.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The top-view drawing for the SN74LS42 (D or N package); its outputs 0 to 9 are Y0 to Y9 here",
+    "limitsPage": 6,
+    "limitsReference": "Absolute maximum ratings on page 4 and recommended operating conditions on page 6 (SN74LS42 column)",
+    "packagePage": 7,
+    "packageReference": "Package option addendum: SN74LS42N is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 4 and 6, and the package on page 7 of the PDF. The outputs 0 to 9 are Y0 to Y9 here; the logic symbol on page 2 gives the same pin numbers."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pins and the supply range were the same. It wrote the outputs as the bare digits the drawing prints, which are Y0 to Y9 here, as the SN74LS148N's inputs are I0 to I7."
+    }
+  ]
+}

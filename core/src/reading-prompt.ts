@@ -13,9 +13,12 @@ Report only what is printed on it. Never add parts, values, pin numbers or wires
 Parts
 - ref: the reference as printed (R1, C2, D1, U1). If a part has no reference, make one up in that style (G1, G2 for
   gates).
-- kind: resistor, capacitor (non-polarized), capacitor-polarized (electrolytic, a + mark or a curved plate), inductor, led, diode, zener,
-  photoresistor (LDR), thermistor, transistor (BJT), mosfet, jfet, potentiometer, button (push button), switch (slide or toggle switch),
-  display (7-segment), buzzer, ic (a chip drawn as a box, also a voltage regulator, a sensor or a microcontroller board such as an
+- kind: resistor, capacitor (non-polarized), capacitor-polarized (electrolytic, a + mark or a curved plate), inductor, led (a diode with arrows pointing out), diode, zener,
+  photoresistor (LDR), thermistor, diac (two diodes or triangles facing opposite ways with no gate), photodiode (a diode with arrows
+  pointing in), phototransistor (a transistor with arrows pointing in, often with no base lead), microphone, transistor (BJT), mosfet, jfet, scr (thyristor: a diode with a gate), triac (two thyristors back to back with one gate),
+  put (programmable unijunction: a thyristor with its gate by the anode), ujt (unijunction: a bar with a slanted emitter arrow), potentiometer, button (push
+  button), switch (slide or toggle switch), relay (a coil and the contacts it moves), display (7-segment), buzzer, speaker, ic (a chip
+  drawn as a box, also a voltage regulator, a sensor, a DIP switch drawn as a box, or a microcontroller board such as an
   Arduino), gate (one logic gate, one op-amp
   or one comparator drawn as its own symbol).
 - gate: gates only, from the shape of the symbol: and, or, not, nand, nor, xor, xnor, buffer, opamp (any triangle with a + and a -
@@ -24,10 +27,10 @@ Parts
 - polarity: transistor: npn if the arrow points away from the base, pnp if it points to it. mosfet and jfet: n or p. A circle at the
   gate of a mosfet makes it p.
 - value: exactly as printed ("4k7", "10uF", "100n", "1mH", "470"). For an LED, its colour if printed. Leave it out if none is printed.
-- partNumber: chips, gates, transistors, FETs, displays and boards, exactly as printed ("NE555", "LM741", "2N3904", "common anode",
+- partNumber: chips, gates, transistors, FETs, SCRs, relays, displays and boards, exactly as printed ("NE555", "LM741", "2N3904", "common anode",
   "Arduino Nano").
 - x, y: the centre of the symbol. Each runs from 0 (left, top) to 1000 (right, bottom), whatever the image's proportions.
-- rotation: 0 if the symbol lies flat, 90 if it stands upright. For polarized parts, where the + or anode end is:
+- rotation: 0 if the symbol lies flat, 90 if it stands upright. For polarized parts, where the + or anode end is (the collector of a phototransistor):
   0 left, 90 top, 180 right, 270 bottom. For gates, the side the inputs are on, in the same way.
 - sides: chips only, the pins drawn on each side of the symbol, top to bottom and left to right. Use the printed pin
   numbers, or the labels if there are no numbers.
@@ -37,14 +40,16 @@ Wires (nets)
 - One entry per electrical node: every pin joined by lines, dots or the same net label belongs to one entry.
 - Each pin: the part ref, and for chips the pin number printed by the lead and/or the label inside the symbol.
   For polarized parts label the leg "+"/"-" or "A"/"K" from the printed mark or the shape of the symbol (the triangle of a
-  diode or LED points from A to K). For other two-legged parts the ref is enough. Never work out a chip pin number from
+  diode, LED or photodiode points from A to K). Phototransistor: "C" and "E" (the arrow is on E). Microphone: "+" and "-". For other two-legged parts the ref is enough. Never work out a chip pin number from
   your own knowledge of the chip: give only what is printed.
   For a gate label each end "in" or "out", for an op-amp "+", "-" or "out" and its supply ends "V+" or "V-" (the
   higher and the lower voltage), and add the pin number if one is printed. Leave out pins with no wire. If
   both inputs of a gate are on one wire, list that gate twice on it.
   Keep a line over a name as a mark at its end (CLR'). Transistor: "B", "C", "E". FET: "G", "D", "S". Switch with three ends:
   "COM" for the one the lever starts at, nothing for the others. Potentiometer: "W" for the arrow, nothing for the two ends. Display: the segment ("a" to "g",
-  "dp") or "COM". Buzzer: "+" and "-". Add the pin number if one is printed.
+  "dp") or "COM". Buzzer: "+" and "-". SCR and PUT: "A", "K", "G". Triac: "MT1", "MT2", "G". UJT: "E", "B1", "B2". Relay: "COIL" for both ends of the coil, and for each switch "COM" for the
+  contact that moves, "NC" for the one it rests on and "NO" for the other; for a second switch "COM2", "NC2", "NO2". Speaker: the ref
+  is enough. Add the pin number if one is printed.
 - Also give a node with a single pin when its wire ends at a name (A, B, OUT).
 - label: the net label if one is printed, or the name its wire ends at (VCC, +9V, A, OUT). For a ground symbol, GND.
 - marks: names of signal generators, probes and meters drawn on this wire ("ripple source", "Vout probe").

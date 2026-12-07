@@ -1,0 +1,45 @@
+{
+  "id": "LM78L12ACZ",
+  "kind": "ic",
+  "description": "12 V regulator, small",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "LM78L12ACZ",
+  "printedAs": ["78L12", "LM78L12", "LM78L12A", "UA78L12", "L78L12"],
+  "family": "regulator",
+  "outputVolts": 12,
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "OUT", "type": "output" },
+    { "number": 2, "name": "GND", "type": "ground" },
+    { "number": 3, "name": "IN", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 14.5, "max": 27 },
+    "absoluteMaxSupplyVolts": 35
+  },
+  "source": {
+    "title": "LM78L 100-mA Fixed Output Linear Regulator",
+    "document": "SNVS754O",
+    "revision": "O, revised August 2026",
+    "url": "https://www.ti.com/lit/ds/symlink/lm78l.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "Figure 4-3, LP package (TO-92), bottom view, and Table 4-1: VOUT 1, GND 2, VIN 3. The figure does not show the flat side; the LP0003A outline on page 45 puts pin 1 on the left with the flat side towards you",
+    "limitsPage": 7,
+    "limitsReference": "Absolute Maximum Ratings on page 4 (35 V for the legacy chip, 45 V for the new chip); LM78L12 output voltage, 14.5 V to 27 V in, on page 7",
+    "packagePage": 35,
+    "packageReference": "Package option addendum: LM78L12ACZ/NOPB is TO-92 (LP), 3 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on pages 4 and 7, and the package on pages 35 and 45 of the PDF. VIN and VOUT are IN and OUT here."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same. It gave 14.5 V to 30 V in, with 30 V from the recommended table on page 4; this file keeps 27 V, the top of the 12 V line-regulation range on page 7, as LM78L05ACZ does. The absolute maximum was the same."
+    }
+  ]
+}

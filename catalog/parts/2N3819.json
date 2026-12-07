@@ -1,0 +1,39 @@
+{
+  "id": "2N3819",
+  "kind": "ic",
+  "description": "N-channel JFET",
+  "manufacturer": "InterFET",
+  "partNumber": "2N3819",
+  "note": "Other makers' 2N3819 may have the legs in a different order, so check the datasheet of the brand you have.",
+  "family": "jfet",
+  "polarity": "n",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "S", "type": "terminal" },
+    { "number": 2, "name": "G", "type": "terminal" },
+    { "number": 3, "name": "D", "type": "terminal" }
+  ],
+  "source": {
+    "title": "2N3819 N-Channel JFET",
+    "document": "IF35039.R00",
+    "revision": "R00, June 2019",
+    "url": "https://interfet.com/wp-content/uploads/jfet-2n3819-interfet.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "TO-92 bottom view with 1 source, 2 gate, 3 drain; the drawing has the flat side on the left and pin 1 at the bottom, so with the flat side towards you and legs down pin 1 (source) is on the left",
+    "packagePage": 4,
+    "packageReference": "TO-92 mechanical data; the ordering table on page 1 lists 2N3819 as through-hole TO-92"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, and the package on page 4 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "id": "CD74HC4051E",
+  "kind": "ic",
+  "description": "8-channel analog multiplexer",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD74HC4051E",
+  "printedAs": ["74HC4051"],
+  "note": "Wire VEE (pin 7) to GND (pin 8) unless the signals go below ground, and keep VCC at 2 V to 6 V, not the 9 V or 12 V a CD4051B circuit may use.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "CH A4 IN/OUT", "type": "input-output" },
+    { "number": 2, "name": "CH A6 IN/OUT", "type": "input-output" },
+    { "number": 3, "name": "COM OUT/IN", "type": "input-output" },
+    { "number": 4, "name": "CH A7 IN/OUT", "type": "input-output" },
+    { "number": 5, "name": "CH A5 IN/OUT", "type": "input-output" },
+    { "number": 6, "name": "E'", "type": "input" },
+    { "number": 7, "name": "VEE", "type": "negative-supply" },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "S2", "type": "input" },
+    { "number": 10, "name": "S1", "type": "input" },
+    { "number": 11, "name": "S0", "type": "input" },
+    { "number": 12, "name": "CH A3 IN/OUT", "type": "input-output" },
+    { "number": 13, "name": "CH A0 IN/OUT", "type": "input-output" },
+    { "number": 14, "name": "CH A1 IN/OUT", "type": "input-output" },
+    { "number": 15, "name": "CH A2 IN/OUT", "type": "input-output" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 6 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "CDx4HC405x, CD4HCT405x High-Speed CMOS Logic Analog Multiplexer and Demultiplexer",
+    "document": "SCHS122O",
+    "revision": "O, revised January 2026",
+    "pinoutView": "TOP_VIEW",
+    "limitsPage": 7,
+    "limitsReference": "5.4 Recommended Operating Conditions on page 7 (VCC 2 V to 6 V for HC types; VCC - VEE 2 V to 10 V; VEE 0 to -6 V) and 5.1 Absolute Maximum Ratings on page 6 (VCC -0.5 V to 7 V; VCC - VEE 10.5 V). The range stored is VCC to GND.",
+    "url": "https://www.ti.com/lit/ds/symlink/cd74hc4051.pdf",
+    "pinoutPage": 3,
+    "pinoutReference": "Figure 4-1 (CDx4HCx4051 J, N, D, NS, PW packages, top view) and Table 4-1 (Pin Functions for CDxHCx4051B); the names are the table's",
+    "packagePage": 31,
+    "packageReference": "Package option addendum: CD74HC4051E is PDIP (N), 16 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on pages 6 and 7, and the package on page 31 of the PDF. The names are those of Table 4-1, as in the CD4051BE file; Figure 4-1 prints the same pins as A0 to A7, A (COM OUT/IN), E with a bar, S0 to S2. The table writes the enable as !E (active low) and the figure as E with an overbar, so it is E'."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

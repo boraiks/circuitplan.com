@@ -1,0 +1,39 @@
+{
+  "id": "2N6028",
+  "kind": "ic",
+  "description": "Low-current programmable unijunction transistor (PUT), 40 V",
+  "manufacturer": "onsemi",
+  "partNumber": "2N6028",
+  "printedAs": ["2N6028G"],
+  "note": "Like the 2N6027, but it fires with far less current (at most 0.15 µA instead of 2 µA with RG = 1 MΩ), so it suits long delays with large resistors. Keep it under 40 V.",
+  "family": "put",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "A", "type": "terminal" },
+    { "number": 2, "name": "G", "type": "terminal" },
+    { "number": 3, "name": "K", "type": "terminal" }
+  ],
+  "source": {
+    "title": "Programmable Unijunction Transistor, 2N6027, 2N6028",
+    "document": "2N6027/D",
+    "revision": "Rev. 6, May 2006",
+    "url": "https://www.onsemi.com/download/data-sheet/pdf/2n6027-d.pdf",
+    "pinoutPage": 2,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "Pin assignment table with 1 anode, 2 gate, 3 cathode, and the TO-92 drawing (case 029, style 16). The case 029-11 outline on page 7 draws the leads from below with the flat side at the top and lead 1 on the left, which is lead 1 on the left with the flat side towards you, so no conversion was needed",
+    "packagePage": 7,
+    "packageReference": "TO-92 (TO-226AA) case 029-11 outline; style 16 on the same page; ordering information on page 6 lists 2N6028 and 2N6028G in bulk"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pin assignment on page 2, style 16 on page 7 and the package on page 7 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

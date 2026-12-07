@@ -1,0 +1,56 @@
+{
+  "id": "CD74HC390E",
+  "kind": "ic",
+  "description": "Two decade counters",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD74HC390E",
+  "printedAs": ["74HC390"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "1CLKA'", "type": "input", "unit": 1 },
+    { "number": 2, "name": "1CLR", "type": "input", "unit": 1 },
+    { "number": 3, "name": "1QA", "type": "output", "unit": 1 },
+    { "number": 4, "name": "1CLKB'", "type": "input", "unit": 1 },
+    { "number": 5, "name": "1QB", "type": "output", "unit": 1 },
+    { "number": 6, "name": "1QC", "type": "output", "unit": 1 },
+    { "number": 7, "name": "1QD", "type": "output", "unit": 1 },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "2QD", "type": "output", "unit": 2 },
+    { "number": 10, "name": "2QC", "type": "output", "unit": 2 },
+    { "number": 11, "name": "2QB", "type": "output", "unit": 2 },
+    { "number": 12, "name": "2CLKB'", "type": "input", "unit": 2 },
+    { "number": 13, "name": "2QA", "type": "output", "unit": 2 },
+    { "number": 14, "name": "2CLR", "type": "input", "unit": 2 },
+    { "number": 15, "name": "2CLKA'", "type": "input", "unit": 2 },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 2, "max": 6 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "CD74HC390, CDx4HCT390 High-Speed CMOS Logic Dual Decade Ripple Counter",
+    "document": "SCHS185E",
+    "revision": "E, revised April 2022",
+    "url": "https://www.ti.com/lit/ds/symlink/cd74hc390.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 4: the top view for the J, N or D package; the bar over CLK leaves out the leading digit and the A or B subscript",
+    "limitsPage": 4,
+    "limitsReference": "Absolute Maximum Ratings and Recommended Operating Conditions (HC Types)",
+    "packagePage": 13,
+    "packageReference": "Package option addendum: CD74HC390E is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 13 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

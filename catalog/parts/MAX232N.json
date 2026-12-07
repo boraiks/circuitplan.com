@@ -1,0 +1,56 @@
+{
+  "id": "MAX232N",
+  "kind": "ic",
+  "description": "Two RS-232 line drivers and two receivers",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "MAX232N",
+  "printedAs": ["MAX232"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "C1+", "type": "terminal" },
+    { "number": 2, "name": "VS+", "type": "output" },
+    { "number": 3, "name": "C1-", "type": "terminal" },
+    { "number": 4, "name": "C2+", "type": "terminal" },
+    { "number": 5, "name": "C2-", "type": "terminal" },
+    { "number": 6, "name": "VS-", "type": "output" },
+    { "number": 7, "name": "T2OUT", "type": "output" },
+    { "number": 8, "name": "R2IN", "type": "input" },
+    { "number": 9, "name": "R2OUT", "type": "output" },
+    { "number": 10, "name": "T2IN", "type": "input" },
+    { "number": 11, "name": "T1IN", "type": "input" },
+    { "number": 12, "name": "R1OUT", "type": "output" },
+    { "number": 13, "name": "R1IN", "type": "input" },
+    { "number": 14, "name": "T1OUT", "type": "output" },
+    { "number": 15, "name": "GND", "type": "ground" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.5, "max": 5.5 },
+    "absoluteMaxSupplyVolts": 6
+  },
+  "source": {
+    "title": "MAX232 Dual EIA-232 Drivers and Receivers",
+    "document": "SLLS047N",
+    "revision": "N, revised February 2024",
+    "url": "https://www.ti.com/lit/ds/symlink/max232.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 4, Figure 4-1 (MAX232: D, DW, N or NS package, top view) and Table 4-1; the table leaves out pin 12, which the drawing names R1OUT. VS+ and VS- are the charge pump outputs for the storage capacitors, typed O in the table",
+    "limitsPage": 4,
+    "limitsReference": "Sections 5.1 (VCC -0.3 to 6 V) and 5.3 (VCC 4.5 to 5.5 V)",
+    "packagePage": 13,
+    "packageReference": "Package option addendum: MAX232N is PDIP (N), 16 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 13 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

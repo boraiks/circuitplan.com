@@ -1,0 +1,56 @@
+{
+  "id": "CD4019BE",
+  "kind": "ic",
+  "description": "Four AND/OR select gates",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4019BE",
+  "printedAs": ["4019", "CD4019", "CD4019B", "4019B", "MC14019", "MC14019B", "HCF4019"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "B4", "type": "input" },
+    { "number": 2, "name": "A3", "type": "input" },
+    { "number": 3, "name": "B3", "type": "input" },
+    { "number": 4, "name": "A2", "type": "input" },
+    { "number": 5, "name": "B2", "type": "input" },
+    { "number": 6, "name": "A1", "type": "input" },
+    { "number": 7, "name": "B1", "type": "input" },
+    { "number": 8, "name": "VSS", "type": "ground" },
+    { "number": 9, "name": "Ka", "type": "input" },
+    { "number": 10, "name": "D1", "type": "output" },
+    { "number": 11, "name": "D2", "type": "output" },
+    { "number": 12, "name": "D3", "type": "output" },
+    { "number": 13, "name": "D4", "type": "output" },
+    { "number": 14, "name": "Kb", "type": "input" },
+    { "number": 15, "name": "A4", "type": "input" },
+    { "number": 16, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS Quad AND/OR Select Gate, CD4019B Types",
+    "document": "SCHS029C",
+    "revision": "C, revised October 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4019b.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal diagram (top view), checked against the functional diagram and the logic diagram (Fig. 1) with the pin numbers",
+    "limitsPage": 1,
+    "limitsReference": "Maximum ratings and recommended operating conditions",
+    "packagePage": 5,
+    "packageReference": "Package option addendum: CD4019BE is PDIP (N), 16 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 1, and the package on page 5 of the PDF. The page is a scan; the terminal diagram, the functional diagram and the logic diagram give the same pin numbers. The four selectors share Ka and Kb, so no pin has a unit."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

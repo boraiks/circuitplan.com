@@ -1,0 +1,56 @@
+{
+  "id": "ICL8038CCPD",
+  "kind": "ic",
+  "description": "Function generator: sine, square and triangle waves",
+  "manufacturer": "Renesas",
+  "partNumber": "ICL8038CCPD",
+  "printedAs": ["ICL8038"],
+  "note": "The square-wave output (pin 9) is open collector and needs a load resistor to a supply; the datasheet marks the part obsolete.",
+  "openOutput": true,
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "SINE WAVE ADJUST", "type": "terminal" },
+    { "number": 2, "name": "SINE WAVE OUT", "type": "output" },
+    { "number": 3, "name": "TRIANGLE OUT", "type": "output" },
+    { "number": 4, "name": "DUTY CYCLE FREQUENCY ADJUST", "type": "terminal" },
+    { "number": 5, "name": "DUTY CYCLE FREQUENCY ADJUST2", "type": "terminal" },
+    { "number": 6, "name": "V+", "type": "supply" },
+    { "number": 7, "name": "FM BIAS", "type": "input" },
+    { "number": 8, "name": "FM SWEEP INPUT", "type": "input" },
+    { "number": 9, "name": "SQUARE WAVE OUT", "type": "output" },
+    { "number": 10, "name": "TIMING CAPACITOR", "type": "terminal" },
+    { "number": 11, "name": "V- OR GND", "type": "negative-supply" },
+    { "number": 12, "name": "SINE WAVE ADJUST2", "type": "terminal" },
+    { "number": 13, "name": "NC", "type": "nc" },
+    { "number": 14, "name": "NC", "type": "nc" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 10, "max": 30 },
+    "absoluteMaxSupplyVolts": 36
+  },
+  "source": {
+    "title": "ICL8038 Precision Waveform Generator/Voltage Controlled Oscillator",
+    "document": "FN2864",
+    "revision": "Rev.4.00, April 2001",
+    "url": "https://www.renesas.com/en/document/dst/icl8038-datasheet",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Page 1, Pinout, ICL8038 (PDIP, CERDIP) top view; pins 4 and 5 share one DUTY CYCLE FREQUENCY ADJUST label and pins 1 and 12 are both SINE WAVE ADJUST, so the second of each (pins 5 and 12) gets a 2",
+    "limitsPage": 2,
+    "limitsReference": "Absolute Maximum Ratings (supply voltage V- to V+ 36 V) and Electrical Specifications, Supply Voltage Operating Range, ICL8038CC column (single supply +10 to +30 V, dual +-5 to +-15 V); there is no recommended-conditions table",
+    "packagePage": 1,
+    "packageReference": "Ordering Information: ICL8038CCPD is a 14 Ld PDIP, drawing E14.3, which page 11 shows as JEDEC MS-001-AA with 0.300 inch row spacing (eA 0.300 BSC)"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on page 2, and the package on pages 1 and 11 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

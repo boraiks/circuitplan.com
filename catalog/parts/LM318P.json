@@ -1,0 +1,50 @@
+{
+  "id": "LM318P",
+  "kind": "ic",
+  "description": "Fast op-amp",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "LM318P",
+  "printedAs": ["LM318", "LM318N"],
+  "gate": "opamp",
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "BAL/COMP1", "type": "terminal", "optional": true },
+    { "number": 2, "name": "IN-", "type": "input" },
+    { "number": 3, "name": "IN+", "type": "input" },
+    { "number": 4, "name": "VCC-", "type": "negative-supply" },
+    { "number": 5, "name": "BAL/COMP3", "type": "terminal", "optional": true },
+    { "number": 6, "name": "OUT", "type": "output" },
+    { "number": 7, "name": "VCC+", "type": "supply" },
+    { "number": 8, "name": "COMP2", "type": "terminal", "optional": true }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 10, "max": 40 },
+    "absoluteMaxSupplyVolts": 40
+  },
+  "source": {
+    "title": "LM118, LM218, LM318 Fast General-Purpose Operational Amplifiers",
+    "document": "SLOS063B",
+    "revision": "B, revised December 2002",
+    "url": "https://www.ti.com/lit/ds/symlink/lm318.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Page 1, LM318 D, P, or PS package (top view)",
+    "openPinsReference": "Page 1, description: the amplifiers have internal unity-gain frequency compensation, so no external components are necessary for operation; compensation may be added at the BAL/COMP and COMP pins",
+    "limitsPage": 3,
+    "limitsReference": "Absolute maximum ratings on page 3 (VCC+ 20 V, VCC- -20 V); there is no recommended-conditions table, so +-5 to +-20 V is the supply voltage range on page 1 (also the condition of the electrical characteristics on page 4); supply to supply, so 10 to 40 V and 40 V",
+    "packagePage": 5,
+    "packageReference": "Package option addendum: LM318P is PDIP (P), 8 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, the limits on pages 1, 3 and 4, and the package on page 5 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

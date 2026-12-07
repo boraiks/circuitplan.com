@@ -1,0 +1,39 @@
+{
+  "id": "MJE2955T",
+  "kind": "ic",
+  "description": "PNP power transistor",
+  "manufacturer": "onsemi",
+  "partNumber": "MJE2955T",
+  "printedAs": ["MJE2955TG"],
+  "family": "transistor",
+  "polarity": "pnp",
+  "package": { "type": "TO-220", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "B", "type": "terminal" },
+    { "number": 2, "name": "C", "type": "terminal" },
+    { "number": 3, "name": "E", "type": "terminal" }
+  ],
+  "source": {
+    "title": "Complementary Silicon Plastic Power Transistors, MJE2955T (PNP), MJE3055T (NPN)",
+    "document": "MJE2955T/D",
+    "revision": "Rev. 13, March 2026",
+    "url": "https://www.onsemi.com/pdf/datasheet/mje2955t-d.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "MARKING_TOWARDS_YOU",
+    "pinoutReference": "PNP symbol with 1 base, 2 and 4 collector, 3 emitter, and the TO-220 drawing (case 221A-09, style 1)",
+    "packagePage": 5,
+    "packageReference": "Case 221A outline: front view with pins 1, 2, 3 from left to right and back view 3, 2, 1; style 1 is 1 base, 2 collector, 3 emitter, 4 collector"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, and the package on page 5 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

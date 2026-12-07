@@ -1,0 +1,55 @@
+{
+  "id": "CD4073BE",
+  "kind": "ic",
+  "description": "Three 3-input AND gates",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "CD4073BE",
+  "printedAs": ["4073", "CD4073", "CD4073B", "4073B", "HEF4073", "HEF4073B", "MC14073", "MC14073B", "HCF4073"],
+  "gate": "and",
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "A", "type": "input", "unit": 1 },
+    { "number": 2, "name": "B", "type": "input", "unit": 1 },
+    { "number": 3, "name": "D", "type": "input", "unit": 2 },
+    { "number": 4, "name": "E", "type": "input", "unit": 2 },
+    { "number": 5, "name": "F", "type": "input", "unit": 2 },
+    { "number": 6, "name": "K", "type": "output", "unit": 2 },
+    { "number": 7, "name": "VSS", "type": "ground" },
+    { "number": 8, "name": "C", "type": "input", "unit": 1 },
+    { "number": 9, "name": "J", "type": "output", "unit": 1 },
+    { "number": 10, "name": "L", "type": "output", "unit": 3 },
+    { "number": 11, "name": "I", "type": "input", "unit": 3 },
+    { "number": 12, "name": "H", "type": "input", "unit": 3 },
+    { "number": 13, "name": "G", "type": "input", "unit": 3 },
+    { "number": 14, "name": "VDD", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3, "max": 18 },
+    "absoluteMaxSupplyVolts": 20
+  },
+  "source": {
+    "title": "CMOS AND Gates, CD4073B, CD4081B, CD4082B Types",
+    "document": "SCHS057C",
+    "revision": "C, revised September 2003",
+    "url": "https://www.ti.com/lit/ds/symlink/cd4073b.pdf",
+    "pinoutPage": 4,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Terminal assignments (top view) of the CD4073B; the CD4073B functional diagram on page 1 agrees",
+    "limitsPage": 1,
+    "limitsReference": "Maximum ratings and recommended operating conditions",
+    "packagePage": 16,
+    "packageReference": "Package option addendum: CD4073BE is PDIP (N), 14 pins"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 4, the limits on page 1, and the package on page 16 of the PDF. The outputs printed \"J = A·B·C\", \"K = D·E·F\" and \"L = G·H·I\" are J, K and L here."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

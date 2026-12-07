@@ -17,8 +17,8 @@ const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
 // Two op-amps without names or pin numbers; only the supply ends say which is which.
 const followers = (volts: number): Reading => ({
   parts: [
-    { ref: 'G1', kind: 'gate', gate: 'opamp', partNumber: 'OPA2134', x: 300, y: 500 },
-    { ref: 'G2', kind: 'gate', gate: 'opamp', partNumber: 'OPA2134', x: 700, y: 500 },
+    { ref: 'G1', kind: 'gate', gate: 'opamp', partNumber: 'OPA2604', x: 300, y: 500 },
+    { ref: 'G2', kind: 'gate', gate: 'opamp', partNumber: 'OPA2604', x: 700, y: 500 },
     { ref: 'R1', kind: 'resistor', value: '1k', x: 500, y: 500 },
     { ref: 'R2', kind: 'resistor', value: '100k', x: 100, y: 700 },
   ],
@@ -53,9 +53,10 @@ test('supply ends without numbers are supply pins, not inputs', () => {
 });
 
 test('only chips made for the voltage are offered', () => {
-  assert.deepEqual(missingChips(checkReading(followers(2.5), catalog).circuit, catalog).map((m) => [m.part, m.choices.map((e) => e.id)]), [['OPA2134', ['LM358P', 'TL081CP', 'TL082CP', 'LM324N']]]);
+  assert.deepEqual(missingChips(checkReading(followers(2.5), catalog).circuit, catalog).map((m) => [m.part, m.choices.map((e) => e.id)]), [['OPA2604', ['LM358P', 'TL081CP', 'TL082CP', 'CA3130EZ']]]);
   assert.deepEqual(missingChips(checkReading(followers(12), catalog).circuit, catalog)[0].choices.map((e) => e.id).sort(), ['LM358P', 'LM741CN', 'TL081CP', 'TL082CP']);
-  assert.deepEqual(missingChips(checkReading(followers(1), catalog).circuit, catalog), []);
+  // On 2 V only a low-voltage op-amp runs.
+  assert.deepEqual(missingChips(checkReading(followers(1), catalog).circuit, catalog).map((m) => m.choices.map((e) => e.id)), [['MCP6002-I-P']]);
 });
 
 test('a stand-in takes over every wire, and is built', () => {

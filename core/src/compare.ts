@@ -32,6 +32,10 @@ const KIND_NAME: Record<PartKind, string> = {
   zener: 'zener diode',
   photoresistor: 'photoresistor',
   thermistor: 'thermistor',
+  diac: 'diac',
+  photodiode: 'photodiode',
+  phototransistor: 'phototransistor',
+  microphone: 'microphone',
   ic: 'part',
 };
 

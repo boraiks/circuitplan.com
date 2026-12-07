@@ -1,0 +1,49 @@
+{
+  "id": "LM567CN",
+  "kind": "ic",
+  "description": "Tone decoder",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "LM567CN",
+  "printedAs": ["LM567", "LM567C", "567", "NE567"],
+  "openOutput": true,
+  "package": { "type": "DIP", "pins": 8 },
+  "pins": [
+    { "number": 1, "name": "OF_CAP", "type": "input" },
+    { "number": 2, "name": "LF_CAP", "type": "input" },
+    { "number": 3, "name": "IN", "type": "input" },
+    { "number": 4, "name": "VCC", "type": "supply" },
+    { "number": 5, "name": "T_RES", "type": "input" },
+    { "number": 6, "name": "T_CAP", "type": "input" },
+    { "number": 7, "name": "GND", "type": "ground" },
+    { "number": 8, "name": "OUT", "type": "output" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3.5, "max": 8.5 },
+    "absoluteMaxSupplyVolts": 9
+  },
+  "source": {
+    "title": "LM567x Tone Decoder",
+    "document": "SNOSBQ4F",
+    "revision": "F, revised January 2022",
+    "url": "https://www.ti.com/lit/ds/symlink/lm567c.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 6, Figure 6-1 (8-pin PDIP (P) and SOIC (D), top view) and Table 6-1; the output is a transistor switch to ground (page 1, Description)",
+    "limitsPage": 4,
+    "limitsReference": "Sections 7.1 (supply voltage pin 9 V) and 7.2 (VCC 3.5 to 8.5 V)",
+    "packagePage": 20,
+    "packageReference": "Package option addendum: LM567CN/NOPB is PDIP (P), 8 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 3, the limits on page 4, and the package on page 20 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    }
+  ]
+}

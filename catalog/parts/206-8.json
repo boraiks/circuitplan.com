@@ -1,0 +1,51 @@
+{
+  "id": "206-8",
+  "kind": "ic",
+  "description": "DIP switch, 8 switches",
+  "manufacturer": "CTS",
+  "partNumber": "206-8",
+  "printedAs": ["SW_DIP_x08"],
+  "family": "dipswitch",
+  "package": { "type": "DIPSW8", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "1", "type": "terminal" },
+    { "number": 2, "name": "2", "type": "terminal" },
+    { "number": 3, "name": "3", "type": "terminal" },
+    { "number": 4, "name": "4", "type": "terminal" },
+    { "number": 5, "name": "5", "type": "terminal" },
+    { "number": 6, "name": "6", "type": "terminal" },
+    { "number": 7, "name": "7", "type": "terminal" },
+    { "number": 8, "name": "8", "type": "terminal" },
+    { "number": 9, "name": "9", "type": "terminal" },
+    { "number": 10, "name": "10", "type": "terminal" },
+    { "number": 11, "name": "11", "type": "terminal" },
+    { "number": 12, "name": "12", "type": "terminal" },
+    { "number": 13, "name": "13", "type": "terminal" },
+    { "number": 14, "name": "14", "type": "terminal" },
+    { "number": 15, "name": "15", "type": "terminal" },
+    { "number": 16, "name": "16", "type": "terminal" }
+  ],
+  "source": {
+    "title": "Series 206 Through-Hole DIP Switch",
+    "document": "Series 206",
+    "revision": "Rev. G, 16 December 2020",
+    "url": "https://www.ctscorp.com/Files/DataSheets/Switches/DIP-Switches/CTS-Switches-DIP-206-Series-Datasheet.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Figure 1, SPST: the switches are numbered from the left with ON at the top, over two rows of terminals 7.62 mm apart and 2.54 mm apart along the row, and the schematic joins the terminal above each switch to the one below it. The datasheet does not number the terminals, so they are numbered here like a chip's, with ON away from you: switch 1 joins pins 1 and 16, switch 8 pins 8 and 9.",
+    "packagePage": 5,
+    "packageReference": "Dimension table: the 206-8 is SPST with 8 switch positions and A = 22.50 mm; Figure 1 on page 3 gives the body 9.78 mm across and 7.60 mm high. Ordering information on page 1: no code after the number means a standard actuator, no seal and no tape."
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read Figure 1 and its schematic on page 3, the ordering information on page 1 and the dimension table on page 5 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. The same: SPST with 8 positions, the switches numbered from the end marked ON, rows 7.62 mm apart, 2.54 mm along the row, the body 9.78 mm across and A = 22.50 mm. It found no pin numbers in the datasheet, and read the schematic as one switch between a terminal at the top and one at the bottom."
+    }
+  ]
+}

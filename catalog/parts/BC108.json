@@ -1,0 +1,42 @@
+{
+  "id": "BC108",
+  "kind": "ic",
+  "description": "NPN transistor, 25 V, metal can",
+  "manufacturer": "Central Semiconductor",
+  "partNumber": "BC108B",
+  "printedAs": ["BC108C"],
+  "note": "The emitter is the leg next to the metal tab, the base is the middle leg and the collector the far one. It takes at most 25 V between collector and emitter.",
+  "family": "transistor",
+  "polarity": "npn",
+  "package": { "type": "TO-18", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "E", "type": "terminal" },
+    { "number": 2, "name": "B", "type": "terminal" },
+    { "number": 3, "name": "C", "type": "terminal" }
+  ],
+  "source": {
+    "title": "BC107,A,B, BC108B,C, BC109B,C NPN Silicon Transistor",
+    "document": "BC107, BC108, BC109",
+    "revision": "R1 (16-August 2012)",
+    "url": "https://my.centralsemi.com/datasheets/BC107.PDF",
+    "pinoutPage": 2,
+    "pinoutView": "TAB_ON_THE_LEFT",
+    "pinoutReference": "TO-18 case mechanical outline with the lead code 1) Emitter, 2) Base, 3) Collector. Its end view puts the leads on a 0.100 inch circle: lead #1 (E) at 9 o'clock, lead #2 (B) at 12 o'clock, lead #3 (C) at 3 o'clock, and the tab at 45 degrees from lead #1 (about 7:30), 135 degrees from the other two. So B lies between the other two round the circle (90 degrees from each) and is the middle leg; E is the outer leg on the tab's side and C the far one. Stored as pin 1 = E, pin 2 = B, pin 3 = C, which here are the same as the datasheet's lead numbers. This order is the same whether the drawing is seen from below or above",
+    "limitsPage": 1,
+    "limitsReference": "Maximum ratings: VCEO 25 V for the BC108 (45 V for the BC107), IC 200 mA",
+    "packagePage": 2,
+    "packageReference": "TO-18 case mechanical outline (TO-18 rev R1): three leads on a 0.100 inch (2.54 mm) circle, 12.70 mm long minimum; page 1 says TO-18 CASE. The datasheet covers the BC108B and BC108C, with no plain BC108"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 2, and the package on page 2 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

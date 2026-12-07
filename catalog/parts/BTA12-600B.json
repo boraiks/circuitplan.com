@@ -1,0 +1,41 @@
+{
+  "id": "BTA12-600B",
+  "kind": "ic",
+  "description": "Triac, 12 A, 600 V, insulated tab",
+  "manufacturer": "STMicroelectronics",
+  "partNumber": "BTA12-600BRG",
+  "printedAs": ["BTA12", "BTA12-600"],
+  "note": "The metal tab is insulated from all three legs (the BTB12 has it on MT2). Its gate needs up to 50 mA to turn it on (100 mA when MT2 is negative and the gate positive).",
+  "family": "triac",
+  "package": { "type": "TO-220", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "MT1", "type": "terminal" },
+    { "number": 2, "name": "MT2", "type": "terminal" },
+    { "number": 3, "name": "G", "type": "terminal" }
+  ],
+  "source": {
+    "title": "BTA12, BTB12, T1205, T1210, T1235, T1250 12 A Snubberless, logic level and standard Triacs",
+    "document": "DS2115",
+    "revision": "Rev 12, February 2019",
+    "url": "https://www.st.com/resource/en/datasheet/bta12.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "MARKING_TOWARDS_YOU",
+    "pinoutReference": "The TO-220AB Ins. drawing on page 1 is a 3D view of the marked face, legs pointing to the lower right, labelled A1, A2, G from the nearest leg to the farthest. Turned upright with the marked face towards you that is A1, A2, G from the left. The datasheet prints no pin numbers, so they count from the left. A1 is stored as MT1 and A2 as MT2. The tab is insulated: page 1 features (insulation ceramic for insulated BTA; only the non-insulated TO-220AB drawing marks its tab A2) and the ordering scheme on page 12 (BTA: A = insulated).",
+    "limitsPage": 2,
+    "limitsReference": "Table 1: IT(RMS) 12 A; Table 3 on page 3 (standard triac, 4 quadrants), B: IGT max 50 mA in quadrants I-II-III and 100 mA in IV; ordering scheme on page 12: 600 = 600 V, B = 50 mA standard",
+    "packagePage": 10,
+    "packageReference": "Figure 15 TO-220AB insulated and non insulated package outline; Table 9 on page 14: BTA12-600BRG, TO-220AB Ins., tube"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins and the insulated tab on page 1 (insulation also on page 12), and the package on page 10 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

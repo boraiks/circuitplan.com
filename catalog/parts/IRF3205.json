@@ -1,0 +1,39 @@
+{
+  "id": "IRF3205",
+  "kind": "ic",
+  "description": "N-channel power MOSFET",
+  "manufacturer": "Infineon",
+  "partNumber": "IRF3205",
+  "printedAs": ["IRF3205PBF"],
+  "family": "mosfet",
+  "polarity": "n",
+  "package": { "type": "TO-220", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "G", "type": "terminal" },
+    { "number": 2, "name": "D", "type": "terminal" },
+    { "number": 3, "name": "S", "type": "terminal" }
+  ],
+  "source": {
+    "title": "Datasheet IRF3205PbF",
+    "document": "IRF3205PbF",
+    "revision": "Rev. 2.1, 2026-07-21",
+    "url": "https://www.infineon.com/assets/row/public/documents/24/49/infineon-irf3205-datasheet-en.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "MARKING_TOWARDS_YOU",
+    "pinoutReference": "Symbol with gate pin 1, drain pin 2 and tab, source pin 3, and the TO-220 picture with the marked face in front and legs 1, 2, 3 from the left",
+    "packagePage": 8,
+    "packageReference": "PG-TO220-3-U05 outline, front view with pins 1, 2, 3 from the left; the ordering table on page 1 lists IRF3205PbF in TO-220"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 1, and the package on page 8 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

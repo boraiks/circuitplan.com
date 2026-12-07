@@ -1,0 +1,46 @@
+{
+  "id": "LD1117V33",
+  "kind": "ic",
+  "description": "3.3 V regulator, low dropout",
+  "manufacturer": "STMicroelectronics",
+  "partNumber": "LD1117V33",
+  "printedAs": ["LD1117V33C", "LD1117-3.3"],
+  "note": "Its legs are not in the 7805 order: GND, OUT, IN from the left, and the metal tab is joined to OUT.",
+  "family": "regulator",
+  "outputVolts": 3.3,
+  "package": { "type": "TO-220", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "GND", "type": "ground" },
+    { "number": 2, "name": "OUT", "type": "output" },
+    { "number": 3, "name": "IN", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 15 },
+    "absoluteMaxSupplyVolts": 15
+  },
+  "source": {
+    "title": "LD1117 Adjustable and fixed low drop positive voltage regulator",
+    "document": "DocID2572",
+    "revision": "Rev 38, January 2025",
+    "url": "https://www.st.com/resource/en/datasheet/ld1117.pdf",
+    "pinoutPage": 6,
+    "pinoutView": "MARKING_TOWARDS_YOU",
+    "pinoutReference": "Figure 2, pin connections (top view), TO-220: drawn on its side with the legs to the right, 3 VIN, 2 VOUT, 1 ADJ/GND from the top. Turned so the legs point down, pin 1 (ADJ/GND) is on the left and pin 3 (VIN) on the right. The note under the figure says the tab is connected to VOUT",
+    "limitsPage": 12,
+    "limitsReference": "Absolute maximum ratings on page 7 (DC input voltage 15 V; 18 V when IOUT is below 20 mA); LD1117#33 in Table 6 on page 12: output voltage held from Vin = 4.75 V (to 10 V), operating input voltage at most 15 V",
+    "packagePage": 44,
+    "packageReference": "Table 26 order codes: LD1117V33 is the TO-220 code for 3.3 V (LD1117V33-DG is the dual gauge one); TO-220 (single gauge) drawing in Figure 13 on page 28, without pin numbers"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins on page 6, the limits on pages 7 and 12, and the package on pages 44 and 28 of the PDF. VIN and VOUT are IN and OUT here, and ADJ/GND is GND for this fixed 3.3 V part."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

@@ -95,6 +95,10 @@ const TWO_PIN: Record<string, { names: [string, string]; half: number; body: Box
   led: { names: ['A', 'K'], half: 20, body: { minX: -9, maxX: 9, minY: -10, maxY: 10 } },
   diode: { names: ['A', 'K'], half: 20, body: { minX: -9, maxX: 9, minY: -10, maxY: 10 } },
   zener: { names: ['A', 'K'], half: 20, body: { minX: -9, maxX: 13, minY: -13, maxY: 13 } },
+  diac: { names: ['1', '2'], half: 20, body: { minX: -7, maxX: 7, minY: -13, maxY: 13 } },
+  photodiode: { names: ['A', 'K'], half: 20, body: { minX: -9, maxX: 15, minY: -22, maxY: 10 } },
+  phototransistor: { names: ['C', 'E'], half: 20, body: { minX: -12, maxX: 12, minY: -10, maxY: 24 } },
+  microphone: { names: ['+', '-'], half: 20, body: { minX: -17, maxX: 11, minY: -12, maxY: 12 } },
 };
 
 const rotate = (p: Pt, rot: number): Pt => {
@@ -184,10 +188,33 @@ const DEVICE: Record<Exclude<DeviceSymbol, 'display'>, { pins: Record<string, { 
   button: { pins: { 1: leg(-30, 0, -1, 0), 3: leg(30, 0, 1, 0), 2: leg(-30, 10, -1, 0), 4: leg(30, 10, 1, 0) }, body: { minX: -16, maxX: 16, minY: -16, maxY: 5 } },
   switch: { pins: { COM: leg(-30, 0, -1, 0), 1: leg(30, -10, 1, 0), 3: leg(30, 10, 1, 0) }, body: { minX: -16, maxX: 18, minY: -14, maxY: 14 } },
   buzzer: { pins: { '+': leg(-30, -10, -1, 0), '-': leg(-30, 10, -1, 0) }, body: { minX: -14, maxX: 14, minY: -18, maxY: 18 } },
+  speaker: { pins: { 1: leg(-30, -10, -1, 0), 2: leg(-30, 10, -1, 0) }, body: { minX: -10, maxX: 16, minY: -22, maxY: 22 } },
+  // Anode up, towards plus, the gate beside the cathode.
+  scr: { pins: { A: leg(0, -30, 0, -1), K: leg(0, 30, 0, 1), G: leg(-30, 20, -1, 0) }, body: { minX: -12, maxX: 12, minY: -10, maxY: 12 } },
+  // MT2 up, the gate beside MT1.
+  triac: { pins: { MT2: leg(0, -30, 0, -1), MT1: leg(0, 30, 0, 1), G: leg(-30, 20, -1, 0) }, body: { minX: -13, maxX: 13, minY: -10, maxY: 12 } },
+  // Like an SCR, with the gate on the anode side.
+  put: { pins: { A: leg(0, -30, 0, -1), K: leg(0, 30, 0, 1), G: leg(-30, -20, -1, 0) }, body: { minX: -12, maxX: 12, minY: -12, maxY: 10 } },
+  // Base 2 up, towards plus; the emitter comes in from the side.
+  ujt: { pins: { E: leg(-30, 10, -1, 0), B2: leg(10, -30, 0, -1), B1: leg(10, 30, 0, 1) }, body: ROUND },
+  // The coil on the left; each pole's moving contact down, the contacts it switches between up.
+  relay: {
+    pins: {
+      COIL1: leg(-30, -30, 0, -1),
+      COIL2: leg(-30, 30, 0, 1),
+      NC1: leg(-10, -30, 0, -1),
+      NO1: leg(10, -30, 0, -1),
+      COM1: leg(0, 30, 0, 1),
+      NC2: leg(20, -30, 0, -1),
+      NO2: leg(40, -30, 0, -1),
+      COM2: leg(30, 30, 0, 1),
+    },
+    body: { minX: -36, maxX: 44, minY: -14, maxY: 14 },
+  },
 };
 
-// Three legs that only the part number tells apart.
-export const isTransistor = (symbol: DeviceSymbol | undefined): boolean => !!symbol && /^(npn|pnp|[np]mos|[np]jf)$/.test(symbol);
+// Parts that only their part number tells apart, drawn with it beside them.
+export const byPartNumber = (symbol: DeviceSymbol | undefined): boolean => !!symbol && /^(npn|pnp|[np]mos|[np]jf|scr|triac|put|ujt|relay)$/.test(symbol);
 
 // Such a part is drawn the way its legs point at their wires: turned as it was read, unless
 // another way is clearly better, and mirrored if need be. One that the student placed stays
@@ -198,7 +225,9 @@ function deviceGeometry(circuit: Circuit, part: Part, symbol: Exclude<DeviceSymb
   const wired = new Set([...circuit.nets.flatMap((n) => n.pins), ...(circuit.terminals ?? []).map((t) => t.pin)]);
   // A button's second leg on each side is only drawn when it has a wire. So is the second way of
   // a switch, unless it is there to be wired.
-  const always = (name: string) => (symbol === 'button' ? name === '1' || name === '3' : symbol !== 'switch' || drawn || name !== '3');
+  // So is a relay's second pole.
+  const always = (name: string) =>
+    symbol === 'button' ? name === '1' || name === '3' : symbol === 'relay' ? drawn || !/^(COM|NC|NO)2$/.test(name) : symbol !== 'switch' || drawn || name !== '3';
   const names = Object.keys(def.pins).filter((name) => always(name) || wired.has(`${part.ref}.${name}`));
   const others = Object.entries(circuit.layout?.parts ?? {}).filter(([ref]) => ref !== part.ref).map(([, at]) => at);
   const point = (p: Pt, rot: number, mirror: boolean) => rotate({ x: p.x, y: mirror ? -p.y : p.y }, rot);
@@ -240,7 +269,7 @@ function deviceGeometry(circuit: Circuit, part: Part, symbol: Exclude<DeviceSymb
   const pins = names.map((name): PinGeo => ({ id: `${part.ref}.${name}`, at: at(point(def.pins[name].at, best.rot, best.mirror)), out: point(def.pins[name].out, best.rot, best.mirror), name }));
   const b = def.body;
   const corners = [b.minX, b.maxX].flatMap((x) => [b.minY, b.maxY].map((y) => at(point({ x, y }, best.rot, best.mirror))));
-  const value = isTransistor(symbol) ? part.part : symbol === 'potentiometer' ? part.value : undefined;
+  const value = byPartNumber(symbol) ? part.part : symbol === 'potentiometer' ? part.value : undefined;
   return { key: part.ref, part, name: part.ref, value, x: place.x, y: place.y, rot: best.rot, mirror: best.mirror, pins, box: boxOf(corners), symbol };
 }
 

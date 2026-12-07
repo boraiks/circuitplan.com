@@ -1,4 +1,4 @@
-// A gate, an op-amp or a transistor drawn with a part the catalog doesn't have (or with none) can
+// A gate, an op-amp, a transistor or an SCR drawn with a part the catalog doesn't have (or with none) can
 // be built with a verified one of the same kind. The student chooses: it is a different part, and
 // the circuit may behave a little differently.
 
@@ -14,7 +14,7 @@ import { powerFor } from './power.ts';
 export interface Missing {
   // As printed: "TL072".
   part: string;
-  // One of the two: a gate or op-amp, or a transistor of some kind.
+  // One of the two: a gate or op-amp, or a transistor of some kind or an SCR.
   gate?: Gate;
   symbol?: DeviceSymbol;
   refs: string[];
@@ -23,9 +23,9 @@ export interface Missing {
 
 // More than this is no help with choosing.
 const MOST_CHOICES = 4;
-const THREE_LEGS = new Set<DeviceSymbol>(['npn', 'pnp', 'nmos', 'pmos', 'njf', 'pjf']);
+const THREE_LEGS = new Set<DeviceSymbol>(['npn', 'pnp', 'nmos', 'pmos', 'njf', 'pjf', 'scr', 'triac', 'put', 'ujt']);
 
-// The drawn gates and transistors that have no usable part, with the parts that could do their
+// The drawn gates, transistors and SCRs that have no usable part, with the parts that could do their
 // job: those used most first.
 export function missingChips(c: Circuit, catalog: Catalog): Missing[] {
   const groups = new Map<string, Missing>();
@@ -84,7 +84,7 @@ export function needsAdapter(c: Circuit, catalog: Catalog): NeedsAdapter[] {
   for (const p of c.parts) {
     const chip = p.part ? catalog.entry(p.part) : undefined;
     if (chip?.package.type !== 'SOIC') continue;
-    const group = groups.get(chip.id) ?? { chip, refs: [], choices: catalog.entries().filter((e) => e.package.type === 'DIP' && samePins(chip, e) && madeFor(c, e)) };
+    const group = groups.get(chip.id) ?? { chip, refs: [], choices: catalog.entries().filter((e) => e.package.type === 'DIP' && samePins(chip, e) && madeFor(c, e)).sort((x, y) => Number(!x.usual) - Number(!y.usual)) };
     group.refs.push(p.ref);
     groups.set(chip.id, group);
   }

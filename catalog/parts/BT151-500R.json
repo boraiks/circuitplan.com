@@ -1,0 +1,40 @@
+{
+  "id": "BT151-500R",
+  "kind": "ic",
+  "description": "SCR, 12 A, 500 V",
+  "manufacturer": "WeEn Semiconductors",
+  "partNumber": "BT151-500R",
+  "note": "The metal tab is the anode. It needs up to 15 mA into its gate to turn on.",
+  "family": "scr",
+  "package": { "type": "TO-220", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "K", "type": "terminal" },
+    { "number": 2, "name": "A", "type": "terminal" },
+    { "number": 3, "name": "G", "type": "terminal" }
+  ],
+  "source": {
+    "title": "BT151-500R SCR",
+    "document": "BT151-500R",
+    "revision": "Product data sheet, 22 February 2018",
+    "url": "https://www.ween-semi.com/datasheet/BT151-500R.pdf",
+    "pinoutPage": 2,
+    "pinoutView": "MARKING_TOWARDS_YOU",
+    "pinoutReference": "Table 2 pinning information: pin 1 K (cathode), pin 2 A (anode), pin 3 G (gate), mb (mounting base) A, connected to the anode. The simplified outline is the front view, mounting hole at the top and legs 1, 2, 3 from the left. The SOT78 outline on page 9 (first-angle projection) puts the mounting base at the back in its side view, so the front view shows the plastic face",
+    "limitsPage": 1,
+    "limitsReference": "Table 1 quick reference data: VDRM 500 V, IT(RMS) 12 A, IGT 15 mA maximum",
+    "packagePage": 9,
+    "packageReference": "SOT78 (3-lead TO-220AB) package outline (Fig. 13), front view with legs 1, 2, 3 from the left; Table 3 on page 2: BT151-500R is TO-220AB, SOT78"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-06",
+      "method": "Read the pins and the tab on page 2, and the package on page 9 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}
