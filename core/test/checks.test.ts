@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createCatalog } from '../src/catalog.ts';
+import type { Circuit } from '../src/circuit.ts';
 import { electricalChecks, wouldShortSupplies } from '../src/checks.ts';
 import { connectPins, disconnectPin, splitNet } from '../src/edit.ts';
 import { loadCatalogEntries, loadFixture } from './helpers.ts';
@@ -26,6 +27,29 @@ test('an LED with no resistor beside it is a warning', () => {
   c = connectPins(c, 'D1.A', 'U1.OUT');
   c = splitNet(c, c.nets.find((n) => n.pins.includes('U1.OUT'))!.name, ['R3.1']);
   assert.ok(codes(c).includes('warning:LED_NO_RESISTOR'));
+});
+
+test('an LED whose anode leads to ground and cathode to the supply is a warning', () => {
+  // Through a switch to ground on one side and a resistor to +9 V on the other.
+  const c: Circuit = {
+    format: 'circuitplan/circuit@0',
+    title: 'Bypass LED',
+    supplies: [{ net: '+9V', volts: 9 }, { net: 'GND', volts: 0 }],
+    parts: [{ ref: 'D1', kind: 'led', value: 'red' }, { ref: 'R1', kind: 'resistor', value: '2.2k' }, { ref: 'SW1', kind: 'ic', part: 'EG1218' }],
+    nets: [
+      { name: '+9V', pins: ['R1.1'] },
+      { name: 'GND', pins: ['SW1.COM'] },
+      { name: 'N1', pins: ['SW1.1', 'D1.A'] },
+      { name: 'N2', pins: ['D1.K', 'R1.2'] },
+    ],
+  };
+  const found = electricalChecks(c, catalog).filter((r) => r.code === 'LED_REVERSED');
+  assert.deepEqual(found.map((r) => r.message), ["D1 looks the wrong way round: its anode (the longer leg) leads to 0 V and its cathode to +9 V. Built like this it won't light."]);
+  // The right way round, it passes.
+  const right = { ...c, nets: [c.nets[0], c.nets[1], { name: 'N1', pins: ['SW1.1', 'D1.K'] }, { name: 'N2', pins: ['D1.A', 'R1.2'] }] };
+  assert.deepEqual(codes(right), []);
+  // Driven by a chip, nobody can tell.
+  assert.ok(!codes(loadFixture('ne555-blinker')).includes('warning:LED_REVERSED'));
 });
 
 test('an electrolytic with its plus leg on ground and minus on the supply is a danger', () => {

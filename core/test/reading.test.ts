@@ -173,3 +173,32 @@ test('where each part was in the photo is kept, unless the reading gave no place
   const { circuit } = checkReading(tiny([{ pins: [{ ref: 'U1', number: 2 }, { ref: 'R1' }] }]), catalog);
   assert.deepEqual(circuit.layout?.seen, { R1: [{ x: 200, y: 500 }] });
 });
+
+test('jacks and connectors stay off the breadboard, and their wires end at names', () => {
+  // A jack read as a switch, one read as a box with no part number, and one read as a connector.
+  const { circuit, notes } = checkReading(
+    {
+      parts: [
+        { ref: 'J1', kind: 'switch', x: 100, y: 500 },
+        { ref: 'R1', kind: 'resistor', value: '1M', x: 300, y: 500 },
+        { ref: 'C1', kind: 'capacitor', value: '100n', x: 500, y: 500 },
+        { ref: 'J2', kind: 'ic', x: 900, y: 500 },
+        { ref: 'CN1', kind: 'connector', x: 500, y: 100 },
+      ],
+      nets: [
+        { pins: [{ ref: 'J1', label: 'T' }, { ref: 'R1' }, { ref: 'C1' }] },
+        { label: 'OUT', pins: [{ ref: 'C1' }, { ref: 'J2', label: 'T' }] },
+        { label: 'GND', pins: [{ ref: 'J1', label: 'S' }, { ref: 'R1' }, { ref: 'J2', label: 'S' }, { ref: 'CN1', number: 2 }] },
+        { label: '+9V', pins: [{ ref: 'CN1', number: 1 }] },
+      ],
+      supplies: [{ label: '+9V', volts: 9 }, { label: 'GND', volts: 0 }],
+    },
+    catalog,
+  );
+  assert.deepEqual(circuit.parts.map((p) => p.ref), ['R1', 'C1']);
+  assert.deepEqual(circuit.terminals, [{ name: 'J1', pin: 'R1.1' }, { name: 'OUT', pin: 'C1.2' }]);
+  assert.ok(notes.includes('J1, J2 and CN1 are jacks or connectors, so they stay off the breadboard. "Connect your signals" shows where J1 and OUT go.'), notes.join(' | '));
+  // Any other part named J is what it was read as.
+  const fet = checkReading(tiny([{ pins: [{ ref: 'J1', label: 'G' }, { ref: 'R1' }] }], [{ ref: 'J1', kind: 'jfet', polarity: 'n', partNumber: '2N5457', x: 700, y: 500 }]), catalog);
+  assert.ok(fet.circuit.parts.some((p) => p.ref === 'J1'));
+});

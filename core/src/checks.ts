@@ -5,8 +5,9 @@
 // warning: likely not to work, or worth a second look
 
 import { withBoardPower } from './boards.ts';
-import type { Circuit } from './circuit.ts';
-import type { Catalog, CatalogEntry } from './catalog.ts';
+import { GENERIC_PINS } from './circuit.ts';
+import type { Circuit, PartKind } from './circuit.ts';
+import type { Catalog, CatalogEntry, Family } from './catalog.ts';
 import { parseValue } from './values.ts';
 
 export interface CheckResult {
@@ -14,6 +15,7 @@ export interface CheckResult {
   code:
     | 'LED_NO_RESISTOR'
     | 'LED_ACROSS_SUPPLY'
+    | 'LED_REVERSED'
     | 'CAP_REVERSED'
     | 'RESISTOR_HOT'
     | 'CHIP_UNPOWERED'
@@ -40,6 +42,10 @@ export interface CheckResult {
   message: string;
   refs: string[];
 }
+
+// Parts a steady current flows through, from one leg to the other.
+const PASSES = new Set<PartKind>(['resistor', 'photoresistor', 'thermistor', 'inductor']);
+const THROUGH = new Set<Family>(['switch', 'button', 'dipswitch', 'potentiometer']);
 
 // The size of resistor found in lab kits.
 const LAB_RESISTOR_WATTS = 0.25;
@@ -80,6 +86,33 @@ export function electricalChecks(drawn: Circuit, catalog: Catalog): CheckResult[
       const ref = p.split('.')[0];
       return c.parts.find((x) => x.ref === ref)?.kind === 'resistor';
     });
+  };
+
+  // The supply voltages a leg reaches through resistors, switches and pots, or undefined when
+  // anything else is on the way (a chip, a transistor, a board pin): then it can't be told.
+  const reach = (start: string): number[] | undefined => {
+    const seen = new Set<string>();
+    const volts = new Set<number>();
+    const walk = (from: string): boolean => {
+      const net = netOf(from);
+      if (!net || seen.has(net.name)) return true;
+      seen.add(net.name);
+      const v = voltsOf(from);
+      if (v !== undefined) {
+        volts.add(v);
+        return true;
+      }
+      return net.pins.every((p) => {
+        if (p === from) return true;
+        const part = c.parts.find((x) => x.ref === p.slice(0, p.indexOf('.')));
+        // A capacitor passes no steady current.
+        if (part?.kind === 'capacitor' || part?.kind === 'capacitor-polarized') return true;
+        const entry = part?.part ? catalog.entry(part.part) : undefined;
+        const legs = part && PASSES.has(part.kind) ? GENERIC_PINS[part.kind]! : entry?.family && THROUGH.has(entry.family) ? entry.pins.map((x) => x.name) : undefined;
+        return !!legs && legs.every((leg) => `${part!.ref}.${leg}` === p || walk(`${part!.ref}.${leg}`));
+      });
+    };
+    return walk(start) && volts.size ? [...volts] : undefined;
   };
 
   function deviceChecks(ref: string, entry: CatalogEntry, pin: (name: string) => string): void {
@@ -295,6 +328,16 @@ export function electricalChecks(drawn: Circuit, catalog: Catalog): CheckResult[
           severity: 'warning',
           code: 'LED_NO_RESISTOR',
           message: `${part.ref} has no resistor next to it. Most LEDs need one to limit the current.`,
+          refs: [part.ref],
+        });
+      }
+      // Followed out to the supply, its anode ends up lower than its cathode.
+      const [up, down] = [reach(a), reach(k)];
+      if (up && down && Math.max(...up) < Math.min(...down)) {
+        out.push({
+          severity: 'warning',
+          code: 'LED_REVERSED',
+          message: `${part.ref} looks the wrong way round: its anode (the longer leg) leads to ${signed(Math.max(...up))} and its cathode to ${signed(Math.min(...down))}. Built like this it won't light.`,
           refs: [part.ref],
         });
       }

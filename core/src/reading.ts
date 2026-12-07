@@ -36,8 +36,9 @@ export interface ReadPin {
 
 export interface ReadPart {
   ref: string;
-  // "gate": a logic gate or op-amp drawn as its own symbol.
-  kind: PartKind | 'gate' | Drawn;
+  // "gate": a logic gate or op-amp drawn as its own symbol. "connector": a jack, socket or header,
+  // which stays off the breadboard.
+  kind: PartKind | 'gate' | 'connector' | Drawn;
   gate?: Gate;
   // Transistors and FETs: which way the arrow points.
   polarity?: 'npn' | 'pnp' | 'n' | 'p';
@@ -149,11 +150,50 @@ function checkShape(raw: unknown): { parts: unknown[]; nets: unknown[]; supplies
   return { parts: raw.parts, nets: raw.nets, supplies: Array.isArray(raw.supplies) ? raw.supplies : [], title: text(raw.title) };
 }
 
+// Jacks, sockets and headers (J1, CN2) are where wires leave the board, and a breadboard has no
+// place for them. Read as a switch or a chip without a known part number, they would be built as
+// one. They are left out, and a wire that went to one ends at a name, so the last step shows the
+// hole it goes to.
+const CONNECTOR_REF = /^(J|JK|CN)\d+[A-Z]?$/;
+function offBoard<T extends { parts: unknown[]; nets: unknown[]; supplies: unknown[] }>(raw: T, catalog: Catalog, note: (text: string) => void): T {
+  const refs = new Set(
+    raw.parts.flatMap((p) => {
+      if (!isObject(p)) return [];
+      const ref = normRef(p.ref);
+      const box = p.kind === 'ic' && !matchPart(text(p.partNumber), catalog).entry;
+      return p.kind === 'connector' || (CONNECTOR_REF.test(ref) && (p.kind === 'switch' || box)) ? [ref] : [];
+    }),
+  );
+  if (!refs.size) return raw;
+  const supplies = new Set(['GND', 'VSS', '0V', ...raw.supplies.flatMap((s) => (isObject(s) ? [normNet(text(s.label))] : []))]);
+  const away = (p: unknown): p is Record<string, unknown> => isObject(p) && refs.has(normRef(p.ref));
+  // The wires of each connector that still go somewhere and aren't a supply.
+  const signals = (n: unknown) => (isObject(n) && Array.isArray(n.pins) && !supplies.has(normNet(text(n.label))) && n.pins.some((p) => !away(p)) ? n.pins.filter(away) : []);
+  const count = new Map<string, number>();
+  for (const n of raw.nets) for (const ref of new Set(signals(n).map((p) => normRef(p.ref)))) count.set(ref, (count.get(ref) ?? 0) + 1);
+  const names: string[] = [];
+  const nets = raw.nets.map((n) => {
+    if (!isObject(n) || !Array.isArray(n.pins) || !n.pins.some(away)) return n;
+    const pins = n.pins.filter((p) => !away(p));
+    const [first] = signals(n);
+    if (!first) return { ...n, pins };
+    const ref = normRef(first.ref);
+    const pin = text(first.label) || (typeof first.number === 'number' ? `pin ${first.number}` : '');
+    const label = text(n.label) || (count.get(ref)! > 1 && pin ? `${ref} ${pin}` : ref);
+    names.push(label);
+    return { ...n, label, pins };
+  });
+  const list = [...refs];
+  const one = list.length === 1;
+  note(`${listed(list)} ${one ? 'is a jack or connector, so it stays' : 'are jacks or connectors, so they stay'} off the breadboard.${names.length ? ` "Connect your signals" shows where ${listed(names)} go${names.length === 1 ? 'es' : ''}.` : ''}`);
+  return { ...raw, parts: raw.parts.filter((p) => !away(p)), nets };
+}
+
 // `photo` is the size of the picture, when known: positions in an answer run from 0 to 1000
 // both across and down, whatever its proportions.
 export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: number; height: number }): ReadingResult {
-  const asDrawn = checkShape(raw);
   const notes: string[] = [];
+  const asDrawn = offBoard(checkShape(raw), catalog, (t) => notes.push(t));
   const doubts: Doubt[] = [];
   let unclear = 0;
   const flag = (text: string) => {

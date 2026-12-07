@@ -6,8 +6,9 @@ import { createCatalog } from '../src/catalog.ts';
 import { electricalChecks } from '../src/checks.ts';
 import { placeCircuit } from '../src/place.ts';
 import { checkReading } from '../src/reading.ts';
+import type { Circuit } from '../src/circuit.ts';
 import type { Reading } from '../src/reading.ts';
-import { missingChips, standIn } from '../src/stand-in.ts';
+import { buildWith, missingChips, standIn } from '../src/stand-in.ts';
 import { validateCircuit } from '../src/validate.ts';
 import { verifyPlacement } from '../src/verify.ts';
 import { loadCatalogEntries } from './helpers.ts';
@@ -87,4 +88,36 @@ test('a gate chip that is missing gets its power with the stand-in', () => {
   const { circuit: c } = standIn(circuit, catalog, m.refs, 'SN74LS00N');
   assert.deepEqual(c.supplies, [{ net: 'VCC', volts: 5 }, { net: 'GND', volts: 0 }]);
   assert.deepEqual(c.terminals?.map((t) => `${t.name} ${t.pin}`), ['A U1.1A', 'B U1.1B', 'F U1.1Y']);
+});
+
+test('a unit drawn with only the supply pins goes with the stand-in for the others', () => {
+  // A dual op-amp drawn as U1A, U1B and U1C, the last with nothing but V+ and V-.
+  const c: Circuit = {
+    format: 'circuitplan/circuit@0',
+    title: 'Two followers',
+    supplies: [{ net: '+9V', volts: 9 }, { net: 'GND', volts: 0 }],
+    parts: [
+      { ref: 'U1C', kind: 'ic', part: 'NJU7032D' },
+      { ref: 'U1A', kind: 'ic', part: 'NJU7032D' },
+      { ref: 'U1B', kind: 'ic', part: 'NJU7032D' },
+      { ref: 'R1', kind: 'resistor', value: '10k' },
+    ],
+    nets: [
+      { name: '+9V', pins: ['U1C.V+', 'R1.1'] },
+      { name: 'GND', pins: ['U1C.V-'] },
+      { name: 'IN', pins: ['U1A.IN+', 'R1.2'] },
+      { name: 'N1', pins: ['U1A.IN-', 'U1A.OUT', 'U1B.IN+'] },
+      { name: 'OUT', pins: ['U1B.IN-', 'U1B.OUT'] },
+    ],
+    layout: { parts: {}, units: { U1A: [{ unit: 1, gate: 'opamp', x: 300, y: 500 }], U1B: [{ unit: 1, gate: 'opamp', x: 600, y: 500 }] } },
+  };
+  const [m, ...rest] = missingChips(c, catalog);
+  assert.deepEqual([m.refs, m.power, rest.length], [['U1A', 'U1B'], ['U1C'], 0]);
+  const built = buildWith(c, catalog, m, 'TL082CP');
+  assert.deepEqual(built.parts.map((p) => `${p.ref} ${p.part ?? p.value}`), ['R1 10k', 'U1 TL082CP']);
+  const net = (pin: string) => built.nets.find((n) => n.pins.includes(pin))?.name;
+  assert.deepEqual([net('U1.VCC+'), net('U1.VCC-')], ['+9V', 'GND']);
+  assert.deepEqual(missingChips(built, catalog), []);
+  assert.deepEqual(validateCircuit(built, catalog), []);
+  assert.deepEqual(electricalChecks(built, catalog).filter((x) => x.code === 'CHIP_UNPOWERED'), []);
 });

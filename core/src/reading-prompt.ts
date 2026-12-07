@@ -17,7 +17,8 @@ Parts
   photoresistor (LDR), thermistor, diac (two diodes or triangles facing opposite ways with no gate), photodiode (a diode with arrows
   pointing in), phototransistor (a transistor with arrows pointing in, often with no base lead), microphone, transistor (BJT), mosfet, jfet, scr (thyristor: a diode with a gate), triac (two thyristors back to back with one gate),
   put (programmable unijunction: a thyristor with its gate by the anode), ujt (unijunction: a bar with a slanted emitter arrow), potentiometer, button (push
-  button), switch (slide or toggle switch), relay (a coil and the contacts it moves), display (7-segment), buzzer, speaker, ic (a chip
+  button), switch (slide or toggle switch), relay (a coil and the contacts it moves), display (7-segment), buzzer, speaker, connector (a jack, socket, header or
+  terminal block: where wires leave the board), ic (a chip
   drawn as a box, also a voltage regulator, a sensor, a DIP switch drawn as a box, or a microcontroller board such as an
   Arduino), gate (one logic gate, one op-amp
   or one comparator drawn as its own symbol).
@@ -47,7 +48,7 @@ Wires (nets)
   both inputs of a gate are on one wire, list that gate twice on it.
   Keep a line over a name as a mark at its end (CLR'). Transistor: "B", "C", "E". FET: "G", "D", "S". Switch with three ends:
   "COM" for the one the lever starts at, nothing for the others. Potentiometer: "W" for the arrow, nothing for the two ends. Display: the segment ("a" to "g",
-  "dp") or "COM". Buzzer: "+" and "-". SCR and PUT: "A", "K", "G". Triac: "MT1", "MT2", "G". UJT: "E", "B1", "B2". Relay: "COIL" for both ends of the coil, and for each switch "COM" for the
+  "dp") or "COM". Buzzer: "+" and "-". SCR and PUT: "A", "K", "G". Triac: "MT1", "MT2", "G". UJT: "E", "B1", "B2". Connector: the pin number, or the name printed at the pin (T, R, S on a jack). Relay: "COIL" for both ends of the coil, and for each switch "COM" for the
   contact that moves, "NC" for the one it rests on and "NO" for the other; for a second switch "COM2", "NC2", "NO2". Speaker: the ref
   is enough. Add the pin number if one is printed.
 - Also give a node with a single pin when its wire ends at a name (A, B, OUT).
@@ -83,7 +84,7 @@ export const READING_SCHEMA = {
         required: ['ref', 'kind', 'x', 'y'],
         properties: {
           ref: { type: 'string' },
-          kind: { type: 'string', enum: [...PART_KINDS, ...DRAWN, 'gate'] },
+          kind: { type: 'string', enum: [...PART_KINDS, ...DRAWN, 'gate', 'connector'] },
           gate: { type: 'string', enum: GATES },
           polarity: { type: 'string', enum: ['npn', 'pnp', 'n', 'p'] },
           value: { type: 'string' },

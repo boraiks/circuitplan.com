@@ -18,6 +18,9 @@ export interface Missing {
   gate?: Gate;
   symbol?: DeviceSymbol;
   refs: string[];
+  // Units drawn with nothing but the supply pins of the same chip (U1C beside U1A and U1B): they go
+  // with the chip that takes the place of the others.
+  power?: string[];
   choices: CatalogEntry[];
 }
 
@@ -39,6 +42,14 @@ export function missingChips(c: Circuit, catalog: Catalog): Missing[] {
     group.refs.push(p.ref);
     groups.set(key, group);
   }
+  for (const p of c.parts) {
+    if (p.kind !== 'ic' || (p.part && catalog.entry(p.part)) || c.layout?.units?.[p.ref]) continue;
+    const pins = pinsOf(c, p.ref);
+    if (!pins.length || !pins.every((name) => SUPPLY_PIN.test(name))) continue;
+    const same = [...groups.values()].filter((g) => g.gate && g.part === (p.part ?? ''));
+    const group = same.find((g) => g.refs.some((r) => chipOf(r) === chipOf(p.ref))) ?? (p.part ? same[0] : undefined);
+    if (group) (group.power ??= []).push(p.ref);
+  }
   return [...groups.values()]
     .map((g) => {
       const some = catalog.entries().filter((e) => fits(c, g, e));
@@ -49,7 +60,12 @@ export function missingChips(c: Circuit, catalog: Catalog): Missing[] {
 }
 
 // The circuit with the chosen part in place of the missing one.
-export const buildWith = (c: Circuit, catalog: Catalog, m: Missing, id: string): Circuit => (m.gate ? standIn(c, catalog, m.refs, id).circuit : swapChip(c, m.refs, id));
+export const buildWith = (c: Circuit, catalog: Catalog, m: Missing, id: string): Circuit => (m.gate ? standIn(c, catalog, m.refs, id, m.power).circuit : swapChip(c, m.refs, id));
+
+// The names a drawn unit gives the supply pins of its chip.
+const SUPPLY_PIN = /^(V[+-]|VCC|VDD|VSS|VEE|GND)$/i;
+// U1 for U1A, U1B and U1C.
+const chipOf = (ref: string) => ref.replace(/(?<=\d)[A-Z]$/i, '');
 
 const pinsOf = (c: Circuit, ref: string) =>
   [...new Set([...c.nets.flatMap((n) => n.pins), ...(c.terminals ?? []).map((t) => t.pin)])].filter((p) => p.startsWith(`${ref}.`)).map((p) => p.slice(ref.length + 1));
@@ -100,10 +116,11 @@ export const swapChip = (c: Circuit, refs: string[], id: string): Circuit => ({
   parts: c.parts.map((p) => (refs.includes(p.ref) ? { ...p, part: id } : p)),
 });
 
-export function standIn(c: Circuit, catalog: Catalog, refs: string[], id: string): { circuit: Circuit; note: string } {
+export function standIn(c: Circuit, catalog: Catalog, refs: string[], id: string, power: string[] = []): { circuit: Circuit; note: string } {
   const entry = catalog.entry(id)!;
   const units = [...unitsOf(entry)].sort(([a], [b]) => a - b);
-  const others = new Set(c.parts.map((p) => p.ref).filter((r) => !refs.includes(r)));
+  const replaced = [...refs, ...power];
+  const others = new Set(c.parts.map((p) => p.ref).filter((r) => !replaced.includes(r)));
   const used = new Set<string>();
   const chips: { ref: string; members: string[] }[] = [];
   const order = [...refs].sort((a, b) => place(c, a).y - place(c, b).y || place(c, a).x - place(c, b).x);
@@ -134,12 +151,20 @@ export function standIn(c: Circuit, catalog: Catalog, refs: string[], id: string
       }
     });
   }
-  const gone = (pin: string) => refs.includes(pin.slice(0, pin.indexOf('.')));
+  // A unit with only the supply pins: onto those of the chip its letters belong to.
+  for (const ref of power) {
+    const chip = chips.find((x) => x.members.some((m) => chipOf(m) === chipOf(ref))) ?? chips[0];
+    for (const name of pinsOf(c, ref)) {
+      const pin = entry.pins.find((p) => isPower(p) && labelAgrees(name, p));
+      if (pin) to.set(`${ref}.${name}`, `${chip.ref}.${pin.name}`);
+    }
+  }
+  const gone = (pin: string) => replaced.includes(pin.slice(0, pin.indexOf('.')));
   const move = (pin: string) => (gone(pin) ? to.get(pin) : pin);
 
   const nets: Net[] = c.nets.map((n) => ({ name: n.name, pins: [...new Set(n.pins.flatMap((p) => move(p) ?? []))] }));
   const supplies = [...c.supplies];
-  const parts: Part[] = [...c.parts.filter((p) => !refs.includes(p.ref)), ...chips.map((chip): Part => ({ ref: chip.ref, kind: 'ic', part: entry.id }))];
+  const parts: Part[] = [...c.parts.filter((p) => !replaced.includes(p.ref)), ...chips.map((chip): Part => ({ ref: chip.ref, kind: 'ic', part: entry.id }))];
   let how = '';
   for (const chip of chips) {
     const plan = powerFor(entry, (p) => nets.some((n) => n.pins.includes(`${chip.ref}.${p.name}`)), supplies, 'GND');
@@ -154,7 +179,7 @@ export function standIn(c: Circuit, catalog: Catalog, refs: string[], id: string
   }
 
   const layout: SchematicLayout = { ...c.layout, parts: { ...c.layout?.parts }, units: { ...c.layout?.units }, seen: { ...c.layout?.seen } };
-  for (const ref of refs) {
+  for (const ref of replaced) {
     delete layout.parts[ref];
     delete layout.units![ref];
     delete layout.seen![ref];
