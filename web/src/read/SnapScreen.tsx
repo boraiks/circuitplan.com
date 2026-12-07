@@ -10,6 +10,7 @@ import { givePhoto } from './give.ts';
 import { rotateImage, turnImage } from './image.ts';
 import type { PreparedImage } from './image.ts';
 import { PastePanel } from './PastePanel.tsx';
+import { useReadProgress } from './progress.ts';
 import { checkPhoto } from './quality.ts';
 import { findReaders, ReadFailed } from './reader.ts';
 import type { Readers } from './reader.ts';
@@ -56,6 +57,7 @@ const FAILED: Record<ReadError, string> = {
 // only if something was unclear is it read again and the reads compared.
 export function SnapScreen({ photo, imageError, onFiles, pasting, onPasting, onRead }: Props) {
   const [phase, setPhase] = useState<Phase>('idle');
+  const percent = useReadProgress(phase);
   const [told, setTold] = useState(false);
   // Asked for every photo anew.
   const [give, setGive] = useState(false);
@@ -259,7 +261,12 @@ export function SnapScreen({ photo, imageError, onFiles, pasting, onPasting, onR
               <p className="reading-now" role="status" data-state={phase}>
                 {phase === 'done' ? 'Done' : STEPS[phase]}
               </p>
-              <p className="detail">This can take a minute.</p>
+              <div className="read-progress" role="progressbar" aria-label="Reading" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+                <span style={{ width: `${percent}%` }} />
+              </div>
+              <p className="detail">
+                <strong className="read-percent">{percent}%</strong> · Usually about a minute. Keep this page open.
+              </p>
               <button className="btn" onClick={cancel} disabled={phase === 'done'}>
                 Cancel
               </button>
