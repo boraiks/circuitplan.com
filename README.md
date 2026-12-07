@@ -11,20 +11,42 @@ Turns a schematic into a breadboard layout you can build one step at a time.
 
 <a href="https://circuitplan.com"><img src="docs/hero.webp" width="960" alt="A schematic is read and its parts are placed on a 3D breadboard, one by one, with jumper wires or flat wires."></a>
 
-**[circuitplan.com](https://circuitplan.com)** · free, no account
+**[circuitplan.com](https://circuitplan.com)** · free, no account · open source
 
 </div>
 
-## What it does
+## How it works
 
-Give it a schematic: an LTspice `.asc` or KiCad `.kicad_sch` file, a photo, or one you draw in the app.
-It picks a hole for every leg, lays out the wires (jumper or flat) and shows the build part by part in 3D.
+<table>
+  <tr>
+    <th width="33%">1. Snap</th>
+    <th width="33%">2. Check</th>
+    <th width="33%">3. Build</th>
+  </tr>
+  <tr>
+    <td><img src="docs/snap.png" alt="The start page on a phone: a 555 schematic and a button to take a photo of yours"></td>
+    <td><img src="docs/check.png" alt="A photo of a schematic above the redrawn one. Capacitor C1 is marked in both, with the question: same on your schematic?"></td>
+    <td><img src="docs/build.png" alt="Step 8 of 20: a capacitor stands over holes h7 and h8, with its minus and plus legs marked"></td>
+  </tr>
+  <tr>
+    <td valign="top">Take a photo of your schematic, open an LTspice <code>.asc</code> or KiCad <code>.kicad_sch</code> file, or draw it in the app.</td>
+    <td valign="top">See what was read next to your photo, one part at a time. Same? Go on. Different? Fix it.</td>
+    <td valign="top">Every leg gets a hole. The parts go in one by one in 3D, and a checklist comes before the power goes on.</td>
+  </tr>
+</table>
 
-Files are read in your browser without AI. Photos are read with Claude, and you compare each part with
+Files are read in your browser without AI. Photos are read with Claude, and you check each part against
 your photo before you build.
 
-It knows 453 parts, from resistors and 555s to logic chips, plus the Arduino Uno and Nano, two ESP32
-boards and the Raspberry Pi Pico. The list, with datasheets, is in [`catalog/`](catalog/).
+## What it knows
+
+- **453 parts**, from resistors and 555s to logic chips, op-amps and MOSFETs. Every pin comes from the
+  maker's datasheet, read at least twice. The list is in [`catalog/`](catalog/).
+- **Microcontroller boards.** The Arduino Uno and two ESP32 boards lie beside the breadboard; the
+  Arduino Nano and the Raspberry Pi Pico sit on it.
+- **Jumper or flat wires.** Jumper wires arch over the board; flat wires are cut to length and lie along
+  its rows. The wires from a board beside the breadboard are always jumper wires.
+- **A link to share.** Send the whole circuit to a lab partner in one link.
 
 ## Limits
 
