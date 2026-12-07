@@ -160,7 +160,30 @@ function checkShape(raw: unknown): { parts: unknown[]; nets: unknown[]; supplies
   if (raw.schematic === false) throw new NotSchematicError("This doesn't look like a schematic.");
   if (!Array.isArray(raw.parts) || raw.parts.length === 0) throw new ReadingError('No parts were read.');
   if (!Array.isArray(raw.nets)) throw new ReadingError('No wires were read.');
-  return { parts: raw.parts, nets: raw.nets, supplies: Array.isArray(raw.supplies) ? raw.supplies : [], title: text(raw.title) };
+  return { parts: raw.parts, nets: onceEach(raw.nets), supplies: Array.isArray(raw.supplies) ? raw.supplies : [], title: text(raw.title) };
+}
+
+// A wire written twice, end for end, is one wire. It counts only when an end names one pin (a
+// number, or a label such as Q): a gate's "in" takes the next free input each time, so the second
+// copy would use up a gate's other input. Two wires between unlabelled legs are kept, as two
+// resistors side by side have.
+function onceEach(nets: unknown[]): unknown[] {
+  const seen = new Map<string, Record<string, unknown>>();
+  return nets.flatMap((n) => {
+    if (!isObject(n) || !Array.isArray(n.pins)) return [n];
+    const ends = n.pins.filter(isObject);
+    const one = ends.some((p) => typeof p.number === 'number' || !['', 'IN'].includes(text(p.label).toUpperCase()));
+    if (!one) return [n];
+    const key = ends.map((p) => `${normRef(p.ref)}|${text(p.label).toUpperCase()}|${typeof p.number === 'number' ? p.number : ''}`).sort().join(' ');
+    const first = seen.get(key);
+    if (!first) {
+      const copy = { ...n };
+      seen.set(key, copy);
+      return [copy];
+    }
+    if (!text(first.label) && text(n.label)) first.label = n.label;
+    return [];
+  });
 }
 
 // Jacks, sockets and headers (J1, CN2) are where wires leave the board, and a breadboard has no
@@ -699,7 +722,7 @@ function layoutFrom(parts: WholePart[], entries: Map<string, CatalogEntry>, unit
   const seen: NonNullable<SchematicLayout['seen']> = {};
   const layout: SchematicLayout = { parts: {}, seen };
   const taken = new Set<string>();
-  const drawnSizes = parts.flatMap((p) => units.get(p.ref)?.map((u) => ({ x: u.x, y: u.y, ...ROOM.gate })) ?? [{ x: p.x, y: p.y, ...(symbols.has(p.ref) && symbols.get(p.ref) !== 'display' ? ROOM.gate : p.kind === 'ic' ? ROOM.chip : p.rotation === 90 || p.rotation === 270 ? ROOM.upright : ROOM.flat) }]);
+  const drawnSizes = parts.flatMap((p) => units.get(p.ref)?.map((u) => ({ x: u.x, y: u.y, ...(u.gate ? ROOM.gate : ROOM.chip) })) ?? [{ x: p.x, y: p.y, ...(symbols.has(p.ref) && symbols.get(p.ref) !== 'display' ? ROOM.gate : p.kind === 'ic' ? ROOM.chip : p.rotation === 90 || p.rotation === 270 ? ROOM.upright : ROOM.flat) }]);
   const size = 0.6 * spread(drawnSizes, tall);
   const onGrid = (at: { x: number; y: number }) => ({ x: Math.round((at.x * size) / 10) * 10 + 100, y: Math.round((at.y * size * tall) / 10) * 10 + 100 });
   const spot = (at: { x: number; y: number }, step: number) => {
@@ -715,7 +738,7 @@ function layoutFrom(parts: WholePart[], entries: Map<string, CatalogEntry>, unit
     if (spots.every((p) => p.x !== 500 || p.y !== 500)) seen[part.ref] = spots.map(({ x, y }) => ({ x, y }));
     if (drawn) {
       // Drawn piece by piece; the chip itself is in the middle of them.
-      (layout.units ??= {})[part.ref] = drawn.map((d) => ({ unit: d.unit, gate: d.gate, ...spot(d, 60), ...(d.rotation ? { rot: d.rotation } : {}) }));
+      (layout.units ??= {})[part.ref] = drawn.map((d) => ({ unit: d.unit, ...(d.gate ? { gate: d.gate } : {}), ...spot(d, d.gate ? 60 : 90), ...(d.rotation ? { rot: d.rotation } : {}) }));
       layout.parts[part.ref] = onGrid(part);
       continue;
     }

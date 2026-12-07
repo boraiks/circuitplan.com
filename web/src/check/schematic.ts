@@ -6,6 +6,7 @@
 
 import { SAME_ENDS } from '../../../core/src/circuit.ts';
 import type { Circuit, Part, SchematicLayout } from '../../../core/src/circuit.ts';
+import { inUnit, roleOf } from '../../../core/src/chip-units.ts';
 import { symbolOf } from '../../../core/src/devices.ts';
 import type { DeviceSymbol } from '../../../core/src/devices.ts';
 import type { Catalog, CatalogEntry, Gate } from '../../../core/src/catalog.ts';
@@ -330,6 +331,24 @@ function gateGeometry(circuit: Circuit, part: Part, all: GatePin[], drawn: NonNu
   };
 }
 
+// One flip-flop of a chip, drawn as a box of its own with its pins named as on any of them: J (or
+// D), the clock and K on the left, Q and Q' on the right, set above and reset below.
+function pieceGeometry(part: Part, entry: CatalogEntry, drawn: NonNullable<NonNullable<SchematicLayout['units']>[string]>[number]): PartGeo {
+  const mine = entry.pins.filter((p) => p.unit === drawn.unit && p.type !== 'nc');
+  const role = (p: CatalogEntry['pins'][number]) => roleOf(inUnit(p));
+  const names = (list: CatalogEntry['pins']) => list.map((p) => p.name);
+  const rank = (p: CatalogEntry['pins'][number]) => (role(p) === 'clock' ? 1 : /^K/.test(inUnit(p)) ? 2 : 0);
+  const sides = {
+    top: names(mine.filter((p) => role(p) === 'set')),
+    bottom: names(mine.filter((p) => role(p) === 'reset')),
+    left: names(mine.filter((p) => p.type === 'input' && role(p) !== 'set' && role(p) !== 'reset').sort((p, q) => rank(p) - rank(q))),
+    right: names(mine.filter((p) => p.type === 'output').sort((p, q) => Number(inUnit(p).endsWith("'")) - Number(inUnit(q).endsWith("'")))),
+  };
+  const g = chipGeometry(part, { ...entry, pins: mine }, { x: drawn.x, y: drawn.y }, sides, () => true, { w: 80, h: 70 });
+  for (const pin of g.pins) pin.name = inUnit(mine.find((p) => p.name === pin.name)!);
+  return { ...g, key: `${part.ref}/${drawn.unit}`, name: `${part.ref}${letter(drawn.unit)}`, value: undefined };
+}
+
 // Where the rest of a pin's wire is, as far as the layout knows: up for a supply, down for ground.
 function wireHeight(circuit: Circuit, catalog: Catalog): (pin: string) => number {
   const heightOf = (pin: string): number | undefined => {
@@ -596,6 +615,11 @@ export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false)
     if (part.kind !== 'ic') return;
     const entry = part.part ? catalog.entry(part.part) : undefined;
     const units = circuit.layout?.units?.[part.ref];
+    if (entry && !entry.gate && units?.length && units.every((u) => !u.gate)) {
+      fixed.set(part.ref, units.map((d) => pieceGeometry(part, entry, d)));
+      inPieces.push({ part, entry });
+      return;
+    }
     if (!units?.length || (entry && !entry.gate)) {
       fixed.set(part.ref, [partGeometry(circuit, catalog, part, i, centreOf, drawn)]);
       return;

@@ -33,11 +33,11 @@ export function labelMatches(label: string, name: string): boolean {
 
 // A line over a name means it is active low. It is printed, or typed, in many ways: CLR', /CLR,
 // ~CLR, !CLR, nCLR, CLR_BAR. Here it is always a mark at the end.
-const barred = (code: string): string => {
+export const barred = (code: string): string => {
   const m = /^[/~!*](.+)$/.exec(code) ?? /^(.+?)(?:['*#\u0305\u0304]|BAR|\(BAR\))$/.exec(code);
   return m ? `${m[1]}'` : code;
 };
-const bare = (code: string): string => barred(code).replace(/'$/, '');
+export const bare = (code: string): string => barred(code).replace(/'$/, '');
 
 // The GPIOs an ESP32 board brings out, and what else they are printed as.
 const ESP32_GPIOS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33, 34, 35, 36, 39];

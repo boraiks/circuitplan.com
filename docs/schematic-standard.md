@@ -24,7 +24,9 @@ Parts follow IEC 60617, the standard in most of the world:
 - **Chip:** a box with its pins around it, each with its number outside and its name inside.
 
 Logic gates and op-amps are the exception: they use the shaped symbols (an AND gate's half round, an OR
-gate's crescent, a triangle for an op-amp), as KiCad and almost every schematic program do.
+gate's crescent, a triangle for an op-amp), as KiCad and almost every schematic program do. A chip with
+several flip-flops, such as the 74LS76, is drawn one flip-flop at a time, as logic diagrams do: a box with
+set on top, reset below, the inputs and clock on the left and Q and Q' on the right.
 
 ## Names
 

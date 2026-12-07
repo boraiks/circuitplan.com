@@ -32,6 +32,7 @@ import { parseArgs, parseEnv } from 'node:util';
 import { CIRCUIT_FORMAT, SAME_ENDS } from '../core/src/circuit.ts';
 import type { Circuit, Doubt, Part, PartKind } from '../core/src/circuit.ts';
 import { createCatalog } from '../core/src/catalog.ts';
+import { inUnit, unitsOf } from '../core/src/chip-units.ts';
 import type { CatalogEntry } from '../core/src/catalog.ts';
 import { SAME_LEGS } from '../core/src/devices.ts';
 import { splitNet } from '../core/src/edit.ts';
@@ -277,8 +278,11 @@ function pairUp(read: Part[], answer: Part[]): Map<string, Part> {
       taken.add(a.ref);
     }
   };
+  // A name only counts first when the part matches too: a reading may number two chips the other way round.
+  const same = (r: Part, a: Part) => r.kind === a.kind && sameValue(r.value, a.value) && samePart(r.part, a.part);
+  pass((r, a) => r.ref.toUpperCase() === a.ref && same(r, a));
+  pass(same);
   pass((r, a) => r.ref.toUpperCase() === a.ref && family(r.kind) === family(a.kind));
-  pass((r, a) => r.kind === a.kind && sameValue(r.value, a.value) && samePart(r.part, a.part));
   pass((r, a) => r.kind === a.kind);
   return pairs;
 }
@@ -324,10 +328,33 @@ function score(read: Circuit, answer: Answer): Score {
     const f = entryOf(a)?.family;
     return f ? SAME_LEGS[f] : undefined;
   };
+  // Which of a chip's gates or flip-flops is which is anyone's guess too: each read piece is
+  // taken for the answer's piece that agrees best.
+  const pieces = new Map<string, Map<number, number>>(); // answer ref -> read piece -> answer piece
+  const piecesOf = (a: Part) => {
+    const entry = a.kind === 'ic' ? entryOf(a) : undefined;
+    return entry && unitsOf(entry).size > 1 ? { entry, units: [...unitsOf(entry).keys()].sort((x, y) => x - y) } : undefined;
+  };
+  // So is which input of an AND, OR or XOR gate a wire goes to: each gate's inputs may be swapped.
+  const inputs = new Map<string, Map<string, string>>(); // answer ref -> answer input -> the one it is taken for
+  const SWAPPABLE = new Set(['and', 'or', 'nand', 'nor', 'xor', 'xnor']);
+  const inputsOf = (a: Part): string[][] => {
+    const entry = a.kind === 'ic' ? entryOf(a) : undefined;
+    if (!entry?.gate || !SWAPPABLE.has(entry.gate)) return [];
+    return [...unitsOf(entry).values()].map((pins) => pins.filter((p) => p.type === 'input').map((p) => p.name.toUpperCase())).filter((l) => l.length > 1);
+  };
   const toAnswer = (pin: string): string | undefined => {
     const a = pairs.get(refOf(pin));
     if (!a) return undefined;
     let leg = legOf(pin).toUpperCase();
+    const chip = piecesOf(a);
+    const own = chip?.entry.pins.find((x) => x.name.toUpperCase() === leg);
+    const piece = own?.unit !== undefined ? pieces.get(a.ref)?.get(own.unit) : undefined;
+    if (own && piece !== undefined && piece !== own.unit) {
+      const twin = chip!.entry.pins.find((x) => x.unit === piece && inUnit(x) === inUnit(own));
+      if (twin) leg = twin.name.toUpperCase();
+    }
+    leg = inputs.get(a.ref)?.get(leg) ?? leg;
     const pair = turned.has(a.ref) ? swaps(a)?.find((x) => x.includes(leg)) : undefined;
     if (pair) leg = pair[1 - pair.indexOf(leg)];
     return `${a.ref}.${leg}`;
@@ -341,7 +368,39 @@ function score(read: Circuit, answer: Answer): Score {
   for (let round = 0; round < 3; round++) {
     let changed = false;
     for (const a of answer.parts) {
-      if (!paired.has(a.ref) || !swaps(a)) continue;
+      if (!paired.has(a.ref)) continue;
+      const chip = piecesOf(a);
+      for (const [i, x] of (chip?.units ?? []).entries()) {
+        for (const y of chip!.units.slice(i + 1)) {
+          const map = new Map(pieces.get(a.ref) ?? chip!.units.map((u) => [u, u]));
+          const swap = () => {
+            const [from, to] = [[...map].find(([, v]) => v === x)![0], [...map].find(([, v]) => v === y)![0]];
+            map.set(from, y).set(to, x);
+            pieces.set(a.ref, map);
+          };
+          const before = agreement();
+          swap();
+          if (agreement() > before) changed = true;
+          else swap();
+        }
+      }
+      for (const group of inputsOf(a)) {
+        for (const [i, x] of group.entries()) {
+          for (const y of group.slice(i + 1)) {
+            const map = inputs.get(a.ref) ?? new Map<string, string>();
+            inputs.set(a.ref, map);
+            const swap = () => {
+              const [to, from] = [map.get(x) ?? x, map.get(y) ?? y];
+              map.set(x, from).set(y, to);
+            };
+            const before = agreement();
+            swap();
+            if (agreement() > before) changed = true;
+            else swap();
+          }
+        }
+      }
+      if (!swaps(a)) continue;
       const before = agreement();
       turned.has(a.ref) ? turned.delete(a.ref) : turned.add(a.ref);
       if (agreement() > before) changed = true;

@@ -40,8 +40,9 @@ export interface SchematicLayout {
   sides?: Record<string, Partial<Record<'left' | 'right' | 'top' | 'bottom', string[]>>>;
   // Parts with a symbol of their own (a transistor, a button).
   symbols?: Record<string, DeviceSymbol>;
-  // Chips drawn one gate or op-amp at a time: where each piece sat.
-  units?: Record<string, { unit: number; gate: Gate; x: number; y: number; rot?: 0 | 90 | 180 | 270 }[]>;
+  // Chips drawn one gate, op-amp or flip-flop at a time: where each piece sat. A piece drawn as a
+  // box, such as a flip-flop, has no gate.
+  units?: Record<string, { unit: number; gate?: Gate; x: number; y: number; rot?: 0 | 90 | 180 | 270 }[]>;
   // Where the student moved the box with the rest of such a chip's pins.
   power?: Record<string, { x: number; y: number }>;
   // Roughly where each part was in the photo, 0 to 1000 across and down. One place for each

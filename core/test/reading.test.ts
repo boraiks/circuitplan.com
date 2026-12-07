@@ -386,3 +386,88 @@ test('a wire drawn to an arrow that says where it goes is joined there: TO PIN6 
   assert.ok(circuit.terminals?.some((t) => t.name === '+VL' && t.pin === 'RL.2'), JSON.stringify(circuit.terminals));
   assert.ok(notes.includes('"TO PIN6" is read as a wire to U1 pin 6.'), notes.join(' | '));
 });
+
+test('flip-flops drawn as boxes (J, K, CLK, S, R, Q) are the flip-flops of one chip, wired by what each pin does', () => {
+  const ff = (ref: string, x: number): Reading['parts'][number] => ({ ref, kind: 'ic', partNumber: '74LS76', x, y: 450 });
+  const reading: Reading = {
+    parts: [
+      ff('FFA', 450),
+      ff('FFB', 680),
+      { ref: 'G1', kind: 'gate', gate: 'and', partNumber: '7408', x: 250, y: 420 },
+      { ref: 'G2', kind: 'gate', gate: 'and', partNumber: '7408', x: 830, y: 300 },
+      { ref: 'G3', kind: 'gate', gate: 'not', partNumber: '7404', x: 250, y: 560 },
+    ],
+    nets: [
+      { label: 'X', pins: [{ ref: 'G1', label: 'in' }, { ref: 'FFB', label: 'J' }, { ref: 'G3', label: 'in' }] },
+      { pins: [{ ref: 'G3', label: 'out' }, { ref: 'FFA', label: 'K' }] },
+      { pins: [{ ref: 'G1', label: 'out' }, { ref: 'FFA', label: 'J' }] },
+      { label: 'A', pins: [{ ref: 'FFA', label: 'Q' }, { ref: 'FFB', label: 'K' }, { ref: 'G2', label: 'in' }] },
+      { label: 'B', pins: [{ ref: 'FFB', label: 'Q' }, { ref: 'G2', label: 'in' }, { ref: 'G1', label: 'in' }] },
+      { label: 'Y', pins: [{ ref: 'G2', label: 'out' }] },
+      { label: 'CLK', pins: [{ ref: 'FFA', label: 'CLK' }, { ref: 'FFB', label: 'CLK' }] },
+      { label: 'RESET', pins: [{ ref: 'FFA', label: 'R' }, { ref: 'FFB', label: 'R' }] },
+      { label: 'VCC', pins: [{ ref: 'FFA', label: 'S' }, { ref: 'FFB', label: 'S' }] },
+    ],
+    supplies: [{ label: 'VCC', volts: 5 }],
+  };
+  const { circuit, notes } = checkReading(reading, catalog);
+  const flipflops = circuit.parts.filter((p) => p.part === 'SN74LS76AN');
+  assert.equal(flipflops.length, 1, 'one chip holds both');
+  const u = flipflops[0].ref;
+  const net = (pin: string) => circuit.nets.find((n) => n.pins.includes(`${u}.${pin}`))?.name;
+  assert.ok(notes.includes(`FFA and FFB are parts of one chip, ${u} (SN74LS76AN).`), notes.join(' | '));
+  assert.ok(!notes.some((n) => n.startsWith("Couldn't tell")), notes.join(' | '));
+  assert.ok(net("1CP'") && net("1CP'") === net("2CP'"), 'one clock');
+  assert.ok(net("1CD'") && net("1CD'") === net("2CD'"), 'one reset');
+  assert.equal(net("1SD'"), 'VCC');
+  assert.equal(net("2SD'"), 'VCC');
+  assert.equal(net('1Q'), net('2K'));
+  assert.equal(net('2J'), 'X');
+  assert.ok(circuit.nets.find((n) => n.name === 'X')!.pins.length === 3);
+  assert.deepEqual(circuit.layout?.units?.[u]?.map((d) => [d.unit, d.gate]), [[1, undefined], [2, undefined]]);
+  assert.deepEqual(validateCircuit(circuit, catalog), []);
+
+  // A box drawn as the whole chip, with each flip-flop's own names, stays one box.
+  const whole = checkReading(
+    { parts: [ff('U1', 500)], nets: [{ label: 'CLK', pins: [{ ref: 'U1', label: "1CP'" }, { ref: 'U1', label: "2CP'" }] }, { label: 'X', pins: [{ ref: 'U1', label: '1J' }, { ref: 'U1', label: '2J' }] }], supplies: [] },
+    catalog,
+  );
+  assert.deepEqual(connectivity(whole.circuit), ["U1.1CP' U1.2CP'", 'U1.1J U1.2J']);
+  assert.equal(whole.circuit.layout?.units, undefined);
+});
+
+test('a wire read twice is one wire, but two wires between unlabelled legs stay two', () => {
+  const and = (ref: string, x: number): Reading['parts'][number] => ({ ref, kind: 'gate', gate: 'and', partNumber: '7408', x, y: 400 });
+  const out = { ref: 'G1', label: 'out' };
+  const twice = checkReading(
+    {
+      parts: [and('G1', 300), and('G2', 600)],
+      nets: [
+        { label: 'A', pins: [{ ref: 'G1', label: 'in' }] },
+        { label: 'B', pins: [{ ref: 'G1', label: 'in' }] },
+        { pins: [out, { ref: 'G2', label: 'in' }] },
+        { pins: [{ ref: 'G2', label: 'in' }, out] },
+        { label: 'C', pins: [{ ref: 'G2', label: 'in' }] },
+        { label: 'Y', pins: [{ ref: 'G2', label: 'out' }] },
+      ],
+      supplies: [],
+    },
+    catalog,
+  );
+  assert.ok(!twice.notes.some((n) => n.includes("doesn't fit")), twice.notes.join(' | '));
+  const u = twice.circuit.parts[0].ref;
+  assert.ok(connectivity(twice.circuit).includes(`${u}.1Y ${u}.2A`), connectivity(twice.circuit).join(' | '));
+
+  const side = checkReading(
+    {
+      parts: [
+        { ref: 'R1', kind: 'resistor', value: '1k', x: 300, y: 400, rotation: 90 },
+        { ref: 'R2', kind: 'resistor', value: '1k', x: 500, y: 400, rotation: 90 },
+      ],
+      nets: [{ pins: [{ ref: 'R1' }, { ref: 'R2' }] }, { pins: [{ ref: 'R1' }, { ref: 'R2' }] }],
+      supplies: [],
+    },
+    catalog,
+  );
+  assert.equal(side.circuit.nets.length, 2);
+});

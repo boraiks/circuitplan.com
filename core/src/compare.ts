@@ -189,15 +189,15 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
     flag(`Only one of the two reads saw ${ref}. Remove it if it isn't on your schematic.`);
   }
 
-  // A chip's gates are all alike, so the two reads may have used them in a different order.
-  // The gate drawn in the same place is the same gate.
+  // A chip's gates (or flip-flops) are all alike, so the two reads may have used them in a
+  // different order. The one drawn in the same place is the same one.
   const gatePin = new Map<string, string>(); // other read's pin -> the same pin of the gate in the main read
   for (const p of b.parts) {
     const q = mainOf.get(p.ref);
     const entry = q?.part !== undefined && q.part === p.part ? catalog.entry(q.part) : undefined;
     const from = b.layout?.units?.[p.ref] ?? [];
     const to = q ? (a.layout?.units?.[q.ref] ?? []) : [];
-    if (!entry?.gate || from.length !== to.length) continue;
+    if (!entry || !from.length || from.length !== to.length) continue;
     const pairs = from
       .flatMap((f) => to.map((t) => ({ f, t, d: Math.hypot(f.x - t.x, f.y - t.y) })))
       .filter(({ f, t, d }) => f.gate === t.gate && d <= NEAR)
