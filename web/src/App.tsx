@@ -20,6 +20,7 @@ import { ImageError, prepareImage } from './read/image.ts';
 import type { PreparedImage } from './read/image.ts';
 import { SnapScreen } from './read/SnapScreen.tsx';
 import { ThemeButton } from './ThemeButton.tsx';
+import { ToTop, useScrolledPast } from './ToTop.tsx';
 import { StartScreen } from './StartScreen.tsx';
 import { Logo } from './Logo.tsx';
 import { DrawIcon, HowIcon, Menu, PartsIcon } from './Menu.tsx';
@@ -444,10 +445,12 @@ export function App() {
 
   // ?debug swaps the start screen for the test circuits (DebugScreen.tsx).
   const debug = useMemo(() => new URLSearchParams(window.location.search).has('debug'), []);
+  // The bar stays at the top of a page, with a line under it once the page is scrolled.
+  const scrolled = useScrolledPast(0);
 
   return (
     <div className="app" data-page={PAGES.has(screen) ? '' : undefined}>
-      <header className="topbar">
+      <header className="topbar" data-scrolled={scrolled || undefined}>
         <Menu
           at={screen === 'start' || screen === 'draw' ? screen : screen === 'parts' || screen === 'part' ? 'parts' : undefined}
           circuit={circuit?.parts.length && screen !== 'check' && screen !== 'draw' && screen !== 'build' ? circuit.title : undefined}
@@ -551,6 +554,7 @@ export function App() {
       ) : (
         <BuildScreen circuit={circuit} from={drawn ? 'your drawing' : 'Check'} onBack={() => goBack({ screen: before })} onNew={() => go({ screen: 'start' })} />
       )}
+      {PAGES.has(screen) && <ToTop />}
     </div>
   );
 }

@@ -100,7 +100,8 @@ function Row({ item, picture, onPart }: { item: LibraryItem; picture?: string; o
 
 export function PartsCatalog({ tab, onTab, onPart }: { tab: string; onTab: (tab: string) => void; onPart: Open }) {
   const [text, setText] = useState('');
-  const [view, setView] = useState<View>(() => (localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid'));
+  // A list unless cards were chosen: there are hundreds of parts.
+  const [view, setView] = useState<View>(() => (localStorage.getItem(VIEW_KEY) === 'grid' ? 'grid' : 'list'));
   const search = useRef<HTMLInputElement>(null);
   const searching = text.trim() !== '';
 
@@ -117,7 +118,7 @@ export function PartsCatalog({ tab, onTab, onPart }: { tab: string; onTab: (tab:
 
   const choose = (v: View) => {
     setView(v);
-    if (v === 'list') localStorage.setItem(VIEW_KEY, v);
+    if (v === 'grid') localStorage.setItem(VIEW_KEY, v);
     else localStorage.removeItem(VIEW_KEY);
   };
   const pick = (t: string) => {
@@ -193,11 +194,11 @@ export function PartsCatalog({ tab, onTab, onPart }: { tab: string; onTab: (tab:
               {tab === NEXT && !searching ? `${planned.length} parts coming next` : searching ? `${shown.length} found` : `${shown.length} parts${tab === ALL ? '' : ` in ${tab}`}`}
             </span>
             <div className="cat-view" role="group" aria-label="Show as">
-              <button aria-pressed={view === 'grid'} onClick={() => choose('grid')} aria-label="Cards">
-                <KindIcon kind={ALL} />
-              </button>
               <button aria-pressed={view === 'list'} onClick={() => choose('list')} aria-label="List">
                 <Icon d="M2 3.5h10M2 7h10M2 10.5h10" />
+              </button>
+              <button aria-pressed={view === 'grid'} onClick={() => choose('grid')} aria-label="Cards">
+                <KindIcon kind={ALL} />
               </button>
             </div>
           </div>

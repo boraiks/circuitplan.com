@@ -45,6 +45,7 @@
   --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M5 9.2l2.6 2.6L13 6.4' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --radius: 12px;
   --side: 20px;
+  --top-h: 64px;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
   /* A browser that darkens light pages by itself leaves this one as the visitor wants it. */
@@ -102,13 +103,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .app { display: flex; flex-direction: column; height: 100%; }
 /* The same bar on every screen: nothing in it moves from one to the next. */
-.topbar { display: flex; flex: none; align-items: center; gap: 14px; height: 64px; padding: 0 var(--side); }
+.topbar { display: flex; flex: none; align-items: center; gap: 14px; height: var(--top-h); padding: 0 var(--side); }
+/* On a page the bar comes along as it scrolls, with a line under it once it is over the page. */
+/* A page grows with what is on it, so that the bar can come along all the way down. */
+.app[data-page] { height: auto; min-height: 100%; }
+.app[data-page] .topbar { position: sticky; top: 0; z-index: 4; background: var(--bg); transition: box-shadow 0.2s; }
+.app[data-page] .topbar[data-scrolled] { box-shadow: 0 1px 0 var(--line); }
 /* Its right end stays too, when a page is too short to scroll. */
 html:has(.app[data-page]) { overflow-y: scroll; }
 
 .circuit-title { min-width: 0; justify-self: end; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-size: 15px; }
-/* The stages stand in the middle, whatever the logo and the circuit's name take up. */
-.app:not([data-page]) .topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+/* The stages stand in the middle, whatever the circuit's name takes up. The logo never goes under
+   them: where it does not fit, they move over. */
+.app:not([data-page]) .topbar { display: grid; grid-template-columns: minmax(min-content, 1fr) auto minmax(0, 1fr); }
 .app:not([data-page]) .brand { justify-self: start; }
 
 .main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(320px, 1fr); gap: 12px; padding: 0 var(--side) 20px; }
@@ -170,7 +177,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 
 @media (max-width: 559px), (max-width: 820px) and (min-height: 501px) {
   :root { --side: 16px; }
-  .topbar { height: 56px; }
+  :root { --top-h: 56px; }
   .main { grid-template-columns: 1fr; grid-template-rows: minmax(300px, 55vh) auto; padding: 0 var(--side) 16px; }
   .step-panel { overflow: visible; }
   /* The photo, one question and one button: all on one screen. */
@@ -363,11 +370,13 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .add-list .kind-group:first-child { margin-top: 0; }
 .add-list .tiles { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
-.tile { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); text-align: left; font-size: 14px; line-height: 1.25; }
+.tile { display: flex; align-items: center; gap: 8px; min-height: 54px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); text-align: left; font-size: 14px; line-height: 1.25; }
 .tile:hover { border-color: var(--accent); background: var(--accent-soft); }
 .kind-more { align-self: flex-start; border: 0; background: none; padding: 6px 2px; font-size: 14px; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
 .kind-more:hover { color: var(--accent); }
-.tile small { display: block; font-size: 12px; color: var(--text-2); }
+/* Just the name, broken with a hyphen where a long one does not fit. What it is shows on hover. */
+.tile > span { min-width: 0; hyphens: auto; overflow-wrap: break-word; }
+.tile .sch.part-icon { width: 32px; height: 30px; }
 .sch.part-icon { flex: none; width: 40px; height: 38px; }
 .btn.small { padding: 6px 12px; font-size: 13px; flex: none; }
 .btn:disabled { color: var(--line); cursor: default; }
@@ -562,7 +571,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .try button { border: 0; background: none; padding: 4px 6px; color: var(--text); font-weight: 600; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
 .try button:hover { color: var(--accent); }
 .pages { display: flex; gap: 4px; margin-left: 8px; }
-.how { margin: 40px 0 110px; scroll-margin-top: 24px; }
+.how { margin: 40px 0 110px; scroll-margin-top: calc(var(--top-h) + 24px); }
 .how h2 { margin: 0; font-size: 34px; line-height: 1.1; letter-spacing: -0.03em; font-weight: 800; }
 .how-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 24px; }
 .how-head p { margin: 0; font-size: 16px; color: var(--text-2); }
@@ -748,7 +757,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .cat-search input { padding-right: 42px; }
 .cat-search kbd { position: absolute; top: 11px; right: 10px; display: grid; place-items: center; min-width: 22px; height: 22px; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 6px; background: var(--bg); color: var(--text-2); font-family: var(--mono); font-size: 12px; pointer-events: none; }
 .cat-body { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 36px; align-items: start; margin-top: 24px; }
-.cat-side { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 20px; }
+.cat-side { position: sticky; top: calc(var(--top-h) + 20px); display: flex; flex-direction: column; gap: 20px; }
 .cat-kinds { display: flex; flex-direction: column; gap: 2px; }
 .cat-kind { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 12px 6px 6px; border: 0; border-radius: 11px; background: none; color: var(--nav); font-size: 15px; font-weight: 600; line-height: 1.3; text-align: left; white-space: nowrap; transition: background 0.15s, color 0.15s; }
 .cat-kind:hover { background: var(--card); color: var(--text); }
@@ -1020,8 +1029,9 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .debug-step input { width: 100%; accent-color: var(--accent); }
 .build-error { justify-content: center; }
 
-/* The three stages need the room the name would take. */
-@media (max-width: 600px) {
+/* The three stages need the room the name would take. The same width for every screen, so that the
+   name does not come and go between Draw and Build. */
+@media (max-width: 779px) {
   .app:not([data-page]) .brand .wordmark { display: none; }
 }
 
@@ -1142,7 +1152,7 @@ html:has(.menu[open]) { overflow: hidden; }
 @media (max-width: 820px), (max-height: 500px) {
   .menu-button { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-left: -11px; border: 0; border-radius: 12px; background: none; }
   .pages { display: none; }
-  .app[data-page] .topbar { position: sticky; top: 0; z-index: 4; gap: 4px; background: var(--bg); }
+  .app[data-page] .topbar { gap: 4px; }
   /* The menu and the logo share the left side, so that the stages stay in the middle. */
   .app:not([data-page]) .topbar { gap: 4px; }
   .app:not([data-page]) :is(.menu-button, .brand) { grid-area: 1 / 1; justify-self: start; }
@@ -1241,7 +1251,7 @@ html:has(.menu[open]) { overflow: hidden; }
   :root { --side: 14px; }
   .app { padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
   .app:has(.main) { height: 100vh; height: 100dvh; }
-  .topbar { height: 48px; }
+  :root { --top-h: 48px; }
   .main { grid-template-columns: minmax(0, 1.3fr) minmax(290px, 1fr); grid-template-rows: minmax(0, 1fr); gap: 8px; padding-bottom: 8px; }
   .main > * { min-height: 0; }
   .sch-panel { padding: 8px; gap: 6px; }
@@ -1309,3 +1319,9 @@ html:has(.menu[open]) { overflow: hidden; }
   .start-over { height: 46px; }
   .todo button, .todo b { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; font-size: 14px; }
 }
+
+/* The way back up a long page. */
+.to-top { position: fixed; right: var(--side); bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 5; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; background: var(--card); color: var(--text); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12); cursor: pointer; animation: to-top-in 0.2s ease-out; }
+.to-top:hover { border-color: var(--line-2); color: var(--accent); }
+@keyframes to-top-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .to-top { animation: none; } .app[data-page] .topbar { transition: none; } }

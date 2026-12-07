@@ -68,6 +68,19 @@ const GROUPS: { name: string; items: Item[] }[] = groups
   }))
   .filter((g) => g.items.length > 0);
 
+// Where a long word may break in a narrow tile, with a hyphen: browsers on Windows do not
+// hyphenate by themselves.
+const BREAKS: Record<string, string> = {
+  Phototransistor: 'Photo\u00adtransistor',
+  Photoresistor: 'Photo\u00adresistor',
+  Photodiode: 'Photo\u00addiode',
+  Potentiometer: 'Potentio\u00admeter',
+  Electrolytic: 'Electro\u00adlytic',
+  microphone: 'micro\u00adphone',
+  Thermistor: 'Ther\u00admistor',
+};
+const breakable = (label: string): string => label.replace(/[A-Za-z]{10,}/g, (word) => BREAKS[word] ?? word);
+
 // A group with more than this starts with its first few, those used most.
 const LONG = 8;
 const FIRST = 6;
@@ -146,12 +159,9 @@ export function AddPart({ volts, onAdd, onSupply, onCancel, onGrab }: Props) {
   const tiles = (items: Item[]) => (
     <div className="tiles">
       {items.map((i) => (
-        <button key={i.id} className="tile" onClick={() => pick(i)} onPointerDown={grab(i)}>
+        <button key={i.id} className="tile" title={i.about} onClick={() => pick(i)} onPointerDown={grab(i)}>
           <PartIcon name={i.icon} />
-          <span>
-            {i.label}
-            {i.about && <small>{i.about}</small>}
-          </span>
+          <span>{breakable(i.label)}</span>
         </button>
       ))}
     </div>
