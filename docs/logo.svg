@@ -12,40 +12,44 @@
     </radialGradient>
   </defs>
   <style>
+    /* One blink every 3 s: dark, the LED lights and its rays shoot out, then all of it fades
+       together. A ray stops where its line ends, so it is never cut off. */
     .led-on {
-      animation: cpLedOn 2.1s ease-in-out infinite;
+      animation: cpLedOn 3s infinite;
     }
     .led-aura {
-      animation: cpAura 2.1s ease-in-out infinite;
+      animation: cpAura 3s infinite;
     }
     .led-spec {
-      animation: cpSpec 2.1s ease-in-out infinite;
+      animation: cpSpec 3s infinite;
     }
     .led-ray {
       stroke-dasharray: 63 200;
       stroke-dashoffset: 64;
       opacity: 0;
-      animation: cpRayShoot 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+      animation: cpRayShoot 3s infinite;
     }
     @keyframes cpLedOn {
-      0%, 22%, 78%, 100% { opacity: 0; }
-      34%, 56% { opacity: 1; }
+      0%, 26.7% { opacity: 0; animation-timing-function: ease-out; }
+      35%, 63.3% { opacity: 1; animation-timing-function: ease-in-out; }
+      83.3%, 100% { opacity: 0; }
     }
     @keyframes cpAura {
-      0%, 22%, 78%, 100% { opacity: 0; }
-      35%, 55% { opacity: 0.62; }
+      0%, 26.7% { opacity: 0; animation-timing-function: ease-out; }
+      36.7%, 63.3% { opacity: 0.62; animation-timing-function: ease-in-out; }
+      83.3%, 100% { opacity: 0; }
     }
     @keyframes cpSpec {
-      0%, 22%, 78%, 100% { stroke-opacity: 0.26; }
-      34%, 56% { stroke-opacity: 0.98; }
+      0%, 26.7% { stroke-opacity: 0.26; animation-timing-function: ease-out; }
+      35%, 63.3% { stroke-opacity: 0.98; animation-timing-function: ease-in-out; }
+      83.3%, 100% { stroke-opacity: 0.26; }
     }
     @keyframes cpRayShoot {
-      0%, 22% { stroke-dashoffset: 64; opacity: 0; }
-      25% { stroke-dashoffset: 52; opacity: 1; }
-      38% { stroke-dashoffset: -17; opacity: 1; }
-      55% { stroke-dashoffset: -21; opacity: 1; }
-      74% { stroke-dashoffset: -102; opacity: 0; }
-      75%, 100% { stroke-dashoffset: 64; opacity: 0; }
+      0%, 27.3% { stroke-dashoffset: 64; opacity: 0; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+      38.3% { stroke-dashoffset: -17; opacity: 1; animation-timing-function: linear; }
+      63.3% { stroke-dashoffset: -21; opacity: 1; animation-timing-function: ease-in-out; }
+      80% { stroke-dashoffset: -37; opacity: 0; }
+      80.1%, 100% { stroke-dashoffset: 64; opacity: 0; }
     }
     @media (prefers-reduced-motion: reduce) {
       .led-on, .led-aura, .led-spec, .led-ray { animation: none; }
