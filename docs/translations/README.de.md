@@ -77,6 +77,10 @@ normalerweise innerhalb von 30 Tagen und verwendet es nicht zum Training. Ein Li
 Schaltung, nicht das Foto. Wenn du „Keep my photo to improve CircuitPlan“ ankreuzt, behalten wir dieses Foto
 und seine Schaltung ein Jahr lang, ohne Angaben dazu, von wem es stammt.
 
+## In der Presse
+
+- [FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/), Japan, 6. Dezember 2026: eine App, die aus dem Foto eines Schaltplans die Schritte für das Steckbrett macht (auf Japanisch)
+
 ## Entwicklung
 
 Benötigt Node.js 22.18 oder neuer.

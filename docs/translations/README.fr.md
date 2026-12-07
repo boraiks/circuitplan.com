@@ -77,6 +77,10 @@ Anthropic la supprime normalement sous 30 jours et ne l'utilise pas pour entraî
 partage contient le circuit, pas la photo. Si vous cochez « Keep my photo to improve CircuitPlan », nous
 gardons cette photo et son circuit pendant un an, sans rien qui indique à qui elle appartient.
 
+## Dans la presse
+
+- [FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/), Japon, 6 décembre 2026 : une application qui transforme la photo d'un schéma en étapes de montage sur plaque d'essai (en japonais)
+
 ## Développement
 
 Nécessite Node.js 22.18 ou plus récent.

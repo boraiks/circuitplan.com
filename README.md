@@ -67,6 +67,10 @@ only when you press Read; our server keeps nothing, and Anthropic normally delet
 training on it. A share link holds the circuit, not the photo. If you tick "Keep my photo to improve
 CircuitPlan", we keep that photo and its circuit for a year, with nothing that says whose it is.
 
+## In the press
+
+- [FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/), Japan, 6 December 2026: an app that turns a photo of a schematic into breadboard build steps (in Japanese)
+
 ## Development
 
 Needs Node.js 22.18 or newer.

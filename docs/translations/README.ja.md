@@ -71,6 +71,10 @@
 
 アカウントは要りません。LTspiceやKiCadのファイルがブラウザーの外に出ることはありません。写真がClaude（Anthropic）に送られるのは「Read」を押したときだけです。サーバーには何も残らず、Anthropicは通常30日以内に削除し、学習には使いません。共有リンクに入るのは回路で、写真は入りません。「Keep my photo to improve CircuitPlan」にチェックを入れた場合は、その写真と回路を、誰のものか分かる情報を付けずに1年間保存します。
 
+## メディア掲載
+
+- [FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/)（2026年12月6日）：回路図の写真からブレッドボードの組み方を示すアプリ「CircuitPlan」
+
 ## 開発
 
 Node.js 22.18以降が必要です。

@@ -75,6 +75,10 @@ bastığınızda Claude'a (Anthropic) gönderilir; sunucumuz hiçbir şey saklam
 "Keep my photo to improve CircuitPlan" kutusunu işaretlerseniz, o fotoğrafı ve devresini, kime ait olduğunu
 gösteren hiçbir bilgi olmadan bir yıl saklarız.
 
+## Basında
+
+- [FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/), Japonya, 6 Aralık 2026: bir şema fotoğrafını breadboard kurulum adımlarına çeviren uygulama (Japonca)
+
 ## Geliştirme
 
 Node.js 22.18 veya daha yenisi gerekir.

@@ -75,6 +75,10 @@ un plazo de 30 días y no la usa para entrenar modelos. Un enlace compartido con
 Si marcas "Keep my photo to improve CircuitPlan", guardamos esa foto y su circuito durante un año, sin nada
 que indique de quién es.
 
+## En la prensa
+
+- [FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/), Japón, 6 de diciembre de 2026: una app que convierte la foto de un esquema en los pasos para montarlo en la protoboard (en japonés)
+
 ## Desarrollo
 
 Necesita Node.js 22.18 o posterior.
