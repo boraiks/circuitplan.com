@@ -1,0 +1,19 @@
+# CircuitPlan
+
+> CircuitPlan is a free, open-source web app that turns a schematic (a photo of a lab sheet, a screenshot, an LTspice .asc file or a KiCad .kicad_sch file) into a breadboard layout built one step at a time in 3D. It is made for electronics lab classes and makers. No account is needed.
+
+How it works: Snap (take a photo of the schematic or open a file), Check (see what was read next to the photo, one part at a time, and fix anything read wrong), Build (every leg gets a hole, the parts go in one by one in 3D, and a checklist comes before the power goes on). Photos are read with Claude (Anthropic); files are read in the browser without AI.
+
+It knows 466 parts, from resistors and 555 timers to logic chips, op-amps and MOSFETs, with every pin taken from the maker's datasheet and read at least twice. It places the Arduino Uno, two ESP32 boards, the Arduino Nano and the Raspberry Pi Pico, lays jumper or flat wires, and warns about the mistakes that burn parts or leave a lab circuit dead. It is not a simulator, and it uses full-size (830-hole) breadboards only for now.
+
+## Pages
+
+- [CircuitPlan](https://circuitplan.com/): the app
+- [About CircuitPlan](https://circuitplan.com/about): what it does, its limits, privacy and common questions
+
+## Source
+
+- [Source code](https://github.com/boraiks/circuitplan.com): AGPL-3.0
+- [README](https://github.com/boraiks/circuitplan.com/blob/main/README.md)
+- [Parts catalog](https://github.com/boraiks/circuitplan.com/tree/main/catalog): every part with its pins and the datasheet they come from
+- [How CircuitPlan draws schematics](https://github.com/boraiks/circuitplan.com/blob/main/docs/schematic-standard.md)

@@ -18,6 +18,13 @@
     <style>
       html { background: #f4f5f3; }
       html[data-theme='dark'] { background: #121517; }
+      /* The page as plain text, until the app replaces it. It shows only if the app hasn't started
+         after a moment, so a visitor whose app starts at once never sees it flash. */
+      .plain { max-width: 640px; margin: 0 auto; padding: 48px 20px; color: #16191d; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; opacity: 0; animation: plain-in 0.2s 0.8s forwards; }
+      html[data-theme='dark'] .plain { color: #eceeec; }
+      .plain a { color: #0e7a62; }
+      html[data-theme='dark'] .plain a { color: #35c49d; }
+      @keyframes plain-in { to { opacity: 1; } }
     </style>
     <title>CircuitPlan</title>
     <meta name="description" content="Turn a photo of a lab schematic into a breadboard, one step at a time in 3D. Free and open source." />
@@ -34,9 +41,44 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="A 555 timer schematic on paper next to the same circuit built on a breadboard" />
     <meta name="twitter:card" content="summary_large_image" />
+    <!-- What the site is, for search engines and AI assistants (schema.org). -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "CircuitPlan",
+        "url": "https://circuitplan.com/",
+        "description": "Turns a photo of a lab schematic, an LTspice file or a KiCad file into a breadboard layout built one step at a time in 3D, with checks before the power goes on.",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Any (runs in a web browser)",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+        "sameAs": ["https://github.com/boraiks/circuitplan.com"]
+      }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- What the start page says, for a reader that doesn't run JavaScript, as search and AI
+           crawlers mostly don't. The app replaces it when it starts: keep it in step with
+           StartScreen.tsx, HowItWorks.tsx and Footer.tsx (core/test/library.test.ts checks). -->
+      <main class="plain">
+        <h1>CircuitPlan: Paper in. Breadboard out.</h1>
+        <p>Your lab schematic becomes a step-by-step breadboard guide that never guesses a pin.</p>
+        <h2>How it works</h2>
+        <p>Three steps from the sheet on your desk to a working circuit.</p>
+        <ol>
+          <li><strong>Snap.</strong> Take a photo of the schematic, use a screenshot, or open an LTspice or KiCad file.</li>
+          <li><strong>Check.</strong> Tap anything that was read wrong and fix it.</li>
+          <li><strong>Build.</strong> Place one part at a time. Green rings show where.</li>
+        </ol>
+        <p>Breadboard guides that never guess a pin. Snap your lab schematic, check it, build it step by step. Free and open source.</p>
+        <p><a href="/about">About CircuitPlan</a> · <a href="https://github.com/boraiks/circuitplan.com">Source code</a></p>
+        <p>CircuitPlan is an independent project. Part numbers, datasheets and trademarks belong to their manufacturers.</p>
+        <noscript><p>CircuitPlan runs in your browser and needs JavaScript.</p></noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

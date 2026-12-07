@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      // The theme the visitor picked in the app (src/theme.ts); light without JavaScript.
+      (function () {
+        var theme;
+        try {
+          theme = localStorage.getItem('circuitplan:theme');
+        } catch (e) {}
+        document.documentElement.dataset.theme = theme === 'dark' ? 'dark' : 'light';
+      })();
+    </script>
+    <title>About CircuitPlan: from a schematic to a breadboard, step by step</title>
+    <meta name="description" content="CircuitPlan is a free, open-source web app that turns a photo of a lab schematic, an LTspice file or a KiCad file into a breadboard layout built one step at a time in 3D." />
+    <link rel="canonical" href="https://circuitplan.com/about" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="CircuitPlan" />
+    <meta property="og:title" content="About CircuitPlan" />
+    <meta property="og:description" content="A free, open-source web app that turns a lab schematic into a breadboard layout built one step at a time in 3D." />
+    <meta property="og:image" content="https://circuitplan.com/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      :root { --bg: #f4f5f3; --card: #ffffff; --text: #16191d; --text-2: #5c6168; --line: #e2e4e0; --accent: #0e7a62; }
+      html[data-theme='dark'] { --bg: #121517; --card: #1c2124; --text: #eceeec; --text-2: #a7adb2; --line: #333a3e; --accent: #35c49d; }
+      html { background: var(--bg); }
+      body { margin: 0; color: var(--text); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+      main { max-width: 720px; margin: 0 auto; padding: 40px 20px 64px; }
+      header a { color: var(--text); text-decoration: none; font-weight: 700; }
+      h1 { font-size: 32px; line-height: 1.2; margin: 32px 0 12px; }
+      h2 { font-size: 21px; margin: 40px 0 8px; }
+      h3 { font-size: 16px; margin: 24px 0 4px; }
+      p, li { color: var(--text); }
+      .lead { font-size: 18px; color: var(--text-2); }
+      a { color: var(--accent); }
+      .open { display: inline-block; margin-top: 8px; padding: 10px 18px; border-radius: 10px; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; }
+      html[data-theme='dark'] .open { color: #0b1210; }
+      ol, ul { padding-left: 22px; }
+      li { margin: 6px 0; }
+      footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--text-2); font-size: 14px; }
+      footer p { color: var(--text-2); }
+      code { font-size: 14px; }
+    </style>
+    <!-- The questions below, for search engines and AI assistants (schema.org). Keep both in step. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          { "@type": "Question", "name": "Is CircuitPlan free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. There is no account and nothing to pay, and the source code is open under the AGPL-3.0 license." } },
+          { "@type": "Question", "name": "What can CircuitPlan read?", "acceptedAnswer": { "@type": "Answer", "text": "A photo or screenshot of a schematic, an LTspice .asc file or a KiCad .kicad_sch file. You can also draw the circuit in the app." } },
+          { "@type": "Question", "name": "How is a photo read?", "acceptedAnswer": { "@type": "Answer", "text": "Photos are read with Claude, an AI by Anthropic. You then check each part against your photo and fix anything read wrong before you build. Files are read in your browser without AI." } },
+          { "@type": "Question", "name": "Which parts does it know?", "acceptedAnswer": { "@type": "Answer", "text": "466 parts, from resistors and 555 timers to logic chips, op-amps and MOSFETs, with every pin taken from the maker's datasheet and read at least twice. It also places the Arduino Uno, two ESP32 boards, the Arduino Nano and the Raspberry Pi Pico." } },
+          { "@type": "Question", "name": "Is it a simulator?", "acceptedAnswer": { "@type": "Answer", "text": "No. It makes the breadboard match the schematic and catches common wiring mistakes, but it can't tell whether the circuit does what you want." } },
+          { "@type": "Question", "name": "Which breadboards does it use?", "acceptedAnswer": { "@type": "Answer", "text": "Full-size breadboards with 830 holes, for now." } },
+          { "@type": "Question", "name": "What does it check before the power goes on?", "acceptedAnswer": { "@type": "Answer", "text": "The mistakes that burn parts or leave a lab circuit dead: an LED the wrong way round or without a resistor, a reversed electrolytic capacitor, a chip with no power." } },
+          { "@type": "Question", "name": "Can I share a circuit?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. One link holds the whole circuit, so a lab partner can open it. The link holds the circuit, not the photo." } }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <main>
+      <header><a href="/">CircuitPlan</a></header>
+
+      <h1>About CircuitPlan</h1>
+      <p class="lead">CircuitPlan is a free, open-source web app that turns a schematic into a breadboard layout you can build one step at a time. It is made for electronics lab classes and for makers.</p>
+      <a class="open" href="/">Open CircuitPlan</a>
+
+      <h2>How it works</h2>
+      <ol>
+        <li><strong>Snap.</strong> Take a photo of your schematic, open an LTspice <code>.asc</code> or KiCad <code>.kicad_sch</code> file, or draw it in the app.</li>
+        <li><strong>Check.</strong> See what was read next to your photo, one part at a time. Same? Go on. Different? Fix it.</li>
+        <li><strong>Build.</strong> Every leg gets a hole. The parts go in one by one in 3D, and a checklist comes before the power goes on.</li>
+      </ol>
+      <p>Files are read in your browser without AI. Photos are read with Claude, and you check each part against your photo before you build.</p>
+
+      <h2>What it knows</h2>
+      <ul>
+        <li><strong>466 parts</strong>, from resistors and 555s to logic chips, op-amps and MOSFETs. Every pin comes from the maker's datasheet, read at least twice. The list is in the <a href="https://github.com/boraiks/circuitplan.com/tree/main/catalog">parts catalog</a>.</li>
+        <li><strong>Microcontroller boards.</strong> The Arduino Uno and two ESP32 boards lie beside the breadboard; the Arduino Nano and the Raspberry Pi Pico sit on it.</li>
+        <li><strong>Jumper or flat wires.</strong> Jumper wires arch over the board; flat wires are cut to length and lie along its rows.</li>
+        <li><strong>Checks before power.</strong> It warns about the mistakes that burn parts or leave a lab circuit dead: an LED the wrong way round or without a resistor, a reversed electrolytic, a chip with no power.</li>
+        <li><strong>A link to share.</strong> Send the whole circuit to a lab partner in one link.</li>
+      </ul>
+
+      <h2>Limits</h2>
+      <ul>
+        <li>Not a simulator. It makes the breadboard match the schematic and catches common wiring mistakes, but it can't tell whether the circuit does what you want.</li>
+        <li>Full-size (830-hole) breadboards only for now.</li>
+        <li>Hand-drawn and printed schematics have had little testing. Check those carefully.</li>
+        <li>Early version. Compare each step with your schematic before you power on.</li>
+      </ul>
+
+      <h2>Privacy</h2>
+      <p>No account needed. LTspice and KiCad files never leave your browser. A photo is sent to Claude (Anthropic) only when you press Read; our server keeps nothing, and Anthropic normally deletes it within 30 days without training on it. A share link holds the circuit, not the photo. If you tick "Keep my photo to improve CircuitPlan", we keep that photo and its circuit for a year, with nothing that says whose it is.</p>
+
+      <h2>Questions</h2>
+      <h3>Is CircuitPlan free?</h3>
+      <p>Yes. There is no account and nothing to pay, and the source code is open under the AGPL-3.0 license.</p>
+      <h3>What can CircuitPlan read?</h3>
+      <p>A photo or screenshot of a schematic, an LTspice <code>.asc</code> file or a KiCad <code>.kicad_sch</code> file. You can also draw the circuit in the app.</p>
+      <h3>How is a photo read?</h3>
+      <p>Photos are read with Claude, an AI by Anthropic. You then check each part against your photo and fix anything read wrong before you build. Files are read in your browser without AI.</p>
+      <h3>Which parts does it know?</h3>
+      <p>466 parts, from resistors and 555 timers to logic chips, op-amps and MOSFETs, with every pin taken from the maker's datasheet and read at least twice. It also places the Arduino Uno, two ESP32 boards, the Arduino Nano and the Raspberry Pi Pico.</p>
+      <h3>Is it a simulator?</h3>
+      <p>No. It makes the breadboard match the schematic and catches common wiring mistakes, but it can't tell whether the circuit does what you want.</p>
+      <h3>Which breadboards does it use?</h3>
+      <p>Full-size breadboards with 830 holes, for now.</p>
+      <h3>What does it check before the power goes on?</h3>
+      <p>The mistakes that burn parts or leave a lab circuit dead: an LED the wrong way round or without a resistor, a reversed electrolytic capacitor, a chip with no power.</p>
+      <h3>Can I share a circuit?</h3>
+      <p>Yes. One link holds the whole circuit, so a lab partner can open it. The link holds the circuit, not the photo.</p>
+
+      <footer>
+        <p><a href="/">Open CircuitPlan</a> · <a href="https://github.com/boraiks/circuitplan.com">Source code</a> · <a href="https://github.com/boraiks/circuitplan.com/issues">Report a problem</a> · <a href="https://github.com/boraiks/circuitplan.com/blob/main/LICENSE">AGPL-3.0 license</a></p>
+        <p>CircuitPlan is an independent project. Part numbers, datasheets and trademarks belong to their manufacturers.</p>
+      </footer>
+    </main>
+  </body>
+</html>

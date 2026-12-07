@@ -44,6 +44,7 @@ export function Footer({ onExample, onDraw, onHow, onParts }: { onExample: () =>
             </div>
             <div>
               <div className="foot-h">Project</div>
+              <a href="/about">About</a>
               <Away href={SOURCE_URL}>Source code</Away>
               <Away href={`${SOURCE_URL}/issues`}>Report a problem</Away>
               <Away href={`${SOURCE_URL}/blob/main/LICENSE`}>AGPL-3.0 license</Away>
