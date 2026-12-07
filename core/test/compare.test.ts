@@ -8,7 +8,7 @@ import { compareReadings, DOUBT_ONE_READ, needsSecondRead } from '../src/compare
 import { splitNet } from '../src/edit.ts';
 import { readSchematic, SECOND_READ_NOTE, THIRD_READ_NOTE } from '../src/read-flow.ts';
 import type { ReadStep } from '../src/read-flow.ts';
-import { checkReading, NotSchematicError, ReadingError } from '../src/reading.ts';
+import { checkReading, DOUBT_CROSSING, NotSchematicError, ReadingError } from '../src/reading.ts';
 import type { Reading, ReadingResult } from '../src/reading.ts';
 import { validateCircuit } from '../src/validate.ts';
 import { loadCatalogEntries, loadFixture } from './helpers.ts';
@@ -305,4 +305,53 @@ test('cancelling stops the reading, and two unusable reads are refused', async (
   await assert.rejects(readSchematic({ first: async () => firstRead(), second: cancel }, catalog), { name: 'AbortError' });
   await assert.rejects(readSchematic({ first: async () => 'x', second: async () => 'y' }, catalog), ReadingError);
   await assert.rejects(readSchematic({ first: async () => 'x' }, catalog), ReadingError);
+});
+
+// Two lines that cross, as a read gives them: apart, or with a crossing it couldn't make out.
+// `turned` lists the second wire's pins the other way round, as another read might.
+const crossingReading = (unclear: boolean, turned = false): Reading => {
+  const long = [{ ref: 'R3', label: '2' }, { ref: 'R4', label: '1' }, { ref: 'R5', label: '1' }];
+  return {
+    parts: ['R1', 'R2', 'R3', 'R4', 'R5'].map((ref, i) => ({ ref, kind: 'resistor', value: '1k', x: 100 + i * 150, y: 300 })),
+    nets: [
+      { pins: [{ ref: 'R1', label: '2' }, { ref: 'R2', label: '1' }], ...(unclear ? { crossings: ['X1'] } : {}) },
+      { pins: turned ? long.reverse() : long, ...(unclear ? { crossings: ['X1'] } : {}) },
+    ],
+    supplies: [],
+  };
+};
+const crossingRead = (unclear: boolean, turned = false) => checkReading(crossingReading(unclear, turned), catalog);
+
+test('a crossing one read could not make out is asked about as a crossing, whichever read is the main one', () => {
+  for (const [main, other] of [
+    [crossingRead(true), crossingRead(false)],
+    [crossingRead(false), crossingRead(true)],
+  ]) {
+    const merged = compareReadings(main, other, catalog);
+    assert.deepEqual(connectivity(merged.circuit), ['R1.2 R2.1 R3.2 R4.1 R5.1']);
+    assert.deepEqual(merged.circuit.doubts?.map((d) => [d.note, d.away]), [[DOUBT_CROSSING, ['R1.2', 'R2.1']]]);
+    const removed = splitNet(merged.circuit, merged.circuit.nets[0].name, merged.circuit.doubts![0].away!);
+    assert.deepEqual(connectivity(removed), ['R1.2 R2.1', 'R3.2 R4.1 R5.1']);
+  }
+});
+
+test('an unclear crossing is one question when both reads raise it, and a read that joined it does not settle it', () => {
+  const both = compareReadings(crossingRead(true), crossingRead(true, true), catalog);
+  assert.deepEqual(both.circuit.doubts?.map((d) => d.note), [DOUBT_CROSSING]);
+
+  const joined = checkReading({ ...crossingReading(false), nets: [{ pins: crossingReading(false).nets.flatMap((n) => n.pins) }] }, catalog);
+  const merged = compareReadings(joined, crossingRead(true), catalog);
+  assert.deepEqual(merged.circuit.doubts?.map((d) => [d.note, d.away]), [[DOUBT_CROSSING, ['R1.2', 'R2.1']]]);
+});
+
+test('an unclear crossing in the two cheap reads is read once more, and still asked about', async () => {
+  const steps: ReadStep[] = [];
+  const out = await readSchematic(
+    { first: async () => crossingReading(true), twin: async () => crossingReading(true, true), second: async () => crossingReading(false) },
+    catalog,
+    (s) => steps.push(s),
+  );
+  assert.equal(out.reads, 3);
+  assert.deepEqual(steps, ['reading', 'checking', 'rereading', 'comparing']);
+  assert.deepEqual(out.circuit.doubts?.map((d) => d.note), [DOUBT_CROSSING]);
 });

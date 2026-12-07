@@ -39,7 +39,9 @@ Parts
 - unsure: true if the value or part number is hard to make out.
 
 Wires (nets)
-- One entry per electrical node: every pin joined by lines, dots or the same net label belongs to one entry.
+- One entry per electrical node: every pin joined by lines or by the same net label belongs to one entry.
+- Lines that cross are not joined unless there is a dot where they cross: without a dot (or where one line hops over the
+  other) they are two wires and two entries. A dot, or a T where one line ends on another, joins them.
 - Each pin: the part ref, and for chips the pin number printed by the lead and/or the label inside the symbol.
   For polarized parts label the leg "+"/"-" or "A"/"K" from the printed mark or the shape of the symbol (the triangle of a
   diode, LED or photodiode points from A to K). Phototransistor: "C" and "E" (the arrow is on E). Microphone: "+" and "-". For other two-legged parts the ref is enough. Never work out a chip pin number from
@@ -55,6 +57,9 @@ Wires (nets)
 - Also give a node with a single pin when its wire ends at a name (A, B, OUT).
 - label: the net label if one is printed, or the name its wire ends at (VCC, +9V, A, OUT). For a ground symbol, GND.
 - marks: names of signal generators, probes, meters and players drawn on this wire ("ripple source", "Vout probe", "music player").
+- crossings: in a hand drawing, where you cannot tell whether two lines are joined (a faint or smudged dot where they
+  cross, a line that stops just short of another or runs just past it), do not guess. Give the two wires as separate
+  entries and put the same name ("X1", "X2") in the crossings of both. Leave crossings out wherever it is clear.
 - unsure: true on a pin whose connection you cannot make out clearly.
 
 Supplies
@@ -113,6 +118,7 @@ export const READING_SCHEMA = {
         properties: {
           label: { type: 'string' },
           marks: { type: 'array', items: { type: 'string' } },
+          crossings: { type: 'array', items: { type: 'string' } },
           pins: {
             type: 'array',
             items: {

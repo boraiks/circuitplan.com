@@ -61,6 +61,9 @@ export interface ReadNet {
   label?: string;
   // Names of generators, probes and meters drawn on the wire.
   marks?: string[];
+  // Where this wire crosses (or nearly meets) another and the reader couldn't tell whether the two
+  // are joined: the same name ("X1") is on both wires.
+  crossings?: string[];
   pins: ReadPin[];
 }
 
@@ -91,6 +94,7 @@ export class NotSchematicError extends ReadingError {}
 
 export const DOUBT_UNSURE = "The reading wasn't sure about this wire.";
 export const DOUBT_TWO_WIRES = 'The reading put this pin on two different wires.';
+export const DOUBT_CROSSING = "The reading couldn't tell whether these two lines are joined. Keep it if they meet at a dot or a T; remove it if one only crosses the other.";
 
 const KINDS = new Set<PartKind>(PART_KINDS);
 const POLARIZED = new Set<PartKind>(['capacitor-polarized', 'led', 'diode', 'zener', 'photodiode', 'phototransistor', 'microphone']);
@@ -369,10 +373,51 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
     for (const e of list) if (!unique.includes(e)) e.pin = undefined;
   }
 
-  // Nets. A pin the reading put on two wires joins them, and that join is doubted.
-  const nets: { name: string; pins: string[]; printed?: string }[] = [];
   // Two ground symbols are one ground, also when they were read as two wires.
   const supplyLabels = new Set(['GND', 'VSS', '0V', ...shape.supplies.flatMap((s) => (isObject(s) ? [normNet(text(s.label))] : []))]);
+
+  // Lines the reader couldn't tell were joined where they cross: the same crossing name on two
+  // wires. They are joined here and the join is doubted below, so the student says which it is.
+  // Each join hangs one wire (with whatever already hangs off it) off the other, and removing the
+  // join takes exactly that away again. A supply never leaves, and two supplies are never joined.
+  const pinsOn = (net: number) => [...new Set(ends.filter((e) => e.net === net && e.pin).map((e) => `${e.ref}.${e.pin}`))];
+  const hangsOff = new Map<number, number>();
+  const top = (net: number) => {
+    while (hangsOff.has(net)) net = hangsOff.get(net)!;
+    return net;
+  };
+  const under = (root: number) =>
+    shape.nets.flatMap((_, net) => {
+      for (let at: number | undefined = net; at !== undefined; at = hangsOff.get(at)) if (at === root) return [net];
+      return [];
+    });
+  const byName = new Map<string, number[]>();
+  shape.nets.forEach((item, net) => {
+    if (!isObject(item) || !Array.isArray(item.crossings)) return;
+    for (const name of new Set(item.crossings.map(normRef).filter(Boolean))) byName.set(name, [...(byName.get(name) ?? []), net]);
+  });
+  const crossed: { near: number; far: number; away: number }[] = [];
+  for (const [first, ...rest] of byName.values()) {
+    for (const other of rest) {
+      const x = top(first);
+      const y = top(other);
+      if (x === y) continue;
+      const weigh = (root: number) => {
+        const list = under(root);
+        return { supply: list.some((n) => supplyLabels.has(netLabels[n])), named: list.some((n) => !!netLabels[n]), pins: [...new Set(list.flatMap(pinsOn))].sort() };
+      };
+      const a = weigh(x);
+      const b = weigh(y);
+      if ((a.supply && b.supply) || !a.pins.length || !b.pins.length) continue;
+      // The wire that stays: a supply, else a named wire, else the one with more pins.
+      const xStays = a.supply !== b.supply ? a.supply : a.named !== b.named ? a.named : a.pins.length !== b.pins.length ? a.pins.length > b.pins.length : a.pins[0] < b.pins[0];
+      hangsOff.set(xStays ? y : x, xStays ? x : y);
+      crossed.push(xStays ? { near: first, far: other, away: y } : { near: other, far: first, away: x });
+    }
+  }
+
+  // Nets. A pin the reading put on two wires joins them, and that join is doubted.
+  const nets: { name: string; pins: string[]; printed?: string }[] = [];
   const netOf = new Map<string, number>();
   const used = new Set<string>();
   const nameFor = (label: string) => {
@@ -386,7 +431,7 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
     return `N${n}`;
   };
   shape.nets.forEach((_, netIndex) => {
-    const mine = ends.filter((e) => e.net === netIndex && e.pin);
+    const mine = ends.filter((e) => top(e.net) === netIndex && e.pin);
     const pins = [...new Set(mine.map((e) => `${e.ref}.${e.pin}`))];
     if (pins.length === 0) return;
     const shared = pins.find((p) => netOf.has(p));
@@ -420,6 +465,15 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
       doubts.push({ pins: [anchorPin, pin], note: e.mark && read.get(e.ref)!.kind === 'ic' ? e.mark : DOUBT_UNSURE, away: [pin] });
     }
   });
+  for (const { near, far, away } of crossed) {
+    const leaving = new Set(under(away).flatMap(pinsOn));
+    const from = pinsOn(near).find((p) => !leaving.has(p));
+    const to = pinsOn(far).find((p) => leaving.has(p));
+    if (!from || !to || netOf.get(from) !== netOf.get(to)) continue;
+    const net = nets[netOf.get(from)!];
+    const gone = net.pins.filter((p) => leaving.has(p));
+    if (gone.length < net.pins.length) doubts.push({ pins: [from, to], note: DOUBT_CROSSING, away: gone });
+  }
 
   // Supplies. Ground is 0 V by definition, even when the reading didn't list it.
   const supplies: Supply[] = [];

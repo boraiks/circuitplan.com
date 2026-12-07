@@ -12,7 +12,7 @@ import type { Circuit, Doubt, Net, Part, PartKind, SchematicLayout, Supply } fro
 import type { Catalog } from './catalog.ts';
 import { SAME_LEGS } from './devices.ts';
 import { listed } from './naming.ts';
-import { DOUBT_TWO_WIRES, DOUBT_UNSURE } from './reading.ts';
+import { DOUBT_CROSSING, DOUBT_TWO_WIRES, DOUBT_UNSURE } from './reading.ts';
 import type { ReadingResult } from './reading.ts';
 import { validateCircuit } from './validate.ts';
 import { parseValue } from './values.ts';
@@ -368,6 +368,16 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
     flag(`The two reads joined the legs of ${listed(refs)} in different ways, so ${refs.length === 1 ? 'its wires follow' : 'their wires follow'} the first read. Check ${refs.length === 1 ? 'them' : 'each one'}.`);
   }
 
+  // The doubts each read raised, in the result's names.
+  const mapDoubt = (d: Doubt): Doubt | undefined => {
+    const p = mapPin(d.pins[0]);
+    const q = mapPin(d.pins[1]);
+    return p && q ? { ...d, pins: [p, q], away: d.away?.map(mapPin).filter((x): x is string => !!x) } : undefined;
+  };
+  const doubtsA = (a.doubts ?? []).filter((d) => d.pins.every(keepMain));
+  const doubtsB = (b.doubts ?? []).map(mapDoubt).filter((d): d is Doubt => !!d);
+  const crossings = [...doubtsA, ...doubtsB].filter((d) => d.note === DOUBT_CROSSING);
+
   // Each joined set becomes a net. Its biggest agreed group (on a supply: the biggest group
   // on that supply) is the trunk; every other group hangs off a group it shares a wire with,
   // by a doubted connection whose removal takes that branch away.
@@ -418,7 +428,10 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
     used.add(name);
     nets.push({ name, pins: netPins, order: Math.min(...members) });
     for (const y of order.slice(1)) {
-      doubts.push({ pins: [firstPin(up.get(y)!), firstPin(y)], note: DOUBT_ONE_READ, away: branch(y) });
+      const away = branch(y);
+      // Only one read joined these, and a read said it couldn't tell whether the lines are joined.
+      const crossing = crossings.some((d) => d.pins.every((p) => netPins.includes(p)) && away.includes(d.pins[0]) !== away.includes(d.pins[1]));
+      doubts.push({ pins: [firstPin(up.get(y)!), firstPin(y)], note: crossing ? DOUBT_CROSSING : DOUBT_ONE_READ, away });
       disagreements++;
     }
   }
@@ -426,14 +439,8 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
 
   // Doubts each read raised on a wire both reads agree on. One read being unsure is settled
   // when the other read saw the same wire without a doubt; a pin label that disagrees with
-  // the catalog stays, since both reads are reading the same label.
-  const mapDoubt = (d: Doubt): Doubt | undefined => {
-    const p = mapPin(d.pins[0]);
-    const q = mapPin(d.pins[1]);
-    return p && q ? { ...d, pins: [p, q], away: d.away?.map(mapPin).filter((x): x is string => !!x) } : undefined;
-  };
-  const doubtsA = (a.doubts ?? []).filter((d) => d.pins.every(keepMain));
-  const doubtsB = (b.doubts ?? []).map(mapDoubt).filter((d): d is Doubt => !!d);
+  // the catalog stays, since both reads are reading the same label. A crossing one read
+  // couldn't make out is never settled by the other: that is where reads go wrong.
   const touches = (list: Doubt[], pin: string) => list.some((d) => d.pins.includes(pin));
   const pairKey = (d: Doubt) => [...d.pins].sort().join(' ');
   const seen = new Set(doubts.map(pairKey));
@@ -448,6 +455,8 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
       const checkedByBoth = !oneSided(p) && !oneSided(q);
       const settled = checkedByBoth && (d.note === DOUBT_UNSURE || d.note === DOUBT_TWO_WIRES) && !touches(others, p) && !touches(others, q);
       if (settled) continue;
+      // Both reads doubting the same crossing is one question.
+      if (d.note === DOUBT_CROSSING && doubts.some((k) => k.note === DOUBT_CROSSING && k.away?.some((x) => d.away?.includes(x)))) continue;
       seen.add(pairKey(d));
       const away = d.away?.filter((x) => groups[g].pins.includes(x));
       doubts.push({ pins: d.pins, note: d.note, ...(away?.length ? { away } : {}) });

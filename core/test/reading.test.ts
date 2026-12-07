@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createCatalog } from '../src/catalog.ts';
 import type { Circuit } from '../src/circuit.ts';
-import { checkReading, normalizeValue, ReadingError } from '../src/reading.ts';
+import { splitNet } from '../src/edit.ts';
+import { checkReading, DOUBT_CROSSING, normalizeValue, ReadingError } from '../src/reading.ts';
+import { READING_PROMPT, READING_SCHEMA } from '../src/reading-prompt.ts';
 import type { Reading } from '../src/reading.ts';
 import { validateCircuit } from '../src/validate.ts';
 import { loadCatalogEntries, loadFixture } from './helpers.ts';
@@ -221,4 +223,69 @@ test('a box with a name but no part number and no wires is left out', () => {
   // A chip with a part number stays, wires or not: it is asked about.
   assert.deepEqual(circuit.parts.map((p) => p.ref), ['U2', 'C1', 'R1']);
   assert.ok(notes.includes("U1 (音楽プレーヤー) has no wires and isn't a part for the breadboard, so it was left out."), notes.join(' | '));
+});
+
+// Two lines that cross: R1 to R2 along one, R3 to R4 and R5 along the other.
+const crossing = (names: { a?: string[]; b?: string[] } = {}, labels: { a?: string; b?: string } = {}): Reading => ({
+  parts: ['R1', 'R2', 'R3', 'R4', 'R5'].map((ref, i) => ({ ref, kind: 'resistor', value: '1k', x: 100 + i * 150, y: 300 })),
+  nets: [
+    { ...(labels.a ? { label: labels.a } : {}), pins: [{ ref: 'R1', label: '2' }, { ref: 'R2', label: '1' }], ...(names.a ? { crossings: names.a } : {}) },
+    { ...(labels.b ? { label: labels.b } : {}), pins: [{ ref: 'R3', label: '2' }, { ref: 'R4', label: '1' }, { ref: 'R5', label: '1' }], ...(names.b ? { crossings: names.b } : {}) },
+  ],
+  supplies: [],
+});
+const netWith = (c: Circuit, pin: string) => c.nets.find((n) => n.pins.includes(pin));
+
+test('the reader is told that lines crossing without a dot are not joined, and how to say it cannot tell', () => {
+  assert.match(READING_PROMPT, /Lines that cross are not joined unless there is a dot/);
+  assert.match(READING_PROMPT, /crossings: in a hand drawing/);
+  assert.ok('crossings' in READING_SCHEMA.properties.nets.items.properties);
+});
+
+test('lines that cross are two wires; where the reader could not tell, they are joined and asked about', () => {
+  const apart = checkReading(crossing(), catalog).circuit;
+  assert.deepEqual(connectivity(apart), ['R1.2 R2.1', 'R3.2 R4.1 R5.1']);
+  assert.equal(apart.doubts, undefined);
+  assert.equal(checkReading(crossing({ a: ['X1'] }), catalog).circuit.doubts, undefined, 'a crossing named on one wire only joins nothing');
+
+  const { circuit } = checkReading(crossing({ a: ['X1'], b: [' x1'] }), catalog);
+  assert.deepEqual(connectivity(circuit), ['R1.2 R2.1 R3.2 R4.1 R5.1']);
+  // The shorter wire is the one that leaves if the join is removed.
+  assert.deepEqual(circuit.doubts, [{ pins: ['R3.2', 'R1.2'], note: DOUBT_CROSSING, away: ['R1.2', 'R2.1'] }]);
+  // Removing it, as the Check screen does, gives back the two wires.
+  const removed = splitNet(circuit, circuit.nets[0].name, circuit.doubts![0].away!);
+  assert.deepEqual(connectivity(removed), connectivity(apart));
+  assert.equal(removed.doubts, undefined);
+});
+
+test('at an unclear crossing a supply stays where it is, and two supplies are never joined', () => {
+  const ground = checkReading(crossing({ a: ['X1'], b: ['X1'] }, { a: 'GND' }), catalog).circuit;
+  assert.equal(netWith(ground, 'R3.2')?.name, 'GND');
+  assert.deepEqual(ground.doubts?.map((d) => d.away), [['R3.2', 'R4.1', 'R5.1']]);
+
+  const two = checkReading({ ...crossing({ a: ['X1'], b: ['X1'] }, { a: 'GND', b: 'VCC' }), supplies: [{ label: 'VCC', volts: 5 }] }, catalog).circuit;
+  assert.deepEqual(connectivity(two), ['R1.2 R2.1', 'R3.2 R4.1 R5.1']);
+  assert.equal(two.doubts, undefined);
+});
+
+test('a wire that crosses two others unclearly gives one question for each crossing', () => {
+  const reading: Reading = {
+    parts: ['R1', 'R2', 'R3', 'R4', 'R5', 'R6'].map((ref, i) => ({ ref, kind: 'resistor', value: '1k', x: 100 + i * 120, y: 300 })),
+    nets: [
+      { pins: [{ ref: 'R1', label: '2' }, { ref: 'R2', label: '1' }], crossings: ['X1', 'X2'] },
+      { pins: [{ ref: 'R3', label: '2' }, { ref: 'R4', label: '1' }], crossings: ['X1'] },
+      { pins: [{ ref: 'R5', label: '2' }, { ref: 'R6', label: '1' }], crossings: ['X2'] },
+    ],
+    supplies: [],
+  };
+  const { circuit } = checkReading(reading, catalog);
+  assert.deepEqual(connectivity(circuit), ['R1.2 R2.1 R3.2 R4.1 R5.2 R6.1']);
+  assert.deepEqual(circuit.doubts?.map((d) => [d.pins, d.away]), [
+    [['R1.2', 'R3.2'], ['R3.2', 'R4.1']],
+    [['R1.2', 'R5.2'], ['R5.2', 'R6.1']],
+  ]);
+  // Deciding one leaves the other to decide.
+  const removed = splitNet(circuit, circuit.nets[0].name, circuit.doubts![0].away!);
+  assert.deepEqual(connectivity(removed), ['R1.2 R2.1 R5.2 R6.1', 'R3.2 R4.1']);
+  assert.deepEqual(removed.doubts?.map((d) => d.pins), [['R1.2', 'R5.2']]);
 });
