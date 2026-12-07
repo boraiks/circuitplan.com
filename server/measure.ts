@@ -21,6 +21,12 @@
 // but joined: a pin on the wrong wire is two. "After" is what is left once every question on the
 // Check screen is answered the way the drawing says: the mistakes nobody was asked about.
 //
+// First sight is how a photo's first read scored with the code of that day, before anything was
+// fixed for it: the honest score, since a photo the code was fixed for scores well afterwards
+// anyway. It is kept with the read and never scored again, through --fresh too. It is only taken
+// while the code is still the code the photo was first read with, so write the answer before
+// changing any code. Photos read before first sights were kept have none.
+//
 // The key comes from .env.local, as in development. Nothing leaves the folder but the pictures sent
 // to be read: the pictures as sent, the raw reads and results.md are written into it.
 
@@ -84,10 +90,38 @@ interface Kept {
   // The looks at the picture turned upright, where the first looks found the page turned.
   turned?: { turn: Turn; looks: Partial<Record<Look, unknown>> };
   usage: Usage[];
+  // The code the photo was first read with (codeId), set on its first read only.
+  code?: string;
+  firstSight?: FirstSight;
+}
+
+// How the first read of a photo scored, with the code it was read with.
+interface FirstSight {
+  code: string;
+  date: string;
+  parts: number;
+  wires: number;
+  asked: number;
+  caught: number;
+  after: number;
 }
 
 const PHOTO = /\.(jpe?g|png|webp|bmp|gif|tiff?|heic|heif)$/i;
 const promptId = createHash('sha256').update(READING_PROMPT).digest('hex').slice(0, 12);
+// Everything that turns a picture into a scored circuit: the reading code, the parts list and
+// this file.
+const codeId = (() => {
+  const hash = createHash('sha256');
+  const files = [
+    ...readdirSync(new URL('core/src/', root)).filter((f) => f.endsWith('.ts')).map((f) => `core/src/${f}`),
+    ...readdirSync(new URL('catalog/parts/', root)).filter((f) => f.endsWith('.json')).map((f) => `catalog/parts/${f}`),
+    'server/read.ts',
+    'server/protocol.ts',
+    'server/measure.ts',
+  ].sort();
+  for (const f of files) hash.update(f).update('\0').update(readFileSync(new URL(f, root))).update('\0');
+  return hash.digest('hex').slice(0, 12);
+})();
 const cost = (usage: Usage[]) =>
   usage.reduce((sum, u) => {
     const p = PER_MILLION[u.model];
@@ -502,6 +536,10 @@ async function main() {
   for (const photo of photos) {
     if (!values.fresh && existsSync(keptFile(photo))) kept.set(photo, JSON.parse(readFileSync(keptFile(photo), 'utf8')));
   }
+  // A photo read before keeps its first sight through --fresh; only its first read ever gets one.
+  const readBefore = (photo: string): Kept | undefined => (existsSync(keptFile(photo)) ? JSON.parse(readFileSync(keptFile(photo), 'utf8')) : undefined);
+  const today = new Date().toISOString().slice(0, 10);
+  let firstSights = { photos: 0, parts: [0, 0], wires: [0, 0], after: [0, 0] };
   const toRead = photos.filter((p) => !kept.has(p));
   const looks = looksFrom(env);
   console.log(`${photos.length} photo${photos.length === 1 ? '' : 's'} in ${folder}: ${photos.length - toRead.length} read before, ${toRead.length} to read.`);
@@ -535,7 +573,9 @@ async function main() {
     const fresh = !kept.has(photo);
     if (fresh && !buy) continue;
     console.log(`\n${photo}`);
-    const record: Kept = kept.get(photo) ?? { prompt: promptId, photo: { width: 0, height: 0 }, looks: {}, usage: [] };
+    const old = kept.has(photo) ? undefined : readBefore(photo);
+    const since = old ? (old.firstSight ? { firstSight: old.firstSight } : {}) : { code: codeId };
+    const record: Kept = kept.get(photo) ?? { prompt: promptId, photo: { width: 0, height: 0 }, looks: {}, usage: [], ...since };
     const pictures = new Map<number, string>();
     const pictureFor = (turn?: Turn) => {
       const made = pictures.get(turn ?? 0);
@@ -573,10 +613,11 @@ async function main() {
     let row = `| ${photo} | ${reads} | ${dollars(total)} |`;
     if (!outcome) {
       lines.push(`Not read: ${failure}`);
-      row += ' - | - | - | - |';
+      row += ' - | - | - | - | - |';
     } else if (!existsSync(answerFile)) {
       lines.push('No answer yet: write it beside the photo to score this read.');
-      row += ' - | - | - | - |';
+      if (!record.firstSight && record.code === codeId) lines.push('Write it before changing any code, so this read is scored as first sight.');
+      row += ' - | - | - | - | - |';
     } else {
       const { answer, warnings } = loadAnswer(answerFile);
       const s = score(outcome.circuit, answer);
@@ -595,7 +636,22 @@ async function main() {
       }
       lines.push(`Wire errors left after answering every question right: ${s.wiresWrongAfter}`);
       for (const w of s.after) lines.push(`- ${w}`);
-      row += ` ${s.parts.length} | ${s.wiresWrong} | ${s.asked.length} (${caught} caught) | ${s.wiresWrongAfter} |`;
+      if (!record.firstSight && record.code === codeId) {
+        record.firstSight = { code: codeId, date: today, parts: s.parts.length, wires: s.wiresWrong, asked: s.asked.length, caught, after: s.wiresWrongAfter };
+        writeFileSync(keptFile(photo), JSON.stringify(record, null, 1));
+      }
+      const first = record.firstSight;
+      if (first) {
+        lines.push(`First sight (${first.date}, code ${first.code}): ${first.parts} part errors, ${first.wires} wire errors, ${first.asked} questions (${first.caught} caught), ${first.after} wire errors after.`);
+        firstSights = {
+          photos: firstSights.photos + 1,
+          parts: [firstSights.parts[0] + first.parts, firstSights.parts[1] + s.parts.length],
+          wires: [firstSights.wires[0] + first.wires, firstSights.wires[1] + s.wiresWrong],
+          after: [firstSights.after[0] + first.after, firstSights.after[1] + s.wiresWrongAfter],
+        };
+      } else if (record.code) lines.push(`First sight: none, as the code changed between this read (code ${record.code}) and its answer.`);
+      else lines.push('First sight: none, as this photo was read before first sights were kept.');
+      row += ` ${s.parts.length} | ${s.wiresWrong} | ${s.asked.length} (${caught} caught) | ${s.wiresWrongAfter} | ${first ? `${first.parts} / ${first.wires} / ${first.after}` : '-'} |`;
     }
     if (outcome) {
       lines.push('', '<details><summary>What was read</summary>', '', '```', ...circuitText(outcome.circuit), ...outcome.notes.map((n) => `note: ${n}`), '```', '</details>');
@@ -608,10 +664,16 @@ async function main() {
   const report = [
     '# Photo reading results',
     '',
-    `Prompt ${promptId}, looks by ${looks[1].model} (${looks[1].effort}) and ${looks[3].model} (${looks[3].effort}).`,
+    `Prompt ${promptId}, code ${codeId}, looks by ${looks[1].model} (${looks[1].effort}) and ${looks[3].model} (${looks[3].effort}).`,
     '',
-    '| Photo | Reads | Cost | Part errors | Wire errors | Questions | Wire errors after |',
-    '| --- | --- | --- | --- | --- | --- | --- |',
+    ...(firstSights.photos
+      ? [
+          `First sight against now, on the ${firstSights.photos} photo${firstSights.photos === 1 ? '' : 's'} with a first sight: part errors ${firstSights.parts[0]} then, ${firstSights.parts[1]} now; wire errors ${firstSights.wires[0]} then, ${firstSights.wires[1]} now; after the questions ${firstSights.after[0]} then, ${firstSights.after[1]} now. First sight is the honest score: nothing had been fixed for those photos yet.`,
+          '',
+        ]
+      : []),
+    '| Photo | Reads | Cost | Part errors | Wire errors | Questions | Wire errors after | First sight (parts / wires / after) |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- |',
     ...rows,
     '',
     ...blocks.flatMap((b) => [b, '']),
