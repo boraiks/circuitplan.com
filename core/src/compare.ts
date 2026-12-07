@@ -11,6 +11,7 @@ import { CIRCUIT_FORMAT, GENERIC_PINS, SAME_ENDS } from './circuit.ts';
 import type { Circuit, Doubt, Net, Part, PartKind, SchematicLayout, Supply } from './circuit.ts';
 import type { Catalog } from './catalog.ts';
 import { SAME_LEGS } from './devices.ts';
+import { listed } from './naming.ts';
 import { DOUBT_TWO_WIRES, DOUBT_UNSURE } from './reading.ts';
 import type { ReadingResult } from './reading.ts';
 import { validateCircuit } from './validate.ts';
@@ -327,6 +328,13 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
   const parent = groups.map((_, i) => i);
   const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
   const power: (string | undefined)[] = [...supplyOf];
+  // Nor are two legs of one part that neither read put on one wire: two reads that went wrong
+  // in different places would otherwise chain into one wire that shorts a transistor's base to
+  // its emitter. Such a wire stays as the main read has it.
+  const held = groups.map((g) => [...g.pins]);
+  const together = (p: string, q: string) => (netA.has(p) && netA.get(p) === netA.get(q)) || (netB.has(p) && netB.get(p) === netB.get(q));
+  const shorted = (x: number, y: number) => held[y].filter((q) => held[x].some((p) => refOf(p) === refOf(q) && !together(p, q))).map(refOf);
+  const keptApart = new Set<string>();
   const wires = [
     ...a.nets.map((n, i) => ({ supply: suppliesA.has(n.name) ? n.name : undefined, members: groups.flatMap((g, j) => (g.a === i ? [j] : [])) })),
     ...bNets.map((n, i) => ({ supply: suppliesB.has(n.name) ? alias(n.name) : undefined, members: groups.flatMap((g, j) => (g.b === i ? [j] : [])) })),
@@ -345,9 +353,19 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
         );
         continue;
       }
+      const refs = shorted(rb, rj);
+      if (refs.length) {
+        for (const ref of refs) keptApart.add(ref);
+        continue;
+      }
       parent[rj] = rb;
       power[rb] ??= power[rj];
+      held[rb].push(...held[rj]);
     }
+  }
+  if (keptApart.size) {
+    const refs = [...keptApart].sort();
+    flag(`The two reads joined the legs of ${listed(refs)} in different ways, so ${refs.length === 1 ? 'its wires follow' : 'their wires follow'} the first read. Check ${refs.length === 1 ? 'them' : 'each one'}.`);
   }
 
   // Each joined set becomes a net. Its biggest agreed group (on a supply: the biggest group

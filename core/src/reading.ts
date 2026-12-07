@@ -86,6 +86,8 @@ export interface ReadingResult {
 }
 
 export class ReadingError extends Error {}
+// The picture is no schematic at all: a photo of shoes, say. Nothing about it is worth keeping.
+export class NotSchematicError extends ReadingError {}
 
 export const DOUBT_UNSURE = "The reading wasn't sure about this wire.";
 export const DOUBT_TWO_WIRES = 'The reading put this pin on two different wires.';
@@ -145,6 +147,7 @@ function chipPin(ref: string, entry: CatalogEntry, number: number | undefined, l
 
 function checkShape(raw: unknown): { parts: unknown[]; nets: unknown[]; supplies: unknown[]; title: string } {
   if (!isObject(raw)) throw new ReadingError('The reading is not an object.');
+  if (raw.schematic === false) throw new NotSchematicError("This doesn't look like a schematic.");
   if (!Array.isArray(raw.parts) || raw.parts.length === 0) throw new ReadingError('No parts were read.');
   if (!Array.isArray(raw.nets)) throw new ReadingError('No wires were read.');
   return { parts: raw.parts, nets: raw.nets, supplies: Array.isArray(raw.supplies) ? raw.supplies : [], title: text(raw.title) };
@@ -153,9 +156,24 @@ function checkShape(raw: unknown): { parts: unknown[]; nets: unknown[]; supplies
 // Jacks, sockets and headers (J1, CN2) are where wires leave the board, and a breadboard has no
 // place for them. Read as a switch or a chip without a known part number, they would be built as
 // one. They are left out, and a wire that went to one ends at a name, so the last step shows the
-// hole it goes to.
+// hole it goes to. So is a box with a name but no part number and no wires (a music player drawn
+// beside the circuit): there is nothing to build.
 const CONNECTOR_REF = /^(J|JK|CN)\d+[A-Z]?$/;
 function offBoard<T extends { parts: unknown[]; nets: unknown[]; supplies: unknown[] }>(raw: T, catalog: Catalog, note: (text: string) => void): T {
+  const wired = new Set(raw.nets.flatMap((n) => (isObject(n) && Array.isArray(n.pins) ? n.pins.map((p) => (isObject(p) ? normRef(p.ref) : '')) : [])));
+  const named = raw.parts.flatMap((p) => {
+    if (!isObject(p) || p.kind !== 'ic') return [];
+    const ref = normRef(p.ref);
+    const name = text(p.partNumber);
+    const chip = /\d/.test(name) || isGateName(name) || isUnnamed(name) || !!matchPart(name, catalog).entry;
+    return name && !chip && ref && !wired.has(ref) ? [{ ref, name }] : [];
+  });
+  if (named.length) {
+    const one = named.length === 1;
+    note(`${listed(named.map((d) => `${d.ref} (${d.name})`))} ${one ? 'has' : 'have'} no wires and ${one ? "isn't a part" : "aren't parts"} for the breadboard, so ${one ? 'it was' : 'they were'} left out.`);
+    const gone = new Set(named.map((d) => d.ref));
+    raw = { ...raw, parts: raw.parts.filter((p) => !isObject(p) || !gone.has(normRef(p.ref))) };
+  }
   const refs = new Set(
     raw.parts.flatMap((p) => {
       if (!isObject(p)) return [];

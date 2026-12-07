@@ -8,7 +8,7 @@ import { compareReadings, DOUBT_ONE_READ, needsSecondRead } from '../src/compare
 import { splitNet } from '../src/edit.ts';
 import { readSchematic, SECOND_READ_NOTE, THIRD_READ_NOTE } from '../src/read-flow.ts';
 import type { ReadStep } from '../src/read-flow.ts';
-import { checkReading, ReadingError } from '../src/reading.ts';
+import { checkReading, NotSchematicError, ReadingError } from '../src/reading.ts';
 import type { Reading, ReadingResult } from '../src/reading.ts';
 import { validateCircuit } from '../src/validate.ts';
 import { loadCatalogEntries, loadFixture } from './helpers.ts';
@@ -113,6 +113,29 @@ test('a pin read on two different supplies never joins them', () => {
   assert.deepEqual(merged.circuit.supplies, supplies);
 });
 
+test('two reads that went wrong in different places never short a part between them', () => {
+  // Each read has the diode's legs on two wires, but chaining the other read's wire onto the
+  // main read's would put both legs on one.
+  const parts: Part[] = [{ ref: 'D1', kind: 'diode' }, ...resistors(3)];
+  const main = result(parts, [
+    { name: 'N1', pins: ['D1.A', 'R1.1'] },
+    { name: 'N2', pins: ['D1.K', 'R2.1', 'R3.1'] },
+  ]);
+  const other = result(parts, [
+    { name: 'N1', pins: ['D1.A', 'R1.1', 'R2.1'] },
+    { name: 'N2', pins: ['D1.K', 'R3.1'] },
+  ]);
+  const merged = compareReadings(main, other, catalog);
+  assert.deepEqual(connectivity(merged.circuit), connectivity(main.circuit));
+  assert.ok(merged.notes.includes('The two reads joined the legs of D1 in different ways, so its wires follow the first read. Check them.'), merged.notes.join(' | '));
+  // A join one read saw by itself is still offered.
+  const third = result(parts, [
+    { name: 'N1', pins: ['D1.A', 'R1.1', 'R2.2'] },
+    { name: 'N2', pins: ['D1.K', 'R2.1', 'R3.1'] },
+  ]);
+  assert.equal(compareReadings(main, third, catalog).circuit.doubts?.length, 1);
+});
+
 test('parts are matched by where they sit when the two reads named them differently', () => {
   const main = result(resistors(2), [{ name: 'A', pins: ['R1.2', 'R2.1'] }], { at: { R1: 100, R2: 300 } });
   // The other read called the left resistor R2 and the right one R1.
@@ -184,6 +207,17 @@ test('a clear first read is used alone', async () => {
   assert.equal(out.reads, 1);
   assert.deepEqual(steps, ['reading', 'checking']);
   assert.equal(out.circuit.doubts, undefined);
+});
+
+test('a picture with no schematic in it is refused after one look', async () => {
+  const none = { schematic: false, parts: [], nets: [], supplies: [] };
+  await assert.rejects(
+    readSchematic({ first: async () => none, second: async () => assert.fail('a closer look finds no schematic either') }, catalog),
+    (e) => e instanceof NotSchematicError,
+  );
+  // With two looks, one that saw a circuit still stands.
+  const out = await readSchematic({ first: async () => none, twin: async () => sure() }, catalog);
+  assert.equal(out.reads, 1);
 });
 
 test('an unclear first read is read again and the two compared', async () => {

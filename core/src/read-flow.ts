@@ -12,7 +12,7 @@
 
 import { compareReadings, needsSecondRead } from './compare.ts';
 import type { Catalog } from './catalog.ts';
-import { checkReading, ReadingError } from './reading.ts';
+import { checkReading, NotSchematicError, ReadingError } from './reading.ts';
 import type { ReadingResult } from './reading.ts';
 
 export type ReadStep = 'reading' | 'checking' | 'rereading' | 'comparing';
@@ -66,6 +66,9 @@ export async function readSchematic(readers: Readers, catalog: Catalog, onStep: 
   onStep('checking');
   const tried = looks.flatMap((l) => (l.status === 'fulfilled' ? [attempt(l.value, catalog, readers.photo)] : []));
   const cheap = tried.filter(usable);
+  // No schematic in the picture at all: a closer look would find none either.
+  const none = tried.find((r) => r instanceof NotSchematicError);
+  if (none && !cheap.length) throw none;
   const twice = cheap.length === 2;
   if (twice) {
     const result = agreed(cheap[0], cheap[1], catalog);

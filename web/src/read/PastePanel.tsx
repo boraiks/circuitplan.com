@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { needsSecondRead } from '../../../core/src/compare.ts';
 import { COPY_PROMPT, parseAnswer, PasteError } from '../../../core/src/paste.ts';
 import { readSchematic } from '../../../core/src/read-flow.ts';
-import { checkReading, ReadingError } from '../../../core/src/reading.ts';
+import { checkReading, NotSchematicError, ReadingError } from '../../../core/src/reading.ts';
 import type { ReadingResult } from '../../../core/src/reading.ts';
 import { catalog } from '../data.ts';
 import { copyImage, copyText } from './clipboard.ts';
@@ -78,6 +78,7 @@ export function PastePanel({ photo, onRead, onBack }: Props) {
       onRead(await readSchematic({ first: async () => first.raw, second: async () => raw, photo }, catalog));
     } catch (e) {
       if (e instanceof PasteError) setError(e.message);
+      else if (e instanceof NotSchematicError) setError("The AI says the photo shows no schematic. Try a photo of the circuit drawing.");
       else if (e instanceof ReadingError) setError("The AI didn't find a circuit in the photo. Try a sharper photo, or another AI.");
       else throw e;
     }

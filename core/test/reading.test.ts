@@ -202,3 +202,23 @@ test('jacks and connectors stay off the breadboard, and their wires end at names
   const fet = checkReading(tiny([{ pins: [{ ref: 'J1', label: 'G' }, { ref: 'R1' }] }], [{ ref: 'J1', kind: 'jfet', polarity: 'n', partNumber: '2N5457', x: 700, y: 500 }]), catalog);
   assert.ok(fet.circuit.parts.some((p) => p.ref === 'J1'));
 });
+
+test('a box with a name but no part number and no wires is left out', () => {
+  const nets: Reading['nets'] = [{ label: 'IN', pins: [{ ref: 'C1' }, { ref: 'R1' }] }, { label: 'GND', pins: [{ ref: 'R1' }] }];
+  const { circuit, notes } = checkReading(
+    {
+      parts: [
+        { ref: 'U1', kind: 'ic', partNumber: '音楽プレーヤー', x: 500, y: 100 },
+        { ref: 'U2', kind: 'ic', partNumber: 'NJU7032D', x: 500, y: 900 },
+        { ref: 'C1', kind: 'capacitor', value: '220u', x: 500, y: 400 },
+        { ref: 'R1', kind: 'resistor', value: '4.7k', x: 500, y: 600 },
+      ],
+      nets,
+      supplies: [{ label: 'GND', volts: 0 }],
+    },
+    catalog,
+  );
+  // A chip with a part number stays, wires or not: it is asked about.
+  assert.deepEqual(circuit.parts.map((p) => p.ref), ['U2', 'C1', 'R1']);
+  assert.ok(notes.includes("U1 (音楽プレーヤー) has no wires and isn't a part for the breadboard, so it was left out."), notes.join(' | '));
+});

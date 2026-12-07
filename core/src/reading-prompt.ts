@@ -17,11 +17,12 @@ Parts
   photoresistor (LDR), thermistor, diac (two diodes or triangles facing opposite ways with no gate), photodiode (a diode with arrows
   pointing in), phototransistor (a transistor with arrows pointing in, often with no base lead), microphone, transistor (BJT), mosfet, jfet, scr (thyristor: a diode with a gate), triac (two thyristors back to back with one gate),
   put (programmable unijunction: a thyristor with its gate by the anode), ujt (unijunction: a bar with a slanted emitter arrow), potentiometer, button (push
-  button), switch (slide or toggle switch), relay (a coil and the contacts it moves), display (7-segment), buzzer, speaker, connector (a jack, socket, header or
+  button), switch (slide or toggle switch), relay (a coil and the contacts it moves), display (7-segment), buzzer, speaker (also a box labelled speaker in any language), connector (a jack, socket, header or
   terminal block: where wires leave the board), ic (a chip
   drawn as a box, also a voltage regulator, a sensor, a DIP switch drawn as a box, or a microcontroller board such as an
   Arduino), gate (one logic gate, one op-amp
-  or one comparator drawn as its own symbol).
+  or one comparator drawn as its own symbol). An instrument drawn beside the circuit (a music player, a signal generator,
+  an oscilloscope) is not a part: it is a mark on the wire it connects to.
 - gate: gates only, from the shape of the symbol: and, or, not, nand, nor, xor, xnor, buffer, opamp (any triangle with a + and a -
   input). A small circle at the output makes and into nand, or into nor, xor into xnor, buffer into not. Keep the letter in
   references like U1A and U1B.
@@ -53,7 +54,7 @@ Wires (nets)
   is enough. Add the pin number if one is printed.
 - Also give a node with a single pin when its wire ends at a name (A, B, OUT).
 - label: the net label if one is printed, or the name its wire ends at (VCC, +9V, A, OUT). For a ground symbol, GND.
-- marks: names of signal generators, probes and meters drawn on this wire ("ripple source", "Vout probe").
+- marks: names of signal generators, probes, meters and players drawn on this wire ("ripple source", "Vout probe", "music player").
 - unsure: true on a pin whose connection you cannot make out clearly.
 
 Supplies
@@ -64,7 +65,8 @@ Supplies
 Leave out graphs, tables, formulas and measured values. If the picture holds several circuits, read all of them. Ground
 and each supply are one node in the whole picture; any other name printed in two circuits that share no wire is two nodes.
 
-If something is unreadable, mark it unsure rather than guessing.`;
+If something is unreadable, mark it unsure rather than guessing. If the picture shows no electronics schematic at all (a
+photo of an object, a person, a page with no circuit), answer with "schematic": false and empty parts, nets and supplies.`;
 
 const SIDES: Side[] = ['left', 'right', 'top', 'bottom'];
 
@@ -76,6 +78,7 @@ export const READING_SCHEMA = {
   required: ['parts', 'nets', 'supplies'],
   properties: {
     title: { type: 'string' },
+    schematic: { type: 'boolean' },
     parts: {
       type: 'array',
       items: {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { readSchematic } from '../../../core/src/read-flow.ts';
 import type { ReadStep } from '../../../core/src/read-flow.ts';
-import { ReadingError } from '../../../core/src/reading.ts';
+import { NotSchematicError, ReadingError } from '../../../core/src/reading.ts';
 import type { ReadingResult } from '../../../core/src/reading.ts';
 import { catalog } from '../data.ts';
 import { SOURCE_URL, TO_GITHUB } from '../Footer.tsx';
@@ -37,6 +37,7 @@ const STEPS: Record<ReadStep, string> = {
 };
 
 const UNREADABLE = "Couldn't make out a schematic in this photo. Try a sharper, straighter photo with the whole circuit in view, or a screenshot.";
+const NOT_SCHEMATIC = "This doesn't look like a schematic. Take a photo of the circuit drawing on your lab sheet.";
 const FAILED: Record<ReadError, string> = {
   off: 'Reading is off right now. Read it with your own AI chat instead.',
   limit: "Today's free reads are used up. Read it with your own AI chat instead, or come back tomorrow.",
@@ -129,10 +130,12 @@ export function SnapScreen({ photo, imageError, onFiles, pasting, onPasting, onR
       if (!ctrl.signal.aborted) onRead(result, first.demo);
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
-      if (give && !first.demo && (e instanceof ReadingError || (e instanceof ReadFailed && e.why === 'unreadable'))) void givePhoto(photo, undefined);
+      // A photo that isn't a schematic at all is not kept, even with the tick.
+      const unreadable = (e instanceof ReadingError && !(e instanceof NotSchematicError)) || (e instanceof ReadFailed && e.why === 'unreadable');
+      if (give && !first.demo && unreadable) void givePhoto(photo, undefined);
       setPhase('idle');
       setError(
-        e instanceof ReadingError ? UNREADABLE : e instanceof ReadFailed ? FAILED[e.why] : 'Reading failed. Check your connection and try again.',
+        e instanceof NotSchematicError ? NOT_SCHEMATIC : e instanceof ReadingError ? UNREADABLE : e instanceof ReadFailed ? FAILED[e.why] : 'Reading failed. Check your connection and try again.',
       );
     }
   };
