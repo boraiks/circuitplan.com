@@ -13,7 +13,7 @@
 
 **[circuitplan.com](https://circuitplan.com)** · 無料・アカウント不要 · オープンソース
 
-[English](README.md) · 日本語
+[English](README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · 日本語 · [简体中文](README.zh-CN.md)
 
 </div>
 

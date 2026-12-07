@@ -13,7 +13,7 @@ Turns a schematic into a breadboard layout you can build one step at a time.
 
 **[circuitplan.com](https://circuitplan.com)** · free, no account · open source
 
-English · [日本語](README.ja.md)
+English · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
 </div>
 

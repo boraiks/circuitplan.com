@@ -1,0 +1,106 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+  <img src="docs/logo.svg" width="120" height="120" alt="">
+</picture>
+
+# CircuitPlan
+
+Convierte un esquema en un montaje en protoboard que puedes armar paso a paso.
+
+<a href="https://circuitplan.com"><img src="docs/hero.webp" width="960" alt="Se lee un esquema y sus componentes se colocan uno por uno en una protoboard en 3D, con cables jumper o puentes rígidos."></a>
+
+**[circuitplan.com](https://circuitplan.com)** · gratis, sin cuenta · código abierto
+
+[English](README.md) · [Deutsch](README.de.md) · Español · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
+
+</div>
+
+## Cómo funciona
+
+<table>
+  <tr>
+    <th width="33%">1. Fotografía</th>
+    <th width="33%">2. Revisa</th>
+    <th width="33%">3. Arma</th>
+  </tr>
+  <tr>
+    <td><img src="docs/snap.png" alt="La página de inicio en un teléfono: un esquema de un 555 y un botón para fotografiar el tuyo"></td>
+    <td><img src="docs/check.png" alt="La foto de un esquema sobre el esquema redibujado. El capacitor C1 está marcado en ambos, con la pregunta “Same on your schematic?” (¿Igual en tu esquema?)"></td>
+    <td><img src="docs/build.png" alt="Paso 8 de 20: un capacitor sobre los agujeros h7 y h8, con sus patas negativa y positiva marcadas"></td>
+  </tr>
+  <tr>
+    <td valign="top">Toma una foto de tu esquema, abre un archivo <code>.asc</code> de LTspice o <code>.kicad_sch</code> de KiCad, o dibújalo en la app.</td>
+    <td valign="top">Mira lo que se leyó junto a tu foto, componente por componente. ¿Igual? Sigue. ¿Diferente? Corrígelo.</td>
+    <td valign="top">Cada pata recibe su agujero. Los componentes se colocan uno por uno en 3D, y antes de encender el circuito aparece una lista de verificación.</td>
+  </tr>
+</table>
+
+Los archivos se leen en tu navegador, sin IA. Las fotos se leen con Claude, y tú comparas cada componente
+con tu foto antes de armar.
+
+## Qué conoce
+
+- **466 componentes**, desde resistencias y 555 hasta integrados lógicos, amplificadores operacionales y
+  MOSFET. Cada pin sale de la hoja de datos del fabricante, leída al menos dos veces. La lista está en
+  [`catalog/`](catalog/).
+- **Placas de microcontrolador.** El Arduino Uno y dos placas ESP32 van al lado de la protoboard; el Arduino
+  Nano y la Raspberry Pi Pico van insertados en ella.
+- **Cables jumper o puentes rígidos.** Los cables jumper pasan en arco por encima de la protoboard; los
+  puentes rígidos se cortan a medida y van pegados a la placa, a lo largo de sus filas. Los puentes rígidos
+  también sirven al lado de un Arduino o un ESP32: solo los cables de la propia placa siguen siendo jumpers.
+- **Revisión antes de encender.** Te avisa de los errores que queman componentes o dejan muerto un circuito de
+  laboratorio: un LED al revés o sin resistencia, un electrolítico invertido, un chip sin alimentación.
+- **Un enlace para compartir.** Envía todo el circuito a tu compañero de laboratorio con un solo enlace.
+
+**Cuéntanos qué componentes usan en tu laboratorio.** Si en las prácticas de tu universidad, escuela técnica o
+ciclo de FP usan componentes que todavía no están, dinos su número de parte en un
+[issue](https://github.com/boraiks/circuitplan.com/issues). Puedes pegar tal cual la lista de materiales de tu
+guía de prácticas. Puedes escribir en español. Leemos la hoja de datos dos veces y los añadimos.
+
+## Límites
+
+- No es un simulador. Hace que la protoboard coincida con el esquema y detecta errores de cableado comunes,
+  pero no puede saber si el circuito hace lo que quieres.
+- Por ahora, solo protoboards de tamaño completo (830 puntos).
+- Los esquemas dibujados a mano o impresos se han probado poco. Revísalos con cuidado.
+- Versión temprana. Compara cada paso con tu esquema antes de encender el circuito.
+
+## Privacidad
+
+No necesitas cuenta. Los archivos de LTspice y KiCad nunca salen de tu navegador. Una foto se envía a Claude
+(Anthropic) solo cuando presionas "Read"; nuestro servidor no guarda nada, y Anthropic normalmente la borra en
+un plazo de 30 días y no la usa para entrenar modelos. Un enlace compartido contiene el circuito, no la foto.
+Si marcas "Keep my photo to improve CircuitPlan", guardamos esa foto y su circuito durante un año, sin nada
+que indique de quién es.
+
+## Desarrollo
+
+Necesita Node.js 22.18 o posterior.
+
+```bash
+npm install
+npm run dev    # http://localhost:5173
+npm test
+```
+
+Para leer fotos se necesita una clave de API de Claude en `.env.local` (copia `.env.example`). Todo lo demás
+funciona sin ella. Para medir qué tan bien se leen fotos reales, ponlas en una carpeta, cada una con una
+respuesta hecha a mano al lado, y ejecuta `npm run measure -- <folder>` (cómo funciona está explicado al
+principio de [`server/measure.ts`](server/measure.ts)).
+
+¿Salió mal un montaje? [Abre un issue](https://github.com/boraiks/circuitplan.com/issues) con el esquema. Para
+añadir un componente, consulta [`catalog/README.md`](catalog/README.md) (en inglés).
+
+## Licencia
+
+Copyright (C) 2026 boraiks. CircuitPlan es software libre bajo la
+[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). Puedes usarlo, modificarlo y compartirlo.
+Si ofreces una versión modificada a otras personas, por ejemplo como sitio web, debes compartir tus cambios
+bajo la misma licencia.
+
+El nombre y el logo de CircuitPlan no están cubiertos por la licencia: un fork o un servicio basado en este
+código necesita un nombre propio.
+
+Esta versión en español se basa en el README en inglés. Si hay diferencias, prevalece la versión en inglés.

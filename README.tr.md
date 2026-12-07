@@ -1,0 +1,108 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+  <img src="docs/logo.svg" width="120" height="120" alt="">
+</picture>
+
+# CircuitPlan
+
+Bir devre şemasını, adım adım kurabileceğiniz bir breadboard yerleşimine dönüştürür.
+
+<a href="https://circuitplan.com"><img src="docs/hero.webp" width="960" alt="Bir devre şeması okunuyor ve parçaları, jumper kablolar ya da düz tellerle birlikte tek tek 3D bir breadboard'a yerleştiriliyor."></a>
+
+**[circuitplan.com](https://circuitplan.com)** · ücretsiz, hesap gerekmez · açık kaynak
+
+[English](README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · Türkçe · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
+
+</div>
+
+## Nasıl çalışır
+
+<table>
+  <tr>
+    <th width="33%">1. Fotoğrafla</th>
+    <th width="33%">2. Kontrol et</th>
+    <th width="33%">3. Kur</th>
+  </tr>
+  <tr>
+    <td><img src="docs/snap.png" alt="Telefonda başlangıç sayfası: bir 555 şeması ve kendi şemanızın fotoğrafını çekmek için bir düğme"></td>
+    <td><img src="docs/check.png" alt="Bir şemanın fotoğrafı, altında da yeniden çizilmiş hali. C1 kondansatörü ikisinde de işaretli ve “Same on your schematic?” (Şemanızda da aynı mı?) diye soruluyor"></td>
+    <td><img src="docs/build.png" alt="Adım 8 / 20: bir kondansatör h7 ve h8 deliklerinin üzerinde duruyor, eksi ve artı bacakları işaretli"></td>
+  </tr>
+  <tr>
+    <td valign="top">Şemanızın fotoğrafını çekin, bir LTspice <code>.asc</code> ya da KiCad <code>.kicad_sch</code> dosyası açın veya şemayı uygulamada çizin.</td>
+    <td valign="top">Okunan şemayı fotoğrafınızın yanında, parçaları tek tek görerek inceleyin. Aynı mı? Devam edin. Farklı mı? Düzeltin.</td>
+    <td valign="top">Her bacak için bir delik belirlenir. Parçalar 3D'de tek tek yerleştirilir ve enerji vermeden önce bir kontrol listesi çıkar.</td>
+  </tr>
+</table>
+
+Dosyalar yapay zekâ kullanılmadan tarayıcınızın içinde okunur. Fotoğraflar Claude ile okunur ve kurmaya
+başlamadan önce her parçayı fotoğrafınızla karşılaştırarak kontrol edersiniz.
+
+## Neler biliyor
+
+- **466 parça**, dirençlerden ve 555'lerden lojik entegrelere, op-amp'lara ve MOSFET'lere kadar. Her pin
+  üreticinin datasheet'inden alınır ve en az iki kez okunur. Liste [`catalog/`](catalog/) klasöründe.
+- **Mikrodenetleyici kartları.** Arduino Uno ve iki ESP32 kartı breadboard'un yanında durur; Arduino Nano ve
+  Raspberry Pi Pico breadboard'un üzerine takılır.
+- **Jumper kablo ya da düz tel.** Jumper kablolar breadboard'un üzerinden kavis çizerek geçer; düz teller
+  gereken uzunlukta kesilir ve breadboard'un satırları boyunca yatırılır. Düz teller bir Arduino ya da
+  ESP32'nin yanında da kullanılabilir: yalnızca kartın kendi kabloları jumper olarak kalır.
+- **Enerji vermeden önce kontrol.** Parçaları yakan ya da deney devresinin hiç çalışmamasına yol açan hatalara
+  karşı uyarır: ters ya da dirençsiz takılmış bir LED, ters takılmış bir elektrolitik kondansatör, beslemesi
+  bağlanmamış bir entegre.
+- **Paylaşmak için link.** Devrenin tamamını tek bir linkle laboratuvar arkadaşınıza gönderin.
+
+**Okulunuzun laboratuvarında kullanılan parçaları bize yazın.** Üniversitede, meslek yüksekokulunda ya da
+meslek lisesinde deneylerde kullandığınız parçalardan listede olmayan varsa, parça kodlarını bir
+[issue](https://github.com/boraiks/circuitplan.com/issues) açarak yazın. Deney föyündeki malzeme listesini
+olduğu gibi yapıştırabilirsiniz. Türkçe yazabilirsiniz. Datasheet'i iki kez okuyup ekleriz.
+
+## Sınırlar
+
+- Bir simülatör değildir. Breadboard'u şemayla aynı hale getirir ve sık yapılan bağlantı hatalarını yakalar,
+  ama devrenin istediğiniz şeyi yapıp yapmadığını söyleyemez.
+- Şimdilik yalnızca tam boy (830 delikli) breadboard destekleniyor.
+- Elle çizilmiş ve basılı şemalar henüz az test edildi. Bunları dikkatle kontrol edin.
+- Erken sürüm. Enerji vermeden önce her adımı şemanızla karşılaştırın.
+
+## Gizlilik
+
+Hesap gerekmez. LTspice ve KiCad dosyaları tarayıcınızdan hiç çıkmaz. Bir fotoğraf yalnızca "Read" düğmesine
+bastığınızda Claude'a (Anthropic) gönderilir; sunucumuz hiçbir şey saklamaz, Anthropic de fotoğrafı normalde
+30 gün içinde siler ve model eğitiminde kullanmaz. Paylaşım linki devreyi içerir, fotoğrafı içermez.
+"Keep my photo to improve CircuitPlan" kutusunu işaretlerseniz, o fotoğrafı ve devresini, kime ait olduğunu
+gösteren hiçbir bilgi olmadan bir yıl saklarız.
+
+## Geliştirme
+
+Node.js 22.18 veya daha yenisi gerekir.
+
+```bash
+npm install
+npm run dev    # http://localhost:5173
+npm test
+```
+
+Fotoğrafları okumak için `.env.local` içinde bir Claude API anahtarı gerekir (`.env.example` dosyasını
+kopyalayın). Geri kalan her şey anahtarsız çalışır. Gerçek fotoğrafların ne kadar iyi okunduğunu görmek için
+fotoğrafları bir klasöre koyun, her birinin yanına elle hazırlanmış cevabını koyun ve
+`npm run measure -- <folder>` komutunu çalıştırın (nasıl çalıştığı [`server/measure.ts`](server/measure.ts)
+dosyasının başında anlatılıyor).
+
+Yerleşim yanlış mı çıktı? Şemayı da ekleyerek bir
+[issue açın](https://github.com/boraiks/circuitplan.com/issues). Parça eklemek için İngilizce olan
+[`catalog/README.md`](catalog/README.md) dosyasına bakın.
+
+## Lisans
+
+Copyright (C) 2026 boraiks. CircuitPlan, [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only)
+kapsamında özgür bir yazılımdır. Kullanabilir, değiştirebilir ve paylaşabilirsiniz. Değiştirilmiş bir sürümü
+başkalarına, örneğin bir web sitesi olarak sunarsanız, değişikliklerinizi de aynı lisansla paylaşmanız
+gerekir.
+
+CircuitPlan adı ve logosu lisansın kapsamında değildir: bu koda dayanan bir fork ya da hizmetin kendine ait
+bir adı olmalıdır.
+
+Bu Türkçe çeviri İngilizce README'ye dayanır. İkisi arasında fark varsa İngilizce sürüm esas alınır.
