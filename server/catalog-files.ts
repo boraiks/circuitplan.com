@@ -1,0 +1,29 @@
+// The catalog for the MCP server (mcp.ts). On this computer, for the tests and the dev server, it is
+// read from its files. The worker has no files to read, so the build puts all of them into one file
+// of the built site, which the worker fetches once.
+
+import { readdirSync, readFileSync } from 'node:fs';
+import type { Plugin } from 'vite';
+import { CATALOG_FILE } from './tools.ts';
+import type { CatalogFiles } from './tools.ts';
+
+const root = new URL('../catalog/', import.meta.url);
+
+export function readCatalogFiles(): CatalogFiles {
+  const dir = new URL('parts/', root);
+  const parts = readdirSync(dir)
+    .filter((f) => f.endsWith('.json'))
+    .sort()
+    .map((f) => JSON.parse(readFileSync(new URL(f, dir), 'utf8')) as unknown);
+  return { parts, basics: JSON.parse(readFileSync(new URL('basics.json', root), 'utf8')) as unknown[] };
+}
+
+export function catalogInBuild(): Plugin {
+  return {
+    name: 'circuitplan-catalog-file',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: CATALOG_FILE, source: JSON.stringify(readCatalogFiles()) });
+    },
+  };
+}

@@ -50,6 +50,32 @@ your photo before you build.
   LED the wrong way round or without a resistor, a reversed electrolytic, a chip with no power.
 - **A link to share.** Send the whole circuit to a lab partner in one link.
 
+## Use it from an AI chat (MCP)
+
+CircuitPlan is also a remote MCP server at `https://circuitplan.com/mcp`, so an AI chat or coding agent
+can use the same catalog, checks and breadboard layout instead of making up pins. Nothing to install and
+no account.
+
+- **Claude:** add a custom connector (Settings, Connectors) with the URL `https://circuitplan.com/mcp`.
+- **Claude Code:** `claude mcp add --transport http circuitplan https://circuitplan.com/mcp`
+- **Cursor:** add it to `~/.cursor/mcp.json`, or to `.cursor/mcp.json` in a project:
+
+  ```json
+  { "mcpServers": { "circuitplan": { "url": "https://circuitplan.com/mcp" } } }
+  ```
+
+Then ask, for example, "Build this on a breadboard" with a photo of a schematic. It has four tools:
+
+| Tool | What it does |
+| --- | --- |
+| `find_part` | Looks a part up in the catalog: its pins by number and name, and the datasheet page they come from. |
+| `import_schematic` | Turns an LTspice or KiCad file, or the chat's own reading of a photo, into a circuit. |
+| `check_circuit` | Runs the checks of the Check screen: unknown parts and pins, a reversed LED, a chip with no power. |
+| `plan_breadboard` | Gives the hole of every leg, the build steps, and a link that opens the 3D build. |
+
+The chat reads a photo with its own model and reports only what is printed; the catalog decides which
+pin each number is. Each network can make 500 tool calls a day.
+
 ## Limits
 
 - Not a simulator. It makes the breadboard match the schematic and catches common wiring mistakes, but it
@@ -64,6 +90,7 @@ No account and no tracking. LTspice and KiCad files never leave your browser. A 
 (Anthropic) only when you press Read; our server keeps nothing, and Anthropic normally deletes it within
 30 days without training on it. A share link holds the circuit, not the photo. If you tick "Keep my photo
 to improve CircuitPlan", we keep that photo and its circuit for a year, with nothing that says whose it is.
+The MCP server calls no AI and keeps nothing of what an AI chat sends it.
 
 ## Development
 
@@ -76,6 +103,7 @@ npm test
 ```
 
 Reading photos needs a Claude API key in `.env.local` (copy `.env.example`). Everything else works without one.
+The dev server has the MCP server too: `claude mcp add --transport http circuitplan-dev http://localhost:5173/mcp`.
 
 Got a wrong build? [Open an issue](https://github.com/boraiks/circuitplan.com/issues) with the schematic.
 To add a part, see [`catalog/README.md`](catalog/README.md).

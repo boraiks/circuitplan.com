@@ -1,0 +1,578 @@
+// The four tools of the MCP server (mcp.ts): what an AI client can ask of CircuitPlan. Nothing here
+// guesses a pin. A catalog part only ever gets its pins from the verified catalog, a photo is read
+// by the client's own model and checked here like any other reading, and every circuit goes through
+// the same checks and the same placer as on the site.
+
+import { holeName } from '../core/src/board.ts';
+import type { Point } from '../core/src/board.ts';
+import { checkedBy, createCatalog } from '../core/src/catalog.ts';
+import type { Catalog, CatalogEntry } from '../core/src/catalog.ts';
+import { electricalChecks } from '../core/src/checks.ts';
+import type { CheckResult } from '../core/src/checks.ts';
+import { CIRCUIT_FORMAT, PART_KINDS } from '../core/src/circuit.ts';
+import type { Circuit, Doubt, PartKind } from '../core/src/circuit.ts';
+import { ImportError, importSchematic, LARGEST_FILE } from '../core/src/import.ts';
+import { matchPart } from '../core/src/naming.ts';
+import { placeCircuit, PlacementError } from '../core/src/place.ts';
+import type { Placement } from '../core/src/place.ts';
+import { READING_PROMPT, READING_SCHEMA } from '../core/src/reading-prompt.ts';
+import { checkReading, ReadingError } from '../core/src/reading.ts';
+import type { ReadingResult } from '../core/src/reading.ts';
+import { fromShareCode, toShareCode } from '../core/src/share.ts';
+import { buildSteps } from '../core/src/steps.ts';
+import type { BuildStep, KitItem } from '../core/src/steps.ts';
+import { validateCircuit } from '../core/src/validate.ts';
+import type { Issue } from '../core/src/validate.ts';
+import { verifyPlacement } from '../core/src/verify.ts';
+
+// --- the catalog ---
+
+// The catalog's files as they are in the repository: one per part, and the basic parts.
+export interface CatalogFiles {
+  parts: unknown[];
+  basics: unknown[];
+}
+
+// Where the built site keeps them as one file, for the worker, which has no files of its own to read.
+export const CATALOG_FILE = 'mcp/catalog.json';
+
+// A part without a catalog file of its own: any maker's resistor, LED and so on.
+interface Basic {
+  id: string;
+  kind: PartKind;
+  name: string;
+  about: string;
+  value?: string;
+  legs: { pin: string; name: string; tell: string }[];
+  source?: { maker: string; part: string; document: string; revision: string; url: string; page: number; reference: string };
+}
+
+export interface Library {
+  catalog: Catalog;
+  basics: Basic[];
+}
+
+// Only the parts the site itself may use: read off the datasheet twice.
+export function libraryFrom(files: CatalogFiles): Library {
+  return { catalog: createCatalog(files.parts, { minReviews: 2 }), basics: files.basics as Basic[] };
+}
+
+// --- what a client is told ---
+
+const KINDS_IN_WORDS = `resistor, capacitor (non-polarized), capacitor-polarized (electrolytic, a + mark or a curved plate), inductor, led (a diode with arrows pointing out), diode, zener,
+photoresistor (LDR), thermistor, diac, photodiode (a diode with arrows pointing in), phototransistor (two legs), microphone, or ic. Every other part is kind "ic" with its
+catalog id in "part": chips, op-amps, regulators, sensors, transistors, MOSFETs, JFETs, SCRs, triacs, potentiometers, buttons, switches, relays, 7-segment displays, buzzers,
+speakers and boards such as an Arduino.`;
+
+const PINS_IN_WORDS = `Each pin is "REF.PIN".
+- resistor, capacitor, inductor, photoresistor, thermistor, diac: "1" and "2" (either way round).
+- capacitor-polarized and microphone: "+" and "-".
+- led, diode, zener, photodiode: "A" and "K". The triangle of a diode, LED or photodiode points from A to K; an LED's longer leg is A.
+- phototransistor: "C" and "E" (the arrow is on E).
+- kind "ic": the pin names find_part gives for that part ("U1.TRIG", "Q1.B", "RV1.W"). Never work out a pin from your own knowledge of the part: when a schematic
+  prints pin numbers, find_part says which name each number is.
+Leave out pins with no wire.`;
+
+export const CIRCUIT_IN_WORDS = `The circuit format ("circuitplan/circuit@0"):
+- parts: one entry per part: ref as printed (R1, C2, D1, U1, Q1), kind, value, and for kind "ic" the catalog id in "part".
+  kind is ${KINDS_IN_WORDS}
+  value: resistors, capacitors and inductors need one, as printed ("4k7", "10u", "100n", "1m"). For an LED, its colour.
+- nets: one entry per electrical node, every pin joined by lines, dots or the same net label: { "name", "pins" }. ${PINS_IN_WORDS}
+  Every net joins at least two pins, except the net of a supply.
+- supplies: every supply or battery, { "net", "volts" }, ground included as 0 V. Each one's net is in nets.
+Example: {"format":"circuitplan/circuit@0","title":"First light","supplies":[{"net":"VCC","volts":5},{"net":"GND","volts":0}],"parts":[{"ref":"R1","kind":"resistor","value":"330"},{"ref":"D1","kind":"led","value":"green"}],"nets":[{"name":"VCC","pins":["R1.1"]},{"name":"LED","pins":["R1.2","D1.A"]},{"name":"GND","pins":["D1.K"]}]}
+From a photo or screenshot of a schematic, don't write the circuit yourself: read it into import_schematic's "reading", and the catalog decides which pin each printed
+number is.`;
+
+const CIRCUIT_SCHEMA = {
+  type: 'object',
+  description: 'A circuit in CircuitPlan\'s format, "circuitplan/circuit@0".',
+  required: ['parts', 'nets', 'supplies'],
+  properties: {
+    format: { type: 'string', enum: [CIRCUIT_FORMAT], description: 'Always "circuitplan/circuit@0". May be left out.' },
+    title: { type: 'string', description: 'A short name for the circuit.' },
+    supplies: {
+      type: 'array',
+      description: 'Every supply or battery: the net it powers and its voltage. Ground is a supply of 0 V.',
+      items: {
+        type: 'object',
+        required: ['net', 'volts'],
+        properties: { net: { type: 'string', description: 'The name of a net in nets.' }, volts: { type: 'number' } },
+      },
+    },
+    parts: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['ref', 'kind'],
+        properties: {
+          ref: { type: 'string', description: 'The reference as printed: R1, C2, D1, U1, Q1.' },
+          kind: { type: 'string', enum: PART_KINDS, description: 'Kind "ic" is every part from the catalog: chips, transistors, regulators, potentiometers, buttons, switches, relays, displays, boards.' },
+          value: { type: 'string', description: 'As printed ("4k7", "10u", "100n", "1m"). Resistors, capacitors and inductors need one. For an LED, its colour.' },
+          part: { type: 'string', description: 'Kind "ic" only: the catalog id that find_part gives ("NE555P", "2N3904", "LM741CN"). Never made up.' },
+        },
+      },
+    },
+    nets: {
+      type: 'array',
+      description: 'One entry per electrical node.',
+      items: {
+        type: 'object',
+        required: ['name', 'pins'],
+        properties: {
+          name: { type: 'string', description: 'The net label if one is printed (VCC, GND, OUT), else any name.' },
+          pins: { type: 'array', items: { type: 'string' }, description: '"REF.PIN": "R1.1", "C1.+", "D1.A", "Q1.B", "U1.TRIG". For kind "ic", only the pin names find_part gives.' },
+        },
+      },
+    },
+    terminals: {
+      type: 'array',
+      description: 'Names printed at the end of a wire (VIN, A, OUT), each with a pin on that wire. Optional.',
+      items: { type: 'object', required: ['name', 'pin'], properties: { name: { type: 'string' }, pin: { type: 'string' } } },
+    },
+    doubts: {
+      type: 'array',
+      description: 'Connections import_schematic was not sure about. Settle each one, then leave it out: plan_breadboard takes no circuit with doubts.',
+      items: { type: 'object', properties: { pins: { type: 'array', items: { type: 'string' } }, note: { type: 'string' }, away: { type: 'array', items: { type: 'string' } } } },
+    },
+    layout: { type: 'object', description: 'Where each part sat on the schematic, as import_schematic gave it. Keep it as it came; it only changes how circuitplan.com draws the schematic.' },
+  },
+} as const;
+
+const HANDS_OFF = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
+
+export interface Tool {
+  name: string;
+  title: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  annotations: Record<string, boolean>;
+}
+
+export const TOOLS: Tool[] = [
+  {
+    name: 'find_part',
+    title: 'Find a part',
+    description: `Look a part up in CircuitPlan's verified catalog, where every pinout was read from the maker's datasheet twice. Gives the catalog id to use as "part" in a circuit,
+each pin's number and name, and the datasheet page the pinout comes from. Use it before putting any chip, transistor, regulator, potentiometer, button, switch, relay,
+display or board into a circuit, and to find which pin name a number printed on a schematic is. A basic part (resistor, LED, diode, capacitor) gives the names of its legs.
+A part that isn't found can't be built with CircuitPlan yet: say so, and never make up its pins.`,
+    inputSchema: {
+      type: 'object',
+      required: ['query'],
+      properties: {
+        query: { type: 'string', description: 'A part number as printed ("NE555", "LM741", "2N3904", "7805", "Arduino Nano"), or words ("555 timer", "npn transistor", "op-amp", "led").' },
+        limit: { type: 'integer', minimum: 1, maximum: 20, description: 'How many parts at most. 5 if left out.' },
+      },
+    },
+    annotations: HANDS_OFF,
+  },
+  {
+    name: 'check_circuit',
+    title: 'Check a circuit',
+    description: `Check a circuit before anything is built, as circuitplan.com does: parts that aren't in the catalog, pins a part doesn't have, missing values, a pin on two nets,
+a reversed LED or electrolytic capacitor, an LED without a resistor, a chip with no power or too much voltage, and more. "issues" must be fixed before plan_breadboard.
+"checks" are about what happens when power goes on: danger means a part is likely to be damaged, warning that the circuit likely won't work. Tell the user about both.
+
+${CIRCUIT_IN_WORDS}`,
+    inputSchema: { type: 'object', required: ['circuit'], properties: { circuit: CIRCUIT_SCHEMA } },
+    annotations: HANDS_OFF,
+  },
+  {
+    name: 'plan_breadboard',
+    title: 'Plan the breadboard',
+    description: `Lay a circuit out on a full-size solderless breadboard (830 holes). The same circuit always gives the same board, and a second, separate check goes over it. Gives the hole of
+every leg and every wire, the build steps in order (parts list, rails, chips, parts, wires, a check before power and what the circuit should do), and a circuitplan.com link
+that opens the circuit, its check and the 3D build step by step. The circuit must have no issues and no doubts left in check_circuit; it uses the same format.`,
+    inputSchema: { type: 'object', required: ['circuit'], properties: { circuit: CIRCUIT_SCHEMA } },
+    annotations: HANDS_OFF,
+  },
+  {
+    name: 'import_schematic',
+    title: 'Import a schematic',
+    description: `Turn a schematic into a circuit for check_circuit and plan_breadboard. Give either a file, an LTspice .asc (with any .asy symbol files it uses) or a KiCad
+.kicad_sch, which is read without AI, or a "reading" of a photo or screenshot of a schematic that you made yourself. Chips are matched to the verified catalog by the part
+number printed on them, and printed pin numbers become pin names there. What doesn't line up comes back as notes, and connections that are unsure as doubts.
+To read a photo or screenshot, follow the rules in the description of "reading" exactly: report only what is printed, and never a pin number from your own knowledge of a
+chip.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'The file name, ending in .asc or .kicad_sch.' },
+        text: { type: 'string', description: 'The whole file, as text.' },
+        symbols: {
+          type: 'array',
+          description: "LTspice only: the .asy symbol files the schematic uses, if they are not LTspice's own.",
+          items: { type: 'object', required: ['name', 'text'], properties: { name: { type: 'string' }, text: { type: 'string' } } },
+        },
+        // The site's own instructions to its reader, so that the two can't drift apart.
+        reading: { ...READING_SCHEMA, description: `Instead of a file: what a photo or screenshot of a schematic shows, read by you. The rules:\n${READING_PROMPT.slice(READING_PROMPT.indexOf('\n') + 1)}` },
+      },
+    },
+    annotations: HANDS_OFF,
+  },
+];
+
+// --- answers ---
+
+// A tool's answer: the result, or why there is none.
+export type Outcome = { result: Record<string, unknown> } | { error: string };
+
+class Refused extends Error {}
+function refuse(why: string): never {
+  throw new Refused(why);
+}
+
+export interface ToolContext {
+  library: Library;
+  // Where the site is, for its links: https://circuitplan.com, or the dev server.
+  site: string;
+}
+
+export async function callTool(name: string, args: Record<string, unknown>, context: ToolContext): Promise<Outcome> {
+  try {
+    if (name === 'find_part') return { result: findPart(args, context.library) };
+    if (name === 'check_circuit') return { result: checkCircuit(args, context.library.catalog) };
+    if (name === 'plan_breadboard') return { result: await planBreadboard(args, context) };
+    if (name === 'import_schematic') return { result: importOne(args, context.library.catalog) };
+  } catch (e) {
+    if (e instanceof Refused || e instanceof ImportError || e instanceof ReadingError || e instanceof PlacementError) return { error: e.message };
+    throw e;
+  }
+  return { error: `There is no tool called ${name}.` };
+}
+
+// --- find_part ---
+
+type Obj = Record<string, unknown>;
+const isObj = (x: unknown): x is Obj => typeof x === 'object' && x !== null && !Array.isArray(x);
+const code = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+const words = (s: string) => s.toLowerCase().match(/[a-z0-9+-]+/g) ?? [];
+
+function partInFull(e: CatalogEntry) {
+  const { title, document, revision, url, pinoutPage, pinoutView, pinoutReference } = e.source;
+  return {
+    id: e.id,
+    partNumber: e.partNumber,
+    manufacturer: e.manufacturer,
+    description: e.description,
+    ...(e.family ? { family: e.family } : {}),
+    ...(e.gate ? { gate: e.gate } : {}),
+    ...(e.polarity ? { polarity: e.polarity } : {}),
+    ...(e.common ? { common: e.common } : {}),
+    ...(e.outputVolts !== undefined ? { outputVolts: e.outputVolts } : {}),
+    package: e.package.type === 'DIP' || e.package.type === 'SOIC' ? `${e.package.type}-${e.package.pins}` : e.package.type,
+    inCircuit: { kind: 'ic', part: e.id },
+    pins: e.pins.map((p) => ({
+      number: p.number,
+      name: p.name,
+      type: p.type,
+      ...(p.unit !== undefined ? { unit: p.unit } : {}),
+      ...(p.optional ? { optional: true } : {}),
+      ...(p.volts !== undefined ? { volts: p.volts } : {}),
+      ...(p.joined ? { joined: p.joined } : {}),
+      ...(p.reserved ? { reserved: true } : {}),
+    })),
+    ...(e.printedAs ? { printedAs: e.printedAs } : {}),
+    ...(e.note ? { note: e.note } : {}),
+    ...(e.limits ? { limits: e.limits } : {}),
+    datasheet: { title, document, revision, url, page: pinoutPage, view: pinoutView, where: pinoutReference },
+    // Whether a person has compared the pinout with the datasheet yet, or only AI has (twice).
+    checkedBy: checkedBy(e),
+  };
+}
+
+function basicInFull(b: Basic) {
+  return {
+    id: b.id,
+    name: b.name,
+    about: b.about,
+    inCircuit: { kind: b.kind },
+    pins: b.legs.map((l) => ({ name: l.pin, leg: l.name, tell: l.tell })),
+    ...(b.source ? { datasheet: b.source } : {}),
+  };
+}
+
+function findPart(args: Obj, { catalog, basics }: Library) {
+  const query = typeof args.query === 'string' ? args.query.trim().slice(0, 100) : '';
+  if (!query) refuse('Say which part to look for in "query", for example "NE555" or "npn transistor".');
+  const limit = typeof args.limit === 'number' && Number.isInteger(args.limit) ? Math.min(20, Math.max(1, args.limit)) : 5;
+  const asked = words(query);
+  const wanted = code(query);
+
+  // The basic parts by their kind or their name: "led", "electrolytic capacitor".
+  const basic = basics.filter((b) => {
+    const said = words(`${b.id} ${b.kind} ${b.name}`.replaceAll('-', ' '));
+    return asked.length > 0 && asked.every((w) => said.some((s) => s === w || s === `${w}s` || (w.length > 3 && s.startsWith(w))));
+  });
+
+  // A part number as printed finds its part, whoever made it.
+  const printed = matchPart(query, catalog).entry;
+  const score = (e: CatalogEntry): number => {
+    const names = [e.id, e.partNumber, ...(e.printedAs ?? [])].map(code);
+    if (e === printed) return 1000;
+    if (names.includes(wanted)) return 900;
+    const text = [e.id, e.partNumber, ...(e.printedAs ?? []), e.description, e.manufacturer, e.family ?? '', e.gate ?? '', e.polarity ?? '', e.common ? `common ${e.common}` : '', e.package.type]
+      .join(' ')
+      .toLowerCase();
+    const bare = text.replaceAll('-', '');
+    const found = asked.filter((w) => text.includes(w) || bare.includes(w.replaceAll('-', ''))).length;
+    if (found < asked.length) return 0;
+    // Then a part number that is the asked number with a maker's letters around it (NE555P for 555),
+    // and the part used for a gate drawn without one.
+    const numbered = asked.filter((w) => /\d/.test(w) && names.some((n) => n.replace(/^[A-Z]+/, '').startsWith(code(w)))).length;
+    return (wanted.length >= 3 && names.some((n) => n.includes(wanted)) ? 500 : 0) + found * 2 + numbered + (e.usual ? 1 : 0);
+  };
+  const ranked = catalog
+    .entries()
+    .map((e) => ({ e, s: score(e) }))
+    .filter((x) => x.s > 0)
+    .sort((a, b) => b.s - a.s || a.e.id.localeCompare(b.e.id));
+
+  const parts = [...basic.map(basicInFull), ...ranked.map((x) => partInFull(x.e))];
+  return {
+    parts: parts.slice(0, limit),
+    ...(parts.length > limit ? { more: parts.length - limit } : {}),
+    ...(parts.length === 0 ? { notFound: `Nothing in the catalog matches "${query}". Try the part number alone, or other words. A part that isn't in the catalog can't be built with CircuitPlan yet.` } : {}),
+  };
+}
+
+// --- a circuit as the client sends it ---
+
+const MOST_PARTS = 200;
+const MOST_PINS = 600;
+
+function text(x: unknown, what: string, most = 80): string {
+  if (typeof x === 'number' && Number.isFinite(x)) return String(x);
+  if (typeof x !== 'string' || !x.trim()) return refuse(`${what} must be text.`);
+  if (x.length > most) return refuse(`${what} is too long.`);
+  return x.trim();
+}
+
+function list(x: unknown, what: string, most: number): unknown[] {
+  if (!Array.isArray(x)) return refuse(`${what} must be a list.`);
+  if (x.length > most) return refuse(`${what} has more than ${most} entries, far more than a breadboard holds.`);
+  return x;
+}
+
+const entry = (x: unknown, what: string): Obj => (isObj(x) ? x : refuse(`${what} must be an object.`));
+
+const NOT_A_KIND = (kind: string) =>
+  `"${kind}" is not a kind of part. Use one of ${PART_KINDS.join(', ')}. A chip, transistor, potentiometer, button, switch, relay, display or board is kind "ic", with its catalog id from find_part in "part".`;
+
+// Built up again field by field: whatever else was sent is left behind, apart from the layout, which
+// only goes into the link (and is left out of it if the site can't read it).
+export function circuitFrom(raw: unknown): Circuit {
+  let x = raw;
+  if (typeof x === 'string') {
+    try {
+      x = JSON.parse(x);
+    } catch {
+      return refuse('The circuit must be a JSON object.');
+    }
+  }
+  const c = entry(x, 'The circuit');
+  if (c.format !== undefined && c.format !== CIRCUIT_FORMAT) refuse(`The circuit's format must be "${CIRCUIT_FORMAT}".`);
+  const parts = list(c.parts, 'parts', MOST_PARTS).map((y, i) => {
+    const p = entry(y, `Part ${i + 1}`);
+    const ref = text(p.ref, `The ref of part ${i + 1}`, 40);
+    const kind = text(p.kind, `The kind of ${ref}`, 40);
+    if (!(PART_KINDS as readonly string[]).includes(kind)) refuse(`${ref}: ${NOT_A_KIND(kind)}`);
+    return {
+      ref,
+      kind: kind as PartKind,
+      ...(p.value === undefined || p.value === '' ? {} : { value: text(p.value, `The value of ${ref}`, 40) }),
+      ...(p.part === undefined || p.part === '' ? {} : { part: text(p.part, `The part of ${ref}`, 40) }),
+    };
+  });
+  if (!parts.length) refuse('The circuit has no parts.');
+  const nets = list(c.nets, 'nets', MOST_PINS).map((y, i) => {
+    const n = entry(y, `Net ${i + 1}`);
+    const name = text(n.name, `The name of net ${i + 1}`, 40);
+    return { name, pins: list(n.pins, `The pins of net ${name}`, MOST_PINS).map((p) => text(p, `A pin of net ${name}`)) };
+  });
+  const supplies = list(c.supplies ?? [], 'supplies', 20).map((y, i) => {
+    const s = entry(y, `Supply ${i + 1}`);
+    const net = text(s.net, `The net of supply ${i + 1}`, 40);
+    if (typeof s.volts !== 'number' || !Number.isFinite(s.volts) || Math.abs(s.volts) > 1000) refuse(`Supply ${net} needs its voltage in "volts", as a number.`);
+    return { net, volts: s.volts as number };
+  });
+  const terminals = c.terminals === undefined ? undefined : list(c.terminals, 'terminals', 100).map((y, i) => {
+    const t = entry(y, `Terminal ${i + 1}`);
+    return { name: text(t.name, `The name of terminal ${i + 1}`, 40), pin: text(t.pin, `The pin of terminal ${i + 1}`) };
+  });
+  const doubts = c.doubts === undefined ? undefined : list(c.doubts, 'doubts', MOST_PINS).map((y, i): Doubt => {
+    const d = entry(y, `Doubt ${i + 1}`);
+    const pins = list(d.pins, `The pins of doubt ${i + 1}`, 2).map((p) => text(p, `A pin of doubt ${i + 1}`));
+    if (pins.length !== 2) refuse(`Doubt ${i + 1} must name two pins.`);
+    return {
+      pins: [pins[0], pins[1]],
+      note: typeof d.note === 'string' ? d.note.slice(0, 300) : '',
+      ...(d.away === undefined ? {} : { away: list(d.away, `The pins of doubt ${i + 1}`, MOST_PINS).map((p) => text(p, `A pin of doubt ${i + 1}`)) }),
+    };
+  });
+  return {
+    format: CIRCUIT_FORMAT,
+    title: typeof c.title === 'string' && c.title.trim() ? c.title.trim().slice(0, 200) : 'My circuit',
+    supplies,
+    parts,
+    nets,
+    ...(terminals ? { terminals } : {}),
+    ...(isObj(c.layout) ? { layout: c.layout as unknown as Circuit['layout'] } : {}),
+    ...(doubts?.length ? { doubts } : {}),
+  };
+}
+
+// --- check_circuit ---
+
+const issueOut = ({ code, message, ref, pin, net }: Issue) => ({ code, message, ...(ref ? { ref } : {}), ...(pin ? { pin } : {}), ...(net ? { net } : {}) });
+
+const SETTLE = 'Settle each doubt by looking at the schematic again or asking the user. To keep the connection, take the doubt out of "doubts". To remove it, take the pins in its "away" list (or else its second pin) out of that net, into a net of their own, and take the doubt out.';
+
+// A circuit too broken to say anything about its electricity (a pin of a part that isn't there) is
+// left at its issues.
+function checksOf(circuit: Circuit, catalog: Catalog): CheckResult[] {
+  try {
+    return electricalChecks(circuit, catalog);
+  } catch {
+    return [];
+  }
+}
+
+function checkCircuit(args: Obj, catalog: Catalog) {
+  const circuit = circuitFrom(args.circuit);
+  const issues = validateCircuit(circuit, catalog);
+  const checks = checksOf(circuit, catalog);
+  const doubts = circuit.doubts ?? [];
+  const danger = checks.some((c) => c.severity === 'danger');
+  const next = issues.length
+    ? 'Fix the issues, then check again. find_part gives the right ids and pin names.'
+    : doubts.length
+      ? SETTLE
+      : danger
+        ? 'It can be laid out, but tell the user about the dangers first: power on as it is and a part is likely to be damaged.'
+        : 'Ready for plan_breadboard.';
+  return { ok: !issues.length && !doubts.length && !danger, issues: issues.map(issueOut), doubts, checks, next };
+}
+
+// --- plan_breadboard ---
+
+const sentence = (s: string) => (/[.!?:]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
+
+function kitLine(k: KitItem): string {
+  const colour = k.colour && k.kind === 'wire' ? `, ${k.colour === 'other' ? 'any other colour' : k.colour}` : '';
+  const bands = k.bands ? ` (bands ${k.bands.join(', ')})` : '';
+  return `${k.count} x ${k.label}${colour}${bands}`;
+}
+
+// One step as a line to read out.
+function stepLine(s: BuildStep, i: number): string {
+  const parts = [`${i + 1}. ${sentence(s.title)}`];
+  if (s.detail) parts.push(sentence(s.detail));
+  if (s.at.length) parts.push(sentence(`At ${s.at.join(', ')}`));
+  parts.push(...s.notes.map(sentence));
+  if (s.kit) parts.push(sentence(s.kit.map(kitLine).join('; ')));
+  if (s.checklist) parts.push(...s.checklist.map(sentence));
+  if (s.finish) {
+    parts.push(...s.finish.see.map(sentence));
+    if (s.finish.look.length) parts.push(`If it doesn't: ${s.finish.look.map(sentence).join(' ')}`);
+  }
+  return parts.join(' ');
+}
+
+function railName(rail: string, placement: Placement): string {
+  const supply = placement.supplies.find((s) => s.net === placement.rails[rail as keyof Placement['rails']]);
+  const volts = supply ? ` (${supply.volts === 0 ? 'ground' : `${supply.volts > 0 ? '+' : ''}${supply.volts} V`})` : '';
+  return `${rail.startsWith('top') ? 'top' : 'bottom'} ${rail.endsWith('+') ? 'red' : 'blue'} rail${volts}`;
+}
+
+const where = (p: Point, placement: Placement): string =>
+  p.kind === 'hole' ? holeName(p) : p.kind === 'rail' ? `${railName(p.rail, placement)} by column ${p.col}` : `${p.ref} socket ${p.mark}`;
+
+// The link that opens the circuit on the site. The site reads a link carefully and turns away any
+// it can't; then the drawing of the schematic is left out, and it is drawn afresh.
+async function linkTo(circuit: Circuit, site: string, catalog: Catalog): Promise<string | undefined> {
+  const { layout: _, ...plain } = circuit;
+  for (const c of circuit.layout ? [circuit, plain] : [plain]) {
+    try {
+      const code = await toShareCode(c);
+      await fromShareCode(code, catalog);
+      return `${site}/#/c/${code}`;
+    } catch {
+      // Try without the drawing.
+    }
+  }
+  return undefined;
+}
+
+async function planBreadboard(args: Obj, { library: { catalog }, site }: ToolContext) {
+  const circuit = circuitFrom(args.circuit);
+  const issues = validateCircuit(circuit, catalog);
+  if (issues.length) refuse(`The circuit has issues to fix first (check_circuit lists them): ${issues.map((i) => i.message).join(' ')}`);
+  if (circuit.doubts?.length) refuse(`The circuit still has ${circuit.doubts.length === 1 ? 'a doubt' : `${circuit.doubts.length} doubts`}. ${SETTLE}`);
+
+  // The board the site builds on, so that the link opens the same holes.
+  const placement = placeCircuit(circuit, catalog);
+  // The separate check: a board it finds anything wrong with is never given.
+  const wrong = verifyPlacement(circuit, catalog, placement);
+  if (wrong.length) refuse(`The layout did not pass its second check: ${wrong[0].message}`);
+  const steps = buildSteps(circuit, catalog, placement);
+  const link = await linkTo(circuit, site, catalog);
+  return {
+    title: circuit.title,
+    board: placement.board.name,
+    supplies: placement.supplies.map((s) => ({ net: s.net, volts: s.volts, rail: railName(s.rail, placement), ...(s.by ? { from: `${s.by}, over USB` } : {}) })),
+    chips: placement.ics.map((ic) => ({ ref: ic.ref, part: ic.part, pins: ic.pins.map((p) => ({ number: p.number, name: p.name, hole: holeName(p.hole) })) })),
+    parts: placement.parts.map((p) => ({ ref: p.ref, kind: p.kind, ...(p.value ? { value: p.value } : {}), legs: p.legs.map((l) => ({ pin: l.pin, hole: holeName(l.hole) })) })),
+    ...(placement.beside.length ? { beside: placement.beside.map((b) => ({ ref: b.ref, part: b.part, note: 'Lies on the table beside the breadboard; its wires go onto its header pins.' })) } : {}),
+    wires: placement.jumpers.map((j) => ({ id: j.id, net: j.net, from: where(j.from, placement), to: where(j.to, placement) })),
+    steps: steps.map(stepLine),
+    checks: checksOf(circuit, catalog),
+    ...(link ? { link } : {}),
+  };
+}
+
+// --- import_schematic ---
+
+// A reading's notes and doubts, and what to do next.
+function imported(from: string, result: ReadingResult) {
+  const doubts = result.circuit.doubts?.length ?? 0;
+  return {
+    from,
+    circuit: result.circuit,
+    notes: result.notes,
+    next: doubts ? `Check it with check_circuit. ${SETTLE}` : 'Check it with check_circuit, and show the user the notes.',
+  };
+}
+
+function importOne(args: Obj, catalog: Catalog) {
+  if (args.reading !== undefined) {
+    if (args.text !== undefined) refuse('Give a file or a reading, not both.');
+    let reading = args.reading;
+    if (typeof reading === 'string') {
+      try {
+        reading = JSON.parse(reading);
+      } catch {
+        refuse('The reading must be a JSON object.');
+      }
+    }
+    return imported('photo', checkReading(reading, catalog));
+  }
+  if (typeof args.text !== 'string' || !args.text.trim()) refuse('Give the schematic file in "text" and its name in "name", or a reading of a photo in "reading".');
+  const name = typeof args.name === 'string' && args.name.trim() ? args.name.trim() : guessName(args.text as string);
+  if (!/\.(asc|kicad_sch)$/i.test(name)) refuse('The file must be an LTspice .asc or a KiCad .kicad_sch.');
+  const symbols = args.symbols === undefined ? [] : list(args.symbols, 'symbols', 50).map((y, i) => {
+    const s = entry(y, `Symbol file ${i + 1}`);
+    const file = text(s.name, `The name of symbol file ${i + 1}`, 200);
+    if (!/\.asy$/i.test(file)) refuse(`${file} is not an .asy symbol file.`);
+    if (typeof s.text !== 'string') refuse(`${file} needs its text.`);
+    return { name: file, text: s.text as string };
+  });
+  const files = [{ name, text: args.text as string }, ...symbols];
+  if (files.reduce((n, f) => n + f.text.length, 0) > LARGEST_FILE) refuse('The files are too big for a schematic.');
+  const { from, ...result } = importSchematic(files, catalog);
+  return imported(from, result);
+}
+
+// A file sent without its name: KiCad's start with what they are.
+const guessName = (text: string) => (/^\s*\(kicad_sch\b/.test(text) ? 'schematic.kicad_sch' : /^\s*Version\s+4/.test(text) ? 'schematic.asc' : '');

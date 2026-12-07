@@ -1,13 +1,16 @@
-// The site on Cloudflare: the built pages, the reader at /api/read, and the photos people choose to
-// give at /api/keep.
+// The site on Cloudflare: the built pages, the reader at /api/read, the photos people choose to
+// give at /api/keep, and the MCP server for AI clients at /mcp.
 
 import { DurableObject } from 'cloudflare:workers';
 import { deleteOld, handleKeep, KEEP_CAPS } from './keep.ts';
 import type { Bucket } from './keep.ts';
 import { capsFrom, nameFor, PRICE, spend } from './limits.ts';
 import type { Caps } from './limits.ts';
+import { handleMcp, MCP_CAPS } from './mcp.ts';
 import { fromHere, handleRead } from './read.ts';
 import type { ReadEnv } from './read.ts';
+import { CATALOG_FILE, libraryFrom } from './tools.ts';
+import type { CatalogFiles, Library } from './tools.ts';
 
 interface Env extends ReadEnv {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -17,6 +20,20 @@ interface Env extends ReadEnv {
 }
 
 const DAY = 24 * 60 * 60 * 1000;
+
+// The parts catalog for the MCP server, fetched from the built site once by each copy of the worker.
+let library: Promise<Library> | undefined;
+function libraryOf(env: Env, url: string): Promise<Library> {
+  if (!library) {
+    library = env.ASSETS.fetch(new Request(new URL(`/${CATALOG_FILE}`, url))).then(async (r) => {
+      if (!r.ok) throw new Error(`The catalog file answered ${r.status}`);
+      return libraryFrom((await r.json()) as CatalogFiles);
+    });
+    // The next request tries again.
+    library.catch(() => (library = undefined));
+  }
+  return library;
+}
 
 // What was spent in one day. It is all in one place, so two reads at once can't both take the last of it.
 export class Reads extends DurableObject<Env> {
@@ -35,7 +52,7 @@ export class Reads extends DurableObject<Env> {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
-    if (pathname !== '/api/read' && pathname !== '/api/keep') return env.ASSETS.fetch(request);
+    if (pathname !== '/api/read' && pathname !== '/api/keep' && pathname !== '/mcp') return env.ASSETS.fetch(request);
     const day = new Date().toISOString().slice(0, 10);
     // No count, no read: when the counts can't be reached, nothing is spent.
     const take = async (counts: string, caps: Caps, amount: number) => {
@@ -44,6 +61,9 @@ export default {
       const network = await nameFor(address, day, env.ANTHROPIC_API_KEY ?? '');
       return env.READS.getByName(counts).take(network, caps, amount);
     };
+    if (pathname === '/mcp') {
+      return handleMcp(request, { library: () => libraryOf(env, request.url), take: () => take(`mcp ${day}`, MCP_CAPS, 1), log: (line) => console.log(line) });
+    }
     if (pathname === '/api/keep') {
       if (!fromHere(request)) return Response.json({ kept: false }, { status: 403 });
       return handleKeep(request, { bucket: env.PHOTOS, take: () => take(`keep ${day}`, KEEP_CAPS, 1) });
