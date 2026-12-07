@@ -1,1 +1,77 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="113 84 800 800" width="120" height="120"><g transform="rotate(34 500 514)"><path d="M538 236L584 174H642" fill="none" stroke="#ffffff" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/><circle cx="680" cy="174" r="30" fill="none" stroke="#ffffff" stroke-width="24"/><path d="M612 344C762 346 851 452 874 594C810 651 711 664 636 622C626 529 623 436 612 344ZM664 444L766 514L746 542L650 474Z" fill="#ffffff" fill-rule="evenodd"/><g transform="matrix(-1 0 0 1 1000 0)"><path d="M538 236L584 174H642" fill="none" stroke="#ffffff" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/><circle cx="680" cy="174" r="30" fill="none" stroke="#ffffff" stroke-width="24"/><path d="M612 344C762 346 851 452 874 594C810 651 711 664 636 622C626 529 623 436 612 344ZM664 444L766 514L746 542L650 474Z" fill="#ffffff" fill-rule="evenodd"/></g><path d="M426 278C426 226 456 206 500 206C544 206 574 226 574 278C574 320 548 346 500 346C452 346 426 320 426 278Z" fill="#ffffff"/><rect x="408" y="376" width="184" height="46" rx="15" fill="#ffffff"/><path d="M418 446H582V650A82 82 0 0 1 418 650Z" fill="#2fc39b"/><path d="M454 490V646A48 48 0 0 0 494 692" fill="none" stroke="#fff" stroke-opacity="0.9" stroke-width="22" stroke-linecap="round"/><path d="M500 788V872M386 758L336 822M614 758L664 822" fill="none" stroke="#2fc39b" stroke-width="34" stroke-linecap="round"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="84 62 858 858">
+  <defs>
+    <radialGradient id="aura_dk" cx="50%" cy="52%" r="50%">
+      <stop offset="0%" stop-color="#2fc39b" stop-opacity="0.96"/>
+      <stop offset="52%" stop-color="#2fc39b" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#2fc39b" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lit_dk" cx="50%" cy="62%" r="62%">
+      <stop offset="0%" stop-color="#82ffe2"/>
+      <stop offset="56%" stop-color="#2fc39b"/>
+      <stop offset="100%" stop-color="#2fc39b"/>
+    </radialGradient>
+  </defs>
+  <style>
+    .led-on {
+      animation: cpLedOn 2.1s ease-in-out infinite;
+    }
+    .led-aura {
+      animation: cpAura 2.1s ease-in-out infinite;
+    }
+    .led-spec {
+      animation: cpSpec 2.1s ease-in-out infinite;
+    }
+    .led-ray {
+      stroke-dasharray: 63 200;
+      stroke-dashoffset: 64;
+      opacity: 0;
+      animation: cpRayShoot 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    @keyframes cpLedOn {
+      0%, 22%, 78%, 100% { opacity: 0; }
+      34%, 56% { opacity: 1; }
+    }
+    @keyframes cpAura {
+      0%, 22%, 78%, 100% { opacity: 0; }
+      35%, 55% { opacity: 0.52; }
+    }
+    @keyframes cpSpec {
+      0%, 22%, 78%, 100% { stroke-opacity: 0.38; }
+      34%, 56% { stroke-opacity: 0.98; }
+    }
+    @keyframes cpRayShoot {
+      0%, 22% { stroke-dashoffset: 64; opacity: 0; }
+      25% { stroke-dashoffset: 52; opacity: 1; }
+      38% { stroke-dashoffset: -17; opacity: 1; }
+      55% { stroke-dashoffset: -21; opacity: 1; }
+      74% { stroke-dashoffset: -102; opacity: 0; }
+      75%, 100% { stroke-dashoffset: 64; opacity: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .led-on, .led-aura, .led-spec, .led-ray { animation: none; }
+      .led-on { opacity: 1; }
+      .led-aura { opacity: 0.28; }
+      .led-spec { stroke-opacity: 0.92; }
+      .led-ray { stroke-dashoffset: -18.5; opacity: 1; }
+    }
+  </style>
+  <g transform="rotate(34 500 514)">
+    <circle class="led-aura" cx="500" cy="635" r="255" fill="url(#aura_dk)"/>
+<path d="M538 236L584 174H642" fill="none" stroke="#ffffff" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="680" cy="174" r="30" fill="none" stroke="#ffffff" stroke-width="24"/>
+    <path d="M612 344C762 346 851 452 874 594C810 651 711 664 636 622C626 529 623 436 612 344ZM664 444L766 514L746 542L650 474Z" fill="#ffffff" fill-rule="evenodd"/>
+    <g transform="matrix(-1 0 0 1 1000 0)">
+      <path d="M538 236L584 174H642" fill="none" stroke="#ffffff" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="680" cy="174" r="30" fill="none" stroke="#ffffff" stroke-width="24"/>
+      <path d="M612 344C762 346 851 452 874 594C810 651 711 664 636 622C626 529 623 436 612 344ZM664 444L766 514L746 542L650 474Z" fill="#ffffff" fill-rule="evenodd"/>
+    </g>
+    <path d="M426 278C426 226 456 206 500 206C544 206 574 226 574 278C574 320 548 346 500 346C452 346 426 320 426 278Z" fill="#ffffff"/>
+    <rect x="408" y="376" width="184" height="46" rx="15" fill="#ffffff"/>
+    <path d="M418 446H582V650A82 82 0 0 1 418 650Z" fill="#124d3f"/>
+    <path class="led-on" d="M418 446H582V650A82 82 0 0 1 418 650Z" fill="url(#lit_dk)"/>
+    <path class="led-spec" d="M454 490V646A48 48 0 0 0 494 692" fill="none" stroke="#ffffff" stroke-width="22" stroke-linecap="round"/>
+    <line class="led-ray" x1="500.0" y1="764.0" x2="500.0" y2="896.0" pathLength="100" fill="none" stroke="#50f2c4" stroke-width="34" stroke-linecap="round"/>
+    <line class="led-ray" x1="400.8" y1="739.1" x2="321.2" y2="840.9" pathLength="100" fill="none" stroke="#50f2c4" stroke-width="34" stroke-linecap="round"/>
+    <line class="led-ray" x1="599.2" y1="739.1" x2="678.8" y2="840.9" pathLength="100" fill="none" stroke="#50f2c4" stroke-width="34" stroke-linecap="round"/>
+  </g>
+</svg>

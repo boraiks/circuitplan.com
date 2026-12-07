@@ -2,7 +2,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
-  <img src="docs/logo.svg" width="112" height="112" alt="">
+  <img src="docs/logo.svg" width="120" height="120" alt="">
 </picture>
 
 # CircuitPlan
