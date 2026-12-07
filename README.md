@@ -82,4 +82,10 @@ To add a part, see [`catalog/README.md`](catalog/README.md).
 
 ## License
 
-[MIT](LICENSE)
+Copyright (C) 2026 boraiks. CircuitPlan is free software under the
+[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). You can use, change and share it. If you
+run a changed version for other people, for example as a website, you share your changes under the same
+license. Versions up to v0.1.0 were released under MIT.
+
+The CircuitPlan name and logo are not covered by the license: a fork or a service built on this code needs a
+name of its own.
