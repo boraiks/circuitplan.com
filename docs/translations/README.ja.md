@@ -1,19 +1,19 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
-  <img src="docs/logo.svg" width="120" height="120" alt="">
+  <source media="(prefers-color-scheme: dark)" srcset="../logo-dark.svg">
+  <img src="../logo.svg" width="120" height="120" alt="">
 </picture>
 
 # CircuitPlan
 
 回路図から、1ステップずつ組み立てられるブレッドボードの配置を作ります。
 
-<a href="https://circuitplan.com"><img src="docs/hero.webp" width="960" alt="回路図を読み取り、部品を1つずつ3Dのブレッドボードに挿していく様子。配線はジャンパーワイヤーか、ボードに沿わせる単線。"></a>
+<a href="https://circuitplan.com"><img src="../hero.webp" width="960" alt="回路図を読み取り、部品を1つずつ3Dのブレッドボードに挿していく様子。配線はジャンパーワイヤーか、ボードに沿わせる単線。"></a>
 
 **[circuitplan.com](https://circuitplan.com)** · 無料・アカウント不要 · オープンソース
 
-[English](README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · 日本語 · [简体中文](README.zh-CN.md)
+[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · 日本語 · [简体中文](README.zh-CN.md)
 
 </div>
 
@@ -26,9 +26,9 @@
     <th width="33%">3. 組む</th>
   </tr>
   <tr>
-    <td><img src="docs/snap.png" alt="スマートフォンで開いたスタート画面。555の回路図と、自分の回路図を撮影するボタン"></td>
-    <td><img src="docs/check.png" alt="回路図の写真と、それを描き直した図。両方でコンデンサーC1に印が付き、「Same on your schematic?」（回路図と同じですか？）と聞いている"></td>
-    <td><img src="docs/build.png" alt="20ステップ中の8番目。コンデンサーが穴h7とh8に立ち、マイナスとプラスの足に印が付いている"></td>
+    <td><img src="../snap.png" alt="スマートフォンで開いたスタート画面。555の回路図と、自分の回路図を撮影するボタン"></td>
+    <td><img src="../check.png" alt="回路図の写真と、それを描き直した図。両方でコンデンサーC1に印が付き、「Same on your schematic?」（回路図と同じですか？）と聞いている"></td>
+    <td><img src="../build.png" alt="20ステップ中の8番目。コンデンサーが穴h7とh8に立ち、マイナスとプラスの足に印が付いている"></td>
   </tr>
   <tr>
     <td valign="top">回路図を撮影するか、LTspiceの<code>.asc</code>やKiCadの<code>.kicad_sch</code>ファイルを開くか、アプリで描きます。</td>
@@ -41,7 +41,7 @@
 
 ## できること
 
-- **466点の部品。** 抵抗や555から、ロジックIC、オペアンプ、MOSFETまで。ピンはすべてメーカーのデータシートから取り、少なくとも2回読んで確かめています。一覧は[`catalog/`](catalog/)にあります。
+- **466点の部品。** 抵抗や555から、ロジックIC、オペアンプ、MOSFETまで。ピンはすべてメーカーのデータシートから取り、少なくとも2回読んで確かめています。一覧は[`catalog/`](../../catalog/)にあります。
 - **マイコンボード。** Arduino Unoと2種類のESP32ボードはブレッドボードの横に置き、Arduino NanoとRaspberry Pi Picoはブレッドボードに挿します。
 - **ジャンパーワイヤーか単線か。** ジャンパーワイヤーはボードの上をまたぎ、単線は長さに合わせて切ってボードの列に沿わせます。単線はArduinoやESP32の横でも使えます。ジャンパーワイヤーのまま残るのは、ボード自身の線だけです。
 - **電源を入れる前のチェック。** 部品を焼いたり、実験の回路が動かなくなったりするミスを警告します。LEDの向きが逆、LEDに抵抗がない、電解コンデンサーが逆、ICに電源がない、などです。
@@ -81,13 +81,13 @@ npm run dev    # http://localhost:5173
 npm test
 ```
 
-写真の読み取りには、`.env.local`にClaude APIキーが必要です（`.env.example`をコピーしてください）。それ以外はキーなしで動きます。実際の写真がどれだけ正しく読めるかを調べるには、写真を1つのフォルダーに入れ、それぞれの横に手で作った正解を置いて、`npm run measure -- <folder>`を実行します（仕組みは[`server/measure.ts`](server/measure.ts)の冒頭に書いてあります）。
+写真の読み取りには、`.env.local`にClaude APIキーが必要です（`.env.example`をコピーしてください）。それ以外はキーなしで動きます。実際の写真がどれだけ正しく読めるかを調べるには、写真を1つのフォルダーに入れ、それぞれの横に手で作った正解を置いて、`npm run measure -- <folder>`を実行します（仕組みは[`server/measure.ts`](../../server/measure.ts)の冒頭に書いてあります）。
 
-組み立てが間違っていたら、回路図を添えて[Issueを開いてください](https://github.com/boraiks/circuitplan.com/issues)。部品の追加方法は[`catalog/README.md`](catalog/README.md)（英語）にあります。
+組み立てが間違っていたら、回路図を添えて[Issueを開いてください](https://github.com/boraiks/circuitplan.com/issues)。部品の追加方法は[`catalog/README.md`](../../catalog/README.md)（英語）にあります。
 
 ## ライセンス
 
-Copyright (C) 2026 boraiks. CircuitPlanは[GNU Affero General Public License v3.0](LICENSE)（AGPL-3.0-only）のもとで公開しているフリーソフトウェアです。使うことも、変えることも、共有することもできます。変更した版を、たとえばWebサイトとして他の人に提供する場合は、その変更を同じライセンスで公開してください。
+Copyright (C) 2026 boraiks. CircuitPlanは[GNU Affero General Public License v3.0](../../LICENSE)（AGPL-3.0-only）のもとで公開しているフリーソフトウェアです。使うことも、変えることも、共有することもできます。変更した版を、たとえばWebサイトとして他の人に提供する場合は、その変更を同じライセンスで公開してください。
 
 CircuitPlanという名前とロゴはライセンスの対象外です。このコードを元にしたフォークやサービスには、別の名前を付けてください。
 

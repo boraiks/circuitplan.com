@@ -1,19 +1,19 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
-  <img src="docs/logo.svg" width="120" height="120" alt="">
+  <source media="(prefers-color-scheme: dark)" srcset="../logo-dark.svg">
+  <img src="../logo.svg" width="120" height="120" alt="">
 </picture>
 
 # CircuitPlan
 
 Bir devre şemasını, adım adım kurabileceğiniz bir breadboard yerleşimine dönüştürür.
 
-<a href="https://circuitplan.com"><img src="docs/hero.webp" width="960" alt="Bir devre şeması okunuyor ve parçaları, jumper kablolar ya da düz tellerle birlikte tek tek 3D bir breadboard'a yerleştiriliyor."></a>
+<a href="https://circuitplan.com"><img src="../hero.webp" width="960" alt="Bir devre şeması okunuyor ve parçaları, jumper kablolar ya da düz tellerle birlikte tek tek 3D bir breadboard'a yerleştiriliyor."></a>
 
 **[circuitplan.com](https://circuitplan.com)** · ücretsiz, hesap gerekmez · açık kaynak
 
-[English](README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · Türkçe · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
+[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · Türkçe · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
 </div>
 
@@ -26,9 +26,9 @@ Bir devre şemasını, adım adım kurabileceğiniz bir breadboard yerleşimine 
     <th width="33%">3. Kur</th>
   </tr>
   <tr>
-    <td><img src="docs/snap.png" alt="Telefonda başlangıç sayfası: bir 555 şeması ve kendi şemanızın fotoğrafını çekmek için bir düğme"></td>
-    <td><img src="docs/check.png" alt="Bir şemanın fotoğrafı, altında da yeniden çizilmiş hali. C1 kondansatörü ikisinde de işaretli ve “Same on your schematic?” (Şemanızda da aynı mı?) diye soruluyor"></td>
-    <td><img src="docs/build.png" alt="Adım 8 / 20: bir kondansatör h7 ve h8 deliklerinin üzerinde duruyor, eksi ve artı bacakları işaretli"></td>
+    <td><img src="../snap.png" alt="Telefonda başlangıç sayfası: bir 555 şeması ve kendi şemanızın fotoğrafını çekmek için bir düğme"></td>
+    <td><img src="../check.png" alt="Bir şemanın fotoğrafı, altında da yeniden çizilmiş hali. C1 kondansatörü ikisinde de işaretli ve “Same on your schematic?” (Şemanızda da aynı mı?) diye soruluyor"></td>
+    <td><img src="../build.png" alt="Adım 8 / 20: bir kondansatör h7 ve h8 deliklerinin üzerinde duruyor, eksi ve artı bacakları işaretli"></td>
   </tr>
   <tr>
     <td valign="top">Şemanızın fotoğrafını çekin, bir LTspice <code>.asc</code> ya da KiCad <code>.kicad_sch</code> dosyası açın veya şemayı uygulamada çizin.</td>
@@ -43,7 +43,7 @@ başlamadan önce her parçayı fotoğrafınızla karşılaştırarak kontrol ed
 ## Neler biliyor
 
 - **466 parça**, dirençlerden ve 555'lerden lojik entegrelere, op-amp'lara ve MOSFET'lere kadar. Her pin
-  üreticinin datasheet'inden alınır ve en az iki kez okunur. Liste [`catalog/`](catalog/) klasöründe.
+  üreticinin datasheet'inden alınır ve en az iki kez okunur. Liste [`catalog/`](../../catalog/) klasöründe.
 - **Mikrodenetleyici kartları.** Arduino Uno ve iki ESP32 kartı breadboard'un yanında durur; Arduino Nano ve
   Raspberry Pi Pico breadboard'un üzerine takılır.
 - **Jumper kablo ya da düz tel.** Jumper kablolar breadboard'un üzerinden kavis çizerek geçer; düz teller
@@ -88,16 +88,16 @@ npm test
 Fotoğrafları okumak için `.env.local` içinde bir Claude API anahtarı gerekir (`.env.example` dosyasını
 kopyalayın). Geri kalan her şey anahtarsız çalışır. Gerçek fotoğrafların ne kadar iyi okunduğunu görmek için
 fotoğrafları bir klasöre koyun, her birinin yanına elle hazırlanmış cevabını koyun ve
-`npm run measure -- <folder>` komutunu çalıştırın (nasıl çalıştığı [`server/measure.ts`](server/measure.ts)
+`npm run measure -- <folder>` komutunu çalıştırın (nasıl çalıştığı [`server/measure.ts`](../../server/measure.ts)
 dosyasının başında anlatılıyor).
 
 Yerleşim yanlış mı çıktı? Şemayı da ekleyerek bir
 [issue açın](https://github.com/boraiks/circuitplan.com/issues). Parça eklemek için İngilizce olan
-[`catalog/README.md`](catalog/README.md) dosyasına bakın.
+[`catalog/README.md`](../../catalog/README.md) dosyasına bakın.
 
 ## Lisans
 
-Copyright (C) 2026 boraiks. CircuitPlan, [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only)
+Copyright (C) 2026 boraiks. CircuitPlan, [GNU Affero General Public License v3.0](../../LICENSE) (AGPL-3.0-only)
 kapsamında özgür bir yazılımdır. Kullanabilir, değiştirebilir ve paylaşabilirsiniz. Değiştirilmiş bir sürümü
 başkalarına, örneğin bir web sitesi olarak sunarsanız, değişikliklerinizi de aynı lisansla paylaşmanız
 gerekir.

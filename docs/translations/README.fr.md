@@ -1,19 +1,19 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
-  <img src="docs/logo.svg" width="120" height="120" alt="">
+  <source media="(prefers-color-scheme: dark)" srcset="../logo-dark.svg">
+  <img src="../logo.svg" width="120" height="120" alt="">
 </picture>
 
 # CircuitPlan
 
 Transforme un schéma en câblage sur plaque d'essai, à monter étape par étape.
 
-<a href="https://circuitplan.com"><img src="docs/hero.webp" width="960" alt="Un schéma est lu, puis ses composants sont placés un par un sur une plaque d'essai en 3D, avec des câbles jumper ou des fils rigides."></a>
+<a href="https://circuitplan.com"><img src="../hero.webp" width="960" alt="Un schéma est lu, puis ses composants sont placés un par un sur une plaque d'essai en 3D, avec des câbles jumper ou des fils rigides."></a>
 
 **[circuitplan.com](https://circuitplan.com)** · gratuit, sans compte · open source
 
-[English](README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · Français · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
+[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · Français · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
 </div>
 
@@ -26,9 +26,9 @@ Transforme un schéma en câblage sur plaque d'essai, à monter étape par étap
     <th width="33%">3. Montez</th>
   </tr>
   <tr>
-    <td><img src="docs/snap.png" alt="La page d'accueil sur un téléphone : un schéma de 555 et un bouton pour photographier le vôtre"></td>
-    <td><img src="docs/check.png" alt="La photo d'un schéma au-dessus du schéma redessiné. Le condensateur C1 est repéré sur les deux, avec la question « Same on your schematic? » (Pareil sur votre schéma ?)"></td>
-    <td><img src="docs/build.png" alt="Étape 8 sur 20 : un condensateur se dresse au-dessus des trous h7 et h8, avec ses pattes moins et plus repérées"></td>
+    <td><img src="../snap.png" alt="La page d'accueil sur un téléphone : un schéma de 555 et un bouton pour photographier le vôtre"></td>
+    <td><img src="../check.png" alt="La photo d'un schéma au-dessus du schéma redessiné. Le condensateur C1 est repéré sur les deux, avec la question « Same on your schematic? » (Pareil sur votre schéma ?)"></td>
+    <td><img src="../build.png" alt="Étape 8 sur 20 : un condensateur se dresse au-dessus des trous h7 et h8, avec ses pattes moins et plus repérées"></td>
   </tr>
   <tr>
     <td valign="top">Prenez votre schéma en photo, ouvrez un fichier LTspice <code>.asc</code> ou KiCad <code>.kicad_sch</code>, ou dessinez-le dans l'appli.</td>
@@ -44,7 +44,7 @@ composant par rapport à votre photo avant de monter le circuit.
 
 - **466 composants**, des résistances et des 555 aux circuits logiques, aux amplificateurs opérationnels et
   aux MOSFET. Chaque broche vient de la datasheet du fabricant, lue au moins deux fois. La liste se trouve
-  dans [`catalog/`](catalog/).
+  dans [`catalog/`](../../catalog/).
 - **Cartes à microcontrôleur.** L'Arduino Uno et deux cartes ESP32 se posent à côté de la plaque ; l'Arduino
   Nano et le Raspberry Pi Pico s'enfichent dessus.
 - **Câbles jumper ou fils rigides.** Les câbles jumper passent en arc au-dessus de la plaque ; les fils
@@ -90,15 +90,15 @@ npm test
 La lecture des photos nécessite une clé d'API Claude dans `.env.local` (copiez `.env.example`). Tout le reste
 fonctionne sans. Pour mesurer la qualité de lecture de vraies photos, mettez-les dans un dossier, chacune
 accompagnée d'un corrigé fait à la main, puis lancez `npm run measure -- <folder>` (le fonctionnement est
-décrit en haut de [`server/measure.ts`](server/measure.ts)).
+décrit en haut de [`server/measure.ts`](../../server/measure.ts)).
 
 Le montage proposé est faux ? [Ouvrez une issue](https://github.com/boraiks/circuitplan.com/issues) avec le
-schéma. Pour ajouter un composant, voir [`catalog/README.md`](catalog/README.md) (en anglais).
+schéma. Pour ajouter un composant, voir [`catalog/README.md`](../../catalog/README.md) (en anglais).
 
 ## Licence
 
 Copyright (C) 2026 boraiks. CircuitPlan est un logiciel libre distribué sous la
-[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). Vous pouvez l'utiliser, le modifier et le
+[GNU Affero General Public License v3.0](../../LICENSE) (AGPL-3.0-only). Vous pouvez l'utiliser, le modifier et le
 partager. Si vous faites tourner une version modifiée pour d'autres personnes, par exemple sous forme de site
 web, vous devez partager vos modifications sous la même licence.
 

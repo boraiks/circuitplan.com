@@ -1,19 +1,19 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
-  <img src="docs/logo.svg" width="120" height="120" alt="">
+  <source media="(prefers-color-scheme: dark)" srcset="../logo-dark.svg">
+  <img src="../logo.svg" width="120" height="120" alt="">
 </picture>
 
 # CircuitPlan
 
 Macht aus einem Schaltplan einen Steckbrett-Aufbau, den du Schritt für Schritt nachbauen kannst.
 
-<a href="https://circuitplan.com"><img src="docs/hero.webp" width="960" alt="Ein Schaltplan wird eingelesen, und seine Bauteile werden nacheinander auf ein 3D-Steckbrett gesetzt, mit Jumper-Kabeln oder Drahtbrücken."></a>
+<a href="https://circuitplan.com"><img src="../hero.webp" width="960" alt="Ein Schaltplan wird eingelesen, und seine Bauteile werden nacheinander auf ein 3D-Steckbrett gesetzt, mit Jumper-Kabeln oder Drahtbrücken."></a>
 
 **[circuitplan.com](https://circuitplan.com)** · kostenlos, ohne Konto · Open Source
 
-[English](README.md) · Deutsch · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
+[English](../../README.md) · Deutsch · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
 </div>
 
@@ -26,9 +26,9 @@ Macht aus einem Schaltplan einen Steckbrett-Aufbau, den du Schritt für Schritt 
     <th width="33%">3. Aufbauen</th>
   </tr>
   <tr>
-    <td><img src="docs/snap.png" alt="Die Startseite auf einem Handy: ein 555-Schaltplan und ein Button, um deinen eigenen zu fotografieren"></td>
-    <td><img src="docs/check.png" alt="Ein Foto eines Schaltplans über dem neu gezeichneten. Kondensator C1 ist in beiden markiert, mit der Frage „Same on your schematic?“ (Genauso in deinem Schaltplan?)"></td>
-    <td><img src="docs/build.png" alt="Schritt 8 von 20: ein Kondensator steht über den Löchern h7 und h8, sein Minus- und Plusbeinchen sind markiert"></td>
+    <td><img src="../snap.png" alt="Die Startseite auf einem Handy: ein 555-Schaltplan und ein Button, um deinen eigenen zu fotografieren"></td>
+    <td><img src="../check.png" alt="Ein Foto eines Schaltplans über dem neu gezeichneten. Kondensator C1 ist in beiden markiert, mit der Frage „Same on your schematic?“ (Genauso in deinem Schaltplan?)"></td>
+    <td><img src="../build.png" alt="Schritt 8 von 20: ein Kondensator steht über den Löchern h7 und h8, sein Minus- und Plusbeinchen sind markiert"></td>
   </tr>
   <tr>
     <td valign="top">Fotografiere deinen Schaltplan, öffne eine LTspice-Datei (<code>.asc</code>) oder KiCad-Datei (<code>.kicad_sch</code>) oder zeichne ihn in der App.</td>
@@ -44,7 +44,7 @@ Bauteil mit deinem Foto, bevor du aufbaust.
 
 - **466 Bauteile**, von Widerständen und 555ern bis zu Logik-ICs, Operationsverstärkern und MOSFETs. Jeder Pin
   stammt aus dem Datenblatt des Herstellers, das mindestens zweimal gelesen wurde. Die Liste liegt in
-  [`catalog/`](catalog/).
+  [`catalog/`](../../catalog/).
 - **Mikrocontroller-Boards.** Der Arduino Uno und zwei ESP32-Boards liegen neben dem Steckbrett; der Arduino
   Nano und der Raspberry Pi Pico stecken darauf.
 - **Jumper-Kabel oder Drahtbrücken.** Jumper-Kabel spannen sich im Bogen über das Steckbrett; Drahtbrücken
@@ -90,15 +90,15 @@ npm test
 Zum Einlesen von Fotos brauchst du einen Claude-API-Schlüssel in `.env.local` (kopiere `.env.example`). Alles
 andere funktioniert ohne. Um zu sehen, wie gut echte Fotos gelesen werden, leg sie in einen Ordner, jeweils
 mit einer von Hand erstellten Musterlösung daneben, und führe `npm run measure -- <folder>` aus (wie das
-funktioniert, steht oben in [`server/measure.ts`](server/measure.ts)).
+funktioniert, steht oben in [`server/measure.ts`](../../server/measure.ts)).
 
 Kam ein falscher Aufbau heraus? [Eröffne ein Issue](https://github.com/boraiks/circuitplan.com/issues) mit dem
-Schaltplan. Wie du ein Bauteil hinzufügst, steht in [`catalog/README.md`](catalog/README.md) (auf Englisch).
+Schaltplan. Wie du ein Bauteil hinzufügst, steht in [`catalog/README.md`](../../catalog/README.md) (auf Englisch).
 
 ## Lizenz
 
 Copyright (C) 2026 boraiks. CircuitPlan ist freie Software unter der
-[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). Du darfst sie nutzen, verändern und
+[GNU Affero General Public License v3.0](../../LICENSE) (AGPL-3.0-only). Du darfst sie nutzen, verändern und
 weitergeben. Wenn du eine veränderte Version für andere betreibst, zum Beispiel als Website, musst du deine
 Änderungen unter derselben Lizenz teilen.
 

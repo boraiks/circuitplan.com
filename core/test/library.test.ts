@@ -65,9 +65,9 @@ test('the README, the About page and llms.txt say how many parts there are', () 
   for (const file of ['README.md', 'web/public/about.html', 'web/public/llms.txt']) {
     for (const said of repoFile(file).match(/\b\d+ parts\b/g) ?? ['none']) assert.equal(said, `${parts} parts`, file);
   }
-  // The README in other languages says it in its own words.
-  for (const file of readdirSync(new URL('../../', import.meta.url)).filter((f) => /^README\.[\w-]+\.md$/.test(f))) {
-    assert.ok(repoFile(file).includes(String(parts)), `${file} has no ${parts}`);
+  // The README in other languages (docs/translations) says it in its own words.
+  for (const file of readdirSync(new URL('../../docs/translations/', import.meta.url)).filter((f) => /^README\.[\w-]+\.md$/.test(f))) {
+    assert.ok(repoFile(`docs/translations/${file}`).includes(String(parts)), `${file} has no ${parts}`);
   }
 });
 

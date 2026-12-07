@@ -1,19 +1,19 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
-  <img src="docs/logo.svg" width="120" height="120" alt="">
+  <source media="(prefers-color-scheme: dark)" srcset="../logo-dark.svg">
+  <img src="../logo.svg" width="120" height="120" alt="">
 </picture>
 
 # CircuitPlan
 
 把电路图变成可以一步一步搭建的面包板布局。
 
-<a href="https://circuitplan.com"><img src="docs/hero.webp" width="960" alt="读取一张电路图，把元件一个个插到 3D 面包板上，用杜邦线或硬跳线连接。"></a>
+<a href="https://circuitplan.com"><img src="../hero.webp" width="960" alt="读取一张电路图，把元件一个个插到 3D 面包板上，用杜邦线或硬跳线连接。"></a>
 
 **[circuitplan.com](https://circuitplan.com)** · 免费、无需账号 · 开源
 
-[English](README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · 简体中文
+[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · 简体中文
 
 </div>
 
@@ -26,9 +26,9 @@
     <th width="33%">3. 搭建</th>
   </tr>
   <tr>
-    <td><img src="docs/snap.png" alt="手机上的开始页面：一张 555 电路图，以及拍摄你自己电路图的按钮"></td>
-    <td><img src="docs/check.png" alt="上面是电路图的照片，下面是重新绘制的电路图。两边都标出了电容 C1，并询问“Same on your schematic?”（和你的电路图一样吗？）"></td>
-    <td><img src="docs/build.png" alt="第 8 步，共 20 步：一个电容立在 h7 和 h8 两个孔上方，负极和正极引脚都做了标记"></td>
+    <td><img src="../snap.png" alt="手机上的开始页面：一张 555 电路图，以及拍摄你自己电路图的按钮"></td>
+    <td><img src="../check.png" alt="上面是电路图的照片，下面是重新绘制的电路图。两边都标出了电容 C1，并询问“Same on your schematic?”（和你的电路图一样吗？）"></td>
+    <td><img src="../build.png" alt="第 8 步，共 20 步：一个电容立在 h7 和 h8 两个孔上方，负极和正极引脚都做了标记"></td>
   </tr>
   <tr>
     <td valign="top">给你的电路图拍张照，打开 LTspice 的 <code>.asc</code> 或 KiCad 的 <code>.kicad_sch</code> 文件，或者直接在应用里画。</td>
@@ -41,7 +41,7 @@
 
 ## 能做什么
 
-- **466 种元件**，从电阻、555 到逻辑芯片、运放和 MOSFET。每个引脚都来自厂商的数据手册，并且数据手册至少读过两遍。完整列表在 [`catalog/`](catalog/)。
+- **466 种元件**，从电阻、555 到逻辑芯片、运放和 MOSFET。每个引脚都来自厂商的数据手册，并且数据手册至少读过两遍。完整列表在 [`catalog/`](../../catalog/)。
 - **单片机开发板。** Arduino Uno 和两款 ESP32 开发板放在面包板旁边；Arduino Nano 和 Raspberry Pi Pico 直接插在面包板上。
 - **杜邦线或硬跳线。** 杜邦线从面包板上方拱过去；硬跳线按长度剪好，沿着面包板的行平贴在板上。在 Arduino 或 ESP32 旁边也能用硬跳线：只有开发板自己的连线还是杜邦线。
 - **通电前检查。** 它会提醒那些会烧坏元件、或让实验电路完全不工作的错误：LED 接反或没串限流电阻、电解电容接反、芯片没接电源。
@@ -70,13 +70,13 @@ npm run dev    # http://localhost:5173
 npm test
 ```
 
-识别照片需要在 `.env.local` 中设置 Claude API 密钥（复制 `.env.example` 即可）。其他功能都不需要密钥。想知道真实照片的识别效果，可以把照片放进一个文件夹，每张旁边放一个手工做好的标准答案，然后运行 `npm run measure -- <folder>`（原理写在 [`server/measure.ts`](server/measure.ts) 的开头）。
+识别照片需要在 `.env.local` 中设置 Claude API 密钥（复制 `.env.example` 即可）。其他功能都不需要密钥。想知道真实照片的识别效果，可以把照片放进一个文件夹，每张旁边放一个手工做好的标准答案，然后运行 `npm run measure -- <folder>`（原理写在 [`server/measure.ts`](../../server/measure.ts) 的开头）。
 
-搭建结果不对？请附上电路图[提交 Issue](https://github.com/boraiks/circuitplan.com/issues)。添加元件的方法见 [`catalog/README.md`](catalog/README.md)（英文）。
+搭建结果不对？请附上电路图[提交 Issue](https://github.com/boraiks/circuitplan.com/issues)。添加元件的方法见 [`catalog/README.md`](../../catalog/README.md)（英文）。
 
 ## 许可证
 
-Copyright (C) 2026 boraiks. CircuitPlan 是基于 [GNU Affero General Public License v3.0](LICENSE)（AGPL-3.0-only）发布的自由软件。你可以使用、修改和分享它。如果你把修改后的版本提供给别人使用，比如做成网站，就需要以同一许可证公开你的修改。
+Copyright (C) 2026 boraiks. CircuitPlan 是基于 [GNU Affero General Public License v3.0](../../LICENSE)（AGPL-3.0-only）发布的自由软件。你可以使用、修改和分享它。如果你把修改后的版本提供给别人使用，比如做成网站，就需要以同一许可证公开你的修改。
 
 CircuitPlan 的名称和标志不在许可证范围内：基于这份代码的 fork 或服务需要使用自己的名字。
 
