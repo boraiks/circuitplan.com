@@ -72,8 +72,13 @@ export interface ReadSupply {
   volts: number;
 }
 
+// How far a picture is turned clockwise.
+export type Turn = 90 | 180 | 270;
+
 export interface Reading {
   title?: string;
+  // How far the picture must be turned for the page to stand upright (read-flow.ts turns it).
+  turn?: Turn;
   parts: ReadPart[];
   nets: ReadNet[];
   supplies: ReadSupply[];

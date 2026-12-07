@@ -8,14 +8,19 @@
 // agrees with most. It is the main read: where the two agree the wires stand, where they
 // disagree the student decides.
 //
+// A page that lies sideways or upside down in the photo is turned upright and read again, when
+// the first looks agree on how it lies. Read upside down, a transistor's legs come out shifted,
+// and every look shifts them alike, so no comparison can catch it.
+//
 // The readers are plain functions here, so any provider (or the demo) fits.
 
 import { compareReadings, needsSecondRead } from './compare.ts';
 import type { Catalog } from './catalog.ts';
 import { checkReading, NotSchematicError, ReadingError } from './reading.ts';
-import type { ReadingResult } from './reading.ts';
+import type { ReadingResult, Turn } from './reading.ts';
 
-export type ReadStep = 'reading' | 'checking' | 'rereading' | 'comparing';
+export type ReadStep = 'reading' | 'checking' | 'turning' | 'rereading' | 'comparing';
+export type { Turn };
 
 export interface Readers {
   first: () => Promise<unknown>;
@@ -24,17 +29,42 @@ export interface Readers {
   second?: () => Promise<unknown>;
   // The size of the picture that is read.
   photo?: { width: number; height: number };
+  // The same readers for the picture turned clockwise this far, where it can be turned.
+  turned?: (turn: Turn) => Readers | Promise<Readers>;
 }
 
 export interface ReadOutcome extends ReadingResult {
   // How many reads the result rests on.
   reads: 1 | 2 | 3;
+  // How far the picture was turned to be read upright. Positions in the circuit are in the
+  // turned picture.
+  turn?: Turn;
 }
 
 export const SECOND_READ_NOTE = 'The first read was unclear in places, so the schematic was read a second time and the two reads were compared.';
 export const THIRD_READ_NOTE = 'The first two reads differed or were unclear in places, so the schematic was read once more, by a stronger AI.';
+export const TURNED_NOTE = 'The page lay turned in the photo, so it was turned upright and read again.';
 
 const isAbort = (e: unknown) => (e as Error)?.name === 'AbortError';
+
+const TURNS: unknown[] = [90, 180, 270];
+
+// The turn every look that answered agrees on. One that sees the page upright, or turned
+// another way, leaves the picture as it is.
+function pageTurn(looks: PromiseSettledResult<unknown>[]): Turn | undefined {
+  const said = looks.flatMap((l) => (l.status === 'fulfilled' ? [(l.value as { turn?: unknown } | null | undefined)?.turn] : []));
+  return said.length && TURNS.includes(said[0]) && said.every((t) => t === said[0]) ? (said[0] as Turn) : undefined;
+}
+
+// The first looks, made at once. One is enough to go on with.
+async function lookAt(readers: Readers): Promise<PromiseSettledResult<unknown>[]> {
+  const looks = await Promise.allSettled([readers.first(), ...(readers.twin ? [readers.twin()] : [])]);
+  const failed = looks.flatMap((l) => (l.status === 'rejected' ? [l.reason as unknown] : []));
+  const aborted = failed.find(isAbort);
+  if (aborted) throw aborted;
+  if (failed.length === looks.length) throw failed[0];
+  return looks;
+}
 
 function attempt(raw: unknown, catalog: Catalog, photo: Readers['photo']): ReadingResult | ReadingError {
   try {
@@ -57,12 +87,27 @@ function agreed(a: ReadingResult, b: ReadingResult, catalog: Catalog): ReadingRe
 
 export async function readSchematic(readers: Readers, catalog: Catalog, onStep: (step: ReadStep) => void = () => {}): Promise<ReadOutcome> {
   onStep('reading');
-  const looks = await Promise.allSettled([readers.first(), ...(readers.twin ? [readers.twin()] : [])]);
-  const failed = looks.flatMap((l) => (l.status === 'rejected' ? [l.reason as unknown] : []));
-  const aborted = failed.find(isAbort);
-  if (aborted) throw aborted;
-  // One look is enough to go on with.
-  if (failed.length === looks.length) throw failed[0];
+  const looks = await lookAt(readers);
+  const turn = pageTurn(looks);
+  if (turn && readers.turned) {
+    onStep('turning');
+    // Turned looks that fail leave the looks there are.
+    let upright: { readers: Readers; looks: PromiseSettledResult<unknown>[] } | undefined;
+    try {
+      const turned = await readers.turned(turn);
+      upright = { readers: turned, looks: await lookAt(turned) };
+    } catch (e) {
+      if (isAbort(e)) throw e;
+    }
+    if (upright) {
+      const outcome = await settle(upright.readers, upright.looks, catalog, onStep);
+      return { ...outcome, notes: [TURNED_NOTE, ...outcome.notes], turn };
+    }
+  }
+  return settle(readers, looks, catalog, onStep);
+}
+
+async function settle(readers: Readers, looks: PromiseSettledResult<unknown>[], catalog: Catalog, onStep: (step: ReadStep) => void): Promise<ReadOutcome> {
   onStep('checking');
   const tried = looks.flatMap((l) => (l.status === 'fulfilled' ? [attempt(l.value, catalog, readers.photo)] : []));
   const cheap = tried.filter(usable);

@@ -2,6 +2,8 @@
 // model reads well (and cheaply), flattened onto white and saved as a JPEG. Everything
 // happens in the browser.
 
+import type { Turn } from '../../../core/src/read-flow.ts';
+
 export interface PreparedImage {
   blob: Blob;
   url: string;
@@ -18,18 +20,31 @@ const MAX_ENLARGED = 2.5;
 const MIN_SIDE = 240;
 const MAX_BYTES = 30 * 1024 * 1024;
 
-// A quarter turn clockwise, for a photo taken sideways.
-export async function rotateImage(image: PreparedImage): Promise<Blob> {
+async function turned(image: PreparedImage, turn: Turn): Promise<HTMLCanvasElement> {
   const bitmap = await createImageBitmap(image.blob);
   const canvas = document.createElement('canvas');
-  canvas.width = bitmap.height;
-  canvas.height = bitmap.width;
+  const quarter = turn !== 180;
+  canvas.width = quarter ? bitmap.height : bitmap.width;
+  canvas.height = quarter ? bitmap.width : bitmap.height;
   const ctx = canvas.getContext('2d')!;
-  ctx.translate(canvas.width, 0);
-  ctx.rotate(Math.PI / 2);
-  ctx.drawImage(bitmap, 0, 0);
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.rotate((turn * Math.PI) / 180);
+  ctx.drawImage(bitmap, -bitmap.width / 2, -bitmap.height / 2);
   bitmap.close();
+  return canvas;
+}
+
+// A quarter turn clockwise, for a photo taken sideways.
+export async function rotateImage(image: PreparedImage): Promise<Blob> {
+  const canvas = await turned(image, 90);
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new ImageError("That image couldn't be turned."))), 'image/png'));
+}
+
+// The photo turned clockwise this far, for a page that lies turned in it.
+export async function turnImage(image: PreparedImage, turn: Turn): Promise<PreparedImage> {
+  const canvas = await turned(image, turn);
+  const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new ImageError("That image couldn't be turned."))), 'image/jpeg', 0.88));
+  return { blob, url: URL.createObjectURL(blob), width: canvas.width, height: canvas.height };
 }
 
 // The picture as the site's own reader gets it.

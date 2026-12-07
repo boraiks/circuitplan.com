@@ -37,12 +37,11 @@ import { SAME_LEGS } from '../core/src/devices.ts';
 import { splitNet } from '../core/src/edit.ts';
 import { matchPart } from '../core/src/naming.ts';
 import { readSchematic } from '../core/src/read-flow.ts';
-import type { ReadOutcome, Readers } from '../core/src/read-flow.ts';
+import type { ReadOutcome, Readers, Turn } from '../core/src/read-flow.ts';
 import { DOUBT_CROSSING } from '../core/src/reading.ts';
 import { READING_PROMPT } from '../core/src/reading-prompt.ts';
 import { validateCircuit } from '../core/src/validate.ts';
 import { parseValue } from '../core/src/values.ts';
-import { PRICE } from './limits.ts';
 import type { Look, ReadAnswer } from './protocol.ts';
 import { handleRead, looksFrom } from './read.ts';
 import type { ReadEnv } from './read.ts';
@@ -61,8 +60,14 @@ const PER_MILLION: Record<string, { input: number; cacheRead: number; cacheWrite
   'claude-sonnet-5-5': { input: 2, cacheRead: 0.1, cacheWrite: 2.5, output: 10 },
 };
 
+// A look's tokens, as measured on two hand-drawn photos: what a cost is guessed from until looks
+// are kept in the folder.
+const TYPICAL: { input: number; cacheWrite: number; output: Record<Look, number> } = { input: 2550, cacheWrite: 3860, output: { 1: 7000, 2: 7000, 3: 6200 } };
+
 interface Usage {
   look: Look;
+  // Set for a look at the picture turned this far.
+  turn?: Turn;
   model: string;
   input: number;
   cacheRead: number;
@@ -75,6 +80,8 @@ interface Kept {
   prompt: string;
   photo: { width: number; height: number };
   looks: Partial<Record<Look, unknown>>;
+  // The looks at the picture turned upright, where the first looks found the page turned.
+  turned?: { turn: Turn; looks: Partial<Record<Look, unknown>> };
   usage: Usage[];
 }
 
@@ -112,6 +119,7 @@ try {
     $turn = @{ 2 = 'RotateNoneFlipX'; 3 = 'Rotate180FlipNone'; 4 = 'Rotate180FlipX'; 5 = 'Rotate90FlipX'; 6 = 'Rotate90FlipNone'; 7 = 'Rotate270FlipX'; 8 = 'Rotate270FlipNone' }[[int]$src.GetPropertyItem(274).Value[0]]
     if ($turn) { $src.RotateFlip([System.Drawing.RotateFlipType]$turn) }
   }
+  if ($env:CP_TURN) { $src.RotateFlip([System.Drawing.RotateFlipType]"Rotate$($env:CP_TURN)FlipNone") }
   $side = [Math]::Max($src.Width, $src.Height)
   $scale = 1600 / $side
   if ($side -lt 1600) { $scale = [Math]::Min(2.5, 2000 / $side) }
@@ -133,10 +141,11 @@ try {
 } finally { $src.Dispose() }
 `;
 
-function prepare(file: string, out: string): { width: number; height: number } {
+// turn: turned clockwise this far as well, as web/src/read/image.ts turns a page that lies turned.
+function prepare(file: string, out: string, turn?: Turn): { width: number; height: number } {
   if (process.platform === 'win32') {
     const said = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(PREPARE, 'utf16le').toString('base64')], {
-      env: { ...process.env, CP_IN: file, CP_OUT: out },
+      env: { ...process.env, CP_IN: file, CP_OUT: out, CP_TURN: turn ? String(turn) : '' },
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -146,8 +155,10 @@ function prepare(file: string, out: string): { width: number; height: number } {
   // Elsewhere ImageMagick does it.
   const [w, h] = execFileSync('magick', [file, '-auto-orient', '-format', '%w %h', 'info:'], { encoding: 'utf8' }).trim().split(/\s+/).map(Number);
   const scale = scaleFor(Math.max(w, h));
-  execFileSync('magick', [file, '-auto-orient', '-background', 'white', '-flatten', '-resize', `${(scale * 100).toFixed(4)}%`, '-quality', '88', out], { stdio: ['ignore', 'pipe', 'pipe'] });
-  return { width: Math.round(w * scale), height: Math.round(h * scale) };
+  const rotate = turn ? ['-rotate', String(turn)] : [];
+  execFileSync('magick', [file, '-auto-orient', ...rotate, '-background', 'white', '-flatten', '-resize', `${(scale * 100).toFixed(4)}%`, '-quality', '88', out], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const [width, height] = [Math.round(w * scale), Math.round(h * scale)];
+  return turn === 90 || turn === 270 ? { width: height, height: width } : { width, height };
 }
 
 // --- Reading -----------------------------------------------------------------------------------
@@ -157,7 +168,7 @@ class NotRead extends Error {
   name = 'AbortError';
 }
 
-async function lookNow(look: Look, picture: string, env: ReadEnv, usage: Usage[]): Promise<unknown> {
+async function lookNow(look: Look, picture: string, env: ReadEnv, usage: Usage[], turn?: Turn): Promise<unknown> {
   const request = new Request('http://localhost/api/read', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ image: picture, look }) });
   const response = await handleRead(request, env, {
     take: async () => true,
@@ -169,7 +180,7 @@ async function lookNow(look: Look, picture: string, env: ReadEnv, usage: Usage[]
         .json()
         .catch(() => undefined);
       const u = body?.usage;
-      if (u) usage.push({ look, model: String(body.model), input: u.input_tokens ?? 0, cacheRead: u.cache_read_input_tokens ?? 0, cacheWrite: u.cache_creation_input_tokens ?? 0, output: u.output_tokens ?? 0 });
+      if (u) usage.push({ look, ...(turn ? { turn } : {}), model: String(body.model), input: u.input_tokens ?? 0, cacheRead: u.cache_read_input_tokens ?? 0, cacheWrite: u.cache_creation_input_tokens ?? 0, output: u.output_tokens ?? 0 });
       return answer;
     },
     log: (line) => console.log(`    look ${look}: ${line}`),
@@ -179,15 +190,27 @@ async function lookNow(look: Look, picture: string, env: ReadEnv, usage: Usage[]
   return answer.reading;
 }
 
-function readersFor(kept: Kept, buy: boolean, picture: () => string, env: ReadEnv): Readers {
-  const look = (n: Look) => async () => {
-    if (n in kept.looks) return kept.looks[n];
-    if (!buy) throw new NotRead(`look ${n} is not kept`);
-    const raw = await lookNow(n, picture(), env, kept.usage);
-    kept.looks[n] = raw;
+// picture: the picture as sent, turned clockwise this far if a turn is given.
+function readersFor(kept: Kept, buy: boolean, picture: (turn?: Turn) => string, env: ReadEnv): Readers {
+  const lookFrom = (looks: Partial<Record<Look, unknown>>, turn?: Turn) => (n: Look) => async () => {
+    if (n in looks) return looks[n];
+    if (!buy) throw new NotRead(`look ${n}${turn ? ` at the page turned ${turn}°` : ''} is not kept`);
+    const raw = await lookNow(n, picture(turn), env, kept.usage, turn);
+    looks[n] = raw;
     return raw;
   };
-  return { first: look(1), twin: look(2), second: look(3), photo: kept.photo };
+  const readers = (looks: Partial<Record<Look, unknown>>, photo: Kept['photo'], turn?: Turn): Readers => {
+    const look = lookFrom(looks, turn);
+    return { first: look(1), twin: look(2), second: look(3), photo };
+  };
+  return {
+    ...readers(kept.looks, kept.photo),
+    turned: (turn) => {
+      if (kept.turned?.turn !== turn) kept.turned = { turn, looks: {} };
+      const { width, height } = kept.photo;
+      return readers(kept.turned.looks, turn === 180 ? { width, height } : { width: height, height: width }, turn);
+    },
+  };
 }
 
 // --- Scoring -----------------------------------------------------------------------------------
@@ -421,9 +444,18 @@ async function main() {
   const looks = looksFrom(env);
   console.log(`${photos.length} photo${photos.length === 1 ? '' : 's'} in ${folder}: ${photos.length - toRead.length} read before, ${toRead.length} to read.`);
   if (toRead.length) {
-    const low = (toRead.length * (PRICE[1] + PRICE[2])) / 100;
-    const high = (toRead.length * (PRICE[1] + PRICE[2] + PRICE[3])) / 100;
-    console.log(`Reading them costs about $${low.toFixed(2)} to $${high.toFixed(2)} (two looks by ${looks[1].model}, and a third by ${looks[3].model} where those differ).`);
+    // What a look cost here before, on average, or else what the typical tokens cost.
+    const history: Kept[] = existsSync(keptDir) ? readdirSync(keptDir).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(join(keptDir, f), 'utf8')) as Kept) : [];
+    const lookCost = (n: Look) => {
+      const seen = history.flatMap((k) => k.usage.filter((u) => u.look === n && u.model === looks[n].model));
+      return seen.length ? cost(seen) / seen.length : cost([{ look: n, model: looks[n].model, input: TYPICAL.input, cacheRead: 0, cacheWrite: TYPICAL.cacheWrite, output: TYPICAL.output[n] }]);
+    };
+    const cheap = lookCost(1) + lookCost(2);
+    const closer = lookCost(3);
+    const n = toRead.length;
+    console.log(
+      `Reading them costs about ${dollars(n * cheap)} if the two looks by ${looks[1].model} agree on each, ${dollars(n * (cheap + closer))} if each needs a third look by ${looks[3].model}, as hand drawings mostly do, and up to ${dollars(n * (2 * cheap + closer))} if every page also lies turned and is read again upright.`,
+    );
     if (!values.yes) console.log('Nothing was sent. Add --yes to read them.');
     else if (!env.ANTHROPIC_API_KEY?.trim()) {
       console.log('There is no ANTHROPIC_API_KEY in .env.local.');
@@ -442,13 +474,15 @@ async function main() {
     if (fresh && !buy) continue;
     console.log(`\n${photo}`);
     const record: Kept = kept.get(photo) ?? { prompt: promptId, photo: { width: 0, height: 0 }, looks: {}, usage: [] };
-    let picture = '';
-    const pictureFor = () => {
-      if (picture) return picture;
-      const out = join(keptDir, `${photo}.sent.jpg`);
-      const size = prepare(join(folder, photo), out);
-      record.photo = size;
-      picture = readFileSync(out).toString('base64');
+    const pictures = new Map<number, string>();
+    const pictureFor = (turn?: Turn) => {
+      const made = pictures.get(turn ?? 0);
+      if (made) return made;
+      const out = join(keptDir, `${photo}.sent${turn ? `.${turn}` : ''}.jpg`);
+      const size = prepare(join(folder, photo), out, turn);
+      if (!turn) record.photo = size;
+      const picture = readFileSync(out).toString('base64');
+      pictures.set(turn ?? 0, picture);
       return picture;
     };
     const before = record.usage.length;
@@ -467,9 +501,10 @@ async function main() {
 
     const lines: string[] = [`## ${photo}`, ''];
     const total = cost(record.usage);
-    lines.push(`Reads: ${outcome?.reads ?? '-'}, ${dollars(total)}${fresh ? '' : ' (kept from before)'}${record.prompt !== promptId ? '. Read with an older prompt: --fresh reads it again.' : ''}`);
+    const reads = outcome ? `${outcome.reads}${outcome.turn ? `, page turned ${outcome.turn}°` : ''}` : '-';
+    lines.push(`Reads: ${reads}, ${dollars(total)}${fresh ? '' : ' (kept from before)'}${record.prompt !== promptId ? '. Read with an older prompt: --fresh reads it again.' : ''}`);
     const answerFile = join(folder, `${photo.slice(0, -extname(photo).length)}.answer.json`);
-    let row = `| ${photo} | ${outcome?.reads ?? '-'} | ${dollars(total)} |`;
+    let row = `| ${photo} | ${reads} | ${dollars(total)} |`;
     if (!outcome) {
       lines.push(`Not read: ${failure}`);
       row += ' - | - | - | - |';

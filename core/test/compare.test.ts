@@ -6,7 +6,7 @@ import { CIRCUIT_FORMAT } from '../src/circuit.ts';
 import type { Circuit, Doubt, Net, Part, Supply } from '../src/circuit.ts';
 import { compareReadings, DOUBT_ONE_READ, needsSecondRead } from '../src/compare.ts';
 import { splitNet } from '../src/edit.ts';
-import { readSchematic, SECOND_READ_NOTE, THIRD_READ_NOTE } from '../src/read-flow.ts';
+import { readSchematic, SECOND_READ_NOTE, THIRD_READ_NOTE, TURNED_NOTE } from '../src/read-flow.ts';
 import type { ReadStep } from '../src/read-flow.ts';
 import { checkReading, DOUBT_CROSSING, NotSchematicError, ReadingError } from '../src/reading.ts';
 import type { Reading, ReadingResult } from '../src/reading.ts';
@@ -354,4 +354,83 @@ test('an unclear crossing in the two cheap reads is read once more, and still as
   assert.equal(out.reads, 3);
   assert.deepEqual(steps, ['reading', 'checking', 'rereading', 'comparing']);
   assert.deepEqual(out.circuit.doubts?.map((d) => d.note), [DOUBT_CROSSING]);
+});
+
+// A page that lies upside down in the photo: read that way up, the wire to pin 7 goes astray in
+// both cheap looks alike, as a transistor's legs do.
+const upsideDown = (): Reading => ({ ...secondRead(), turn: 180 });
+const turnedTo = (turn: number) => async (): Promise<Reading> => ({ ...sure(), turn: turn as Reading['turn'] });
+
+test('a page both cheap looks find turned is turned upright and read again', async () => {
+  const steps: ReadStep[] = [];
+  const turns: number[] = [];
+  const out = await readSchematic(
+    {
+      first: async () => upsideDown(),
+      twin: async () => upsideDown(),
+      second: async () => assert.fail('the closer look is at the turned picture'),
+      photo: { width: 1600, height: 1200 },
+      turned: (turn) => {
+        turns.push(turn);
+        return { first: async () => sure(), twin: async () => sure(), second: async () => assert.fail('no third look was needed'), photo: { width: 1200, height: 1600 } };
+      },
+    },
+    catalog,
+    (s) => steps.push(s),
+  );
+  assert.deepEqual(turns, [180]);
+  assert.equal(out.turn, 180);
+  assert.equal(out.reads, 2);
+  assert.deepEqual(steps, ['reading', 'turning', 'checking']);
+  assert.equal(out.notes[0], TURNED_NOTE);
+  assert.equal(out.circuit.doubts, undefined);
+  assert.deepEqual(connectivity(out.circuit), connectivity(loadFixture('ne555-blinker')));
+
+  // Upright, the two differ: the closer look is at the turned picture too.
+  const closer = await readSchematic(
+    {
+      first: async () => upsideDown(),
+      twin: async () => upsideDown(),
+      second: async () => assert.fail('the closer look is at the turned picture'),
+      turned: () => ({ first: async () => sure(), twin: async () => secondRead(), second: async () => sure() }),
+    },
+    catalog,
+  );
+  assert.equal(closer.turn, 180);
+  assert.equal(closer.reads, 3);
+  assert.deepEqual(closer.notes.slice(0, 2), [TURNED_NOTE, THIRD_READ_NOTE]);
+  assert.deepEqual(connectivity(closer.circuit), connectivity(loadFixture('ne555-blinker')));
+});
+
+test('a page is read as it lies unless every look finds it turned the same way and it can be turned', async () => {
+  const turned = () => assert.fail('the picture is not turned');
+  for (const [first, twin] of [
+    [turnedTo(180), async () => sure()],
+    [turnedTo(90), turnedTo(270)],
+    [turnedTo(45), turnedTo(45)],
+  ]) {
+    const out = await readSchematic({ first, twin, turned }, catalog);
+    assert.equal(out.turn, undefined);
+    assert.equal(out.reads, 2);
+    assert.ok(!out.notes.includes(TURNED_NOTE));
+  }
+  // A pasted answer can't be read again turned.
+  const pasted = await readSchematic({ first: turnedTo(180) }, catalog);
+  assert.equal(pasted.turn, undefined);
+  assert.equal(pasted.reads, 1);
+  // One look failed: the one that answered decides.
+  const one = await readSchematic({ first: () => Promise.reject(new Error('busy')), twin: turnedTo(90), turned: () => ({ first: async () => sure() }) }, catalog);
+  assert.equal(one.turn, 90);
+});
+
+test('turned looks that fail leave the looks there are, and a cancel stops them', async () => {
+  const offline = () => Promise.reject(new Error('busy'));
+  for (const turned of [() => ({ first: offline, twin: offline }), () => assert.fail("the picture couldn't be turned")]) {
+    const out = await readSchematic({ first: turnedTo(180), twin: turnedTo(180), turned }, catalog);
+    assert.equal(out.turn, undefined);
+    assert.equal(out.reads, 2);
+    assert.deepEqual(connectivity(out.circuit), connectivity(loadFixture('ne555-blinker')));
+  }
+  const cancel = () => Promise.reject(new DOMException('Reading was cancelled.', 'AbortError'));
+  await assert.rejects(readSchematic({ first: turnedTo(180), twin: turnedTo(180), turned: () => ({ first: cancel, twin: async () => sure() }) }, catalog), { name: 'AbortError' });
 });

@@ -7,7 +7,7 @@ import { catalog } from '../data.ts';
 import { SOURCE_URL, TO_GITHUB } from '../Footer.tsx';
 import { OPEN_ACCEPT, useFileDrop } from './drop.ts';
 import { givePhoto } from './give.ts';
-import { rotateImage } from './image.ts';
+import { rotateImage, turnImage } from './image.ts';
 import type { PreparedImage } from './image.ts';
 import { PastePanel } from './PastePanel.tsx';
 import { checkPhoto } from './quality.ts';
@@ -23,8 +23,9 @@ interface Props {
   // Copy prompt mode is open.
   pasting: boolean;
   onPasting: (on: boolean) => void;
-  // demo: the result is the example circuit, not what is in the photo.
-  onRead: (result: ReadingResult, demo: boolean) => void;
+  // demo: the result is the example circuit, not what is in the photo. upright: the photo
+  // turned upright, where the page lay turned in it and was read that way.
+  onRead: (result: ReadingResult, demo: boolean, upright?: PreparedImage) => void;
 }
 
 type Phase = 'idle' | ReadStep | 'done';
@@ -32,6 +33,7 @@ type Phase = 'idle' | ReadStep | 'done';
 const STEPS: Record<ReadStep, string> = {
   reading: 'Reading your schematic',
   checking: 'Checking the parts',
+  turning: 'The page lies turned, reading it upright',
   rereading: 'Some spots are unclear, looking closer',
   comparing: 'Comparing the reads',
 };
@@ -111,24 +113,35 @@ export function SnapScreen({ photo, imageError, onFiles, pasting, onPasting, onR
       if (!ctrl.signal.aborted) setPhase(step);
     };
     const { first, twin, second } = readers;
+    const readersOf = (picture: PreparedImage) => ({
+      first: () => first.read(picture, ctrl.signal),
+      twin: twin && (() => twin.read(picture, ctrl.signal)),
+      second: second && (() => second.read(picture, ctrl.signal)),
+      photo: first.demo ? undefined : picture,
+    });
+    // The photo turned upright, when the page lay turned in it.
+    let upright: PreparedImage | undefined;
     try {
       const result = await readSchematic(
         {
-          first: () => first.read(photo, ctrl.signal),
-          twin: twin && (() => twin.read(photo, ctrl.signal)),
-          second: second && (() => second.read(photo, ctrl.signal)),
-          photo: first.demo ? undefined : photo,
+          ...readersOf(photo),
+          turned: first.demo ? undefined : async (turn) => readersOf((upright = await turnImage(photo, turn))),
         },
         catalog,
         at,
       );
-      if (ctrl.signal.aborted) return;
-      if (give && !first.demo) void givePhoto(photo, result.circuit);
+      const shown = (result.turn && upright) || photo;
+      const drop = () => shown !== photo && URL.revokeObjectURL(shown.url);
+      if (upright && shown !== upright) URL.revokeObjectURL(upright.url);
+      if (ctrl.signal.aborted) return drop();
+      if (give && !first.demo) void givePhoto(shown, result.circuit);
       // Long enough for the last step to register; checking and comparing are instant.
       setPhase('done');
       await new Promise((r) => setTimeout(r, 450));
-      if (!ctrl.signal.aborted) onRead(result, first.demo);
+      if (!ctrl.signal.aborted) onRead(result, first.demo, shown === photo ? undefined : shown);
+      else drop();
     } catch (e) {
+      if (upright) URL.revokeObjectURL(upright.url);
       if ((e as Error).name === 'AbortError') return;
       if (give && !first.demo && (e instanceof ReadingError || (e instanceof ReadFailed && e.why === 'unreadable'))) void givePhoto(photo, undefined);
       setPhase('idle');

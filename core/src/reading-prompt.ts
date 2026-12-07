@@ -10,6 +10,10 @@ import type { Side } from './reading.ts';
 export const READING_PROMPT = `You are reading a photo or screenshot of a hand-drawn or printed electronics lab schematic.
 Report only what is printed on it. Never add parts, values, pin numbers or wires that are not drawn.
 
+Which way is up
+- turn: if the page lies turned in the picture (its writing and part labels run sideways or upside down), how far the
+  picture must be turned clockwise for the page to stand upright: 90, 180 or 270. Leave turn out when the page is upright.
+
 Parts
 - ref: the reference as printed (R1, C2, D1, U1). If a part has no reference, make one up in that style (G1, G2 for
   gates).
@@ -84,6 +88,7 @@ export const READING_SCHEMA = {
   properties: {
     title: { type: 'string' },
     schematic: { type: 'boolean' },
+    turn: { type: 'integer', enum: [90, 180, 270] },
     parts: {
       type: 'array',
       items: {

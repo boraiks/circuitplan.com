@@ -435,7 +435,15 @@ export function App() {
     [openImage, openSchematic],
   );
 
-  const onRead = (result: ReadingResult, demo: boolean) => {
+  const onRead = (result: ReadingResult, demo: boolean, upright?: PreparedImage) => {
+    // A page read upright is shown upright, where the Check screen points at its parts.
+    if (upright) {
+      setPhoto((old) => {
+        if (old) URL.revokeObjectURL(old.url);
+        return upright;
+      });
+      keepPhoto(upright);
+    }
     forgetStep(result.circuit);
     openCircuit(result.circuit, { notes: result.notes, demo });
     keepAnswer(null);

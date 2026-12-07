@@ -242,6 +242,15 @@ test('the reader is told that lines crossing without a dot are not joined, and h
   assert.ok('crossings' in READING_SCHEMA.properties.nets.items.properties);
 });
 
+test('the reader is asked which way the page lies, and nothing in the circuit depends on it', () => {
+  assert.match(READING_PROMPT, /turn: if the page lies turned in the picture/);
+  assert.deepEqual(READING_SCHEMA.properties.turn.enum, [90, 180, 270]);
+  assert.ok(!(READING_SCHEMA.required as readonly string[]).includes('turn'));
+  const upright = checkReading(demo(), catalog);
+  const turned = checkReading({ ...demo(), turn: 180 }, catalog);
+  assert.deepEqual(turned, upright);
+});
+
 test('lines that cross are two wires; where the reader could not tell, they are joined and asked about', () => {
   const apart = checkReading(crossing(), catalog).circuit;
   assert.deepEqual(connectivity(apart), ['R1.2 R2.1', 'R3.2 R4.1 R5.1']);
