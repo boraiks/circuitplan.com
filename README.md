@@ -76,6 +76,8 @@ npm test
 ```
 
 Reading photos needs a Claude API key in `.env.local` (copy `.env.example`). Everything else works without one.
+To see how well real photos are read, put them in a folder, each with a hand-made answer beside it, and run
+`npm run measure -- <folder>` (how it works is at the top of [`server/measure.ts`](server/measure.ts)).
 
 Got a wrong build? [Open an issue](https://github.com/boraiks/circuitplan.com/issues) with the schematic.
 To add a part, see [`catalog/README.md`](catalog/README.md).
