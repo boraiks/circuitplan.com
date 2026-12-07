@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "LM2904P",
   "printedAs": ["LM2904"],
-  "note": "Same pins as the LM358, but keep the supply at 26 V or less (the LM358 allows 30 V).",
+  "note": "Same pins as the LM358.",
   "gate": "opamp",
   "package": { "type": "DIP", "pins": 8 },
   "pins": [

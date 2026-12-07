@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD74HC4049E",
   "printedAs": ["74HC4049"],
-  "note": "Its supply goes to pin 1, not to pin 16 as on most 16-pin chips, pins 13 and 16 are not connected, and VCC takes 2 V to 6 V only, although the inputs accept up to 15 V.",
+  "note": "Its supply goes to pin 1, not to pin 16 as on most 16-pin chips, pins 13 and 16 are not connected, and its inputs accept up to 15 V, more than its own supply.",
   "gate": "not",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [

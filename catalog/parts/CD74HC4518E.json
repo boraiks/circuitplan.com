@@ -5,7 +5,6 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD74HC4518E",
   "printedAs": ["74HC4518"],
-  "note": "Takes 2 V to 6 V only, so not the 9 V or 12 V a CD4518B circuit may use.",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
     { "number": 1, "name": "1CP", "type": "input", "unit": 1 },

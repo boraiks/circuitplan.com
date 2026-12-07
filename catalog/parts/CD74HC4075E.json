@@ -5,7 +5,6 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD74HC4075E",
   "printedAs": ["74HC4075"],
-  "note": "Takes 2 V to 6 V only, so not the 9 V or 12 V a CD4075B circuit may use.",
   "gate": "or",
   "package": { "type": "DIP", "pins": 14 },
   "pins": [

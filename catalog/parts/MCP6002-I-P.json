@@ -5,7 +5,6 @@
   "manufacturer": "Microchip Technology",
   "partNumber": "MCP6002-I/P",
   "printedAs": ["MCP6002"],
-  "note": "A low-voltage op-amp: its supply must stay between 1.8 and 6 V, so it can't share a 9 V or +-12 V supply with an LM358.",
   "gate": "opamp",
   "package": { "type": "DIP", "pins": 8 },
   "pins": [

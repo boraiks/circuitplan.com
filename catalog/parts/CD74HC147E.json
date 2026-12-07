@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD74HC147E",
   "printedAs": ["74HC147", "74147", "74LS147"],
-  "note": "This is the HC version of the 74147 and 74LS147: the same pins under other names, but a 2 V to 6 V supply.",
+  "note": "This is the HC version of the 74147 and 74LS147: the same pins under other names.",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
     { "number": 1, "name": "I4'", "type": "input" },

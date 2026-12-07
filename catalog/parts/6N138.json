@@ -4,7 +4,7 @@
   "description": "High-gain optocoupler, Darlington output",
   "manufacturer": "Broadcom",
   "partNumber": "6N138",
-  "note": "Put a 0.1 µF capacitor between pin 8 (VCC) and pin 5 (GND) close to the chip and a pull-up resistor from pin 6 (VO) to VCC, and keep VCC at 7 V or less (the 6N139 takes 18 V).",
+  "note": "Put a 0.1 µF capacitor between pin 8 (VCC) and pin 5 (GND) close to the chip and a pull-up resistor from pin 6 (VO) to VCC.",
   "openOutput": true,
   "package": { "type": "DIP", "pins": 8 },
   "pins": [

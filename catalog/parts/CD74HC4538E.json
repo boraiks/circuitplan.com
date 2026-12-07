@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD74HC4538E",
   "printedAs": ["74HC4538"],
-  "note": "Pins 1 and 15 (1CX, 2CX) are joined to GND inside the chip, so each timing capacitor goes from RXCX to CX and its resistor (at least 5 kΩ) from RXCX to VCC, and VCC takes 2 V to 6 V only.",
+  "note": "Pins 1 and 15 (1CX, 2CX) are joined to GND inside the chip, so each timing capacitor goes from RXCX to CX and its resistor (at least 5 kΩ) from RXCX to VCC.",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
     { "number": 1, "name": "1CX", "type": "terminal", "unit": 1 },
