@@ -37,6 +37,8 @@ name printed on the schematic is kept as it is. A part's value is written next t
 - **Ground:** three bars, each shorter than the one above.
 - **A supply:** a bar with its voltage beside it (+9V, -12V).
 - Supplies with the same voltage are one supply, wherever they are drawn.
+- A chip's power pins may be left out, as logic diagrams do and as KiCad's 74xx symbols hide them. They go
+  to the supply the chip runs on and to ground.
 - A battery may power a circuit instead, drawn as a part (BT1) with its voltage beside it. When no ground is
   drawn, its minus is ground; for cells in a row, the minus of the last one.
 

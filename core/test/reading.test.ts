@@ -340,5 +340,20 @@ test('a supply marked 1 on a logic drawing is logic high: the chips get 5 V', ()
   // A 555 is not a logic chip: 1 V stays what was read, and the checks say it is too little.
   const timer = tiny([{ label: 'VCC', pins: [{ ref: 'U1', number: 8 }, { ref: 'R1' }] }]);
   timer.supplies = [{ label: 'VCC', volts: 1 }];
-  assert.deepEqual(checkReading(timer, catalog).circuit.supplies, [{ net: 'VCC', volts: 1 }]);
+  assert.deepEqual(checkReading(timer, catalog).circuit.supplies.find((x) => x.net === 'VCC'), { net: 'VCC', volts: 1 });
+});
+
+test("a chip drawn as a box gets the power pins the drawing leaves out, from the drawing's supplies", () => {
+  const supplies = [{ label: 'VCC', volts: 5 }, { label: 'GND', volts: 0 }];
+  const inputs: Reading['nets'] = [{ label: 'VCC', pins: [{ ref: 'U1', label: 'I2' }, { ref: 'R1' }] }, { label: 'GND', pins: [{ ref: 'U1', label: 'I7' }] }];
+  const none = checkReading(selector(inputs, '74151', supplies), catalog);
+  assert.deepEqual(connectivity(none.circuit), ['R1.1 U1.D2 U1.VCC', 'U1.D7 U1.GND']);
+  assert.ok(none.notes.includes("The power pins of U1 aren't drawn: pin 16 (VCC) goes to +5 V and pin 8 (GND) to ground."), none.notes.join(' | '));
+
+  const half = checkReading(selector([{ label: 'VCC', pins: [{ ref: 'U1', number: 16 }, { ref: 'R1' }] }, inputs[1]], '74151', supplies), catalog);
+  assert.deepEqual(connectivity(half.circuit), ['R1.1 U1.VCC', 'U1.D7 U1.GND']);
+  assert.ok(half.notes.includes("The power pin of U1 isn't drawn: pin 8 (GND) goes to ground."), half.notes.join(' | '));
+
+  // With no supply drawn there is nothing to join them to.
+  assert.deepEqual(connectivity(checkReading(selector([{ pins: [{ ref: 'U1', label: 'I2' }, { ref: 'R1' }] }]), catalog).circuit), ['R1.1 U1.D2']);
 });

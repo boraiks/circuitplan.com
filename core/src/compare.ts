@@ -387,7 +387,15 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
   groups.forEach((_, i) => sets.set(find(i), [...(sets.get(find(i)) ?? []), i]));
   const linked = (x: number, y: number) =>
     (groups[x].a !== undefined && groups[x].a === groups[y].a) || (groups[x].b !== undefined && groups[x].b === groups[y].b);
-  const firstPin = (i: number) => [...groups[i].pins].sort((x, y) => Number(oneSided(x)) - Number(oneSided(y)) || x.localeCompare(y))[0];
+  // A question names a pin the student can find on the drawing: a chip's power pins are often
+  // left off it, and joined by the reading.
+  const powerPin = (id: string) => {
+    const dot = id.lastIndexOf('.');
+    const chip = parts.find((x) => x.ref === id.slice(0, dot))?.part;
+    const type = chip ? catalog.entry(chip)?.pins.find((x) => x.name === id.slice(dot + 1))?.type : undefined;
+    return type === 'supply' || type === 'ground' || type === 'negative-supply';
+  };
+  const firstPin = (i: number) => [...groups[i].pins].sort((x, y) => Number(oneSided(x)) - Number(oneSided(y)) || Number(powerPin(x)) - Number(powerPin(y)) || x.localeCompare(y))[0];
   const ordered = [...sets.entries()].sort(([r, x], [s, y]) => Number(!power[r]) - Number(!power[s]) || x[0] - y[0]);
   const used = new Set<string>();
   const supplyNames = new Set([...suppliesA, ...[...suppliesB].map(alias)]);

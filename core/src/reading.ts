@@ -14,6 +14,7 @@ import type { Catalog, CatalogEntry, Gate } from './catalog.ts';
 import { isUnnamed, resolveDevices } from './devices.ts';
 import type { DeviceSymbol, Drawn } from './devices.ts';
 import { isLogicChip, isObject, labelAgrees, labelNames, listed, matchPart, normNet, normRef, otherName, sameName, text, usualChip } from './naming.ts';
+import { powerFor } from './power.ts';
 import { groupSymbols, isGateName } from './symbols.ts';
 import type { DrawnUnit } from './symbols.ts';
 import { parseValue } from './values.ts';
@@ -554,6 +555,28 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
       return `${names.join(', ')} (${volts > 0 ? '+' : ''}${volts} V)`;
     });
     notes.push(`Supplies with the same voltage are joined into one: ${list.join('; ')}.`);
+  }
+
+  // A chip drawn as a box whose power pins aren't drawn gets them, as a chip drawn gate by gate
+  // does: logic diagrams leave them out, and KiCad hides them on its 74xx symbols. Only from
+  // supplies the drawing has.
+  const powered = new Map<string, { refs: string[]; pins: number }>();
+  for (const [ref, entry] of supplies.length ? entries : []) {
+    if (entry.family) continue;
+    const plan = powerFor(entry, (p) => nets.some((n) => n.pins.includes(`${ref}.${p.name}`)), supplies, 'GND');
+    if (!plan.joins.length) continue;
+    if (plan.added) supplies.push(plan.added);
+    for (const { pin, net } of plan.joins) {
+      const at = nets.find((n) => n.name === net);
+      if (at) at.pins.push(`${ref}.${pin.name}`);
+      else nets.push({ name: net, pins: [`${ref}.${pin.name}`] });
+      if (net === 'GND' && !supplies.some((x) => x.volts === 0)) supplies.push({ net: 'GND', volts: 0 });
+    }
+    powered.set(plan.how, { refs: [...(powered.get(plan.how)?.refs ?? []), ref], pins: plan.joins.length });
+  }
+  for (const [how, { refs, pins }] of powered) {
+    const many = pins > 1 || refs.length > 1;
+    notes.push(`The power ${many ? 'pins' : 'pin'} of ${listed(refs)} ${many ? "aren't" : "isn't"} drawn: ${how}.`);
   }
 
   // Names printed at wires (A, VIN, OUT): where the circuit meets switches, signals and meters.
