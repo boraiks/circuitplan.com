@@ -7,11 +7,17 @@
 //   npm run measure -- <folder> --yes           read the photos not read yet, then score them all
 //   npm run measure -- <folder> --yes --fresh   read every photo again (after a prompt change)
 //   --only <name>                               just the photos whose file name holds this
+//   --gemini                                    read with Google's Gemini models instead (server/gemini.ts),
+//                                               kept in .reads-gemini and written to results-gemini.md
 //
 // Beside each photo (lab-1.jpg) goes its answer (lab-1.answer.json): the circuit as drawn, in the
 // site's circuit format. Pins are named as on the Check screen (R1.1, C1.+, D1.A, Q1.B); chip pins
-// by number or by name (U1.2 or U1.TRIG). Parts are matched by ref, then by kind and value, so a
-// drawing without refs needs no guessing which made-up ref the reader gave each part.
+// by number or by name (U1.2 or U1.TRIG). Parts are matched by ref, then by kind and value, and
+// alike parts by their wires, so a drawing without refs needs no guessing which made-up ref the
+// reader gave each part. A part with nothing printed by it has no value in the answer, and any
+// value read for it counts as right. A gate or transistor without a part number is named as the
+// reading names it: "OR gate", "inverter", "op-amp", "transistor", "MOSFET" (pins IN1, IN2, OUT;
+// IN+, IN-, OUT; B, C, E; G, D, S).
 //
 //   { "parts": [{ "ref": "U1", "kind": "ic", "part": "NE555" }, { "ref": "R1", "kind": "resistor", "value": "1k" }],
 //     "nets": [{ "name": "VCC", "pins": ["U1.8", "U1.4", "R1.1"] }],
@@ -41,6 +47,8 @@ import { readSchematic } from '../core/src/read-flow.ts';
 import type { ReadOutcome, Readers, Turn } from '../core/src/read-flow.ts';
 import { READING_PROMPT } from '../core/src/reading-prompt.ts';
 import type { Look, ReadAnswer } from './protocol.ts';
+import { geminiLook, geminiLooks } from './gemini.ts';
+import type { GeminiEnv, GeminiUsage } from './gemini.ts';
 import { handleRead, looksFrom } from './read.ts';
 import type { ReadEnv } from './read.ts';
 import { awaitsFirstSight, carried, firstSightOf, parseAnswer, score } from './score.ts';
@@ -58,6 +66,12 @@ const catalog = createCatalog(
 const PER_MILLION: Record<string, { input: number; cacheRead: number; cacheWrite: number; output: number }> = {
   'claude-haiku-5-5': { input: 0.1, cacheRead: 0.01, cacheWrite: 0.125, output: 0.5 },
   'claude-sonnet-5-5': { input: 2, cacheRead: 0.1, cacheWrite: 2.5, output: 10 },
+  // Paid tier, December 2026. Gemini caches by itself: what is cached costs nothing more the first
+  // time, so a write is priced as input. Output includes the thinking.
+  'gemini-3.8-flash': { input: 0.75, cacheRead: 0.075, cacheWrite: 0.75, output: 3.75 },
+  'gemini-3.5-flash-lite': { input: 0.3, cacheRead: 0.03, cacheWrite: 0.3, output: 2.5 },
+  'gemini-4-hydrogen': { input: 1.5, cacheRead: 0.075, cacheWrite: 1.5, output: 7.5 },
+  'gemini-4-carbon': { input: 4, cacheRead: 0.2, cacheWrite: 4, output: 20 },
 };
 
 // A look's tokens, as measured on two hand-drawn photos: what a cost is guessed from until looks
@@ -98,6 +112,7 @@ const codeId = (() => {
     ...readdirSync(new URL('core/src/', root)).filter((f) => f.endsWith('.ts')).map((f) => `core/src/${f}`),
     ...readdirSync(new URL('catalog/parts/', root)).filter((f) => f.endsWith('.json')).map((f) => `catalog/parts/${f}`),
     'server/read.ts',
+    'server/gemini.ts',
     'server/protocol.ts',
     'server/measure.ts',
     'server/score.ts',
@@ -113,9 +128,9 @@ const cost = (usage: Usage[]) =>
 const dollars = (n: number) => (Number.isNaN(n) ? '?' : `$${n.toFixed(3)}`);
 
 // Only this file, never what the machine has set, as in server/dev.ts.
-function settings(): ReadEnv {
+function settings(): ReadEnv & GeminiEnv {
   try {
-    return parseEnv(readFileSync(new URL('.env.local', root), 'utf8').replace(/^﻿/, '')) as ReadEnv;
+    return parseEnv(readFileSync(new URL('.env.local', root), 'utf8').replace(/^﻿/, '')) as ReadEnv & GeminiEnv;
   } catch {
     return {};
   }
@@ -208,12 +223,42 @@ async function lookNow(look: Look, picture: string, env: ReadEnv, usage: Usage[]
   return answer.reading;
 }
 
+async function geminiNow(look: Look, picture: string, env: GeminiEnv, usage: Usage[], turn?: Turn): Promise<unknown> {
+  const used = (u: GeminiUsage) => usage.push({ look, ...(turn ? { turn } : {}), model: u.model, input: u.input, cacheRead: u.cacheRead, cacheWrite: 0, output: u.output });
+  try {
+    const { reading, usage: u } = await geminiLook(look, picture, env, (line) => console.log(`    look ${look}: ${line}`));
+    used(u);
+    return reading;
+  } catch (e) {
+    // A look that stopped half way is paid for too.
+    const u = (e as { usage?: GeminiUsage }).usage;
+    if (u) used(u);
+    throw new Error(`look ${look} failed: ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+
+// Who reads: the site's own looks by Claude, or Gemini's with --gemini.
+interface Provider {
+  looks: Record<Look, { model: string; effort: string }>;
+  key?: string;
+  keyName: string;
+  look: (look: Look, picture: string, usage: Usage[], turn?: Turn) => Promise<unknown>;
+  // Where its reads are kept in the folder, and where its results are written.
+  reads: string;
+  results: string;
+}
+
+function providerFor(gemini: boolean, env: ReadEnv & GeminiEnv): Provider {
+  if (gemini) return { looks: geminiLooks(env), key: env.GEMINI_API_KEY, keyName: 'GEMINI_API_KEY', look: (n, p, u, t) => geminiNow(n, p, env, u, t), reads: '.reads-gemini', results: 'results-gemini.md' };
+  return { looks: looksFrom(env), key: env.ANTHROPIC_API_KEY, keyName: 'ANTHROPIC_API_KEY', look: (n, p, u, t) => lookNow(n, p, env, u, t), reads: '.reads', results: 'results.md' };
+}
+
 // picture: the picture as sent, turned clockwise this far if a turn is given.
-function readersFor(kept: Kept, buy: boolean, picture: (turn?: Turn) => string, env: ReadEnv): Readers {
+function readersFor(kept: Kept, buy: boolean, picture: (turn?: Turn) => string, provider: Provider): Readers {
   const lookFrom = (looks: Partial<Record<Look, unknown>>, turn?: Turn) => (n: Look) => async () => {
     if (n in looks) return looks[n];
     if (!buy) throw new NotRead(`look ${n}${turn ? ` at the page turned ${turn}°` : ''} is not kept`);
-    const raw = await lookNow(n, picture(turn), env, kept.usage, turn);
+    const raw = await provider.look(n, picture(turn), kept.usage, turn);
     looks[n] = raw;
     return raw;
   };
@@ -240,10 +285,10 @@ const circuitText = (c: Circuit) => [
 
 // --- The run -----------------------------------------------------------------------------------
 
-const USAGE = 'Usage: npm run measure -- <folder of photos> [--yes] [--fresh] [--only <name>] [--effort low|medium|high]';
+const USAGE = 'Usage: npm run measure -- <folder of photos> [--yes] [--fresh] [--only <name>] [--effort low|medium|high] [--gemini]';
 
 async function main() {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { yes: { type: 'boolean' }, fresh: { type: 'boolean' }, only: { type: 'string' }, effort: { type: 'string' } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { yes: { type: 'boolean' }, fresh: { type: 'boolean' }, only: { type: 'string' }, effort: { type: 'string' }, gemini: { type: 'boolean' } } });
   const folder = positionals[0] ? resolve(positionals[0]) : '';
   if (!folder || !existsSync(folder)) {
     console.log(USAGE);
@@ -257,9 +302,10 @@ async function main() {
     console.log(`No photos in ${folder}.`);
     return;
   }
-  const keptDir = join(folder, '.reads');
   // --effort tries the cheap looks at another effort than .env.local sets.
   const env = { ...settings(), ...(values.effort ? { READ_EFFORT: values.effort } : {}) };
+  const provider = providerFor(!!values.gemini, env);
+  const keptDir = join(folder, provider.reads);
   const keptFile = (photo: string) => join(keptDir, `${photo}.json`);
   const kept = new Map<string, Kept>();
   for (const photo of photos) {
@@ -270,7 +316,7 @@ async function main() {
   const today = new Date().toISOString().slice(0, 10);
   let firstSights = { photos: 0, parts: [0, 0], wires: [0, 0], after: [0, 0] };
   const toRead = photos.filter((p) => !kept.has(p));
-  const looks = looksFrom(env);
+  const { looks } = provider;
   console.log(`${photos.length} photo${photos.length === 1 ? '' : 's'} in ${folder}: ${photos.length - toRead.length} read before, ${toRead.length} to read.`);
   if (toRead.length) {
     // What a look cost here before, on average, or else what the typical tokens cost.
@@ -286,8 +332,8 @@ async function main() {
       `Reading them costs about ${dollars(n * cheap)} if the two looks by ${looks[1].model} agree on each, ${dollars(n * (cheap + closer))} if each needs a third look by ${looks[3].model}, as hand drawings mostly do, and up to ${dollars(n * (2 * cheap + closer))} if every page also lies turned and is read again upright.`,
     );
     if (!values.yes) console.log('Nothing was sent. Add --yes to read them.');
-    else if (!env.ANTHROPIC_API_KEY?.trim()) {
-      console.log('There is no ANTHROPIC_API_KEY in .env.local.');
+    else if (!provider.key?.trim()) {
+      console.log(`There is no ${provider.keyName} in .env.local.`);
       process.exitCode = 1;
       return;
     }
@@ -323,7 +369,7 @@ async function main() {
     try {
       if (fresh) pictureFor();
       const started = Date.now();
-      outcome = await readSchematic(readersFor(record, buy, pictureFor, env), catalog);
+      outcome = await readSchematic(readersFor(record, buy, pictureFor, provider), catalog);
       if (fresh) waited = Math.round((Date.now() - started) / 1000);
     } catch (e) {
       const said = String((e as { stderr?: unknown }).stderr ?? '').trim().split(/\r?\n/)[0];
@@ -407,8 +453,8 @@ async function main() {
     '',
     ...blocks.flatMap((b) => [b, '']),
   ].join('\n');
-  writeFileSync(join(folder, 'results.md'), report);
-  console.log(`\nResults: ${join(folder, 'results.md')}${spent ? `. This run cost about ${dollars(spent)}.` : ''}`);
+  writeFileSync(join(folder, provider.results), report);
+  console.log(`\nResults: ${join(folder, provider.results)}${spent ? `. This run cost about ${dollars(spent)}.` : ''}`);
 }
 
 await main();

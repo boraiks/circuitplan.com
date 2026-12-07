@@ -37,7 +37,8 @@ test("a chip's flip-flops taken the other way round are right, but a pin on the 
 });
 
 test("an AND gate's inputs taken the other way round are right; an op-amp's are not", () => {
-  const parts = (part: string) => [chip('U1', part), r('R1'), r('R2'), r('R3')];
+  // Resistors that differ, so that swapping two of them cannot make a wire right.
+  const parts = (part: string): Part[] => [chip('U1', part), r('R1'), { ref: 'R2', kind: 'resistor', value: '2k' }, { ref: 'R3', kind: 'resistor', value: '3k' }];
   const and = answer(parts('7408'), { A: ['R1.2', 'U1.1'], B: ['R2.2', 'U1.2'], Y: ['U1.3', 'R3.1'] });
   assert.equal(score(reading(parts('SN74LS08N'), { A: ['R1.2', 'U1.1B'], B: ['R2.2', 'U1.1A'], Y: ['U1.1Y', 'R3.1'] }), and, catalog).wiresWrong, 0);
 
@@ -53,6 +54,37 @@ test('a wire read wrong stays wrong, whatever legs, inputs or flip-flops are tak
   const s = score(reading(parts, { A: ['R1.2', 'U1.1B', 'R3.1'], B: ['R2.2', 'U1.1A'], Y: ['U1.1Y'] }), and, catalog);
   assert.equal(s.wiresWrong, 2);
   assert.equal(s.wiresWrongAfter, 2);
+});
+
+test('alike parts on a drawing without names are told apart by their wires', () => {
+  // Two 10k resistors and two inverters, numbered the other way round by the reading.
+  const k = (ref: string): Part => ({ ref, kind: 'resistor', value: '10k' });
+  const drawn = answer([k('R1'), k('R2'), chip('G1', 'inverter'), chip('G2', 'inverter')], { A: ['R1.2', 'G1.IN1'], B: ['R2.2', 'G2.IN1'], Y: ['G1.OUT', 'G2.OUT'] });
+  const read = reading([k('R1'), k('R2'), chip('U1', 'inverter'), chip('U2', 'inverter')], { A: ['R2.1', 'U2.IN1'], B: ['R1.2', 'U1.IN1'], Y: ['U1.OUT', 'U2.OUT'] });
+  const s = score(read, drawn, catalog);
+  assert.deepEqual([s.parts, s.partsRight, s.wiresWrong], [[], 4, 0]);
+  // Unlike parts are never swapped to make a wire right.
+  const unlike = answer([r('R1'), k('R2')], { A: ['R1.2', 'R2.1'] });
+  assert.equal(score(reading([r('R1'), k('R2')], { A: ['R1.2', 'R1.1'] }), unlike, catalog).wiresWrong, 2);
+});
+
+test('a gate drawn without a part number is paired by its kind, and its inputs may be swapped', () => {
+  const drawn = answer([chip('G1', 'OR gate'), chip('G2', 'AND gate'), r('R1')], { A: ['R1.2', 'G2.IN2'], Y: ['G1.OUT', 'G2.IN1'] });
+  const read = reading([chip('U1', 'AND gate'), chip('U2', 'OR gate'), r('R1')], { A: ['R1.2', 'U1.IN1'], Y: ['U2.OUT', 'U1.IN2'] });
+  const s = score(read, drawn, catalog);
+  assert.deepEqual([s.parts, s.wiresWrong], [[], 0]);
+  // An op-amp's are not.
+  const two = [chip('U1', 'op-amp'), r('R1'), { ref: 'R2', kind: 'resistor', value: '2k' } as Part];
+  const opamp = answer(two, { P: ['R1.2', 'U1.IN+'], M: ['R2.2', 'U1.IN-'] });
+  assert.equal(score(reading(two, { P: ['R1.2', 'U1.IN-'], M: ['R2.2', 'U1.IN+'] }), opamp, catalog).wiresWrong, 4);
+});
+
+test('a battery written +9V is a 9V battery, and a part with no value printed takes any value read', () => {
+  const drawn = answer([{ ref: 'BT1', kind: 'battery', value: '9V' }, { ref: 'R1', kind: 'resistor' }], { A: ['BT1.+', 'R1.1'], B: ['BT1.-', 'R1.2'] });
+  const read = reading([{ ref: 'BT1', kind: 'battery', value: '+9V' }, { ref: 'R1', kind: 'resistor', value: '1k' }], { A: ['BT1.+', 'R1.1'], B: ['BT1.-', 'R1.2'] });
+  assert.equal(score(read, drawn, catalog).partsRight, 2);
+  const wrong = reading([{ ref: 'BT1', kind: 'battery', value: '12V' }, { ref: 'R1', kind: 'resistor' }], { A: ['BT1.+', 'R1.1'], B: ['BT1.-', 'R1.2'] });
+  assert.deepEqual(score(wrong, drawn, catalog).parts, ['BT1: value 12V, is 9V']);
 });
 
 test('a first sight is taken once, from the first read, with the code it was read with', () => {

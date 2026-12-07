@@ -2,6 +2,7 @@
 // which parts are right, which wires are joined or split wrongly, and what the questions on the Check
 // screen catch. Kept apart from the tool, which reads photos and costs money, so it can be tested.
 
+import { batteryVolts } from '../core/src/battery.ts';
 import { CIRCUIT_FORMAT, SAME_ENDS } from '../core/src/circuit.ts';
 import type { Circuit, Doubt, Part, PartKind } from '../core/src/circuit.ts';
 import type { Catalog, CatalogEntry } from '../core/src/catalog.ts';
@@ -30,8 +31,16 @@ function sameValue(x?: string, y?: string): boolean {
   const u = parseValue(x);
   const v = parseValue(y);
   if (u !== undefined && v !== undefined) return Math.abs(u - v) <= 1e-9 * Math.max(Math.abs(u), Math.abs(v));
+  // A battery's voltage, written "9V" or "+9V".
+  const volts = (s: string) => (/v$/i.test(s.trim()) ? batteryVolts(s) : undefined);
+  const [a, b] = [volts(x), volts(y)];
+  if (a !== undefined && b !== undefined) return a === b;
   return x.toLowerCase() === y.toLowerCase();
 }
+// Parts that are the same as far as the drawing says: which is which is anyone's guess where it names neither.
+const alike = (x: Part, y: Part, catalog: Catalog) => x.kind === y.kind && sameValue(x.value, y.value) && samePart(x.part, y.part, catalog);
+// A gate drawn without a part number, as the reading names it ("OR gate", "3-input NAND gate"), whose inputs may be swapped.
+const UNNAMED_GATE = /^(?:\d+-input )?(?:AND|OR|NAND|NOR|XOR|XNOR) gate$/i;
 function samePart(x: string | undefined, y: string | undefined, catalog: Catalog): boolean {
   if (!x || !y) return !x && !y;
   const a = catalog.entry(x) ?? matchPart(x, catalog).entry;
@@ -60,7 +69,7 @@ export function parseAnswer(json: unknown, catalog: Catalog): { answer: Answer; 
 }
 
 // Which read part is which part of the answer: the same ref, then the same kind and value, then
-// the same kind.
+// the same kind. Parts alike on the drawing are sorted out by their wires later (score()).
 function pairUp(read: Part[], answer: Part[], catalog: Catalog): Map<string, Part> {
   const pairs = new Map<string, Part>();
   const taken = new Set<string>();
@@ -95,23 +104,7 @@ export interface Score {
 
 export function score(read: Circuit, answer: Answer, catalog: Catalog): Score {
   const pairs = pairUp(read.parts, answer.parts, catalog);
-  const parts: string[] = [];
-  let partsRight = 0;
-  for (const r of read.parts) {
-    const a = pairs.get(r.ref);
-    if (!a) {
-      parts.push(`extra part ${describe(r)}`);
-      continue;
-    }
-    const wrong: string[] = [];
-    if (r.kind !== a.kind) wrong.push(`kind ${r.kind}, is ${a.kind}`);
-    else if (r.kind === 'ic' && !samePart(r.part, a.part, catalog)) wrong.push(`part ${r.part ?? 'none'}, is ${a.part ?? 'none'}`);
-    if (r.kind !== 'ic' && !sameValue(r.value, a.value)) wrong.push(`value ${r.value ?? 'none'}, is ${a.value ?? 'none'}`);
-    if (wrong.length) parts.push(`${a.ref}${r.ref !== a.ref ? ` (read as ${r.ref})` : ''}: ${wrong.join('; ')}`);
-    else partsRight++;
-  }
   const paired = new Set([...pairs.values()].map((a) => a.ref));
-  for (const a of answer.parts) if (!paired.has(a.ref)) parts.push(`missing part ${describe(a)}`);
 
   // Only pins of parts both have count: a missing part is already counted above.
   const answerNet = new Map<string, number>();
@@ -135,6 +128,10 @@ export function score(read: Circuit, answer: Answer, catalog: Catalog): Score {
   const SWAPPABLE = new Set(['and', 'or', 'nand', 'nor', 'xor', 'xnor']);
   const inputsOf = (a: Part): string[][] => {
     const entry = a.kind === 'ic' ? entryOf(a, catalog) : undefined;
+    if (!entry && a.kind === 'ic' && UNNAMED_GATE.test(a.part ?? '')) {
+      const ins = [...new Set(answer.nets.flatMap((n) => n.pins).filter((p) => refOf(p) === a.ref && /^IN\d+$/.test(legOf(p))).map(legOf))];
+      return ins.length > 1 ? [ins] : [];
+    }
     if (!entry?.gate || !SWAPPABLE.has(entry.gate)) return [];
     return [...unitsOf(entry).values()].map((pins) => pins.filter((p) => p.type === 'input').map((p) => p.name.toUpperCase())).filter((l) => l.length > 1);
   };
@@ -160,8 +157,21 @@ export function score(read: Circuit, answer: Answer, catalog: Catalog): Score {
     for (const net of mapped(read)) for (let i = 0; i < net.length; i++) for (let j = i + 1; j < net.length; j++) if (answerNet.has(net[i]) && answerNet.get(net[i]) === answerNet.get(net[j])) n++;
     return n;
   };
-  for (let round = 0; round < 3; round++) {
+  for (let round = 0; round < 8; round++) {
     let changed = false;
+    // On a drawing without names, which of two alike parts is which is anyone's guess too: two read
+    // parts swap the answer parts they are taken for where the wires agree better that way.
+    const readRefs = [...pairs.keys()];
+    for (const [i, x] of readRefs.entries()) {
+      for (const y of readRefs.slice(i + 1)) {
+        const [ax, ay] = [pairs.get(x)!, pairs.get(y)!];
+        if (!alike(ax, ay, catalog)) continue;
+        const before = agreement();
+        pairs.set(x, ay).set(y, ax);
+        if (agreement() > before) changed = true;
+        else pairs.set(x, ax).set(y, ay);
+      }
+    }
     for (const a of answer.parts) {
       if (!paired.has(a.ref)) continue;
       const chip = piecesOf(a);
@@ -203,6 +213,24 @@ export function score(read: Circuit, answer: Answer, catalog: Catalog): Score {
     }
     if (!changed) break;
   }
+
+  // Parts. A value is only checked where the drawing prints one.
+  const parts: string[] = [];
+  let partsRight = 0;
+  for (const r of read.parts) {
+    const a = pairs.get(r.ref);
+    if (!a) {
+      parts.push(`extra part ${describe(r)}`);
+      continue;
+    }
+    const wrong: string[] = [];
+    if (r.kind !== a.kind) wrong.push(`kind ${r.kind}, is ${a.kind}`);
+    else if (r.kind === 'ic' && !samePart(r.part, a.part, catalog)) wrong.push(`part ${r.part ?? 'none'}, is ${a.part ?? 'none'}`);
+    if (r.kind !== 'ic' && a.value !== undefined && !sameValue(r.value, a.value)) wrong.push(`value ${r.value ?? 'none'}, is ${a.value}`);
+    if (wrong.length) parts.push(`${a.ref}${r.ref !== a.ref ? ` (read as ${r.ref})` : ''}: ${wrong.join('; ')}`);
+    else partsRight++;
+  }
+  for (const a of answer.parts) if (!paired.has(a.ref)) parts.push(`missing part ${describe(a)}`);
 
   // Wires: a read wire that joins pins the answer keeps apart, and an answer wire the read split.
   const wiresOf = (c: Circuit) => {

@@ -43,7 +43,7 @@ export function looksFrom(env: ReadEnv): Record<Look, { model: string; effort: E
 }
 
 // The second look is asked in other words, so that it goes about it another way.
-const ASK: Record<Look, string> = {
+export const ASK: Record<Look, string> = {
   0: 'Which way does the page lie?',
   1: 'Read this schematic.',
   2: 'Read this schematic. Go pin by pin: follow the line from each pin to every place it ends.',
