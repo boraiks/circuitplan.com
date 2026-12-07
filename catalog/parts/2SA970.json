@@ -1,0 +1,38 @@
+{
+  "id": "2SA970",
+  "kind": "ic",
+  "description": "PNP transistor",
+  "manufacturer": "Foshan Blue Rocket Electronics",
+  "partNumber": "2SA970",
+  "printedAs": ["A970", "2SA970-GR", "2SA970-BL"],
+  "note": "The middle leg is the collector (not the base as on a 2N3906), though one maker's datasheet shows the base there, so if it does not work, check the legs with a meter.",
+  "family": "transistor",
+  "polarity": "pnp",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "E", "type": "terminal" },
+    { "number": 2, "name": "C", "type": "terminal" },
+    { "number": 3, "name": "B", "type": "terminal" }
+  ],
+  "source": {
+    "title": "2SA970, Silicon PNP transistor in a TO-92 plastic package",
+    "document": "2SA970 data sheet",
+    "revision": "Rev. E, March 2016",
+    "url": "https://www.fsbrec.com/pdf/2SA970.pdf",
+    "pinoutPage": 4,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "Page 1 lists pin 1 base, pin 2 collector, pin 3 emitter. The package drawing on page 4 numbers the pins 3, 2, 1 from left to right with the flat side in front, so from the left they are emitter, collector, base"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read the pin list on page 1 and the package drawing on page 4 of the PDF. Blue Rocket numbers the pins from the right, which its 2SC1815 and S8050 sheets confirm."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model without seeing this file, from the pin list on page 1 counted from the right and from CDIL's CSA970/CSC2240 sheet, which also counts from the right. Both gave emitter, collector, base from the left."
+    }
+  ]
+}

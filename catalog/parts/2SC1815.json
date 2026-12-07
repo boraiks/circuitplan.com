@@ -1,0 +1,38 @@
+{
+  "id": "2SC1815",
+  "kind": "ic",
+  "description": "NPN transistor",
+  "manufacturer": "Unisonic Technologies",
+  "partNumber": "2SC1815",
+  "printedAs": ["C1815", "2SC1815-O", "2SC1815-Y", "2SC1815-GR", "2SC1815-BL", "C1815-Y", "C1815-GR"],
+  "note": "The middle leg is the collector, not the base as on a 2N3904.",
+  "family": "transistor",
+  "polarity": "npn",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "E", "type": "terminal" },
+    { "number": 2, "name": "C", "type": "terminal" },
+    { "number": 3, "name": "B", "type": "terminal" }
+  ],
+  "source": {
+    "title": "2SC1815 NPN Silicon Transistor",
+    "document": "QW-R201-006.Q",
+    "revision": "Rev. Q, 2024",
+    "url": "https://www.unisonic.com.tw/datasheet/2SC1815.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "Pin table: 1 emitter, 2 collector, 3 base. The TO-92 drawing marks pin 1, which is on the left with the flat side in front"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read the pin table and the TO-92 drawing on page 1 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the page named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

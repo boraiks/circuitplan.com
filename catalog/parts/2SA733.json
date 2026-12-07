@@ -1,0 +1,40 @@
+{
+  "id": "2SA733",
+  "kind": "ic",
+  "description": "PNP transistor",
+  "manufacturer": "Renesas Electronics",
+  "partNumber": "2SA733",
+  "printedAs": ["A733", "2SA733-R", "2SA733-Q", "2SA733-P"],
+  "note": "The middle leg is the collector, not the base as on a 2N3906.",
+  "family": "transistor",
+  "polarity": "pnp",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "E", "type": "terminal" },
+    { "number": 2, "name": "C", "type": "terminal" },
+    { "number": 3, "name": "B", "type": "terminal" }
+  ],
+  "source": {
+    "title": "PNP Silicon Transistor 2SA733",
+    "document": "D10868EJ7V0DS00",
+    "revision": "7th edition, March 2004",
+    "url": "https://www.renesas.com/en/document/dst/2sa733-data-sheet",
+    "pinoutPage": 3,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "Package drawing: 1 emitter, 2 collector, 3 base. The end view below the front view has its flat edge next to the front view, so pins 1, 2, 3 run left to right with the flat side in front",
+    "packagePage": 3,
+    "packageReference": "TO-92 (SC-43B): body at most 5.2 mm wide and 4.2 mm deep; leads 1.27 mm apart"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read the package drawing and the pin list on page 3 of the PDF (pages 1 and 2 are Renesas notices)."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the page named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

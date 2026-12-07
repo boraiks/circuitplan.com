@@ -1,0 +1,37 @@
+{
+  "id": "S9012",
+  "kind": "ic",
+  "description": "PNP transistor",
+  "manufacturer": "Unisonic Technologies",
+  "partNumber": "9012",
+  "printedAs": ["S9012-G", "S9012-H", "S9012-I"],
+  "family": "transistor",
+  "polarity": "pnp",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "E", "type": "terminal" },
+    { "number": 2, "name": "B", "type": "terminal" },
+    { "number": 3, "name": "C", "type": "terminal" }
+  ],
+  "source": {
+    "title": "9012 PNP Silicon Epitaxial Transistor",
+    "document": "QW-R201-029.B",
+    "revision": "Rev. B, 2014",
+    "url": "https://www.unisonic.com.tw/datasheet/9012.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "Pin table: 1 emitter, 2 base, 3 collector. The TO-92 drawing marks pin 1, which is on the left with the flat side in front"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read the pin table and the TO-92 drawing on page 1 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the page named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

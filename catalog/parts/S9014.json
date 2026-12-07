@@ -1,0 +1,37 @@
+{
+  "id": "S9014",
+  "kind": "ic",
+  "description": "NPN transistor",
+  "manufacturer": "Unisonic Technologies",
+  "partNumber": "9014",
+  "printedAs": ["S9014-A", "S9014-B", "S9014-C", "S9014-D"],
+  "family": "transistor",
+  "polarity": "npn",
+  "package": { "type": "TO-92", "pins": 3 },
+  "pins": [
+    { "number": 1, "name": "E", "type": "terminal" },
+    { "number": 2, "name": "B", "type": "terminal" },
+    { "number": 3, "name": "C", "type": "terminal" }
+  ],
+  "source": {
+    "title": "9014 NPN Silicon Transistor",
+    "document": "QW-R201-031.C",
+    "revision": "Rev. C, 2014",
+    "url": "https://www.unisonic.com.tw/datasheet/9014.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "FLAT_SIDE_TOWARDS_YOU",
+    "pinoutReference": "Pin table: 1 emitter, 2 base, 3 collector. The TO-92 drawing marks pin 1, which is on the left with the flat side in front"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read the pin table and the TO-92 drawing on page 1 of the PDF."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read again by another AI model from the page named above, without seeing this file. All pin names and numbers were the same."
+    }
+  ]
+}

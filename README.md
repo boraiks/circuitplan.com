@@ -40,7 +40,7 @@ your photo before you build.
 
 ## What it knows
 
-- **453 parts**, from resistors and 555s to logic chips, op-amps and MOSFETs. Every pin comes from the
+- **465 parts**, from resistors and 555s to logic chips, op-amps and MOSFETs. Every pin comes from the
   maker's datasheet, read at least twice. The list is in [`catalog/`](catalog/).
 - **Microcontroller boards.** The Arduino Uno and two ESP32 boards lie beside the breadboard; the
   Arduino Nano and the Raspberry Pi Pico sit on it.
