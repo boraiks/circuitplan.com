@@ -1,6 +1,8 @@
 // Turns a placement into the build guide: one action per step, in an order that works
-// with real hands: rails, chips, flat wires, then parts from lowest to tallest, then a
-// check before the supply goes on.
+// with real hands: rails, chips, then the wires and the parts from lowest to tallest, then a
+// check before the supply goes on. Flat wires go in before the parts, which lie on top of them;
+// jumper wires after the parts, so that their arches are not in the way of hands and eyes. The
+// wires from a board beside the breadboard are always jumper wires, so they always come last.
 
 import { fromUsb, malePins, whereOn } from './beside.ts';
 import { withBoardPower } from './boards.ts';
@@ -22,8 +24,17 @@ import type { BesidePackage, PackageType } from './packages.ts';
 import type { Placement, PlacedJumper } from './place.ts';
 import { formatFarads, formatHenries, formatOhms, parseValue } from './values.ts';
 
-export type StepGroup = 'Kit' | 'Power' | 'Chips' | 'Wires' | 'Parts' | 'Check';
+// Jumpers: with flat wires, the jumper wires from a board beside the breadboard, after the parts.
+export type StepGroup = 'Kit' | 'Power' | 'Chips' | 'Wires' | 'Parts' | 'Jumpers' | 'Check';
 export const STEP_GROUPS: readonly StepGroup[] = ['Kit', 'Power', 'Chips', 'Wires', 'Parts', 'Check'];
+
+// The groups in the order these steps take them: with jumper wires the parts come before the wires.
+export function groupOrder(steps: BuildStep[]): readonly StepGroup[] {
+  const parts = steps.findIndex((s) => s.group === 'Parts');
+  const wires = steps.findIndex((s) => s.group === 'Wires');
+  const order: readonly StepGroup[] = parts >= 0 && wires >= 0 && parts < wires ? ['Kit', 'Power', 'Chips', 'Parts', 'Wires', 'Check'] : STEP_GROUPS;
+  return steps.some((s) => s.group === 'Jumpers') ? [...order.slice(0, -1), 'Jumpers', 'Check'] : order;
+}
 
 // One line of the parts list: what it is, how many, and enough to draw it.
 export interface KitItem {
@@ -185,16 +196,18 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     kit,
   });
 
+  const flatWires = placement.wires === 'flat';
   // What sits in a strip, for explaining where a wire goes.
-  const describeStrip = (h: Hole): string | undefined => {
+  const describeStrip = (h: Hole, partsIn = !flatWires): string | undefined => {
     const same = (o: Hole) => o.col === h.col && halfOf(o.row) === halfOf(h.row);
     for (const ic of placement.ics) {
       const pin = ic.pins.find((p) => same(p.hole));
       if (pin) return `${ic.ref} pin ${pin.number} (${pin.name})`;
     }
-    // Parts go in after the wires, so name the strip they will use.
+    // With flat wires the parts go in after them, so name the strip a part will use; with jumper
+    // wires the part is there already.
     const legs = placement.parts.flatMap((p) => p.legs.filter((l) => same(l.hole)).map(() => p.ref));
-    return legs.length ? `the strip for ${legs.join(' and ')}` : undefined;
+    return legs.length ? `the strip ${partsIn ? 'of' : 'for'} ${legs.join(' and ')}` : undefined;
   };
 
   // The first flat wire's step says how one goes in.
@@ -294,15 +307,18 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     });
   }
 
-  // Flat wires before parts, so nothing has to be threaded under a part later.
+  // The wires and the parts are put in order once both are known (see the top of this file).
+  const wireSteps: BuildStep[] = [];
+  const partSteps: BuildStep[] = [];
+  const boardSteps: BuildStep[] = [];
   const byColumn = (a: PlacedJumper, b: PlacedJumper) => a.from.col - b.from.col || a.to.col - b.to.col;
   const taps = placement.jumpers.filter((j) => j.purpose === 'rail-tap').sort(byColumn);
   const links = placement.jumpers.filter((j) => j.purpose === 'link').sort(byColumn);
   for (const j of [...taps, ...links]) {
     const ends = [j.from, j.to];
-    const what = ends.filter((p): p is Hole => p.kind === 'hole').map(describeStrip).filter(Boolean);
+    const what = ends.filter((p): p is Hole => p.kind === 'hole').map((h) => describeStrip(h)).filter(Boolean);
     const rail = ends.find((p) => p.kind === 'rail');
-    steps.push({
+    wireSteps.push({
       group: 'Wires',
       title: rail && rail.kind === 'rail' ? `Wire to the ${railLabel(rail.rail, placement).split(' (')[0]}` : 'Add a link wire',
       detail: wireDetail(j, placement),
@@ -315,7 +331,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
   }
 
   // Then the wires from the board beside the breadboard: its supply pins first, then the others in
-  // the order of their sockets.
+  // the order of their sockets. They go in after the parts, so a strip is named by what is in it.
   const pinOf = (j: PlacedJumper) => {
     const end = j.from.kind === 'socket' ? j.from : undefined;
     return end && placement.beside.find((b) => b.ref === end.ref)?.pins.find((p) => p.name === end.pin);
@@ -330,9 +346,9 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     const entry = catalog.entry(placement.beside.find((b) => b.ref === socket.ref)!.part)!;
     const type = entry.package.type as BesidePackage;
     const where = whereOn(type, pin.number);
-    const strip = j.to.kind === 'hole' ? describeStrip(j.to) : undefined;
-    steps.push({
-      group: 'Wires',
+    const strip = j.to.kind === 'hole' ? describeStrip(j.to, true) : undefined;
+    boardSteps.push({
+      group: flatWires ? 'Jumpers' : 'Wires',
       title: `Wire ${socket.ref} pin ${pin.name}`,
       detail: `${malePins(type) ? 'Female-to-male jumper wire' : 'Jumper wire'}, ${wireColour(j, placement)}`,
       at: [pointLabel(socket, placement), pointLabel(j.to, placement)],
@@ -357,7 +373,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
   let feetDone = false;
   for (const part of parts) {
     if (!feetDone && MOUNTS[part.kind]?.style !== 'axial') {
-      steps.push(...fixedFeet);
+      partSteps.push(...fixedFeet);
       feetDone = true;
     }
     const leg = (pin: string) => part.legs.find((l) => l.pin === pin)!.hole;
@@ -423,7 +439,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
       const wires = placement.jumpers.filter((j) => liesUnder(j, a, b)).length;
       if (wires) notes.push(`It lies on top of the flat ${wires === 1 ? 'wire' : 'wires'} under it.`);
     }
-    steps.push({
+    partSteps.push({
       group: 'Parts',
       title: `Place ${part.ref}${part.value ? ` (${part.value})` : ''}`,
       detail,
@@ -435,7 +451,8 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     });
   }
 
-  if (!feetDone) steps.push(...fixedFeet);
+  if (!feetDone) partSteps.push(...fixedFeet);
+  steps.push(...(flatWires ? [...wireSteps, ...partSteps] : [...partSteps, ...wireSteps]), ...boardSteps);
 
   const checklist = [...(bench.length ? ['The supply is switched off.'] : []), ...(boards.length ? ['The USB cable is unplugged.'] : [])];
   for (const b of placement.beside) {

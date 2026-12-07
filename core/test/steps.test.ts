@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { resistorBands } from '../src/bands.ts';
 import { createCatalog } from '../src/catalog.ts';
 import { placeCircuit } from '../src/place.ts';
-import { buildSteps } from '../src/steps.ts';
+import { buildSteps, groupOrder, STEP_GROUPS } from '../src/steps.ts';
+import type { BuildStep, StepGroup } from '../src/steps.ts';
 import { loadCatalogEntries, loadFixture } from './helpers.ts';
 
 const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
@@ -35,10 +36,27 @@ test('every placed thing gets exactly one step', () => {
   assert.deepEqual([...items].sort(), [...expected].sort());
 });
 
-test('groups come in build order: kit, power, chips, wires, parts, check', () => {
-  const order = ['Kit', 'Power', 'Chips', 'Wires', 'Parts', 'Check'];
-  const seen = steps().map((s) => order.indexOf(s.group));
-  assert.deepEqual(seen, [...seen].sort((a, b) => a - b));
+test('groups come in build order: parts before jumper wires, flat wires before parts', () => {
+  const circuit = loadFixture('ne555-blinker');
+  const flatPlacement = placeCircuit(circuit, catalog, undefined, { wires: 'flat' });
+  assert.equal(flatPlacement.wires, 'flat');
+  const jumper = steps();
+  const flat = buildSteps(circuit, catalog, flatPlacement);
+  const inOrder = (all: BuildStep[], order: readonly StepGroup[]) => {
+    const seen = all.map((s) => order.indexOf(s.group));
+    assert.deepEqual(seen, [...seen].sort((a, b) => a - b));
+  };
+  inOrder(jumper, ['Kit', 'Power', 'Chips', 'Parts', 'Wires', 'Check']);
+  inOrder(flat, ['Kit', 'Power', 'Chips', 'Wires', 'Parts', 'Check']);
+  // The tabs over the steps follow them.
+  assert.deepEqual(groupOrder(jumper), ['Kit', 'Power', 'Chips', 'Parts', 'Wires', 'Check']);
+  assert.deepEqual(groupOrder(flat), STEP_GROUPS);
+  // A wire to a part's strip names it: the part is in already before a jumper wire, not yet
+  // before a flat one.
+  const notes = (all: BuildStep[]) => all.filter((s) => s.group === 'Wires').flatMap((s) => s.notes).join(' ');
+  assert.match(notes(jumper), /the strip of [A-Z]+\d/);
+  assert.doesNotMatch(notes(jumper), /the strip for /);
+  assert.match(notes(flat), /the strip for [A-Z]+\d/);
 });
 
 test('flat parts go in before standing ones', () => {

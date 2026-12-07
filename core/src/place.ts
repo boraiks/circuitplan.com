@@ -13,8 +13,8 @@
 // not over the chip or a part, compact.
 //
 // With flat wires, the wires lie flat on the board along its rows and columns instead of arching
-// over it (flat.ts): the tidiest few layouts are wired that way, and the tidiest of those wins. A
-// wire with no flat way stays a jumper wire.
+// over it (flat.ts): the tidiest few layouts are wired that way, and the tidiest of those wins. The
+// wires from a board beside the breadboard stay jumper wires: they need a pin at each end.
 //
 // The result is checked by verifyPlacement, which shares no logic with this file
 // beyond the board geometry.
@@ -113,7 +113,8 @@ export interface Placement {
   parts: PlacedPart[];
   jumpers: PlacedJumper[];
   beside: PlacedBoard[];
-  // 'flat' when every wire on the breadboard is a flat one. A board is never some of each.
+  // 'flat' when every wire on the breadboard is a flat one. A board is never some of each; the
+  // wires from a board beside it are jumper wires all the same, with a pin at each end.
   wires?: WireStyle;
   // Why flat wires were asked for and the board has jumper wires instead.
   noFlat?: string;
@@ -982,12 +983,14 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
 
   // One go at all the wires: the nets asked for first, then supplies to the rails, then the other
   // nets, then the wires from a board beside the breadboard, then the bridges between the rails.
+  // With flat wires the board's wires take their holes first, so that no flat wire lies over one.
   const layWires = (first: string[]) => {
+    if (flat) boardWires();
     for (const net of new Set([...first, ...[...supplyNets].sort(), ...otherNets])) {
       (supplyNets.has(net) ? tapNet : linkNet)(net);
       wired.add(net);
     }
-    boardWires();
+    if (!flat) boardWires();
     bridges();
   };
   let first: string[] = [];
@@ -1048,9 +1051,6 @@ export function placeCircuit(drawn: Circuit, catalog: Catalog, board: BoardProfi
   }
   if (!best) throw lastError ?? new PlacementError('NO_ROOM', 'The circuit does not fit on this board.');
   if (wires === 'jumper') return best.placement;
-  // A board is all flat wires or all jumper wires, never some of each. A board beside the
-  // breadboard plugs into its wires' pins, so those are jumper wires, and then all are.
-  if (best.placement.beside.length) return { ...best.placement, noFlat: 'The wires to the board beside the breadboard need a pin at each end.' };
   // Flat wires take longer to lay: only the tidiest few layouts are wired that way, each once
   // (several ways of placing often end with the same layout).
   let flatBest: { score: number; placement: Placement } | undefined;

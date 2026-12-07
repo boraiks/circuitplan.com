@@ -109,8 +109,9 @@ test('a transistor switch with a button is read, checked and built', () => {
   // Said before the power goes on, for every part no person has checked yet.
   const check = steps.find((s) => s.checklist)!.checklist!.join(' ');
   for (const ic of placement.ics) assert.equal(check.includes(`${ic.ref} (${ic.part})`), checkedBy(catalog.entry(ic.part)!) === 'ai', ic.ref);
+  // Its jumper wires go in after the parts.
   const groups = steps.map((s) => s.group);
-  assert.ok(groups.indexOf('Parts') > groups.lastIndexOf('Wires'));
+  assert.ok(groups.lastIndexOf('Parts') < groups.indexOf('Wires'));
 });
 
 test('a transistor without a part number is not guessed', () => {

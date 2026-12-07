@@ -8,7 +8,7 @@ import type { Circuit } from '../src/circuit.ts';
 import { FlatRouter } from '../src/flat.ts';
 import { placeCircuit } from '../src/place.ts';
 import type { Placement } from '../src/place.ts';
-import { buildSteps } from '../src/steps.ts';
+import { buildSteps, groupOrder } from '../src/steps.ts';
 import { verifyPlacement } from '../src/verify.ts';
 import { loadCatalogEntries, loadFixture } from './helpers.ts';
 
@@ -30,10 +30,7 @@ const flat = new Map(all.map(([name, circuit]) => [name, placeCircuit(circuit, c
 // An empty board, for the router on its own: nothing taken, no bodies.
 const emptyRouter = (taken: Set<string> = new Set()) => new FlatRouter(FULL_830, (p: Point) => (taken.has(pointKey(p)) ? undefined : 0.15), []);
 
-// The circuit that can't have flat wires: an Arduino's wires need pins.
-const NOT_FLAT = ['arduino-blink.json'];
-
-test('a board asked for with flat wires has only flat wires, or only jumper wires and says why', () => {
+test('a board asked for with flat wires has flat wires on the breadboard, or only jumper wires and says why', () => {
   for (const [name, circuit] of all) {
     const placement = flat.get(name)!;
     const paths = placement.jumpers.filter((j) => j.path).length;
@@ -42,29 +39,50 @@ test('a board asked for with flat wires has only flat wires, or only jumper wire
       assert.equal(placement.wires, undefined, name);
     } else {
       assert.equal(placement.wires, 'flat', name);
-      assert.equal(paths, placement.jumpers.length, `${name}: every wire is flat`);
+      // Only the wires from a board beside the breadboard are jumper wires: they need a pin at each end.
+      for (const j of placement.jumpers) assert.equal(!j.path, j.purpose === 'board', `${name} ${j.id}`);
     }
     assert.deepEqual(verifyPlacement(circuit, catalog, placement), [], name);
   }
 });
 
-test('every test circuit but the Arduino one gets flat wires', () => {
+test('every test circuit gets flat wires', () => {
   assert.deepEqual(
     all.filter(([name]) => flat.get(name)!.noFlat).map(([name]) => name),
-    NOT_FLAT,
+    [],
   );
 });
 
+test("with flat wires, an Arduino's wires are jumper wires and go in last, after the parts", () => {
+  const circuit = all.find(([n]) => n === 'arduino-blink.json')![1];
+  const placement = flat.get('arduino-blink.json')!;
+  assert.equal(placement.wires, 'flat');
+  const fromBoard = placement.jumpers.filter((j) => j.purpose === 'board');
+  assert.equal(fromBoard.length, 2);
+  assert.ok(fromBoard.every((j) => !j.path));
+  assert.ok(placement.jumpers.some((j) => j.path));
+  const steps = buildSteps(circuit, catalog, placement);
+  const groups = steps.map((s) => s.group);
+  assert.ok(groups.lastIndexOf('Wires') < groups.indexOf('Parts'));
+  assert.ok(groups.lastIndexOf('Parts') < groups.indexOf('Jumpers'));
+  assert.deepEqual(groupOrder(steps), ['Kit', 'Power', 'Chips', 'Wires', 'Parts', 'Jumpers', 'Check']);
+  const d13 = steps.find((s) => s.title === 'Wire U1 pin D13')!;
+  assert.equal(d13.group, 'Jumpers');
+  assert.match(d13.detail, /^Jumper wire/);
+  // The parts are in by then, so the strip is named by what is in it.
+  assert.match(d13.notes[1], /the strip of R1/);
+  const kit = steps[0].kit!.map((k) => k.label);
+  assert.ok(kit.includes('Flat wire') && kit.includes('Jumper wire'), kit.join(', '));
+});
+
 test('where flat wires do not fit, the board is the one laid out for jumper wires', () => {
-  const arduino = flat.get('arduino-blink.json')!;
-  assert.match(arduino.noFlat!, /board beside the breadboard need a pin at each end/);
-  const { noFlat, ...rest } = arduino;
-  assert.ok(noFlat);
-  assert.deepEqual(rest, placeCircuit(all.find(([n]) => n === 'arduino-blink.json')![1], catalog));
   // The counter on a half-size board: no room to move its chips apart for the wires.
   const counter = all.find(([n]) => n === 'stress/seven-segment-counter.json')![1];
   const half = placeCircuit(counter, catalog, HALF_400, { wires: 'flat' });
   assert.match(half.noFlat!, /too crowded/);
+  const { noFlat, ...rest } = half;
+  assert.ok(noFlat);
+  assert.deepEqual(rest, placeCircuit(counter, catalog, HALF_400));
   assert.ok(half.jumpers.every((j) => !j.path));
   assert.deepEqual(verifyPlacement(counter, catalog, half), []);
 });

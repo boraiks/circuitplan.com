@@ -89,6 +89,10 @@ const END_PLASTIC = 0x141517;
 // the wire leaves.
 const WIRE_END = { lift: 0.55, high: 5 / 2.54, wide: 0.56, pin: 0.09 };
 const END_TOP = WIRE_END.lift + WIRE_END.high;
+// A jumper wire arches about a third as high as it is long, as a bendy wire does, but at least
+// this high and, unless something is in its way, no higher than 5 pitches (12.7 mm), so that it
+// hides little of the board behind it.
+const ARCH = { least: 1.2, part: 0.36, most: 5 };
 // Wires that would touch are lifted over each other, this far apart at least, but no higher
 // than this.
 const WIRE_GAP = 0.3;
@@ -1287,7 +1291,7 @@ export class BoardScene {
       const z = az + ((bz - az) * s) / len;
       for (const o of this.obstacles) if (!under.includes(o) && lineCrosses(o.fp, x, z, x, z, WIRE_RADIUS)) under.push(o);
     }
-    const shape = { a, b, len, out, under, h: springy ? 0 : Math.min(3.4, Math.max(1.2, 0.9 + 0.16 * len)), points: [], pinA, pinB, maleA, maleB, springy };
+    const shape = { a, b, len, out, under, h: springy ? 0 : Math.min(ARCH.most, Math.max(ARCH.least, ARCH.part * len)), points: [], pinA, pinB, maleA, maleB, springy };
     this.clearBodies(shape);
     this.clearTall(shape);
     return shape;
@@ -1346,7 +1350,7 @@ export class BoardScene {
   }
 
   private route(w: WireShape): void {
-    w.points = w.springy ? springPoints(w.a, w.b, WIRE_TIP, w.h) : archPoints(w.a, w.b, WIRE_TIP, w.h, w.out);
+    w.points = w.springy ? springPoints(w.a, w.b, WIRE_TIP, w.h) : archPoints(w.a, w.b, WIRE_TIP, w.h);
   }
 
   // Raises a wire a step, or widens its curve. False when it can go no higher.
@@ -1357,26 +1361,25 @@ export class BoardScene {
     return true;
   }
 
-  // Raises a wire over the bodies in its way. Raising it can bring a body it used to slip under
-  // into the way, so repeat.
+  // Raises a wire over the bodies in its way, checked point by point away from its ends, where it
+  // rises straight out of its hole. Raising it can bring a body it used to slip under into the
+  // way, so it is checked again each time. A springy wire widens its curve, within WIRE_MAX; an
+  // arch goes as high as it must.
   private clearBodies(w: WireShape): void {
-    if (w.springy) {
-      // A springy wire is no simple arch, so it is checked point by point, away from its ends.
-      this.route(w);
-      const away = (p: THREE.Vector3) => Math.hypot(p.x - w.a.x, p.z - w.a.z) > w.out && Math.hypot(p.x - w.b.x, p.z - w.b.z) > w.out;
-      const hit = () =>
-        w.points.find(
-          (p) => away(p) && w.under.some((o) => p.y + WIRE_RADIUS + 0.05 > o.bottom && p.y - WIRE_RADIUS < o.top + 0.3 && lineCrosses(o.fp, p.x, p.z, p.x, p.z, WIRE_RADIUS)),
-        );
-      for (let pass = 0; pass < 24 && hit() && this.raise(w); pass++);
-      return;
+    this.route(w);
+    const away = (p: THREE.Vector3) => Math.hypot(p.x - w.a.x, p.z - w.a.z) > w.out && Math.hypot(p.x - w.b.x, p.z - w.b.z) > w.out;
+    const hit = () =>
+      w.points.some(
+        (p) => away(p) && w.under.some((o) => p.y + WIRE_RADIUS + 0.05 > o.bottom && p.y - WIRE_RADIUS < o.top + 0.3 && lineCrosses(o.fp, p.x, p.z, p.x, p.z, WIRE_RADIUS)),
+      );
+    for (let pass = 0; pass < 40 && hit(); pass++) {
+      if (w.springy) {
+        if (!this.raise(w)) return;
+      } else {
+        w.h += 0.25;
+        this.route(w);
+      }
     }
-    for (let pass = 0; pass < 4; pass++) {
-      const inTheWay = w.under.filter((o) => w.h + WIRE_RADIUS + 0.05 > o.bottom && 0.85 * w.h - WIRE_RADIUS < o.top + 0.3);
-      if (!inTheWay.length) break;
-      w.h = (Math.max(...inTheWay.map((o) => o.top)) + 0.3 + WIRE_RADIUS) / 0.85;
-    }
-    w.points = archPoints(w.a, w.b, WIRE_TIP, w.h, w.out);
   }
 
   // All the wires, none through another: where two would touch, the one that is higher there is

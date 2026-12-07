@@ -52,24 +52,20 @@ function joined(kit: ModelKit, parts: THREE.BufferGeometry[]): THREE.BufferGeome
   return geo;
 }
 
-// The middle of a jumper wire's insulated part. It comes straight up from both ends, `low` above
-// them, and arches over to `high`; `out` from each end it is already at 0.85 of that height. The
-// ends can be at different heights, a socket on a board beside the breadboard and a hole in it:
-// the arch then stands on the straight line between them.
-export function archPoints(a: THREE.Vector3, b: THREE.Vector3, low: number, high: number, out: number): THREE.Vector3[] {
-  const len = Math.hypot(b.x - a.x, b.z - a.z);
+// The middle of a jumper wire's insulated part: one round arch, as a bendy wire stands between
+// two holes. It comes straight up from both ends, `low` above them, and bows over to `high` in the
+// middle, a little squarer than half an ellipse so that it is already high soon after it leaves
+// its hole. The ends can be at different heights, a socket on a board beside the breadboard and a
+// hole in it: the arch then stands on the straight line between them.
+const ROUND = 2.4;
+export function archPoints(a: THREE.Vector3, b: THREE.Vector3, low: number, high: number): THREE.Vector3[] {
   const rise = high - low;
-  // Mostly a steep shoulder at each end, and a little of one wide bow, so long wires aren't flat.
-  const bow = 0.13;
-  const edge = 1 - (2 * out) / len;
-  const there = Math.min(0.95, Math.max(0.5, ((0.85 * high - low) / rise - bow * (1 - edge * edge)) / (1 - bow)));
-  const power = Math.max(2, Math.log(1 - there * there) / Math.log(edge));
   const n = 48;
   return Array.from({ length: n + 1 }, (_, i) => {
     const t = (i / n) * Math.PI;
-    const u = Math.sign(Math.cos(t)) * Math.abs(Math.cos(t)) ** (2 / power);
+    const u = Math.sign(Math.cos(t)) * Math.abs(Math.cos(t)) ** (2 / ROUND);
     const s = (1 - u) / 2;
-    return a.clone().lerp(b, s).setY(a.y + (b.y - a.y) * s + low + rise * ((1 - bow) * Math.sin(t) + bow * (1 - u * u)));
+    return a.clone().lerp(b, s).setY(a.y + (b.y - a.y) * s + low + rise * Math.sin(t) ** (2 / ROUND));
   });
 }
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { STEP_GROUPS } from '../../core/src/steps.ts';
+import { groupOrder } from '../../core/src/steps.ts';
 import type { BuildStep, KitItem } from '../../core/src/steps.ts';
 import { FinishTick } from './FinishTick.tsx';
 import { PartIcon } from './PartIcon.tsx';
@@ -43,7 +43,8 @@ const kitLabel = (k: KitItem) => (k.kind !== 'wire' ? k.label : `${colourOf(k)} 
 // in your hand, where it goes, and as few words as possible.
 export function StepCard({ steps, index, onBack, onNext, rails, onRails, wires, onWires, flat, onPicture, feedback, onNew }: Props) {
   const step = steps[index];
-  const currentGroup = STEP_GROUPS.indexOf(step.group);
+  const groups = groupOrder(steps);
+  const currentGroup = groups.indexOf(step.group);
   const last = index === steps.length - 1;
   const showPicker = () => document.querySelector('.rails-pick')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   const [checked, setChecked] = useState<Record<string, boolean>>({});
@@ -51,7 +52,7 @@ export function StepCard({ steps, index, onBack, onNext, rails, onRails, wires, 
   return (
     <section className="panel step-panel step-card" aria-live="polite">
       <div className="groups">
-        {STEP_GROUPS.map((g, i) => (
+        {groups.map((g, i) => (
           <span key={g} className={`group${i === currentGroup ? ' current' : i < currentGroup ? ' done' : ''}`}>
             {g}
           </span>
