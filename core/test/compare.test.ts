@@ -434,3 +434,50 @@ test('turned looks that fail leave the looks there are, and a cancel stops them'
   const cancel = () => Promise.reject(new DOMException('Reading was cancelled.', 'AbortError'));
   await assert.rejects(readSchematic({ first: turnedTo(180), twin: turnedTo(180), turned: () => ({ first: cancel, twin: async () => sure() }) }, catalog), { name: 'AbortError' });
 });
+
+test('a page the quick look finds turned is read upright from the start', async () => {
+  const steps: ReadStep[] = [];
+  const turns: number[] = [];
+  const out = await readSchematic(
+    {
+      orient: async () => ({ turn: 90 }),
+      first: async () => assert.fail('the page is not read as it lies'),
+      twin: async () => assert.fail('the page is not read as it lies'),
+      turned: (turn) => {
+        turns.push(turn);
+        return { first: async () => sure(), twin: async () => sure() };
+      },
+    },
+    catalog,
+    (s) => steps.push(s),
+  );
+  assert.deepEqual(turns, [90]);
+  assert.equal(out.turn, 90);
+  assert.equal(out.reads, 2);
+  assert.deepEqual(steps, ['reading', 'turning', 'checking']);
+  assert.equal(out.notes[0], TURNED_NOTE);
+});
+
+test('a quick look that says upright, fails or makes no sense leaves the page as it lies', async () => {
+  const turned = () => assert.fail('the picture is not turned');
+  for (const orient of [async () => ({ turn: 0 }), async () => ({ turn: 45 }), async () => null, () => Promise.reject(new Error('busy'))]) {
+    const out = await readSchematic({ orient, first: async () => sure(), twin: async () => sure(), turned }, catalog);
+    assert.equal(out.turn, undefined);
+    assert.equal(out.reads, 2);
+  }
+  // Upright by the quick look, but every cheap look finds it turned: it is still turned.
+  const late = await readSchematic({ orient: async () => ({ turn: 0 }), first: turnedTo(180), twin: turnedTo(180), turned: () => ({ first: async () => sure() }) }, catalog);
+  assert.equal(late.turn, 180);
+  // Turned by the quick look, but the turned picture can't be read: it is read as it lies, and not turned twice.
+  let tries = 0;
+  const offline = () => Promise.reject(new Error('busy'));
+  const back = await readSchematic({ orient: async () => ({ turn: 180 }), first: turnedTo(180), twin: turnedTo(180), turned: () => (tries++, { first: offline }) }, catalog);
+  assert.equal(back.turn, undefined);
+  assert.equal(tries, 1);
+  // Where the page can't be turned, there is no quick look.
+  const pasted = await readSchematic({ orient: async () => assert.fail('no quick look'), first: async () => sure() }, catalog);
+  assert.equal(pasted.reads, 1);
+  // A cancel during the quick look stops everything.
+  const cancel = () => Promise.reject(new DOMException('Reading was cancelled.', 'AbortError'));
+  await assert.rejects(readSchematic({ orient: cancel, first: async () => sure(), turned }, catalog), { name: 'AbortError' });
+});

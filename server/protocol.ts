@@ -15,8 +15,9 @@ export interface ReadRequest {
   look: Look;
 }
 
-// 1 and 2 are the two cheap looks made at once. 3 is the closer look when those two differ.
-export type Look = 1 | 2 | 3;
+// 0 is a quick look at which way the page lies, made first. 1 and 2 are the two cheap looks made at
+// once. 3 is the closer look when those two differ.
+export type Look = 0 | 1 | 2 | 3;
 
 // off: no key, or the provider won't take it (no credit left, say). limit: today's money is spent.
 // busy: the provider is too busy. unreadable: it looked, and gave no reading.

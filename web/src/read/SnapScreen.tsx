@@ -112,7 +112,7 @@ export function SnapScreen({ photo, imageError, onFiles, pasting, onPasting, onR
     const at = (step: ReadStep) => {
       if (!ctrl.signal.aborted) setPhase(step);
     };
-    const { first, twin, second } = readers;
+    const { orient, first, twin, second } = readers;
     const readersOf = (picture: PreparedImage) => ({
       first: () => first.read(picture, ctrl.signal),
       twin: twin && (() => twin.read(picture, ctrl.signal)),
@@ -125,6 +125,7 @@ export function SnapScreen({ photo, imageError, onFiles, pasting, onPasting, onR
       const result = await readSchematic(
         {
           ...readersOf(photo),
+          orient: orient && !first.demo ? () => orient.read(photo, ctrl.signal) : undefined,
           turned: first.demo ? undefined : async (turn) => readersOf((upright = await turnImage(photo, turn))),
         },
         catalog,

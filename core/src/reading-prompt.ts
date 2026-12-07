@@ -155,3 +155,18 @@ export const READING_SCHEMA = {
     },
   },
 } as const;
+
+// The quick look before the reading: only which way the page lies, so that a turned page is read
+// upright from the start.
+export const TURN_PROMPT = `You are shown a photo or screenshot that may hold an electronics schematic. Say only which way the page lies.
+
+turn: how far the picture must be turned clockwise for the page to stand upright, so that its writing (part names,
+values, labels) reads normally: 0, 90, 180 or 270. Go by the writing, not by the shape of the circuit. Where the
+writing runs more than one way, go by most of it. Where there is no writing to go by, or no page, answer 0.`;
+
+export const TURN_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['turn'],
+  properties: { turn: { type: 'integer', enum: [0, 90, 180, 270] } },
+} as const;

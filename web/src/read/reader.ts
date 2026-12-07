@@ -20,6 +20,8 @@ export interface SchematicReader {
 }
 
 export interface Readers {
+  // A quick look at which way the page lies, before it is read.
+  orient?: SchematicReader;
   first: SchematicReader;
   twin?: SchematicReader;
   second?: SchematicReader;
@@ -86,7 +88,7 @@ const builtIn = (look: Look): SchematicReader => ({
   },
 });
 
-const BUILT_IN: Readers = { first: builtIn(1), twin: builtIn(2), second: builtIn(3) };
+const BUILT_IN: Readers = { orient: builtIn(0), first: builtIn(1), twin: builtIn(2), second: builtIn(3) };
 
 async function find(): Promise<Readers> {
   try {

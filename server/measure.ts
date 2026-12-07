@@ -62,7 +62,7 @@ const PER_MILLION: Record<string, { input: number; cacheRead: number; cacheWrite
 
 // A look's tokens, as measured on two hand-drawn photos: what a cost is guessed from until looks
 // are kept in the folder.
-const TYPICAL: { input: number; cacheWrite: number; output: Record<Look, number> } = { input: 2550, cacheWrite: 3860, output: { 1: 7000, 2: 7000, 3: 6200 } };
+const TYPICAL: { input: number; cacheWrite: number; output: Record<Look, number> } = { input: 2550, cacheWrite: 3860, output: { 0: 400, 1: 7000, 2: 7000, 3: 6200 } };
 
 interface Usage {
   look: Look;
@@ -205,6 +205,8 @@ function readersFor(kept: Kept, buy: boolean, picture: (turn?: Turn) => string, 
   };
   return {
     ...readers(kept.looks, kept.photo),
+    // Reads kept from before there was a quick look go on without one.
+    orient: buy || 0 in kept.looks ? lookFrom(kept.looks)(0) : undefined,
     turned: (turn) => {
       if (kept.turned?.turn !== turn) kept.turned = { turn, looks: {} };
       const { width, height } = kept.photo;
@@ -416,10 +418,10 @@ const circuitText = (c: Circuit) => [
 
 // --- The run -----------------------------------------------------------------------------------
 
-const USAGE = 'Usage: npm run measure -- <folder of photos> [--yes] [--fresh] [--only <name>]';
+const USAGE = 'Usage: npm run measure -- <folder of photos> [--yes] [--fresh] [--only <name>] [--effort low|medium|high]';
 
 async function main() {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { yes: { type: 'boolean' }, fresh: { type: 'boolean' }, only: { type: 'string' } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { yes: { type: 'boolean' }, fresh: { type: 'boolean' }, only: { type: 'string' }, effort: { type: 'string' } } });
   const folder = positionals[0] ? resolve(positionals[0]) : '';
   if (!folder || !existsSync(folder)) {
     console.log(USAGE);
@@ -434,7 +436,8 @@ async function main() {
     return;
   }
   const keptDir = join(folder, '.reads');
-  const env = settings();
+  // --effort tries the cheap looks at another effort than .env.local sets.
+  const env = { ...settings(), ...(values.effort ? { READ_EFFORT: values.effort } : {}) };
   const keptFile = (photo: string) => join(keptDir, `${photo}.json`);
   const kept = new Map<string, Kept>();
   for (const photo of photos) {
@@ -488,9 +491,13 @@ async function main() {
     const before = record.usage.length;
     let outcome: ReadOutcome | undefined;
     let failure = '';
+    // How long a student would wait, from the first look to the last.
+    let waited: number | undefined;
     try {
       if (fresh) pictureFor();
+      const started = Date.now();
       outcome = await readSchematic(readersFor(record, buy, pictureFor, env), catalog);
+      if (fresh) waited = Math.round((Date.now() - started) / 1000);
     } catch (e) {
       const said = String((e as { stderr?: unknown }).stderr ?? '').trim().split(/\r?\n/)[0];
       failure = e instanceof NotRead ? `${e.message}; run with --yes to finish it` : said ? `the picture couldn't be opened (${said}). Use a JPG or PNG.` : e instanceof Error ? e.message : String(e);
@@ -502,7 +509,7 @@ async function main() {
     const lines: string[] = [`## ${photo}`, ''];
     const total = cost(record.usage);
     const reads = outcome ? `${outcome.reads}${outcome.turn ? `, page turned ${outcome.turn}°` : ''}` : '-';
-    lines.push(`Reads: ${reads}, ${dollars(total)}${fresh ? '' : ' (kept from before)'}${record.prompt !== promptId ? '. Read with an older prompt: --fresh reads it again.' : ''}`);
+    lines.push(`Reads: ${reads}, ${dollars(total)}${waited !== undefined ? `, ${waited} s` : ''}${fresh ? '' : ' (kept from before)'}${record.prompt !== promptId ? '. Read with an older prompt: --fresh reads it again.' : ''}`);
     const answerFile = join(folder, `${photo.slice(0, -extname(photo).length)}.answer.json`);
     let row = `| ${photo} | ${reads} | ${dollars(total)} |`;
     if (!outcome) {

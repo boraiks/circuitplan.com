@@ -8,9 +8,10 @@
 // agrees with most. It is the main read: where the two agree the wires stand, where they
 // disagree the student decides.
 //
-// A page that lies sideways or upside down in the photo is turned upright and read again, when
-// the first looks agree on how it lies. Read upside down, a transistor's legs come out shifted,
-// and every look shifts them alike, so no comparison can catch it.
+// A page that lies sideways or upside down in the photo is turned upright before it is read: a
+// quick look says which way it lies. Should the cheap looks still all find it turned the same
+// way, it is turned and read again. Read upside down, a transistor's legs come out shifted, and
+// every look shifts them alike, so no comparison can catch it.
 //
 // The readers are plain functions here, so any provider (or the demo) fits.
 
@@ -31,6 +32,8 @@ export interface Readers {
   photo?: { width: number; height: number };
   // The same readers for the picture turned clockwise this far, where it can be turned.
   turned?: (turn: Turn) => Readers | Promise<Readers>;
+  // A quick look at which way the page lies, before the reading. Used only where it can be turned.
+  orient?: () => Promise<unknown>;
 }
 
 export interface ReadOutcome extends ReadingResult {
@@ -85,24 +88,45 @@ function agreed(a: ReadingResult, b: ReadingResult, catalog: Catalog): ReadingRe
   return [a, b].find((r) => !needsSecondRead(r, catalog)) ?? both;
 }
 
+// Which way the quick look says the page lies. One that fails or says upright leaves it as it is.
+async function lies(orient: () => Promise<unknown>): Promise<Turn | undefined> {
+  try {
+    const said = (await orient()) as { turn?: unknown } | null | undefined;
+    return TURNS.includes(said?.turn) ? (said!.turn as Turn) : undefined;
+  } catch (e) {
+    if (isAbort(e)) throw e;
+    return undefined;
+  }
+}
+
+// The picture turned this far and read. Undefined where it couldn't be turned or every look failed.
+async function readTurned(readers: Readers, turn: Turn, catalog: Catalog, onStep: (step: ReadStep) => void): Promise<ReadOutcome | undefined> {
+  onStep('turning');
+  let upright: { readers: Readers; looks: PromiseSettledResult<unknown>[] } | undefined;
+  try {
+    const turned = await readers.turned!(turn);
+    upright = { readers: turned, looks: await lookAt(turned) };
+  } catch (e) {
+    if (isAbort(e)) throw e;
+    return undefined;
+  }
+  const outcome = await settle(upright.readers, upright.looks, catalog, onStep);
+  return { ...outcome, notes: [TURNED_NOTE, ...outcome.notes], turn };
+}
+
 export async function readSchematic(readers: Readers, catalog: Catalog, onStep: (step: ReadStep) => void = () => {}): Promise<ReadOutcome> {
   onStep('reading');
+  const first = readers.orient && readers.turned ? await lies(readers.orient) : undefined;
+  if (first) {
+    const outcome = await readTurned(readers, first, catalog, onStep);
+    if (outcome) return outcome;
+  }
   const looks = await lookAt(readers);
-  const turn = pageTurn(looks);
+  const turn = first ? undefined : pageTurn(looks);
   if (turn && readers.turned) {
-    onStep('turning');
     // Turned looks that fail leave the looks there are.
-    let upright: { readers: Readers; looks: PromiseSettledResult<unknown>[] } | undefined;
-    try {
-      const turned = await readers.turned(turn);
-      upright = { readers: turned, looks: await lookAt(turned) };
-    } catch (e) {
-      if (isAbort(e)) throw e;
-    }
-    if (upright) {
-      const outcome = await settle(upright.readers, upright.looks, catalog, onStep);
-      return { ...outcome, notes: [TURNED_NOTE, ...outcome.notes], turn };
-    }
+    const outcome = await readTurned(readers, turn, catalog, onStep);
+    if (outcome) return outcome;
   }
   return settle(readers, looks, catalog, onStep);
 }
