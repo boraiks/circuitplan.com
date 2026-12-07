@@ -24,27 +24,7 @@
     <meta property="og:description" content="A free, open-source web app that turns a lab schematic into a breadboard layout built one step at a time in 3D." />
     <meta property="og:image" content="https://circuitplan.com/og.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <style>
-      :root { --bg: #f4f5f3; --card: #ffffff; --text: #16191d; --text-2: #5c6168; --line: #e2e4e0; --accent: #0e7a62; }
-      html[data-theme='dark'] { --bg: #121517; --card: #1c2124; --text: #eceeec; --text-2: #a7adb2; --line: #333a3e; --accent: #35c49d; }
-      html { background: var(--bg); }
-      body { margin: 0; color: var(--text); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
-      main { max-width: 720px; margin: 0 auto; padding: 40px 20px 64px; }
-      header a { color: var(--text); text-decoration: none; font-weight: 700; }
-      h1 { font-size: 32px; line-height: 1.2; margin: 32px 0 12px; }
-      h2 { font-size: 21px; margin: 40px 0 8px; }
-      h3 { font-size: 16px; margin: 24px 0 4px; }
-      p, li { color: var(--text); }
-      .lead { font-size: 18px; color: var(--text-2); }
-      a { color: var(--accent); }
-      .open { display: inline-block; margin-top: 8px; padding: 10px 18px; border-radius: 10px; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; }
-      html[data-theme='dark'] .open { color: #0b1210; }
-      ol, ul { padding-left: 22px; }
-      li { margin: 6px 0; }
-      footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--text-2); font-size: 14px; }
-      footer p { color: var(--text-2); }
-      code { font-size: 14px; }
-    </style>
+    <link rel="stylesheet" href="/pages.css" />
     <!-- The questions below, for search engines and AI assistants (schema.org). Keep both in step. -->
     <script type="application/ld+json">
       {
@@ -81,7 +61,7 @@
 
       <h2>What it knows</h2>
       <ul>
-        <li><strong>466 parts</strong>, from resistors and 555s to logic chips, op-amps and MOSFETs. Every pin comes from the maker's datasheet, read at least twice. The list is in the <a href="https://github.com/boraiks/circuitplan.com/tree/main/catalog">parts catalog</a>.</li>
+        <li><strong>466 parts</strong>, from resistors and 555s to logic chips, op-amps and MOSFETs. Every pin comes from the maker's datasheet, read at least twice. Each has <a href="/parts">a page with its pins</a>, and the files are in the <a href="https://github.com/boraiks/circuitplan.com/tree/main/catalog">parts catalog</a>.</li>
         <li><strong>Microcontroller boards.</strong> The Arduino Uno and two ESP32 boards lie beside the breadboard; the Arduino Nano and the Raspberry Pi Pico sit on it.</li>
         <li><strong>Jumper or flat wires.</strong> Jumper wires arch over the board; flat wires are cut to length and lie along its rows.</li>
         <li><strong>Checks before power.</strong> It warns about the mistakes that burn parts or leave a lab circuit dead: an LED the wrong way round or without a resistor, a reversed electrolytic, a chip with no power.</li>

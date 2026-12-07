@@ -24,7 +24,7 @@ import { ToTop, useScrolledPast } from './ToTop.tsx';
 import { StartScreen } from './StartScreen.tsx';
 import { Logo } from './Logo.tsx';
 import { DrawIcon, HowIcon, Menu, PartsIcon } from './Menu.tsx';
-import { library } from './parts/library.ts';
+import { library } from './parts/list.ts';
 import { PartPage } from './parts/PartPage.tsx';
 import { ALL } from './parts/KindIcon.tsx';
 import { PartsCatalog } from './parts/PartsCatalog.tsx';

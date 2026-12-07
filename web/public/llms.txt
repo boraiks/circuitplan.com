@@ -10,6 +10,11 @@ It knows 466 parts, from resistors and 555 timers to logic chips, op-amps and MO
 
 - [CircuitPlan](https://circuitplan.com/): the app
 - [About CircuitPlan](https://circuitplan.com/about): what it does, its limits, privacy and common questions
+- [Parts](https://circuitplan.com/parts): every part it knows, each on a page of its own with its pins, from the maker's datasheet
+- [First light](https://circuitplan.com/examples/first-light): an LED and a resistor, step by step on a breadboard
+- [LED blinker](https://circuitplan.com/examples/led-blinker): a 555 timer that blinks an LED, step by step
+- [Two-LED flasher](https://circuitplan.com/examples/two-led-flasher): a 555 timer that flashes two LEDs in turn, step by step
+- [Arduino blink](https://circuitplan.com/examples/arduino-blink): an Arduino Uno and an LED, step by step
 
 ## Source
 

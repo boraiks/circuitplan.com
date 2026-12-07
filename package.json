@@ -12,7 +12,7 @@
     "web"
   ],
   "scripts": {
-    "test": "node --test \"core/test/*.test.ts\" \"server/test/*.test.ts\"",
+    "test": "node --test \"core/test/*.test.ts\" \"server/test/*.test.ts\" \"web/test/*.test.ts\"",
     "dev": "npm run dev -w web",
     "build": "npm run build -w web",
     "measure": "node server/measure.ts"
