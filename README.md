@@ -45,12 +45,15 @@ your photo before you build.
 - **Microcontroller boards.** The Arduino Uno and two ESP32 boards lie beside the breadboard; the
   Arduino Nano and the Raspberry Pi Pico sit on it.
 - **Jumper or flat wires.** Jumper wires arch over the board; flat wires are cut to length and lie along
-  its rows. The wires from a board beside the breadboard are always jumper wires.
+  its rows. Flat wires work beside an Arduino or ESP32 too: only the board's own wires stay jumpers.
+- **Checks before power.** It warns about the mistakes that burn parts or leave a lab circuit dead: an
+  LED the wrong way round or without a resistor, a reversed electrolytic, a chip with no power.
 - **A link to share.** Send the whole circuit to a lab partner in one link.
 
 ## Limits
 
-- Not a simulator. It makes the breadboard match the schematic; it doesn't check the schematic.
+- Not a simulator. It makes the breadboard match the schematic and catches common wiring mistakes, but it
+  can't tell whether the circuit does what you want.
 - Full-size (830-hole) breadboards only for now.
 - Hand-drawn and printed schematics have had little testing. Check those carefully.
 - Early version. Compare each step with your schematic before you power on.
