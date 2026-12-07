@@ -159,7 +159,7 @@ export const sameName = (label: string, pin: CatalogPin): boolean => barred(norm
 export function labelNames(label: string, pin: CatalogPin): boolean {
   const sign = normCode(label);
   if (sign === '+' || sign === '-') return pin.type === 'input' && pin.name.endsWith(sign);
-  return labelMatches(label, pin.name);
+  return labelMatches(label, pin.name) || !!pin.also?.some((n) => bare(normCode(n)) === bare(normCode(label)));
 }
 
 // The printed part number to a catalog entry: exact, one of the names it is also printed
@@ -186,6 +186,17 @@ export function matchPart(printed: string, catalog: Catalog): { entry?: CatalogE
   return same.length === 1 ? { entry: same[0], widened: true } : { widened: false };
 }
 
+// A chip drawn by what it does instead of its number ("8:1 MUX"): the one labs use for that. Only
+// where one chip is what nearly everyone means.
+const EIGHT_TO_ONE = '8(?:TO|[:X×/])?1';
+const SELECTOR = '(?:MUX|MULTIPLEXER|DATASELECTOR)';
+const BY_TASK: { said: RegExp; chip: string }[] = [{ said: new RegExp(`^(?:${EIGHT_TO_ONE}${SELECTOR}|${SELECTOR}${EIGHT_TO_ONE})$`), chip: '74151' }];
+
+export function usualChip(printed: string, catalog: Catalog): CatalogEntry | undefined {
+  const task = BY_TASK.find((t) => t.said.test(normCode(printed)));
+  return task ? matchPart(task.chip, catalog).entry : undefined;
+}
+
 const LEGS_DIFFER = new Set(['transistor', 'mosfet', 'jfet', 'scr', 'triac', 'put', 'ujt']);
 
 // What a chip is called whoever makes it: "DM74LS00N" and "SN74LS00D" are 74LS00, "TC74HC00AP"
@@ -201,6 +212,9 @@ function stemOf(p: string): string | undefined {
   const other = /^([A-Z]{1,3}\d{2,4})(?!L)[A-Z]{1,3}$/.exec(p);
   return other?.[1] ?? p;
 }
+
+// A 74 or 4000 series logic chip, whoever makes it.
+export const isLogicChip = (e: CatalogEntry): boolean => /^74|^4[05]\d{2}$/.test(stemOf(normCode(e.partNumber)) ?? '');
 
 // "U1", "U1 and U2", "U1, U2 and U3".
 export const listed = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);

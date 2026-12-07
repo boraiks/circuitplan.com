@@ -7,21 +7,21 @@
   "printedAs": ["74151", "74LS151"],
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
-    { "number": 1, "name": "D3", "type": "input" },
-    { "number": 2, "name": "D2", "type": "input" },
-    { "number": 3, "name": "D1", "type": "input" },
-    { "number": 4, "name": "D0", "type": "input" },
+    { "number": 1, "name": "D3", "type": "input", "also": ["I3"] },
+    { "number": 2, "name": "D2", "type": "input", "also": ["I2"] },
+    { "number": 3, "name": "D1", "type": "input", "also": ["I1"] },
+    { "number": 4, "name": "D0", "type": "input", "also": ["I0"] },
     { "number": 5, "name": "Y", "type": "output" },
     { "number": 6, "name": "W", "type": "output" },
-    { "number": 7, "name": "G'", "type": "input" },
+    { "number": 7, "name": "G'", "type": "input", "also": ["STROBE", "S", "E", "EN"] },
     { "number": 8, "name": "GND", "type": "ground" },
-    { "number": 9, "name": "C", "type": "input" },
-    { "number": 10, "name": "B", "type": "input" },
-    { "number": 11, "name": "A", "type": "input" },
-    { "number": 12, "name": "D7", "type": "input" },
-    { "number": 13, "name": "D6", "type": "input" },
-    { "number": 14, "name": "D5", "type": "input" },
-    { "number": 15, "name": "D4", "type": "input" },
+    { "number": 9, "name": "C", "type": "input", "also": ["S2"] },
+    { "number": 10, "name": "B", "type": "input", "also": ["S1"] },
+    { "number": 11, "name": "A", "type": "input", "also": ["S0"] },
+    { "number": 12, "name": "D7", "type": "input", "also": ["I7"] },
+    { "number": 13, "name": "D6", "type": "input", "also": ["I6"] },
+    { "number": 14, "name": "D5", "type": "input", "also": ["I5"] },
+    { "number": 15, "name": "D4", "type": "input", "also": ["I4"] },
     { "number": 16, "name": "VCC", "type": "supply" }
   ],
   "limits": {
@@ -35,6 +35,7 @@
     "pinoutPage": 1,
     "pinoutView": "TOP_VIEW",
     "pinoutReference": "The top-view drawing for the SN74LS151 (D or N package)",
+    "alsoReference": "Fairchild DM74LS151, DS006392, revised March 2000 (https://ece-classes.usc.edu/ee459/library/datasheets/DM74LS151.pdf), page 1: pin 7 is STROBE in the connection diagram and S in the truth table. Philips 74HC/HCT151, product specification, December 1990 (https://mil.ufl.edu/3701/docs/74HC151_philips.pdf), page 3: the pin description names I0 to I7 (pins 4, 3, 2, 1, 15, 14, 13, 12), S0 to S2 (pins 11, 10, 9) and E for pin 7, and the IEC logic symbol marks pin 7 EN.",
     "limitsPage": 5,
     "limitsReference": "Recommended operating conditions (SN74LS151 column)",
     "packagePage": 9,
@@ -50,6 +51,11 @@
       "by": "claude",
       "date": "2026-12-04",
       "method": "Read again by another AI model from the pages named above, without seeing this file. All pin names and numbers and the supply range were the same."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-07",
+      "method": "Read the other pin names on page 1 of the Fairchild DM74LS151 and page 3 of the Philips 74HC/HCT151 named in alsoReference, as text and as page images. Both have the same pinout as this part."
     }
   ]
 }

@@ -298,3 +298,47 @@ test('a wire that crosses two others unclearly gives one question for each cross
   assert.deepEqual(connectivity(removed), ['R1.2 R2.1 R5.2 R6.1', 'R3.2 R4.1']);
   assert.deepEqual(removed.doubts?.map((d) => d.pins), [['R1.2', 'R5.2']]);
 });
+
+// A 74151 drawn as a box, as a logic lab sheet draws it.
+const selector = (pins: Reading['nets'], partNumber = '74151', supplies: Reading['supplies'] = []): Reading => ({
+  parts: [{ ref: 'U1', kind: 'ic', partNumber, x: 500, y: 500 }, { ref: 'R1', kind: 'resistor', value: '1k', x: 200, y: 500 }],
+  nets: pins,
+  supplies,
+});
+
+test("another maker's pin names, from its datasheet, name the pin: I0 for D0, S for the strobe", () => {
+  const wire = (pin: object) => checkReading(selector([{ pins: [{ ref: 'R1' }, { ref: 'U1', ...pin }] }]), catalog).circuit;
+  for (const [label, name] of [['S', "G'"], ['STROBE', "G'"], ['EN', "G'"], ["E'", "G'"], ['I0', 'D0'], ['I7', 'D7'], ['S0', 'A'], ['S2', 'C']]) {
+    assert.deepEqual(connectivity(wire({ label })), [`R1.1 U1.${name}`], label);
+  }
+  assert.equal(wire({ number: 7, label: 'S' }).doubts, undefined);
+  assert.equal(wire({ number: 4, label: 'I0' }).doubts, undefined);
+  assert.equal(wire({ number: 5, label: 'I0' }).doubts?.length, 1, 'still a doubt on the wrong pin');
+  // Only where a datasheet prints them: the 555's pins have no such names.
+  assert.deepEqual(checkReading(tiny([{ pins: [{ ref: 'R1' }, { ref: 'U1', label: 'S' }] }]), catalog).circuit.nets, []);
+});
+
+test('an 8:1 MUX with no part number is built with the 74151, and the student is told', () => {
+  for (const printed of ['8:1 MUX', 'MUX 8x1', '8-to-1 multiplexer', '8 to 1 data selector']) {
+    const { circuit, notes } = checkReading(selector([{ pins: [{ ref: 'R1' }, { ref: 'U1', label: 'I3' }] }], printed), catalog);
+    assert.equal(circuit.parts.find((p) => p.ref === 'U1')!.part, 'SN74LS151N', printed);
+    assert.deepEqual(connectivity(circuit), ['R1.1 U1.D3']);
+    assert.ok(notes.includes(`U1 is marked "${printed}" with no part number, so it is built with the SN74LS151N, the usual 8 to 1 data selector. If yours is another chip, change it.`), notes.join(' | '));
+  }
+  const other = checkReading(selector([{ pins: [{ ref: 'R1' }, { ref: 'U1', label: 'I3' }] }], '4:1 MUX'), catalog);
+  assert.equal(other.circuit.parts.find((p) => p.ref === 'U1')!.part, '4:1 MUX');
+});
+
+test('a supply marked 1 on a logic drawing is logic high: the chips get 5 V', () => {
+  const power: Reading['nets'] = [
+    { label: 'VCC', pins: [{ ref: 'U1', number: 16 }, { ref: 'U1', label: 'I2' }] },
+    { label: 'GND', pins: [{ ref: 'U1', number: 8 }, { ref: 'R1' }] },
+  ];
+  const { circuit, notes } = checkReading(selector(power, '74151', [{ label: 'VCC', volts: 1 }, { label: 'GND', volts: 0 }]), catalog);
+  assert.deepEqual(circuit.supplies, [{ net: 'VCC', volts: 5 }, { net: 'GND', volts: 0 }]);
+  assert.ok(notes.includes('VCC was read as 1 V, but on a logic drawing a 1 means high, not 1 V. SN74LS151N runs on 5 V, so VCC is +5 V. Check it.'), notes.join(' | '));
+  // A 555 is not a logic chip: 1 V stays what was read, and the checks say it is too little.
+  const timer = tiny([{ label: 'VCC', pins: [{ ref: 'U1', number: 8 }, { ref: 'R1' }] }]);
+  timer.supplies = [{ label: 'VCC', volts: 1 }];
+  assert.deepEqual(checkReading(timer, catalog).circuit.supplies, [{ net: 'VCC', volts: 1 }]);
+});

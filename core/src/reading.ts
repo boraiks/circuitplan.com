@@ -13,7 +13,7 @@ import { GATES } from './catalog.ts';
 import type { Catalog, CatalogEntry, Gate } from './catalog.ts';
 import { isUnnamed, resolveDevices } from './devices.ts';
 import type { DeviceSymbol, Drawn } from './devices.ts';
-import { isObject, labelAgrees, labelNames, listed, matchPart, normNet, normRef, otherName, sameName, text } from './naming.ts';
+import { isLogicChip, isObject, labelAgrees, labelNames, listed, matchPart, normNet, normRef, otherName, sameName, text, usualChip } from './naming.ts';
 import { groupSymbols, isGateName } from './symbols.ts';
 import type { DrawnUnit } from './symbols.ts';
 import { parseValue } from './values.ts';
@@ -216,17 +216,39 @@ function offBoard<T extends { parts: unknown[]; nets: unknown[]; supplies: unkno
   return { ...raw, parts: raw.parts.filter((p) => !away(p)), nets };
 }
 
+// A logic drawing marks its supply "1(VCC)" and its ground "0(GND)": logic high and low, not
+// volts. A supply read as 1 V on a page of logic chips that all need more, and all run on 5 V,
+// is 5 V.
+function logicHigh<T extends { parts: unknown[]; supplies: unknown[] }>(raw: T, catalog: Catalog, flag: (text: string) => void): T {
+  const chips = new Set<CatalogEntry>();
+  for (const p of raw.parts) {
+    const printed = isObject(p) ? text(p.partNumber) : '';
+    const entry = printed ? (matchPart(printed, catalog).entry ?? usualChip(printed, catalog)) : undefined;
+    if (entry?.limits?.supplyVolts) chips.add(entry);
+  }
+  const runOn5 = (e: CatalogEntry) => e.limits!.supplyVolts!.min > 1 && e.limits!.supplyVolts!.min <= 5 && e.limits!.supplyVolts!.max >= 5;
+  if (![...chips].some(isLogicChip) || ![...chips].every(runOn5)) return raw;
+  const supplies = raw.supplies.map((s) => {
+    const name = isObject(s) ? normNet(text(s.label)) : '';
+    if (!isObject(s) || s.volts !== 1 || !name) return s;
+    const ids = [...chips].map((e) => e.id);
+    flag(`${name} was read as 1 V, but on a logic drawing a 1 means high, not 1 V. ${listed(ids)} ${ids.length === 1 ? 'runs' : 'run'} on 5 V, so ${name} is +5 V. Check it.`);
+    return { ...s, volts: 5 };
+  });
+  return { ...raw, supplies };
+}
+
 // `photo` is the size of the picture, when known: positions in an answer run from 0 to 1000
 // both across and down, whatever its proportions.
 export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: number; height: number }): ReadingResult {
   const notes: string[] = [];
-  const asDrawn = offBoard(checkShape(raw), catalog, (t) => notes.push(t));
   const doubts: Doubt[] = [];
   let unclear = 0;
   const flag = (text: string) => {
     notes.push(text);
     unclear++;
   };
+  const asDrawn = logicHigh(offBoard(checkShape(raw), catalog, (t) => notes.push(t)), catalog, flag);
 
   // Transistors, buttons and the like become their catalog parts, and gates and op-amps drawn
   // one by one the chips they are part of.
@@ -271,7 +293,11 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
 
     const out: Part = { ref, kind };
     if (kind === 'ic') {
-      const { entry, widened } = matchPart(part.partNumber ?? '', catalog);
+      const found = matchPart(part.partNumber ?? '', catalog);
+      const usual = found.entry || !part.partNumber ? undefined : usualChip(part.partNumber, catalog);
+      const entry = found.entry ?? usual;
+      const widened = found.widened;
+      if (usual) flag(`${ref} is marked "${part.partNumber}" with no part number, so it is built with the ${usual.id}, the usual ${usual.description.toLowerCase()}. If yours is another chip, change it.`);
       if (entry) {
         out.part = entry.id;
         entries.set(ref, entry);

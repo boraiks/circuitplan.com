@@ -76,6 +76,9 @@ export interface CatalogPin {
   // Wired to something on the board itself, so a wire to it can stop the board working: the pins
   // of an ESP32's flash memory. source.reservedReference says where the source shows that.
   reserved?: true;
+  // Other names other makers print for this pin (I0 for D0, STROBE for G'), so a schematic drawn
+  // from their datasheet is read right. source.alsoReference says which datasheets print them.
+  also?: string[];
 }
 
 export interface CatalogSource {
@@ -90,6 +93,7 @@ export interface CatalogSource {
   pinoutReference: string;
   openPinsReference?: string;
   reservedReference?: string;
+  alsoReference?: string;
   limitsPage?: number;
   limitsReference?: string;
   packagePage?: number;
@@ -212,6 +216,19 @@ export function checkEntry(raw: unknown): CatalogEntry {
     }
   }
 
+  // Another maker's name for a pin must mean that pin and no other, with or without its bar.
+  const plain = (n: string) => n.toUpperCase().replace(/[\s_']/g, '');
+  const taken = new Map<string, number>();
+  for (const pin of e.pins) if (pin.type !== 'nc') taken.set(plain(pin.name), pin.number);
+  for (const pin of e.pins) {
+    if (pin.also === undefined) continue;
+    if (pin.type === 'nc' || !Array.isArray(pin.also) || !pin.also.length || !pin.also.every((n) => typeof n === 'string' && n)) fail(id, `pin ${pin.number}: also must be a list of names`);
+    for (const n of pin.also) {
+      if (taken.has(plain(n))) fail(id, `pin ${pin.number}: also name ${n} is already pin ${taken.get(plain(n))}'s name`);
+      taken.set(plain(n), pin.number);
+    }
+  }
+
   for (const pin of e.pins) {
     if (pin.joined !== undefined && (pin.joined === pin.name || !e.pins.some((p) => p.type !== 'nc' && p.name === pin.joined))) fail(id, `pin ${pin.number} is joined to a pin that isn't there`);
   }
@@ -226,6 +243,7 @@ export function checkEntry(raw: unknown): CatalogEntry {
   if (s.pinoutView !== VIEWS[e.package.type]) fail(id, `pinout must be stored as ${VIEWS[e.package.type]}, got "${String(s.pinoutView)}"`);
 
   if (e.pins.some((p) => p.optional) && !s.openPinsReference) fail(id, 'pins that may be left open need openPinsReference');
+  if (e.pins.some((p) => p.also) && !s.alsoReference) fail(id, 'pins with other names need alsoReference');
   if (e.pins.some((p) => p.reserved) && (e.family !== 'controller' || !s.reservedReference)) fail(id, "only a controller's pins are reserved, and they need reservedReference");
   if (e.limits?.pinMaxVolts !== undefined && (e.family !== 'controller' || !Number.isFinite(e.limits.pinMaxVolts) || e.limits.pinMaxVolts <= 0)) fail(id, 'only a controller has pinMaxVolts');
 
