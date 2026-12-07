@@ -60,11 +60,10 @@ your photo before you build.
 
 ## Privacy
 
-No account needed. Visits are counted with Cloudflare Web Analytics, which uses no cookies. LTspice and KiCad
-files never leave your browser. A photo is sent to Claude (Anthropic) only when you press Read; our server
-keeps nothing, and Anthropic normally deletes it within 30 days without training on it. A share link holds the
-circuit, not the photo. If you tick "Keep my photo to improve CircuitPlan", we keep that photo and its circuit
-for a year, with nothing that says whose it is.
+No account needed. LTspice and KiCad files never leave your browser. A photo is sent to Claude (Anthropic)
+only when you press Read; our server keeps nothing, and Anthropic normally deletes it within 30 days without
+training on it. A share link holds the circuit, not the photo. If you tick "Keep my photo to improve
+CircuitPlan", we keep that photo and its circuit for a year, with nothing that says whose it is.
 
 ## Development
 
