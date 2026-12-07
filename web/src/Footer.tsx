@@ -52,7 +52,7 @@ export function Footer({ onExample, onDraw, onHow, onParts }: { onExample: () =>
         </div>
         <div className="foot-bottom">
           <div className="foot-legal">
-            <p className="foot-copy">© 2026 boraiks · No account and no tracking</p>
+            <p className="foot-copy">© 2026 boraiks · No account needed</p>
             <p>CircuitPlan is an independent project. Part numbers, datasheets and trademarks belong to their manufacturers.</p>
           </div>
           <p className="foot-made">

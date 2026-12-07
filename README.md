@@ -60,10 +60,11 @@ your photo before you build.
 
 ## Privacy
 
-No account and no tracking. LTspice and KiCad files never leave your browser. A photo is sent to Claude
-(Anthropic) only when you press Read; our server keeps nothing, and Anthropic normally deletes it within
-30 days without training on it. A share link holds the circuit, not the photo. If you tick "Keep my photo
-to improve CircuitPlan", we keep that photo and its circuit for a year, with nothing that says whose it is.
+No account needed. Visits are counted with Cloudflare Web Analytics, which uses no cookies. LTspice and KiCad
+files never leave your browser. A photo is sent to Claude (Anthropic) only when you press Read; our server
+keeps nothing, and Anthropic normally deletes it within 30 days without training on it. A share link holds the
+circuit, not the photo. If you tick "Keep my photo to improve CircuitPlan", we keep that photo and its circuit
+for a year, with nothing that says whose it is.
 
 ## Development
 
@@ -87,7 +88,7 @@ To add a part, see [`catalog/README.md`](catalog/README.md).
 Copyright (C) 2026 boraiks. CircuitPlan is free software under the
 [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). You can use, change and share it. If you
 run a changed version for other people, for example as a website, you share your changes under the same
-license. Versions up to v0.1.0 were released under MIT.
+license.
 
 The CircuitPlan name and logo are not covered by the license: a fork or a service built on this code needs a
 name of its own.
