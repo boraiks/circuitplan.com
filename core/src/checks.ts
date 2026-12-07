@@ -24,6 +24,7 @@ export interface CheckResult {
     | 'INPUT_FLOATING'
     | 'BASE_NO_RESISTOR'
     | 'TRANSISTOR_UPSIDE_DOWN'
+    | 'TRANSISTOR_LEG_OPEN'
     | 'DISPLAY_NO_RESISTOR'
     | 'BUZZER_VOLTAGE'
     | 'ZENER_NO_RESISTOR'
@@ -115,6 +116,17 @@ export function electricalChecks(drawn: Circuit, catalog: Catalog): CheckResult[
     return walk(start) && volts.size ? [...volts] : undefined;
   };
 
+  // A transistor leg with no wire can't be meant: on a read schematic it is a wire the read
+  // missed. An open end that is named, for a switch or a meter, is wired.
+  function openLegs(ref: string, entry: CatalogEntry, pin: (name: string) => string, legs: [string, string][]): void {
+    for (const [name, word] of legs) {
+      if (!entry.pins.some((p) => p.name === name) || c.terminals?.some((t) => t.pin === pin(name))) continue;
+      const net = netOf(pin(name));
+      if (net && (net.pins.length > 1 || voltsOf(pin(name)) !== undefined)) continue;
+      out.push({ severity: 'warning', code: 'TRANSISTOR_LEG_OPEN', message: `The ${word} of ${ref} has nothing connected, so ${ref} can't work. Check this leg on your schematic.`, refs: [ref] });
+    }
+  }
+
   function deviceChecks(ref: string, entry: CatalogEntry, pin: (name: string) => string): void {
     if (entry.family === 'mosfet') {
       const vs = voltsOf(pin('S'));
@@ -132,10 +144,12 @@ export function electricalChecks(drawn: Circuit, catalog: Catalog): CheckResult[
       if (!netOf(pin('G')) && !c.terminals?.some((t) => t.pin === pin('G'))) {
         out.push({ severity: 'warning', code: 'INPUT_FLOATING', message: `The gate of ${ref} has nothing connected. It can switch on by itself.`, refs: [ref] });
       }
+      openLegs(ref, entry, pin, [['D', 'drain'], ['S', 'source']]);
     }
     if (entry.family === 'regulator') regulatorChecks(ref, entry, pin);
     if (entry.family === 'controller') boardChecks(ref, entry, pin);
     if (entry.family === 'transistor') {
+      openLegs(ref, entry, pin, [['C', 'collector'], ['B', 'base'], ['E', 'emitter']]);
       const [vb, ve] = [voltsOf(pin('B')), voltsOf(pin('E'))];
       if (vb !== undefined && ve !== undefined && Math.abs(vb - ve) > 1) {
         out.push({ severity: 'danger', code: 'BASE_NO_RESISTOR', message: `The base of ${ref} goes straight to the supply. It needs a resistor or the transistor will burn out.`, refs: [ref] });
