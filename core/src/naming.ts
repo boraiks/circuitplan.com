@@ -188,11 +188,11 @@ export function matchPart(printed: string, catalog: Catalog): { entry?: CatalogE
 
 const LEGS_DIFFER = new Set(['transistor', 'mosfet', 'jfet', 'scr', 'triac', 'put', 'ujt']);
 
-// What a chip is called whoever makes it: "DM74LS00N" and "SN74LS00D" are 74LS00, "HEF4011BP"
-// is 4011, "L7805CV" is 7805. Any other name only loses the letters at its end,
-// unless they start with L: an LM317LZ is a smaller part than an LM317.
+// What a chip is called whoever makes it: "DM74LS00N" and "SN74LS00D" are 74LS00, "TC74HC00AP"
+// is 74HC00, "HEF4011BP" is 4011, "L7805CV" is 7805. Any other name only loses the letters at
+// its end, unless they start with L: an LM317LZ is a smaller part than an LM317.
 function stemOf(p: string): string | undefined {
-  const ttl = /^(?:SN|DM|HD|MC|MM|CD|GD|IN|M|N|T|F|U)?(74(?:LS|HC)?\d{2,3})A?[A-Z]{0,3}$/.exec(p);
+  const ttl = /^(?:SN|DM|HD|MC|MM|CD|GD|IN|TC|M|N|T|F|U)?(74(?:LS|HC)?\d{2,3})A?[A-Z]{0,3}$/.exec(p);
   if (ttl) return ttl[1];
   const cmos = /^(?:CD|HEF|HCF|MC1|TC|MM|GD|M|K)?(4[05]\d{2})(?:UB|B|A)?[A-Z]{0,2}$/.exec(p);
   if (cmos) return cmos[1];
