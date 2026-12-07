@@ -1,6 +1,6 @@
 {
   "name": "circuitplan",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Snap your schematic. Build it on a breadboard, step by step.",
