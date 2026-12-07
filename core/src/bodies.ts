@@ -18,6 +18,7 @@ export type Footprint =
 // 5 mm LED (5.6 mm at the rim), small electrolytic 5 mm across. Rounded up a little for a
 // finger's clearance. Inductor 7.11 x 2.79 mm, photoresistor 5.1 mm across, thermistor 3.8 mm
 // across, diac 4.5 x 2 mm, microphone 9.7 mm across: from the datasheets named in catalog/basics.json.
+// A T-1 3/4 bulb is 7/32 inch (5.6 mm) across by its size code, an LED's body.
 const BODY: Partial<Record<PartKind, { kind: 'box'; length: number; width: number } | { kind: 'circle'; r: number }>> = {
   resistor: { kind: 'box', length: 2.5, width: 0.95 },
   diode: { kind: 'box', length: 1.7, width: 0.85 },
@@ -36,6 +37,7 @@ const BODY: Partial<Record<PartKind, { kind: 'box'; length: number; width: numbe
   photodiode: { kind: 'circle', r: 1.1 },
   phototransistor: { kind: 'circle', r: 1.1 },
   microphone: { kind: 'circle', r: 2.0 },
+  lamp: { kind: 'circle', r: 1.1 },
 };
 
 export function partFootprint(kind: PartKind, a: Hole, b: Hole): Footprint | undefined {

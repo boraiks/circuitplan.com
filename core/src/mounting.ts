@@ -31,6 +31,8 @@ export const MOUNTS: Partial<Record<PartKind, Mount>> = {
   phototransistor: { style: 'radial', spans: [1], preferred: 1 },
   // Its two pins are 2.54 mm apart (Same Sky CMA-4544PF-W).
   microphone: { style: 'radial', spans: [1], preferred: 1 },
+  // A small bulb on two wire legs, which bend to the next hole or the one after.
+  lamp: { style: 'radial', spans: [1, 2], preferred: 1 },
 };
 
 // Natural order for refs, so R2 comes before R10.

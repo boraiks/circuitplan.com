@@ -6,6 +6,7 @@ import type { Circuit } from '../src/circuit.ts';
 import { decodeText, importSchematic, ImportError } from '../src/import.ts';
 import { libraryId, parseSexpr, partOf, readKicad, spiceValue, voltsInName } from '../src/kicad.ts';
 import { readLtspice } from '../src/ltspice.ts';
+import { placeCircuit } from '../src/place.ts';
 import type { Reading } from '../src/reading.ts';
 import { validateCircuit } from '../src/validate.ts';
 import { dcVolts } from '../src/wires.ts';
@@ -422,6 +423,24 @@ test('KiCad light sensors and a microphone are read by the names of their legs',
   assert.deepEqual(net('N1'), ['D1.K', 'Q1.C']);
   assert.deepEqual(net('N2'), ['MK1.-', 'Q1.E']);
   assert.deepEqual(net('N3'), ['D1.A', 'MK1.+']);
+});
+
+test('a KiCad battery and lamp are parts, and the battery powers the rails without a ground symbol', () => {
+  const bt = klib('Device:Battery_Cell', [[kpin('passive', 0, 5.08, 270, '+', '1'), kpin('passive', 0, -5.08, 90, '-', '2')]]);
+  const la = klib('Device:Lamp', [[kpin('passive', 0, 5.08, 270, '~', '1'), kpin('passive', 0, -5.08, 90, '~', '2')]]);
+  const sch = ksch([bt, la], [
+    ksym('Device:Battery_Cell', 'BT1', '4.5V', 30, 30), klabel('TOP', 30, 24.92), klabel('BOTTOM', 30, 35.08),
+    ksym('Device:Lamp', 'LA1', 'Lamp', 60, 30), klabel('TOP', 60, 24.92), klabel('BOTTOM', 60, 35.08),
+  ]);
+  const { circuit } = importSchematic([{ name: 'torch.kicad_sch', text: sch }], catalog);
+  assert.deepEqual(circuit.parts.map(({ ref, kind, value }) => ({ ref, kind, value })), [
+    { ref: 'BT1', kind: 'battery', value: '4.5V' },
+    { ref: 'LA1', kind: 'lamp', value: undefined },
+  ]);
+  assert.deepEqual(circuit.supplies, []);
+  assert.deepEqual(circuit.nets.find((n) => n.name === 'TOP')?.pins.sort(), ['BT1.+', 'LA1.1']);
+  assert.deepEqual(validateCircuit(circuit, catalog), []);
+  assert.deepEqual(placeCircuit(circuit, catalog).supplies.map((s) => s.volts), [4.5, 0]);
 });
 
 test("KiCad's DIP switch of four is the 206-4, pin by pin", () => {

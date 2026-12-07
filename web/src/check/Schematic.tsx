@@ -44,7 +44,8 @@ function around(g: PartGeo, room: number): { x: number; y: number; width: number
   return { x, y, width: Math.max(...xs) + room - x, height: Math.max(...ys) + room - y };
 }
 
-// Symbols are drawn along +x around (0, 0) and rotated into place.
+// Symbols are drawn along +x around (0, 0) and rotated into place, in the style of
+// docs/schematic-standard.md.
 export function Symbol({ g }: { g: PartGeo }) {
   switch (g.part.kind) {
     case 'resistor':
@@ -82,10 +83,11 @@ export function Symbol({ g }: { g: PartGeo }) {
     case 'capacitor-polarized':
       return (
         <>
-          <path d="M-20 0H-4M5 0H20" />
-          <path d="M-4 -12V12" className="sch-thick" />
-          <path d="M8 -12Q2 0 8 12" className="sch-thick" />
-          <path d="M-15 -15h6M-12 -18v6" />
+          {/* Both plates straight, the plus one hollow, as in IEC 60617 and KiCad. */}
+          <path d="M-20 0H-7M4 0H20" />
+          <rect x={-7} y={-12} width={4} height={24} className="sch-fill" />
+          <path d="M4 -12V12" className="sch-thick" />
+          <path d="M-18 -16h6M-15 -19v6" />
         </>
       );
     case 'diac':
@@ -138,6 +140,25 @@ export function Symbol({ g }: { g: PartGeo }) {
           <circle cx={0} cy={0} r={10} className="sch-fill" />
           <path d="M-10 -10V10" className="sch-thick" />
           <path d="M-17 -9h5M-14.5 -11.5v5" />
+        </>
+      );
+    case 'battery':
+      // A long plate for plus and a short, thick one for minus.
+      return (
+        <>
+          <path d="M-20 0H-3M3 0H20" />
+          <path d="M-3 -12V12" />
+          <path d="M3 -6V6" className="sch-thick" />
+          <path d="M-12 -16h6M-9 -19v6" />
+        </>
+      );
+    case 'lamp':
+      // A circle with an X in it.
+      return (
+        <>
+          <path d="M-20 0H-10M10 0H20" />
+          <circle cx={0} cy={0} r={10} className="sch-fill" />
+          <path d="M-7.07 -7.07L7.07 7.07M-7.07 7.07L7.07 -7.07" />
         </>
       );
     default:

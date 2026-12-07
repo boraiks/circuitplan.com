@@ -274,5 +274,18 @@
       "page": 1,
       "reference": "Mechanical drawing and measurement circuit: two pins 2.54 mm apart, 9.7 mm across; Term.2 is the ground and is joined to the shield case, Term.1 goes through 2.2 k to plus"
     }
+  },
+  {
+    "id": "lamp",
+    "kind": "lamp",
+    "name": "Lamp, 5 mm bulb",
+    "group": "Basics",
+    "about": "A small bulb on two wire legs that glows when current flows through it, either way. Pick one made for your supply's voltage.",
+    "value": "5V",
+    "span": 1,
+    "legs": [
+      { "pin": "1", "name": "Either leg", "tell": "No direction. Both legs are the same." },
+      { "pin": "2", "name": "Either leg", "tell": "No direction. Both legs are the same." }
+    ]
   }
 ]

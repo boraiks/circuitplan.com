@@ -49,8 +49,12 @@ const BASIC: Item[] = (
     ['photodiode', 'Photodiode'],
     ['phototransistor', 'Phototransistor'],
     ['microphone', 'Electret microphone'],
+    ['lamp', 'Lamp'],
   ] as const
 ).map(([kind, label]) => ({ id: kind, label, icon: kind, also: BASIC_ALSO[kind], part: kind === 'led' ? { kind, value: 'red' } : { kind } }));
+
+// A battery is power, so it sits with the supplies; it is found by searching too.
+const BATTERY: Item = { id: 'battery', label: 'Battery', icon: 'battery', also: 'cell power supply AA 9V', part: { kind: 'battery' } };
 
 const iconOf = (e: CatalogEntry): IconName => symbolOf(e) ?? (e.family && e.family !== 'dipswitch' ? 'three' : e.gate ? drawnAs(e.gate) : 'chip');
 
@@ -98,6 +102,10 @@ export function parseVolts(text: string): number | undefined {
 
 // What is wrong with a value, if anything.
 export function valueProblem(kind: PartKind, value: string, entry?: CatalogEntry): string | undefined {
+  if (kind === 'battery' || kind === 'lamp') {
+    if (!value.trim()) return kind === 'battery' ? 'Enter the voltage written on your battery.' : undefined;
+    return (parseVolts(value) ?? 0) > 0 ? undefined : 'Try a voltage like 9V, 4.5V or 1.5V.';
+  }
   if (!value.trim()) return 'Enter a value first.';
   if (kind === 'led' || kind === 'zener' || (kind === 'ic' && entry?.family !== 'potentiometer')) return undefined;
   if (parseValue(value) !== undefined) return undefined;
@@ -139,9 +147,10 @@ export function AddPart({ volts, onAdd, onSupply, onCancel, onGrab }: Props) {
   // Every circuit needs power, so it is always at hand, above the parts.
   const power: Item[] = [
     ...volts.map((v): Item => ({ id: `v${v}`, label: v === 0 ? 'Ground' : voltsName(v), icon: v === 0 ? 'ground' : v < 0 ? 'minus' : 'plus', volts: v })),
+    BATTERY,
     { id: 'supply', label: 'Other', icon: 'plus' },
   ];
-  const results = find(GROUPS.flatMap((g) => g.items), text, (i) => ({ id: i.id, name: i.label, words: `${i.about ?? ''} ${i.also ?? ''}` }));
+  const results = find([...GROUPS.flatMap((g) => g.items), BATTERY], text, (i) => ({ id: i.id, name: i.label, words: `${i.about ?? ''} ${i.also ?? ''}` }));
   const searching = text.trim() !== '';
   const shown = kind === ALL ? GROUPS : GROUPS.filter((g) => g.name === kind);
 

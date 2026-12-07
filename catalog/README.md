@@ -6,7 +6,7 @@ switch, DIP switch, relay, 7-segment display, buzzer, speaker). Pin numbers and 
 file says which page they were read on. Where the feet of each package go on the board is in
 `core/src/packages.ts`. `basics.json` lists what any maker makes the same way: resistors,
 capacitors, diodes, LEDs, inductors, photoresistors, thermistors, diacs, photodiodes, phototransistors,
-electret microphones.
+electret microphones, small bulbs.
 
 A wide chip (`"wide": true`, most chips with 24 pins or more) has its two rows 15.24 mm apart. It
 still sits across the middle of the board, with its legs in rows c and g and its body over rows

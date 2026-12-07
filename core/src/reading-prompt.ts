@@ -19,7 +19,8 @@ Parts
   gates).
 - kind: resistor, capacitor (non-polarized), capacitor-polarized (electrolytic, a + mark or a curved plate), inductor, led (a diode with arrows pointing out), diode, zener,
   photoresistor (LDR), thermistor, diac (two diodes or triangles facing opposite ways with no gate), photodiode (a diode with arrows
-  pointing in), phototransistor (a transistor with arrows pointing in, often with no base lead), microphone, transistor (BJT), mosfet, jfet, scr (thyristor: a diode with a gate), triac (two thyristors back to back with one gate),
+  pointing in), phototransistor (a transistor with arrows pointing in, often with no base lead), microphone, battery (a cell or battery: a long
+  and a short plate, or several pairs of them), lamp (a circle with an X in it, or a bulb), transistor (BJT), mosfet, jfet, scr (thyristor: a diode with a gate), triac (two thyristors back to back with one gate),
   put (programmable unijunction: a thyristor with its gate by the anode), ujt (unijunction: a bar with a slanted emitter arrow), potentiometer, button (push
   button), switch (slide or toggle switch), relay (a coil and the contacts it moves), display (7-segment), buzzer, speaker (also a box labelled speaker in any language), connector (a jack, socket, header or
   terminal block: where wires leave the board), ic (a chip
@@ -32,7 +33,8 @@ Parts
   references like U1A and U1B.
 - polarity: transistor: npn if the arrow points away from the base, pnp if it points to it. mosfet and jfet: n or p. A circle at the
   gate of a mosfet makes it p.
-- value: exactly as printed ("4k7", "10uF", "100n", "1mH", "470"). For an LED, its colour if printed. Leave it out if none is printed.
+- value: exactly as printed ("4k7", "10uF", "100n", "1mH", "470"). For an LED, its colour if printed. For a battery or a lamp, its
+  voltage if printed ("9V", "1.5V"). Leave it out if none is printed.
 - partNumber: chips, gates, transistors, FETs, SCRs, relays, displays and boards, exactly as printed ("NE555", "LM741", "2N3904", "common anode",
   "Arduino Nano").
 - x, y: the centre of the symbol. Each runs from 0 (left, top) to 1000 (right, bottom), whatever the image's proportions.
@@ -48,7 +50,8 @@ Wires (nets)
   other) they are two wires and two entries. A dot, or a T where one line ends on another, joins them.
 - Each pin: the part ref, and for chips the pin number printed by the lead and/or the label inside the symbol.
   For polarized parts label the leg "+"/"-" or "A"/"K" from the printed mark or the shape of the symbol (the triangle of a
-  diode, LED or photodiode points from A to K). Phototransistor: "C" and "E" (the arrow is on E). Microphone: "+" and "-". For other two-legged parts the ref is enough. Never work out a chip pin number from
+  diode, LED or photodiode points from A to K). Phototransistor: "C" and "E" (the arrow is on E). Microphone: "+" and "-". Battery: "+" at
+  the long plate, "-" at the short one. For other two-legged parts the ref is enough. Never work out a chip pin number from
   your own knowledge of the chip: give only what is printed.
   For a gate label each end "in" or "out", for an op-amp "+", "-" or "out" and its supply ends "V+" or "V-" (the
   higher and the lower voltage), and add the pin number if one is printed. Leave out pins with no wire. If
@@ -67,7 +70,8 @@ Wires (nets)
 - unsure: true on a pin whose connection you cannot make out clearly.
 
 Supplies
-- Every supply or battery symbol, with the net label it powers and its voltage (GND is 0).
+- Every supply symbol (a bar, an arrow or a circle with a voltage), with the net label it powers and its voltage (GND is 0).
+  A battery is a part, not a supply.
   In simulators this can be an arrow or tag at a pin with a name and a value ("U1(V+) VALUE=12").
   A source without a printed voltage, or one that is not DC, is a mark on its wire instead.
 

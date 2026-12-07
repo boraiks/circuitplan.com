@@ -102,7 +102,7 @@ export const DOUBT_TWO_WIRES = 'The reading put this pin on two different wires.
 export const DOUBT_CROSSING = "The reading couldn't tell whether these two lines are joined. Keep it if they meet at a dot or a T; remove it if one only crosses the other.";
 
 const KINDS = new Set<PartKind>(PART_KINDS);
-const POLARIZED = new Set<PartKind>(['capacitor-polarized', 'led', 'diode', 'zener', 'photodiode', 'phototransistor', 'microphone']);
+const POLARIZED = new Set<PartKind>(['capacitor-polarized', 'led', 'diode', 'zener', 'photodiode', 'phototransistor', 'microphone', 'battery']);
 
 // How marks on a polarized part's legs are written.
 const POLARITY: Record<string, string> = {
@@ -367,7 +367,7 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
     }
     const unmarked = unique.filter((e) => !e.pin);
     if (POLARIZED.has(kind) && unmarked.length === 2) {
-      flag(`The ${kind === 'capacitor-polarized' || kind === 'microphone' ? '+' : kind === 'phototransistor' ? 'collector' : 'anode'} leg of ${ref} wasn't marked on the schematic. Check which way round it goes.`);
+      flag(`The ${kind === 'capacitor-polarized' || kind === 'microphone' || kind === 'battery' ? '+' : kind === 'phototransistor' ? 'collector' : 'anode'} leg of ${ref} wasn't marked on the schematic. Check which way round it goes.`);
     }
     for (const e of unmarked) {
       const free = legs.find((l) => !taken.has(l));

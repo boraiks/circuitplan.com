@@ -74,6 +74,9 @@ const BODY_HEIGHT: Record<PartKind, { bottom: number; top: number }> = {
   photodiode: { bottom: 1.5, top: 4.15 },
   phototransistor: { bottom: 1.5, top: 4.15 },
   microphone: { bottom: 1.5, top: 3.3 },
+  lamp: { bottom: 1.5, top: 4.15 },
+  // Never on the board: its leads go to the rails.
+  battery: { bottom: 0, top: 0 },
   ic: { bottom: 0.45, top: 1.32 },
 };
 const WIRE_RADIUS = 0.17;
@@ -191,6 +194,8 @@ function partTip(part: PlacedPart): Tip {
       return { title: part.ref, sub: 'Phototransistor', swatch: '#dfe8ec' };
     case 'microphone':
       return { title: part.ref, sub: 'Electret microphone', swatch: '#a3a9af' };
+    case 'lamp':
+      return { title: part.ref, sub: part.value ? `${part.value} lamp` : 'Lamp', swatch: '#f4efd8' };
     default:
       return { title: part.ref, sub: part.kind };
   }

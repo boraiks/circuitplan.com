@@ -37,6 +37,8 @@ const KIND_NAME: Record<PartKind, string> = {
   photodiode: 'photodiode',
   phototransistor: 'phototransistor',
   microphone: 'microphone',
+  battery: 'battery',
+  lamp: 'lamp',
   ic: 'part',
 };
 

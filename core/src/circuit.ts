@@ -7,7 +7,7 @@ import type { DeviceSymbol } from './devices.ts';
 
 export const CIRCUIT_FORMAT = 'circuitplan/circuit@0';
 
-export const PART_KINDS = ['resistor', 'capacitor', 'capacitor-polarized', 'inductor', 'led', 'diode', 'zener', 'photoresistor', 'thermistor', 'diac', 'photodiode', 'phototransistor', 'microphone', 'ic'] as const;
+export const PART_KINDS = ['resistor', 'capacitor', 'capacitor-polarized', 'inductor', 'led', 'diode', 'zener', 'photoresistor', 'thermistor', 'diac', 'photodiode', 'phototransistor', 'microphone', 'battery', 'lamp', 'ic'] as const;
 export type PartKind = (typeof PART_KINDS)[number];
 
 export interface Part {
@@ -88,10 +88,17 @@ export const GENERIC_PINS: Partial<Record<PartKind, readonly string[]>> = {
   photodiode: ['A', 'K'],
   phototransistor: ['C', 'E'],
   microphone: ['+', '-'],
+  // A battery has a plus and a minus, but it stays off the breadboard: its leads go to the rails
+  // (battery.ts).
+  battery: ['+', '-'],
+  lamp: ['1', '2'],
 };
 
+// Kinds that never go on the breadboard.
+export const OFF_BOARD: ReadonlySet<PartKind> = new Set<PartKind>(['battery']);
+
 // Either way round is the same.
-export const SAME_ENDS: ReadonlySet<PartKind> = new Set<PartKind>(['resistor', 'capacitor', 'inductor', 'photoresistor', 'thermistor', 'diac']);
+export const SAME_ENDS: ReadonlySet<PartKind> = new Set<PartKind>(['resistor', 'capacitor', 'inductor', 'photoresistor', 'thermistor', 'diac', 'lamp']);
 
 export interface PinRef {
   ref: string;

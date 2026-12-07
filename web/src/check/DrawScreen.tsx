@@ -31,7 +31,7 @@ const MOST_TODO = 5;
 
 const TOOL = { width: 16, height: 16, viewBox: '0 0 16 16', 'aria-hidden': true, fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
-const wantsValue =({ kind, entry }: NewPart) => NEEDS_VALUE.has(kind) || kind === 'zener' || kind === 'thermistor' || entry?.family === 'potentiometer';
+const wantsValue =({ kind, entry }: NewPart) => NEEDS_VALUE.has(kind) || kind === 'battery' || kind === 'zener' || kind === 'thermistor' || entry?.family === 'potentiometer';
 const onGrid = (p: Pt): Pt => ({ x: Math.round(p.x / 10) * 10, y: Math.round(p.y / 10) * 10 });
 
 // A circuit drawn from nothing: parts from the list, wires from leg to leg. What is drawn is

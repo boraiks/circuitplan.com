@@ -88,7 +88,7 @@ export interface Drawing {
 const TWO_PIN: Record<string, { names: [string, string]; half: number; body: Box }> = {
   resistor: { names: ['1', '2'], half: 30, body: { minX: -20, maxX: 20, minY: -8, maxY: 8 } },
   capacitor: { names: ['1', '2'], half: 20, body: { minX: -5, maxX: 5, minY: -12, maxY: 12 } },
-  'capacitor-polarized': { names: ['+', '-'], half: 20, body: { minX: -6, maxX: 6, minY: -12, maxY: 12 } },
+  'capacitor-polarized': { names: ['+', '-'], half: 20, body: { minX: -8, maxX: 5, minY: -12, maxY: 12 } },
   inductor: { names: ['1', '2'], half: 30, body: { minX: -20, maxX: 20, minY: -7, maxY: 4 } },
   photoresistor: { names: ['1', '2'], half: 30, body: { minX: -20, maxX: 20, minY: -18, maxY: 8 } },
   thermistor: { names: ['1', '2'], half: 30, body: { minX: -20, maxX: 20, minY: -14, maxY: 14 } },
@@ -99,6 +99,8 @@ const TWO_PIN: Record<string, { names: [string, string]; half: number; body: Box
   photodiode: { names: ['A', 'K'], half: 20, body: { minX: -9, maxX: 15, minY: -22, maxY: 10 } },
   phototransistor: { names: ['C', 'E'], half: 20, body: { minX: -12, maxX: 12, minY: -10, maxY: 24 } },
   microphone: { names: ['+', '-'], half: 20, body: { minX: -17, maxX: 11, minY: -12, maxY: 12 } },
+  battery: { names: ['+', '-'], half: 20, body: { minX: -12, maxX: 4, minY: -19, maxY: 12 } },
+  lamp: { names: ['1', '2'], half: 20, body: { minX: -10, maxX: 10, minY: -10, maxY: 10 } },
 };
 
 const rotate = (p: Pt, rot: number): Pt => {

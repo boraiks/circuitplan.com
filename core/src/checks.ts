@@ -45,7 +45,7 @@ export interface CheckResult {
 }
 
 // Parts a steady current flows through, from one leg to the other.
-const PASSES = new Set<PartKind>(['resistor', 'photoresistor', 'thermistor', 'inductor']);
+const PASSES = new Set<PartKind>(['resistor', 'photoresistor', 'thermistor', 'inductor', 'lamp']);
 const THROUGH = new Set<Family>(['switch', 'button', 'dipswitch', 'potentiometer']);
 
 // The size of resistor found in lab kits.

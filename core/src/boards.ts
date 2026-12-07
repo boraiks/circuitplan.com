@@ -3,6 +3,7 @@
 // the drawing marks it as one or not. On the breadboard that pin feeds the rail, and no bench
 // supply is needed for it.
 
+import { batteryPower } from './battery.ts';
 import type { Catalog, CatalogEntry } from './catalog.ts';
 import type { Circuit, Supply } from './circuit.ts';
 
@@ -31,7 +32,9 @@ const netOf = (c: Circuit, pin: string) => c.nets.find((n) => n.pins.includes(pi
 // The circuit with a supply for every wire a controller holds. A wire that is a supply already
 // keeps its voltage: if that is another one, the electrical checks say so. A second ground is
 // never added: a board whose ground isn't the circuit's ground is a mistake the checks report.
-export function withBoardPower(c: Circuit, catalog: Catalog): Circuit {
+// Batteries become supplies first: what they give comes off the board as well.
+export function withBoardPower(drawn: Circuit, catalog: Catalog): Circuit {
+  const c = batteryPower(drawn).circuit;
   const added: Supply[] = [];
   for (const { ref, pin, volts } of powerPins(c, catalog)) {
     const net = netOf(c, `${ref}.${pin}`);

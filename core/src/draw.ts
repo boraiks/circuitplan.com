@@ -74,8 +74,10 @@ export function stillToDo(drawn: Circuit, catalog: Catalog): ToDo[] {
       .sort((a, b) => b.volts - a.volts)
       .filter((s, i) => sign !== 1 || i === 0 || !fed.has(s.net));
   const say = (list: { volts: number }[]) => listed(list.map((s) => `${s.volts > 0 ? '+' : ''}${s.volts} V`));
-  if (of(0).length === 0) out.push({ words: 'Ground', text: 'Nothing goes to ground yet.' });
-  if (of(1).length + of(-1).length === 0 && !c.terminals?.length && !hasController(c, catalog)) out.push({ words: 'Plus', text: 'Nothing goes to plus yet.' });
+  // A battery still in the circuit gives both once it has its voltage and its wires.
+  const battery = c.parts.some((p) => p.kind === 'battery');
+  if (of(0).length === 0 && !battery) out.push({ words: 'Ground', text: 'Nothing goes to ground yet.' });
+  if (of(1).length + of(-1).length === 0 && !battery && !c.terminals?.length && !hasController(c, catalog)) out.push({ words: 'Plus', text: 'Nothing goes to plus yet.' });
   if (of(-1).length > 1) out.push({ words: say(of(-1)), text: `${say(of(-1))}: the board has room for one minus supply.`, wrong: true });
   else if (of(1).length + of(-1).length > 2) {
     const all = [...of(1), ...of(-1)];

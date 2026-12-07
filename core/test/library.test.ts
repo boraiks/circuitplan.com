@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createCatalog } from '../src/catalog.ts';
 import { electricalChecks } from '../src/checks.ts';
-import { GENERIC_PINS } from '../src/circuit.ts';
+import { GENERIC_PINS, OFF_BOARD } from '../src/circuit.ts';
 import type { PartKind } from '../src/circuit.ts';
 import { MOUNTS } from '../src/mounting.ts';
 import { placeCircuit } from '../src/place.ts';
@@ -22,8 +22,9 @@ interface Basic {
 }
 const basics: Basic[] = json('basics.json');
 
-test('the parts page shows every basic part the app can build with, with the same legs', () => {
-  assert.deepEqual(basics.map((b) => b.kind).sort(), Object.keys(GENERIC_PINS).sort());
+test('the parts page shows every basic part that goes on the board, with the same legs', () => {
+  const onBoard = Object.keys(GENERIC_PINS).filter((k) => !OFF_BOARD.has(k as PartKind));
+  assert.deepEqual(basics.map((b) => b.kind).sort(), onBoard.sort());
   for (const b of basics) {
     assert.deepEqual(b.legs.map((l) => l.pin), GENERIC_PINS[b.kind], b.id);
     assert.ok(MOUNTS[b.kind]!.spans.includes(b.span), b.id);

@@ -274,7 +274,7 @@ export const BASIC_ALSO: Partial<Record<PartKind, string>> = {
   capacitor: 'cap condenser',
   'capacitor-polarized': 'cap condenser polarized',
   inductor: 'coil choke henry',
-  led: 'light lamp diode',
+  led: 'light diode',
   diode: 'rectifier 1N4148 1N4007',
   zener: 'regulator',
   photoresistor: 'light sensor photocell cds',
@@ -283,6 +283,7 @@ export const BASIC_ALSO: Partial<Record<PartKind, string>> = {
   photodiode: 'light sensor infrared ir receiver bpw34',
   phototransistor: 'light sensor infrared ir receiver',
   microphone: 'mic electret condenser sound audio',
+  lamp: 'light bulb incandescent filament',
 };
 
 // A phototransistor's collector goes towards plus, its emitter towards minus.
