@@ -35,23 +35,16 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import { parseArgs, parseEnv } from 'node:util';
-import { CIRCUIT_FORMAT, SAME_ENDS } from '../core/src/circuit.ts';
-import type { Circuit, Doubt, Part, PartKind } from '../core/src/circuit.ts';
+import type { Circuit } from '../core/src/circuit.ts';
 import { createCatalog } from '../core/src/catalog.ts';
-import { inUnit, unitsOf } from '../core/src/chip-units.ts';
-import type { CatalogEntry } from '../core/src/catalog.ts';
-import { SAME_LEGS } from '../core/src/devices.ts';
-import { splitNet } from '../core/src/edit.ts';
-import { matchPart } from '../core/src/naming.ts';
 import { readSchematic } from '../core/src/read-flow.ts';
 import type { ReadOutcome, Readers, Turn } from '../core/src/read-flow.ts';
-import { DOUBT_CROSSING } from '../core/src/reading.ts';
 import { READING_PROMPT } from '../core/src/reading-prompt.ts';
-import { validateCircuit } from '../core/src/validate.ts';
-import { parseValue } from '../core/src/values.ts';
 import type { Look, ReadAnswer } from './protocol.ts';
 import { handleRead, looksFrom } from './read.ts';
 import type { ReadEnv } from './read.ts';
+import { awaitsFirstSight, carried, firstSightOf, parseAnswer, score } from './score.ts';
+import type { FirstSight } from './score.ts';
 
 const root = new URL('../', import.meta.url);
 const catalog = createCatalog(
@@ -90,26 +83,15 @@ interface Kept {
   // The looks at the picture turned upright, where the first looks found the page turned.
   turned?: { turn: Turn; looks: Partial<Record<Look, unknown>> };
   usage: Usage[];
-  // The code the photo was first read with (codeId), set on its first read only.
+  // The code the photo was first read with (codeId), set on its first read only, and its first sight.
   code?: string;
   firstSight?: FirstSight;
 }
 
-// How the first read of a photo scored, with the code it was read with.
-interface FirstSight {
-  code: string;
-  date: string;
-  parts: number;
-  wires: number;
-  asked: number;
-  caught: number;
-  after: number;
-}
-
 const PHOTO = /\.(jpe?g|png|webp|bmp|gif|tiff?|heic|heif)$/i;
 const promptId = createHash('sha256').update(READING_PROMPT).digest('hex').slice(0, 12);
-// Everything that turns a picture into a scored circuit: the reading code, the parts list and
-// this file.
+// Everything that turns a picture into a scored circuit: the reading code, the parts list, the
+// scoring and this file.
 const codeId = (() => {
   const hash = createHash('sha256');
   const files = [
@@ -118,6 +100,7 @@ const codeId = (() => {
     'server/read.ts',
     'server/protocol.ts',
     'server/measure.ts',
+    'server/score.ts',
   ].sort();
   for (const f of files) hash.update(f).update('\0').update(readFileSync(new URL(f, root))).update('\0');
   return hash.digest('hex').slice(0, 12);
@@ -250,260 +233,6 @@ function readersFor(kept: Kept, buy: boolean, picture: (turn?: Turn) => string, 
   };
 }
 
-// --- Scoring -----------------------------------------------------------------------------------
-
-interface Answer {
-  parts: Part[];
-  nets: { name: string; pins: string[] }[];
-  supplies: { net: string; volts: number }[];
-}
-
-const refOf = (pin: string) => pin.slice(0, pin.indexOf('.'));
-const legOf = (pin: string) => pin.slice(pin.indexOf('.') + 1);
-const family = (kind: PartKind) => (kind === 'ic' ? 'ic' : 'two');
-const entryOf = (p: Part): CatalogEntry | undefined => (p.part ? (catalog.entry(p.part) ?? matchPart(p.part, catalog).entry) : undefined);
-const describe = (p: Part) => `${p.ref} (${[p.kind === 'ic' ? '' : p.kind, p.part ?? p.value ?? ''].filter(Boolean).join(' ')})`;
-
-function sameValue(x?: string, y?: string): boolean {
-  if (!x || !y) return !x && !y;
-  const u = parseValue(x);
-  const v = parseValue(y);
-  if (u !== undefined && v !== undefined) return Math.abs(u - v) <= 1e-9 * Math.max(Math.abs(u), Math.abs(v));
-  return x.toLowerCase() === y.toLowerCase();
-}
-function samePart(x?: string, y?: string): boolean {
-  if (!x || !y) return !x && !y;
-  const a = catalog.entry(x) ?? matchPart(x, catalog).entry;
-  const b = catalog.entry(y) ?? matchPart(y, catalog).entry;
-  return a && b ? a.id === b.id : x.toUpperCase() === y.toUpperCase();
-}
-
-// The answer's pins in the names the site uses: a chip pin number becomes its name.
-function loadAnswer(file: string): { answer: Answer; warnings: string[] } {
-  const raw = JSON.parse(readFileSync(file, 'utf8')) as Partial<Answer>;
-  const parts = (raw.parts ?? []).map((p) => ({ ...p, ref: p.ref.toUpperCase() }));
-  const warnings: string[] = [];
-  const pinName = (pin: string) => {
-    const ref = refOf(pin).toUpperCase();
-    const leg = legOf(pin);
-    const part = parts.find((p) => p.ref === ref);
-    if (!part) warnings.push(`the answer has a pin ${pin} of no part`);
-    const entry = part && entryOf(part);
-    const name = entry && (/^\d+$/.test(leg) ? entry.pins.find((x) => x.number === Number(leg)) : entry.pins.find((x) => x.name.toUpperCase() === leg.toUpperCase()))?.name;
-    return `${ref}.${(name ?? leg).toUpperCase()}`;
-  };
-  const answer: Answer = { parts, nets: (raw.nets ?? []).map((n) => ({ name: n.name, pins: n.pins.map(pinName) })), supplies: raw.supplies ?? [] };
-  const circuit: Circuit = { format: CIRCUIT_FORMAT, title: 'answer', ...answer, parts: parts.map((p) => ({ ...p, part: entryOf(p)?.id ?? p.part })) };
-  for (const issue of validateCircuit(circuit, catalog)) warnings.push(`answer: ${issue.message}`);
-  return { answer, warnings };
-}
-
-// Which read part is which part of the answer: the same ref, then the same kind and value, then
-// the same kind.
-function pairUp(read: Part[], answer: Part[]): Map<string, Part> {
-  const pairs = new Map<string, Part>();
-  const taken = new Set<string>();
-  const pass = (ok: (r: Part, a: Part) => boolean) => {
-    for (const r of read) {
-      if (pairs.has(r.ref)) continue;
-      const a = answer.find((x) => !taken.has(x.ref) && ok(r, x));
-      if (!a) continue;
-      pairs.set(r.ref, a);
-      taken.add(a.ref);
-    }
-  };
-  // A name only counts first when the part matches too: a reading may number two chips the other way round.
-  const same = (r: Part, a: Part) => r.kind === a.kind && sameValue(r.value, a.value) && samePart(r.part, a.part);
-  pass((r, a) => r.ref.toUpperCase() === a.ref && same(r, a));
-  pass(same);
-  pass((r, a) => r.ref.toUpperCase() === a.ref && family(r.kind) === family(a.kind));
-  pass((r, a) => r.kind === a.kind);
-  return pairs;
-}
-
-interface Score {
-  parts: string[];
-  partsRight: number;
-  wires: string[];
-  wiresWrong: number;
-  supplies: string[];
-  asked: { doubt: Doubt; crossing: boolean; keep: boolean | undefined }[];
-  wiresWrongAfter: number;
-  after: string[];
-}
-
-function score(read: Circuit, answer: Answer): Score {
-  const pairs = pairUp(read.parts, answer.parts);
-  const parts: string[] = [];
-  let partsRight = 0;
-  for (const r of read.parts) {
-    const a = pairs.get(r.ref);
-    if (!a) {
-      parts.push(`extra part ${describe(r)}`);
-      continue;
-    }
-    const wrong: string[] = [];
-    if (r.kind !== a.kind) wrong.push(`kind ${r.kind}, is ${a.kind}`);
-    else if (r.kind === 'ic' && !samePart(r.part, a.part)) wrong.push(`part ${r.part ?? 'none'}, is ${a.part ?? 'none'}`);
-    if (r.kind !== 'ic' && !sameValue(r.value, a.value)) wrong.push(`value ${r.value ?? 'none'}, is ${a.value ?? 'none'}`);
-    if (wrong.length) parts.push(`${a.ref}${r.ref !== a.ref ? ` (read as ${r.ref})` : ''}: ${wrong.join('; ')}`);
-    else partsRight++;
-  }
-  const paired = new Set([...pairs.values()].map((a) => a.ref));
-  for (const a of answer.parts) if (!paired.has(a.ref)) parts.push(`missing part ${describe(a)}`);
-
-  // Only pins of parts both have count: a missing part is already counted above.
-  const answerNet = new Map<string, number>();
-  answer.nets.forEach((n, i) => n.pins.forEach((p) => paired.has(refOf(p)) && answerNet.set(p, i)));
-  // Which leg of a resistor is leg 1 is anyone's guess: each such part is turned the way that agrees best.
-  const turned = new Set<string>();
-  const swaps = (a: Part): [string, string][] | undefined => {
-    if (SAME_ENDS.has(a.kind)) return [['1', '2']];
-    const f = entryOf(a)?.family;
-    return f ? SAME_LEGS[f] : undefined;
-  };
-  // Which of a chip's gates or flip-flops is which is anyone's guess too: each read piece is
-  // taken for the answer's piece that agrees best.
-  const pieces = new Map<string, Map<number, number>>(); // answer ref -> read piece -> answer piece
-  const piecesOf = (a: Part) => {
-    const entry = a.kind === 'ic' ? entryOf(a) : undefined;
-    return entry && unitsOf(entry).size > 1 ? { entry, units: [...unitsOf(entry).keys()].sort((x, y) => x - y) } : undefined;
-  };
-  // So is which input of an AND, OR or XOR gate a wire goes to: each gate's inputs may be swapped.
-  const inputs = new Map<string, Map<string, string>>(); // answer ref -> answer input -> the one it is taken for
-  const SWAPPABLE = new Set(['and', 'or', 'nand', 'nor', 'xor', 'xnor']);
-  const inputsOf = (a: Part): string[][] => {
-    const entry = a.kind === 'ic' ? entryOf(a) : undefined;
-    if (!entry?.gate || !SWAPPABLE.has(entry.gate)) return [];
-    return [...unitsOf(entry).values()].map((pins) => pins.filter((p) => p.type === 'input').map((p) => p.name.toUpperCase())).filter((l) => l.length > 1);
-  };
-  const toAnswer = (pin: string): string | undefined => {
-    const a = pairs.get(refOf(pin));
-    if (!a) return undefined;
-    let leg = legOf(pin).toUpperCase();
-    const chip = piecesOf(a);
-    const own = chip?.entry.pins.find((x) => x.name.toUpperCase() === leg);
-    const piece = own?.unit !== undefined ? pieces.get(a.ref)?.get(own.unit) : undefined;
-    if (own && piece !== undefined && piece !== own.unit) {
-      const twin = chip!.entry.pins.find((x) => x.unit === piece && inUnit(x) === inUnit(own));
-      if (twin) leg = twin.name.toUpperCase();
-    }
-    leg = inputs.get(a.ref)?.get(leg) ?? leg;
-    const pair = turned.has(a.ref) ? swaps(a)?.find((x) => x.includes(leg)) : undefined;
-    if (pair) leg = pair[1 - pair.indexOf(leg)];
-    return `${a.ref}.${leg}`;
-  };
-  const mapped = (c: Circuit) => c.nets.map((n) => n.pins.map(toAnswer).filter((p): p is string => !!p));
-  const agreement = () => {
-    let n = 0;
-    for (const net of mapped(read)) for (let i = 0; i < net.length; i++) for (let j = i + 1; j < net.length; j++) if (answerNet.has(net[i]) && answerNet.get(net[i]) === answerNet.get(net[j])) n++;
-    return n;
-  };
-  for (let round = 0; round < 3; round++) {
-    let changed = false;
-    for (const a of answer.parts) {
-      if (!paired.has(a.ref)) continue;
-      const chip = piecesOf(a);
-      for (const [i, x] of (chip?.units ?? []).entries()) {
-        for (const y of chip!.units.slice(i + 1)) {
-          const map = new Map(pieces.get(a.ref) ?? chip!.units.map((u) => [u, u]));
-          const swap = () => {
-            const [from, to] = [[...map].find(([, v]) => v === x)![0], [...map].find(([, v]) => v === y)![0]];
-            map.set(from, y).set(to, x);
-            pieces.set(a.ref, map);
-          };
-          const before = agreement();
-          swap();
-          if (agreement() > before) changed = true;
-          else swap();
-        }
-      }
-      for (const group of inputsOf(a)) {
-        for (const [i, x] of group.entries()) {
-          for (const y of group.slice(i + 1)) {
-            const map = inputs.get(a.ref) ?? new Map<string, string>();
-            inputs.set(a.ref, map);
-            const swap = () => {
-              const [to, from] = [map.get(x) ?? x, map.get(y) ?? y];
-              map.set(x, from).set(y, to);
-            };
-            const before = agreement();
-            swap();
-            if (agreement() > before) changed = true;
-            else swap();
-          }
-        }
-      }
-      if (!swaps(a)) continue;
-      const before = agreement();
-      turned.has(a.ref) ? turned.delete(a.ref) : turned.add(a.ref);
-      if (agreement() > before) changed = true;
-      else turned.has(a.ref) ? turned.delete(a.ref) : turned.add(a.ref);
-    }
-    if (!changed) break;
-  }
-
-  // Wires: a read wire that joins pins the answer keeps apart, and an answer wire the read split.
-  const wiresOf = (c: Circuit) => {
-    const lines: string[] = [];
-    let wrong = 0;
-    const nets = mapped(c);
-    const readNet = new Map<string, number>();
-    nets.forEach((n, i) => n.forEach((p) => readNet.set(p, i)));
-    const groups = (pins: string[], by: Map<string, number>) => {
-      const out = new Map<string, string[]>();
-      for (const p of pins) out.set(by.has(p) ? String(by.get(p)) : p, [...(out.get(by.has(p) ? String(by.get(p)) : p) ?? []), p]);
-      return [...out.values()];
-    };
-    for (const net of nets) {
-      const g = groups(net, answerNet);
-      if (g.length < 2) continue;
-      wrong += g.length - 1;
-      lines.push(`joined, but apart on the drawing: ${g.map((x) => x.join(' ')).join(' | ')}`);
-    }
-    for (const net of answer.nets) {
-      const pins = net.pins.filter((p) => paired.has(refOf(p)));
-      const g = groups(pins, readNet);
-      if (g.length < 2) continue;
-      wrong += g.length - 1;
-      lines.push(`apart, but joined on the drawing (${net.name}): ${g.map((x) => x.join(' ')).join(' | ')}`);
-    }
-    return { lines, wrong };
-  };
-  const before = wiresOf(read);
-
-  // Supplies, on the wire they power.
-  const supplies: string[] = [];
-  const readNetOf = (pin: string) => read.nets.find((n) => n.pins.some((p) => toAnswer(p) === pin));
-  for (const s of answer.supplies) {
-    const net = answer.nets.find((n) => n.name === s.net);
-    const there = net?.pins.map(readNetOf).find((n) => !!n);
-    const volts = there && read.supplies.find((x) => x.net === there.name)?.volts;
-    if (volts === undefined) supplies.push(`no supply read on ${s.net} (${s.volts} V)`);
-    else if (volts !== s.volts) supplies.push(`${s.net} read as ${volts} V, is ${s.volts} V`);
-  }
-
-  // The questions, answered the way the drawing says: keep a doubted wire if its two pins are on
-  // one wire of the answer. Removing one takes its pins away, as on the Check screen.
-  const truth = (d: Doubt) => {
-    const [p, q] = d.pins.map(toAnswer);
-    if (!p || !q) return undefined;
-    return answerNet.has(p) && answerNet.get(p) === answerNet.get(q);
-  };
-  const asked: Score['asked'] = [];
-  let left = read;
-  for (let i = 0; left.doubts?.length && i < 100; i++) {
-    const [doubt, ...rest] = left.doubts;
-    const keep = truth(doubt);
-    asked.push({ doubt, crossing: doubt.note === DOUBT_CROSSING, keep });
-    const settled = { ...left, doubts: rest.length ? rest : undefined };
-    const net = left.nets.find((n) => n.pins.includes(doubt.pins[0]));
-    left = keep === false && doubt.away && net ? splitNet(settled, net.name, doubt.away) : settled;
-  }
-  const after = wiresOf(left);
-  return { parts, partsRight, wires: before.lines, wiresWrong: before.wrong, supplies, asked, wiresWrongAfter: after.wrong, after: after.lines };
-}
-
 const circuitText = (c: Circuit) => [
   `parts: ${c.parts.map((p) => `${p.ref} ${p.kind === 'ic' ? (p.part ?? 'ic') : `${p.kind}${p.value ? ` ${p.value}` : ''}`}`).join(', ')}`,
   ...c.nets.map((n) => `${n.name}${c.supplies.some((s) => s.net === n.name) ? ` (${c.supplies.find((s) => s.net === n.name)!.volts} V)` : ''}: ${n.pins.join(' ')}`),
@@ -574,8 +303,7 @@ async function main() {
     if (fresh && !buy) continue;
     console.log(`\n${photo}`);
     const old = kept.has(photo) ? undefined : readBefore(photo);
-    const since = old ? (old.firstSight ? { firstSight: old.firstSight } : {}) : { code: codeId };
-    const record: Kept = kept.get(photo) ?? { prompt: promptId, photo: { width: 0, height: 0 }, looks: {}, usage: [], ...since };
+    const record: Kept = kept.get(photo) ?? { prompt: promptId, photo: { width: 0, height: 0 }, looks: {}, usage: [], ...carried(old, codeId) };
     const pictures = new Map<number, string>();
     const pictureFor = (turn?: Turn) => {
       const made = pictures.get(turn ?? 0);
@@ -616,11 +344,11 @@ async function main() {
       row += ' - | - | - | - | - |';
     } else if (!existsSync(answerFile)) {
       lines.push('No answer yet: write it beside the photo to score this read.');
-      if (!record.firstSight && record.code === codeId) lines.push('Write it before changing any code, so this read is scored as first sight.');
+      if (awaitsFirstSight(record, codeId)) lines.push('Write it before changing any code, so this read is scored as first sight.');
       row += ' - | - | - | - | - |';
     } else {
-      const { answer, warnings } = loadAnswer(answerFile);
-      const s = score(outcome.circuit, answer);
+      const { answer, warnings } = parseAnswer(JSON.parse(readFileSync(answerFile, 'utf8')), catalog);
+      const s = score(outcome.circuit, answer, catalog);
       const crossings = s.asked.filter((q) => q.crossing).length;
       const caught = s.asked.filter((q) => q.keep === false).length;
       for (const w of warnings) lines.push(`Warning: ${w}`);
@@ -636,8 +364,9 @@ async function main() {
       }
       lines.push(`Wire errors left after answering every question right: ${s.wiresWrongAfter}`);
       for (const w of s.after) lines.push(`- ${w}`);
-      if (!record.firstSight && record.code === codeId) {
-        record.firstSight = { code: codeId, date: today, parts: s.parts.length, wires: s.wiresWrong, asked: s.asked.length, caught, after: s.wiresWrongAfter };
+      const sight = firstSightOf(record, codeId, s, today);
+      if (sight) {
+        record.firstSight = sight;
         writeFileSync(keptFile(photo), JSON.stringify(record, null, 1));
       }
       const first = record.firstSight;
