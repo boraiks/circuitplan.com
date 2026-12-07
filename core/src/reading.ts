@@ -119,7 +119,7 @@ const COLLECTOR: Record<string, string> = { C: '+', COLLECTOR: '+', E: '-', EMIT
 // "10uF" -> "10u", "4.7 kΩ" -> "4.7k", "10µ" -> "10u", "1 mH" -> "1m". Anything else is kept as printed so
 // the Check screen shows exactly what was read.
 export function normalizeValue(raw: string): string {
-  const s = raw.trim().replace(/\s+/g, '').replace(/[µμ]/g, 'u').replace(/(ohms?|Ω|F|H)$/i, '');
+  const s = raw.trim().replace(/\s+/g, '').replace(/[µμ]/g, 'u').replace(/(ohms?|Ω|F|H)$/i, '').replace(/^\./, '0.');
   return parseValue(s) === undefined ? raw.trim() : s;
 }
 
@@ -217,6 +217,46 @@ function offBoard<T extends { parts: unknown[]; nets: unknown[]; supplies: unkno
   return { ...raw, parts: raw.parts.filter((p) => !away(p)), nets };
 }
 
+// A wire that ends at an arrow saying where it goes: "TO PIN6" is pin 6 of the same chip, and
+// "TO V+" is the wire named V+.
+function arrowsTo<T extends { parts: unknown[]; nets: unknown[]; supplies: unknown[] }>(raw: T, note: (text: string) => void): T {
+  type RawNet = Record<string, unknown> & { pins: unknown[] };
+  const TO = /^TO(?:\s+|(?=[+-]))(.+)$/i;
+  const nets: RawNet[] = raw.nets.filter((n): n is RawNet => isObject(n) && Array.isArray(n.pins)).map((n) => ({ ...n, pins: [...n.pins] }));
+  const chips = new Set(raw.parts.flatMap((p) => (isObject(p) && p.kind === 'ic' ? [normRef(p.ref)] : [])));
+  const gone = new Set<RawNet>();
+  const list = (n: RawNet, key: string) => (Array.isArray(n[key]) ? (n[key] as unknown[]) : []);
+  const into = (from: RawNet, to: RawNet) => {
+    to.pins.push(...from.pins);
+    for (const key of ['crossings', 'marks']) if (list(from, key).length) to[key] = [...list(to, key), ...list(from, key)];
+    gone.add(from);
+  };
+  const other = (net: RawNet, ok: (n: RawNet) => boolean) => nets.find((n) => n !== net && !gone.has(n) && ok(n));
+  for (const net of nets) {
+    const said = text(net.label);
+    const pin = /^TO\s*PIN\s*(\d+)$/i.exec(said);
+    if (pin) {
+      const here = [...new Set(net.pins.flatMap((p) => (isObject(p) && chips.has(normRef(p.ref)) ? [normRef(p.ref)] : [])))];
+      const ref = here.length === 1 ? here[0] : here.length === 0 && chips.size === 1 ? [...chips][0] : undefined;
+      if (!ref) continue;
+      const number = Number(pin[1]);
+      delete net.label;
+      const there = other(net, (n) => n.pins.some((p) => isObject(p) && normRef(p.ref) === ref && (p.number === number || text(p.label) === pin[1])));
+      if (there) into(net, there);
+      else net.pins.push({ ref, number });
+      note(`"${said}" is read as a wire to ${ref} pin ${number}.`);
+      continue;
+    }
+    const to = TO.exec(said);
+    if (!to) continue;
+    net.label = to[1];
+    const there = other(net, (n) => normNet(text(n.label)) === normNet(to[1]));
+    if (there) into(net, there);
+  }
+  const supplies = raw.supplies.map((s) => (isObject(s) && TO.test(text(s.label)) ? { ...s, label: TO.exec(text(s.label))![1] } : s));
+  return { ...raw, nets: nets.filter((n) => !gone.has(n)), supplies };
+}
+
 // A logic drawing marks its supply "1(VCC)" and its ground "0(GND)": logic high and low, not
 // volts. A supply read as 1 V on a page of logic chips that all need more, and all run on 5 V,
 // is 5 V.
@@ -249,7 +289,7 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
     notes.push(text);
     unclear++;
   };
-  const asDrawn = logicHigh(offBoard(checkShape(raw), catalog, (t) => notes.push(t)), catalog, flag);
+  const asDrawn = logicHigh(offBoard(arrowsTo(checkShape(raw), (t) => notes.push(t)), catalog, (t) => notes.push(t)), catalog, flag);
 
   // Transistors, buttons and the like become their catalog parts, and gates and op-amps drawn
   // one by one the chips they are part of.

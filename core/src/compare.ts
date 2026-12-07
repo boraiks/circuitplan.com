@@ -107,6 +107,18 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
   pairUp((p, q) => p.ref === q.ref && family(p.kind) === family(q.kind) && apart(p, q) <= NEAR, apart);
   pairUp((p, q) => p.kind === q.kind && apart(p, q) <= NEAR, apart);
   pairUp((p, q) => p.ref === q.ref && family(p.kind) === family(q.kind), () => 0);
+  // Last, a part each read has just one of, by what it is, wherever they put it: two reads that
+  // named it differently and placed it apart would otherwise make it two parts.
+  const sameAs = (p: Part, q: Part) =>
+    p.kind === q.kind && (p.kind === 'ic' ? !!p.part && p.part === q.part && (!p.value || !q.value || sameValue(p.value, q.value)) : !!p.value && !!q.value && sameValue(p.value, q.value));
+  const leftA = () => a.parts.filter((q) => !otherOf.has(q.ref));
+  const leftB = () => b.parts.filter((p) => !mainOf.has(p.ref));
+  for (const p of leftB()) {
+    const [q, more] = leftA().filter((x) => sameAs(p, x));
+    if (!q || more || leftB().filter((x) => sameAs(x, q)).length > 1) continue;
+    mainOf.set(p.ref, q);
+    otherOf.set(q.ref, p);
+  }
 
   // Parts. Refs in the result are the main read's; a part only the other read saw keeps its
   // own ref unless the main read already uses it.

@@ -163,6 +163,20 @@ test('a transistor with its emitter on the wrong supply is a danger', () => {
   assert.equal(upside('2N3904', 'LOW'), false);
 });
 
+test('a variable resistor, drawn with two legs, is built with an end and the wiper so that it still varies', () => {
+  const reading: Reading = {
+    parts: [part('RS', 'potentiometer', { value: '5k' }), part('R1', 'resistor', { value: '12k', x: 300 })],
+    nets: [{ label: 'VCC', pins: [{ ref: 'R1' }] }, { pins: [{ ref: 'R1' }, { ref: 'RS' }] }, { label: 'GND', pins: [{ ref: 'RS' }] }],
+    supplies: [{ label: 'VCC', volts: 5 }],
+  };
+  const { circuit, notes } = checkReading(reading, catalog);
+  assert.equal(net(circuit, 'RS.1'), net(circuit, 'R1.2'));
+  assert.equal(net(circuit, 'RS.W'), 'GND');
+  assert.equal(net(circuit, 'RS.3'), undefined);
+  assert.ok(notes.includes('RS is drawn as a variable resistor, so it uses an end leg and the middle leg (wiper): turning it changes the resistance.'));
+  builds(circuit);
+});
+
 test('a potentiometer: the wiper is the middle leg, the ends are interchangeable', () => {
   const reading = (first: string, second: string): Reading => ({
     parts: [part('RV1', 'potentiometer', { value: '10k' }), part('R1', 'resistor', { value: '1k', x: 800 }), part('D1', 'led', { value: 'red', x: 900, y: 700 })],

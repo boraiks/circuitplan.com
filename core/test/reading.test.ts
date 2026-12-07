@@ -139,6 +139,7 @@ test('values are tidied the way the value reader understands them', () => {
   assert.equal(normalizeValue('10uF'), '10u');
   assert.equal(normalizeValue('4.7 kΩ'), '4.7k');
   assert.equal(normalizeValue('100µF'), '100u');
+  assert.equal(normalizeValue('.01µF'), '0.01u');
   assert.equal(normalizeValue('4k7'), '4k7');
   assert.equal(normalizeValue('big'), 'big');
 });
@@ -356,4 +357,32 @@ test("a chip drawn as a box gets the power pins the drawing leaves out, from the
 
   // With no supply drawn there is nothing to join them to.
   assert.deepEqual(connectivity(checkReading(selector([{ pins: [{ ref: 'U1', label: 'I2' }, { ref: 'R1' }] }]), catalog).circuit), ['R1.1 U1.D2']);
+});
+
+test('a wire drawn to an arrow that says where it goes is joined there: TO PIN6 to pin 6, TO V+ to V+', () => {
+  const reading: Reading = {
+    parts: [
+      { ref: 'U1', kind: 'ic', partNumber: '4151', x: 500, y: 500 },
+      { ref: 'RB', kind: 'resistor', value: '100k', x: 300, y: 600 },
+      { ref: 'RO', kind: 'resistor', value: '6.8k', x: 300, y: 800 },
+      { ref: 'RL', kind: 'resistor', value: '5.1k', x: 700, y: 600 },
+    ],
+    nets: [
+      { label: 'TO PIN6', pins: [{ ref: 'U1', number: 1 }] },
+      { pins: [{ ref: 'U1', number: 6 }, { ref: 'RB' }] },
+      { label: 'GND', pins: [{ ref: 'RB' }, { ref: 'U1', number: 4 }] },
+      { label: 'V+', pins: [{ ref: 'U1', number: 8 }] },
+      { pins: [{ ref: 'U1', number: 5 }, { ref: 'RO' }] },
+      { label: 'TO V+', pins: [{ ref: 'RO' }] },
+      { pins: [{ ref: 'U1', number: 3 }, { ref: 'RL' }] },
+      { label: 'TO +VL', pins: [{ ref: 'RL' }] },
+    ],
+    supplies: [{ label: 'GND', volts: 0 }],
+  };
+  const { circuit, notes } = checkReading(reading, catalog);
+  // Which leg of a resistor is 1 doesn't matter.
+  assert.deepEqual(connectivity(circuit), ['RB.1 U1.1 U1.6', 'RB.2 U1.4', 'RL.1 U1.3', 'RO.1 U1.8', 'RO.2 U1.5']);
+  assert.equal(circuit.nets.find((n) => n.pins.includes('U1.8'))!.name, 'V+');
+  assert.ok(circuit.terminals?.some((t) => t.name === '+VL' && t.pin === 'RL.2'), JSON.stringify(circuit.terminals));
+  assert.ok(notes.includes('"TO PIN6" is read as a wire to U1 pin 6.'), notes.join(' | '));
 });

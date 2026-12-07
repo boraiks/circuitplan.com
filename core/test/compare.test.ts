@@ -145,6 +145,19 @@ test('parts are matched by where they sit when the two reads named them differen
   assert.equal(merged.circuit.doubts, undefined);
 });
 
+test('a part each read has one of is one part, however differently the reads named and placed it', () => {
+  const at = { R1: 100, RS1: 700, R2: 300, R3: 500 };
+  const main = result([{ ref: 'R1', kind: 'resistor', value: '100k' }, { ref: 'RS1', kind: 'resistor', value: '12k' }], [{ name: 'A', pins: ['R1.2', 'RS1.1'] }], { at });
+  const other = result([{ ref: 'R1', kind: 'resistor', value: '100k' }, { ref: 'R2', kind: 'resistor', value: '12k' }], [{ name: 'A', pins: ['R1.2', 'R2.1'] }], { at });
+  const merged = compareReadings(main, other, catalog);
+  assert.deepEqual(merged.circuit.parts.map((p) => p.ref), ['R1', 'RS1']);
+  assert.deepEqual(connectivity(merged.circuit), ['R1.2 RS1.1']);
+
+  // Two of them in one read: which is which can't be told, so both stay.
+  const two = result([...other.circuit.parts, { ref: 'R3', kind: 'resistor', value: '12k' }], [{ name: 'A', pins: ['R1.2', 'R2.1', 'R3.1'] }], { at });
+  assert.equal(compareReadings(main, two, catalog).circuit.parts.length, 4);
+});
+
 test('a part only one read saw is kept with a note, and its wires are not doubted', () => {
   const main = result(resistors(3), [{ name: 'A', pins: ['R1.2', 'R2.1', 'R3.1'] }]);
   const other = result(resistors(2), [{ name: 'A', pins: ['R1.2', 'R2.1'] }]);

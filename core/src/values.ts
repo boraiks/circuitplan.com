@@ -52,7 +52,8 @@ export function parseValue(text: string): number | undefined {
     return Number(`${whole}.${frac}`) * MULTIPLIERS[letter];
   }
 
-  const plain = /^(\d+(?:\.\d+)?)([pnuµμmRrkKMG])?$/.exec(s);
+  // ".01uF": American schematics leave out the 0 before the point.
+  const plain = /^(\d+(?:\.\d+)?|\.\d+)([pnuµμmRrkKMG])?$/.exec(s);
   if (!plain) return undefined;
   const [, num, letter] = plain;
   return Number(num) * (letter ? MULTIPLIERS[letter] : 1);

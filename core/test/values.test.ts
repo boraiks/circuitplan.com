@@ -26,6 +26,8 @@ test('reads capacitor values', () => {
   close(parseValue('100n'), 100e-9);
   close(parseValue('22pF'), 22e-12);
   close(parseValue('4n7'), 4.7e-9);
+  close(parseValue('.01uF'), 10e-9);
+  close(parseValue('.1µF'), 100e-9);
 });
 
 test('keeps mega and milli apart', () => {
@@ -38,4 +40,6 @@ test('rejects what it cannot read', () => {
   assert.equal(parseValue('red'), undefined);
   assert.equal(parseValue('1kk'), undefined);
   assert.equal(parseValue('k1'), undefined);
+  assert.equal(parseValue('.'), undefined);
+  assert.equal(parseValue('1.'), undefined);
 });
