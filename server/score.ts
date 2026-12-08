@@ -2,13 +2,13 @@
 // which parts are right, which wires are joined or split wrongly, and what the questions on the Check
 // screen catch. Kept apart from the tool, which reads photos and costs money, so it can be tested.
 
-import { batteryVolts } from '../core/src/battery.ts';
-import { CIRCUIT_FORMAT, SAME_ENDS } from '../core/src/circuit.ts';
+import { batteryPower, batteryVolts, isBattery } from '../core/src/battery.ts';
+import { CIRCUIT_FORMAT, GENERIC_PINS, SAME_ENDS } from '../core/src/circuit.ts';
 import type { Circuit, Doubt, Part, PartKind } from '../core/src/circuit.ts';
-import type { Catalog, CatalogEntry } from '../core/src/catalog.ts';
+import type { Catalog, CatalogEntry, PinType } from '../core/src/catalog.ts';
 import { inUnit, unitsOf } from '../core/src/chip-units.ts';
 import { SAME_LEGS } from '../core/src/devices.ts';
-import { splitNet } from '../core/src/edit.ts';
+import { splitNet, swapLegs } from '../core/src/edit.ts';
 import { matchPart } from '../core/src/naming.ts';
 import { DOUBT_CROSSING } from '../core/src/reading.ts';
 import { validateCircuit } from '../core/src/validate.ts';
@@ -94,6 +94,11 @@ function pairUp(read: Part[], answer: Part[], catalog: Catalog): Map<string, Par
 export interface Score {
   parts: string[];
   partsRight: number;
+  // Parts the Check screen asks about (only one read saw them), the extra ones among them, and the
+  // part errors left once each is answered the way the drawing says.
+  partsAsked: number;
+  partsCaught: number;
+  partsAfter: number;
   wires: string[];
   wiresWrong: number;
   supplies: string[];
@@ -102,17 +107,41 @@ export interface Score {
   after: string[];
 }
 
-export function score(read: Circuit, answer: Answer, catalog: Catalog): Score {
+// A chip's supply pins, which a drawing of gates leaves out.
+const POWER = new Set<PinType>(['supply', 'negative-supply', 'ground']);
+
+export function score(reading: Circuit, key: Answer, catalog: Catalog, askedParts: string[] = []): Score {
+  // A battery and the supplies it gives are the same circuit: where only one side has a battery,
+  // it becomes its supplies, as the site turns it before placing.
+  const battery = (parts: Part[]) => parts.some(isBattery);
+  const read = battery(reading.parts) && !battery(key.parts) ? batteryPower(reading).circuit : reading;
+  let answer = key;
+  if (battery(key.parts) && !battery(reading.parts)) {
+    const { parts, nets, supplies } = batteryPower({ format: CIRCUIT_FORMAT, title: 'answer', ...key }).circuit;
+    answer = { parts, nets, supplies };
+  }
   const pairs = pairUp(read.parts, answer.parts, catalog);
   const paired = new Set([...pairs.values()].map((a) => a.ref));
+  const readParts = new Map(read.parts.map((p) => [p.ref, p]));
+  const readOf = (a: Part) => {
+    for (const [ref, x] of pairs) if (x.ref === a.ref) return readParts.get(ref);
+  };
+  // A chip's supply pins the answer leaves out don't count: the drawing shows its gates, and the
+  // reading powers the chip, as the site does.
+  const said = new Set(answer.nets.flatMap((n) => n.pins));
+  const unsaid = new Set(
+    answer.parts.flatMap((a) => (entryOf(a, catalog)?.pins ?? []).filter((x) => POWER.has(x.type)).map((x) => `${a.ref}.${x.name.toUpperCase()}`)).filter((pin) => !said.has(pin)),
+  );
 
   // Only pins of parts both have count: a missing part is already counted above.
   const answerNet = new Map<string, number>();
   answer.nets.forEach((n, i) => n.pins.forEach((p) => paired.has(refOf(p)) && answerNet.set(p, i)));
-  // Which leg of a resistor is leg 1 is anyone's guess: each such part is turned the way that agrees best.
+  // Which leg of a resistor is leg 1 is anyone's guess: each such part is turned the way that agrees
+  // best. So is which way round a part goes that was read as a kind with no plus.
   const turned = new Set<string>();
-  const swaps = (a: Part): [string, string][] | undefined => {
-    if (SAME_ENDS.has(a.kind)) return [['1', '2']];
+  const swaps = (a: Part, r?: Part): [string, string][] | undefined => {
+    const legs = GENERIC_PINS[a.kind];
+    if (legs?.length === 2 && (SAME_ENDS.has(a.kind) || (r && SAME_ENDS.has(r.kind)))) return [[legs[0], legs[1]]];
     const f = entryOf(a, catalog)?.family;
     return f ? SAME_LEGS[f] : undefined;
   };
@@ -139,6 +168,13 @@ export function score(read: Circuit, answer: Answer, catalog: Catalog): Score {
     const a = pairs.get(refOf(pin));
     if (!a) return undefined;
     let leg = legOf(pin).toUpperCase();
+    // A part read as another kind counts once, under parts: its legs are taken in order.
+    const r = readParts.get(refOf(pin));
+    if (r && r.kind !== a.kind) {
+      const [from, to] = [GENERIC_PINS[r.kind], GENERIC_PINS[a.kind]];
+      const i = from?.indexOf(leg) ?? -1;
+      if (to && i >= 0 && i < to.length) leg = to[i];
+    }
     const chip = piecesOf(a);
     const own = chip?.entry.pins.find((x) => x.name.toUpperCase() === leg);
     const piece = own?.unit !== undefined ? pieces.get(a.ref)?.get(own.unit) : undefined;
@@ -147,11 +183,11 @@ export function score(read: Circuit, answer: Answer, catalog: Catalog): Score {
       if (twin) leg = twin.name.toUpperCase();
     }
     leg = inputs.get(a.ref)?.get(leg) ?? leg;
-    const pair = turned.has(a.ref) ? swaps(a)?.find((x) => x.includes(leg)) : undefined;
+    const pair = turned.has(a.ref) ? swaps(a, r)?.find((x) => x.includes(leg)) : undefined;
     if (pair) leg = pair[1 - pair.indexOf(leg)];
     return `${a.ref}.${leg}`;
   };
-  const mapped = (c: Circuit) => c.nets.map((n) => n.pins.map(toAnswer).filter((p): p is string => !!p));
+  const mapped = (c: Circuit) => c.nets.map((n) => n.pins.map(toAnswer).filter((p): p is string => !!p && !unsaid.has(p)));
   const agreement = () => {
     let n = 0;
     for (const net of mapped(read)) for (let i = 0; i < net.length; i++) for (let j = i + 1; j < net.length; j++) if (answerNet.has(net[i]) && answerNet.get(net[i]) === answerNet.get(net[j])) n++;
@@ -205,7 +241,7 @@ export function score(read: Circuit, answer: Answer, catalog: Catalog): Score {
           }
         }
       }
-      if (!swaps(a)) continue;
+      if (!swaps(a, readOf(a))) continue;
       const before = agreement();
       turned.has(a.ref) ? turned.delete(a.ref) : turned.add(a.ref);
       if (agreement() > before) changed = true;
@@ -217,10 +253,14 @@ export function score(read: Circuit, answer: Answer, catalog: Catalog): Score {
   // Parts. A value is only checked where the drawing prints one.
   const parts: string[] = [];
   let partsRight = 0;
+  let partsCaught = 0;
   for (const r of read.parts) {
     const a = pairs.get(r.ref);
     if (!a) {
-      parts.push(`extra part ${describe(r)}`);
+      // A battery whose wires keep it from becoming supplies: that shows under wires and supplies.
+      if (isBattery(r) && answer.supplies.length) continue;
+      parts.push(`extra part ${describe(r)}${askedParts.includes(r.ref) ? ' (asked about)' : ''}`);
+      if (askedParts.includes(r.ref)) partsCaught++;
       continue;
     }
     const wrong: string[] = [];
@@ -273,24 +313,32 @@ export function score(read: Circuit, answer: Answer, catalog: Catalog): Score {
   }
 
   // The questions, answered the way the drawing says: keep a doubted wire if its two pins are on
-  // one wire of the answer. Removing one takes its pins away, as on the Check screen.
-  const truth = (d: Doubt) => {
+  // one wire of the answer. Removing one takes its pins away, as on the Check screen. A part asked
+  // about which way round it goes is kept as shown unless turned round it has fewer wrong wires.
+  const truth = (d: Doubt, c: Circuit) => {
+    if (d.turn) {
+      const shown = wiresOf(c).wrong;
+      const turned = wiresOf(swapLegs(c, d.pins[0], d.pins[1])).wrong;
+      return shown === turned ? undefined : shown < turned;
+    }
     const [p, q] = d.pins.map(toAnswer);
-    if (!p || !q) return undefined;
+    if (!p || !q || unsaid.has(p) || unsaid.has(q)) return undefined;
     return answerNet.has(p) && answerNet.get(p) === answerNet.get(q);
   };
   const asked: Score['asked'] = [];
   let left = read;
   for (let i = 0; left.doubts?.length && i < 100; i++) {
     const [doubt, ...rest] = left.doubts;
-    const keep = truth(doubt);
+    const keep = truth(doubt, left);
     asked.push({ doubt, crossing: doubt.note === DOUBT_CROSSING, keep });
     const settled = { ...left, doubts: rest.length ? rest : undefined };
     const net = left.nets.find((n) => n.pins.includes(doubt.pins[0]));
-    left = keep === false && doubt.away && net ? splitNet(settled, net.name, doubt.away) : settled;
+    if (keep === false && doubt.turn) left = swapLegs(settled, doubt.pins[0], doubt.pins[1]);
+    else left = keep === false && doubt.away && net ? splitNet(settled, net.name, doubt.away) : settled;
   }
   const after = wiresOf(left);
-  return { parts, partsRight, wires: before.lines, wiresWrong: before.wrong, supplies, asked, wiresWrongAfter: after.wrong, after: after.lines };
+  const partsAsked = askedParts.filter((ref) => readParts.has(ref)).length;
+  return { parts, partsRight, partsAsked, partsCaught, partsAfter: parts.length - partsCaught, wires: before.lines, wiresWrong: before.wrong, supplies, asked, wiresWrongAfter: after.wrong, after: after.lines };
 }
 
 // --- First sight -------------------------------------------------------------------------------

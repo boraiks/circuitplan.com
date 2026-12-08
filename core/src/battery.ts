@@ -5,7 +5,7 @@
 // its voltage more. Where no ground is drawn, the minus of the first battery is ground
 // (docs/schematic-standard.md).
 
-import type { Circuit, Net, Part, Supply } from './circuit.ts';
+import type { Circuit, Doubt, Net, Part, Supply } from './circuit.ts';
 import type { Issue } from './validate.ts';
 import { dcVolts, voltagesFrom } from './wires.ts';
 import type { DcSource } from './wires.ts';
@@ -138,4 +138,26 @@ export function batteryPower(c: Circuit): BatteryPower {
   });
   const circuit: Circuit = { ...c, parts: c.parts.filter((p) => !isBattery(p)), nets, supplies, ...(terminals ? { terminals } : {}) };
   return { circuit, leads: leadsOn, joins };
+}
+
+// On most drawings with one battery and a ground symbol, the ground symbol is the battery's minus,
+// though nothing on the paper joins the two, and a reading leaves them apart. They are joined, and
+// the Check screen asks: removing the join puts them apart again.
+export const GROUND_NOTE = 'The battery minus and the ground symbol were read as two wires. On most schematics the ground symbol is the battery minus, so they are joined here. Remove the join if your schematic keeps them apart.';
+
+export function groundToMinus(c: Circuit): Circuit {
+  const batteries = c.parts.filter(isBattery);
+  const grounds = c.supplies.filter((s) => s.volts === 0);
+  if (batteries.length !== 1 || grounds.length !== 1 || c.supplies.some((s) => s.volts < 0)) return c;
+  const ref = batteries[0].ref;
+  const minus = netOf(c, `${ref}.-`);
+  const plus = netOf(c, `${ref}.+`);
+  const ground = c.nets.find((n) => n.name === grounds[0].net);
+  if (!minus || !ground?.pins.length || minus === ground || plus === ground || c.supplies.some((s) => s.net === minus.name)) return c;
+  const doubt: Doubt = { pins: [`${ref}.-`, ground.pins[0]], note: GROUND_NOTE, away: minus.pins };
+  return {
+    ...c,
+    nets: c.nets.filter((n) => n !== minus).map((n) => (n === ground ? { ...n, pins: [...n.pins, ...minus.pins] } : n)),
+    doubts: [...(c.doubts ?? []), doubt],
+  };
 }

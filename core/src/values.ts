@@ -40,8 +40,33 @@ export function formatHenries(h: number): string {
   return `${trim3(h * 1e6)} µH`;
 }
 
+// A capacitor written the old American way: MF or MFD for microfarads, MMF or MMFD for picofarads,
+// and a bare M for MF, since no capacitor is megafarads. "22M" is 22u. A small m stays milli.
+export function capacitorValue(text: string): string {
+  const m = /^\s*(\d+(?:[.,]\d+)?|[.,]\d+)\s*(MMFD|MMF|MFD|MF|M)\s*$/i.exec(text);
+  if (!m || m[2] === 'm') return text;
+  return `${m[1]}${/^MM/i.test(m[2]) ? 'p' : 'u'}`;
+}
+
+// A value that a part of this kind can have: a 22M capacitor can't be, a 22M resistor can.
+const PLAUSIBLE: Partial<Record<string, [number, number]>> = {
+  resistor: [0.01, 1e9],
+  capacitor: [1e-13, 100],
+  'capacitor-polarized': [1e-8, 100],
+  inductor: [1e-9, 100],
+};
+export function plausibleValue(kind: string, value: string): boolean {
+  const range = PLAUSIBLE[kind];
+  const v = parseValue(value);
+  return !range || v === undefined || (v >= range[0] && v <= range[1]);
+}
+
+// "4,7k": a comma for the decimal point, as much of Europe writes it. "1,000" is left alone: it
+// may be a thousand.
+export const DECIMAL_COMMA = /^(\d+),(\d{1,2})(?!\d)/;
+
 export function parseValue(text: string): number | undefined {
-  let s = text.trim().replace(/\s+/g, '');
+  let s = text.trim().replace(/\s+/g, '').replace(DECIMAL_COMMA, '$1.$2');
   s = s.replace(/(ohms?|Ω|F|H)$/i, '');
   if (s === '') return undefined;
 

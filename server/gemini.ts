@@ -38,8 +38,10 @@ export interface GeminiUsage {
 // Thinking counts against the output limit here, so it is set well above what Claude gets.
 const MAX_OUTPUT = 32_768;
 const MAX_OUTPUT_TURN = 8_192;
-const TIMEOUT = 180_000;
-// A free tier allows few requests a minute: wait and ask again, a few times.
+// A medium look thinks for 10 000 tokens or more, which took close to three minutes in December 2026.
+const TIMEOUT = 600_000;
+// A free tier allows few requests a minute, and a busy model sometimes never answers: wait and ask
+// again, a few times.
 const RETRIES = 4;
 
 export class GeminiError extends Error {}
@@ -66,13 +68,21 @@ export async function geminiLook(look: Look, image: string, env: GeminiEnv, log:
   };
   const started = Date.now();
   for (let attempt = 0; ; attempt++) {
-    const response = await fetchFn(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(TIMEOUT),
-    });
-    const said = (await response.json().catch(() => undefined)) as GeminiResponse | undefined;
+    let response: Response;
+    let said: GeminiResponse | undefined;
+    try {
+      response = await fetchFn(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(TIMEOUT),
+      });
+      said = (await response.json().catch((e) => (isTimeout(e) ? Promise.reject(e) : undefined))) as GeminiResponse | undefined;
+    } catch (e) {
+      if (!isTimeout(e) || attempt >= RETRIES) throw e;
+      log(`no answer in ${TIMEOUT / 1000} s, trying again`);
+      continue;
+    }
     if ((response.status === 429 || response.status === 503) && attempt < RETRIES) {
       const wait = 15_000 * (attempt + 1);
       log(`busy (${response.status}), trying again in ${wait / 1000} s`);
@@ -98,6 +108,8 @@ export async function geminiLook(look: Look, image: string, env: GeminiEnv, log:
     }
   }
 }
+
+const isTimeout = (e: unknown) => e instanceof Error && e.name === 'TimeoutError';
 
 interface GeminiResponse {
   candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string }[];

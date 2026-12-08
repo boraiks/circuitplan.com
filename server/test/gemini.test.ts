@@ -39,3 +39,21 @@ test('a Gemini look cut off at its limit is no reading, but is still paid for', 
   await assert.rejects(geminiLook(1, '/9j/picture', {}, () => {}, cut as typeof fetch), /no GEMINI_API_KEY/);
   await assert.rejects(geminiLook(1, '/9j/picture', env, () => {}, reply({ error: { message: 'API key not valid' } }, 400) as typeof fetch), /400: API key not valid/);
 });
+
+test('a Gemini look that gets no answer in time is asked again', async () => {
+  let calls = 0;
+  const slow = async () => {
+    calls++;
+    if (calls === 1) throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+    return reply({ candidates: [{ content: { parts: [{ text: '{"parts": [], "nets": [], "supplies": []}' }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 50 } })();
+  };
+  const lines: string[] = [];
+  const { reading } = await geminiLook(1, '/9j/picture', env, (l) => lines.push(l), slow as typeof fetch);
+  assert.deepEqual(reading, { parts: [], nets: [], supplies: [] });
+  assert.equal(calls, 2);
+  assert.match(lines[0], /no answer in \d+ s, trying again/);
+  const broken = async () => {
+    throw new TypeError('fetch failed');
+  };
+  await assert.rejects(geminiLook(1, '/9j/picture', env, () => {}, broken as typeof fetch), /fetch failed/);
+});

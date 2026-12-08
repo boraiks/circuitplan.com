@@ -60,8 +60,9 @@ const ESP32_ALSO: Record<number, string[]> = {
 // The GPIOs a Raspberry Pi Pico brings out to its pins.
 const PICO_GPS = [...Array.from({ length: 23 }, (_, n) => n), 26, 27, 28];
 
-// Other names that schematics and simulators print for a pin. On a chip they only tell that the
-// label agrees with the pin number printed beside it. They never decide which pin is meant.
+// Other names that schematics and simulators print for a pin. On a chip they tell that the label
+// agrees with the pin number printed beside it; without a number they only propose a pin, which
+// the Check screen asks about.
 const SHORT_NAMES: Record<string, readonly string[]> = {
   VCC: ['VDD', 'V+', 'VS', '+VS', '+VCC', '5V', '+5V'],
   VDD: ['VCC', 'V+', 'VS'],
@@ -79,7 +80,7 @@ const SHORT_NAMES: Record<string, readonly string[]> = {
   OUT: ['Q', 'VOUT', 'VO', 'O', 'OUTPUT', 'VREGOUT'],
   OUTPUT: ['VOUT', 'VO', 'OUT', 'O'],
   VOUT: ['OUT', 'VO', 'OUTPUT', 'O'],
-  ADJUST: ['ADJ', 'A'],
+  ADJUST: ['ADJ', 'A', 'VADJ'],
   RESET: ['R', 'RST', 'MR', 'CLR', 'CD'],
   SET: ['S', 'SD', 'PRE', 'PR'],
   CLOCK: ['CLK', 'CK', 'CP', 'C'],
@@ -151,6 +152,17 @@ export function otherName(label: string, pin: CatalogPin): boolean {
 }
 
 export const labelAgrees = (label: string, pin: CatalogPin) => labelNames(label, pin) || otherName(label, pin);
+
+// A name written short by leaving letters out: THRS for THRES, DSCH for DISCH. The first letter
+// stays, and the rest come in order.
+export function shortFor(label: string, name: string): boolean {
+  const a = bare(normCode(label));
+  const b = bare(normCode(name));
+  if (a.length < 2 || a.length >= b.length || a[0] !== b[0]) return false;
+  let i = 0;
+  for (const c of b) if (c === a[i]) i++;
+  return i === a.length;
+}
 
 // Same name, whichever way the line over it is printed.
 export const sameName = (label: string, pin: CatalogPin): boolean => barred(normCode(label)) === barred(normCode(pin.name));

@@ -7,6 +7,9 @@
 //   npm run measure -- <folder> --yes           read the photos not read yet, then score them all
 //   npm run measure -- <folder> --yes --fresh   read every photo again (after a prompt change)
 //   --only <name>                               just the photos whose file name holds this
+//   --effort <level>                            the cheap looks at another effort than .env.local sets
+//   --closer-model <id>, --closer-effort <level>
+//                                               the closer look (the third) by another model or effort
 //   --gemini                                    read with Google's Gemini models instead (server/gemini.ts),
 //                                               kept in .reads-gemini and written to results-gemini.md
 //
@@ -15,9 +18,12 @@
 // by number or by name (U1.2 or U1.TRIG). Parts are matched by ref, then by kind and value, and
 // alike parts by their wires, so a drawing without refs needs no guessing which made-up ref the
 // reader gave each part. A part with nothing printed by it has no value in the answer, and any
-// value read for it counts as right. A gate or transistor without a part number is named as the
-// reading names it: "OR gate", "inverter", "op-amp", "transistor", "MOSFET" (pins IN1, IN2, OUT;
-// IN+, IN-, OUT; B, C, E; G, D, S).
+// value read for it counts as right. A gate without a part number is the chip the site builds it
+// with (SN74LS08N AND, SN74LS32N OR, SN74LS04N NOT, SN74LS00N NAND, SN74LS02N NOR, SN74LS86AN XOR),
+// and an op-amp or transistor without one is named as the reading names it: "op-amp", "transistor",
+// "MOSFET" (pins IN+, IN-, OUT; B, C, E; G, D, S). A chip's supply pins count only where the answer
+// has them. A battery counts the same as the supplies it gives, and a part read as another kind (a
+// capacitor without its plus) is one part error, its legs taken in order.
 //
 //   { "parts": [{ "ref": "U1", "kind": "ic", "part": "NE555" }, { "ref": "R1", "kind": "resistor", "value": "1k" }],
 //     "nets": [{ "name": "VCC", "pins": ["U1.8", "U1.4", "R1.1"] }],
@@ -43,6 +49,7 @@ import { extname, join, resolve } from 'node:path';
 import { parseArgs, parseEnv } from 'node:util';
 import type { Circuit } from '../core/src/circuit.ts';
 import { createCatalog } from '../core/src/catalog.ts';
+import { seenOnce } from '../core/src/compare.ts';
 import { readSchematic } from '../core/src/read-flow.ts';
 import type { ReadOutcome, Readers, Turn } from '../core/src/read-flow.ts';
 import { READING_PROMPT } from '../core/src/reading-prompt.ts';
@@ -285,10 +292,10 @@ const circuitText = (c: Circuit) => [
 
 // --- The run -----------------------------------------------------------------------------------
 
-const USAGE = 'Usage: npm run measure -- <folder of photos> [--yes] [--fresh] [--only <name>] [--effort low|medium|high] [--gemini]';
+const USAGE = 'Usage: npm run measure -- <folder of photos> [--yes] [--fresh] [--only <name>] [--effort low|medium|high] [--closer-model <id>] [--closer-effort low|medium|high] [--gemini]';
 
 async function main() {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { yes: { type: 'boolean' }, fresh: { type: 'boolean' }, only: { type: 'string' }, effort: { type: 'string' }, gemini: { type: 'boolean' } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { yes: { type: 'boolean' }, fresh: { type: 'boolean' }, only: { type: 'string' }, effort: { type: 'string' }, 'closer-model': { type: 'string' }, 'closer-effort': { type: 'string' }, gemini: { type: 'boolean' } } });
   const folder = positionals[0] ? resolve(positionals[0]) : '';
   if (!folder || !existsSync(folder)) {
     console.log(USAGE);
@@ -302,8 +309,13 @@ async function main() {
     console.log(`No photos in ${folder}.`);
     return;
   }
-  // --effort tries the cheap looks at another effort than .env.local sets.
-  const env = { ...settings(), ...(values.effort ? { READ_EFFORT: values.effort } : {}) };
+  // --effort tries the cheap looks at another effort than .env.local sets, --closer-* the closer look.
+  const env = {
+    ...settings(),
+    ...(values.effort ? { READ_EFFORT: values.effort } : {}),
+    ...(values['closer-model'] ? { CLOSER_MODEL: values['closer-model'] } : {}),
+    ...(values['closer-effort'] ? { CLOSER_EFFORT: values['closer-effort'] } : {}),
+  };
   const provider = providerFor(!!values.gemini, env);
   const keptDir = join(folder, provider.reads);
   const keptFile = (photo: string) => join(keptDir, `${photo}.json`);
@@ -314,6 +326,7 @@ async function main() {
   // A photo read before keeps its first sight through --fresh; only its first read ever gets one.
   const readBefore = (photo: string): Kept | undefined => (existsSync(keptFile(photo)) ? JSON.parse(readFileSync(keptFile(photo), 'utf8')) : undefined);
   const today = new Date().toISOString().slice(0, 10);
+  let totals = { photos: 0, parts: 0, partsAfter: 0, wires: 0, wiresAfter: 0 };
   let firstSights = { photos: 0, parts: [0, 0], wires: [0, 0], after: [0, 0] };
   const toRead = photos.filter((p) => !kept.has(p));
   const { looks } = provider;
@@ -387,26 +400,28 @@ async function main() {
     let row = `| ${photo} | ${reads} | ${dollars(total)} |`;
     if (!outcome) {
       lines.push(`Not read: ${failure}`);
-      row += ' - | - | - | - | - |';
+      row += ' - | - | - | - | - | - |';
     } else if (!existsSync(answerFile)) {
       lines.push('No answer yet: write it beside the photo to score this read.');
       if (awaitsFirstSight(record, codeId)) lines.push('Write it before changing any code, so this read is scored as first sight.');
-      row += ' - | - | - | - | - |';
+      row += ' - | - | - | - | - | - |';
     } else {
       const { answer, warnings } = parseAnswer(JSON.parse(readFileSync(answerFile, 'utf8')), catalog);
-      const s = score(outcome.circuit, answer, catalog);
+      const s = score(outcome.circuit, answer, catalog, seenOnce(outcome.notes));
+      totals = { photos: totals.photos + 1, parts: totals.parts + s.parts.length, partsAfter: totals.partsAfter + s.partsAfter, wires: totals.wires + s.wiresWrong, wiresAfter: totals.wiresAfter + s.wiresWrongAfter };
       const crossings = s.asked.filter((q) => q.crossing).length;
       const caught = s.asked.filter((q) => q.keep === false).length;
       for (const w of warnings) lines.push(`Warning: ${w}`);
       lines.push(`Parts: ${s.partsRight} of ${answer.parts.length} right${s.parts.length ? '' : '.'}`);
       for (const p of s.parts) lines.push(`- ${p}`);
+      if (s.partsAsked) lines.push(`Parts asked about on the Check screen (only one read saw them): ${s.partsAsked}, ${s.partsCaught} of them not on the drawing. Part errors left: ${s.partsAfter}`);
       lines.push(`Wire errors before the questions: ${s.wiresWrong}`);
       for (const w of s.wires) lines.push(`- ${w}`);
       for (const w of s.supplies) lines.push(`- ${w}`);
-      lines.push(`Questions on the Check screen: ${s.asked.length}${crossings ? ` (${crossings} about crossing lines)` : ''}, ${caught} of them caught a wrong wire`);
+      lines.push(`Questions on the Check screen: ${s.asked.length}${crossings ? ` (${crossings} about crossing lines)` : ''}, ${caught} of them caught a mistake`);
       for (const q of s.asked) {
-        const verdict = q.keep === undefined ? "can't tell (a part not in the answer)" : q.keep ? 'keep (the read was right)' : 'remove (the read was wrong)';
-        lines.push(`- ${q.doubt.pins.join(' to ')}${q.crossing ? ' (crossing)' : ''}: ${verdict}`);
+        const verdict = q.keep === undefined ? "can't tell (a pin not in the answer)" : q.keep ? 'keep (the read was right)' : q.doubt.turn ? 'turn it round (the read was wrong)' : 'remove (the read was wrong)';
+        lines.push(`- ${q.doubt.turn ? `which way round ${q.doubt.pins[0].split('.')[0]} goes` : q.doubt.pins.join(' to ')}${q.crossing ? ' (crossing)' : ''}: ${verdict}`);
       }
       lines.push(`Wire errors left after answering every question right: ${s.wiresWrongAfter}`);
       for (const w of s.after) lines.push(`- ${w}`);
@@ -426,7 +441,7 @@ async function main() {
         };
       } else if (record.code) lines.push(`First sight: none, as the code changed between this read (code ${record.code}) and its answer.`);
       else lines.push('First sight: none, as this photo was read before first sights were kept.');
-      row += ` ${s.parts.length} | ${s.wiresWrong} | ${s.asked.length} (${caught} caught) | ${s.wiresWrongAfter} | ${first ? `${first.parts} / ${first.wires} / ${first.after}` : '-'} |`;
+      row += ` ${s.parts.length} | ${s.partsAfter} | ${s.wiresWrong} | ${s.asked.length} (${caught} caught) | ${s.wiresWrongAfter} | ${first ? `${first.parts} / ${first.wires} / ${first.after}` : '-'} |`;
     }
     if (outcome) {
       lines.push('', '<details><summary>What was read</summary>', '', '```', ...circuitText(outcome.circuit), ...outcome.notes.map((n) => `note: ${n}`), '```', '</details>');
@@ -447,8 +462,11 @@ async function main() {
           '',
         ]
       : []),
-    '| Photo | Reads | Cost | Part errors | Wire errors | Questions | Wire errors after | First sight (parts / wires / after) |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- |',
+    ...(totals.photos
+      ? [`On the ${totals.photos} scored photo${totals.photos === 1 ? '' : 's'}: ${totals.parts} part errors, ${totals.partsAfter} after the questions; ${totals.wires} wire errors, ${totals.wiresAfter} after the questions.`, '']
+      : []),
+    '| Photo | Reads | Cost | Part errors | Part errors after | Wire errors | Questions | Wire errors after | First sight (parts / wires / after) |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     ...rows,
     '',
     ...blocks.flatMap((b) => [b, '']),

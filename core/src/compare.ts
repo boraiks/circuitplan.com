@@ -15,36 +15,52 @@ import { listed } from './naming.ts';
 import { DOUBT_CROSSING, DOUBT_TWO_WIRES, DOUBT_UNSURE } from './reading.ts';
 import type { ReadingResult } from './reading.ts';
 import { validateCircuit } from './validate.ts';
-import { parseValue } from './values.ts';
+import { parseValue, plausibleValue } from './values.ts';
 
 export const DOUBT_ONE_READ = 'Only one of the two reads saw this wire.';
 
-// How far apart (in schematic units) the same part may land in two reads: 150 of the
-// image's 1000.
-const NEAR = 90;
+// How far apart in the photo (0 to 1000 across and down) two reads may see the same part.
+const NEAR = 150;
 
-const KIND_NAME: Record<PartKind, string> = {
-  resistor: 'resistor',
-  capacitor: 'capacitor',
-  'capacitor-polarized': 'electrolytic capacitor',
-  inductor: 'inductor',
-  led: 'LED',
-  diode: 'diode',
-  zener: 'zener diode',
-  photoresistor: 'photoresistor',
-  thermistor: 'thermistor',
-  diac: 'diac',
-  photodiode: 'photodiode',
-  phototransistor: 'phototransistor',
-  microphone: 'microphone',
-  battery: 'battery',
-  lamp: 'lamp',
-  ic: 'part',
+// Each kind of part, with "a" or "an" in front, as the notes say it.
+const A_KIND: Record<PartKind, string> = {
+  resistor: 'a resistor',
+  capacitor: 'a capacitor',
+  'capacitor-polarized': 'an electrolytic capacitor',
+  inductor: 'an inductor',
+  led: 'an LED',
+  diode: 'a diode',
+  zener: 'a zener diode',
+  photoresistor: 'a photoresistor',
+  thermistor: 'a thermistor',
+  diac: 'a diac',
+  photodiode: 'a photodiode',
+  phototransistor: 'a phototransistor',
+  microphone: 'a microphone',
+  battery: 'a battery',
+  lamp: 'a lamp',
+  ic: 'a part',
 };
 
 const refOf = (pin: string) => pin.slice(0, pin.indexOf('.'));
 const legOf = (pin: string) => pin.slice(pin.indexOf('.') + 1);
 const family = (kind: PartKind) => (kind === 'ic' ? 'ic' : 'two');
+
+// Where a read saw a part in the photo; a chip drawn in pieces is in the middle of them.
+function seenAt(c: Circuit, ref: string): { x: number; y: number } | undefined {
+  const spots = c.layout?.seen?.[ref];
+  if (!spots?.length) return undefined;
+  return { x: spots.reduce((s, p) => s + p.x, 0) / spots.length, y: spots.reduce((s, p) => s + p.y, 0) / spots.length };
+}
+
+// A polarized part the two reads saw the other way round, named by its first leg.
+const FIRST_LEG: Record<string, string> = { '+': 'plus leg', A: 'anode', C: 'collector' };
+export const turnNote = (ref: string, leg: string) =>
+  `The two reads saw ${ref} the other way round. Keep it if its ${FIRST_LEG[leg] ?? `leg ${leg}`} is on the wire your schematic shows; otherwise turn it round.`;
+
+// A part only one read saw: the Check screen asks to remove it if it isn't on the schematic.
+const seenOnceNote = (ref: string) => `Only one of the two reads saw ${ref}. Remove it if it isn't on your schematic.`;
+export const seenOnce = (notes: string[]): string[] => notes.flatMap((n) => /^Only one of the two reads saw (\S+)\. Remove it/.exec(n)?.[1] ?? []);
 
 function sameValue(x: string, y: string): boolean {
   const u = parseValue(x);
@@ -83,10 +99,11 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
   };
 
   // Which part of the other read is which part of the main read: the same ref in about the
-  // same spot, then the same kind in about the same spot, then the same ref anywhere.
+  // same spot, then the same kind in about the same spot, then the same ref anywhere. The spot
+  // is where the read saw it in the photo: each read's layout is spread out by its own parts.
   const apart = (p: Part, q: Part) => {
-    const s = b.layout?.parts[p.ref];
-    const t = a.layout?.parts[q.ref];
+    const s = seenAt(b, p.ref);
+    const t = seenAt(a, q.ref);
     return s && t ? Math.hypot(s.x - t.x, s.y - t.y) : Infinity;
   };
   const mainOf = new Map<string, Part>(); // other ref -> main part
@@ -171,13 +188,15 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
     }
     const out: Part = { ...q };
     if (q.kind !== p.kind) {
-      flag(`One read took ${q.ref} for a ${KIND_NAME[q.kind]}, the other for a ${KIND_NAME[p.kind]}; it is shown as a ${KIND_NAME[q.kind]}. Check it.`);
+      flag(`One read took ${q.ref} for ${A_KIND[q.kind]}, the other for ${A_KIND[p.kind]}; it is shown as ${A_KIND[q.kind]}. Check it.`);
     }
     if (!q.value && p.value) {
       out.value = p.value;
       flag(`Only one read made out the value of ${q.ref} (${p.value}). Check it.`);
     } else if (q.value && p.value && !sameValue(q.value, p.value)) {
-      flag(`${q.ref} was read as ${q.value} once and ${p.value} once; ${q.value} is used. Check it.`);
+      // A value the part can't have loses to one it can.
+      if (!plausibleValue(q.kind, q.value) && plausibleValue(q.kind, p.value)) out.value = p.value;
+      flag(`${q.ref} was read as ${q.value} once and ${p.value} once; ${out.value} is used. Check it.`);
     }
     parts.push(out);
   }
@@ -186,20 +205,23 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
     const ref = refFor.get(p.ref)!;
     parts.push({ ...p, ref });
     onlyOther.add(ref);
-    flag(`Only one of the two reads saw ${ref}. Remove it if it isn't on your schematic.`);
+    flag(seenOnceNote(ref));
   }
 
   // A chip's gates (or flip-flops) are all alike, so the two reads may have used them in a
-  // different order. The one drawn in the same place is the same one.
+  // different order. The one drawn in the same place in the photo is the same one.
   const gatePin = new Map<string, string>(); // other read's pin -> the same pin of the gate in the main read
   for (const p of b.parts) {
     const q = mainOf.get(p.ref);
     const entry = q?.part !== undefined && q.part === p.part ? catalog.entry(q.part) : undefined;
     const from = b.layout?.units?.[p.ref] ?? [];
     const to = q ? (a.layout?.units?.[q.ref] ?? []) : [];
-    if (!entry || !from.length || from.length !== to.length) continue;
+    // In the order of the pieces.
+    const seenFrom = b.layout?.seen?.[p.ref] ?? [];
+    const seenTo = q ? (a.layout?.seen?.[q.ref] ?? []) : [];
+    if (!entry || !from.length || from.length !== to.length || seenFrom.length !== from.length || seenTo.length !== to.length) continue;
     const pairs = from
-      .flatMap((f) => to.map((t) => ({ f, t, d: Math.hypot(f.x - t.x, f.y - t.y) })))
+      .flatMap((f, i) => to.map((t, j) => ({ f, t, d: Math.hypot(seenFrom[i].x - seenTo[j].x, seenFrom[i].y - seenTo[j].y) })))
       .filter(({ f, t, d }) => f.gate === t.gate && d <= NEAR)
       .sort((x, y) => x.d - y.d);
     const matched = new Map<number, number>();
@@ -233,11 +255,16 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
     return `${ref}.${turned.get(from)?.get(leg) ?? leg}`;
   };
   // Which leg of a resistor is leg 1 is anyone's guess, and the two reads may guess
-  // differently. Each such part is turned the way that agrees best with the main read.
-  const swaps = (q: Part): [string, string][] | undefined => {
-    if (SAME_ENDS.has(q.kind)) return [['1', '2']];
+  // differently. Each such part is turned the way that agrees best with the main read. A
+  // polarized part is turned too, so that its wires compare, but which way round it goes is
+  // then asked about: the two reads saw it differently.
+  const swaps = (q: Part): { pairs: [string, string][]; polar?: true } | undefined => {
+    if (SAME_ENDS.has(q.kind)) return { pairs: [['1', '2']] };
     const family = q.part ? catalog.entry(q.part)?.family : undefined;
-    return family ? SAME_LEGS[family] : undefined;
+    const alike = family ? SAME_LEGS[family] : undefined;
+    if (alike) return { pairs: alike };
+    const legs = q.part ? undefined : GENERIC_PINS[q.kind];
+    return legs?.length === 2 ? { pairs: [[legs[0], legs[1]]], polar: true } : undefined;
   };
   const mainNet = new Map(a.nets.flatMap((n, i) => n.pins.map((p) => [p, i] as const)));
   for (let pass = 0; pass < 4; pass++) {
@@ -245,7 +272,7 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
     const nets = b.nets.map((n) => n.pins.map((p) => ({ from: p, to: mapPin(p) })));
     for (const p of b.parts) {
       const q = mainOf.get(p.ref);
-      const pairs = q && q.kind === p.kind && q.part === p.part ? swaps(q) : undefined;
+      const pairs = q && q.kind === p.kind && q.part === p.part ? swaps(q)?.pairs : undefined;
       if (!q || !pairs) continue;
       // How many other pins would share its wires in both reads.
       const agreement = (turn: boolean) => {
@@ -483,6 +510,14 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
       const away = d.away?.filter((x) => groups[g].pins.includes(x));
       doubts.push({ pins: d.pins, note: d.note, ...(away?.length ? { away } : {}) });
     }
+  }
+
+  // A polarized part the two reads saw the other way round: shown as the main read saw it.
+  for (const from of turned.keys()) {
+    const q = mainOf.get(from)!;
+    if (!swaps(q)?.polar) continue;
+    const [x, y] = GENERIC_PINS[q.kind]!;
+    doubts.push({ pins: [`${q.ref}.${x}`, `${q.ref}.${y}`], note: turnNote(q.ref, x), turn: true });
   }
 
   // Supplies on nets that made it, the main read's volts first.

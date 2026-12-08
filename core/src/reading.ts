@@ -13,11 +13,11 @@ import { GATES } from './catalog.ts';
 import type { Catalog, CatalogEntry, Gate } from './catalog.ts';
 import { isUnnamed, resolveDevices } from './devices.ts';
 import type { DeviceSymbol, Drawn } from './devices.ts';
-import { isLogicChip, isObject, labelAgrees, labelNames, listed, matchPart, normNet, normRef, otherName, sameName, text, usualChip } from './naming.ts';
+import { isLogicChip, isObject, labelAgrees, labelNames, listed, matchPart, normNet, normRef, otherName, sameName, shortFor, text, usualChip } from './naming.ts';
 import { powerFor } from './power.ts';
 import { groupSymbols, isGateName } from './symbols.ts';
 import type { DrawnUnit } from './symbols.ts';
-import { parseValue } from './values.ts';
+import { capacitorValue, DECIMAL_COMMA, parseValue } from './values.ts';
 
 export const READING_FORMAT = 'circuitplan/reading@0';
 
@@ -98,6 +98,9 @@ export class ReadingError extends Error {}
 // The picture is no schematic at all: a photo of shoes, say. Nothing about it is worth keeping.
 export class NotSchematicError extends ReadingError {}
 
+// Names of rails above ground: +VDD, +12V, VCC, VDD, VS, V+, VBAT, VIN.
+const RAIL_ABOVE_GROUND = /^(?:\+.+|V\+|VS\+?|V(?:CC|DD|BAT|IN|PP|BB)[A-Z0-9_]*)$/;
+
 export const DOUBT_UNSURE = "The reading wasn't sure about this wire.";
 export const DOUBT_TWO_WIRES = 'The reading put this pin on two different wires.';
 export const DOUBT_CROSSING = "The reading couldn't tell whether these two lines are joined. Keep it if they meet at a dot or a T; remove it if one only crosses the other.";
@@ -119,7 +122,7 @@ const COLLECTOR: Record<string, string> = { C: '+', COLLECTOR: '+', E: '-', EMIT
 // "10uF" -> "10u", "4.7 kΩ" -> "4.7k", "10µ" -> "10u", "1 mH" -> "1m". Anything else is kept as printed so
 // the Check screen shows exactly what was read.
 export function normalizeValue(raw: string): string {
-  const s = raw.trim().replace(/\s+/g, '').replace(/[µμ]/g, 'u').replace(/(ohms?|Ω|F|H)$/i, '').replace(/^\./, '0.');
+  const s = raw.trim().replace(/\s+/g, '').replace(DECIMAL_COMMA, '$1.$2').replace(/[µμ]/g, 'u').replace(/(ohms?|Ω|F|H)$/i, '').replace(/^\./, '0.');
   return parseValue(s) === undefined ? raw.trim() : s;
 }
 
@@ -147,9 +150,13 @@ function chipPin(ref: string, entry: CatalogEntry, number: number | undefined, l
     if (same.length === 1) return { pin: same[0].name };
     const hits = pins.filter((p) => labelNames(label, p));
     if (hits.length === 1) return { pin: hits[0].name };
-    // Three legs have so few names that another one for the same leg (VIN for IN) is clear.
-    const other = entry.family ? pins.filter((p) => otherName(label, p)) : [];
-    if (other.length === 1) return { pin: other[0].name };
+    // Three legs have so few names that another one for the same leg (VIN for IN) is clear. On a
+    // chip another name (RST for RESET), or the name written short (THRS for THRES), only proposes
+    // a pin: the wire is kept and asked about, not left out.
+    const other = pins.filter((p) => otherName(label, p));
+    if (other.length === 1 && entry.family) return { pin: other[0].name };
+    const short = other.length ? other : pins.filter((p) => shortFor(label, p.name));
+    if (short.length === 1) return { pin: short[0].name, doubt: `This pin is labelled ${label} on the schematic; it was taken for ${short[0].name}, pin ${short[0].number} of the ${entry.id}.` };
     return { problem: `Couldn't tell which pin of ${ref} "${label}" is; a wire to it was left out.` };
   }
   return { problem: `A wire to ${ref} had no pin number or label; it was left out.` };
@@ -374,7 +381,8 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
       }
       if (part.unsure && part.partNumber) flag(`The part number of ${ref} was hard to read (read as ${part.partNumber}). Check it.`);
     } else if (part.value) {
-      out.value = kind === 'led' ? part.value.toLowerCase() : normalizeValue(part.value);
+      const printed = kind === 'capacitor' || kind === 'capacitor-polarized' ? capacitorValue(part.value) : part.value;
+      out.value = kind === 'led' ? printed.toLowerCase() : normalizeValue(printed);
       if (part.unsure) flag(`The value of ${ref} was hard to read (read as ${part.value}). Check it.`);
     }
     parts.push(out);
@@ -577,6 +585,12 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
     const label = normNet(text(item.label));
     const volts = item.volts;
     if (!label || typeof volts !== 'number' || !Number.isFinite(volts)) continue;
+    // A rail named as one above ground (+VDD, VCC) read as 0 V had no voltage printed, and the
+    // reading had to give a number. It is no supply, so it isn't joined to ground.
+    if (volts === 0 && RAIL_ABOVE_GROUND.test(label)) {
+      flag(`${label} has no voltage on the schematic, so it isn't taken for a supply.`);
+      continue;
+    }
     if (!nets.some((n) => n.name === label)) {
       flag(`The supply ${label} isn't joined to any wire that was read.`);
       continue;

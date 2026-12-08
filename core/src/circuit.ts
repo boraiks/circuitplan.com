@@ -46,7 +46,8 @@ export interface SchematicLayout {
   // Where the student moved the box with the rest of such a chip's pins.
   power?: Record<string, { x: number; y: number }>;
   // Roughly where each part was in the photo, 0 to 1000 across and down. One place for each
-  // piece, in the order of `units`. Says where to look; nothing else depends on it.
+  // piece, in the order of `units`. Says where to look, and which part of one read is which
+  // part of another.
   seen?: Record<string, { x: number; y: number }[]>;
 }
 
@@ -55,6 +56,9 @@ export interface SchematicLayout {
 export interface Doubt {
   pins: [string, string];
   note: string;
+  // Not a connection but a part the reads saw the other way round: pins are its two legs.
+  // Keeping it leaves it as shown; the other answer turns it round, each leg onto the other's wire.
+  turn?: true;
   // The pins that leave the net if the student removes this connection. Without it, the
   // pins on the far side of the drawn wire leave.
   away?: string[];

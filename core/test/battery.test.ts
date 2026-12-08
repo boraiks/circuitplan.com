@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { batteryPower } from '../src/battery.ts';
+import { batteryPower, GROUND_NOTE, groundToMinus } from '../src/battery.ts';
 import { createCatalog } from '../src/catalog.ts';
 import type { Circuit } from '../src/circuit.ts';
 import { electricalChecks } from '../src/checks.ts';
 import { emptyCircuit, stillToDo } from '../src/draw.ts';
-import { addPart, connectPins, connectSupply } from '../src/edit.ts';
+import { addPart, connectPins, connectSupply, splitNet } from '../src/edit.ts';
 import { placeCircuit } from '../src/place.ts';
 import { checkReading } from '../src/reading.ts';
 import type { Reading } from '../src/reading.ts';
@@ -119,4 +119,33 @@ test('a battery read from a photo is a part, and asks for its voltage when none 
   const nine = value(circuit, 'B1', '9V');
   assert.deepEqual(stillToDo(nine, catalog), []);
   assert.deepEqual(verifyPlacement(nine, catalog, placeCircuit(nine, catalog)), []);
+});
+
+test('a battery whose minus was read apart from the ground symbol is joined to it, and the Check screen asks', () => {
+  // The ground symbol is drawn at R2, the battery minus rail has none: one wire on most drawings.
+  let c = emptyCircuit('Apart');
+  c = addPart(c, 'battery', '9V').circuit;
+  c = addPart(c, 'resistor', '1k').circuit;
+  c = addPart(c, 'led', 'red').circuit;
+  c = addPart(c, 'resistor', '2k').circuit;
+  c = connectPins(c, 'BT1.+', 'R1.1');
+  c = connectPins(c, 'R1.2', 'D1.A');
+  c = connectPins(c, 'D1.K', 'BT1.-');
+  c = connectPins(c, 'BT1.+', 'R2.1');
+  c = connectSupply(c, 'R2.2', 0);
+  const wires = (x: Circuit) => x.nets.map((n) => [...n.pins].sort().join(' ')).sort();
+
+  const joined = groundToMinus(c);
+  const ground = joined.nets.find((n) => n.pins.includes('R2.2'))!;
+  assert.deepEqual([...ground.pins].sort(), ['BT1.-', 'D1.K', 'R2.2']);
+  assert.deepEqual(joined.doubts, [{ pins: ['BT1.-', 'R2.2'], note: GROUND_NOTE, away: ['D1.K', 'BT1.-'] }]);
+  // Removing the join puts them apart again.
+  assert.deepEqual(wires(splitNet(joined, ground.name, joined.doubts![0].away!)), wires(c));
+
+  // Left as it is: the minus already on ground, two batteries, or a negative supply drawn.
+  assert.equal(groundToMinus(joined), joined);
+  const two = addPart(c, 'battery', '9V').circuit;
+  assert.equal(groundToMinus(two), two);
+  const split = connectSupply(c, 'R1.2', -9);
+  assert.equal(groundToMinus(split), split);
 });

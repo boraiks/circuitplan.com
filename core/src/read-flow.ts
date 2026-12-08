@@ -11,10 +11,16 @@
 // A page that lies sideways or upside down in the photo is turned upright before it is read: a
 // quick look says which way it lies. Should the cheap looks still all find it turned the same
 // way, it is turned and read again. Read upside down, a transistor's legs come out shifted, and
-// every look shifts them alike, so no comparison can catch it.
+// every look shifts them alike, so no comparison can catch it. The quick look is wrong now and
+// then: where the cheap looks at the page it turned all find it still turned, the looks disagree
+// on which way it lies, and it is read as it lay, as most photos are taken.
+//
+// A battery whose minus was read apart from the ground symbol is joined to it at the end, with
+// a question (battery.ts).
 //
 // The readers are plain functions here, so any provider (or the demo) fits.
 
+import { groundToMinus } from './battery.ts';
 import { compareReadings, needsSecondRead } from './compare.ts';
 import type { Catalog } from './catalog.ts';
 import { checkReading, NotSchematicError, ReadingError } from './reading.ts';
@@ -69,6 +75,63 @@ async function lookAt(readers: Readers): Promise<PromiseSettledResult<unknown>[]
   return looks;
 }
 
+type Spot = { kind: string; x: number; y: number };
+
+// The parts of a look that have a position.
+function spotsOf(raw: unknown): Spot[] {
+  const parts = (raw as { parts?: unknown } | null | undefined)?.parts;
+  if (!Array.isArray(parts)) return [];
+  return parts.flatMap((p) => (typeof p?.x === 'number' && typeof p?.y === 'number' && Number.isFinite(p.x) && Number.isFinite(p.y) ? [{ kind: String(p.kind).replace(/-polarized$/, ''), x: p.x, y: p.y }] : []));
+}
+
+// How far a look's parts are, on average, from the nearest part of the same kind in the other looks.
+function offBy(spots: Spot[], others: Spot[]): number {
+  const gaps = spots.flatMap((s) => {
+    const d = Math.min(...others.filter((o) => o.kind === s.kind).map((o) => Math.hypot(s.x - o.x, s.y - o.y)));
+    return Number.isFinite(d) ? [Math.min(d, 300)] : [];
+  });
+  return gaps.length ? gaps.reduce((a, b) => a + b, 0) / gaps.length : Infinity;
+}
+
+// Positions are asked for from 0 to 1000 across and down, but now and then a look gives them, one
+// way or both, in pixels of the picture it was sent. Its parts then can't be matched with another
+// look's by where they are, so that way is put on the asked scale: where a position runs past
+// 1000, or where its parts so sit at most half as far from the other looks' parts as they do now.
+export function onScale(raw: unknown, others: unknown[], photo: Readers['photo']): unknown {
+  const spots = spotsOf(raw);
+  if (!photo || !spots.length) return raw;
+  const scale = (list: Spot[], x: boolean, y: boolean) => list.map((s) => ({ ...s, x: x ? (s.x / photo.width) * 1000 : s.x, y: y ? (s.y / photo.height) * 1000 : s.y }));
+  // Which ways run past 1000, and which could be pixels.
+  const past = (list: Spot[]) => ({ x: list.some((s) => s.x > 1000) && list.every((s) => s.x <= photo.width), y: list.some((s) => s.y > 1000) && list.every((s) => s.y <= photo.height) });
+  const must = past(spots);
+  const can = { x: spots.every((s) => s.x <= photo.width), y: spots.every((s) => s.y <= photo.height) };
+  if ((!must.x && spots.some((s) => s.x > 1000)) || (!must.y && spots.some((s) => s.y > 1000))) return raw;
+  const theirs = others.flatMap((o) => {
+    const list = spotsOf(o);
+    const p = past(list);
+    return scale(list, p.x, p.y);
+  });
+  let way = must;
+  const off = offBy(scale(spots, must.x, must.y), theirs);
+  let best = off;
+  for (const x of can.x && !must.x ? [false, true] : [must.x]) {
+    for (const y of can.y && !must.y ? [false, true] : [must.y]) {
+      const d = offBy(scale(spots, x, y), theirs);
+      if (d * 2 < off && d < best) [way, best] = [{ x, y }, d];
+    }
+  }
+  if (!way.x && !way.y) return raw;
+  const look = raw as { parts: unknown[] };
+  return {
+    ...look,
+    parts: look.parts.map((p) => {
+      const part = p as { x?: unknown; y?: unknown };
+      if (typeof part?.x !== 'number' || typeof part?.y !== 'number') return p;
+      return { ...part, x: way.x ? Math.round((part.x / photo.width) * 1000) : part.x, y: way.y ? Math.round((part.y / photo.height) * 1000) : part.y };
+    }),
+  };
+}
+
 function attempt(raw: unknown, catalog: Catalog, photo: Readers['photo']): ReadingResult | ReadingError {
   try {
     return checkReading(raw, catalog, photo);
@@ -99,8 +162,9 @@ async function lies(orient: () => Promise<unknown>): Promise<Turn | undefined> {
   }
 }
 
-// The picture turned this far and read. Undefined where it couldn't be turned or every look failed.
-async function readTurned(readers: Readers, turn: Turn, catalog: Catalog, onStep: (step: ReadStep) => void): Promise<ReadOutcome | undefined> {
+// The picture turned this far and read. Undefined where it couldn't be turned or every look failed,
+// and where the quick look turned a page that lay upright.
+async function readTurned(readers: Readers, turn: Turn, catalog: Catalog, onStep: (step: ReadStep) => void, quick = false): Promise<ReadOutcome | undefined> {
   onStep('turning');
   let upright: { readers: Readers; looks: PromiseSettledResult<unknown>[] } | undefined;
   try {
@@ -110,15 +174,22 @@ async function readTurned(readers: Readers, turn: Turn, catalog: Catalog, onStep
     if (isAbort(e)) throw e;
     return undefined;
   }
+  // The cheap looks all find the page the quick look turned still turned.
+  if (quick && pageTurn(upright.looks)) return undefined;
   const outcome = await settle(upright.readers, upright.looks, catalog, onStep);
   return { ...outcome, notes: [TURNED_NOTE, ...outcome.notes], turn };
 }
 
 export async function readSchematic(readers: Readers, catalog: Catalog, onStep: (step: ReadStep) => void = () => {}): Promise<ReadOutcome> {
+  const outcome = await readPage(readers, catalog, onStep);
+  return { ...outcome, circuit: groundToMinus(outcome.circuit) };
+}
+
+async function readPage(readers: Readers, catalog: Catalog, onStep: (step: ReadStep) => void): Promise<ReadOutcome> {
   onStep('reading');
   const first = readers.orient && readers.turned ? await lies(readers.orient) : undefined;
   if (first) {
-    const outcome = await readTurned(readers, first, catalog, onStep);
+    const outcome = await readTurned(readers, first, catalog, onStep, true);
     if (outcome) return outcome;
   }
   const looks = await lookAt(readers);
@@ -133,7 +204,9 @@ export async function readSchematic(readers: Readers, catalog: Catalog, onStep: 
 
 async function settle(readers: Readers, looks: PromiseSettledResult<unknown>[], catalog: Catalog, onStep: (step: ReadStep) => void): Promise<ReadOutcome> {
   onStep('checking');
-  const tried = looks.flatMap((l) => (l.status === 'fulfilled' ? [attempt(l.value, catalog, readers.photo)] : []));
+  const raws = looks.flatMap((l) => (l.status === 'fulfilled' ? [l.value] : []));
+  const onePlace = raws.map((r, i) => onScale(r, raws.filter((_, j) => j !== i), readers.photo));
+  const tried = onePlace.map((r) => attempt(r, catalog, readers.photo));
   const cheap = tried.filter(usable);
   // No schematic in the picture at all: a closer look would find none either.
   const none = tried.find((r) => r instanceof NotSchematicError);
@@ -164,7 +237,7 @@ async function settle(readers: Readers, looks: PromiseSettledResult<unknown>[], 
     if (isAbort(e) || !cheap.length) throw e;
     return without();
   }
-  const second = attempt(raw, catalog, readers.photo);
+  const second = attempt(onScale(raw, onePlace, readers.photo), catalog, readers.photo);
   if (!usable(second)) {
     if (cheap.length) return without();
     throw second;

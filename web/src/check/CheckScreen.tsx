@@ -3,7 +3,7 @@ import type { Circuit } from '../../../core/src/circuit.ts';
 import { electricalChecks } from '../../../core/src/checks.ts';
 import { pinsInWords } from '../../../core/src/describe.ts';
 import { isUnnamed } from '../../../core/src/devices.ts';
-import { addPart, splitNet } from '../../../core/src/edit.ts';
+import { addPart, splitNet, swapLegs } from '../../../core/src/edit.ts';
 import { listed } from '../../../core/src/naming.ts';
 import { circuitsIn, only } from '../../../core/src/split.ts';
 import { buildWith, describeChoice, missingChips, needsAdapter, swapChip } from '../../../core/src/stand-in.ts';
@@ -114,6 +114,9 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   // A question about what is being built at all comes first.
   const waiting = doubts.length > 0 || (separate.length > 1 && !both) || missing.length > 0 || adapters.length > 0;
   const asked = waiting || selection || joining || adding ? undefined : (pieces.find((g) => g.key === againKey) ?? open.find((g) => g.key === askKey) ?? open[0]);
+  // A part asked about which way round it goes is shown like one asked about.
+  const turning = doubts.find((d) => d.turn);
+  const turningKey = turning ? pieces.find((g) => g.part.ref === turning.pins[0].slice(0, turning.pins[0].indexOf('.')))?.key : undefined;
   // The one before it, or the last one when all are done.
   const before = pieces[(asked ? pieces.indexOf(asked) : pieces.length) - 1];
   const goBack = before && (() => setAgainKey(before.key));
@@ -174,12 +177,14 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   };
 
   // Keeping a doubted wire just clears the doubt; removing it takes away the pins the doubt
-  // names (or, if it names none, the far side of the drawn wire).
+  // names (or, if it names none, the far side of the drawn wire). A part asked about which way
+  // round it goes is turned round instead.
   const resolve = (index: number, keep: boolean) => {
     const doubt = doubts[index];
     const rest = doubts.filter((_, i) => i !== index);
     const settled = { ...circuit, doubts: rest.length ? rest : undefined };
     if (keep) return edit(settled);
+    if (doubt.turn) return edit(swapLegs(settled, doubt.pins[0], doubt.pins[1]));
     const drawn = drawing.wires.find((w) => w.doubt === index);
     const net = circuit.nets.find((n) => n.pins.includes(doubt.pins[0]));
     const away = doubt.away ?? (drawn ? farSide(drawing.wires, drawn) : undefined);
@@ -187,7 +192,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   };
 
   const build = () => {
-    if (doubts.length) return setBlocked('Decide on the highlighted wire first.');
+    if (doubts.length) return setBlocked(doubts[0].turn ? 'Decide which way round the highlighted part goes first.' : 'Decide on the highlighted wire first.');
     if (issues.length) return setBlocked('Fix the problems listed above first.');
     // Danger means a part could be damaged at power on: ask once more before building.
     if (checks.some((x) => x.severity === 'danger') && !dangerOk) {
@@ -272,7 +277,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
               selection={selection}
               connecting={!!joining}
               connectFrom={joining?.from}
-              asked={asked?.key}
+              asked={asked?.key ?? turningKey}
               badges={partPins.length === 2 && partPins.every((p) => !p.name) ? partPins.map((p) => p.pin) : undefined}
               onSelect={select}
               onPickPin={ed.pickPin}
@@ -381,17 +386,15 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
         {!editing && doubts.map((d, i) => (
           <div key={d.pins.join()} className="doubt" role="alert">
             <div>
-              <strong>Not sure about this wire</strong>
-              <div>
-                {ed.pinLabel(d.pins[0])} to {ed.pinLabel(d.pins[1])}. {d.note}
-              </div>
+              <strong>{d.turn ? 'Not sure which way round this goes' : 'Not sure about this wire'}</strong>
+              <div>{d.turn ? d.note : `${ed.pinLabel(d.pins[0])} to ${ed.pinLabel(d.pins[1])}. ${d.note}`}</div>
             </div>
             <div className="doubt-actions">
               <button className="btn" onClick={() => resolve(i, true)}>
-                Keep it
+                {d.turn ? 'Keep it as shown' : 'Keep it'}
               </button>
               <button className="btn" onClick={() => resolve(i, false)}>
-                Remove
+                {d.turn ? 'Turn it round' : 'Remove'}
               </button>
             </div>
           </div>
