@@ -54,6 +54,8 @@ test('rejects what it cannot read', () => {
 
 test('a capacitor written the old way: MF and MFD are microfarads, MMF picofarads, and M alone is MF', () => {
   assert.deepEqual(['22M', '10MFD', '.01 mfd', '4,7MF', '100MMF', '22m', '22uF', '470'].map(capacitorValue), ['22u', '10u', '.01u', '4,7u', '100p', '22m', '22uF', '470']);
+  // A voltage rating after the value is no part of it.
+  assert.deepEqual(['10uF 16V', '100u/25V', '470µF,35V', '10uF16V', '22MFD 50 VDC', '16V', '4V7'].map(capacitorValue), ['10uF', '100u', '470µF', '10uF', '22u', '16V', '4V7']);
   assert.equal(plausibleValue('capacitor-polarized', '22M'), false);
   assert.equal(plausibleValue('capacitor-polarized', '22u'), true);
   assert.equal(plausibleValue('resistor', '22M'), true);

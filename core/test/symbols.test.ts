@@ -183,6 +183,38 @@ test('an inverting amplifier: inputs by sign, power by what is drawn', () => {
   assert.ok(electricalChecks(low, catalog).some((c) => c.code === 'CHIP_UNPOWERED'));
 });
 
+test('an op-amp with no part number: the pin numbers drawn choose the chip', () => {
+  // Offset pins 1 and 5 to a trimmer: a single op-amp such as the LM741, not half of an LM358.
+  const nulled = (numbered: boolean): Reading => {
+    const pin = (label: string | undefined, number: number): ReadPin => ({ ref: 'U1', ...(label ? { label } : {}), ...(numbered || !label ? { number } : {}) });
+    return {
+      parts: [gate('U1', 'opamp', 500, 400), { ref: 'R1', kind: 'resistor', value: '10k', x: 250, y: 380 }, { ref: 'R2', kind: 'resistor', value: '100k', x: 500, y: 200 }, { ref: 'RV1', kind: 'resistor', value: '10k', x: 500, y: 600 }],
+      nets: [
+        { pins: [{ ref: 'R1' }, { ref: 'R2' }, pin('-', 2)] },
+        { label: 'GND', pins: [pin('+', 3), { ref: 'R1' }] },
+        { label: 'VOUT', pins: [pin('out', 6), { ref: 'R2' }] },
+        { label: 'V+', pins: [pin('V+', 7)] },
+        { label: 'V-', pins: [pin('V-', 4)] },
+        { pins: [pin(undefined, 1), { ref: 'RV1' }] },
+        { pins: [pin(undefined, 5), { ref: 'RV1' }] },
+      ],
+      supplies: [{ label: 'V+', volts: 9 }, { label: 'V-', volts: -9 }],
+    };
+  };
+  for (const numbered of [true, false]) {
+    const { circuit } = checkReading(nulled(numbered), catalog);
+    assert.equal(part(circuit, 'U1'), 'LM741CN');
+    const net = (pin: string) => circuit.nets.find((n) => n.pins.includes(pin));
+    assert.ok(net('U1.OFFSET NULL 1')?.pins.some((p) => p.startsWith('RV1.')));
+    assert.ok(net('U1.OFFSET NULL 2')?.pins.some((p) => p.startsWith('RV1.')));
+    assert.equal(net('U1.IN+')?.name, 'GND');
+  }
+  // Without the numbers any op-amp fits, and none is assumed.
+  const bare = nulled(false);
+  bare.nets = bare.nets.slice(0, 5);
+  assert.equal(part(checkReading(bare, catalog).circuit, 'U1'), 'op-amp');
+});
+
 test('a power piece drawn on its own belongs to the chip', () => {
   const { circuit, unclear } = checkReading(
     {

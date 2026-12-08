@@ -169,6 +169,38 @@ test('a pin on two wires joins them, and the join is doubted', () => {
   assert.deepEqual(circuit.doubts?.map((d) => d.pins), [['R2.1', 'R3.1']]);
 });
 
+test('a chip pin number written twice: the one on the supply is the power pin drawn nowhere', () => {
+  // A 555 drawn with "4" at the top to the supply and "4" at the bottom to a signal, and no 8.
+  const twice = (supplyEnd: Reading['nets'][number]['pins'][number]): Reading => ({
+    parts: [
+      { ref: 'BT1', kind: 'battery', value: '9V', x: 100, y: 500 },
+      { ref: 'U1', kind: 'ic', partNumber: 'NE555P', x: 500, y: 500 },
+      { ref: 'R1', kind: 'resistor', value: '1k', x: 300, y: 300 },
+      { ref: 'R2', kind: 'resistor', value: '10k', x: 300, y: 700 },
+    ],
+    nets: [
+      { label: 'VCC', pins: [{ ref: 'BT1', label: '+' }, { ref: 'R1' }, supplyEnd] },
+      { label: 'GND', pins: [{ ref: 'BT1', label: '-' }, { ref: 'U1', number: 1 }] },
+      { pins: [{ ref: 'R1' }, { ref: 'U1', number: 4 }, { ref: 'R2' }] },
+      { pins: [{ ref: 'U1', number: 3 }, { ref: 'R2' }] },
+    ],
+    supplies: [],
+  });
+  const { circuit } = checkReading(twice({ ref: 'U1', number: 4 }), catalog);
+  const net = (pin: string) => circuit.nets.find((n) => n.pins.includes(pin));
+  assert.equal(net('U1.VCC')?.name, 'VCC');
+  assert.ok(!net('U1.RESET')?.pins.includes('BT1.+'));
+  assert.ok(net('U1.RESET')?.pins.includes('R2.1') || net('U1.RESET')?.pins.includes('R2.2'));
+  const doubt = circuit.doubts?.find((d) => d.pins.includes('U1.VCC'));
+  assert.match(doubt?.note ?? '', /Pin 4 of U1 is written twice .* taken for pin 8 \(VCC\)/);
+  // With pin 8 drawn as well, a 4 on two wires is the same pin, and the wires are joined and asked about.
+  const both = twice({ ref: 'U1', number: 4 });
+  both.nets[0].pins.push({ ref: 'U1', number: 8 });
+  const joined = checkReading(both, catalog).circuit;
+  assert.ok(joined.nets.find((n) => n.pins.includes('U1.RESET'))?.pins.includes('BT1.+'));
+  assert.ok(joined.doubts?.some((d) => d.note.includes('wire')));
+});
+
 test('values are tidied the way the value reader understands them', () => {
   assert.equal(normalizeValue('10uF'), '10u');
   assert.equal(normalizeValue('4.7 kΩ'), '4.7k');

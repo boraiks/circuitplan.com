@@ -40,11 +40,19 @@ export function formatHenries(h: number): string {
   return `${trim3(h * 1e6)} µH`;
 }
 
+// A capacitor's voltage rating written after its value: "10uF 16V", "100u/25V", "470µF,35V", or
+// straight after the unit, "10uF16V". The rating is no part of the value.
+const RATED = /^\s*(.*\S)\s*[\s,/]\s*\d+(?:[.,]\d+)?\s*V(?:DC)?\s*$/i;
+const RATED_JOINED = /^\s*(.*[a-zµμ])\d+(?:[.,]\d+)?\s*V(?:DC)?\s*$/i;
+
 // A capacitor written the old American way: MF or MFD for microfarads, MMF or MMFD for picofarads,
 // and a bare M for MF, since no capacitor is megafarads. "22M" is 22u. A small m stays milli.
+// A voltage rating after the value is left out.
 export function capacitorValue(text: string): string {
-  const m = /^\s*(\d+(?:[.,]\d+)?|[.,]\d+)\s*(MMFD|MMF|MFD|MF|M)\s*$/i.exec(text);
-  if (!m || m[2] === 'm') return text;
+  const rated = RATED.exec(text) ?? RATED_JOINED.exec(text);
+  const value = rated && /\d/.test(rated[1]) ? rated[1] : text;
+  const m = /^\s*(\d+(?:[.,]\d+)?|[.,]\d+)\s*(MMFD|MMF|MFD|MF|M)\s*$/i.exec(value);
+  if (!m || m[2] === 'm') return value;
   return `${m[1]}${/^MM/i.test(m[2]) ? 'p' : 'u'}`;
 }
 

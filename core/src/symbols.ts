@@ -247,7 +247,16 @@ function formChips(symbols: Symbol[], rest: unknown[], catalog: Catalog, tell: T
     // An open output needs a resistor the schematic doesn't show.
     const fits = catalog.entries().filter((e) => e.gate === s.gate && !e.openOutput && (s.gate === 'opamp' || inputsOf(e) === gateInputs(s)));
     const usual = fits.filter((e) => e.usual || !fits.some((o) => o.usual));
-    return usual.length === 1 ? usual[0] : undefined;
+    if (usual.length === 1) return usual[0];
+    // Pin numbers drawn on the symbol can decide: an op-amp with its offset pins 1 and 5 drawn is
+    // a single one such as the LM741, not half of an LM358. Where every chip left puts the drawn
+    // ends on the same pins, any of them builds the drawing, and the first is taken.
+    if (!s.ends.some((e) => e.number !== undefined)) return undefined;
+    const placed = usual.flatMap((e) => {
+      const at = drawnPins(s, e);
+      return at ? [{ e, at }] : [];
+    });
+    return placed.length && placed.every((p) => p.at === placed[0].at) ? placed[0].e : undefined;
   };
 
   const chips: Chip[] = [];
@@ -309,6 +318,40 @@ function formChips(symbols: Symbol[], rest: unknown[], catalog: Catalog, tell: T
     tell.note(`No part numbers are printed for some symbols, so they are built with ${listed(list)}.`);
   }
   return chips;
+}
+
+// Which pin of the chip each end of a symbol drawn without a part number would be, as one string
+// ("2 7 3 6 1 5 4"), or nothing if the chip can't be what is drawn: a numbered end on a pin it
+// hasn't, a "-" on a pin that isn't an inverting input, two wires on one pin, or numbers from two
+// of its op-amps.
+function drawnPins(s: Symbol, entry: CatalogEntry): string | undefined {
+  const units = s.ends.flatMap((e) => {
+    const p = e.number === undefined ? undefined : entry.pins.find((x) => x.number === e.number);
+    return p && !isPower(p) ? [p.unit ?? 1] : [];
+  });
+  if (units.some((u) => u !== units[0])) return undefined;
+  const pins = unitsOf(entry).get(units[0] ?? 1) ?? [];
+  const netOf = new Map<number, number>();
+  const at: (number | string)[] = [];
+  for (const e of s.ends) {
+    const sign = SIGN.exec(e.label)?.[1];
+    let pin: CatalogPin | undefined;
+    if (e.number !== undefined) {
+      pin = entry.pins.find((p) => p.number === e.number);
+      if (!pin || pin.type === 'nc') return undefined;
+      if ((sign && !(pin.type === 'input' && pin.name.endsWith(sign))) || (OUT.has(e.label) && pin.type !== 'output') || (POWER_LABELS.has(e.label) && !isPower(pin))) return undefined;
+    } else if (sign) pin = pins.find((p) => p.type === 'input' && p.name.endsWith(sign));
+    else if (OUT.has(e.label)) pin = pins.find((p) => p.type === 'output');
+    else if (e.label) pin = entry.pins.find((p) => isPower(p) && labelAgrees(e.label, p));
+    else {
+      at.push('-');
+      continue;
+    }
+    if (!pin || (netOf.has(pin.number) && netOf.get(pin.number) !== e.net)) return undefined;
+    netOf.set(pin.number, e.net);
+    at.push(pin.number);
+  }
+  return at.join(' ');
 }
 
 // Turns the ends of one symbol into pin numbers of its chip.

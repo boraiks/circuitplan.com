@@ -10,7 +10,8 @@
 import { CIRCUIT_FORMAT, GENERIC_PINS, PART_KINDS } from './circuit.ts';
 import type { Circuit, Doubt, Net, Part, PartKind, SchematicLayout, Supply } from './circuit.ts';
 import { GATES } from './catalog.ts';
-import type { Catalog, CatalogEntry, Gate } from './catalog.ts';
+import type { Catalog, CatalogEntry, Gate, PinType } from './catalog.ts';
+import { isPower } from './chip-units.ts';
 import { isUnnamed, resolveDevices } from './devices.ts';
 import type { DeviceSymbol, Drawn } from './devices.ts';
 import { isLogicChip, isObject, labelAgrees, labelNames, listed, matchPart, normNet, normRef, otherName, sameName, shortFor, text, usualChip } from './naming.ts';
@@ -436,6 +437,49 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
       }
     }
   });
+
+  // A pin number written twice on a chip, once on a supply wire, while a power pin of that kind is
+  // drawn nowhere: that end is the undrawn pin, as a 555 drawn with "4" twice and no 8 has its VCC
+  // pin on the supply. It is asked about. Any other pin on two wires joins them below, and that
+  // join is asked about.
+  const volts = new Map(shape.supplies.flatMap((s) => (isObject(s) && typeof s.volts === 'number' ? [[normNet(text(s.label)), s.volts] as const] : [])));
+  const railOf = (net: number, besides: End[]): PinType | undefined => {
+    for (const e of ends) {
+      if (e.net !== net || besides.includes(e)) continue;
+      const pin = e.pin === undefined ? undefined : entries.get(e.ref)?.pins.find((p) => p.name === e.pin);
+      if (pin && isPower(pin)) return pin.type;
+      if (read.get(e.ref)!.kind === 'battery' && (e.mark === '+' || e.mark === '-')) return e.mark === '+' ? 'supply' : 'ground';
+    }
+    const label = netLabels[net];
+    const v = volts.get(label);
+    if (v !== undefined) return v > 0 ? 'supply' : v < 0 ? 'negative-supply' : 'ground';
+    if (['GND', '0V', 'VSS'].includes(label)) return 'ground';
+    if (['VCC', 'VDD', 'V+'].includes(label) || /^\+\d/.test(label)) return 'supply';
+    if (['VEE', 'V-'].includes(label) || /^-\d/.test(label)) return 'negative-supply';
+    return undefined;
+  };
+  for (const [ref, entry] of entries) {
+    const mine = ends.filter((e) => e.ref === ref);
+    const undrawn = entry.pins.filter((p) => isPower(p) && !mine.some((e) => e.pin === p.name));
+    for (const pin of entry.pins) {
+      const on = mine.filter((e) => e.pin === pin.name);
+      const wires = [...new Set(on.map((e) => e.net))];
+      if (wires.length !== 2) continue;
+      const fits = wires.flatMap((net) => {
+        const rail = railOf(net, on);
+        return undrawn.filter((p) => p.type === rail).map((p) => ({ net, p }));
+      });
+      if (fits.length !== 1) continue;
+      const { net, p } = fits[0];
+      undrawn.splice(undrawn.indexOf(p), 1);
+      for (const e of on) {
+        if (e.net !== net) continue;
+        e.pin = p.name;
+        e.unsure = true;
+        e.mark = `Pin ${pin.number} of ${ref} is written twice on the schematic and pin ${p.number} nowhere, so the ${pin.number} on this wire was taken for pin ${p.number} (${p.name}).`;
+      }
+    }
+  }
 
   // Hand out the legs of two-terminal parts.
   const twoLegged = new Map<string, End[]>();
