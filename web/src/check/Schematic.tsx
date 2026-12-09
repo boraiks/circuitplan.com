@@ -1,7 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { Gate as GateKind } from '../../../core/src/catalog.ts';
-import { byPartNumber, GATE_REACH } from './schematic.ts';
+import { byPartNumber, GATE_REACH, markBoxes } from './schematic.ts';
 import type { Box, Drawing, PartGeo, PinGeo, Pt, SupplyMark, TerminalMark } from './schematic.ts';
 import { distanceTo, usePaper } from './paper.ts';
 import type { Paper } from './paper.ts';
@@ -484,7 +484,7 @@ function transistorName(drawing: Drawing, g: PartGeo): { x: number; y: number; a
     for (const line of [...drawing.wires, ...drawing.terminals]) line.points.slice(1).forEach((p, i) => (n += over(line.points[i], p) ? 2 : 0));
     for (const o of drawing.parts) if (o !== g && over({ x: o.box.minX, y: o.box.minY - 3 }, { x: o.box.maxX, y: o.box.maxY })) n += 2;
     for (const p of g.pins) if (over(p.at, { x: p.at.x - p.out.x * 10, y: p.at.y - p.out.y * 10 })) n += 2;
-    for (const m of drawing.supplies) if (!m.side && over({ x: m.at.x - 14, y: m.at.y }, { x: m.at.x + 14, y: m.at.y + m.dir * 30 })) n += 2;
+    for (const b of drawing.supplies.flatMap(markBoxes)) if (over({ x: b.minX, y: b.minY }, { x: b.maxX, y: b.maxY })) n += 2;
     return n;
   };
   return spots.reduce((best, s) => (busy(s) < busy(best) ? s : best));
@@ -558,6 +558,7 @@ export function labelSide(drawing: Drawing, g: PartGeo): 1 | -1 {
     for (const o of drawing.parts) if (o !== g && o.box.maxX > x0 && o.box.minX < x1 && o.box.maxY > y0 && o.box.minY < y1) n += 10;
     // Where the label of an upright part on the left usually is.
     if (dir < 0) for (const o of drawing.parts) if (o !== g && !o.chip && o.rot % 180 === 90 && o.x < g.x && o.x + 58 > x0 && Math.abs(o.y - g.y) < 28) n += 10;
+    for (const b of drawing.supplies.flatMap(markBoxes)) if (b.maxX > x0 && b.minX < x1 && b.maxY > y0 && b.minY < y1) n += 10;
     return n;
   };
   return busy(1) <= busy(-1) ? 1 : -1;

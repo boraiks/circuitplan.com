@@ -246,8 +246,9 @@ function deviceGeometry(circuit: Circuit, part: Part, symbol: Exclude<DeviceSymb
       const net = circuit.nets.find((n) => n.pins.includes(pin));
       const supply = circuit.supplies.find((x) => x.net === net?.name);
       if (supply) {
-        // Towards plus is up, towards ground is down.
-        c += (supply.volts > 0 ? out.y : -out.y) * 30;
+        // Towards plus is up, towards ground is down; so is a plus pin above a ground pin.
+        const up = out.y * 30 + local.y * 0.3;
+        c += supply.volts > 0 ? up : -up;
         continue;
       }
       const ends = net?.pins.filter((x) => !x.startsWith(`${part.ref}.`)).flatMap((x) => whereIs(x) ?? []) ?? [];
@@ -275,6 +276,33 @@ function deviceGeometry(circuit: Circuit, part: Part, symbol: Exclude<DeviceSymb
   const value = byPartNumber(symbol) ? part.part : symbol === 'potentiometer' ? part.value : undefined;
   return { key: part.ref, part, name: part.ref, value, x: place.x, y: place.y, rot: best.rot, mirror: best.mirror, pins, box: boxOf(corners), symbol };
 }
+
+// What a supply mark covers, as Supply in Schematic.tsx draws it: its stem, its bars and its label.
+export function markBoxes(s: SupplyMark): Box[] {
+  const { x, y } = s.at;
+  const wide = s.label.length * 6;
+  const span = (x1: number, y1: number, x2: number, y2: number) => boxOf([{ x: x1, y: y1 }, { x: x2, y: y2 }]);
+  if (s.side) {
+    const m = s.side;
+    const stem = span(x, y - 1.5, x + 10 * m, y + 1.5);
+    if (s.kind === 'gnd') return [stem, span(x + 10 * m, y - 9, x + 18 * m, y + 9)];
+    return [stem, span(x + 9 * m, y - 8, x + 11 * m, y + 8), span(x + 14 * m, y - 4.5, x + (14 + wide) * m, y + 4.5)];
+  }
+  const d = s.dir;
+  const stem = span(x - 1.5, y, x + 1.5, y + 10 * d);
+  if (s.kind === 'gnd') return [stem, span(x - 9, y + 10 * d, x + 9, y + 18 * d)];
+  const base = y + (d < 0 ? -15 : 24);
+  return [stem, span(x - 8, y + 9 * d, x + 8, y + 11 * d), span(x - wide / 2, base - 8, x + wide / 2, base + 1)];
+}
+
+// A pin's leg, and the start of the wire that leaves it.
+export const legBox = (p: PinGeo): Box => {
+  const box = boxOf([{ x: p.at.x - p.out.x * 10, y: p.at.y - p.out.y * 10 }, { x: p.at.x + p.out.x * 6, y: p.at.y + p.out.y * 6 }]);
+  return { minX: box.minX - 1.5, maxX: box.maxX + 1.5, minY: box.minY - 1.5, maxY: box.maxY + 1.5 };
+};
+
+// Two boxes closer than a line's width apart.
+export const meets = (a: Box, b: Box, gap = 1.5): boolean => a.maxX > b.minX - gap && a.minX < b.maxX + gap && a.maxY > b.minY - gap && a.minY < b.maxY + gap;
 
 const isPower = (type: string) => type === 'supply' || type === 'ground' || type === 'negative-supply';
 
@@ -660,6 +688,7 @@ export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false)
   const supplies: SupplyMark[] = [];
   const netOf = new Map(circuit.nets.flatMap((n) => n.pins.map((p) => [p, n.name] as const)));
   const route = router(parts, netOf);
+  const named: Box[] = [];
   const namesAt = new Map<string, string[]>();
   for (const { name, pin } of circuit.terminals ?? []) namesAt.set(pin, [...(namesAt.get(pin) ?? []), name]);
   const terminals = [...namesAt].flatMap(([pin, names]) => {
@@ -671,30 +700,39 @@ export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false)
     route.take(netOf.get(pin) ?? `~${pin}`, points);
     // Other wires keep clear of the name.
     const far = { x: end.x + out.x * 32, y: end.y + out.y * 24 };
-    route.avoid({ minX: Math.min(end.x, far.x) - (out.x === 0 ? 14 : 0), maxX: Math.max(end.x, far.x) + (out.x === 0 ? 14 : 0), minY: Math.min(end.y, far.y) - 8 * names.length, maxY: Math.max(end.y, far.y) + 8 * names.length });
+    const name = { minX: Math.min(end.x, far.x) - (out.x === 0 ? 14 : 0), maxX: Math.max(end.x, far.x) + (out.x === 0 ? 14 : 0), minY: Math.min(end.y, far.y) - 8 * names.length, maxY: Math.max(end.y, far.y) + 8 * names.length };
+    route.avoid(name);
+    named.push(name, legBox({ ...at, at: end, out: { x: -out.x, y: -out.y } }));
     return [{ pin, names, points, out }];
   });
 
-  // Supply marks first, so that wires keep clear of them, and of names and values.
+  // Supply marks first, so that wires keep clear of them, and of names and values. Plus goes up and
+  // the others down, unless that would run back into the part. A mark never lies over a part, a leg,
+  // a name or another mark: then it goes straight on from its pin, or the other way.
+  const taken: Box[] = [...parts.flatMap((g) => [g.box, ...labelBoxes(g)]), ...named];
   for (const net of circuit.nets) {
     const supply = supplyOf.get(net.name);
     if (!supply) continue;
     const kind = supply.volts > 0 ? 'pos' : supply.volts < 0 ? 'neg' : 'gnd';
     const label = kind === 'gnd' ? '' : `${supply.volts > 0 ? '+' : ''}${supply.volts}V`;
-    // Plus goes up and the others down, unless that would run back into the part.
     for (const p of net.pins.flatMap((id) => pinAt.get(id) ?? [])) {
       const dir = p.out.y !== 0 ? (p.out.y > 0 ? 1 : -1) : kind === 'pos' ? -1 : 1;
+      const on = p.out.x > 0 ? 1 : -1;
       // Where the next pin of a chip would be in the way, the mark goes straight on.
       const tight = drawn && p.out.y === 0 && [...pinAt.values()].some((q) => q.at.x === p.at.x && (q.at.y - p.at.y) * dir > 0 && Math.abs(q.at.y - p.at.y) < 40);
-      if (tight) {
-        const side = p.out.x > 0 ? 1 : -1;
-        supplies.push({ pin: p.id, at: p.at, kind, label, dir, side });
-        const far = p.at.x + side * (kind === 'gnd' ? 22 : 18 + label.length * 7);
+      const ways: Pick<SupplyMark, 'dir' | 'side'>[] =
+        p.out.y !== 0 ? [{ dir }, { dir, side: 1 }, { dir, side: -1 }] : tight ? [{ dir, side: on }, { dir }, { dir: -dir as 1 | -1 }] : [{ dir }, { dir, side: on }, { dir: -dir as 1 | -1 }];
+      const near = [...taken, ...[...pinAt.values()].filter((q) => q !== p).map(legBox)];
+      const hits = (m: SupplyMark) => markBoxes(m).reduce((n, b) => n + near.filter((o) => meets(b, o)).length, 0);
+      const mark = ways.map((w): SupplyMark => ({ pin: p.id, at: p.at, kind, label, ...w })).reduce((best, m) => (hits(best) === 0 || hits(m) >= hits(best) ? best : m));
+      supplies.push(mark);
+      taken.push(...markBoxes(mark));
+      if (mark.side) {
+        const far = p.at.x + mark.side * (kind === 'gnd' ? 22 : 18 + label.length * 7);
         route.avoid({ minX: Math.min(p.at.x, far) + 1, maxX: Math.max(p.at.x, far) - 1, minY: p.at.y - 9, maxY: p.at.y + 9 });
         continue;
       }
-      supplies.push({ pin: p.id, at: p.at, kind, label, dir });
-      const end = p.at.y + dir * (kind === 'gnd' ? 20 : 26);
+      const end = p.at.y + mark.dir * (kind === 'gnd' ? 20 : 26);
       route.avoid({ minX: p.at.x - 14, maxX: p.at.x + 14, minY: Math.min(p.at.y, end) + 1, maxY: Math.max(p.at.y, end) - 1 });
     }
   }
