@@ -23,6 +23,7 @@ const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
 // back; one that needs fewer should lower the number here.
 const WIRE_BUDGET: Record<string, number> = {
   'busy-chip-pin.json': 14,
+  'clock-module.json': 43,
   'crowded-node.json': 5,
   'decoupling.json': 10,
   'parallel-resistors.json': 2,
@@ -54,6 +55,20 @@ for (const file of files.filter((f) => f !== 'shorted-part.json')) {
     }
   });
 }
+
+test('stress: a row of chips too long for the board closes up, each switch beside its chip', () => {
+  // Three 555s, three logic chips, a trimmer, a button and a slide switch: three columns apart
+  // they need more than the board's 63. Closed up, two columns lie between their outermost legs,
+  // and each part with fixed feet sits after the chip it is wired to, so flat wires find a way too.
+  const placement = placeCircuit(load('clock-module.json'), catalog);
+  assert.deepEqual(
+    placement.ics.map((ic) => ic.ref),
+    ['U1', 'RV1', 'U2', 'SW1', 'U3', 'SW2', 'U4', 'U5', 'U6'],
+  );
+  const legs = placement.ics.map((ic) => ic.pins.map((p) => p.hole.col));
+  const gaps = legs.slice(1).map((cols, i) => Math.min(...cols) - Math.max(...legs[i]) - 1);
+  assert.deepEqual(gaps, [2, 2, 2, 2, 2, 2, 2, 2]);
+});
 
 test('a line passes over a body only where it really does', () => {
   const box = { shape: 'box', minX: 0, maxX: 2, minZ: 0, maxZ: 1 } as const;

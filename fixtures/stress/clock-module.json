@@ -1,0 +1,304 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "8-bit computer clock: astable, monostable and bistable 555s with select and halt logic",
+  "supplies": [
+    {
+      "net": "VCC",
+      "volts": 5
+    },
+    {
+      "net": "GND",
+      "volts": 0
+    }
+  ],
+  "parts": [
+    {
+      "ref": "U1",
+      "kind": "ic",
+      "part": "NE555P"
+    },
+    {
+      "ref": "U2",
+      "kind": "ic",
+      "part": "NE555P"
+    },
+    {
+      "ref": "U3",
+      "kind": "ic",
+      "part": "NE555P"
+    },
+    {
+      "ref": "U4",
+      "kind": "ic",
+      "part": "SN74LS04N"
+    },
+    {
+      "ref": "U5",
+      "kind": "ic",
+      "part": "SN74LS08N"
+    },
+    {
+      "ref": "U6",
+      "kind": "ic",
+      "part": "SN74LS32N"
+    },
+    {
+      "ref": "R1",
+      "kind": "resistor",
+      "value": "1k"
+    },
+    {
+      "ref": "RV1",
+      "kind": "ic",
+      "part": "3296W",
+      "value": "1M"
+    },
+    {
+      "ref": "C1",
+      "kind": "capacitor-polarized",
+      "value": "1u"
+    },
+    {
+      "ref": "C2",
+      "kind": "capacitor",
+      "value": "10n"
+    },
+    {
+      "ref": "R2",
+      "kind": "resistor",
+      "value": "1k"
+    },
+    {
+      "ref": "SW1",
+      "kind": "ic",
+      "part": "B3F-1000"
+    },
+    {
+      "ref": "R3",
+      "kind": "resistor",
+      "value": "1M"
+    },
+    {
+      "ref": "C3",
+      "kind": "capacitor-polarized",
+      "value": "1u"
+    },
+    {
+      "ref": "C4",
+      "kind": "capacitor",
+      "value": "10n"
+    },
+    {
+      "ref": "R4",
+      "kind": "resistor",
+      "value": "1k"
+    },
+    {
+      "ref": "R5",
+      "kind": "resistor",
+      "value": "1k"
+    },
+    {
+      "ref": "SW2",
+      "kind": "ic",
+      "part": "EG1218"
+    },
+    {
+      "ref": "C5",
+      "kind": "capacitor",
+      "value": "10n"
+    },
+    {
+      "ref": "R6",
+      "kind": "resistor",
+      "value": "330"
+    },
+    {
+      "ref": "D1",
+      "kind": "led"
+    }
+  ],
+  "nets": [
+    {
+      "name": "VCC",
+      "pins": [
+        "U1.VCC",
+        "U1.RESET",
+        "R1.1",
+        "U2.VCC",
+        "U2.RESET",
+        "R2.1",
+        "R3.1",
+        "U3.VCC",
+        "R4.1",
+        "R5.1",
+        "U4.VCC",
+        "U5.VCC",
+        "U6.VCC"
+      ]
+    },
+    {
+      "name": "GND",
+      "pins": [
+        "U1.GND",
+        "C1.-",
+        "C2.2",
+        "U2.GND",
+        "SW1.3",
+        "C3.-",
+        "C4.2",
+        "U3.GND",
+        "U3.THRES",
+        "SW2.COM",
+        "C5.2",
+        "U4.GND",
+        "U5.GND",
+        "U6.GND",
+        "U4.2A",
+        "D1.K"
+      ]
+    },
+    {
+      "name": "A_DIS",
+      "pins": [
+        "R1.2",
+        "U1.DISCH",
+        "RV1.1"
+      ]
+    },
+    {
+      "name": "A_TH",
+      "pins": [
+        "RV1.W",
+        "U1.THRES",
+        "U1.TRIG",
+        "C1.+"
+      ]
+    },
+    {
+      "name": "A_CV",
+      "pins": [
+        "U1.CONT",
+        "C2.1"
+      ]
+    },
+    {
+      "name": "ASTABLE",
+      "pins": [
+        "U1.OUT",
+        "U5.1A"
+      ]
+    },
+    {
+      "name": "M_TRIG",
+      "pins": [
+        "R2.2",
+        "U2.TRIG",
+        "SW1.1"
+      ]
+    },
+    {
+      "name": "M_TH",
+      "pins": [
+        "R3.2",
+        "U2.THRES",
+        "U2.DISCH",
+        "C3.+"
+      ]
+    },
+    {
+      "name": "M_CV",
+      "pins": [
+        "U2.CONT",
+        "C4.1"
+      ]
+    },
+    {
+      "name": "MONO",
+      "pins": [
+        "U2.OUT",
+        "U5.2A"
+      ]
+    },
+    {
+      "name": "B_TRIG",
+      "pins": [
+        "R4.2",
+        "U3.TRIG",
+        "SW2.1"
+      ]
+    },
+    {
+      "name": "B_RST",
+      "pins": [
+        "R5.2",
+        "U3.RESET",
+        "SW2.3"
+      ]
+    },
+    {
+      "name": "B_CV",
+      "pins": [
+        "U3.CONT",
+        "C5.1"
+      ]
+    },
+    {
+      "name": "SELECT",
+      "pins": [
+        "U3.OUT",
+        "U4.1A",
+        "U5.2B"
+      ]
+    },
+    {
+      "name": "NSELECT",
+      "pins": [
+        "U4.1Y",
+        "U5.1B"
+      ]
+    },
+    {
+      "name": "NHLT",
+      "pins": [
+        "U4.2Y",
+        "U5.3B"
+      ]
+    },
+    {
+      "name": "G1",
+      "pins": [
+        "U5.1Y",
+        "U6.1A"
+      ]
+    },
+    {
+      "name": "G2",
+      "pins": [
+        "U5.2Y",
+        "U6.1B"
+      ]
+    },
+    {
+      "name": "OR",
+      "pins": [
+        "U6.1Y",
+        "U5.3A"
+      ]
+    },
+    {
+      "name": "CLK",
+      "pins": [
+        "U5.3Y",
+        "R6.1"
+      ]
+    },
+    {
+      "name": "LED",
+      "pins": [
+        "R6.2",
+        "D1.A"
+      ]
+    }
+  ]
+}
