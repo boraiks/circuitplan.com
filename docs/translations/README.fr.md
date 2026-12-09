@@ -110,20 +110,7 @@ gardons cette photo et son circuit pendant un an, sans rien qui indique à qui e
 
 - [FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/), Japon, 6 décembre 2026 : une application qui transforme la photo d'un schéma en étapes de montage sur plaque d'essai (en japonais)
 
-## Développement
-
-Nécessite Node.js 22.18 ou plus récent.
-
-```bash
-npm install
-npm run dev    # http://localhost:5173
-npm test
-```
-
-La lecture des photos nécessite une clé d'API Claude dans `.env.local` (copiez `.env.example`). Tout le reste
-fonctionne sans. Pour mesurer la qualité de lecture de vraies photos, mettez-les dans un dossier, chacune
-accompagnée d'un corrigé fait à la main, puis lancez `npm run measure -- <folder>` (le fonctionnement est
-décrit en haut de [`server/measure.ts`](../../server/measure.ts)).
+## Vos retours
 
 Le montage proposé est faux ? [Ouvrez une issue](https://github.com/boraiks/circuitplan.com/issues) avec le
 schéma. Pour ajouter un composant, voir [`catalog/README.md`](../../catalog/README.md) (en anglais).

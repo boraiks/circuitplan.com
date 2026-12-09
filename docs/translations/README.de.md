@@ -109,20 +109,7 @@ und seine Schaltung ein Jahr lang, ohne Angaben dazu, von wem es stammt.
 
 - [FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/), Japan, 6. Dezember 2026: eine App, die aus dem Foto eines Schaltplans die Schritte für das Steckbrett macht (auf Japanisch)
 
-## Entwicklung
-
-Benötigt Node.js 22.18 oder neuer.
-
-```bash
-npm install
-npm run dev    # http://localhost:5173
-npm test
-```
-
-Zum Einlesen von Fotos brauchst du einen Claude-API-Schlüssel in `.env.local` (kopiere `.env.example`). Alles
-andere funktioniert ohne. Um zu sehen, wie gut echte Fotos gelesen werden, leg sie in einen Ordner, jeweils
-mit einer von Hand erstellten Musterlösung daneben, und führe `npm run measure -- <folder>` aus (wie das
-funktioniert, steht oben in [`server/measure.ts`](../../server/measure.ts)).
+## Rückmeldung
 
 Kam ein falscher Aufbau heraus? [Eröffne ein Issue](https://github.com/boraiks/circuitplan.com/issues) mit dem
 Schaltplan. Wie du ein Bauteil hinzufügst, steht in [`catalog/README.md`](../../catalog/README.md) (auf Englisch).

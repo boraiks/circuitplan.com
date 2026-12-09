@@ -108,20 +108,7 @@ que indique de quién es.
 
 - [FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/), Japón, 6 de diciembre de 2026: una app que convierte la foto de un esquema en los pasos para montarlo en la protoboard (en japonés)
 
-## Desarrollo
-
-Necesita Node.js 22.18 o posterior.
-
-```bash
-npm install
-npm run dev    # http://localhost:5173
-npm test
-```
-
-Para leer fotos se necesita una clave de API de Claude en `.env.local` (copia `.env.example`). Todo lo demás
-funciona sin ella. Para medir qué tan bien se leen fotos reales, ponlas en una carpeta, cada una con una
-respuesta hecha a mano al lado, y ejecuta `npm run measure -- <folder>` (cómo funciona está explicado al
-principio de [`server/measure.ts`](../../server/measure.ts)).
+## Comentarios
 
 ¿Salió mal un montaje? [Abre un issue](https://github.com/boraiks/circuitplan.com/issues) con el esquema. Para
 añadir un componente, consulta [`catalog/README.md`](../../catalog/README.md) (en inglés).
