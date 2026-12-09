@@ -60,13 +60,14 @@ export function libraryFrom(files: CatalogFiles): Library {
 // --- what a client is told ---
 
 const KINDS_IN_WORDS = `resistor, capacitor (non-polarized), capacitor-polarized (electrolytic, a + mark or a curved plate), inductor, led (a diode with arrows pointing out), diode, zener,
-photoresistor (LDR), thermistor, diac, photodiode (a diode with arrows pointing in), phototransistor (two legs), microphone, or ic. Every other part is kind "ic" with its
+photoresistor (LDR), thermistor, diac, photodiode (a diode with arrows pointing in), phototransistor (two legs), microphone, battery, lamp, or ic. Every other part is kind "ic" with its
 catalog id in "part": chips, op-amps, regulators, sensors, transistors, MOSFETs, JFETs, SCRs, triacs, potentiometers, buttons, switches, relays, 7-segment displays, buzzers,
 speakers and boards such as an Arduino.`;
 
 const PINS_IN_WORDS = `Each pin is "REF.PIN".
-- resistor, capacitor, inductor, photoresistor, thermistor, diac: "1" and "2" (either way round).
+- resistor, capacitor, inductor, photoresistor, thermistor, diac, lamp: "1" and "2" (either way round).
 - capacitor-polarized and microphone: "+" and "-".
+- battery: "+" and "-", with its voltage as value ("9V"). It stays off the breadboard: its leads clip onto the rails.
 - led, diode, zener, photodiode: "A" and "K". The triangle of a diode, LED or photodiode points from A to K; an LED's longer leg is A.
 - phototransistor: "C" and "E" (the arrow is on E).
 - kind "ic": the pin names find_part gives for that part ("U1.TRIG", "Q1.B", "RV1.W"). Never work out a pin from your own knowledge of the part: when a schematic
@@ -79,7 +80,8 @@ export const CIRCUIT_IN_WORDS = `The circuit format ("circuitplan/circuit@0"):
   value: resistors, capacitors and inductors need one, as printed ("4k7", "10u", "100n", "1m"). For an LED, its colour.
 - nets: one entry per electrical node, every pin joined by lines, dots or the same net label: { "name", "pins" }. ${PINS_IN_WORDS}
   Every net joins at least two pins, except the net of a supply.
-- supplies: every supply or battery, { "net", "volts" }, ground included as 0 V. Each one's net is in nets.
+- supplies: every bench supply, { "net", "volts" }, ground included as 0 V. Each one's net is in nets. A battery is a part (kind "battery"),
+  not a supply: CircuitPlan works out the voltages it gives, and without a ground its minus is ground.
 Example: {"format":"circuitplan/circuit@0","title":"First light","supplies":[{"net":"VCC","volts":5},{"net":"GND","volts":0}],"parts":[{"ref":"R1","kind":"resistor","value":"330"},{"ref":"D1","kind":"led","value":"green"}],"nets":[{"name":"VCC","pins":["R1.1"]},{"name":"LED","pins":["R1.2","D1.A"]},{"name":"GND","pins":["D1.K"]}]}
 From a photo or screenshot of a schematic, don't write the circuit yourself: read it into import_schematic's "reading", and the catalog decides which pin each printed
 number is.`;
@@ -93,7 +95,7 @@ const CIRCUIT_SCHEMA = {
     title: { type: 'string', description: 'A short name for the circuit.' },
     supplies: {
       type: 'array',
-      description: 'Every supply or battery: the net it powers and its voltage. Ground is a supply of 0 V.',
+      description: 'Every bench supply: the net it powers and its voltage. Ground is a supply of 0 V. A battery is a part of kind "battery" instead.',
       items: {
         type: 'object',
         required: ['net', 'volts'],
@@ -153,7 +155,8 @@ export const TOOLS: Tool[] = [
   {
     name: 'find_part',
     title: 'Find a part',
-    description: `Look a part up in CircuitPlan's verified catalog, where every pinout was read from the maker's datasheet twice. Gives the catalog id to use as "part" in a circuit,
+    description: `Look a part up in CircuitPlan's verified catalog, where every pinout was read from the maker's datasheet twice ("checkedBy" says whether by AI only or
+by a person too). Gives the catalog id to use as "part" in a circuit,
 each pin's number and name, and the datasheet page the pinout comes from. Use it before putting any chip, transistor, regulator, potentiometer, button, switch, relay,
 display or board into a circuit, and to find which pin name a number printed on a schematic is. A basic part (resistor, LED, diode, capacitor) gives the names of its legs.
 A part that isn't found can't be built with CircuitPlan yet: say so, and never make up its pins.`,
@@ -161,7 +164,10 @@ A part that isn't found can't be built with CircuitPlan yet: say so, and never m
       type: 'object',
       required: ['query'],
       properties: {
-        query: { type: 'string', description: 'A part number as printed ("NE555", "LM741", "2N3904", "7805", "Arduino Nano"), or words ("555 timer", "npn transistor", "op-amp", "led").' },
+        query: {
+          type: 'string',
+          description: 'A part number as printed ("NE555", "LM741", "2N3904", "7805", "Arduino Nano"), or words ("555 timer", "npn transistor", "op-amp", "led"). A value or colour in it ("10k resistor", "100uF capacitor", "red LED") is left out of the search: it goes into the circuit as the part\'s value.',
+        },
         limit: { type: 'integer', minimum: 1, maximum: 20, description: 'How many parts at most. 5 if left out.' },
       },
     },
@@ -206,7 +212,10 @@ chip.`,
           items: { type: 'object', required: ['name', 'text'], properties: { name: { type: 'string' }, text: { type: 'string' } } },
         },
         // The site's own instructions to its reader, so that the two can't drift apart.
-        reading: { ...READING_SCHEMA, description: `Instead of a file: what a photo or screenshot of a schematic shows, read by you. The rules:\n${READING_PROMPT.slice(READING_PROMPT.indexOf('\n') + 1)}` },
+        reading: {
+          ...READING_SCHEMA,
+          description: `Instead of a file: what a photo or screenshot of a schematic shows, read by you. Each part's x and y are where its symbol is drawn, from 0 to 1000 across and down the image: an estimate is enough. The rules:\n${READING_PROMPT.slice(READING_PROMPT.indexOf('\n') + 1)}`,
+        },
       },
     },
     annotations: HANDS_OFF,
@@ -293,17 +302,34 @@ function basicInFull(b: Basic) {
   };
 }
 
+// A number with a unit or a multiplier, and at most one digit after it: 10k, 4k7, 2n2, 100uF, 330R,
+// 9V. Not 555, 7805 or 2N3904, which are part numbers.
+const VALUE = /^(?=.*[a-zµΩ])\d+(?:[.,]\d+)?(?:[pnuµmkr]|meg)?\d?(?:f|h|v|w|a|mah|ohms?|Ω)?$/i;
+// An LED's colour is its value too.
+const COLOURS = new Set(['red', 'green', 'blue', 'yellow', 'white', 'orange', 'amber', 'pink', 'purple']);
+const isValue = (w: string) => VALUE.test(w) || COLOURS.has(w.toLowerCase());
+
+// Any maker's 1N4148 or 1N4007 is a basic diode, with legs A and K; a 1N47xx or 1N52xx is a zener.
+const basicByNumber = (wanted: string): PartKind | undefined =>
+  /^1N(?:47[2-6]\d|52[2-8]\d)/.test(wanted) ? 'zener' : /^1N\d{3,4}/.test(wanted) ? 'diode' : undefined;
+
 function findPart(args: Obj, { catalog, basics }: Library) {
   const query = typeof args.query === 'string' ? args.query.trim().slice(0, 100) : '';
   if (!query) refuse('Say which part to look for in "query", for example "NE555" or "npn transistor".');
   const limit = typeof args.limit === 'number' && Number.isInteger(args.limit) ? Math.min(20, Math.max(1, args.limit)) : 5;
-  const asked = words(query);
+  // A value ("10k", "4k7", "100uF", "9V", "red") says nothing about which part: the words around it do.
+  const named = query.split(/\s+/).filter((w) => !isValue(w));
+  const asked = words(named.length ? named.join(' ') : query);
   const wanted = code(query);
 
-  // The basic parts by their kind or their name: "led", "electrolytic capacitor".
+  // The basic parts by their kind or their name ("led", "electrolytic capacitor"), by the part
+  // their legs were read from ("1N4148", "DB3"), or a diode by its number ("1N4007").
+  const numbered = basicByNumber(wanted);
   const basic = basics.filter((b) => {
     const said = words(`${b.id} ${b.kind} ${b.name}`.replaceAll('-', ' '));
-    return asked.length > 0 && asked.every((w) => said.some((s) => s === w || s === `${w}s` || (w.length > 3 && s.startsWith(w))));
+    if (asked.length > 0 && asked.every((w) => said.some((s) => s === w || s === `${w}s` || (w.length > 3 && s.startsWith(w))))) return true;
+    const from = (b.source?.part ?? '').replace(/\s*series$/i, '').split(/,\s*/).map(code);
+    return b.kind === numbered || from.some((c) => c.length >= 3 && wanted.startsWith(c));
   });
 
   // A part number as printed finds its part, whoever made it.
@@ -472,7 +498,8 @@ function stepLine(s: BuildStep, i: number): string {
   if (s.at.length) parts.push(sentence(`At ${s.at.join(', ')}`));
   parts.push(...s.notes.map(sentence));
   if (s.kit) parts.push(sentence(s.kit.map(kitLine).join('; ')));
-  if (s.checklist) parts.push(...s.checklist.map(sentence));
+  // A list to tick off, line by line, as on the site.
+  if (s.checklist) parts.push(...s.checklist.map((line) => `[ ] ${sentence(line)}`));
   if (s.finish) {
     parts.push(...s.finish.see.map(sentence));
     if (s.finish.look.length) parts.push(`If it doesn't: ${s.finish.look.map(sentence).join(' ')}`);

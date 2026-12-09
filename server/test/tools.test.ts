@@ -76,6 +76,16 @@ test('find_part gives the legs of a basic part, and says plainly when there is n
     led.pins.map((p: { name: string }) => p.name),
     ['A', 'K'],
   );
+  // A value says nothing about which part; a part number that looks like one still finds its part.
+  for (const query of ['10k resistor', '4k7 resistor', '100uF electrolytic capacitor', 'red LED 5V']) {
+    assert.ok((await call('find_part', { query })).parts.length > 0, query);
+  }
+  assert.equal((await call('find_part', { query: '10k resistor' })).parts[0].inCircuit.kind, 'resistor');
+  assert.match((await call('find_part', { query: '2N3904' })).parts[0].id, /3904/);
+  // A diode by its number is a basic diode, whoever made it.
+  for (const [query, kind] of [['1N4148', 'diode'], ['1N4007', 'diode'], ['1N4733A', 'zener'], ['DB3', 'diac']]) {
+    assert.deepEqual((await call('find_part', { query })).parts[0].inCircuit, { kind }, query);
+  }
   const none = await call('find_part', { query: 'flux capacitor 3000' });
   assert.deepEqual(none.parts, []);
   assert.match(none.notFound, /can't be built with CircuitPlan yet/);
@@ -150,6 +160,8 @@ test('plan_breadboard gives a hole for every leg, the steps in words, and a link
   assert.match(plan.steps[0], /^1\. Get your parts ready\..*1 x NE555P/);
   assert.ok(plan.steps.some((s: string) => /^\d+\. Place U1 \(NE555P\)\..*Notch faces left/.test(s)));
   assert.match(plan.steps.at(-1), /blinks/);
+  // The check before power is a list to tick off.
+  assert.match(plan.steps.find((s: string) => /Before you power on/.test(s)), /\[ \] U1 notch faces left\./);
   assert.deepEqual(plan.supplies, [
     { net: 'VCC', volts: 9, rail: 'top red rail (+9 V)' },
     { net: 'GND', volts: 0, rail: 'top blue rail (ground)' },
