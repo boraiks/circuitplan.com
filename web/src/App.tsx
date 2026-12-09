@@ -101,7 +101,7 @@ if (new URLSearchParams(window.location.search).has('review')) window.history.re
 
 // Laying the circuit out can still fail for a circuit the Check screen let through (a board
 // too small, say). Then Build says so instead of breaking.
-function BuildScreen({ circuit, from, onBack, onNew }: { circuit: Circuit; from: string; onBack: () => void; onNew: () => void }) {
+function BuildScreen({ circuit, from, shared, onBack, onNew }: { circuit: Circuit; from: string; shared: boolean; onBack: () => void; onNew: () => void }) {
   // The wires the student has, jumper wires unless they have said so: the board is laid out
   // again when they change them.
   const [wires, setWires] = useState<WireStyle>(keptWires);
@@ -146,10 +146,10 @@ function BuildScreen({ circuit, from, onBack, onNew }: { circuit: Circuit; from:
       </main>
     );
   }
-  return <BuildBoard circuit={circuit} placement={prepared.placement} steps={prepared.steps} wires={shown} onWires={chooseWires} flat={fit} onNew={onNew} />;
+  return <BuildBoard circuit={circuit} shared={shared} placement={prepared.placement} steps={prepared.steps} wires={shown} onWires={chooseWires} flat={fit} onNew={onNew} />;
 }
 
-function BuildBoard({ circuit, placement, steps, wires, onWires, flat, onNew }: { circuit: Circuit; placement: Placement; steps: BuildStep[]; wires: WireStyle; onWires: (w: WireStyle) => void; flat: FlatFit; onNew: () => void }) {
+function BuildBoard({ circuit, shared, placement, steps, wires, onWires, flat, onNew }: { circuit: Circuit; shared: boolean; placement: Placement; steps: BuildStep[]; wires: WireStyle; onWires: (w: WireStyle) => void; flat: FlatFit; onNew: () => void }) {
   const [index, setIndex] = useRememberedStep(`circuitplan:step:${circuit.title}`, steps.length);
   const [view, setView] = useState<ViewMode>('tilted');
   const [rails, setRails] = useState(keptRails);
@@ -220,7 +220,7 @@ function BuildBoard({ circuit, placement, steps, wires, onWires, flat, onNew }: 
         onWires={onWires}
         flat={flat}
         onPicture={has3D ? () => savePicture(shot.current, circuit.title) : undefined}
-        feedback={<BuildFeedback circuit={circuit} />}
+        feedback={<BuildFeedback circuit={circuit} shared={shared} />}
         onNew={startOver}
       />
     </main>
@@ -577,7 +577,7 @@ export function App() {
       ) : screen === 'draw' ? (
         <DrawScreen circuit={circuit} onChange={changeCircuit} onBuild={openBuild} />
       ) : (
-        <BuildScreen circuit={circuit} from={drawn ? 'your drawing' : 'Check'} onBack={() => goBack({ screen: before })} onNew={() => go({ screen: 'start' })} />
+        <BuildScreen circuit={circuit} from={drawn ? 'your drawing' : 'Check'} shared={!!reading?.shared} onBack={() => goBack({ screen: before })} onNew={() => go({ screen: 'start' })} />
       )}
       {PAGES.has(screen) && <ToTop />}
     </div>

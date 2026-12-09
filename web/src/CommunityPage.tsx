@@ -1,14 +1,14 @@
-// Circuits people posted from the Share button, the newest first. One opens on the Check screen,
-// as any shared link does.
+// Circuits people posted from the Share button, the newest first or the most built. One opens on
+// the Check screen, as any shared link does. A post this browser reported is not shown to it again.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import type { Circuit } from '../../core/src/circuit.ts';
 import { fromShareCode } from '../../core/src/share.ts';
 import { TOPICS } from '../../server/protocol.ts';
-import type { Posted, Topic } from '../../server/protocol.ts';
+import type { Posted, Sort, Topic } from '../../server/protocol.ts';
 import { MiniSchematic } from './check/MiniSchematic.tsx';
-import { communityPage, partsLine } from './community.ts';
+import { communityPage, isMarked, markCircuit, partsLine } from './community.ts';
 import { catalog } from './data.ts';
 
 const SearchIcon = () => (
@@ -26,46 +26,92 @@ const dayOf = (posted: string): string => {
   return at.toLocaleDateString('en', { day: 'numeric', month: 'short', ...(at.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
 };
 
+const BuiltIcon = () => (
+  <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M2.5 6.3l2.3 2.3 4.7-5" />
+  </svg>
+);
+
+const FlagIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3 12.5V2m0 .6h7.2l-1.6 2.7 1.6 2.7H3" />
+  </svg>
+);
+
 function PostCard({ post, onOpen }: { post: Posted; onOpen: (code: string) => void }) {
   // Drawn here from the circuit itself; undefined while it is being read, null if it can't be.
   const [circuit, setCircuit] = useState<Circuit | null>();
+  const [report, setReport] = useState<'' | 'sure' | 'sending' | 'done' | 'hidden'>('');
   useEffect(() => {
     let gone = false;
     fromShareCode(post.code, catalog).then(
       (c) => !gone && setCircuit(c),
       () => !gone && setCircuit(null),
     );
+    void isMarked(post.code, 'report').then((yes) => !gone && yes && setReport('hidden'));
     return () => {
       gone = true;
     };
   }, [post.code]);
+  // Asked twice, so a slip of the finger reports nothing.
+  useEffect(() => {
+    if (report !== 'sure') return;
+    const t = setTimeout(() => setReport(''), 4000);
+    return () => clearTimeout(t);
+  }, [report]);
+  const send = async () => {
+    setReport('sending');
+    await markCircuit(post.code, 'report');
+    setReport('done');
+  };
   // The short link opens it anywhere; a plain click opens it here without loading the page again.
   const open = (e: MouseEvent) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     onOpen(post.code);
   };
+  if (report === 'hidden') return null;
+  if (report === 'done') {
+    return (
+      <li className="post post-gone" role="status">
+        Reported, thank you. We look at every report, and you won’t see this post again.
+      </li>
+    );
+  }
   return (
-    <a className="cat-card post-card" href={`/s/${post.name}`} onClick={open}>
-      <span className="cat-pic post-pic">{circuit ? <MiniSchematic circuit={circuit} least={LEAST} /> : <span className="cat-pic-wait" />}</span>
-      <span className="cat-text">
-        <span className="cat-name">{post.title}</span>
-        <span className="cat-sub">{circuit ? partsLine(circuit, catalog) : circuit === null ? 'This circuit can’t be opened.' : ''}</span>
-        <span className="cat-meta">
-          {post.topics.map((t) => (
-            <span key={t} className="post-topic">
-              {t}
-            </span>
-          ))}
-          <span className="post-day">{dayOf(post.posted)}</span>
+    <li className="post">
+      <a className="cat-card post-card" href={`/s/${post.name}`} onClick={open}>
+        <span className="cat-pic post-pic">{circuit ? <MiniSchematic circuit={circuit} least={LEAST} /> : <span className="cat-pic-wait" />}</span>
+        <span className="cat-text">
+          <span className="cat-name">{post.title}</span>
+          <span className="cat-sub">{circuit ? partsLine(circuit, catalog) : circuit === null ? 'This circuit can’t be opened.' : ''}</span>
+          <span className="cat-meta">
+            {post.topics.map((t) => (
+              <span key={t} className="post-topic">
+                {t}
+              </span>
+            ))}
+            {post.built > 0 && (
+              <span className="post-built" title="Said it works once they built it">
+                <BuiltIcon />
+                {post.built} built it
+              </span>
+            )}
+            <span className="post-day">{dayOf(post.posted)}</span>
+          </span>
         </span>
-      </span>
-    </a>
+      </a>
+      <button className="post-report" data-sure={report === 'sure' || undefined} disabled={report === 'sending'} aria-label={report === 'sure' ? 'Press again to report this post' : 'Report this post'} title="Report this post" onClick={() => (report === 'sure' ? send() : setReport('sure'))}>
+        <FlagIcon />
+        {report === 'sure' && <span>Report it?</span>}
+      </button>
+    </li>
   );
 }
 
 export function CommunityPage({ onOpen }: { onOpen: (code: string) => void }) {
   const [topic, setTopic] = useState<Topic | ''>('');
+  const [sort, setSort] = useState<Sort>('new');
   const [text, setText] = useState('');
   const [q, setQ] = useState('');
   const [posts, setPosts] = useState<Posted[]>([]);
@@ -84,14 +130,14 @@ export function CommunityPage({ onOpen }: { onOpen: (code: string) => void }) {
     async (from: number) => {
       const n = ++asked.current;
       setState('loading');
-      const answer = await communityPage(topic, q, from);
+      const answer = await communityPage(topic, q, sort, from);
       if (n !== asked.current) return;
       if ('error' in answer) return setState('off');
       setPosts((now) => (from ? [...now, ...answer.circuits] : answer.circuits));
       setMore(answer.more);
       setState('ready');
     },
-    [topic, q],
+    [topic, q, sort],
   );
   // From the top again when the topic or the search changes.
   useEffect(() => {
@@ -129,6 +175,14 @@ export function CommunityPage({ onOpen }: { onOpen: (code: string) => void }) {
         <section className="cat-main" aria-label="Circuits" aria-busy={state === 'loading'}>
           <div className="cat-bar">
             <span className="cat-count">{count}</span>
+            <div className="post-sort" role="group" aria-label="Show first">
+              <button aria-pressed={sort === 'new'} onClick={() => setSort('new')}>
+                Newest
+              </button>
+              <button aria-pressed={sort === 'built'} onClick={() => setSort('built')}>
+                Most built
+              </button>
+            </div>
           </div>
           {state === 'off' ? (
             <p className="post-empty">The community can’t be reached right now. Try again in a moment.</p>
@@ -137,9 +191,7 @@ export function CommunityPage({ onOpen }: { onOpen: (code: string) => void }) {
           ) : (
             <ul className="cat-grid">
               {posts.map((p) => (
-                <li key={p.name}>
-                  <PostCard post={p} onOpen={onOpen} />
-                </li>
+                <PostCard key={p.name} post={p} onOpen={onOpen} />
               ))}
             </ul>
           )}

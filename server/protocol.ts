@@ -51,7 +51,8 @@ export type Topic = (typeof TOPICS)[number];
 export const MAX_TOPICS = 3;
 export const TITLE_LENGTH = { min: 3, max: 80 };
 
-// GET /api/community?topic=&q=&from=: the newest circuits first, a page at a time.
+// GET /api/community?topic=&q=&sort=&from=: the newest circuits first, or the most built, a page
+// at a time.
 export interface Posted {
   name: string;
   title: string;
@@ -59,5 +60,17 @@ export interface Posted {
   // When it was posted, as an ISO time.
   posted: string;
   code: string;
+  // How many said it works once they built it.
+  built: number;
 }
+export const SORTS = ['new', 'built'] as const;
+export type Sort = (typeof SORTS)[number];
+
+// POST /api/community/mark: a circuit someone built and found working, or one that should not be
+// on the community page. Unknown when it is not on the page.
+export interface MarkRequest {
+  code: string;
+  mark: 'built' | 'report';
+}
+export type MarkAnswer = { built: number } | { reported: true } | { error: 'unknown' | 'broken' | 'limit' | 'off' | 'bad-request' };
 export type CommunityAnswer = { circuits: Posted[]; more: boolean } | { error: 'off' };

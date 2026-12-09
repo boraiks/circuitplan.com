@@ -1,4 +1,6 @@
-// At the end of a build: did it work? Nothing is sent from here. "It works" only says thanks.
+// At the end of a build: did it work? "It works" says thanks; for a circuit opened from someone's
+// link it also asks our server to count it, which it does only if that circuit is posted on the
+// community page. Nothing else is sent from here.
 // "Something was wrong" makes a report the student copies, or opens as a ready-filled issue on
 // GitHub and sends it there. The report carries a link that holds the circuit, so the same build
 // can be made again and looked at.
@@ -8,6 +10,7 @@ import type { Circuit } from '../../core/src/circuit.ts';
 import { toShareCode } from '../../core/src/share.ts';
 import { SOURCE_URL, TO_GITHUB } from './Footer.tsx';
 import { GitHubStar } from './GitHubStar.tsx';
+import { markCircuit } from './community.ts';
 import { copyText } from './read/clipboard.ts';
 import { linkTo } from './route.ts';
 
@@ -16,8 +19,11 @@ const MAX = 1000;
 // GitHub turns away addresses much longer than this. A longer report is copied instead.
 const LONGEST_ISSUE = 7000;
 
-export function BuildFeedback({ circuit }: { circuit: Circuit }) {
+export function BuildFeedback({ circuit, shared = false }: { circuit: Circuit; shared?: boolean }) {
   const [answer, setAnswer] = useState<'' | 'works' | 'wrong'>('');
+  const [code, setCode] = useState('');
+  // How many built it, once this one is counted on the community page.
+  const [built, setBuilt] = useState(0);
   const [kind, setKind] = useState<(typeof KINDS)[number]>(KINDS[0]);
   const [text, setText] = useState('');
   const [link, setLink] = useState('');
@@ -28,7 +34,11 @@ export function BuildFeedback({ circuit }: { circuit: Circuit }) {
   useEffect(() => {
     let gone = false;
     void toShareCode(circuit).then(
-      (code) => !gone && setLink(linkTo(code)),
+      (code) => {
+        if (gone) return;
+        setCode(code);
+        setLink(linkTo(code));
+      },
       () => {},
     );
     return () => {
@@ -46,9 +56,21 @@ export function BuildFeedback({ circuit }: { circuit: Circuit }) {
     else setShowText(true);
   };
 
+  const works = async () => {
+    setAnswer('works');
+    if (!shared || !code) return;
+    const said = await markCircuit(code, 'built');
+    if ('built' in said) setBuilt(said.built);
+  };
+
   if (answer === 'works') {
     return (
       <div className="feedback" role="status">
+        {built > 0 && (
+          <p className="feedback-thanks">
+            Counted on the community page: {built === 1 ? 'you are the first to build it' : `${built} people have built it`}.
+          </p>
+        )}
         <p className="feedback-thanks">Good to hear. A star on GitHub helps other students find it.</p>
         <GitHubStar />
       </div>
@@ -109,7 +131,7 @@ export function BuildFeedback({ circuit }: { circuit: Circuit }) {
   return (
     <div className="feedback feedback-ask" role="group" aria-label="Did it work?">
       <span>Did it work?</span>
-      <button className="btn small" onClick={() => setAnswer('works')}>
+      <button className="btn small" onClick={works}>
         It works
       </button>
       <button className="btn small" onClick={() => setAnswer('wrong')}>

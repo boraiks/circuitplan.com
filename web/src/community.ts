@@ -3,7 +3,7 @@
 
 import type { Catalog, CatalogEntry } from '../../core/src/catalog.ts';
 import type { Circuit, Part } from '../../core/src/circuit.ts';
-import type { CommunityAnswer, LinkAnswer, Topic } from '../../server/protocol.ts';
+import type { CommunityAnswer, LinkAnswer, MarkAnswer, MarkRequest, Sort, Topic } from '../../server/protocol.ts';
 import { MAX_TOPICS } from '../../server/protocol.ts';
 
 // In milliseconds.
@@ -23,11 +23,53 @@ export async function postCircuit(code: string, title: string, topics: Topic[]):
   }
 }
 
-export async function communityPage(topic: string, q: string, from: number): Promise<CommunityAnswer> {
-  const query = new URLSearchParams({ ...(topic ? { topic } : {}), ...(q ? { q } : {}), ...(from ? { from: String(from) } : {}) });
+export async function communityPage(topic: string, q: string, sort: Sort, from: number): Promise<CommunityAnswer> {
+  const query = new URLSearchParams({ ...(topic ? { topic } : {}), ...(q ? { q } : {}), ...(sort !== 'new' ? { sort } : {}), ...(from ? { from: String(from) } : {}) });
   try {
     const r = await fetch(`/api/community?${query}`, { signal: AbortSignal.timeout(WAIT) });
     return (await r.json()) as CommunityAnswer;
+  } catch {
+    return { error: 'off' };
+  }
+}
+
+// What this browser marked already, so it marks each circuit once: "built 3fa9c2e01b7d44aa".
+const MARKED = 'circuitplan:marked';
+const markedHere = (): string[] => {
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem(MARKED) ?? '[]');
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+};
+async function markOf(code: string, mark: MarkRequest['mark']): Promise<string> {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code)));
+  return `${mark} ${[...hash.slice(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
+}
+export const isMarked = async (code: string, mark: MarkRequest['mark']): Promise<boolean> => markedHere().includes(await markOf(code, mark));
+
+// Says a circuit works, or reports it. Once from each browser: a second time answers as if it was
+// asked before, without asking the server.
+export async function markCircuit(code: string, mark: MarkRequest['mark']): Promise<MarkAnswer> {
+  const key = await markOf(code, mark);
+  if (markedHere().includes(key)) return { error: 'limit' };
+  try {
+    const r = await fetch('/api/community/mark', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code, mark }),
+      signal: AbortSignal.timeout(WAIT),
+    });
+    const answer = (await r.json()) as MarkAnswer;
+    if (!('error' in answer) || answer.error === 'limit') {
+      try {
+        localStorage.setItem(MARKED, JSON.stringify([...markedHere(), key].slice(-500)));
+      } catch {
+        // Then it may be asked again; the server counts it once a day.
+      }
+    }
+    return answer;
   } catch {
     return { error: 'off' };
   }

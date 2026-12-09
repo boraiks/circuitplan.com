@@ -4,9 +4,9 @@ import { test } from 'node:test';
 import { createCatalog } from '../../core/src/catalog.ts';
 import { fromShareCode, toShareCode } from '../../core/src/share.ts';
 import { loadCatalogEntries, loadFixture } from '../../core/test/helpers.ts';
-import { handleCommunity, handleLink, MAX_REQUEST, openLink, PAGE, titleOf } from '../links.ts';
+import { handleCommunity, handleLink, handleMark, MAX_REQUEST, openLink, PAGE, REPORTS_TO_HIDE, titleOf } from '../links.ts';
 import type { Database } from '../links.ts';
-import type { CommunityAnswer, Posted } from '../protocol.ts';
+import type { CommunityAnswer, MarkAnswer, Posted } from '../protocol.ts';
 import { d1On } from '../sqlite.ts';
 
 const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
@@ -36,7 +36,7 @@ test('a circuit gets a short name, the same each time it is shared, and is kept 
   assert.equal((await share(db, code)).name, name);
   assert.equal((await share(db, `0${Buffer.from(JSON.stringify(blinker)).toString('base64url')}`)).name, name);
   assert.equal(db.rows().size, 1);
-  assert.deepEqual(db.rows().get(name!), { code, title: blinker.title, made: '2026-12-10', listed: 0, posted: '', topics: '', parts: '' });
+  assert.deepEqual(db.rows().get(name!), { code, title: blinker.title, made: '2026-12-10', listed: 0, posted: '', topics: '', parts: '', built: 0, reports: 0 });
   // Another circuit, another name.
   const other = await share(db, await toShareCode(loadFixture('first-light')));
   assert.notEqual(other.name, name);
@@ -106,7 +106,7 @@ test('a posted circuit is on the community page at once, the newest first', asyn
   assert.equal((await posting(db, light, 'First light', [], new Date('2026-12-11T09:00:00Z'))).posted, true);
   const page = await community(db);
   assert.deepEqual(page.circuits.map((c) => c.title), ['First light', 'My 555 blinker']);
-  assert.deepEqual(page.circuits[1], { name, title: 'My 555 blinker', topics: ['Timer', 'LED'], posted: now.toISOString(), code: blinker });
+  assert.deepEqual(page.circuits[1], { name, title: 'My 555 blinker', topics: ['Timer', 'LED'], posted: now.toISOString(), code: blinker, built: 0 });
   assert.equal(page.more, false);
   // By topic, and by what is in its title or its parts.
   assert.deepEqual((await community(db, '?topic=Timer')).circuits.map((c) => c.name), [name]);
@@ -162,4 +162,48 @@ test('the community comes a page at a time', async () => {
   assert.equal(next.more, false);
   const off = (await (await handleCommunity(new URL('https://circuitplan.com/api/community'), undefined)).json()) as CommunityAnswer;
   assert.deepEqual(off, { error: 'off' });
+});
+
+const mark = async (db: Database, code: string, kind: string, take = async () => true) => {
+  const r = await handleMark(new Request('https://circuitplan.com/api/community/mark', { method: 'POST', body: JSON.stringify({ code, mark: kind }) }), { db, catalog: async () => catalog, take });
+  return { status: r.status, body: (await r.json()) as MarkAnswer };
+};
+
+test('a posted circuit that works when built is counted, and can be put first', async () => {
+  const db = databaseOf();
+  const blinker = loadFixture('ne555-blinker');
+  const code = await toShareCode(blinker);
+  const light = await toShareCode(loadFixture('first-light'));
+  await posting(db, code, 'Blinker', ['Timer']);
+  await posting(db, light, 'First light', [], new Date('2026-12-11T09:00:00Z'));
+  const taken: string[] = [];
+  assert.deepEqual((await mark(db, code, 'built', async (name: string, kind: string) => (taken.push(`${kind} ${name}`), true))).body, { built: 1 });
+  // Found by what the circuit is, so an older link to it counts too.
+  assert.deepEqual((await mark(db, `0${Buffer.from(JSON.stringify(blinker)).toString('base64url')}`, 'built')).body, { built: 2 });
+  assert.match(taken[0], /^built [0-9A-Za-z]{7}$/);
+  assert.deepEqual((await community(db)).circuits.map((c) => [c.title, c.built]), [['First light', 0], ['Blinker', 2]]);
+  assert.deepEqual((await community(db, '?sort=built')).circuits.map((c) => c.title), ['Blinker', 'First light']);
+  // A network that marked it today, or a circuit that isn't posted or was changed: nothing counted.
+  assert.deepEqual(await mark(db, code, 'built', async () => false), { status: 429, body: { error: 'limit' } });
+  assert.deepEqual((await mark(db, await toShareCode({ ...blinker, title: 'Changed' }), 'built')).body, { error: 'unknown' });
+  assert.equal((await mark(db, '2nonsense', 'built')).status, 400);
+  assert.equal((await mark(db, code, 'like')).status, 400);
+  assert.equal(db.rows().get(taken[0].split(' ')[1])!.built, 2);
+});
+
+test('enough reports hide a post until it is looked at', async () => {
+  const db = databaseOf();
+  const code = await toShareCode(loadFixture('ne555-blinker'));
+  const { name } = await posting(db, code, 'Blinker', []);
+  for (let i = 0; i < REPORTS_TO_HIDE - 1; i++) assert.deepEqual((await mark(db, code, 'report')).body, { reported: true });
+  assert.equal((await community(db)).circuits.length, 1);
+  await mark(db, code, 'report');
+  assert.deepEqual((await community(db)).circuits, []);
+  // Hidden, it can't be marked; and posting it again doesn't show it.
+  assert.deepEqual((await mark(db, code, 'built')).body, { error: 'unknown' });
+  assert.equal((await posting(db, code, 'Blinker', [])).posted, false);
+  // Looked at and kept: reports no longer hide it.
+  db.sqlite.prepare('UPDATE links SET listed = 2 WHERE name = ?').run(name!);
+  await mark(db, code, 'report');
+  assert.equal((await community(db)).circuits.length, 1);
 });

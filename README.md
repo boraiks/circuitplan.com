@@ -55,6 +55,8 @@ your photo before you build.
   be made, you get a longer one that holds the circuit itself and works without our server.
 - **A community of circuits.** After sharing, you can post the circuit with a title and up to three topics.
   It shows on the Community page at once, where anyone can search the posts, open one and build it.
+  Whoever builds it can say it works, so the circuits that work for others can be put first, and a post that
+  doesn't belong there can be reported.
 
 ## How well photos are read
 
@@ -132,6 +134,9 @@ link, with the day it was first shared and nothing that says who shared it. To a
 from one network, the server keeps a count under a keyed hash of the date and your network's address, never
 the address itself, and deletes it a day later. A circuit you post to the community is shown to everyone with
 its title and topics, still with nothing that says who posted it; we take off posts that don't belong there.
+Pressing "It works" at the end of a build of a circuit opened from someone's link sends that circuit, so it
+is counted if it is a community post. "It works" and reports count once a day per network, kept under the
+same kind of keyed hash and deleted a day later.
 If you tick "Keep my photo to improve CircuitPlan", we keep that photo and its circuit for a year, with
 nothing that says whose it is.
 The MCP server calls no AI and keeps no circuit or schematic it is sent; for its daily limit it counts tool

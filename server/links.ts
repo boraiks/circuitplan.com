@@ -3,8 +3,10 @@
 // so the same circuit always gets the same link and is kept once. Nothing about who shared it is
 // kept, and a link is never deleted: one sent around keeps working.
 //
-// A circuit can also be posted, and is then on the community page at once. One that should not be
-// there is taken off by hand, in the database: listed = -1, and it can't be posted again.
+// A circuit can also be posted, and is then on the community page at once. Whoever builds it can
+// say it works, and anyone can report it: one that REPORTS_TO_HIDE networks report is hidden until
+// it is looked at. By hand, in the database: listed = -1 takes it off for good (it can't be posted
+// again), listed = 2 keeps it on whatever the reports, and reports = 0 shows it again.
 //
 // The long link still works without any of this, and the site falls back on it.
 
@@ -12,7 +14,7 @@ import type { Circuit } from '../core/src/circuit.ts';
 import type { PinCatalog } from '../core/src/validate.ts';
 import { fromShareCode, toShareCode } from '../core/src/share.ts';
 import { MAX_TOPICS, TITLE_LENGTH, TOPICS } from './protocol.ts';
-import type { CommunityAnswer, LinkAnswer, LinkRequest, Posted, Topic } from './protocol.ts';
+import type { CommunityAnswer, LinkAnswer, LinkRequest, MarkAnswer, MarkRequest, Posted, Topic } from './protocol.ts';
 
 // The little of a Cloudflare D1 database that is used here.
 export interface Statement {
@@ -44,8 +46,9 @@ const LONGEST = 12;
 const NAME = new RegExp(`^[0-9A-Za-z]{${SHORTEST},${LONGEST}}$`);
 const DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 
-// The rest is for the community page. Listed: 1 on it, -1 taken off it. Posted: when it was put
-// there. Topics: ",Timer,LED,". Parts: the part numbers and kinds, for search.
+// The rest is for the community page. Listed: 1 on it, 2 kept on it by hand, -1 taken off it.
+// Posted: when it was put there. Topics: ",Timer,LED,". Parts: the part numbers and kinds, for
+// search. Built: how many found it works. Reports: how many networks asked to take it off.
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS links (
   name TEXT PRIMARY KEY,
@@ -55,10 +58,18 @@ const SCHEMA = [
   listed INTEGER NOT NULL DEFAULT 0,
   posted TEXT NOT NULL DEFAULT '',
   topics TEXT NOT NULL DEFAULT '',
-  parts TEXT NOT NULL DEFAULT ''
+  parts TEXT NOT NULL DEFAULT '',
+  built INTEGER NOT NULL DEFAULT 0,
+  reports INTEGER NOT NULL DEFAULT 0
 ) WITHOUT ROWID`,
   'CREATE INDEX IF NOT EXISTS newest ON links (listed, posted)',
+  'CREATE INDEX IF NOT EXISTS most_built ON links (listed, built)',
 ];
+// Reports from this many networks hide a post until it is looked at.
+export const REPORTS_TO_HIDE = 3;
+const SHOWN = `(listed = 2 OR (listed = 1 AND reports < ${REPORTS_TO_HIDE}))`;
+// Marks a day: one network can say a circuit works or report one this many times.
+export const MARK_CAPS = { network: 30, everyone: 50_000 };
 // Circuits on one page of the community.
 export const PAGE = 24;
 
@@ -155,8 +166,8 @@ export async function handleLink(request: Request, { db, catalog, take, now = ne
       .prepare('UPDATE links SET listed = 1, title = ?, topics = ?, parts = ?, posted = ? WHERE name = ? AND listed = 0')
       .bind(posting.title, posting.topics.length ? `,${posting.topics.join(',')},` : '', partsOf(circuit), now.toISOString(), name)
       .run();
-    const listed = (await db.prepare('SELECT listed FROM links WHERE name = ?').bind(name).first<{ listed: number }>())?.listed;
-    return answer({ name, posted: listed === 1 });
+    const shown = await db.prepare(`SELECT 1 AS yes FROM links WHERE name = ? AND ${SHOWN}`).bind(name).first();
+    return answer({ name, posted: !!shown });
   }
   return answer({ error: 'off' }, 503);
 }
@@ -168,7 +179,7 @@ export async function handleCommunity(url: URL, db: Database | undefined): Promi
   const topic = url.searchParams.get('topic') ?? '';
   const q = (url.searchParams.get('q') ?? '').trim().slice(0, 40);
   const from = Math.min(Math.max(0, Math.floor(Number(url.searchParams.get('from')) || 0)), 10_000);
-  const where = ['listed = 1'];
+  const where = [SHOWN];
   const values: (string | number)[] = [];
   if ((TOPICS as readonly string[]).includes(topic)) {
     where.push('topics LIKE ?');
@@ -181,9 +192,9 @@ export async function handleCommunity(url: URL, db: Database | undefined): Promi
   }
   await ready(db);
   const { results } = await db
-    .prepare(`SELECT name, title, topics, posted, code FROM links WHERE ${where.join(' AND ')} ORDER BY posted DESC, name LIMIT ? OFFSET ?`)
+    .prepare(`SELECT name, title, topics, posted, code, built FROM links WHERE ${where.join(' AND ')} ORDER BY ${url.searchParams.get('sort') === 'built' ? 'built DESC, ' : ''}posted DESC, name LIMIT ? OFFSET ?`)
     .bind(...values, PAGE + 1, from)
-    .all<{ name: string; title: string; topics: string; posted: string; code: string }>();
+    .all<{ name: string; title: string; topics: string; posted: string; code: string; built: number }>();
   const circuits: Posted[] = results.slice(0, PAGE).map((r) => ({ ...r, topics: r.topics.split(',').filter((t): t is Topic => (TOPICS as readonly string[]).includes(t)) }));
   const body: CommunityAnswer = { circuits, more: results.length > PAGE };
   // A new post shows within the minute.
@@ -199,4 +210,54 @@ export async function openLink(name: string, db: Database | undefined): Promise<
     code = (await db.prepare('SELECT code FROM links WHERE name = ?').bind(name).first<{ code: string }>())?.code ?? '';
   }
   return new Response(null, { status: 302, headers: { location: `/#/c/${code}`, 'cache-control': code ? 'public, max-age=86400' : 'no-store' } });
+}
+
+export interface MarkOptions {
+  db: Database | undefined;
+  catalog: () => Promise<PinCatalog>;
+  // Takes one mark of this kind on this post for the network asking, and one of what it may mark
+  // today. False when it marked this one already, or has used up the day.
+  take: (name: string, mark: MarkRequest['mark']) => Promise<boolean>;
+}
+
+const marked = (body: MarkAnswer, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
+
+// POST /api/community/mark with { code, mark }: the circuit is found by what it is, so a circuit
+// changed after it was opened is not the one posted, and is not counted.
+export async function handleMark(request: Request, { db, catalog, take }: MarkOptions): Promise<Response> {
+  if (!db) return marked({ error: 'off' }, 503);
+  if (request.method !== 'POST') return marked({ error: 'bad-request' }, 405);
+  if (Number(request.headers.get('content-length') ?? 0) > MAX_REQUEST) return marked({ error: 'bad-request' }, 413);
+  const text = await request.text();
+  if (text.length > MAX_REQUEST) return marked({ error: 'bad-request' }, 413);
+  let body: Partial<Record<keyof MarkRequest, unknown>>;
+  try {
+    body = JSON.parse(text) ?? {};
+  } catch {
+    return marked({ error: 'bad-request' }, 400);
+  }
+  const { code, mark } = body;
+  if (typeof code !== 'string' || (mark !== 'built' && mark !== 'report')) return marked({ error: 'bad-request' }, 400);
+  let plain;
+  try {
+    plain = await toShareCode(await fromShareCode(code, await catalog()));
+  } catch {
+    return marked({ error: 'broken' }, 400);
+  }
+  await ready(db);
+  const long = await nameOf(plain);
+  let name: string | undefined;
+  for (let size = SHORTEST; size <= LONGEST && !name; size++) {
+    const row = await db.prepare(`SELECT code FROM links WHERE name = ? AND ${SHOWN}`).bind(long.slice(0, size)).first<{ code: string }>();
+    if (row?.code === plain) name = long.slice(0, size);
+  }
+  if (!name) return marked({ error: 'unknown' }, 404);
+  if (!(await take(name, mark))) return marked({ error: 'limit' }, 429);
+  if (mark === 'report') {
+    await db.prepare('UPDATE links SET reports = reports + 1 WHERE name = ?').bind(name).run();
+    return marked({ reported: true });
+  }
+  await db.prepare('UPDATE links SET built = built + 1 WHERE name = ?').bind(name).run();
+  const row = await db.prepare('SELECT built FROM links WHERE name = ?').bind(name).first<{ built: number }>();
+  return marked({ built: row?.built ?? 0 });
 }

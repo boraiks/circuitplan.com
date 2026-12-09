@@ -1,12 +1,12 @@
 // The site on Cloudflare: the built pages, the reader at /api/read, the photos people choose to
-// give at /api/keep, short links at /api/links and /s/, the circuits people posted at /api/community,
-// and the MCP server for AI clients at /mcp.
+// give at /api/keep, short links at /api/links and /s/, the circuits people posted at /api/community
+// (and marked at /api/community/mark), and the MCP server for AI clients at /mcp.
 
 import { DurableObject } from 'cloudflare:workers';
 import { deleteOld, handleKeep, KEEP_CAPS } from './keep.ts';
 import type { Bucket } from './keep.ts';
 import { capsFrom, nameFor, PRICE, spend } from './limits.ts';
-import { handleCommunity, handleLink, LINK_CAPS, openLink } from './links.ts';
+import { handleCommunity, handleLink, handleMark, LINK_CAPS, MARK_CAPS, openLink } from './links.ts';
 import type { Database } from './links.ts';
 import type { Caps } from './limits.ts';
 import { handleMcp, MCP_CAPS } from './mcp.ts';
@@ -60,14 +60,15 @@ export default {
     const { pathname } = url;
     if (pathname.startsWith('/s/')) return openLink(pathname.slice(3), env.LINKS);
     if (pathname === '/api/community') return handleCommunity(url, env.LINKS);
-    if (pathname !== '/api/read' && pathname !== '/api/keep' && pathname !== '/api/links' && pathname !== '/mcp') return env.ASSETS.fetch(request);
+    if (pathname !== '/api/read' && pathname !== '/api/keep' && pathname !== '/api/links' && pathname !== '/api/community/mark' && pathname !== '/mcp') return env.ASSETS.fetch(request);
     const day = new Date().toISOString().slice(0, 10);
-    // No count, no read: when the counts can't be reached, nothing is spent.
-    const take = async (counts: string, caps: Caps, amount: number) => {
+    // No count, no read: when the counts can't be reached, nothing is spent. `about` counts one
+    // thing for the network apart, such as one post it marked.
+    const take = async (counts: string, caps: Caps, amount: number, about = '') => {
       const address = request.headers.get('cf-connecting-ip');
       if (!address) return false;
       const network = await nameFor(address, day, env.ANTHROPIC_API_KEY ?? '');
-      return env.READS.getByName(counts).take(network, caps, amount);
+      return env.READS.getByName(counts).take(`${network}${about}`, caps, amount);
     };
     if (pathname === '/mcp') {
       return handleMcp(request, { library: () => libraryOf(env, request.url), take: () => take(`mcp ${day}`, MCP_CAPS, 1), log: (line) => console.log(line) });
@@ -78,6 +79,15 @@ export default {
         db: env.LINKS,
         catalog: async () => (await libraryOf(env, request.url)).catalog,
         take: () => take(`links ${day}`, LINK_CAPS, 1),
+      });
+    }
+    if (pathname === '/api/community/mark') {
+      if (!fromHere(request)) return Response.json({ error: 'bad-request' }, { status: 403 });
+      return handleMark(request, {
+        db: env.LINKS,
+        catalog: async () => (await libraryOf(env, request.url)).catalog,
+        // Once a day for each post and network, and only so many a day for each network.
+        take: async (name, mark) => (await take(`marked ${day}`, { network: 1, everyone: Infinity }, 1, ` ${mark} ${name}`)) && take(`marks ${day}`, MARK_CAPS, 1),
       });
     }
     if (pathname === '/api/keep') {

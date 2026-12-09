@@ -10,7 +10,7 @@ import { parseEnv } from 'node:util';
 import type { Plugin } from 'vite';
 import { readCatalogFiles } from './catalog-files.ts';
 import { capsFrom, PRICE, spend } from './limits.ts';
-import { handleCommunity, handleLink, openLink } from './links.ts';
+import { handleCommunity, handleLink, handleMark, openLink } from './links.ts';
 import { handleMcp, MCP_CAPS } from './mcp.ts';
 import { handleRead } from './read.ts';
 import { d1On } from './sqlite.ts';
@@ -106,6 +106,10 @@ export function linksInDev(): Plugin {
     mount(middlewares, '/api/links', async (req, res) => {
       const gone = new AbortController();
       await answer(res, await handleLink(await asRequest(req, '/api/links', gone.signal), { db, catalog, take: async () => true }));
+    });
+    mount(middlewares, '/api/community/mark', async (req, res) => {
+      const gone = new AbortController();
+      await answer(res, await handleMark(await asRequest(req, '/api/community/mark', gone.signal), { db, catalog, take: async () => true }));
     });
     mount(middlewares, '/api/community', async (req, res) => answer(res, await handleCommunity(new URL(`http://${req.headers.host}/api/community${req.url ?? ''}`), db)));
     middlewares.use('/s', (req, res, next) => {
