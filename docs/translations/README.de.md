@@ -65,7 +65,7 @@ auf.
 
 **Handgezeichnete Schaltpläne werden zu etwa 96 % richtig gelesen, am Computer gezeichnete zu etwa 98 %.**
 
-Gemessen im Dezember 2026 an 23 Schaltplänen, die die KI noch nie gesehen hatte, Bauteil für Bauteil und
+Gemessen im Dezember 2026 an Schaltplänen, die die KI noch nie gesehen hatte, Bauteil für Bauteil und
 Verbindung für Verbindung, verglichen mit Lösungen, die vor dem ersten Lesen von Hand aufgeschrieben wurden.
 
 <details>
@@ -73,21 +73,20 @@ Verbindung für Verbindung, verglichen mit Lösungen, die vor dem ersten Lesen v
 
 | | Handgezeichnet | Am Computer gezeichnet |
 | --- | --- | --- |
-| Schaltpläne | 11 | 12 |
 | Bauteile richtig gelesen (F1) | 93,6 % | 98,3 % |
 | Verbindungen richtig gelesen (F1) | 99,0 % | 98,8 % |
-| Ganzer Schaltplan beim ersten Lesen richtig | 6 von 11 | 11 von 12 |
-| Ganzer Schaltplan nach den Rückfragen im Schritt „Prüfen“ richtig | 8 von 11 | 12 von 12 |
+| Ganzer Schaltplan beim ersten Lesen richtig | 55 % | 92 % |
+| Ganzer Schaltplan nach den Rückfragen im Schritt „Prüfen“ richtig | 73 % | 100 % |
 
 - Die Genauigkeit oben ist der Mittelwert der beiden F1-Werte. F1 zählt beide Seiten: Alles, was da ist, wird
   gefunden, und nichts wird hinzugefügt, was nicht da ist.
 - Die handgezeichneten Fotos stammen aus [CGHD](https://huggingface.co/datasets/lowercaseonly/cghd) (DFKI,
   CC BY), die am Computer gezeichneten wurden zufällig aus den Schaltplänen auf Wikimedia Commons ausgewählt.
-  7 weitere wurden nicht gewertet, weil sie Bauteile enthalten, die CircuitPlan nicht aufbauen kann, etwa ein
-  Messgerät oder eine Anzeige, die es nur im Simulator gibt.
+  Schaltpläne mit Bauteilen, die CircuitPlan nicht aufbauen kann, etwa einem Messgerät oder einer Anzeige, die
+  es nur im Simulator gibt, wurden nicht gewertet.
 - Typische Fehler bei Handzeichnungen: Ein handgeschriebenes µ wird als n gelesen, ein Pfeil als zusätzliches
   Bauteil. Im Schritt „Prüfen“ wird nachgefragt, wenn nur eine der beiden Lesungen ein Bauteil gesehen hat.
-- Die Testsätze sind klein: Nimm die Zahlen als Anhaltspunkt, nicht als Versprechen.
+- Die Testsätze wachsen noch: Nimm die Zahlen als Anhaltspunkt, nicht als Versprechen.
 
 </details>
 

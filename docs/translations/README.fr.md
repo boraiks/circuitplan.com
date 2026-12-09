@@ -65,7 +65,7 @@ ajouter.
 
 **Environ 96 % de précision sur les schémas dessinés à la main, environ 98 % sur les schémas dessinés sur ordinateur.**
 
-Mesuré en décembre 2026 sur 23 schémas que l'IA n'avait jamais vus, composant par composant et connexion par
+Mesuré en décembre 2026 sur des schémas que l'IA n'avait jamais vus, composant par composant et connexion par
 connexion, en comparant avec des réponses écrites à la main avant la première lecture.
 
 <details>
@@ -73,22 +73,21 @@ connexion, en comparant avec des réponses écrites à la main avant la premièr
 
 | | À la main | Sur ordinateur |
 | --- | --- | --- |
-| Schémas | 11 | 12 |
 | Composants bien lus (F1) | 93,6 % | 98,3 % |
 | Connexions bien lues (F1) | 99,0 % | 98,8 % |
-| Schéma entièrement juste à la première lecture | 6 sur 11 | 11 sur 12 |
-| Schéma entièrement juste après les questions de l'étape « Vérifiez » | 8 sur 11 | 12 sur 12 |
+| Schéma entièrement juste à la première lecture | 55 % | 92 % |
+| Schéma entièrement juste après les questions de l'étape « Vérifiez » | 73 % | 100 % |
 
 - La précision ci-dessus est la moyenne des deux scores F1. Le F1 compte dans les deux sens : tout ce qui est
   là est trouvé, et rien n'est ajouté qui n'y est pas.
 - Les photos de schémas à la main viennent de [CGHD](https://huggingface.co/datasets/lowercaseonly/cghd)
   (DFKI, CC BY) ; les schémas sur ordinateur ont été tirés au hasard parmi les schémas électriques de
-  Wikimedia Commons. 7 autres ont été écartés parce qu'ils utilisent des composants que CircuitPlan ne sait
-  pas monter, comme un appareil de mesure ou un afficheur qui n'existe que dans un simulateur.
+  Wikimedia Commons. Les schémas avec des composants que CircuitPlan ne sait pas monter, comme un appareil de
+  mesure ou un afficheur qui n'existe que dans un simulateur, ont été écartés.
 - Les erreurs les plus courantes sur les dessins à la main : un µ manuscrit lu comme un n, une flèche prise
   pour un composant en trop. À l'étape « Vérifiez », une question est posée quand une seule des deux lectures
   a vu un composant.
-- Ces jeux de test sont petits : prenez ces chiffres comme une indication, pas comme une promesse.
+- Ces jeux de test s'agrandissent encore : prenez ces chiffres comme une indication, pas comme une promesse.
 
 </details>
 

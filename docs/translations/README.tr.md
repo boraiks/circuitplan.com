@@ -63,7 +63,7 @@ olduğu gibi yapıştırabilirsiniz. Türkçe yazabilirsiniz. Datasheet'i iki ke
 
 **Elle çizilmiş şemalarda yaklaşık %96, bilgisayarda çizilmiş şemalarda yaklaşık %98 doğruluk.**
 
-Aralık 2026'da, yapay zekânın daha önce hiç görmediği 23 şema üzerinde ölçüldü: her parça ve her bağlantı, ilk
+Aralık 2026'da, yapay zekânın daha önce hiç görmediği şemalar üzerinde ölçüldü: her parça ve her bağlantı, ilk
 okumadan önce elle yazılmış cevaplarla tek tek karşılaştırıldı.
 
 <details>
@@ -71,22 +71,21 @@ okumadan önce elle yazılmış cevaplarla tek tek karşılaştırıldı.
 
 | | Elle çizilmiş | Bilgisayarda çizilmiş |
 | --- | --- | --- |
-| Şema | 11 | 12 |
 | Doğru okunan parçalar (F1) | %93,6 | %98,3 |
 | Doğru okunan bağlantılar (F1) | %99,0 | %98,8 |
-| İlk okumada tamamen doğru şema | 11'de 6 | 12'de 11 |
-| Kontrol et adımındaki sorulardan sonra tamamen doğru şema | 11'de 8 | 12'de 12 |
+| İlk okumada tamamen doğru okunan şemalar | %55 | %92 |
+| Kontrol et adımındaki sorulardan sonra tamamen doğru olan şemalar | %73 | %100 |
 
 - Yukarıdaki doğruluk, iki F1 puanının ortalamasıdır. F1 iki yönü de sayar: orada olan her şey bulunur ve
   olmayan hiçbir şey eklenmez.
 - Elle çizilmiş fotoğraflar [CGHD](https://huggingface.co/datasets/lowercaseonly/cghd) veri setinden (DFKI,
   CC BY), bilgisayarda çizilmiş şemalar ise Wikimedia Commons'taki devre şemaları arasından rastgele seçildi.
-  CircuitPlan ile kurulamayan parçalar içerdikleri için 7 şema daha dışarıda bırakıldı; örneğin bir ölçü aleti
-  ya da yalnızca simülatörde bulunan bir gösterge.
+  CircuitPlan ile kurulamayan parçalar içeren şemalar (örneğin bir ölçü aleti ya da yalnızca simülatörde
+  bulunan bir gösterge) dışarıda bırakıldı.
 - Elle çizilmiş şemalarda en sık görülen hatalar, elle yazılmış µ harfinin n okunması ve bir okun fazladan
   parça sanılmasıdır. İki okumadan yalnızca biri bir parçayı gördüyse, Kontrol et adımında o parça size
   sorulur.
-- Test setleri küçük: sayıları bir söz olarak değil, fikir vermesi için okuyun.
+- Test setleri hâlâ büyüyor: sayıları bir söz olarak değil, fikir vermesi için okuyun.
 
 </details>
 

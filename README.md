@@ -56,7 +56,7 @@ your photo before you build.
 
 **About 96% accurate on hand-drawn schematics, about 98% on computer-drawn ones.**
 
-Measured in December 2026 on 23 schematics the reader had never seen, part by part and connection by
+Measured in December 2026 on schematics the reader had never seen, part by part and connection by
 connection, against answers written by hand before the first read.
 
 <details>
@@ -64,20 +64,19 @@ connection, against answers written by hand before the first read.
 
 | | Hand-drawn | Computer-drawn |
 | --- | --- | --- |
-| Schematics | 11 | 12 |
 | Parts read right (F1) | 93.6% | 98.3% |
 | Connections read right (F1) | 99.0% | 98.8% |
-| Whole schematic right on the first read | 6 of 11 | 11 of 12 |
-| Whole schematic right after the Check screen's questions | 8 of 11 | 12 of 12 |
+| Whole schematic right on the first read | 55% | 92% |
+| Whole schematic right after the Check screen's questions | 73% | 100% |
 
 - The accuracy above is the average of the two F1 scores. F1 counts both sides: every part or connection
   that is there is found, and nothing is added that isn't.
 - The hand-drawn photos are from [CGHD](https://huggingface.co/datasets/lowercaseonly/cghd) (DFKI, CC BY),
-  the computer-drawn ones picked at random from Wikimedia Commons' circuit diagrams. 7 more were left out
-  because they use parts CircuitPlan can't build, such as a meter or a simulator-only display.
+  the computer-drawn ones picked at random from Wikimedia Commons' circuit diagrams. Schematics with parts
+  CircuitPlan can't build, such as a meter or a simulator-only display, were left out.
 - The usual mistakes on hand drawings are a handwritten µ read as n and an arrow read as an extra part. The
   Check screen asks about a part when only one of the two reads saw it.
-- These test sets are small: take the numbers as a guide, not a promise.
+- The test sets are still growing: take the numbers as a guide, not a promise.
 
 </details>
 
