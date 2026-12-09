@@ -299,13 +299,15 @@ export function App() {
   }, [route, drawn]);
 
   // A link someone sent: the circuit in it goes to Check, like any other. From there on it is
-  // kept in the tab, and the address is the Check screen's.
+  // kept in the tab, and the address is the Check screen's. A link made for flat wires builds
+  // with them, until the student picks jumper wires again.
   useEffect(() => {
     if (route.screen !== 'shared') return;
     let gone = false;
     fromShareCode(route.code ?? '', catalog).then(
       (sent) => {
         if (gone) return;
+        if (route.flat) keepWires('flat');
         forgetStep(sent);
         openCircuit(sent, { notes: [], demo: false, shared: true });
         setImageError('');

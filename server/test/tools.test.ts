@@ -148,6 +148,21 @@ test('a circuit that is not in the format is refused with what to do about it', 
   assert.equal((await call('check_circuit', { circuit: JSON.stringify(bare) })).ok, true);
 });
 
+test('plan_breadboard lays flat wires when asked, with their lengths, and a link that opens them', async () => {
+  const { doubts: _, ...blinker } = circuitOf('ne555-blinker');
+  const plan = await call('plan_breadboard', { circuit: blinker, wires: 'flat' });
+  assert.equal(plan.wireStyle, 'flat');
+  assert.equal(plan.note, undefined);
+  assert.ok(plan.wires.length > 0 && plan.wires.every((w: { kind: string }) => w.kind === 'flat'));
+  assert.ok(plan.steps.some((s: string) => /Flat wire, [a-z ]+, \d+ mm/.test(s)));
+  assert.match(plan.link, /^https:\/\/circuitplan\.com\/#\/c\/[^/]+\/flat$/);
+  const jumper = await call('plan_breadboard', { circuit: blinker });
+  assert.equal(jumper.wireStyle, 'jumper');
+  assert.ok(jumper.wires.every((w: { kind?: string }) => w.kind === undefined));
+  assert.doesNotMatch(jumper.link, /\/flat$/);
+  assert.match(await refused('plan_breadboard', { circuit: blinker, wires: 'curly' }), /"wires" must be "jumper" or "flat"/);
+});
+
 test('plan_breadboard gives a hole for every leg, the steps in words, and a link that opens the same circuit', async () => {
   const { doubts: _, ...blinker } = circuitOf('ne555-blinker');
   const plan = await call('plan_breadboard', { circuit: blinker });

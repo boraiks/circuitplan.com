@@ -10,6 +10,8 @@ export interface Route {
   part?: string;
   // A circuit someone sent, written in the address itself.
   code?: string;
+  // The sender's board has flat wires: the link ends in /flat.
+  flat?: boolean;
 }
 
 const PATHS: Record<Exclude<Screen, 'part' | 'shared'>, string> = {
@@ -24,7 +26,7 @@ const PATHS: Record<Exclude<Screen, 'part' | 'shared'>, string> = {
 };
 
 const hashOf = (r: Route): string => {
-  const path = r.screen === 'part' ? `parts/${encodeURIComponent(r.part ?? '')}` : r.screen === 'shared' ? `c/${r.code ?? ''}` : PATHS[r.screen];
+  const path = r.screen === 'part' ? `parts/${encodeURIComponent(r.part ?? '')}` : r.screen === 'shared' ? `c/${r.code ?? ''}${r.flat ? '/flat' : ''}` : PATHS[r.screen];
   return path ? `#/${path}` : '';
 };
 
@@ -38,8 +40,8 @@ function routeOf(hash: string): Route {
       return { screen: 'parts' };
     }
   }
-  const code = /^c\/(.*)$/.exec(path)?.[1];
-  if (code !== undefined) return { screen: 'shared', code };
+  const shared = /^c\/(.*?)(\/flat)?$/.exec(path);
+  if (shared) return { screen: 'shared', code: shared[1], ...(shared[2] ? { flat: true } : {}) };
   const found = Object.entries(PATHS).find(([, p]) => p === path);
   return { screen: found ? (found[0] as Screen) : 'start' };
 }

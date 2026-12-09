@@ -190,8 +190,17 @@ ${CIRCUIT_IN_WORDS}`,
     description: `Lay a circuit out on a full-size solderless breadboard (830 holes). The same circuit always gives the same board, and a second, separate check goes over it: a
 layout that fails it is never given. "checks" repeats check_circuit's dangers and warnings. Gives the hole of
 every leg and every wire, the build steps in order (parts list, rails, chips, parts, wires, a check before power and what the circuit should do), and a circuitplan.com link
-that opens the circuit, its check and the 3D build step by step. The circuit must have no issues and no doubts left in check_circuit; it uses the same format.`,
-    inputSchema: { type: 'object', required: ['circuit'], properties: { circuit: CIRCUIT_SCHEMA } },
+that opens the circuit, its check and the 3D build step by step. The circuit must have no issues and no doubts left in check_circuit; it uses the same format.
+Jumper wires unless "wires" is "flat": wires cut to length that lie on the board along its rows and columns, each step giving its length and shape. A circuit too crowded
+for flat wires comes with jumper wires, and "note" says so.`,
+    inputSchema: {
+      type: 'object',
+      required: ['circuit'],
+      properties: {
+        circuit: CIRCUIT_SCHEMA,
+        wires: { type: 'string', enum: ['jumper', 'flat'], description: 'The wires the user builds with: "jumper" (the default), with a pin at each end, or "flat", cut to length.' },
+      },
+    },
     annotations: HANDS_OFF,
   },
   {
@@ -524,15 +533,16 @@ function railName(rail: string, placement: Placement): string {
 const where = (p: Point, placement: Placement): string =>
   p.kind === 'hole' ? holeName(p) : p.kind === 'rail' ? `${railName(p.rail, placement)} by column ${p.col}` : `${p.ref} socket ${p.mark}`;
 
-// The link that opens the circuit on the site. The site reads a link carefully and turns away any
-// it can't; then the drawing of the schematic is left out, and it is drawn afresh.
-async function linkTo(circuit: Circuit, site: string, catalog: Catalog): Promise<string | undefined> {
+// The link that opens the circuit on the site, with flat wires if the board has them. The site
+// reads a link carefully and turns away any it can't; then the drawing of the schematic is left
+// out, and it is drawn afresh.
+async function linkTo(circuit: Circuit, site: string, catalog: Catalog, flat = false): Promise<string | undefined> {
   const { layout: _, ...plain } = circuit;
   for (const c of circuit.layout ? [circuit, plain] : [plain]) {
     try {
       const code = await toShareCode(c);
       await fromShareCode(code, catalog);
-      return `${site}/#/c/${code}`;
+      return `${site}/#/c/${code}${flat ? '/flat' : ''}`;
     } catch {
       // Try without the drawing.
     }
@@ -546,21 +556,26 @@ async function planBreadboard(args: Obj, { library: { catalog }, site }: ToolCon
   if (issues.length) refuse(`The circuit has issues to fix first (check_circuit lists them): ${issues.map((i) => i.message).join(' ')}`);
   if (circuit.doubts?.length) refuse(`The circuit still has ${circuit.doubts.length === 1 ? 'a doubt' : `${circuit.doubts.length} doubts`}. ${SETTLE}`);
 
+  const asked = args.wires ?? 'jumper';
+  if (asked !== 'jumper' && asked !== 'flat') refuse('"wires" must be "jumper" or "flat".');
   // The board the site builds on, so that the link opens the same holes.
-  const placement = placeCircuit(circuit, catalog);
+  const placement = placeCircuit(circuit, catalog, undefined, { wires: asked });
+  const flat = placement.wires === 'flat';
   // The separate check: a board it finds anything wrong with is never given.
   const wrong = verifyPlacement(circuit, catalog, placement);
   if (wrong.length) refuse(`The layout did not pass its second check: ${wrong[0].message}`);
   const steps = buildSteps(circuit, catalog, placement);
-  const link = await linkTo(circuit, site, catalog);
+  const link = await linkTo(circuit, site, catalog, flat);
   return {
     title: circuit.title,
     board: placement.board.name,
+    wireStyle: flat ? 'flat' : 'jumper',
+    ...(placement.noFlat ? { note: `${placement.noFlat} This board has jumper wires.` } : {}),
     supplies: placement.supplies.map((s) => ({ net: s.net, volts: s.volts, rail: railName(s.rail, placement), ...(s.by ? { from: `${s.by}, over USB` } : {}) })),
     chips: placement.ics.map((ic) => ({ ref: ic.ref, part: ic.part, pins: ic.pins.map((p) => ({ number: p.number, name: p.name, hole: holeName(p.hole) })) })),
     parts: placement.parts.map((p) => ({ ref: p.ref, kind: p.kind, ...(p.value ? { value: p.value } : {}), legs: p.legs.map((l) => ({ pin: l.pin, hole: holeName(l.hole) })) })),
     ...(placement.beside.length ? { beside: placement.beside.map((b) => ({ ref: b.ref, part: b.part, note: 'Lies on the table beside the breadboard; its wires go onto its header pins.' })) } : {}),
-    wires: placement.jumpers.map((j) => ({ id: j.id, net: j.net, from: where(j.from, placement), to: where(j.to, placement) })),
+    wires: placement.jumpers.map((j) => ({ id: j.id, net: j.net, ...(flat ? { kind: j.path ? 'flat' : 'jumper' } : {}), from: where(j.from, placement), to: where(j.to, placement) })),
     steps: steps.map(stepLine),
     checks: checksOf(circuit, catalog),
     ...(link ? { link } : {}),
