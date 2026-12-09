@@ -66,6 +66,18 @@ no account.
   { "mcpServers": { "circuitplan": { "url": "https://circuitplan.com/mcp" } } }
   ```
 
+Or run it on your own computer with Node.js 20 or newer. It then works offline, with the catalog that comes
+with the package:
+
+- **Claude Desktop:** in `claude_desktop_config.json` (Settings, Developer, Edit Config), and the same in
+  Cursor's `mcp.json`:
+
+  ```json
+  { "mcpServers": { "circuitplan": { "command": "npx", "args": ["-y", "circuitplan", "mcp"] } } }
+  ```
+
+- **Claude Code:** `claude mcp add circuitplan -- npx -y circuitplan mcp`
+
 Then ask, for example, "Build this on a breadboard" with a photo of a schematic. It has four tools:
 
 | Tool | What it does |
@@ -112,6 +124,7 @@ Reading photos needs a Claude API key in `.env.local` (copy `.env.example`). Eve
 To see how well real photos are read, put them in a folder, each with a hand-made answer beside it, and run
 `npm run measure -- <folder>` (how it works is at the top of [`server/measure.ts`](server/measure.ts)).
 The dev server has the MCP server too: `claude mcp add --transport http circuitplan-dev http://localhost:5173/mcp`.
+`npm run build:mcp` builds the npm package of the local MCP server in `mcp/dist` (see [`mcp/README.md`](mcp/README.md)).
 
 Got a wrong build? [Open an issue](https://github.com/boraiks/circuitplan.com/issues) with the schematic.
 To add a part, see [`catalog/README.md`](catalog/README.md).

@@ -1,15 +1,13 @@
-// The catalog for the MCP server (mcp.ts). On this computer, for the tests and the dev server, it is
+// The catalog for the MCP server (rpc.ts). On this computer, for the tests and the dev server, it is
 // read from its files. The worker has no files to read, so the build puts all of them into one file
-// of the built site, which the worker fetches once.
+// of the built site, which the worker fetches once. The npm package has that one file beside it too.
 
 import { readdirSync, readFileSync } from 'node:fs';
 import type { Plugin } from 'vite';
 import { CATALOG_FILE } from './tools.ts';
 import type { CatalogFiles } from './tools.ts';
 
-const root = new URL('../catalog/', import.meta.url);
-
-export function readCatalogFiles(): CatalogFiles {
+export function readCatalogFiles(root = new URL('../catalog/', import.meta.url)): CatalogFiles {
   const dir = new URL('parts/', root);
   const parts = readdirSync(dir)
     .filter((f) => f.endsWith('.json'))

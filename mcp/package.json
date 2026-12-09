@@ -1,0 +1,35 @@
+{
+  "name": "circuitplan",
+  "version": "0.1.0",
+  "description": "CircuitPlan's MCP server on your own computer: find parts, check a circuit, lay it out on a breadboard, import a schematic.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "bin": {
+    "circuitplan": "dist/circuitplan.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "prepack": "node build.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/boraiks/circuitplan.com.git",
+    "directory": "mcp"
+  },
+  "homepage": "https://circuitplan.com",
+  "bugs": "https://github.com/boraiks/circuitplan.com/issues",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "breadboard",
+    "schematic",
+    "electronics",
+    "kicad",
+    "ltspice"
+  ]
+}
