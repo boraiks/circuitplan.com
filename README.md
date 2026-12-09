@@ -52,12 +52,41 @@ your photo before you build.
   LED the wrong way round or without a resistor, a reversed electrolytic, a chip with no power.
 - **A link to share.** Send the whole circuit to a lab partner in one link.
 
+## How well photos are read
+
+**About 96% accurate on hand-drawn schematics, about 98% on computer-drawn ones.**
+
+Measured in December 2026 on 23 schematics the reader had never seen, part by part and connection by
+connection, against answers written by hand before the first read.
+
+<details>
+<summary>Details</summary>
+
+| | Hand-drawn | Computer-drawn |
+| --- | --- | --- |
+| Schematics | 11 | 12 |
+| Parts read right (F1) | 93.6% | 98.3% |
+| Connections read right (F1) | 99.0% | 98.8% |
+| Whole schematic right on the first read | 6 of 11 | 11 of 12 |
+| Whole schematic right after the Check screen's questions | 8 of 11 | 12 of 12 |
+
+- The accuracy above is the average of the two F1 scores. F1 counts both sides: every part or connection
+  that is there is found, and nothing is added that isn't.
+- The hand-drawn photos are from [CGHD](https://huggingface.co/datasets/lowercaseonly/cghd) (DFKI, CC BY),
+  the computer-drawn ones picked at random from Wikimedia Commons' circuit diagrams. 7 more were left out
+  because they use parts CircuitPlan can't build, such as a meter or a simulator-only display.
+- The usual mistakes on hand drawings are a handwritten µ read as n and an arrow read as an extra part. The
+  Check screen asks about a part when only one of the two reads saw it.
+- These test sets are small: take the numbers as a guide, not a promise.
+
+</details>
+
 ## Limits
 
 - Not a simulator. It makes the breadboard match the schematic and catches common wiring mistakes, but it
   can't tell whether the circuit does what you want.
 - Full-size (830-hole) breadboards only for now.
-- Hand-drawn and printed schematics have had little testing. Check those carefully.
+- A photo can still be read wrong, most often a hand drawing (see above). Check each part on the Check screen.
 - Early version. Compare each step with your schematic before you power on.
 
 ## Privacy

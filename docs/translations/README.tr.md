@@ -59,12 +59,44 @@ meslek lisesinde deneylerde kullandığınız parçalardan listede olmayan varsa
 [issue](https://github.com/boraiks/circuitplan.com/issues) açarak yazın. Deney föyündeki malzeme listesini
 olduğu gibi yapıştırabilirsiniz. Türkçe yazabilirsiniz. Datasheet'i iki kez okuyup ekleriz.
 
+## Fotoğraflar ne kadar doğru okunuyor
+
+**Elle çizilmiş şemalarda yaklaşık %96, bilgisayarda çizilmiş şemalarda yaklaşık %98 doğruluk.**
+
+Aralık 2026'da, yapay zekânın daha önce hiç görmediği 23 şema üzerinde ölçüldü: her parça ve her bağlantı, ilk
+okumadan önce elle yazılmış cevaplarla tek tek karşılaştırıldı.
+
+<details>
+<summary>Ayrıntılar</summary>
+
+| | Elle çizilmiş | Bilgisayarda çizilmiş |
+| --- | --- | --- |
+| Şema | 11 | 12 |
+| Doğru okunan parçalar (F1) | %93,6 | %98,3 |
+| Doğru okunan bağlantılar (F1) | %99,0 | %98,8 |
+| İlk okumada tamamen doğru şema | 11'de 6 | 12'de 11 |
+| Kontrol et adımındaki sorulardan sonra tamamen doğru şema | 11'de 8 | 12'de 12 |
+
+- Yukarıdaki doğruluk, iki F1 puanının ortalamasıdır. F1 iki yönü de sayar: orada olan her şey bulunur ve
+  olmayan hiçbir şey eklenmez.
+- Elle çizilmiş fotoğraflar [CGHD](https://huggingface.co/datasets/lowercaseonly/cghd) veri setinden (DFKI,
+  CC BY), bilgisayarda çizilmiş şemalar ise Wikimedia Commons'taki devre şemaları arasından rastgele seçildi.
+  CircuitPlan ile kurulamayan parçalar içerdikleri için 7 şema daha dışarıda bırakıldı; örneğin bir ölçü aleti
+  ya da yalnızca simülatörde bulunan bir gösterge.
+- Elle çizilmiş şemalarda en sık görülen hatalar, elle yazılmış µ harfinin n okunması ve bir okun fazladan
+  parça sanılmasıdır. İki okumadan yalnızca biri bir parçayı gördüyse, Kontrol et adımında o parça size
+  sorulur.
+- Test setleri küçük: sayıları bir söz olarak değil, fikir vermesi için okuyun.
+
+</details>
+
 ## Sınırlar
 
 - Bir simülatör değildir. Breadboard'u şemayla aynı hale getirir ve sık yapılan bağlantı hatalarını yakalar,
   ama devrenin istediğiniz şeyi yapıp yapmadığını söyleyemez.
 - Şimdilik yalnızca tam boy (830 delikli) breadboard destekleniyor.
-- Elle çizilmiş ve basılı şemalar henüz az test edildi. Bunları dikkatle kontrol edin.
+- Bir fotoğraf yine de yanlış okunabilir, en çok da elle çizilmiş bir şema (yukarıya bakın). Kontrol et
+  adımında her parçayı fotoğrafınızla karşılaştırın.
 - Erken sürüm. Enerji vermeden önce her adımı şemanızla karşılaştırın.
 
 ## Gizlilik
