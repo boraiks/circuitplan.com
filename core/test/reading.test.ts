@@ -27,6 +27,20 @@ const tiny = (pins: Reading['nets'], extra: Reading['parts'] = []): Reading => (
   supplies: [],
 });
 
+test('a chip printed without a part number is named by its pins when their names and numbers fit one chip', () => {
+  const driver = (pins: [string, number][]): Reading => ({
+    parts: [{ ref: 'U1', kind: 'ic', x: 500, y: 500 }, { ref: 'R1', kind: 'resistor', value: '10', x: 200, y: 500 }],
+    nets: pins.map(([label, number], i) => ({ label: `N${i}`, pins: [{ ref: 'U1', label, number }, ...(i === 0 ? [{ ref: 'R1' }] : [])] })),
+    supplies: [],
+  });
+  const named = checkReading(driver([['HO', 7], ['HIN', 10], ['LIN', 12], ['SD', 11], ['VCC', 3], ['COM', 2]]), catalog);
+  assert.equal(named.circuit.parts.find((p) => p.ref === 'U1')?.part, 'IR2110PBF');
+  assert.ok(named.notes.some((n) => n.includes('named and numbered as on the IR2110PBF')));
+  // Too few to tell, or a name on a number the chip has under another name: no chip is guessed.
+  assert.equal(checkReading(driver([['HO', 7], ['HIN', 10], ['LIN', 12]]), catalog).circuit.parts.find((p) => p.ref === 'U1')?.part, undefined);
+  assert.equal(checkReading(driver([['HO', 7], ['HIN', 10], ['LIN', 12], ['SD', 11], ['VCC', 4]]), catalog).circuit.parts.find((p) => p.ref === 'U1')?.part, undefined);
+});
+
 test('the sample reading becomes the same circuit as the checked fixture', () => {
   const { circuit, notes } = checkReading(demo(), catalog);
   const fixture = loadFixture('ne555-blinker');

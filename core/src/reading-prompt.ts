@@ -17,7 +17,7 @@ Which way is up
 Parts
 - ref: the reference as printed (R1, C2, D1, U1). If a part has no reference, make one up in that style (G1, G2 for
   gates).
-- kind: resistor, capacitor (non-polarized), capacitor-polarized (electrolytic, a + mark or a curved plate), inductor, led (a diode with arrows pointing out), diode, zener,
+- kind: resistor, capacitor (non-polarized), capacitor-polarized (electrolytic: a + mark, a curved plate, or one plate drawn as a filled or hatched block), inductor, led (a diode with arrows pointing out), diode, zener,
   photoresistor (LDR), thermistor, diac (two diodes or triangles facing opposite ways with no gate), photodiode (a diode with arrows
   pointing in), phototransistor (a transistor with arrows pointing in, often with no base lead), microphone, battery (a cell or battery: a long
   and a short plate, or several pairs of them), lamp (a circle with an X in it, or a bulb), transistor (BJT), mosfet, jfet, scr (thyristor: a diode with a gate), triac (two thyristors back to back with one gate),
@@ -50,7 +50,8 @@ Wires (nets)
   other) they are two wires and two entries. A dot, or a T where one line ends on another, joins them.
 - Each pin: the part ref, and for chips the pin number printed by the lead and/or the label inside the symbol.
   For polarized parts label the leg "+"/"-" or "A"/"K" from the printed mark or the shape of the symbol (the triangle of a
-  diode, LED or photodiode points from A to K). Phototransistor: "C" and "E" (the arrow is on E). Microphone: "+" and "-". Battery: "+" at
+  diode, LED or photodiode points from A to K). A polarized capacitor with no + printed: "-" at the curved or filled
+  plate, "+" at the other. Phototransistor: "C" and "E" (the arrow is on E). Microphone: "+" and "-". Battery: "+" at
   the long plate, "-" at the short one. For other two-legged parts the ref is enough. Never work out a chip pin number from
   your own knowledge of the chip: give only what is printed.
   For a gate label each end "in" or "out", for an op-amp "+", "-" or "out" and its supply ends "V+" or "V-" (the

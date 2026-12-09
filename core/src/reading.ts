@@ -163,6 +163,20 @@ function chipPin(ref: string, entry: CatalogEntry, number: number | undefined, l
   return { problem: `A wire to ${ref} had no pin number or label; it was left out.` };
 }
 
+// The chip whose pins have the names and numbers drawn on a box printed without a part number: at
+// least four ends both named and numbered as on it, and none that it hasn't. Chips that agree on
+// every drawn pin (NE555P and TLC555CP) all build the drawing, so the first is taken.
+function chipFromPins(ends: { number?: number; label: string }[], catalog: Catalog): CatalogEntry | undefined {
+  if (ends.filter((e) => e.label && e.number !== undefined).length < 4) return undefined;
+  const fits = (entry: CatalogEntry) =>
+    ends.every((e) => {
+      if (e.number === undefined) return !e.label || entry.pins.some((p) => labelAgrees(e.label, p));
+      const pin = entry.pins.find((p) => p.number === e.number);
+      return !!pin && (!e.label || labelAgrees(e.label, pin));
+    });
+  return catalog.entries().find(fits);
+}
+
 function checkShape(raw: unknown): { parts: unknown[]; nets: unknown[]; supplies: unknown[]; title: string } {
   if (!isObject(raw)) throw new ReadingError('The reading is not an object.');
   if (raw.schematic === false) throw new NotSchematicError("This doesn't look like a schematic.");
@@ -327,7 +341,16 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
   const devices = resolveDevices(asDrawn, catalog, { flag, note: (t) => notes.push(t) });
   const shape = groupSymbols(devices, catalog, { flag, note: (t) => notes.push(t) });
 
-  // Parts.
+  // Parts. The ends drawn at each part, which can name a chip printed without a part number.
+  const drawnAt = new Map<string, { number?: number; label: string }[]>();
+  for (const n of shape.nets) {
+    if (!isObject(n) || !Array.isArray(n.pins)) continue;
+    for (const p of n.pins) {
+      if (!isObject(p)) continue;
+      const number = typeof p.number === 'number' && Number.isInteger(p.number) ? p.number : undefined;
+      drawnAt.set(normRef(p.ref), [...(drawnAt.get(normRef(p.ref)) ?? []), { number, label: text(p.label) }]);
+    }
+  }
   const parts: Part[] = [];
   const read = new Map<string, WholePart>();
   const entries = new Map<string, CatalogEntry>();
@@ -343,6 +366,7 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
       continue;
     }
     let ref = normRef(item.ref);
+    const ends = read.has(ref) ? [] : (drawnAt.get(ref) ?? []);
     if (read.has(ref)) {
       const prefix = ref.replace(/\d+$/, '') || 'X';
       let n = 1;
@@ -367,9 +391,11 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
     if (kind === 'ic') {
       const found = matchPart(part.partNumber ?? '', catalog);
       const usual = found.entry || !part.partNumber ? undefined : usualChip(part.partNumber, catalog);
-      const entry = found.entry ?? usual;
+      const byPins = found.entry || part.partNumber ? undefined : chipFromPins(ends, catalog);
+      const entry = found.entry ?? usual ?? byPins;
       const widened = found.widened;
       if (usual) flag(`${ref} is marked "${part.partNumber}" with no part number, so it is built with the ${usual.id}, the usual ${usual.description.toLowerCase()}. If yours is another chip, change it.`);
+      if (byPins) flag(`No part number was read for ${ref}, but its pins are named and numbered as on the ${byPins.id}, so it is built with that. If yours is another chip, change it.`);
       if (entry) {
         out.part = entry.id;
         entries.set(ref, entry);

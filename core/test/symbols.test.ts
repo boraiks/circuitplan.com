@@ -233,6 +233,72 @@ test('a power piece drawn on its own belongs to the chip', () => {
   assert.deepEqual(wires(circuit), ['U1.1A U1.1B', 'U1.GND', 'U1.VCC']);
 });
 
+test("a box of a chip's power pins named as the chip itself is its power piece, not a second chip", () => {
+  // A TL082 drawn as IC1a and IC1b, with its supply in a box of its own named IC1 (U+ and U-, as
+  // German drawings write them), and a CD4030 whose power box is IC2P with no part number.
+  const opamp = (ref: string, y: number): ReadPart => ({ ref, kind: 'gate', gate: 'opamp', partNumber: 'TL082', x: 300, y });
+  const sign = (ref: string, label: string): ReadPin => ({ ref, label });
+  const { circuit, unclear } = checkReading(
+    {
+      parts: [
+        opamp('IC1a', 300),
+        opamp('IC1b', 600),
+        { ref: 'IC1', kind: 'ic', partNumber: 'TL082', x: 800, y: 500 },
+        gate('IC2A', 'xor', 500, 900, '4030N'),
+        { ref: 'IC2P', kind: 'ic', x: 100, y: 900 },
+      ],
+      nets: [
+        { label: 'IN', pins: [sign('IC1a', '+'), i('IC2A')] },
+        { pins: [sign('IC1a', '-'), sign('IC1a', 'out'), sign('IC1b', '+')] },
+        { pins: [sign('IC1b', '-'), sign('IC1b', 'out'), i('IC2A')] },
+        { label: 'OUT', pins: [o('IC2A')] },
+        { label: 'VCC', pins: [sign('IC1', 'U+'), sign('IC2P', 'VDD')] },
+        { label: 'GND', pins: [sign('IC1', 'U-'), sign('IC2P', 'VSS')] },
+      ],
+      supplies: [{ label: 'VCC', volts: 9 }],
+    },
+    catalog,
+  );
+  assert.equal(unclear, 0);
+  assert.deepEqual(circuit.parts.map((p) => `${p.ref} ${p.part}`).sort(), ['IC1 TL082CP', 'IC2 CD4030BE']);
+  const net = (pin: string) => circuit.nets.find((n) => n.pins.includes(pin))?.name;
+  assert.deepEqual([net('IC1.VCC+'), net('IC1.VCC-'), net('IC2.VDD'), net('IC2.VSS')], ['VCC', 'GND', 'VCC', 'GND']);
+});
+
+test('a box of power pins named otherwise goes to the only chip drawn in pieces with its part number', () => {
+  const opamp = (ref: string, y: number): ReadPart => ({ ref, kind: 'gate', gate: 'opamp', partNumber: 'TL082', x: 300, y });
+  const reading = (box: string): Reading => ({
+    parts: [opamp('U1A', 300), opamp('U1B', 600), { ref: box, kind: 'ic', partNumber: 'TL082', x: 800, y: 500 }],
+    nets: [
+      { label: 'IN', pins: [{ ref: 'U1A', label: '+', number: 3 }] },
+      { pins: [{ ref: 'U1A', label: '-', number: 2 }, { ref: 'U1A', label: 'out', number: 1 }, { ref: 'U1B', label: '+', number: 5 }] },
+      { label: 'OUT', pins: [{ ref: 'U1B', label: '-', number: 6 }, { ref: 'U1B', label: 'out', number: 7 }] },
+      { label: 'V+', pins: [{ ref: box, label: 'V+', number: 8 }] },
+      { label: 'V-', pins: [{ ref: box, label: 'V-', number: 4 }] },
+    ],
+    supplies: [{ label: 'V+', volts: 9 }, { label: 'V-', volts: -9 }],
+  });
+  assert.deepEqual(checkReading(reading('IC1'), catalog).circuit.parts.map((p) => p.ref), ['U1']);
+  // Not a chip's name: a header of power pins, say, stays what it was read as.
+  assert.equal(checkReading(reading('J1'), catalog).circuit.parts.length, 2);
+});
+
+test('a box named as a chip drawn in pieces stays a part of its own when it has more than power pins', () => {
+  const { circuit } = checkReading(
+    {
+      parts: [gate('U1A', 'nand', 300, 300, '74LS00'), { ref: 'U1', kind: 'ic', partNumber: 'NE555', x: 800, y: 300 }],
+      nets: [
+        { label: 'A', pins: [i('U1A', 1), i('U1A', 2)] },
+        { label: 'VCC', pins: [{ ref: 'U1', label: 'VCC' }] },
+        { label: 'T', pins: [{ ref: 'U1', label: 'TRIG' }, o('U1A', 3)] },
+      ],
+      supplies: [{ label: 'VCC', volts: 5 }],
+    },
+    catalog,
+  );
+  assert.equal(circuit.parts.length, 2);
+});
+
 test('two halves of a 7474 drawn as boxes are one chip', () => {
   const { circuit, unclear } = checkReading(
     {
