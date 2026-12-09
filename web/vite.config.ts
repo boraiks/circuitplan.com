@@ -31,4 +31,19 @@ export default defineConfig(async () => ({
     // The app imports the core, the catalog and the fixtures from the repository root.
     fs: { allow: ['..'] },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // Apart from the app's own code, which changes with nearly every release, each in a file of
+        // its own that a returning visitor's browser still has: React, the 3D engine (loaded with the
+        // first board shown) and the parts catalog.
+        manualChunks(id: string) {
+          if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react';
+          if (/\/node_modules\/three\//.test(id)) return 'three';
+          if (/\/catalog\/parts\//.test(id)) return 'catalog';
+          return undefined;
+        },
+      },
+    },
+  },
 }));

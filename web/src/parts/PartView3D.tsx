@@ -3,8 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { No3D } from '../No3D.tsx';
-import { PartScene } from '../scene/PartScene.ts';
-import type { LabelSpot, PartView } from '../scene/PartScene.ts';
+import type { LabelSpot, PartScene, PartView } from '../scene/PartScene.ts';
 import type { LibraryItem } from './library.ts';
 
 // The widest a name gets on a narrow screen before it is cut short, as in the styles.
@@ -25,33 +24,47 @@ export function PartView3D({ item, view, leg, onLeg }: Props) {
   const [failed, setFailed] = useState(false);
   // How big each name is drawn, measured after drawing, to keep names from covering each other.
   const [sizes, setSizes] = useState(new Map<number, [number, number]>());
+  // The 3D code is loaded with the first part shown (as in SceneView.tsx); once it is there the
+  // effects below give the scene its part.
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    let s: PartScene;
-    try {
-      s = new PartScene(host.current!);
-    } catch {
-      return setFailed(true);
-    }
-    s.onLabels = setSpots;
-    scene.current = s;
+    let s: PartScene | undefined;
+    let gone = false;
+    import('../scene/PartScene.ts').then(
+      ({ PartScene }) => {
+        if (gone) return;
+        try {
+          s = new PartScene(host.current!);
+        } catch {
+          return setFailed(true);
+        }
+        s.onLabels = setSpots;
+        scene.current = s;
+        setReady(true);
+      },
+      () => {
+        if (!gone) setFailed(true);
+      },
+    );
     return () => {
-      s.dispose();
+      gone = true;
+      s?.dispose();
       scene.current = null;
     };
   }, []);
 
   useEffect(() => {
     scene.current?.setModel(item.model);
-  }, [item]);
+  }, [item, ready]);
 
   useEffect(() => {
     scene.current?.setView(view);
-  }, [view]);
+  }, [view, ready]);
 
   useEffect(() => {
     scene.current?.highlight(leg);
-  }, [leg, item]);
+  }, [leg, item, ready]);
 
   // A name changes size when it moves to another side of the part or the screen narrows.
   useLayoutEffect(() => {

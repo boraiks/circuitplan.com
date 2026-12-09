@@ -2,7 +2,6 @@
 // by one while the page has nothing better to do, and kept for the rest of the visit.
 
 import { useEffect, useState } from 'react';
-import { createPainter } from '../scene/PartScene.ts';
 import type { Painter } from '../scene/PartScene.ts';
 import type { LibraryItem } from './library.ts';
 
@@ -13,6 +12,8 @@ const listeners = new Set<() => void>();
 let queue: LibraryItem[] = [];
 let painter: Painter | undefined;
 let running = false;
+// The 3D code, loaded with the first picture rather than with the page.
+let createPainter: ((width: number, height: number) => Painter) | undefined;
 
 const whenIdle = (f: () => void) => ('requestIdleCallback' in window ? window.requestIdleCallback(f, { timeout: 300 }) : setTimeout(f, 40));
 
@@ -22,6 +23,21 @@ function drawNext(): void {
     painter?.dispose();
     painter = undefined;
     running = false;
+    return;
+  }
+  if (!createPainter) {
+    queue.unshift(item);
+    import('../scene/PartScene.ts').then(
+      (m) => {
+        createPainter = m.createPainter;
+        drawNext();
+      },
+      () => {
+        // Offline since the page came: the names alone will do.
+        queue = [];
+        running = false;
+      },
+    );
     return;
   }
   try {

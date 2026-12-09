@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { RailOrder } from '../../core/src/board.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
@@ -13,7 +13,6 @@ import type { FlatFit, Prepared } from './data.ts';
 import { checkFlatFit } from './flatCheck.ts';
 import { CheckScreen } from './check/CheckScreen.tsx';
 import { DrawScreen } from './check/DrawScreen.tsx';
-import { DebugScreen } from './DebugScreen.tsx';
 import { useImagePaste } from './read/drop.ts';
 import { giveBuilt } from './read/give.ts';
 import { ImageError, prepareImage } from './read/image.ts';
@@ -36,11 +35,14 @@ import { Stages } from './Stages.tsx';
 import { StepCard } from './StepCard.tsx';
 import { currentRoute, scrolledTo, useRoute } from './route.ts';
 import type { Screen } from './route.ts';
-import { FINISH_MS } from './scene/BoardScene.ts';
+import { FINISH_MS } from './scene/finish.ts';
 import type { ViewMode } from './scene/BoardScene.ts';
 import { has3D } from './scene/has3d.ts';
 import { keepAnswer, keepDrawing, keepGiven, keepPhoto, keepRails, keepWires, keepWork, keptDrawing, keptPhoto, keptRails, keptWires, keptWork } from './work.ts';
 import type { Work } from './work.ts';
+
+// The test circuits, only for ?debug: loaded when asked for.
+const DebugScreen = lazy(() => import('./DebugScreen.tsx').then((m) => ({ default: m.DebugScreen })));
 
 const VIEWS: { id: ViewMode; label: string }[] = [
   { id: 'top', label: 'Top' },
@@ -535,12 +537,14 @@ export function App() {
       ) : screen === 'review' ? (
         <ReviewScreen />
       ) : screen === 'start' && debug ? (
-        <DebugScreen
-          onCheck={(c) => {
-            openCircuit(c, null);
-            go({ screen: 'check' });
-          }}
-        />
+        <Suspense fallback={<main className="main" aria-busy="true" />}>
+          <DebugScreen
+            onCheck={(c) => {
+              openCircuit(c, null);
+              go({ screen: 'check' });
+            }}
+          />
+        </Suspense>
       ) : screen === 'draw' && !(drawn && circuit) ? (
         <main className="main" aria-busy="true" />
       ) : screen === 'start' || !circuit ? (

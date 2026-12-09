@@ -4,9 +4,8 @@ import type { RailOrder } from '../../core/src/board.ts';
 import type { Placement } from '../../core/src/place.ts';
 import type { BuildStep } from '../../core/src/steps.ts';
 import { No3D } from './No3D.tsx';
-import { BoardScene } from './scene/BoardScene.ts';
 import { has3D } from './scene/has3d.ts';
-import type { Tip, ViewMode } from './scene/BoardScene.ts';
+import type { BoardScene, Tip, ViewMode } from './scene/BoardScene.ts';
 
 interface Props {
   placement: Placement;
@@ -21,6 +20,9 @@ interface Props {
   shot?: RefObject<(() => string) | null>;
 }
 
+// After the browser's next paint.
+const afterPaint = () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done)));
+
 export function SceneView(props: Props) {
   const [failed, setFailed] = useState(false);
   if (has3D && !failed) return <Scene {...props} onFail={() => setFailed(true)} />;
@@ -31,19 +33,35 @@ function Scene({ placement, steps, index, view, rails, demo = false, shot, onFai
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<BoardScene | null>(null);
   const [hover, setHover] = useState<{ tip: Tip; x: number; y: number } | null>(null);
+  // The 3D code comes in a file of its own, loaded the first time a board is shown, and the scene is
+  // made once the page has been painted, so that the page never waits for it. Until then there is
+  // no scene, and once it is there the effects below give it the board.
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    let s: BoardScene;
-    try {
-      s = new BoardScene(host.current!);
-    } catch {
-      return onFail();
-    }
-    s.onHover = setHover;
-    scene.current = s;
-    if (shot) shot.current = () => s.picture();
+    let s: BoardScene | undefined;
+    let gone = false;
+    Promise.all([import('./scene/BoardScene.ts'), afterPaint()]).then(
+      ([{ BoardScene }]) => {
+        if (gone) return;
+        try {
+          s = new BoardScene(host.current!);
+        } catch {
+          return onFail();
+        }
+        const made = s;
+        made.onHover = setHover;
+        scene.current = made;
+        if (shot) shot.current = () => made.picture();
+        setReady(true);
+      },
+      () => {
+        if (!gone) onFail();
+      },
+    );
     return () => {
-      s.dispose();
+      gone = true;
+      s?.dispose();
       scene.current = null;
       if (shot) shot.current = null;
     };
@@ -54,19 +72,19 @@ function Scene({ placement, steps, index, view, rails, demo = false, shot, onFai
     scene.current?.showStep(steps, index);
     // index is applied by the next effect; a new placement starts from a full rebuild.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [placement, rails]);
+  }, [placement, rails, ready]);
 
   useEffect(() => {
     scene.current?.showStep(steps, index);
-  }, [steps, index]);
+  }, [steps, index, ready]);
 
   useEffect(() => {
     scene.current?.setView(view);
-  }, [view]);
+  }, [view, ready]);
 
   useEffect(() => {
     scene.current?.setDemoMode(!!demo, demo === 'close');
-  }, [demo]);
+  }, [demo, ready]);
 
   return (
     <>

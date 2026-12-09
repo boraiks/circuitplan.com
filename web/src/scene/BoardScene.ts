@@ -29,6 +29,7 @@ import { arch, archPoints, closest, springPath, springPoints, wire } from './met
 import { buildPart, capacitanceText, LED_HEX } from './part.ts';
 import { buildEsp32, ESP32_HEADER } from './esp32.ts';
 import { buildUno, UNO_SOCKET_TOP, UNO_TOP } from './uno.ts';
+import { FINISH_MS } from './finish.ts';
 
 export type ViewMode = 'top' | 'tilted' | 'free';
 
@@ -46,8 +47,6 @@ const POLARITY: Partial<Record<PlacedPart['kind'], Record<string, '+' | '-'>>> =
   microphone: { '+': '+', '-': '-' },
 };
 
-// When the finish screen's tick lands (styles.css, .finish-tick): the LEDs come on with it.
-export const FINISH_MS = 740;
 const DROP_HEIGHT = 6;
 const MOVE_MS = 360;
 // A whole board clearing at once takes longer, so it is not over before it is seen.
