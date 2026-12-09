@@ -16,7 +16,8 @@
     "dev": "npm run dev -w web",
     "build": "npm run build -w web",
     "measure": "node server/measure.ts",
-    "build:mcp": "node mcp/build.ts"
+    "build:mcp": "node mcp/build.ts",
+    "mcp:local": "node server/mcp-local.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.17.0"

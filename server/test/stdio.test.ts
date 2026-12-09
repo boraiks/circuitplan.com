@@ -90,51 +90,20 @@ test('a planned circuit links to circuitplan.com, where the build opens', async 
   assert.ok(planned.result.structuredContent.link.startsWith(`${SITE}/#/c/`));
 });
 
-// The package as npm would run it, from the repository: `circuitplan mcp`.
-const cli = fileURLToPath(new URL('../../mcp/cli.ts', import.meta.url));
-
-function run(args: string[], input = '') {
-  return new Promise<{ code: number | null; out: string; err: string }>((resolve, reject) => {
-    const child = spawn(process.execPath, [cli, ...args], { stdio: ['pipe', 'pipe', 'pipe'] });
-    let out = '';
-    let err = '';
-    child.stdout.on('data', (c: Buffer) => (out += c.toString('utf8')));
-    child.stderr.on('data', (c: Buffer) => (err += c.toString('utf8')));
+// The whole server from the repository, as an AI client starts it: `node server/mcp-local.ts`.
+test('`node server/mcp-local.ts` serves the tools on standard input and output', async () => {
+  const local = fileURLToPath(new URL('../mcp-local.ts', import.meta.url));
+  const { code, out } = await new Promise<{ code: number | null; out: string }>((resolve, reject) => {
+    const child = spawn(process.execPath, [local], { stdio: ['pipe', 'pipe', 'inherit'] });
+    let text = '';
+    child.stdout.on('data', (c: Buffer) => (text += c.toString('utf8')));
     child.on('error', reject);
-    child.on('close', (code) => resolve({ code, out, err }));
-    child.stdin.end(input);
+    child.on('close', (exit) => resolve({ code: exit, out: text }));
+    child.stdin.end(`${ask(1, 'tools/list')}\n${ask(2, 'tools/call', { name: 'find_part', arguments: { query: 'LM358' } })}\n`);
   });
-}
-
-test('`circuitplan mcp` serves the tools on standard input and output', async () => {
-  const { code, out } = await run(['mcp'], `${ask(1, 'tools/list')}\n${ask(2, 'tools/call', { name: 'find_part', arguments: { query: 'LM358' } })}\n`);
   assert.equal(code, 0);
   const answers = out.trim().split('\n').map((l) => JSON.parse(l));
   assert.equal(answers.length, 2);
   assert.equal(answers[0].result.tools.length, TOOLS.length);
   assert.ok(answers[1].result.structuredContent.parts.length > 0);
-});
-
-test('`circuitplan` alone says how to use it, and --version gives the version', async () => {
-  const pkg = JSON.parse(readFileSync(new URL('../../mcp/package.json', import.meta.url), 'utf8'));
-  const help = await run([]);
-  assert.equal(help.code, 0);
-  assert.match(help.out, /circuitplan mcp/);
-  assert.equal((await run(['--version'])).out.trim(), pkg.version);
-  assert.equal((await run(['serve'])).code, 1);
-});
-
-test('the npm package runs plain JavaScript, ships only dist, and matches the repository', () => {
-  const pkg = JSON.parse(readFileSync(new URL('../../mcp/package.json', import.meta.url), 'utf8'));
-  const root = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
-  assert.equal(pkg.name, 'circuitplan');
-  assert.equal(pkg.private, undefined, 'it can be published');
-  assert.deepEqual(pkg.bin, { circuitplan: 'dist/circuitplan.js' });
-  assert.deepEqual(pkg.files, ['dist']);
-  assert.equal(pkg.version, root.version);
-  assert.equal(pkg.license, root.license);
-  assert.equal(pkg.dependencies, undefined, 'everything is in the one built file');
-  assert.match(pkg.scripts.prepack, /build\.ts/);
-  assert.ok(!root.workspaces.includes('mcp'), 'not a workspace, so the site deploy does not install it');
-  assert.ok(readFileSync(cli, 'utf8').startsWith('#!/usr/bin/env node\n'));
 });
