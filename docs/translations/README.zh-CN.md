@@ -85,17 +85,7 @@
 
 - [FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/)（日本，2026年12月6日）：一款把电路图照片变成面包板搭建步骤的应用（日文）
 
-## 开发
-
-需要 Node.js 22.18 或更高版本。
-
-```bash
-npm install
-npm run dev    # http://localhost:5173
-npm test
-```
-
-识别照片需要在 `.env.local` 中设置 Claude API 密钥（复制 `.env.example` 即可）。其他功能都不需要密钥。想知道真实照片的识别效果，可以把照片放进一个文件夹，每张旁边放一个手工做好的标准答案，然后运行 `npm run measure -- <folder>`（原理写在 [`server/measure.ts`](../../server/measure.ts) 的开头）。
+## 反馈
 
 搭建结果不对？请附上电路图[提交 Issue](https://github.com/boraiks/circuitplan.com/issues)。添加元件的方法见 [`catalog/README.md`](../../catalog/README.md)（英文）。
 

@@ -97,19 +97,7 @@ CircuitPlan", we keep that photo and its circuit for a year, with nothing that s
 
 - [FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/), Japan, 6 December 2026: an app that turns a photo of a schematic into breadboard build steps (in Japanese)
 
-## Development
-
-Needs Node.js 22.18 or newer.
-
-```bash
-npm install
-npm run dev    # http://localhost:5173
-npm test
-```
-
-Reading photos needs a Claude API key in `.env.local` (copy `.env.example`). Everything else works without one.
-To see how well real photos are read, put them in a folder, each with a hand-made answer beside it, and run
-`npm run measure -- <folder>` (how it works is at the top of [`server/measure.ts`](server/measure.ts)).
+## Feedback
 
 Got a wrong build? [Open an issue](https://github.com/boraiks/circuitplan.com/issues) with the schematic.
 To add a part, see [`catalog/README.md`](catalog/README.md).

@@ -108,21 +108,7 @@ gösteren hiçbir bilgi olmadan bir yıl saklarız.
 
 - [FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/), Japonya, 6 Aralık 2026: bir şema fotoğrafını breadboard kurulum adımlarına çeviren uygulama (Japonca)
 
-## Geliştirme
-
-Node.js 22.18 veya daha yenisi gerekir.
-
-```bash
-npm install
-npm run dev    # http://localhost:5173
-npm test
-```
-
-Fotoğrafları okumak için `.env.local` içinde bir Claude API anahtarı gerekir (`.env.example` dosyasını
-kopyalayın). Geri kalan her şey anahtarsız çalışır. Gerçek fotoğrafların ne kadar iyi okunduğunu görmek için
-fotoğrafları bir klasöre koyun, her birinin yanına elle hazırlanmış cevabını koyun ve
-`npm run measure -- <folder>` komutunu çalıştırın (nasıl çalıştığı [`server/measure.ts`](../../server/measure.ts)
-dosyasının başında anlatılıyor).
+## Geri bildirim
 
 Yerleşim yanlış mı çıktı? Şemayı da ekleyerek bir
 [issue açın](https://github.com/boraiks/circuitplan.com/issues). Parça eklemek için İngilizce olan

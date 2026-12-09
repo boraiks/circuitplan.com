@@ -96,17 +96,7 @@
 
 - [FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/)（2026年12月6日）：回路図の写真からブレッドボードの組み方を示すアプリ「CircuitPlan」
 
-## 開発
-
-Node.js 22.18以降が必要です。
-
-```bash
-npm install
-npm run dev    # http://localhost:5173
-npm test
-```
-
-写真の読み取りには、`.env.local`にClaude APIキーが必要です（`.env.example`をコピーしてください）。それ以外はキーなしで動きます。実際の写真がどれだけ正しく読めるかを調べるには、写真を1つのフォルダーに入れ、それぞれの横に手で作った正解を置いて、`npm run measure -- <folder>`を実行します（仕組みは[`server/measure.ts`](../../server/measure.ts)の冒頭に書いてあります）。
+## フィードバック
 
 組み立てが間違っていたら、回路図を添えて[Issueを開いてください](https://github.com/boraiks/circuitplan.com/issues)。部品の追加方法は[`catalog/README.md`](../../catalog/README.md)（英語）にあります。
 
