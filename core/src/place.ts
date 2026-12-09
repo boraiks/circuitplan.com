@@ -141,6 +141,10 @@ class NoFlatWay {
 // Columns 1-2 stay free for the wires that bridge the top rails to the bottom ones.
 const FIRST_PART_COLUMN = 3;
 const IC_GAP = 3;
+// When the chips and other parts with fixed feet don't fit in a row with IC_GAP columns between
+// them, they close up: the gap is then counted from their outermost legs, as long as their bodies
+// stay ROOMY apart, a column at a time down to this.
+const TIGHTEST_GAP = 1;
 
 // Layout weights. A wire over the chip is tolerated (a 555's pins 2 and 6 are usually
 // joined that way) but costs more than a straight one; an extra wire costs most.
@@ -177,7 +181,14 @@ interface Strategy {
   rows: readonly RowLetter[];
   // Columns between two chips, if not IC_GAP.
   gap?: number;
+  // The gap is counted from the outermost legs, not from the edges of the parts' columns.
+  tight?: boolean;
 }
+
+// How the chips are spaced, roomiest first: IC_GAP columns between them, then closer.
+const PACKINGS: readonly Pick<Strategy, 'gap' | 'tight'>[] = [{}, ...Array.from({ length: IC_GAP - TIGHTEST_GAP + 1 }, (_, i) => ({ gap: IC_GAP - i, tight: true }))];
+
+const bodyEnds = (f: Footprint): [number, number] => (f.shape === 'circle' ? [f.x - f.r, f.x + f.r] : [f.minX, f.maxX]);
 
 const ROW_ORDERS: readonly (readonly RowLetter[])[] = [
   ['d', 'g', 'c', 'h', 'b', 'i', 'e', 'f'],
@@ -471,16 +482,45 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
 
   // 2. Chips, left to right, notch facing left.
   let col = strategy.icStart;
+  // Close up: the right-most leg and body edge so far.
+  let lastLeg = -Infinity;
+  let lastEdge = -Infinity;
   // A controller board first: most wires go to it. Then chips, then the other parts with
   // fixed feet.
   const other = (p: Part) => {
     const entry = catalog.entry(p.part!)!;
     return isController(entry) ? -1 : Number(entry.family !== undefined);
   };
-  const chips = circuit.parts.filter((p) => p.kind === 'ic' && !besides.includes(p)).sort((a, b) => other(a) - other(b) || compareRefs(a.ref, b.ref));
+  let chips = circuit.parts.filter((p) => p.kind === 'ic' && !besides.includes(p)).sort((a, b) => other(a) - other(b) || compareRefs(a.ref, b.ref));
+  // Closed up, the row is full and a long wire hardly finds a way along it: a part with fixed feet
+  // goes right after the chip it shares the most nets with, as on a board built by hand.
+  if (strategy.tight) {
+    const ownNets = (p: Part) => new Set(catalog.entry(p.part!)!.pins.flatMap((pin) => netOfPin.get(`${p.ref}.${pin.name}`) ?? []).filter((n) => !supplyNets.has(n)));
+    const fixed = (p: Part) => other(p) === 1;
+    const hosts = chips.filter((p) => !fixed(p)).map((chip) => ({ chip, nets: ownNets(chip), next: [] as Part[] }));
+    const loose: Part[] = [];
+    for (const part of chips.filter(fixed)) {
+      const nets = ownNets(part);
+      let host: (typeof hosts)[number] | undefined;
+      let most = 0;
+      for (const h of hosts) {
+        const shared = [...h.nets].filter((n) => nets.has(n)).length;
+        if (shared > most) [host, most] = [h, shared];
+      }
+      (host?.next ?? loose).push(part);
+    }
+    chips = [...hosts.flatMap((h) => [h.chip, ...h.next]), ...loose];
+  }
   for (const chip of chips) {
     const entry = catalog.entry(chip.part!)!;
     const { package: pack } = entry;
+    if (strategy.tight) {
+      const legs = entry.pins.map((p) => pinHole(pack, p.number, 0).col);
+      const [left] = bodyEnds(packageBody(pack, 0));
+      col = Math.max(strategy.icStart, lastLeg + (strategy.gap ?? IC_GAP) + 1 - Math.min(...legs), Math.ceil(lastEdge + ROOMY - left));
+      lastLeg = col + Math.max(...legs);
+      lastEdge = bodyEnds(packageBody(pack, col))[1];
+    }
     if (col + columnsOf(pack) - 1 > board.columns) {
       throw new PlacementError('NO_ROOM', `${chip.ref} doesn't fit on a ${board.name} board.`);
     }
@@ -1030,26 +1070,33 @@ export function placeCircuit(drawn: Circuit, catalog: Catalog, board: BoardProfi
   let best: { score: number; placement: Placement } | undefined;
   let lastError: PlacementError | undefined;
   const tried: { score: number; strategy: Strategy; layout: string }[] = [];
-  for (const icStart of [4, 5, 6, 7]) {
-    for (const order of ORDERS) {
-      for (const rows of ROW_ORDERS) {
-        let placement: Placement;
-        try {
-          placement = placeWith(circuit, catalog, board, { icStart, order, rows });
-        } catch (e) {
-          if (e instanceof PlacementError && e.code === 'NO_ROOM') {
-            lastError = e;
-            continue;
+  // The roomiest packing at which the circuit fits.
+  let packing: Pick<Strategy, 'gap' | 'tight'> = {};
+  for (let i = 0; i < PACKINGS.length && !best; i++) {
+    packing = PACKINGS[i];
+    for (const icStart of [4, 5, 6, 7]) {
+      for (const order of ORDERS) {
+        for (const rows of ROW_ORDERS) {
+          const strategy: Strategy = { icStart, order, rows, ...packing };
+          let placement: Placement;
+          try {
+            placement = placeWith(circuit, catalog, board, strategy);
+          } catch (e) {
+            if (e instanceof PlacementError && e.code === 'NO_ROOM') {
+              lastError = e;
+              continue;
+            }
+            throw e;
           }
-          throw e;
+          const score = scorePlacement(placement);
+          tried.push({ score, strategy, layout: layoutKey(placement) });
+          if (!best || score < best.score) best = { score, placement };
         }
-        const score = scorePlacement(placement);
-        tried.push({ score, strategy: { icStart, order, rows }, layout: layoutKey(placement) });
-        if (!best || score < best.score) best = { score, placement };
       }
     }
   }
   if (!best) throw lastError ?? new PlacementError('NO_ROOM', 'The circuit does not fit on this board.');
+  const fitGap = packing.gap ?? IC_GAP;
   if (wires === 'jumper') return best.placement;
   // Flat wires take longer to lay: only the tidiest few layouts are wired that way, each once
   // (several ways of placing often end with the same layout).
@@ -1059,10 +1106,10 @@ export function placeCircuit(drawn: Circuit, catalog: Catalog, board: BoardProfi
     .sort((a, b) => a.score - b.score)
     .filter(({ layout }) => !seen.has(layout) && !!seen.add(layout))
     .map((t) => t.strategy);
-  for (let gap = IC_GAP; gap <= FLAT_WIDEST_GAP && !flatBest; gap++) {
+  for (let gap = fitGap; gap <= FLAT_WIDEST_GAP && !flatBest; gap++) {
     // With one chip there is nothing to move apart.
-    if (gap !== IC_GAP && best.placement.ics.length < 2) break;
-    for (const strategy of distinct.slice(0, gap === IC_GAP ? FLAT_TRIES : FLAT_WIDER_TRIES)) {
+    if (gap !== fitGap && best.placement.ics.length < 2) break;
+    for (const strategy of distinct.slice(0, gap === fitGap ? FLAT_TRIES : FLAT_WIDER_TRIES)) {
       try {
         const placement = placeWith(circuit, catalog, board, { ...strategy, gap }, 'flat');
         const score = scorePlacement(placement);
