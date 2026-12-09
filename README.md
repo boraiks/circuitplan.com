@@ -80,8 +80,9 @@ connection, against answers written by hand before the first read.
 
 ## Use it from an AI chat (MCP)
 
-CircuitPlan is also an MCP server at `https://circuitplan.com/mcp`, so an AI chat or coding agent can use the
-same catalog, checks and breadboard layout instead of making up pins. No account needed.
+CircuitPlan is also a remote MCP server at `https://circuitplan.com/mcp`, so an AI chat or coding agent
+can use the same catalog, checks and breadboard layout instead of making up pins. Nothing to install and
+no account.
 
 - **Claude:** add a custom connector (Settings, Connectors) with the URL `https://circuitplan.com/mcp`.
 - **Claude Code:** `claude mcp add --transport http circuitplan https://circuitplan.com/mcp`
@@ -91,13 +92,17 @@ same catalog, checks and breadboard layout instead of making up pins. No account
   { "mcpServers": { "circuitplan": { "url": "https://circuitplan.com/mcp" } } }
   ```
 
-- **Claude Desktop, or a client that only starts servers on your computer:** the `circuitplan` npm package
-  is a small bridge that passes each message on to `https://circuitplan.com/mcp`, and the answer back
-  (Node.js 20 or newer). In `claude_desktop_config.json` (Settings, Developer, Edit Config):
+Or run it on your own computer with Node.js 20 or newer. It then works offline, with the catalog that comes
+with the package:
+
+- **Claude Desktop:** in `claude_desktop_config.json` (Settings, Developer, Edit Config), and the same in
+  Cursor's `mcp.json`:
 
   ```json
   { "mcpServers": { "circuitplan": { "command": "npx", "args": ["-y", "circuitplan", "mcp"] } } }
   ```
+
+- **Claude Code:** `claude mcp add circuitplan -- npx -y circuitplan mcp`
 
 Then ask, for example, "Build this on a breadboard" with a photo of a schematic. It has four tools:
 
@@ -109,16 +114,7 @@ Then ask, for example, "Build this on a breadboard" with a photo of a schematic.
 | `plan_breadboard` | Gives the hole of every leg, the build steps, and a link that opens the 3D build. |
 
 The chat reads a photo with its own model and reports only what is printed; the catalog decides which
-pin each number is.
-
-Every tool call, through the bridge too, is answered by circuitplan.com. It calls no AI and keeps no
-circuit, schematic or part it is sent. Each network can make 500 tool calls a day: to count them, the
-server keeps a number for the day under a keyed hash of the date and your network's address, never the
-address itself, and deletes it a day later. It also logs each call's tool, how it ended and how long it
-took.
-
-The whole server can also run on your own computer, from this repository under the AGPL, with nothing
-sent anywhere: see [Development](#development).
+pin each number is. Each network can make 500 tool calls a day.
 
 ## Limits
 
@@ -134,8 +130,7 @@ No account needed. LTspice and KiCad files never leave your browser. A photo is 
 only when you press Read; our server keeps nothing, and Anthropic normally deletes it within 30 days without
 training on it. A share link holds the circuit, not the photo. If you tick "Keep my photo to improve
 CircuitPlan", we keep that photo and its circuit for a year, with nothing that says whose it is.
-The MCP server calls no AI and keeps no circuit or schematic it is sent; for its daily limit it counts tool
-calls per network (see [Use it from an AI chat](#use-it-from-an-ai-chat-mcp)).
+The MCP server calls no AI and keeps nothing of what an AI chat sends it.
 
 ## In the press
 
@@ -155,9 +150,7 @@ Reading photos needs a Claude API key in `.env.local` (copy `.env.example`). Eve
 To see how well real photos are read, put them in a folder, each with a hand-made answer beside it, and run
 `npm run measure -- <folder>` (how it works is at the top of [`server/measure.ts`](server/measure.ts)).
 The dev server has the MCP server too: `claude mcp add --transport http circuitplan-dev http://localhost:5173/mcp`.
-To run the whole MCP server on standard input and output instead, with the catalog read from `catalog/` and
-nothing sent anywhere: `claude mcp add circuitplan-local -- node /path/to/circuitplan.com/server/mcp-local.ts`
-(or `npm run -s mcp:local`). `npm run build:mcp` builds the npm bridge (see [`mcp/README.md`](mcp/README.md)).
+`npm run build:mcp` builds the npm package of the local MCP server in `mcp/dist` (see [`mcp/README.md`](mcp/README.md)).
 
 Got a wrong build? [Open an issue](https://github.com/boraiks/circuitplan.com/issues) with the schematic.
 To add a part, see [`catalog/README.md`](catalog/README.md).

@@ -1,7 +1,7 @@
 {
   "name": "circuitplan",
   "version": "0.1.0",
-  "description": "A bridge to CircuitPlan's MCP server at circuitplan.com, for AI clients that start MCP servers on standard input and output.",
+  "description": "CircuitPlan's MCP server on your own computer: find parts, check a circuit, lay it out on a breadboard, import a schematic.",
   "license": "AGPL-3.0-only",
   "type": "module",
   "bin": {
