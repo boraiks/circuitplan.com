@@ -1,0 +1,90 @@
+// The site's server keeps the circuits people post (server/links.ts). Here: posting one, reading
+// them a page at a time, and what a circuit is about by its parts.
+
+import type { Catalog, CatalogEntry } from '../../core/src/catalog.ts';
+import type { Circuit, Part } from '../../core/src/circuit.ts';
+import type { CommunityAnswer, LinkAnswer, Topic } from '../../server/protocol.ts';
+import { MAX_TOPICS } from '../../server/protocol.ts';
+
+// In milliseconds.
+const WAIT = 8000;
+
+export async function postCircuit(code: string, title: string, topics: Topic[]): Promise<LinkAnswer> {
+  try {
+    const r = await fetch('/api/links', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code, post: { title, topics } }),
+      signal: AbortSignal.timeout(WAIT),
+    });
+    return (await r.json()) as LinkAnswer;
+  } catch {
+    return { error: 'off' };
+  }
+}
+
+export async function communityPage(topic: string, q: string, from: number): Promise<CommunityAnswer> {
+  const query = new URLSearchParams({ ...(topic ? { topic } : {}), ...(q ? { q } : {}), ...(from ? { from: String(from) } : {}) });
+  try {
+    const r = await fetch(`/api/community?${query}`, { signal: AbortSignal.timeout(WAIT) });
+    return (await r.json()) as CommunityAnswer;
+  } catch {
+    return { error: 'off' };
+  }
+}
+
+// The topics ticked to begin with: what the parts say, the more telling first.
+export function topicsFor(circuit: Circuit, catalog: Catalog): Topic[] {
+  const entries = circuit.parts.flatMap((p) => (p.part ? (catalog.entry(p.part) ?? []) : []));
+  const has = (test: (e: CatalogEntry) => boolean) => entries.some(test);
+  const kinds = new Set(circuit.parts.map((p) => p.kind));
+  const about: [Topic, boolean][] = [
+    ['Microcontroller', has((e) => e.family === 'controller')],
+    ['Timer', has((e) => /\btimer/i.test(e.description))],
+    ['Counter', has((e) => /counter|divider/i.test(e.description))],
+    ['Logic', has((e) => !!e.gate && /^(and|or|not|nand|nor|xor|xnor|buffer)$/.test(e.gate))],
+    ['Amplifier', has((e) => e.gate === 'opamp' || e.gate === 'amplifier' || e.gate === 'comparator')],
+    ['Sensor', has((e) => e.family === 'sensor') || ['photoresistor', 'thermistor', 'photodiode', 'phototransistor'].some((k) => kinds.has(k as Part['kind']))],
+    ['Sound', has((e) => e.family === 'buzzer' || e.family === 'speaker') || kinds.has('microphone')],
+    ['Power', has((e) => e.family === 'regulator')],
+    ['LED', kinds.has('led') || has((e) => e.family === 'display')],
+  ];
+  return about.filter(([, yes]) => yes).map(([t]) => t).slice(0, MAX_TOPICS);
+}
+
+const NAMES: Partial<Record<Part['kind'], [string, string]>> = {
+  resistor: ['resistor', 'resistors'],
+  capacitor: ['capacitor', 'capacitors'],
+  'capacitor-polarized': ['capacitor', 'capacitors'],
+  inductor: ['inductor', 'inductors'],
+  led: ['LED', 'LEDs'],
+  diode: ['diode', 'diodes'],
+  zener: ['Zener diode', 'Zener diodes'],
+  battery: ['battery', 'batteries'],
+};
+
+// Parts in the catalog that are better said by what they are than by their number.
+const PLAIN: Partial<Record<NonNullable<CatalogEntry['family']>, [string, string]>> = {
+  switch: ['switch', 'switches'],
+  dipswitch: ['DIP switch', 'DIP switches'],
+  button: ['button', 'buttons'],
+  potentiometer: ['potentiometer', 'potentiometers'],
+  relay: ['relay', 'relays'],
+  buzzer: ['buzzer', 'buzzers'],
+  speaker: ['speaker', 'speakers'],
+};
+
+// "NE555P, 2 LEDs, 3 resistors": the chips first by their numbers, then the rest by kind, the most first.
+export function partsLine(circuit: Circuit, catalog: Catalog): string {
+  const counts = new Map<string, { n: number; one: string; many: string; chip: boolean }>();
+  for (const p of circuit.parts) {
+    const family = p.part ? catalog.entry(p.part)?.family : undefined;
+    const plain = family && PLAIN[family];
+    const chip = p.kind === 'ic' && !plain;
+    const [one, many] = plain ? plain : chip ? [p.part ?? 'chip', p.part ?? 'chips'] : (NAMES[p.kind] ?? [p.kind, `${p.kind}s`]);
+    counts.set(one, { n: (counts.get(one)?.n ?? 0) + 1, one, many, chip });
+  }
+  const all = [...counts.values()].sort((a, b) => Number(b.chip) - Number(a.chip) || b.n - a.n);
+  const words = all.slice(0, 4).map(({ n, one, many }) => (n === 1 ? one : `${n} ${many}`));
+  return words.join(', ') + (all.length > 4 ? ' and more' : '');
+}

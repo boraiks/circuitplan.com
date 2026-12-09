@@ -1,11 +1,12 @@
 // The site on Cloudflare: the built pages, the reader at /api/read, the photos people choose to
-// give at /api/keep, short links at /api/links and /s/, and the MCP server for AI clients at /mcp.
+// give at /api/keep, short links at /api/links and /s/, the circuits people posted at /api/community,
+// and the MCP server for AI clients at /mcp.
 
 import { DurableObject } from 'cloudflare:workers';
 import { deleteOld, handleKeep, KEEP_CAPS } from './keep.ts';
 import type { Bucket } from './keep.ts';
 import { capsFrom, nameFor, PRICE, spend } from './limits.ts';
-import { handleLink, LINK_CAPS, openLink } from './links.ts';
+import { handleCommunity, handleLink, LINK_CAPS, openLink } from './links.ts';
 import type { Database } from './links.ts';
 import type { Caps } from './limits.ts';
 import { handleMcp, MCP_CAPS } from './mcp.ts';
@@ -55,8 +56,10 @@ export class Reads extends DurableObject<Env> {
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    const { pathname } = new URL(request.url);
+    const url = new URL(request.url);
+    const { pathname } = url;
     if (pathname.startsWith('/s/')) return openLink(pathname.slice(3), env.LINKS);
+    if (pathname === '/api/community') return handleCommunity(url, env.LINKS);
     if (pathname !== '/api/read' && pathname !== '/api/keep' && pathname !== '/api/links' && pathname !== '/mcp') return env.ASSETS.fetch(request);
     const day = new Date().toISOString().slice(0, 10);
     // No count, no read: when the counts can't be reached, nothing is spent.

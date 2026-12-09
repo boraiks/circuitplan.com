@@ -150,6 +150,28 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .share-button:not(:disabled):hover { border-color: var(--accent); }
 .share-box { display: flex; flex-direction: column; gap: 5px; width: 260px; max-width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); font-size: 13px; color: var(--text-2); }
 .share-box input { width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; font: 13px var(--mono); color: var(--text); }
+/* After a share: the link, and a way to post the circuit to the community. */
+.share-panel { width: 300px; gap: 8px; box-shadow: 0 10px 28px rgba(22, 25, 29, 0.14); }
+.share-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; color: var(--text); }
+.share-close { display: grid; place-items: center; width: 26px; height: 26px; margin: -4px -6px -4px 0; border: 0; border-radius: 8px; background: none; color: var(--text-2); }
+.share-close:hover { background: var(--soft); color: var(--text); }
+.share-post { align-self: flex-start; padding: 2px 0; border: 0; background: none; color: var(--accent-text); font-size: 13px; font-weight: 600; }
+.share-post:hover { text-decoration: underline; }
+.share-form { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.share-form label { display: flex; flex-direction: column; gap: 4px; }
+.share-box .share-form input { font-family: inherit; font-size: 14px; }
+.share-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.share-form legend { margin-bottom: 6px; padding: 0; }
+.share-topics { display: flex; flex-wrap: wrap; gap: 5px; }
+.share-topics button { padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--text); font-size: 12.5px; }
+.share-topics button:not(:disabled):hover { border-color: var(--accent); }
+.share-topics button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.share-topics button:disabled { color: var(--off); }
+.share-note { margin: 0; font-size: 12px; line-height: 1.4; }
+.share-why { margin: 0; color: var(--error); line-height: 1.4; }
+.share-form .btn { align-self: flex-end; }
+.share-done { margin: 0; padding-top: 10px; border-top: 1px solid var(--line); color: var(--text); }
+.share-done a { color: var(--accent-text); font-weight: 600; }
 .views button { border: 0; background: transparent; padding: 5px 12px; border-radius: 999px; font-size: 13px; color: var(--text-2); }
 .views button[aria-pressed="true"] { background: var(--text); color: var(--card); }
 
@@ -811,6 +833,14 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .cat-pic img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .cat-pic .cat-state { position: absolute; top: 10px; right: 10px; }
 .cat-text { display: flex; flex: 1; flex-direction: column; gap: 2px; padding: 12px 14px 14px; }
+/* The community page: a card is a circuit, its schematic drawn as the picture. */
+a.cat-card { color: inherit; text-decoration: none; }
+.post-pic { background: var(--card); }
+.post-pic .sch.mini { position: absolute; left: 12px; top: 12px; width: calc(100% - 24px); height: calc(100% - 24px); }
+.post-topic { padding: 1px 8px; border-radius: 999px; background: var(--soft); color: var(--text); font-size: 12px; }
+.post-day { margin-left: auto; }
+.post-empty { margin: 28px 0; font-size: 15px; color: var(--text-2); }
+.post-more { display: block; margin: 22px auto 0; }
 .cat-name { font-size: 16px; font-weight: 800; letter-spacing: -0.01em; color: var(--text); }
 .cat-sub { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 13.5px; line-height: 1.35; color: var(--text-2); }
 .cat-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: auto; padding-top: 10px; font-size: 12.5px; color: var(--text-2); }

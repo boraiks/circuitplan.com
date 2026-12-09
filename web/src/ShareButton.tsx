@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
 import type { Circuit } from '../../core/src/circuit.ts';
 import { toShareCode } from '../../core/src/share.ts';
+import { MAX_TOPICS, TITLE_LENGTH, TOPICS } from '../../server/protocol.ts';
+import type { Topic } from '../../server/protocol.ts';
+import { postCircuit, topicsFor } from './community.ts';
+import { catalog } from './data.ts';
 import { copyTextLater } from './read/clipboard.ts';
 import { linkTo } from './route.ts';
 import { shortLink } from './shortLink.ts';
@@ -8,20 +13,24 @@ import { shortLink } from './shortLink.ts';
 // A phone has its own sheet for sending things; on a computer the link is copied.
 const hasSheet = () => 'share' in navigator && window.matchMedia('(pointer: coarse)').matches;
 
+// How the link went out: copied, sent from the phone's sheet, or to be copied by hand.
+type Sent = 'copied' | 'shared' | 'by-hand';
+
 // A link that opens this circuit. The circuit is in the long link itself; the short one is kept on
-// the site's server, only once the student shares it.
+// the site's server, only once the student shares it. Then it can be posted to the community too.
 function useShare(circuit: Circuit) {
   // The long link is made ahead, because a browser only copies right on the click. The short one is
   // asked for on the click, and copied when it comes.
   const [code, setCode] = useState('');
   const [shown, setShown] = useState('');
-  const [state, setState] = useState<'' | 'copied' | 'show'>('');
+  const [sent, setSent] = useState<Sent>();
+  const [copied, setCopied] = useState(false);
   const link = code && linkTo(code);
 
   useEffect(() => {
     let gone = false;
     setCode('');
-    setState('');
+    setSent(undefined);
     void toShareCode(circuit).then((c) => !gone && setCode(c));
     return () => {
       gone = true;
@@ -29,40 +38,124 @@ function useShare(circuit: Circuit) {
   }, [circuit]);
 
   useEffect(() => {
-    if (state !== 'copied') return;
-    const t = setTimeout(() => setState(''), 2500);
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 2500);
     return () => clearTimeout(t);
-  }, [state]);
+  }, [copied]);
+
+  useEffect(() => {
+    if (!sent) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setSent(undefined);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sent]);
 
   const share = async () => {
     const short = shortLink(code, link);
     if (hasSheet()) {
       // A phone's sheet must open soon after the tap: the long link if the short one is slow.
       const url = await Promise.race([short, new Promise<string>((done) => setTimeout(() => done(link), 1500))]);
+      setShown(url);
       try {
         await navigator.share({ title: `${circuit.title} · CircuitPlan`, url });
-        return;
+        setSent('shared');
       } catch (e) {
         // Closed without sending.
         if (e instanceof DOMException && e.name === 'AbortError') return;
-        setShown(url);
-        setState('show');
-        return;
+        setSent('by-hand');
       }
+      return;
     }
-    const copied = await copyTextLater(short);
+    const done = await copyTextLater(short);
     setShown(await short);
-    setState(copied ? 'copied' : 'show');
+    setCopied(done);
+    setSent(done ? 'copied' : 'by-hand');
   };
 
-  // Where nothing else works, the link to copy by hand.
-  const box = state === 'show' && (
-    <label className="share-box">
-      Copy this link:
-      <input readOnly value={shown} autoFocus onFocus={(e) => e.target.select()} onBlur={() => setState('')} />
-    </label>
+  const box = sent && <SharePanel key={code} circuit={circuit} code={code} link={shown} sent={sent} onClose={() => setSent(undefined)} />;
+  return { share, box, ready: !!code, copied };
+}
+
+const HEAD: Record<Sent, string> = { copied: 'Link copied', shared: 'Link sent', 'by-hand': 'Copy this link:' };
+const WHY: Record<string, string> = {
+  title: `Write a title of ${TITLE_LENGTH.min} to ${TITLE_LENGTH.max} letters, without links or addresses.`,
+  limit: 'Your network has made all the links it can today. Try again tomorrow.',
+  taken: 'This circuit was taken off the community page, so it can’t be posted again.',
+  off: 'The community can’t be reached right now. Try again later.',
+};
+
+// The link, and a way to put the circuit on the community page.
+function SharePanel({ circuit, code, link, sent, onClose }: { circuit: Circuit; code: string; link: string; sent: Sent; onClose: () => void }) {
+  const [step, setStep] = useState<'link' | 'form' | 'posting' | 'posted'>('link');
+  const [title, setTitle] = useState(circuit.title);
+  const [topics, setTopics] = useState<Topic[]>(() => topicsFor(circuit, catalog));
+  const [why, setWhy] = useState('');
+
+  const flip = (t: Topic) => setTopics((now) => (now.includes(t) ? now.filter((x) => x !== t) : now.length < MAX_TOPICS ? [...now, t] : now));
+  const post = async (e: FormEvent) => {
+    e.preventDefault();
+    setStep('posting');
+    const answer = await postCircuit(code, title, topics);
+    const problem = 'error' in answer ? (answer.error in WHY ? answer.error : 'off') : answer.posted ? '' : 'taken';
+    setWhy(problem && WHY[problem]);
+    setStep(problem ? 'form' : 'posted');
+  };
+  // From the phone's menu, the menu closes on the way.
+  const toCommunity = (e: { currentTarget: HTMLElement }) => e.currentTarget.closest('dialog')?.close();
+
+  return (
+    <div className="share-box share-panel" role="group" aria-label="Share this circuit">
+      <div className="share-head">
+        <span>{HEAD[sent]}</span>
+        <button className="share-close" aria-label="Close" onClick={onClose}>
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <path d="M3 3l8 8M11 3l-8 8" />
+          </svg>
+        </button>
+      </div>
+      <input readOnly value={link} aria-label="Link" autoFocus={sent === 'by-hand'} onFocus={(e) => e.target.select()} />
+      {step === 'link' && (
+        <button className="share-post" onClick={() => setStep('form')}>
+          Post it in the community
+        </button>
+      )}
+      {(step === 'form' || step === 'posting') && (
+        <form className="share-form" onSubmit={post}>
+          <label>
+            Title
+            <input value={title} maxLength={TITLE_LENGTH.max} required minLength={TITLE_LENGTH.min} autoFocus onChange={(e) => setTitle(e.target.value)} />
+          </label>
+          <fieldset>
+            <legend>About, up to {MAX_TOPICS}</legend>
+            <div className="share-topics">
+              {TOPICS.map((t) => (
+                <button key={t} type="button" aria-pressed={topics.includes(t)} disabled={!topics.includes(t) && topics.length >= MAX_TOPICS} onClick={() => flip(t)}>
+                  {t}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <p className="share-note">Anyone can see it on the community page. It shows the circuit and its title, nothing about you.</p>
+          {why && (
+            <p className="share-why" role="alert">
+              {why}
+            </p>
+          )}
+          <button type="submit" className="btn next small" disabled={step === 'posting'}>
+            {step === 'posting' ? 'Posting…' : 'Post'}
+          </button>
+        </form>
+      )}
+      {step === 'posted' && (
+        <p className="share-done" role="status">
+          It’s on the community page.{' '}
+          <a href="#/community" onClick={toCommunity}>
+            See it
+          </a>
+        </p>
+      )}
+    </div>
   );
-  return { share, box, ready: !!code, copied: state === 'copied' };
 }
 
 const ShareIcon = ({ done }: { done: boolean }) => (

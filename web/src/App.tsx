@@ -22,7 +22,8 @@ import { ThemeButton } from './ThemeButton.tsx';
 import { ToTop, useScrolledPast } from './ToTop.tsx';
 import { StartScreen } from './StartScreen.tsx';
 import { Logo } from './Logo.tsx';
-import { DrawIcon, HowIcon, Menu, PartsIcon } from './Menu.tsx';
+import { CommunityPage } from './CommunityPage.tsx';
+import { CommunityIcon, DrawIcon, HowIcon, Menu, PartsIcon } from './Menu.tsx';
 import { library } from './parts/list.ts';
 import { PartPage } from './parts/PartPage.tsx';
 import { ALL } from './parts/KindIcon.tsx';
@@ -93,7 +94,7 @@ function useScreenAwake() {
 }
 
 // The pages around a build; the other screens are its stages.
-const PAGES = new Set<Screen>(['start', 'parts', 'part', 'review']);
+const PAGES = new Set<Screen>(['start', 'parts', 'part', 'review', 'community']);
 
 // The review page used to be opened with ?review, and links to it still are.
 if (new URLSearchParams(window.location.search).has('review')) window.history.replaceState(null, '', `${window.location.pathname}#/review`);
@@ -343,7 +344,7 @@ export function App() {
   }, [screen, route, go]);
 
   useEffect(() => {
-    const on = screen === 'parts' ? 'Parts' : screen === 'part' ? part?.name : screen === 'draw' ? 'Draw' : screen === 'check' || screen === 'build' ? circuit?.title : undefined;
+    const on = screen === 'parts' ? 'Parts' : screen === 'community' ? 'Community' : screen === 'part' ? part?.name : screen === 'draw' ? 'Draw' : screen === 'check' || screen === 'build' ? circuit?.title : undefined;
     document.title = on ? `${on} · CircuitPlan` : 'CircuitPlan';
   }, [screen, part, circuit?.title]);
 
@@ -353,6 +354,7 @@ export function App() {
   };
   const openDrawing = () => go({ screen: 'draw' });
   const openParts = () => go({ screen: 'parts' });
+  const openCommunity = () => go({ screen: 'community' });
   const openPart = (id: string, picture: HTMLElement | null) => flyInto('part-stage', picture, () => go({ screen: 'part', part: id }));
   // How it works is further down the start screen.
   const toHow = useRef(false);
@@ -464,7 +466,7 @@ export function App() {
     <div className="app" data-page={PAGES.has(screen) ? '' : undefined}>
       <header className="topbar" data-scrolled={scrolled || undefined}>
         <Menu
-          at={screen === 'start' || screen === 'draw' ? screen : screen === 'parts' || screen === 'part' ? 'parts' : undefined}
+          at={screen === 'start' || screen === 'draw' || screen === 'community' ? screen : screen === 'parts' || screen === 'part' ? 'parts' : undefined}
           circuit={circuit?.parts.length && screen !== 'check' && screen !== 'draw' && screen !== 'build' ? circuit.title : undefined}
           building={circuit && screen === 'build' ? circuit : undefined}
           onCircuit={() => go({ screen: ready ? 'build' : before })}
@@ -472,6 +474,7 @@ export function App() {
           onDraw={openDrawing}
           onHow={openHow}
           onParts={openParts}
+          onCommunity={openCommunity}
         />
         <button className="brand" onClick={openStart} aria-label="CircuitPlan, back to start">
           <Logo />
@@ -496,6 +499,12 @@ export function App() {
                 <PartsIcon />
               </span>
               Parts
+            </button>
+            <button className="nav-link" aria-current={screen === 'community' ? 'page' : undefined} onClick={openCommunity}>
+              <span className="nav-dot">
+                <CommunityIcon />
+              </span>
+              Community
             </button>
           </nav>
         )}
@@ -532,6 +541,8 @@ export function App() {
         <main className="main" aria-busy="true" />
       ) : screen === 'part' && part ? (
         <PartPage key={part.id} item={part} onBack={() => goBack({ screen: 'parts' })} onReview={() => go({ screen: 'review' })} />
+      ) : screen === 'community' ? (
+        <CommunityPage onOpen={(code) => go({ screen: 'shared', code })} />
       ) : screen === 'parts' ? (
         <PartsCatalog tab={partTab} onTab={setPartTab} onPart={openPart} />
       ) : screen === 'review' ? (

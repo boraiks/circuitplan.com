@@ -53,6 +53,8 @@ your photo before you build.
 - **A short link to share.** Share gives a link like `circuitplan.com/s/k7Qm2xP` that opens the whole
   circuit. The same circuit always gets the same link, and a link is never deleted. If the short link can't
   be made, you get a longer one that holds the circuit itself and works without our server.
+- **A community of circuits.** After sharing, you can post the circuit with a title and up to three topics.
+  It shows on the Community page at once, where anyone can search the posts, open one and build it.
 
 ## How well photos are read
 
@@ -128,8 +130,10 @@ only when you press Read; our server keeps nothing, and Anthropic normally delet
 training on it. When you press Share, the circuit (not the photo) is kept on our server under its short
 link, with the day it was first shared and nothing that says who shared it. To allow at most 50 links a day
 from one network, the server keeps a count under a keyed hash of the date and your network's address, never
-the address itself, and deletes it a day later. If you tick "Keep my photo to improve CircuitPlan", we keep
-that photo and its circuit for a year, with nothing that says whose it is.
+the address itself, and deletes it a day later. A circuit you post to the community is shown to everyone with
+its title and topics, still with nothing that says who posted it; we take off posts that don't belong there.
+If you tick "Keep my photo to improve CircuitPlan", we keep that photo and its circuit for a year, with
+nothing that says whose it is.
 The MCP server calls no AI and keeps no circuit or schematic it is sent; for its daily limit it counts tool
 calls per network (see [Use it from an AI chat](#use-it-from-an-ai-chat-mcp)).
 

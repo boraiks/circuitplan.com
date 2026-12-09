@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { catalogInBuild } from '../server/catalog-files.ts';
-import { mcpInDev, readerInDev } from '../server/dev.ts';
+import { linksInDev, mcpInDev, readerInDev } from '../server/dev.ts';
 import { REPO } from './src/repo.ts';
 
 // How many stars the repository has, read once when the site is built or the dev server starts,
@@ -24,7 +24,7 @@ async function stars(): Promise<number | null> {
 }
 
 export default defineConfig(async () => ({
-  plugins: [react(), readerInDev(), mcpInDev(), catalogInBuild()],
+  plugins: [react(), readerInDev(), mcpInDev(), linksInDev(), catalogInBuild()],
   define: { __GITHUB_STARS__: JSON.stringify(await stars()) },
   server: {
     port: 5173,

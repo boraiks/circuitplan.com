@@ -36,8 +36,28 @@ export interface KeepCircuit {
 export type KeepAnswer = { kept: true; name: string } | { kept: false };
 
 // And at /api/links: a share code, which gets a short name. The short link is /s/ and that name.
+// With `post`, the circuit is shown on the community page too, under that title.
 export interface LinkRequest {
   code: string;
+  post?: { title: string; topics: Topic[] };
 }
 
-export type LinkAnswer = { name: string } | { error: 'broken' | 'too-big' | 'limit' | 'off' | 'bad-request' };
+// `posted` answers a post: false when the circuit was taken off the community page before.
+export type LinkAnswer = { name: string; posted?: boolean } | { error: 'broken' | 'too-big' | 'limit' | 'off' | 'bad-request' | 'title' };
+
+// What a circuit on the community page can be about, besides its parts. At most MAX_TOPICS each.
+export const TOPICS = ['LED', 'Timer', 'Logic', 'Counter', 'Amplifier', 'Sensor', 'Motor', 'Sound', 'Power', 'Microcontroller', 'Lab sheet'] as const;
+export type Topic = (typeof TOPICS)[number];
+export const MAX_TOPICS = 3;
+export const TITLE_LENGTH = { min: 3, max: 80 };
+
+// GET /api/community?topic=&q=&from=: the newest circuits first, a page at a time.
+export interface Posted {
+  name: string;
+  title: string;
+  topics: Topic[];
+  // When it was posted, as an ISO time.
+  posted: string;
+  code: string;
+}
+export type CommunityAnswer = { circuits: Posted[]; more: boolean } | { error: 'off' };

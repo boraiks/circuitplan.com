@@ -1,15 +1,19 @@
 // The reader on your own computer, while developing: /api/read on the Vite server. The key is read
-// from .env.local in the repository root, each time, so a change there needs no restart. And the MCP
-// server at /mcp, with the catalog read from its files.
+// from .env.local in the repository root, each time, so a change there needs no restart. The MCP
+// server at /mcp, with the catalog read from its files. And short links and the community, kept in
+// memory until the dev server stops.
 
 import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { parseEnv } from 'node:util';
 import type { Plugin } from 'vite';
 import { readCatalogFiles } from './catalog-files.ts';
 import { capsFrom, PRICE, spend } from './limits.ts';
+import { handleCommunity, handleLink, openLink } from './links.ts';
 import { handleMcp, MCP_CAPS } from './mcp.ts';
 import { handleRead } from './read.ts';
+import { d1On } from './sqlite.ts';
 import type { ReadEnv } from './read.ts';
 import { libraryFrom } from './tools.ts';
 import type { Library } from './tools.ts';
@@ -91,5 +95,28 @@ export function mcpInDev(): Plugin {
     name: 'circuitplan-mcp',
     configureServer: (server) => mount(server.middlewares, '/mcp', serve),
     configurePreviewServer: (server) => mount(server.middlewares, '/mcp', serve),
+  };
+}
+
+export function linksInDev(): Plugin {
+  const db = d1On(new DatabaseSync(':memory:'));
+  let library: Library | undefined;
+  const catalog = async () => (library ??= libraryFrom(readCatalogFiles())).catalog;
+  const use = (middlewares: Middlewares) => {
+    mount(middlewares, '/api/links', async (req, res) => {
+      const gone = new AbortController();
+      await answer(res, await handleLink(await asRequest(req, '/api/links', gone.signal), { db, catalog, take: async () => true }));
+    });
+    mount(middlewares, '/api/community', async (req, res) => answer(res, await handleCommunity(new URL(`http://${req.headers.host}/api/community${req.url ?? ''}`), db)));
+    middlewares.use('/s', (req, res, next) => {
+      const name = /^\/([^/?]*)$/.exec(req.url ?? '')?.[1];
+      if (name === undefined) return next();
+      openLink(name, db).then((r) => answer(res, r), next);
+    });
+  };
+  return {
+    name: 'circuitplan-links',
+    configureServer: (server) => use(server.middlewares),
+    configurePreviewServer: (server) => use(server.middlewares),
   };
 }
