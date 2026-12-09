@@ -26,8 +26,10 @@ const MOST_TEXT = 200_000;
 const BROKEN = new Set<IssueCode>(['BAD_FORMAT', 'DUPLICATE_REF', 'DUPLICATE_NET', 'BAD_PIN_REF', 'UNKNOWN_REF', 'PIN_IN_TWO_NETS', 'UNKNOWN_SUPPLY_NET']);
 
 export class ShareError extends Error {}
+// A link that holds no circuit, as opposed to one that this browser or this version can't open.
+class Broken extends ShareError {}
 const broken = (): never => {
-  throw new ShareError('This link is broken. Ask for it again.');
+  throw new Broken('This link is broken. Ask for it again.');
 };
 
 // --- text to link and back ---
@@ -125,15 +127,47 @@ function circuitOf(x: unknown): Circuit {
 
 // Doubts stay behind: a circuit is shared once they are settled. So does where things were in the
 // photo, which isn't sent.
+//
+// The code ends in a letter or a digit: chats, markdown and social sites leave a - or _ at the end
+// of a link they find in a text out of the link. Spaces after the circuit, which change nothing in
+// it, move the end.
 export async function toShareCode(circuit: Circuit): Promise<string> {
   const { doubts: _, ...settled } = circuit;
   if (settled.layout) settled.layout = { ...settled.layout, seen: undefined };
-  const bytes = new TextEncoder().encode(JSON.stringify(settled));
+  const text = JSON.stringify(settled);
+  let code = '';
+  for (let spaces = 0; spaces < 16; spaces++) {
+    code = await press(text + ' '.repeat(spaces));
+    if (/[A-Za-z0-9]$/.test(code)) break;
+  }
+  return code;
+}
+
+async function press(text: string): Promise<string> {
+  const bytes = new TextEncoder().encode(text);
   if (typeof CompressionStream === 'undefined') return `0${toBase64Url(bytes)}`;
   return `1${toBase64Url(await through(bytes, new CompressionStream('deflate-raw'), Infinity))}`;
 }
 
 export async function fromShareCode(code: string, catalog: PinCatalog): Promise<Circuit> {
+  try {
+    return await unpack(code, catalog);
+  } catch (e) {
+    if (!(e instanceof Broken)) throw e;
+    // A link made before codes ended in a letter may have lost its last - or _ on the way. Put it
+    // back.
+    for (const end of ['_', '-', '__', '_-', '-_', '--']) {
+      try {
+        return await unpack(code + end, catalog);
+      } catch {
+        // Not this one.
+      }
+    }
+    throw e;
+  }
+}
+
+async function unpack(code: string, catalog: PinCatalog): Promise<Circuit> {
   if (code.length > MOST_CODE) return broken();
   const way = code[0];
   if (/[2-9]/.test(way ?? '')) throw new ShareError('This link was made with a newer version of the site. Reload the page, then open the link again.');

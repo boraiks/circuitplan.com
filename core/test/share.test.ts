@@ -29,6 +29,29 @@ test('a link is short, and only has characters that any chat leaves alone', asyn
   }
 });
 
+// Chats, markdown and social sites leave a - or _ at the end of a link out of it. A circuit whose
+// code, made as the site made it before (pressed()), ends in _: titles are tried until one does.
+const endingInUnderscore = (): Circuit => {
+  const base = loadFixture('first-light');
+  const titled = (i: number): Circuit => ({ ...base, title: `Circuit ${i}`.padEnd(8 + (i % 120), '.') });
+  let i = 0;
+  while (!pressed(titled(i)).endsWith('_') && i < 20_000) i++;
+  return titled(i);
+};
+
+test('a link ends in a letter or a digit, also where it used to end in _', async () => {
+  const circuit = endingInUnderscore();
+  assert.ok(pressed(circuit).endsWith('_'));
+  const code = await toShareCode(circuit);
+  assert.match(code, /[A-Za-z0-9]$/);
+  assert.deepEqual(await fromShareCode(code, catalog), circuit);
+});
+
+test('a link made before that, which lost its last _ on the way, still opens', async () => {
+  const circuit = endingInUnderscore();
+  assert.deepEqual(await fromShareCode(pressed(circuit).slice(0, -1), catalog), circuit);
+});
+
 test('letters outside English survive', async () => {
   const circuit: Circuit = { ...loadFixture('first-light'), title: 'Işık ve gölge ±Ω' };
   assert.equal((await fromShareCode(await toShareCode(circuit), catalog)).title, 'Işık ve gölge ±Ω');
