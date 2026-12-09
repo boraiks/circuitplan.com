@@ -12,7 +12,7 @@ import { ALL_ROWS, BOTTOM_ROWS, DEFAULT_RAIL_ORDER, RAILS, TOP_ROWS, flatLine, h
 import type { Point, RailOrder } from '../../../core/src/board.ts';
 import { BESIDE, malePins, OUTLINE } from '../../../core/src/beside.ts';
 import type { LedBehaviour } from '../../../core/src/expect.ts';
-import { lineCrosses, partFootprint } from '../../../core/src/bodies.ts';
+import { archHeight, lineCrosses, partFootprint } from '../../../core/src/bodies.ts';
 import { bodyOf, isDevice } from '../../../core/src/packages.ts';
 import type { BesidePackage } from '../../../core/src/packages.ts';
 import type { Footprint } from '../../../core/src/bodies.ts';
@@ -92,14 +92,10 @@ const END_PLASTIC = 0x141517;
 // the wire leaves.
 const WIRE_END = { lift: 0.55, high: 5 / 2.54, wide: 0.56, pin: 0.09 };
 const END_TOP = WIRE_END.lift + WIRE_END.high;
-// A jumper wire arches about a third as high as it is long, as a bendy wire does, but at least
-// this high and, unless something is in its way, no higher than 5 pitches (12.7 mm), so that it
-// hides little of the board behind it.
-const ARCH = { least: 1.2, part: 0.36, most: 5 };
 // Wires that would touch are lifted over each other, this far apart at least, but no higher
 // than this.
 const WIRE_GAP = 0.3;
-const WIRE_MAX = 6;
+const WIRE_MAX = 8;
 // A flat wire lies on the board; where it crosses another one, it goes over it in a little hump
 // this long on each side.
 const FLAT_Y = WIRE_RADIUS + 0.01;
@@ -1308,7 +1304,7 @@ export class BoardScene {
       const z = az + ((bz - az) * s) / len;
       for (const o of this.obstacles) if (!under.includes(o) && lineCrosses(o.fp, x, z, x, z, WIRE_RADIUS)) under.push(o);
     }
-    const shape = { a, b, len, out, under, h: springy ? 0 : Math.min(ARCH.most, Math.max(ARCH.least, ARCH.part * len)), points: [], pinA, pinB, maleA, maleB, springy };
+    const shape = { a, b, len, out, under, h: springy ? 0 : archHeight(len), points: [], pinA, pinB, maleA, maleB, springy };
     this.clearBodies(shape);
     this.clearTall(shape);
     return shape;

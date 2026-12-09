@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import type { Circuit } from '../src/circuit.ts';
 import { createCatalog } from '../src/catalog.ts';
 import { HALF_400, holeName } from '../src/board.ts';
-import { PlacementError, placeCircuit } from '../src/place.ts';
+import type { Hole, RowLetter } from '../src/board.ts';
+import { PlacementError, placeCircuit, scorePlacement } from '../src/place.ts';
 import type { Placement } from '../src/place.ts';
 import { verifyPlacement } from '../src/verify.ts';
 import { chipFootprint, footprintGap, partFootprint } from '../src/bodies.ts';
@@ -192,4 +193,28 @@ test('catches a resistor bent tighter than it can go', () => {
     r.legs[1].hole = { ...a.hole, col: a.hole.col + 1 };
   });
   assert.ok(found.includes('BAD_SPAN'));
+});
+
+// What two wires on an empty board cost beyond each one alone.
+const together = (one: string, other: string): number => {
+  const at = (name: string): Hole => ({ kind: 'hole', row: name[0] as RowLetter, col: Number(name.slice(1)) });
+  const board = (...wires: string[]): Placement => ({
+    board: HALF_400,
+    rails: { 'top+': null, 'top-': null, 'bottom+': null, 'bottom-': null },
+    supplies: [],
+    ics: [],
+    parts: [],
+    beside: [],
+    jumpers: wires.map((w, i) => ({ id: `W${i + 1}`, net: `N${i + 1}`, purpose: 'link', from: at(w.split('-')[0]), to: at(w.split('-')[1]) })),
+  });
+  return scorePlacement(board(one, other)) - scorePlacement(board(one)) - scorePlacement(board(other));
+};
+
+test('two wires that run along each other, or cross close to an end, cost more than apart', () => {
+  // Each stands up out of its hole right beside the other: no height takes them apart.
+  assert.ok(together('g7-h17', 'g8-h18') > 0);
+  assert.ok(together('b15-f22', 'f21-b24') > 0);
+  // A short low wire under the middle of a long one, and wires a hole apart, are clear.
+  assert.equal(together('g18-h28', 'h23-j23'), 0);
+  assert.equal(together('g7-g17', 'h7-h17'), 0);
 });

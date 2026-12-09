@@ -50,7 +50,7 @@ import {
 } from './board.ts';
 import type { BoardProfile, Corner, Half, Hole, Point, RailName, RowLetter, Socket } from './board.ts';
 import { validateCircuit } from './validate.ts';
-import { footprintGap, lineCrosses, partFootprint } from './bodies.ts';
+import { archHeight, footprintGap, lineCrosses, partFootprint } from './bodies.ts';
 import type { Footprint } from './bodies.ts';
 
 export interface PlacedIc {
@@ -149,8 +149,9 @@ const TIGHTEST_GAP = 1;
 // Layout weights. A wire over the chip is tolerated (a 555's pins 2 and 6 are usually
 // joined that way) but costs more than a straight one; an extra wire costs most.
 // A wire arching over a part body is in the way of fingers and hides the part; over a
-// standing LED or capacitor it has to arch high, so that costs most.
-const W = { jumper: 10, length: 1.5, diagonal: 4, overChip: 6, overPart: 3, overBody: 4, overTall: 8, span: 1, width: 0.5, crowd: 3, bend: 3, cross: 6, notFlat: 30, overEmpty: 0.15, overUsed: 1.5 };
+// standing LED or capacitor it has to arch high, so that costs most. Two wires tangled at an end
+// (tangled) can't be drawn apart, and are hard to tell apart on the board.
+const W = { jumper: 10, length: 1.5, diagonal: 4, overChip: 6, overPart: 3, overBody: 4, overTall: 8, span: 1, width: 0.5, crowd: 3, bend: 3, cross: 6, notFlat: 30, overEmpty: 0.15, overUsed: 1.5, tangle: 10 };
 
 // With flat wires, how many of the tidiest layouts are wired flat to find the tidiest of those, and
 // how many goes each gets at its wires. When none of them takes flat wires, the chips go further
@@ -174,6 +175,31 @@ const REFINE_PASSES = 3;
 // way whichever board it is drawn on.
 const pointY = (p: Point): number => (p.kind === 'hole' ? rowY(p.row) : p.kind === 'rail' ? railY(p.rail) : p.y);
 const pointLength = (a: Point, b: Point): number => Math.hypot(a.col - b.col, pointY(a) - pointY(b));
+
+// Seen from above, how far a point is from the straight line between two others.
+function fromLine(p: Point, a: Point, b: Point): number {
+  const [px, py, ax, ay, bx, by] = [p.col, pointY(p), a.col, pointY(a), b.col, pointY(b)];
+  const [dx, dy] = [bx - ax, by - ay];
+  const t = dx || dy ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy))) : 0;
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+}
+
+// An arching wire stands straight up out of its hole. Where another wire runs over that end or
+// close beside it (seen from above, within TANGLE pitches), the two can't be lifted clear of each
+// other, unless the first is a lower wire under the middle of the other, a pitch below it at least,
+// which then arches over it. Wires a hole apart side by side are clear.
+const TANGLE = 0.75;
+const arches = (j: PlacedJumper): boolean => !j.path && j.purpose !== 'rail-bridge' && j.purpose !== 'board';
+function endTangled(e: Point, height: number, c: Point, d: Point): boolean {
+  if (fromLine(e, c, d) >= TANGLE) return false;
+  const length = pointLength(c, d);
+  const along = ((e.col - c.col) * (d.col - c.col) + (pointY(e) - pointY(c)) * (pointY(d) - pointY(c))) / length;
+  return Math.min(along, length - along) < 1 || height + 1 > archHeight(length);
+}
+function tangled(a: Point, b: Point, c: Point, d: Point): boolean {
+  const [one, other] = [archHeight(pointLength(a, b)), archHeight(pointLength(c, d))];
+  return endTangled(a, one, c, d) || endTangled(b, one, c, d) || endTangled(c, other, a, b) || endTangled(d, other, a, b);
+}
 
 interface Strategy {
   icStart: number;
@@ -356,14 +382,16 @@ function bodyCost(a: Point, b: Point, bodies: Footprint[]): number {
   return cost;
 }
 
-function wireCost(a: Point, b: Point, ics: PlacedIc[], isTaken: (key: string) => boolean, bodies: Footprint[]): number {
+// What a wire costs, among the arching wires already on the board.
+function wireCost(a: Point, b: Point, ics: PlacedIc[], isTaken: (key: string) => boolean, bodies: Footprint[], wires: readonly PlacedJumper[] = []): number {
   const diagonal = a.col !== b.col && pointY(a) !== pointY(b);
   return (
     W.length * pointLength(a, b) +
     (diagonal ? W.diagonal : 0) +
     (crossesChip(a, b, ics) ? W.overChip : 0) +
     W.overPart * overCount(a, b, isTaken) +
-    bodyCost(a, b, bodies)
+    bodyCost(a, b, bodies) +
+    W.tangle * wires.filter((j) => arches(j) && tangled(a, b, j.from, j.to)).length
   );
 }
 
@@ -424,6 +452,10 @@ export function scorePlacement(p: Placement): number {
     }
     if (p.wires === 'flat' && j.purpose !== 'board') score += W.notFlat;
     score += W.jumper + (j.purpose === 'rail-bridge' ? 0 : wireCost(j.from, j.to, p.ics, (k) => taken.has(k), partBodies));
+  }
+  const arching = p.jumpers.filter(arches);
+  for (let i = 0; i < arching.length; i++) {
+    for (let k = i + 1; k < arching.length; k++) if (tangled(arching[i].from, arching[i].to, arching[k].from, arching[k].to)) score += W.tangle;
   }
   for (const part of p.parts) {
     const mount = MOUNTS[part.kind];
@@ -886,7 +918,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
           for (const rc of [c - d, c + d]) if (!to && state.isFree(railHole(rail, rc))) to = railHole(rail, rc);
         }
         if (!to) throw new PlacementError('NO_ROOM', `Rail ${rail} is full.`);
-        const cost = wireCost(from, to, ics, isTaken, state.partBodies);
+        const cost = wireCost(from, to, ics, isTaken, state.partBodies, jumpers);
         if (cost < bestCost) {
           bestCost = cost;
           pick = [from, to];
@@ -925,7 +957,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
         for (const from of freeHoles(key)) {
           rest.forEach((other, strip) => {
             for (const to of freeHoles(other)) {
-              const cost = wireCost(from, to, ics, isTaken, state.partBodies);
+              const cost = wireCost(from, to, ics, isTaken, state.partBodies, jumpers);
               if (cost < bestCost) {
                 bestCost = cost;
                 pick = { from, to, strip };

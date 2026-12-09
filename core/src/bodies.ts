@@ -59,6 +59,12 @@ export function chipFootprint(startCol: number, pinCount: number, wide = false):
   return { shape: 'box', minX: startCol - 0.45, maxX: startCol + pinCount / 2 - 1 + 0.45, minZ: rowY(wide ? 'c' : 'e') + 0.35, maxZ: rowY(wide ? 'g' : 'f') - 0.35 };
 }
 
+// How high a jumper wire arches over the board: about a third as high as it is long, as a bendy
+// wire does, but at least this high and, unless something is in its way, no higher than 5 pitches
+// (12.7 mm), so that it hides little of the board behind it.
+const ARCH = { least: 1.2, part: 0.36, most: 5 };
+export const archHeight = (length: number): number => Math.min(ARCH.most, Math.max(ARCH.least, ARCH.part * length));
+
 // Gap between two footprints (negative when they overlap).
 export function footprintGap(p: Footprint, q: Footprint): number {
   if (p.shape === 'circle' && q.shape === 'circle') return Math.hypot(p.x - q.x, p.z - q.z) - p.r - q.r;
