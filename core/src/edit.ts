@@ -108,8 +108,14 @@ export function setSupplyVolts(c: Circuit, net: string, volts: number): Circuit 
 // --- names ---
 
 // A name at a wire (IN, OUT): where a signal or a meter goes. One name for a wire; without a
-// name it has none any more.
+// name it has none any more. A name another wire already has joins the two wires, as a label
+// does on any schematic (docs/schematic-standard.md). Supplies have names of their own.
 export function nameWire(c: Circuit, pin: string, name?: string): Circuit {
+  const other = name ? c.terminals?.find((t) => t.name === name) : undefined;
+  const nets = [netOf(c, pin), other && netOf(c, other.pin)];
+  if (other && !(nets[0]?.pins ?? [pin]).includes(other.pin) && !nets.some((n) => n && isSupply(c, n.name))) {
+    return nameWire(connectPins(c, other.pin, pin), pin, name);
+  }
   const mine = netOf(c, pin)?.pins ?? [pin];
   const rest = (c.terminals ?? []).filter((t) => !mine.includes(t.pin) && t.name !== name);
   return { ...c, terminals: name ? [...rest, { name, pin }] : rest };
@@ -211,7 +217,7 @@ export function removePart(c: Circuit, ref: string): Circuit {
   return { ...c, parts: c.parts.filter((p) => p.ref !== ref), nets, layout, ...(terminals ? { terminals } : {}), doubts: dropDoubts(c, (d) => d.pins.some(mine)) };
 }
 
-const PREFIX: Record<PartKind, string> = { resistor: 'R', capacitor: 'C', 'capacitor-polarized': 'C', inductor: 'L', led: 'D', diode: 'D', zener: 'D', photoresistor: 'LDR', thermistor: 'TH', diac: 'D', photodiode: 'D', phototransistor: 'Q', microphone: 'MK', ic: 'U' };
+const PREFIX: Record<PartKind, string> = { resistor: 'R', capacitor: 'C', 'capacitor-polarized': 'C', inductor: 'L', led: 'D', diode: 'D', zener: 'D', photoresistor: 'LDR', thermistor: 'TH', diac: 'D', photodiode: 'D', phototransistor: 'Q', microphone: 'MK', battery: 'BT', lamp: 'LA', ic: 'U' };
 const FAMILY_PREFIX: Record<Family, string> = { transistor: 'Q', mosfet: 'Q', jfet: 'Q', regulator: 'U', sensor: 'U', potentiometer: 'RV', button: 'SW', switch: 'SW', dipswitch: 'SW', display: 'DS', buzzer: 'BZ', controller: 'U', scr: 'Q', triac: 'Q', put: 'Q', ujt: 'Q', relay: 'K', speaker: 'LS' };
 
 // Adds a part the reader missed. It starts unconnected, drawn beside the rest unless it is

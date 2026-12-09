@@ -5,7 +5,6 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "TLC274CN",
   "printedAs": ["TLC274", "TLC274C"],
-  "note": "Keep the supply at 16 V or less in total (for example +/-8 V), not the +/-15 V many op-amp circuits use.",
   "gate": "opamp",
   "package": { "type": "DIP", "pins": 14 },
   "pins": [

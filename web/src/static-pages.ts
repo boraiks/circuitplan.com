@@ -1,0 +1,273 @@
+// The site's static pages: one for every part, one for every example circuit, and the list of
+// parts. The app draws its own part pages with JavaScript, under # addresses that search engines
+// and AI assistants never see. These say the same things in plain HTML at addresses of their own,
+// and each one opens the app. web/build-pages.ts writes them when the site is built.
+
+import type { BuildStep, KitItem } from '../../core/src/steps.ts';
+import type { LibraryItem } from './parts/library.ts';
+import { SOURCE_URL } from './repo.ts';
+
+export const SITE = 'https://circuitplan.com';
+
+export interface Page {
+  // Where it is served, without the first slash: parts/sn74ls76an is parts/sn74ls76an.html.
+  path: string;
+  html: string;
+}
+
+export interface ExamplePage {
+  name: string;
+  title: string;
+  steps: BuildStep[];
+  // The circuit as a share code, to open it in the app.
+  share: string;
+  // The catalog parts it uses.
+  parts: string[];
+}
+
+const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+export const esc = (s: string | number): string => String(s).replace(/[&<>"']/g, (c) => ESCAPES[c]);
+
+export const slugOf = (id: string): string =>
+  id
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+export const partPath = (item: Pick<LibraryItem, 'id'>): string => `parts/${slugOf(item.id)}`;
+export const examplePath = (name: string): string => `examples/${slugOf(name)}`;
+
+// A sentence ends with a full stop, wherever it came from.
+const sentence = (s: string): string => (/[.!?:]$/.test(s) ? s : `${s}.`);
+
+function layout(page: { path: string; title: string; description: string; crumbs: [string, string?][]; body: string; data?: unknown }): string {
+  const url = `${SITE}/${page.path}`;
+  const crumbs = page.crumbs.map(([text, href]) => (href ? `<a href="${esc(href)}">${esc(text)}</a>` : `<span>${esc(text)}</span>`)).join(' <span aria-hidden="true">›</span> ');
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      (function () {
+        var theme;
+        try {
+          theme = localStorage.getItem('circuitplan:theme');
+        } catch (e) {}
+        document.documentElement.dataset.theme = theme === 'dark' ? 'dark' : 'light';
+      })();
+    </script>
+    <title>${esc(page.title)}</title>
+    <meta name="description" content="${esc(page.description)}" />
+    <link rel="canonical" href="${esc(url)}" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/pages.css" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="CircuitPlan" />
+    <meta property="og:title" content="${esc(page.title)}" />
+    <meta property="og:description" content="${esc(page.description)}" />
+    <meta property="og:url" content="${esc(url)}" />
+    <meta property="og:image" content="${SITE}/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />${
+      page.data ? `\n    <script type="application/ld+json">${JSON.stringify(page.data).replace(/</g, '\\u003c')}</script>` : ''
+    }
+  </head>
+  <body>
+    <main>
+      <nav class="crumbs" aria-label="Where you are">${crumbs}</nav>
+${page.body}
+      <footer>
+        <p><a href="/">Open CircuitPlan</a> · <a href="/parts">Parts</a> · <a href="/about">About</a> · <a href="${SOURCE_URL}">Source code</a> · <a href="${SOURCE_URL}/issues">Report a problem</a></p>
+        <p>CircuitPlan is an independent project. Part numbers, datasheets and trademarks belong to their manufacturers.</p>
+      </footer>
+    </main>
+  </body>
+</html>
+`;
+}
+
+// --- Parts ---------------------------------------------------------------------------------------
+
+// As on the app's part page (parts/PartPage.tsx).
+const STATE: Record<LibraryItem['state'], string> = {
+  basic: "Any maker's part works.",
+  person: 'Compared with the datasheet by a person and by AI.',
+  ai: 'Only AI has compared it with the datasheet so far.',
+};
+
+// What it runs on, as the app's part page says it.
+function supplyLine(item: LibraryItem): string | undefined {
+  const chip = item.chip;
+  const volts = chip?.limits?.supplyVolts;
+  if (chip?.family === 'controller') {
+    const pin = chip.pins.find((p) => p.type === 'supply' && p.volts === undefined)?.name ?? 'VIN';
+    return `<strong>USB</strong>, ${esc(chip.usb ?? '')}${volts ? `, or <strong>${volts.min} to ${volts.max} V</strong> on ${esc(pin)}` : ''}`;
+  }
+  if (!chip || !volts) return undefined;
+  const below = (chip.outputVolts ?? 0) < 0;
+  const range = below ? `-${volts.max} to -${volts.min} V` : `${volts.min} to ${volts.max} V`;
+  const where = chip.family === 'regulator' ? ' at its input' : chip.family === 'relay' ? ' on its coil' : chip.pins.some((p) => p.type === 'negative-supply') ? ' between its two power pins' : ' supply';
+  return `<strong>${range}</strong>${where}`;
+}
+
+// Other names it is sold or printed under: the SN74LS76AN is also the 7476 and the 74LS76.
+export function otherNames(item: LibraryItem): string[] {
+  const chip = item.chip;
+  if (!chip) return [];
+  const bare = chip.partNumber.replace(/^(?:SN|DM)74(LS|HC)(\d+).*$/, '74$2 74$1$2').split(' ');
+  return [...new Set([...(chip.printedAs ?? []), ...bare])].filter((n) => n && n !== chip.partNumber && n !== item.name);
+}
+
+function titleOf(item: LibraryItem): string {
+  const chip = item.chip;
+  if (!chip) return `${item.name}: its legs on a breadboard`;
+  if (item.name !== chip.partNumber) return `${chip.partNumber} ${item.name.toLowerCase()} pinout`;
+  return `${chip.partNumber} pinout: ${chip.description}`;
+}
+
+function legsOf(item: LibraryItem): string {
+  if (!item.chip) {
+    if (item.legs.every((l) => l.about === item.legs[0].about)) return '<p>No direction. Both legs are the same.</p>';
+    return `<ul>${item.legs.map((l) => `<li><strong>${esc(l.name)}</strong>: ${esc(l.about)}</li>`).join('')}</ul>`;
+  }
+  const rows = [...item.legs]
+    .sort((a, b) => a.number - b.number)
+    .map((l) => `<tr><td>${l.number}</td><td><strong>${esc(l.name)}</strong>${l.alias ? ` <small>${esc(l.alias)}</small>` : ''}</td><td>${esc(l.about)}</td></tr>`)
+    .join('\n          ');
+  const bar = item.legs.some((l) => l.name.includes("'")) ? `\n      <p class="small">A ' means the datasheet draws a line over the name.</p>` : '';
+  return `<table>
+        <thead><tr><th>Pin</th><th>Name</th><th>What it is</th></tr></thead>
+        <tbody>
+          ${rows}
+        </tbody>
+      </table>${bar}`;
+}
+
+function sourceOf(item: LibraryItem): string {
+  const chip = item.chip;
+  const basic = item.basic?.source;
+  const link = (url: string, page: number, text: string) => `<a href="${esc(`${url}#page=${page}`)}">${esc(text)}</a>`;
+  if (chip) {
+    const s = chip.source;
+    const limits = s.limitsPage !== undefined ? `, ${link(s.url, s.limitsPage, `voltages, page ${s.limitsPage}`)}` : '';
+    return `<p>${esc(chip.manufacturer)} ${esc(s.document)}, ${esc(s.revision)}. ${link(s.url, s.pinoutPage, `Pins, page ${s.pinoutPage}`)}${limits}.</p>`;
+  }
+  if (basic) return `<p>${esc(basic.maker)} ${esc(basic.part)}, ${esc(basic.revision)}. ${link(basic.url, basic.page, `Page ${basic.page}`)}: ${esc(basic.reference)}.</p>`;
+  return '';
+}
+
+export function partPage(item: LibraryItem, usedIn: { name: string }[] = []): Page {
+  const chip = item.chip;
+  const also = otherNames(item);
+  const supply = supplyLine(item);
+  const dip = chip?.package.type === 'DIP';
+  const source = sourceOf(item);
+  const body = [
+    `      <h1>${esc(item.name)}${chip && item.name !== chip.partNumber ? ` <span class="sub">${esc(chip.partNumber)}</span>` : ''}</h1>`,
+    `      <p class="lead">${esc(item.about)}</p>`,
+    also.length ? `      <p>Also known as ${also.map(esc).join(', ')}.</p>` : '',
+    supply ? `      <p>${supply}</p>` : '',
+    item.note ? `      <p class="note">${esc(item.note)}</p>` : '',
+    `      <a class="open" href="/#/parts/${encodeURIComponent(item.id)}">See it in 3D in CircuitPlan</a>`,
+    `      <h2>${chip ? `All ${item.legs.length} pins` : 'Its legs'}</h2>`,
+    `      ${legsOf(item)}`,
+    dip
+      ? `      <h2>On a breadboard</h2>
+      <p>It straddles the center channel, one row of pins on each side, so no two of its pins are joined. Pin 1 is beside the notch or the dot, and the pins count up from there around the chip, counterclockwise as seen from the top.</p>`
+      : '',
+    usedIn.length ? `      <h2>Built step by step</h2>\n      <ul>${usedIn.map((e) => `<li><a href="/${examplePath(e.name)}">${esc(e.name)}</a></li>`).join('')}</ul>` : '',
+    `      <h2>Where this comes from</h2>`,
+    source ? `      ${source}` : '',
+    `      <p>${esc(STATE[item.state])} Something wrong? <a href="${SOURCE_URL}/issues">Report it</a>.</p>`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const description = chip ? `${item.about} Every pin from the maker's datasheet, and how it sits on a breadboard.` : `${item.about} How it sits on a breadboard.`;
+  return {
+    path: partPath(item),
+    html: layout({ path: partPath(item), title: `${titleOf(item)} | CircuitPlan`, description, crumbs: [['CircuitPlan', '/'], ['Parts', '/parts'], [item.name]], body }),
+  };
+}
+
+export function partsIndex(groups: { name: string; items: LibraryItem[] }[]): Page {
+  const count = groups.reduce((n, g) => n + g.items.length, 0);
+  const body = [
+    `      <h1>Parts</h1>`,
+    `      <p class="lead">Every part CircuitPlan knows, ${count} in all. The pins of each come from the maker's datasheet, and its page says who compared them with it.</p>`,
+    ...groups.map((g) => `      <h2>${esc(g.name)}</h2>\n      <ul class="parts">\n${g.items.map((i) => `        <li><a href="/${partPath(i)}">${esc(i.name)}</a> <span>${esc(i.short)}</span></li>`).join('\n')}\n      </ul>`),
+  ].join('\n');
+  return {
+    path: 'parts',
+    html: layout({
+      path: 'parts',
+      title: 'Parts: pinouts from the datasheet | CircuitPlan',
+      description: `The ${count} parts CircuitPlan knows, from resistors and 555s to logic chips, op-amps and MOSFETs, each with its pins from the maker's datasheet.`,
+      crumbs: [['CircuitPlan', '/'], ['Parts']],
+      body,
+    }),
+  };
+}
+
+// --- Examples ------------------------------------------------------------------------------------
+
+// A line of the parts list in words: the app shows a picture beside the label.
+const VALUE_KINDS: Partial<Record<KitItem['kind'], string>> = { resistor: 'resistor', capacitor: 'capacitor', 'capacitor-polarized': 'electrolytic capacitor', inductor: 'inductor' };
+export function kitWords(k: KitItem): string {
+  const words =
+    k.kind === 'wire'
+      ? `${k.label.startsWith('Flat') ? 'Flat wire' : k.label}, ${k.colour === 'other' ? 'any other colour' : k.colour}`
+      : k.kind === 'board'
+        ? `Breadboard, ${k.label.charAt(0).toLowerCase()}${k.label.slice(1)}`
+        : VALUE_KINDS[k.kind]
+          ? `${k.label} ${VALUE_KINDS[k.kind]}`
+          : k.label;
+  return k.count > 1 ? `${k.count} × ${words}` : words;
+}
+
+function stepOf(s: BuildStep, n: number): string {
+  const lines = [`<h3>${n}. ${esc(s.title)}</h3>`, `<p>${esc(sentence(s.detail))}</p>`];
+  if (s.at.length) lines.push(`<p class="at">Where: ${s.at.map(esc).join(', ')}</p>`);
+  const list = [...s.notes, ...(s.checklist ?? [])];
+  if (list.length) lines.push(`<ul>${list.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`);
+  if (s.finish?.see.length) lines.push(`<p><strong>What you should see:</strong> ${s.finish.see.map(esc).join(' ')}</p>`);
+  if (s.finish?.look.length) lines.push(`<p><strong>If it doesn't work:</strong></p><ul>${s.finish.look.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`);
+  return `        <li>${lines.join('')}</li>`;
+}
+
+export function examplePage(e: ExamplePage): Page {
+  const kit = e.steps[0]?.kit ?? [];
+  const see = e.steps.at(-1)?.finish?.see ?? [];
+  const path = examplePath(e.name);
+  const lead = `${e.title}, built on a breadboard in ${e.steps.length} steps.${see.length ? ` ${see.join(' ')}` : ''}`;
+  const body = [
+    `      <h1>${esc(e.name)}</h1>`,
+    `      <p class="lead">${esc(lead)}</p>`,
+    `      <a class="open" href="/#/c/${esc(e.share)}">Build it in 3D in CircuitPlan</a>`,
+    `      <h2>What you need</h2>`,
+    `      <ul>${kit.map((k) => `<li>${esc(kitWords(k))}</li>`).join('')}</ul>`,
+    `      <h2>Step by step</h2>`,
+    `      <ol class="steps">\n${e.steps.map((s, i) => stepOf(s, i + 1)).join('\n')}\n      </ol>`,
+  ].join('\n');
+  const data = {
+    '@context': 'https://schema.org',
+    '@type': 'HowTo',
+    name: `${e.title} on a breadboard`,
+    description: lead,
+    supply: kit.map((k) => ({ '@type': 'HowToSupply', name: kitWords(k) })),
+    step: e.steps.map((s) => ({ '@type': 'HowToStep', name: s.title, text: [sentence(s.detail), ...s.at.length ? [`Where: ${s.at.join(', ')}.`] : [], ...s.notes].join(' ') })),
+  };
+  return {
+    path,
+    html: layout({ path, title: `${e.name}: a breadboard build, step by step | CircuitPlan`, description: lead, crumbs: [['CircuitPlan', '/'], [e.name]], body, data }),
+  };
+}
+
+// --- The list for search engines -----------------------------------------------------------------
+
+export function sitemap(paths: string[]): string {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${paths.map((p) => `  <url><loc>${esc(`${SITE}/${p}`)}</loc></url>`).join('\n')}
+</urlset>
+`;
+}

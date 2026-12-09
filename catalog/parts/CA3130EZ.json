@@ -5,7 +5,7 @@
   "manufacturer": "Renesas",
   "partNumber": "CA3130EZ",
   "printedAs": ["CA3130", "CA3130E", "3130"],
-  "note": "It has no compensation inside, so as an amplifier at low gain it needs a capacitor between pins 1 and 8 (47 pF for unity gain), and its supply must stay at 16 V or less.",
+  "note": "It has no compensation inside, so as an amplifier at low gain it needs a capacitor between pins 1 and 8 (47 pF for unity gain).",
   "gate": "opamp",
   "package": { "type": "DIP", "pins": 8 },
   "pins": [

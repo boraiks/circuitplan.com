@@ -92,7 +92,7 @@ function layoutOf(x: unknown, refs: Set<string>): SchematicLayout {
     ...(l.power === undefined ? {} : { power: byRef(l.power, (v) => ({ x: number(object(v).x, 100_000), y: number(object(v).y, 100_000) })) }),
     ...(l.units === undefined
       ? {}
-      : { units: byRef(l.units, (v) => list(v, 20).map((u) => ({ unit: number(object(u).unit, 20), gate: oneOf<Gate>(object(u).gate, GATES), ...place(u) }))) }),
+      : { units: byRef(l.units, (v) => list(v, 20).map((u) => ({ unit: number(object(u).unit, 20), ...(object(u).gate === undefined ? {} : { gate: oneOf<Gate>(object(u).gate, GATES) }), ...place(u) }))) }),
   };
 }
 

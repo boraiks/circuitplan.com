@@ -5,6 +5,7 @@
 // wires from a board beside the breadboard are always jumper wires, so they always come last.
 
 import { fromUsb, malePins, whereOn } from './beside.ts';
+import { batteryPower, batteryVolts } from './battery.ts';
 import { withBoardPower } from './boards.ts';
 import type { Circuit, PartKind } from './circuit.ts';
 import { checkedBy } from './catalog.ts';
@@ -109,9 +110,17 @@ function partItem(kind: string, value: string | undefined): KitItem {
       return { kind, label: 'Phototransistor', count: 1 };
     case 'microphone':
       return { kind, label: 'Electret microphone', count: 1 };
+    case 'lamp':
+      return { kind, label: value ? `${value} lamp` : 'Lamp', count: 1 };
     default:
       return kind === 'zener' ? { kind, label: value ? `${value} zener` : 'Zener diode', count: 1 } : { kind: 'diode', label: value ?? 'Diode', count: 1 };
   }
+}
+
+// A battery on the parts list: its voltage, which it was drawn with.
+function batteryItem(value: string | undefined): KitItem {
+  const volts = batteryVolts(value);
+  return { kind: 'battery', label: volts !== undefined ? `${volts} V battery` : 'Battery', count: 1 };
 }
 
 // A wire onto a pin of a board beside the breadboard has a female end for it.
@@ -163,8 +172,15 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
   // A wire joined to a controller board's 5 V or ground pin is a supply, drawn as one or not.
   const circuit = withBoardPower(drawn, catalog);
   const steps: BuildStep[] = [];
-  // What a controller board gives comes over its USB cable; the bench supply gives the rest.
-  const bench = placement.supplies.filter((s) => !s.by);
+  // What a controller board gives comes over its USB cable, and a battery's leads clip onto the
+  // rails; the bench supply gives the rest.
+  const cells = batteryPower(drawn);
+  const batteries = drawn.parts.filter((p) => p.kind === 'battery').sort((a, b) => compareRefs(a.ref, b.ref));
+  const fromCells = (s: { net: string }) => cells.leads.has(s.net);
+  const benchOn = !cells.leads.size || placement.supplies.some((s) => !s.by && s.volts !== 0 && !fromCells(s));
+  const bench = benchOn ? placement.supplies.filter((s) => !s.by && (s.volts === 0 || !fromCells(s))) : [];
+  const cellLeads = placement.supplies.filter(fromCells);
+  const batteryWord = batteries.length === 1 ? 'battery' : 'batteries';
   const boards = [...placement.beside, ...placement.ics.filter((ic) => catalog.entry(ic.part)!.family === 'controller')];
   const besideRefs = new Set(placement.beside.map((b) => b.ref));
   const usb = (ic: { part: string }): KitItem => ({ kind: 'usb', label: `USB cable, ${catalog.entry(ic.part)!.usb}`, count: 1 });
@@ -185,6 +201,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     .map((s) => `${s.volts > 0 ? '+' : ''}${s.volts} V`)
     .join(' and ');
   if (bench.length) kit.push({ kind: 'supply', label: `Bench supply, ${supplyText}`, count: 1 });
+  for (const b of batteries) add(batteryItem(b.value));
   for (const ic of boards) add(usb(ic));
   steps.push({
     group: 'Kit',
@@ -402,6 +419,10 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
         detail = `Diac${part.value ? `, ${part.value}` : ''}`;
         notes = ['Either direction works.'];
         break;
+      case 'lamp':
+        detail = `Lamp${part.value ? `, ${part.value}` : ''}`;
+        notes = ['Either direction works.'];
+        break;
       case 'diode':
       case 'zener':
         detail = part.kind === 'zener' ? 'Zener diode' : 'Diode';
@@ -454,7 +475,11 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
   if (!feetDone) partSteps.push(...fixedFeet);
   steps.push(...(flatWires ? [...wireSteps, ...partSteps] : [...partSteps, ...wireSteps]), ...boardSteps);
 
-  const checklist = [...(bench.length ? ['The supply is switched off.'] : []), ...(boards.length ? ['The USB cable is unplugged.'] : [])];
+  const checklist = [
+    ...(bench.length ? ['The supply is switched off.'] : []),
+    ...(cellLeads.length ? [`The ${batteryWord} ${batteries.length === 1 ? 'is' : 'are'} not clipped on yet.`] : []),
+    ...(boards.length ? ['The USB cable is unplugged.'] : []),
+  ];
   for (const b of placement.beside) {
     checklist.push(`${b.ref} ${FACES[b.package.type]}.`);
     if (fromBoard.length) checklist.push(`Each wire from ${b.ref} is in the socket its step says: count along the header from its end.`);
@@ -484,18 +509,22 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
   steps.push({
     group: 'Check',
     title: 'Power on',
-    detail: [...(bench.length ? ['Bench supply'] : []), ...(boards.length ? ['USB'] : [])].join(' and '),
+    detail: [...(bench.length ? ['Bench supply'] : []), ...(cellLeads.length ? [batteries.length === 1 ? 'Battery' : 'Batteries'] : []), ...(boards.length ? ['USB'] : [])].join(' and '),
     at: [
       ...bench.map((s) => `${s.volts === 0 ? 'Ground' : `${s.volts > 0 ? '+' : ''}${s.volts} V`} to ${railLabel(s.rail, placement).split(' (')[0]}`),
+      ...cellLeads.map((s) => `${listed(cells.leads.get(s.net)!)} to ${railLabel(s.rail, placement).split(' (')[0]}`),
       ...boards.map((ic) => `${ic.ref} to your computer over USB`),
     ],
     notes: [
+      ...cells.joins.map((legs) => `Join ${listed(legs)}: the ${batteryWord} sit in a row, as in a battery holder.`),
       ...(boards.length ? [`Upload your program to ${listed(boards.map((ic) => ic.ref))} first: its pins do what the program says.`] : []),
       ...(boards.length && bench.length ? ['Plug in the USB cable before you switch on the supply.'] : []),
-      'If anything gets hot or smells, switch off at once and check the steps again.',
+      bench.length || boards.length || !cellLeads.length
+        ? 'If anything gets hot or smells, switch off at once and check the steps again.'
+        : `If anything gets hot or smells, take the ${batteryWord} off at once and check the steps again.`,
     ],
     targets: [],
-    need: bench.length ? { kind: 'supply', label: `Bench supply, ${supplyText}`, count: 1 } : usb(boards[0]),
+    need: bench.length ? { kind: 'supply', label: `Bench supply, ${supplyText}`, count: 1 } : cellLeads.length ? batteryItem(batteries[0].value) : usb(boards[0]),
   });
 
   // Names printed on the schematic: where to connect a switch, a signal or a meter.
@@ -518,7 +547,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
   }
 
   const { leds, sentences } = expected(circuit);
-  const look = [bench.length ? 'Switch the supply off first.' : 'Unplug the USB cable first.'];
+  const look = [bench.length ? 'Switch the supply off first.' : cellLeads.length ? `Take the ${batteryWord} off first.` : 'Unplug the USB cable first.'];
   const families = new Set(placement.ics.map((ic) => catalog.entry(ic.part)!.family ?? 'chip'));
   const flat = placement.ics.map((ic) => catalog.entry(ic.part)!).filter((e) => e.package.type === 'TO-92');
   const chips = placement.ics.filter((ic) => !catalog.entry(ic.part)!.family).length;

@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "LM2902N",
   "printedAs": ["LM2902"],
-  "note": "Same pins as the LM324, but keep the supply at 26 V or less (the LM324 allows 30 V).",
+  "note": "Same pins as the LM324.",
   "gate": "opamp",
   "package": { "type": "DIP", "pins": 14 },
   "pins": [

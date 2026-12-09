@@ -6,6 +6,7 @@
 
 import { SAME_ENDS } from '../../../core/src/circuit.ts';
 import type { Circuit, Part, SchematicLayout } from '../../../core/src/circuit.ts';
+import { inUnit, roleOf } from '../../../core/src/chip-units.ts';
 import { symbolOf } from '../../../core/src/devices.ts';
 import type { DeviceSymbol } from '../../../core/src/devices.ts';
 import type { Catalog, CatalogEntry, Gate } from '../../../core/src/catalog.ts';
@@ -88,7 +89,7 @@ export interface Drawing {
 const TWO_PIN: Record<string, { names: [string, string]; half: number; body: Box }> = {
   resistor: { names: ['1', '2'], half: 30, body: { minX: -20, maxX: 20, minY: -8, maxY: 8 } },
   capacitor: { names: ['1', '2'], half: 20, body: { minX: -5, maxX: 5, minY: -12, maxY: 12 } },
-  'capacitor-polarized': { names: ['+', '-'], half: 20, body: { minX: -6, maxX: 6, minY: -12, maxY: 12 } },
+  'capacitor-polarized': { names: ['+', '-'], half: 20, body: { minX: -8, maxX: 5, minY: -12, maxY: 12 } },
   inductor: { names: ['1', '2'], half: 30, body: { minX: -20, maxX: 20, minY: -7, maxY: 4 } },
   photoresistor: { names: ['1', '2'], half: 30, body: { minX: -20, maxX: 20, minY: -18, maxY: 8 } },
   thermistor: { names: ['1', '2'], half: 30, body: { minX: -20, maxX: 20, minY: -14, maxY: 14 } },
@@ -99,6 +100,8 @@ const TWO_PIN: Record<string, { names: [string, string]; half: number; body: Box
   photodiode: { names: ['A', 'K'], half: 20, body: { minX: -9, maxX: 15, minY: -22, maxY: 10 } },
   phototransistor: { names: ['C', 'E'], half: 20, body: { minX: -12, maxX: 12, minY: -10, maxY: 24 } },
   microphone: { names: ['+', '-'], half: 20, body: { minX: -17, maxX: 11, minY: -12, maxY: 12 } },
+  battery: { names: ['+', '-'], half: 20, body: { minX: -12, maxX: 4, minY: -19, maxY: 12 } },
+  lamp: { names: ['1', '2'], half: 20, body: { minX: -10, maxX: 10, minY: -10, maxY: 10 } },
 };
 
 const rotate = (p: Pt, rot: number): Pt => {
@@ -326,6 +329,24 @@ function gateGeometry(circuit: Circuit, part: Part, all: GatePin[], drawn: NonNu
     box: { minX: drawn.x - size.x, maxX: drawn.x + size.x, minY: drawn.y - size.y, maxY: drawn.y + size.y },
     gate: drawn.gate,
   };
+}
+
+// One flip-flop of a chip, drawn as a box of its own with its pins named as on any of them: J (or
+// D), the clock and K on the left, Q and Q' on the right, set above and reset below.
+function pieceGeometry(part: Part, entry: CatalogEntry, drawn: NonNullable<NonNullable<SchematicLayout['units']>[string]>[number]): PartGeo {
+  const mine = entry.pins.filter((p) => p.unit === drawn.unit && p.type !== 'nc');
+  const role = (p: CatalogEntry['pins'][number]) => roleOf(inUnit(p));
+  const names = (list: CatalogEntry['pins']) => list.map((p) => p.name);
+  const rank = (p: CatalogEntry['pins'][number]) => (role(p) === 'clock' ? 1 : /^K/.test(inUnit(p)) ? 2 : 0);
+  const sides = {
+    top: names(mine.filter((p) => role(p) === 'set')),
+    bottom: names(mine.filter((p) => role(p) === 'reset')),
+    left: names(mine.filter((p) => p.type === 'input' && role(p) !== 'set' && role(p) !== 'reset').sort((p, q) => rank(p) - rank(q))),
+    right: names(mine.filter((p) => p.type === 'output').sort((p, q) => Number(inUnit(p).endsWith("'")) - Number(inUnit(q).endsWith("'")))),
+  };
+  const g = chipGeometry(part, { ...entry, pins: mine }, { x: drawn.x, y: drawn.y }, sides, () => true, { w: 80, h: 70 });
+  for (const pin of g.pins) pin.name = inUnit(mine.find((p) => p.name === pin.name)!);
+  return { ...g, key: `${part.ref}/${drawn.unit}`, name: `${part.ref}${letter(drawn.unit)}`, value: undefined };
 }
 
 // Where the rest of a pin's wire is, as far as the layout knows: up for a supply, down for ground.
@@ -594,6 +615,11 @@ export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false)
     if (part.kind !== 'ic') return;
     const entry = part.part ? catalog.entry(part.part) : undefined;
     const units = circuit.layout?.units?.[part.ref];
+    if (entry && !entry.gate && units?.length && units.every((u) => !u.gate)) {
+      fixed.set(part.ref, units.map((d) => pieceGeometry(part, entry, d)));
+      inPieces.push({ part, entry });
+      return;
+    }
     if (!units?.length || (entry && !entry.gate)) {
       fixed.set(part.ref, [partGeometry(circuit, catalog, part, i, centreOf, drawn)]);
       return;

@@ -1,0 +1,117 @@
+import { strict as assert } from 'node:assert';
+import { readdirSync, readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { createCatalog } from '../../core/src/catalog.ts';
+import type { Circuit } from '../../core/src/circuit.ts';
+import { fromShareCode } from '../../core/src/share.ts';
+import { loadCatalogEntries, loadFixture } from '../../core/test/helpers.ts';
+import { collect } from '../build-pages.ts';
+import { EXAMPLES } from '../src/examples.ts';
+import { esc, kitWords, otherNames, SITE, slugOf } from '../src/static-pages.ts';
+import type { LibraryItem } from '../src/parts/library.ts';
+
+const { pages, sitemap, examples } = await collect();
+const page = (path: string) => pages.find((p) => p.path === path)?.html ?? assert.fail(`no page ${path}`);
+const repoFile = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+const plain = (html: string) => html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
+// What a reader sees of a text the pages escape.
+const seen = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+// Addresses on the site that are not pages made here: the app and the files in web/public.
+const SERVED = new Set(['', ...readdirSync(new URL('../public/', import.meta.url)).map((f) => f.replace(/\.html$/, ''))]);
+const linksIn = (html: string) => [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, '&'));
+
+test('every part and every example has a page of its own, at an address no other page has', () => {
+  const catalogParts = loadCatalogEntries().length;
+  const basics = JSON.parse(repoFile('catalog/basics.json')).length;
+  const paths = pages.map((p) => p.path);
+  assert.equal(new Set(paths).size, paths.length);
+  assert.equal(paths.filter((p) => p.startsWith('parts/')).length, catalogParts + basics);
+  assert.deepEqual(
+    paths.filter((p) => p.startsWith('examples/')),
+    EXAMPLES.map((e) => `examples/${slugOf(e.name)}`),
+  );
+  for (const p of paths) assert.match(p, /^(parts|examples)(\/[a-z0-9]+(-[a-z0-9]+)*)?$/, p);
+});
+
+test('a chip page lists every pin with its number and name, and the datasheet page they come from', () => {
+  const html = page('parts/sn74ls76an');
+  for (const [number, name] of [
+    [1, "1CP'"],
+    [4, '1J'],
+    [5, 'VCC'],
+    [15, '1Q'],
+  ] as const) {
+    assert.ok(html.includes(`<tr><td>${number}</td><td><strong>${seen(name)}</strong>`), `${number} ${name}`);
+  }
+  assert.ok(html.includes('#page='), 'no link to the datasheet page');
+  assert.ok(plain(html).includes("A ' means the datasheet draws a line over the name."));
+  assert.ok(plain(html).includes('Also known as'));
+  assert.ok(html.includes(`href="/#/parts/SN74LS76AN"`));
+});
+
+test('the other names of a logic chip are its bare numbers, not its own', () => {
+  const item = { name: 'SN74LS76AN', chip: { partNumber: 'SN74LS76AN', printedAs: ['74LS76'] } } as unknown as LibraryItem;
+  assert.deepEqual(otherNames(item), ['74LS76', '7476']);
+});
+
+test('a basic part says how its legs are told apart, and a part with no direction says so', () => {
+  assert.ok(plain(page('parts/resistor')).includes('No direction. Both legs are the same.'));
+  const led = plain(page('parts/led'));
+  assert.ok(!led.includes('No direction') && led.includes('Built step by step') && led.includes('First light'));
+});
+
+test('an example page has every build step, the parts list, and a link that opens the same circuit', async () => {
+  const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
+  for (const e of EXAMPLES) {
+    const shown = examples.find((x) => x.name === e.name)!;
+    const html = page(`examples/${slugOf(e.name)}`);
+    assert.equal(html.match(/<h3>/g)?.length, shown.steps.length, e.name);
+    for (const s of shown.steps) assert.ok(html.includes(esc(s.title)), s.title);
+    for (const k of shown.steps[0].kit!) assert.ok(html.includes(`<li>${esc(kitWords(k))}</li>`), kitWords(k));
+    const code = /#\/c\/([^"]+)"/.exec(html)![1];
+    const { doubts: _, ...drawn } = loadFixture(e.file) as Circuit;
+    assert.deepEqual(await fromShareCode(code, catalog), await fromShareCode(shown.share, catalog));
+    assert.equal((await fromShareCode(code, catalog)).parts.length, drawn.parts.length);
+    const howTo = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)![1]);
+    assert.equal(howTo['@type'], 'HowTo');
+    assert.equal(howTo.step.length, shown.steps.length);
+  }
+});
+
+test('a parts list line reads as words', () => {
+  assert.equal(kitWords({ kind: 'resistor', label: '1 kΩ', count: 2 }), '2 × 1 kΩ resistor');
+  assert.equal(kitWords({ kind: 'capacitor-polarized', label: '10 µF', count: 1 }), '10 µF electrolytic capacitor');
+  assert.equal(kitWords({ kind: 'wire', label: 'Jumper wire', count: 3, colour: 'other' }), '3 × Jumper wire, any other colour');
+  assert.equal(kitWords({ kind: 'board', label: 'Full size, 830 holes', count: 1 }), 'Breadboard, full size, 830 holes');
+});
+
+test('text from the catalog cannot break out of the page', () => {
+  assert.equal(esc(`<a href="x">'&'</a>`), '&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;');
+  for (const p of pages) {
+    // Nothing but the theme script and the data for search engines runs.
+    const scripts = p.html.match(/<script[^>]*>/g) ?? [];
+    assert.ok(scripts.every((s) => s === '<script>' || s === '<script type="application/ld+json">'), p.path);
+    assert.ok(scripts.length <= 2, p.path);
+  }
+});
+
+test('every link from one page to another lands on a page, and the sitemap lists them all', () => {
+  const paths = new Set([...SERVED, ...pages.map((p) => p.path)]);
+  const own = (href: string) => href.startsWith('/') && !href.startsWith('//');
+  for (const html of [...pages.map((p) => p.html), repoFile('web/index.html'), repoFile('web/public/about.html')]) {
+    for (const href of linksIn(html).filter(own)) assert.ok(paths.has(href.slice(1).split('#')[0]), href);
+  }
+  for (const href of [...repoFile('web/public/llms.txt').matchAll(/\(https:\/\/circuitplan\.com\/([^)]*)\)/g)].map((m) => m[1])) {
+    assert.ok(paths.has(href), `llms.txt: ${href}`);
+  }
+  const listed = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  assert.deepEqual(listed, [`${SITE}/`, `${SITE}/about`, ...pages.map((p) => `${SITE}/${p.path}`)]);
+  for (const p of pages) assert.ok(p.html.includes(`<link rel="canonical" href="${SITE}/${p.path}" />`), p.path);
+});
+
+test('the parts list names every part and how many there are', () => {
+  const html = page('parts');
+  const count = pages.filter((p) => p.path.startsWith('parts/')).length;
+  assert.ok(plain(html).includes(`${count} in all`));
+  for (const p of pages.filter((x) => x.path.startsWith('parts/'))) assert.ok(html.includes(`href="/${p.path}"`), p.path);
+});

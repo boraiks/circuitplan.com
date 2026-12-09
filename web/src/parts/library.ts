@@ -1,5 +1,7 @@
 // Everything on the parts page as one list: basic parts, then chips by what they do. A new
-// part added to the catalog shows up here by itself.
+// part added to the catalog shows up here by itself. Made from whatever catalog it is given, so
+// the static part pages (web/build-pages.ts) say what the app's pages say; the app's list is in
+// list.ts.
 
 import { checkedBy, drawnAs, FAMILIES, GATES } from '../../../core/src/catalog.ts';
 import type { CatalogEntry, CatalogPin, Family, PinType } from '../../../core/src/catalog.ts';
@@ -8,7 +10,6 @@ import { malePins, markOf } from '../../../core/src/beside.ts';
 import { isThreeLegged } from '../../../core/src/devices.ts';
 import { isBeside } from '../../../core/src/packages.ts';
 import type { BesidePackage, DevicePackage } from '../../../core/src/packages.ts';
-import { basics, everyChip } from '../data.ts';
 import type { Basic } from '../data.ts';
 import type { Model } from '../scene/PartScene.ts';
 
@@ -274,7 +275,7 @@ export const BASIC_ALSO: Partial<Record<PartKind, string>> = {
   capacitor: 'cap condenser',
   'capacitor-polarized': 'cap condenser polarized',
   inductor: 'coil choke henry',
-  led: 'light lamp diode',
+  led: 'light diode',
   diode: 'rectifier 1N4148 1N4007',
   zener: 'regulator',
   photoresistor: 'light sensor photocell cds',
@@ -283,6 +284,7 @@ export const BASIC_ALSO: Partial<Record<PartKind, string>> = {
   photodiode: 'light sensor infrared ir receiver bpw34',
   phototransistor: 'light sensor infrared ir receiver',
   microphone: 'mic electret condenser sound audio',
+  lamp: 'light bulb incandescent filament',
 };
 
 // A phototransistor's collector goes towards plus, its emitter towards minus.
@@ -320,6 +322,6 @@ function inOrder(a: LibraryItem, b: LibraryItem): number {
   return at >= 0 ? p[at] - q[at] : bare(a.chip).localeCompare(bare(b.chip), 'en', { numeric: true });
 }
 
-export const library: LibraryItem[] = [...basics.map(fromBasic), ...everyChip.map((e) => (e.family ? fromDevice(e, e.family) : fromChip(e)))].sort(inOrder);
+export const libraryOf = (basics: Basic[], chips: CatalogEntry[]): LibraryItem[] => [...basics.map(fromBasic), ...chips.map((e) => (e.family ? fromDevice(e, e.family) : fromChip(e)))].sort(inOrder);
 
-export const groups = GROUPS.map((name) => ({ name, items: library.filter((i) => i.group === name) })).filter((g) => g.items.length > 0);
+export const groupsOf = (library: LibraryItem[]) => GROUPS.map((name) => ({ name, items: library.filter((i) => i.group === name) })).filter((g) => g.items.length > 0);

@@ -5,7 +5,7 @@
   "manufacturer": "Microchip Technology",
   "partNumber": "MCP1700-3302E/TO",
   "printedAs": ["MCP1700-3302E", "MCP1700-33"],
-  "note": "Its legs are GND, IN, OUT from the left (not the 78L05 order), and its input must stay at 6 V or less.",
+  "note": "Its legs are GND, IN, OUT from the left, not the 78L05 order.",
   "family": "regulator",
   "outputVolts": 3.3,
   "package": { "type": "TO-92", "pins": 3 },

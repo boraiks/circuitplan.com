@@ -1,0 +1,37 @@
+/* The plain pages beside the app: About, the parts and the examples (src/static-pages.ts). */
+:root { --bg: #f4f5f3; --card: #ffffff; --text: #16191d; --text-2: #5c6168; --line: #e2e4e0; --accent: #0e7a62; }
+html[data-theme='dark'] { --bg: #121517; --card: #1c2124; --text: #eceeec; --text-2: #a7adb2; --line: #333a3e; --accent: #35c49d; }
+html { background: var(--bg); }
+body { margin: 0; color: var(--text); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+main { max-width: 720px; margin: 0 auto; padding: 40px 20px 64px; }
+header a { color: var(--text); text-decoration: none; font-weight: 700; }
+h1 { font-size: 32px; line-height: 1.2; margin: 32px 0 12px; }
+h1 .sub { font-size: 18px; font-weight: 500; color: var(--text-2); }
+h2 { font-size: 21px; margin: 40px 0 8px; }
+h3 { font-size: 16px; margin: 24px 0 4px; }
+p, li { color: var(--text); }
+.lead { font-size: 18px; color: var(--text-2); }
+.note { padding: 10px 14px; border-left: 3px solid var(--accent); background: var(--card); }
+.small { font-size: 14px; color: var(--text-2); }
+a { color: var(--accent); }
+.open { display: inline-block; margin-top: 8px; padding: 10px 18px; border-radius: 10px; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; }
+html[data-theme='dark'] .open { color: #0b1210; }
+ol, ul { padding-left: 22px; }
+li { margin: 6px 0; }
+code { font-size: 14px; }
+.crumbs { font-size: 14px; color: var(--text-2); }
+.crumbs a { color: var(--text); text-decoration: none; font-weight: 600; }
+table { width: 100%; border-collapse: collapse; background: var(--card); font-size: 15px; }
+th, td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { color: var(--text-2); font-weight: 600; }
+td:first-child { font-variant-numeric: tabular-nums; width: 3em; }
+td small { color: var(--text-2); }
+ul.parts { list-style: none; padding: 0; }
+ul.parts span { margin-left: 6px; color: var(--text-2); }
+ol.steps { list-style: none; padding: 0; }
+ol.steps > li { margin: 0; padding: 4px 0 12px; border-bottom: 1px solid var(--line); }
+ol.steps h3 { margin-top: 12px; }
+ol.steps p { margin: 4px 0; }
+.at { font-size: 14px; color: var(--text-2); }
+footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--text-2); font-size: 14px; }
+footer p { color: var(--text-2); }

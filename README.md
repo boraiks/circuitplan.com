@@ -13,6 +13,8 @@ Turns a schematic into a breadboard layout you can build one step at a time.
 
 **[circuitplan.com](https://circuitplan.com)** · free, no account · open source
 
+English · [Deutsch](docs/translations/README.de.md) · [Español](docs/translations/README.es.md) · [Français](docs/translations/README.fr.md) · [Português](docs/translations/README.pt-BR.md) · [Türkçe](docs/translations/README.tr.md) · [日本語](docs/translations/README.ja.md) · [简体中文](docs/translations/README.zh-CN.md)
+
 </div>
 
 ## How it works
@@ -40,7 +42,7 @@ your photo before you build.
 
 ## What it knows
 
-- **453 parts**, from resistors and 555s to logic chips, op-amps and MOSFETs. Every pin comes from the
+- **466 parts**, from resistors and 555s to logic chips, op-amps and MOSFETs. Every pin comes from the
   maker's datasheet, read at least twice. The list is in [`catalog/`](catalog/).
 - **Microcontroller boards.** The Arduino Uno and two ESP32 boards lie beside the breadboard; the
   Arduino Nano and the Raspberry Pi Pico sit on it.
@@ -86,11 +88,15 @@ pin each number is. Each network can make 500 tool calls a day.
 
 ## Privacy
 
-No account and no tracking. LTspice and KiCad files never leave your browser. A photo is sent to Claude
-(Anthropic) only when you press Read; our server keeps nothing, and Anthropic normally deletes it within
-30 days without training on it. A share link holds the circuit, not the photo. If you tick "Keep my photo
-to improve CircuitPlan", we keep that photo and its circuit for a year, with nothing that says whose it is.
+No account needed. LTspice and KiCad files never leave your browser. A photo is sent to Claude (Anthropic)
+only when you press Read; our server keeps nothing, and Anthropic normally deletes it within 30 days without
+training on it. A share link holds the circuit, not the photo. If you tick "Keep my photo to improve
+CircuitPlan", we keep that photo and its circuit for a year, with nothing that says whose it is.
 The MCP server calls no AI and keeps nothing of what an AI chat sends it.
+
+## In the press
+
+- [FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/), Japan, 6 December 2026: an app that turns a photo of a schematic into breadboard build steps (in Japanese)
 
 ## Development
 
@@ -103,6 +109,8 @@ npm test
 ```
 
 Reading photos needs a Claude API key in `.env.local` (copy `.env.example`). Everything else works without one.
+To see how well real photos are read, put them in a folder, each with a hand-made answer beside it, and run
+`npm run measure -- <folder>` (how it works is at the top of [`server/measure.ts`](server/measure.ts)).
 The dev server has the MCP server too: `claude mcp add --transport http circuitplan-dev http://localhost:5173/mcp`.
 
 Got a wrong build? [Open an issue](https://github.com/boraiks/circuitplan.com/issues) with the schematic.
@@ -113,7 +121,7 @@ To add a part, see [`catalog/README.md`](catalog/README.md).
 Copyright (C) 2026 boraiks. CircuitPlan is free software under the
 [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). You can use, change and share it. If you
 run a changed version for other people, for example as a website, you share your changes under the same
-license. Versions up to v0.1.0 were released under MIT.
+license.
 
 The CircuitPlan name and logo are not covered by the license: a fork or a service built on this code needs a
 name of its own.

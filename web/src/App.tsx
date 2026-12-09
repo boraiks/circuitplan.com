@@ -24,7 +24,7 @@ import { ToTop, useScrolledPast } from './ToTop.tsx';
 import { StartScreen } from './StartScreen.tsx';
 import { Logo } from './Logo.tsx';
 import { DrawIcon, HowIcon, Menu, PartsIcon } from './Menu.tsx';
-import { library } from './parts/library.ts';
+import { library } from './parts/list.ts';
 import { PartPage } from './parts/PartPage.tsx';
 import { ALL } from './parts/KindIcon.tsx';
 import { PartsCatalog } from './parts/PartsCatalog.tsx';
@@ -435,7 +435,15 @@ export function App() {
     [openImage, openSchematic],
   );
 
-  const onRead = (result: ReadingResult, demo: boolean) => {
+  const onRead = (result: ReadingResult, demo: boolean, upright?: PreparedImage) => {
+    // A page read upright is shown upright, where the Check screen points at its parts.
+    if (upright) {
+      setPhoto((old) => {
+        if (old) URL.revokeObjectURL(old.url);
+        return upright;
+      });
+      keepPhoto(upright);
+    }
     forgetStep(result.circuit);
     openCircuit(result.circuit, { notes: result.notes, demo });
     keepAnswer(null);

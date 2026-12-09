@@ -3,7 +3,10 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createCatalog } from '../src/catalog.ts';
 import type { Circuit } from '../src/circuit.ts';
-import { checkReading, normalizeValue, ReadingError } from '../src/reading.ts';
+import { splitNet } from '../src/edit.ts';
+import { shortFor } from '../src/naming.ts';
+import { checkReading, DOUBT_CROSSING, normalizeValue, ReadingError } from '../src/reading.ts';
+import { READING_PROMPT, READING_SCHEMA } from '../src/reading-prompt.ts';
 import type { Reading } from '../src/reading.ts';
 import { validateCircuit } from '../src/validate.ts';
 import { loadCatalogEntries, loadFixture } from './helpers.ts';
@@ -51,22 +54,55 @@ test('a pin number and a label that disagree keep the number and doubt the wire'
   assert.match(circuit.doubts![0].note, /labelled TRIG.*pin 3 .* is OUT/);
 });
 
-test('a short pin name agrees with the printed number, but never decides the pin by itself', () => {
+test('a short pin name agrees with the printed number, but alone only proposes a pin, which is asked about', () => {
   const wire = (pin: object) => checkReading(tiny([{ pins: [{ ref: 'R1' }, { ref: 'U1', ...pin }] }]), catalog).circuit;
   for (const [number, label, name] of [[4, 'RST', 'RESET'], [4, 'R', 'RESET'], [5, 'CV', 'CONT'], [3, 'Q', 'OUT'], [2, 'TR', 'TRIG']] as const) {
     assert.deepEqual(connectivity(wire({ number, label })), [`R1.1 U1.${name}`]);
     assert.equal(wire({ number, label }).doubts, undefined, label);
   }
   assert.equal(wire({ number: 4, label: 'CV' }).doubts?.length, 1, 'the short name of another pin is still a doubt');
-  assert.deepEqual(wire({ label: 'RST' }).nets, [], 'no number, no guess');
+  for (const [label, name] of [['RST', 'RESET'], ['THRS', 'THRES'], ['DSCH', 'DISCH'], ['Q', 'OUT']] as const) {
+    const c = wire({ label });
+    assert.deepEqual(connectivity(c), [`R1.1 U1.${name}`], label);
+    assert.equal(c.doubts?.length, 1, label);
+    assert.match(c.doubts![0].note, new RegExp(`labelled ${label} .* taken for ${name}, pin \\d of the NE555P`));
+  }
+  assert.deepEqual([shortFor('THRS', 'THRES'), shortFor('RST', 'RESET'), shortFor('TRS', 'TRIG'), shortFor('S', 'SET'), shortFor('ST', 'RESET')], [true, true, false, false, false]);
+});
+
+test("a regulator's leg written another way is clear: Vadj is ADJUST", () => {
+  const reading: Reading = {
+    parts: [{ ref: 'U1', kind: 'ic', partNumber: 'LM317', x: 500, y: 500 }, { ref: 'R1', kind: 'resistor', value: '240', x: 200, y: 500 }],
+    nets: [{ pins: [{ ref: 'U1', label: 'Vadj' }, { ref: 'R1' }] }],
+    supplies: [],
+  };
+  const { circuit } = checkReading(reading, catalog);
+  assert.deepEqual(connectivity(circuit), ['R1.1 U1.ADJUST']);
+  assert.equal(circuit.doubts, undefined);
+});
+
+test('a rail named above ground but read as 0 V is no supply, and is not joined to ground', () => {
+  const reading: Reading = {
+    parts: [{ ref: 'R1', kind: 'resistor', value: '1k', x: 0, y: 0 }, { ref: 'R2', kind: 'resistor', value: '1k', x: 100, y: 0 }, { ref: 'R3', kind: 'resistor', value: '1k', x: 200, y: 0 }],
+    nets: [{ label: '+VDD', pins: [{ ref: 'R1' }, { ref: 'R3' }] }, { label: 'MID', pins: [{ ref: 'R1' }, { ref: 'R2' }] }, { label: 'GND', pins: [{ ref: 'R2' }, { ref: 'R3' }] }],
+    supplies: [{ label: '+VDD', volts: 0 }, { label: 'GND', volts: 0 }],
+  };
+  const { circuit, notes } = checkReading(reading, catalog);
+  assert.deepEqual(circuit.supplies, [{ net: 'GND', volts: 0 }]);
+  assert.deepEqual(connectivity(circuit), ['R1.1 R3.1', 'R1.2 R2.1', 'R2.2 R3.2']);
+  assert.ok(notes.some((n) => n.includes('+VDD has no voltage')));
+  // A ground by another name stays ground.
+  const vss = checkReading({ ...reading, nets: reading.nets.map((n) => (n.label === '+VDD' ? { ...n, label: 'VSS' } : n)), supplies: [{ label: 'VSS', volts: 0 }, { label: 'GND', volts: 0 }] }, catalog);
+  assert.equal(vss.circuit.supplies.length, 1);
+  assert.deepEqual(connectivity(vss.circuit), ['R1.1 R2.2 R3.1 R3.2', 'R1.2 R2.1']);
 });
 
 test('a label alone is used only when it names exactly one pin', () => {
   const ok = checkReading(tiny([{ pins: [{ ref: 'U1', label: 'thr' }, { ref: 'R1' }] }]), catalog);
   assert.deepEqual(connectivity(ok.circuit), ['R1.1 U1.THRES']);
-  const unknown = checkReading(tiny([{ pins: [{ ref: 'U1', label: 'Q' }, { ref: 'R1' }] }]), catalog);
+  const unknown = checkReading(tiny([{ pins: [{ ref: 'U1', label: 'X9' }, { ref: 'R1' }] }]), catalog);
   assert.deepEqual(unknown.circuit.nets, []);
-  assert.ok(unknown.notes.some((n) => n.includes('"Q"')));
+  assert.ok(unknown.notes.some((n) => n.includes('"X9"')));
 });
 
 test('pin numbers the chip does not have are left out with a note', () => {
@@ -133,11 +169,48 @@ test('a pin on two wires joins them, and the join is doubted', () => {
   assert.deepEqual(circuit.doubts?.map((d) => d.pins), [['R2.1', 'R3.1']]);
 });
 
+test('a chip pin number written twice: the one on the supply is the power pin drawn nowhere', () => {
+  // A 555 drawn with "4" at the top to the supply and "4" at the bottom to a signal, and no 8.
+  const twice = (supplyEnd: Reading['nets'][number]['pins'][number]): Reading => ({
+    parts: [
+      { ref: 'BT1', kind: 'battery', value: '9V', x: 100, y: 500 },
+      { ref: 'U1', kind: 'ic', partNumber: 'NE555P', x: 500, y: 500 },
+      { ref: 'R1', kind: 'resistor', value: '1k', x: 300, y: 300 },
+      { ref: 'R2', kind: 'resistor', value: '10k', x: 300, y: 700 },
+    ],
+    nets: [
+      { label: 'VCC', pins: [{ ref: 'BT1', label: '+' }, { ref: 'R1' }, supplyEnd] },
+      { label: 'GND', pins: [{ ref: 'BT1', label: '-' }, { ref: 'U1', number: 1 }] },
+      { pins: [{ ref: 'R1' }, { ref: 'U1', number: 4 }, { ref: 'R2' }] },
+      { pins: [{ ref: 'U1', number: 3 }, { ref: 'R2' }] },
+    ],
+    supplies: [],
+  });
+  const { circuit } = checkReading(twice({ ref: 'U1', number: 4 }), catalog);
+  const net = (pin: string) => circuit.nets.find((n) => n.pins.includes(pin));
+  assert.equal(net('U1.VCC')?.name, 'VCC');
+  assert.ok(!net('U1.RESET')?.pins.includes('BT1.+'));
+  assert.ok(net('U1.RESET')?.pins.includes('R2.1') || net('U1.RESET')?.pins.includes('R2.2'));
+  const doubt = circuit.doubts?.find((d) => d.pins.includes('U1.VCC'));
+  assert.match(doubt?.note ?? '', /Pin 4 of U1 is written twice .* taken for pin 8 \(VCC\)/);
+  // With pin 8 drawn as well, a 4 on two wires is the same pin, and the wires are joined and asked about.
+  const both = twice({ ref: 'U1', number: 4 });
+  both.nets[0].pins.push({ ref: 'U1', number: 8 });
+  const joined = checkReading(both, catalog).circuit;
+  assert.ok(joined.nets.find((n) => n.pins.includes('U1.RESET'))?.pins.includes('BT1.+'));
+  assert.ok(joined.doubts?.some((d) => d.note.includes('wire')));
+});
+
 test('values are tidied the way the value reader understands them', () => {
   assert.equal(normalizeValue('10uF'), '10u');
   assert.equal(normalizeValue('4.7 kΩ'), '4.7k');
   assert.equal(normalizeValue('100µF'), '100u');
+  assert.equal(normalizeValue('.01µF'), '0.01u');
   assert.equal(normalizeValue('4k7'), '4k7');
+  assert.equal(normalizeValue('4,7 kΩ'), '4.7k');
+  assert.equal(normalizeValue('1,000'), '1,000');
+  const old = checkReading(tiny([{ pins: [{ ref: 'C1' }, { ref: 'R1' }] }], [{ ref: 'C1', kind: 'capacitor-polarized', value: '22M', x: 0, y: 0 }]), catalog);
+  assert.equal(old.circuit.parts.find((p) => p.ref === 'C1')?.value, '22u');
   assert.equal(normalizeValue('big'), 'big');
 });
 
@@ -221,4 +294,250 @@ test('a box with a name but no part number and no wires is left out', () => {
   // A chip with a part number stays, wires or not: it is asked about.
   assert.deepEqual(circuit.parts.map((p) => p.ref), ['U2', 'C1', 'R1']);
   assert.ok(notes.includes("U1 (音楽プレーヤー) has no wires and isn't a part for the breadboard, so it was left out."), notes.join(' | '));
+});
+
+// Two lines that cross: R1 to R2 along one, R3 to R4 and R5 along the other.
+const crossing = (names: { a?: string[]; b?: string[] } = {}, labels: { a?: string; b?: string } = {}): Reading => ({
+  parts: ['R1', 'R2', 'R3', 'R4', 'R5'].map((ref, i) => ({ ref, kind: 'resistor', value: '1k', x: 100 + i * 150, y: 300 })),
+  nets: [
+    { ...(labels.a ? { label: labels.a } : {}), pins: [{ ref: 'R1', label: '2' }, { ref: 'R2', label: '1' }], ...(names.a ? { crossings: names.a } : {}) },
+    { ...(labels.b ? { label: labels.b } : {}), pins: [{ ref: 'R3', label: '2' }, { ref: 'R4', label: '1' }, { ref: 'R5', label: '1' }], ...(names.b ? { crossings: names.b } : {}) },
+  ],
+  supplies: [],
+});
+const netWith = (c: Circuit, pin: string) => c.nets.find((n) => n.pins.includes(pin));
+
+test('the reader is told that lines crossing without a dot are not joined, and how to say it cannot tell', () => {
+  assert.match(READING_PROMPT, /Lines that cross are not joined unless there is a dot/);
+  assert.match(READING_PROMPT, /crossings: in a hand drawing/);
+  assert.ok('crossings' in READING_SCHEMA.properties.nets.items.properties);
+});
+
+test('the reader is asked which way the page lies, and nothing in the circuit depends on it', () => {
+  assert.match(READING_PROMPT, /turn: if the page lies turned in the picture/);
+  assert.deepEqual(READING_SCHEMA.properties.turn.enum, [90, 180, 270]);
+  assert.ok(!(READING_SCHEMA.required as readonly string[]).includes('turn'));
+  const upright = checkReading(demo(), catalog);
+  const turned = checkReading({ ...demo(), turn: 180 }, catalog);
+  assert.deepEqual(turned, upright);
+});
+
+test('lines that cross are two wires; where the reader could not tell, they are joined and asked about', () => {
+  const apart = checkReading(crossing(), catalog).circuit;
+  assert.deepEqual(connectivity(apart), ['R1.2 R2.1', 'R3.2 R4.1 R5.1']);
+  assert.equal(apart.doubts, undefined);
+  assert.equal(checkReading(crossing({ a: ['X1'] }), catalog).circuit.doubts, undefined, 'a crossing named on one wire only joins nothing');
+
+  const { circuit } = checkReading(crossing({ a: ['X1'], b: [' x1'] }), catalog);
+  assert.deepEqual(connectivity(circuit), ['R1.2 R2.1 R3.2 R4.1 R5.1']);
+  // The shorter wire is the one that leaves if the join is removed.
+  assert.deepEqual(circuit.doubts, [{ pins: ['R3.2', 'R1.2'], note: DOUBT_CROSSING, away: ['R1.2', 'R2.1'] }]);
+  // Removing it, as the Check screen does, gives back the two wires.
+  const removed = splitNet(circuit, circuit.nets[0].name, circuit.doubts![0].away!);
+  assert.deepEqual(connectivity(removed), connectivity(apart));
+  assert.equal(removed.doubts, undefined);
+});
+
+test('at an unclear crossing a supply stays where it is, and two supplies are never joined', () => {
+  const ground = checkReading(crossing({ a: ['X1'], b: ['X1'] }, { a: 'GND' }), catalog).circuit;
+  assert.equal(netWith(ground, 'R3.2')?.name, 'GND');
+  assert.deepEqual(ground.doubts?.map((d) => d.away), [['R3.2', 'R4.1', 'R5.1']]);
+
+  const two = checkReading({ ...crossing({ a: ['X1'], b: ['X1'] }, { a: 'GND', b: 'VCC' }), supplies: [{ label: 'VCC', volts: 5 }] }, catalog).circuit;
+  assert.deepEqual(connectivity(two), ['R1.2 R2.1', 'R3.2 R4.1 R5.1']);
+  assert.equal(two.doubts, undefined);
+});
+
+test('a wire that crosses two others unclearly gives one question for each crossing', () => {
+  const reading: Reading = {
+    parts: ['R1', 'R2', 'R3', 'R4', 'R5', 'R6'].map((ref, i) => ({ ref, kind: 'resistor', value: '1k', x: 100 + i * 120, y: 300 })),
+    nets: [
+      { pins: [{ ref: 'R1', label: '2' }, { ref: 'R2', label: '1' }], crossings: ['X1', 'X2'] },
+      { pins: [{ ref: 'R3', label: '2' }, { ref: 'R4', label: '1' }], crossings: ['X1'] },
+      { pins: [{ ref: 'R5', label: '2' }, { ref: 'R6', label: '1' }], crossings: ['X2'] },
+    ],
+    supplies: [],
+  };
+  const { circuit } = checkReading(reading, catalog);
+  assert.deepEqual(connectivity(circuit), ['R1.2 R2.1 R3.2 R4.1 R5.2 R6.1']);
+  assert.deepEqual(circuit.doubts?.map((d) => [d.pins, d.away]), [
+    [['R1.2', 'R3.2'], ['R3.2', 'R4.1']],
+    [['R1.2', 'R5.2'], ['R5.2', 'R6.1']],
+  ]);
+  // Deciding one leaves the other to decide.
+  const removed = splitNet(circuit, circuit.nets[0].name, circuit.doubts![0].away!);
+  assert.deepEqual(connectivity(removed), ['R1.2 R2.1 R5.2 R6.1', 'R3.2 R4.1']);
+  assert.deepEqual(removed.doubts?.map((d) => d.pins), [['R1.2', 'R5.2']]);
+});
+
+// A 74151 drawn as a box, as a logic lab sheet draws it.
+const selector = (pins: Reading['nets'], partNumber = '74151', supplies: Reading['supplies'] = []): Reading => ({
+  parts: [{ ref: 'U1', kind: 'ic', partNumber, x: 500, y: 500 }, { ref: 'R1', kind: 'resistor', value: '1k', x: 200, y: 500 }],
+  nets: pins,
+  supplies,
+});
+
+test("another maker's pin names, from its datasheet, name the pin: I0 for D0, S for the strobe", () => {
+  const wire = (pin: object) => checkReading(selector([{ pins: [{ ref: 'R1' }, { ref: 'U1', ...pin }] }]), catalog).circuit;
+  for (const [label, name] of [['S', "G'"], ['STROBE', "G'"], ['EN', "G'"], ["E'", "G'"], ['I0', 'D0'], ['I7', 'D7'], ['S0', 'A'], ['S2', 'C']]) {
+    assert.deepEqual(connectivity(wire({ label })), [`R1.1 U1.${name}`], label);
+  }
+  assert.equal(wire({ number: 7, label: 'S' }).doubts, undefined);
+  assert.equal(wire({ number: 4, label: 'I0' }).doubts, undefined);
+  assert.equal(wire({ number: 5, label: 'I0' }).doubts?.length, 1, 'still a doubt on the wrong pin');
+  // Only where a datasheet prints them: the 555's pins have no such names.
+  assert.deepEqual(checkReading(tiny([{ pins: [{ ref: 'R1' }, { ref: 'U1', label: 'S' }] }]), catalog).circuit.nets, []);
+});
+
+test('an 8:1 MUX with no part number is built with the 74151, and the student is told', () => {
+  for (const printed of ['8:1 MUX', 'MUX 8x1', '8-to-1 multiplexer', '8 to 1 data selector']) {
+    const { circuit, notes } = checkReading(selector([{ pins: [{ ref: 'R1' }, { ref: 'U1', label: 'I3' }] }], printed), catalog);
+    assert.equal(circuit.parts.find((p) => p.ref === 'U1')!.part, 'SN74LS151N', printed);
+    assert.deepEqual(connectivity(circuit), ['R1.1 U1.D3']);
+    assert.ok(notes.includes(`U1 is marked "${printed}" with no part number, so it is built with the SN74LS151N, the usual 8 to 1 data selector. If yours is another chip, change it.`), notes.join(' | '));
+  }
+  const other = checkReading(selector([{ pins: [{ ref: 'R1' }, { ref: 'U1', label: 'I3' }] }], '4:1 MUX'), catalog);
+  assert.equal(other.circuit.parts.find((p) => p.ref === 'U1')!.part, '4:1 MUX');
+});
+
+test('a supply marked 1 on a logic drawing is logic high: the chips get 5 V', () => {
+  const power: Reading['nets'] = [
+    { label: 'VCC', pins: [{ ref: 'U1', number: 16 }, { ref: 'U1', label: 'I2' }] },
+    { label: 'GND', pins: [{ ref: 'U1', number: 8 }, { ref: 'R1' }] },
+  ];
+  const { circuit, notes } = checkReading(selector(power, '74151', [{ label: 'VCC', volts: 1 }, { label: 'GND', volts: 0 }]), catalog);
+  assert.deepEqual(circuit.supplies, [{ net: 'VCC', volts: 5 }, { net: 'GND', volts: 0 }]);
+  assert.ok(notes.includes('VCC was read as 1 V, but on a logic drawing a 1 means high, not 1 V. SN74LS151N runs on 5 V, so VCC is +5 V. Check it.'), notes.join(' | '));
+  // A 555 is not a logic chip: 1 V stays what was read, and the checks say it is too little.
+  const timer = tiny([{ label: 'VCC', pins: [{ ref: 'U1', number: 8 }, { ref: 'R1' }] }]);
+  timer.supplies = [{ label: 'VCC', volts: 1 }];
+  assert.deepEqual(checkReading(timer, catalog).circuit.supplies.find((x) => x.net === 'VCC'), { net: 'VCC', volts: 1 });
+});
+
+test("a chip drawn as a box gets the power pins the drawing leaves out, from the drawing's supplies", () => {
+  const supplies = [{ label: 'VCC', volts: 5 }, { label: 'GND', volts: 0 }];
+  const inputs: Reading['nets'] = [{ label: 'VCC', pins: [{ ref: 'U1', label: 'I2' }, { ref: 'R1' }] }, { label: 'GND', pins: [{ ref: 'U1', label: 'I7' }] }];
+  const none = checkReading(selector(inputs, '74151', supplies), catalog);
+  assert.deepEqual(connectivity(none.circuit), ['R1.1 U1.D2 U1.VCC', 'U1.D7 U1.GND']);
+  assert.ok(none.notes.includes("The power pins of U1 aren't drawn: pin 16 (VCC) goes to +5 V and pin 8 (GND) to ground."), none.notes.join(' | '));
+
+  const half = checkReading(selector([{ label: 'VCC', pins: [{ ref: 'U1', number: 16 }, { ref: 'R1' }] }, inputs[1]], '74151', supplies), catalog);
+  assert.deepEqual(connectivity(half.circuit), ['R1.1 U1.VCC', 'U1.D7 U1.GND']);
+  assert.ok(half.notes.includes("The power pin of U1 isn't drawn: pin 8 (GND) goes to ground."), half.notes.join(' | '));
+
+  // With no supply drawn there is nothing to join them to.
+  assert.deepEqual(connectivity(checkReading(selector([{ pins: [{ ref: 'U1', label: 'I2' }, { ref: 'R1' }] }]), catalog).circuit), ['R1.1 U1.D2']);
+});
+
+test('a wire drawn to an arrow that says where it goes is joined there: TO PIN6 to pin 6, TO V+ to V+', () => {
+  const reading: Reading = {
+    parts: [
+      { ref: 'U1', kind: 'ic', partNumber: '4151', x: 500, y: 500 },
+      { ref: 'RB', kind: 'resistor', value: '100k', x: 300, y: 600 },
+      { ref: 'RO', kind: 'resistor', value: '6.8k', x: 300, y: 800 },
+      { ref: 'RL', kind: 'resistor', value: '5.1k', x: 700, y: 600 },
+    ],
+    nets: [
+      { label: 'TO PIN6', pins: [{ ref: 'U1', number: 1 }] },
+      { pins: [{ ref: 'U1', number: 6 }, { ref: 'RB' }] },
+      { label: 'GND', pins: [{ ref: 'RB' }, { ref: 'U1', number: 4 }] },
+      { label: 'V+', pins: [{ ref: 'U1', number: 8 }] },
+      { pins: [{ ref: 'U1', number: 5 }, { ref: 'RO' }] },
+      { label: 'TO V+', pins: [{ ref: 'RO' }] },
+      { pins: [{ ref: 'U1', number: 3 }, { ref: 'RL' }] },
+      { label: 'TO +VL', pins: [{ ref: 'RL' }] },
+    ],
+    supplies: [{ label: 'GND', volts: 0 }],
+  };
+  const { circuit, notes } = checkReading(reading, catalog);
+  // Which leg of a resistor is 1 doesn't matter.
+  assert.deepEqual(connectivity(circuit), ['RB.1 U1.1 U1.6', 'RB.2 U1.4', 'RL.1 U1.3', 'RO.1 U1.8', 'RO.2 U1.5']);
+  assert.equal(circuit.nets.find((n) => n.pins.includes('U1.8'))!.name, 'V+');
+  assert.ok(circuit.terminals?.some((t) => t.name === '+VL' && t.pin === 'RL.2'), JSON.stringify(circuit.terminals));
+  assert.ok(notes.includes('"TO PIN6" is read as a wire to U1 pin 6.'), notes.join(' | '));
+});
+
+test('flip-flops drawn as boxes (J, K, CLK, S, R, Q) are the flip-flops of one chip, wired by what each pin does', () => {
+  const ff = (ref: string, x: number): Reading['parts'][number] => ({ ref, kind: 'ic', partNumber: '74LS76', x, y: 450 });
+  const reading: Reading = {
+    parts: [
+      ff('FFA', 450),
+      ff('FFB', 680),
+      { ref: 'G1', kind: 'gate', gate: 'and', partNumber: '7408', x: 250, y: 420 },
+      { ref: 'G2', kind: 'gate', gate: 'and', partNumber: '7408', x: 830, y: 300 },
+      { ref: 'G3', kind: 'gate', gate: 'not', partNumber: '7404', x: 250, y: 560 },
+    ],
+    nets: [
+      { label: 'X', pins: [{ ref: 'G1', label: 'in' }, { ref: 'FFB', label: 'J' }, { ref: 'G3', label: 'in' }] },
+      { pins: [{ ref: 'G3', label: 'out' }, { ref: 'FFA', label: 'K' }] },
+      { pins: [{ ref: 'G1', label: 'out' }, { ref: 'FFA', label: 'J' }] },
+      { label: 'A', pins: [{ ref: 'FFA', label: 'Q' }, { ref: 'FFB', label: 'K' }, { ref: 'G2', label: 'in' }] },
+      { label: 'B', pins: [{ ref: 'FFB', label: 'Q' }, { ref: 'G2', label: 'in' }, { ref: 'G1', label: 'in' }] },
+      { label: 'Y', pins: [{ ref: 'G2', label: 'out' }] },
+      { label: 'CLK', pins: [{ ref: 'FFA', label: 'CLK' }, { ref: 'FFB', label: 'CLK' }] },
+      { label: 'RESET', pins: [{ ref: 'FFA', label: 'R' }, { ref: 'FFB', label: 'R' }] },
+      { label: 'VCC', pins: [{ ref: 'FFA', label: 'S' }, { ref: 'FFB', label: 'S' }] },
+    ],
+    supplies: [{ label: 'VCC', volts: 5 }],
+  };
+  const { circuit, notes } = checkReading(reading, catalog);
+  const flipflops = circuit.parts.filter((p) => p.part === 'SN74LS76AN');
+  assert.equal(flipflops.length, 1, 'one chip holds both');
+  const u = flipflops[0].ref;
+  const net = (pin: string) => circuit.nets.find((n) => n.pins.includes(`${u}.${pin}`))?.name;
+  assert.ok(notes.includes(`FFA and FFB are parts of one chip, ${u} (SN74LS76AN).`), notes.join(' | '));
+  assert.ok(!notes.some((n) => n.startsWith("Couldn't tell")), notes.join(' | '));
+  assert.ok(net("1CP'") && net("1CP'") === net("2CP'"), 'one clock');
+  assert.ok(net("1CD'") && net("1CD'") === net("2CD'"), 'one reset');
+  assert.equal(net("1SD'"), 'VCC');
+  assert.equal(net("2SD'"), 'VCC');
+  assert.equal(net('1Q'), net('2K'));
+  assert.equal(net('2J'), 'X');
+  assert.ok(circuit.nets.find((n) => n.name === 'X')!.pins.length === 3);
+  assert.deepEqual(circuit.layout?.units?.[u]?.map((d) => [d.unit, d.gate]), [[1, undefined], [2, undefined]]);
+  assert.deepEqual(validateCircuit(circuit, catalog), []);
+
+  // A box drawn as the whole chip, with each flip-flop's own names, stays one box.
+  const whole = checkReading(
+    { parts: [ff('U1', 500)], nets: [{ label: 'CLK', pins: [{ ref: 'U1', label: "1CP'" }, { ref: 'U1', label: "2CP'" }] }, { label: 'X', pins: [{ ref: 'U1', label: '1J' }, { ref: 'U1', label: '2J' }] }], supplies: [] },
+    catalog,
+  );
+  assert.deepEqual(connectivity(whole.circuit), ["U1.1CP' U1.2CP'", 'U1.1J U1.2J']);
+  assert.equal(whole.circuit.layout?.units, undefined);
+});
+
+test('a wire read twice is one wire, but two wires between unlabelled legs stay two', () => {
+  const and = (ref: string, x: number): Reading['parts'][number] => ({ ref, kind: 'gate', gate: 'and', partNumber: '7408', x, y: 400 });
+  const out = { ref: 'G1', label: 'out' };
+  const twice = checkReading(
+    {
+      parts: [and('G1', 300), and('G2', 600)],
+      nets: [
+        { label: 'A', pins: [{ ref: 'G1', label: 'in' }] },
+        { label: 'B', pins: [{ ref: 'G1', label: 'in' }] },
+        { pins: [out, { ref: 'G2', label: 'in' }] },
+        { pins: [{ ref: 'G2', label: 'in' }, out] },
+        { label: 'C', pins: [{ ref: 'G2', label: 'in' }] },
+        { label: 'Y', pins: [{ ref: 'G2', label: 'out' }] },
+      ],
+      supplies: [],
+    },
+    catalog,
+  );
+  assert.ok(!twice.notes.some((n) => n.includes("doesn't fit")), twice.notes.join(' | '));
+  const u = twice.circuit.parts[0].ref;
+  assert.ok(connectivity(twice.circuit).includes(`${u}.1Y ${u}.2A`), connectivity(twice.circuit).join(' | '));
+
+  const side = checkReading(
+    {
+      parts: [
+        { ref: 'R1', kind: 'resistor', value: '1k', x: 300, y: 400, rotation: 90 },
+        { ref: 'R2', kind: 'resistor', value: '1k', x: 500, y: 400, rotation: 90 },
+      ],
+      nets: [{ pins: [{ ref: 'R1' }, { ref: 'R2' }] }, { pins: [{ ref: 'R1' }, { ref: 'R2' }] }],
+      supplies: [],
+    },
+    catalog,
+  );
+  assert.equal(side.circuit.nets.length, 2);
 });

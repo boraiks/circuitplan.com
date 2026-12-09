@@ -37,10 +37,10 @@ export interface LabelSpot {
 }
 
 // How tall the standing parts are, in hole pitches.
-const HEIGHT: Partial<Record<PartKind, number>> = { resistor: 1.4, diode: 1.4, zener: 1.4, diac: 1.4, capacitor: 3.4, 'capacitor-polarized': 5.6, led: 4.2, inductor: 1.5, photoresistor: 2.3, thermistor: 3.1, photodiode: 4.2, phototransistor: 4.2, microphone: 3.3 };
+const HEIGHT: Partial<Record<PartKind, number>> = { resistor: 1.4, diode: 1.4, zener: 1.4, diac: 1.4, capacitor: 3.4, 'capacitor-polarized': 5.6, led: 4.2, inductor: 1.5, photoresistor: 2.3, thermistor: 3.1, photodiode: 4.2, phototransistor: 4.2, microphone: 3.3, lamp: 4.2 };
 
 // Half the depth of each basic part.
-const BASIC_DEPTH: Partial<Record<PartKind, number>> = { resistor: 0.5, diode: 0.45, zener: 0.45, diac: 0.45, capacitor: 0.35, 'capacitor-polarized': 1, led: 1.15, inductor: 0.6, photoresistor: 0.85, thermistor: 0.6, photodiode: 1.15, phototransistor: 1.15, microphone: 1.95 };
+const BASIC_DEPTH: Partial<Record<PartKind, number>> = { resistor: 0.5, diode: 0.45, zener: 0.45, diac: 0.45, capacitor: 0.35, 'capacitor-polarized': 1, led: 1.15, inductor: 0.6, photoresistor: 0.85, thermistor: 0.6, photodiode: 1.15, phototransistor: 1.15, microphone: 1.95, lamp: 1.15 };
 
 interface Leg {
   label: THREE.Vector3;

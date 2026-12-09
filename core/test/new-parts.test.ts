@@ -170,6 +170,12 @@ test('a MOSFET upside down, or with nothing at its gate', () => {
   assert.deepEqual(codes(c([], 'GND', 'Q1.D')), ['warning INPUT_FLOATING']);
 });
 
+test('a transistor leg with nothing connected is a warning', () => {
+  const c = (collector: string[]) => circuit([ic('Q1', 'BC547'), r('R1', '1k'), r('R2', '10k')], { V: ['R1.1', 'R2.1'], C: [...collector, 'R1.2'], B: ['Q1.B', 'R2.2'], GND: ['Q1.E'] }, { V: 5, GND: 0 });
+  assert.deepEqual(codes(c(['Q1.C'])), []);
+  assert.deepEqual(codes(c([])), ['warning TRANSISTOR_LEG_OPEN']);
+});
+
 test('an open collector needs a resistor, unless something else pulls its wire up', () => {
   const c = (extra: string[]) =>
     circuit([ic('U1', 'SN74LS03N'), ic('U2', 'SN74LS04N'), r('R1')], { V: ['U1.VCC', 'U2.VCC', 'R1.1'], GND: ['U1.GND', 'U2.GND', 'U1.1A', 'U1.1B'], Y: ['U1.1Y', 'U2.1A', ...extra], ...(extra.length ? {} : { X: ['R1.2', 'U2.2A'] }) }, { V: 5, GND: 0 });

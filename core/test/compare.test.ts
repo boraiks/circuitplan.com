@@ -4,11 +4,11 @@ import { test } from 'node:test';
 import { createCatalog } from '../src/catalog.ts';
 import { CIRCUIT_FORMAT } from '../src/circuit.ts';
 import type { Circuit, Doubt, Net, Part, Supply } from '../src/circuit.ts';
-import { compareReadings, DOUBT_ONE_READ, needsSecondRead } from '../src/compare.ts';
-import { splitNet } from '../src/edit.ts';
-import { readSchematic, SECOND_READ_NOTE, THIRD_READ_NOTE } from '../src/read-flow.ts';
+import { compareReadings, DOUBT_ONE_READ, needsSecondRead, seenOnce, turnNote } from '../src/compare.ts';
+import { splitNet, swapLegs } from '../src/edit.ts';
+import { onScale, readSchematic, SECOND_READ_NOTE, THIRD_READ_NOTE, TURNED_NOTE } from '../src/read-flow.ts';
 import type { ReadStep } from '../src/read-flow.ts';
-import { checkReading, NotSchematicError, ReadingError } from '../src/reading.ts';
+import { checkReading, DOUBT_CROSSING, NotSchematicError, ReadingError } from '../src/reading.ts';
 import type { Reading, ReadingResult } from '../src/reading.ts';
 import { validateCircuit } from '../src/validate.ts';
 import { loadCatalogEntries, loadFixture } from './helpers.ts';
@@ -29,8 +29,10 @@ const sure = (): Reading => {
 const connectivity = (c: Circuit) => c.nets.map((n) => [...n.pins].sort().join(' ')).sort();
 const netWith = (c: Circuit, pin: string) => c.nets.find((n) => n.pins.includes(pin));
 
-// A checked read built by hand, for the edge cases. Parts sit 200 apart unless placed.
+// A checked read built by hand, for the edge cases. Parts were seen 200 apart in the photo
+// unless placed.
 function result(parts: Part[], nets: Net[], extra: { supplies?: Supply[]; at?: Record<string, number>; doubts?: Doubt[] } = {}): ReadingResult {
+  const spot = (ref: string, i: number) => ({ x: extra.at?.[ref] ?? 100 + i * 200, y: 100 });
   return {
     circuit: {
       format: CIRCUIT_FORMAT,
@@ -38,7 +40,7 @@ function result(parts: Part[], nets: Net[], extra: { supplies?: Supply[]; at?: R
       supplies: extra.supplies ?? [],
       parts,
       nets,
-      layout: { parts: Object.fromEntries(parts.map((p, i) => [p.ref, { x: extra.at?.[p.ref] ?? 100 + i * 200, y: 100 }])) },
+      layout: { parts: Object.fromEntries(parts.map((p, i) => [p.ref, spot(p.ref, i)])), seen: Object.fromEntries(parts.map((p, i) => [p.ref, [spot(p.ref, i)]])) },
       ...(extra.doubts ? { doubts: extra.doubts } : {}),
     },
     notes: [],
@@ -143,6 +145,49 @@ test('parts are matched by where they sit when the two reads named them differen
   const merged = compareReadings(main, other, catalog);
   assert.deepEqual(connectivity(merged.circuit), ['R1.2 R2.1']);
   assert.equal(merged.circuit.doubts, undefined);
+});
+
+test('parts are matched by where the reads saw them in the photo, not by their layouts, which each read spreads by its own parts', () => {
+  const main = result(resistors(2), [{ name: 'A', pins: ['R1.2', 'R2.1'] }], { at: { R1: 100, R2: 300 } });
+  const other = result(resistors(2), [{ name: 'A', pins: ['R2.2', 'R1.1'] }], { at: { R1: 300, R2: 100 } });
+  other.circuit.layout!.parts = { R1: { x: 660, y: 100 }, R2: { x: 220, y: 100 } };
+  const merged = compareReadings(main, other, catalog);
+  assert.deepEqual(connectivity(merged.circuit), ['R1.2 R2.1']);
+  assert.equal(merged.circuit.doubts, undefined);
+});
+
+test('a part each read has one of is one part, however differently the reads named and placed it', () => {
+  const at = { R1: 100, RS1: 700, R2: 300, R3: 500 };
+  const main = result([{ ref: 'R1', kind: 'resistor', value: '100k' }, { ref: 'RS1', kind: 'resistor', value: '12k' }], [{ name: 'A', pins: ['R1.2', 'RS1.1'] }], { at });
+  const other = result([{ ref: 'R1', kind: 'resistor', value: '100k' }, { ref: 'R2', kind: 'resistor', value: '12k' }], [{ name: 'A', pins: ['R1.2', 'R2.1'] }], { at });
+  const merged = compareReadings(main, other, catalog);
+  assert.deepEqual(merged.circuit.parts.map((p) => p.ref), ['R1', 'RS1']);
+  assert.deepEqual(connectivity(merged.circuit), ['R1.2 RS1.1']);
+
+  // Two of them in one read: which is which can't be told, so both stay.
+  const two = result([...other.circuit.parts, { ref: 'R3', kind: 'resistor', value: '12k' }], [{ name: 'A', pins: ['R1.2', 'R2.1', 'R3.1'] }], { at });
+  assert.equal(compareReadings(main, two, catalog).circuit.parts.length, 4);
+});
+
+test('a polarized part the two reads saw the other way round is one question, not a list of wires', () => {
+  const parts = (kind: Part['kind']): Part[] => [{ ref: 'R1', kind: 'resistor', value: '1k' }, { ref: 'C1', kind, value: '10u' }, { ref: 'R2', kind: 'resistor', value: '2k' }];
+  const legs = (kind: Part['kind']) => (kind === 'capacitor' ? ['1', '2'] : ['+', '-']);
+  for (const kind of ['capacitor-polarized', 'capacitor'] as const) {
+    const [x, y] = legs(kind);
+    const main = result(parts(kind), [{ name: 'A', pins: ['R1.2', `C1.${x}`] }, { name: 'B', pins: [`C1.${y}`, 'R2.1'] }]);
+    const other = result(parts(kind), [{ name: 'A', pins: ['R1.2', `C1.${y}`] }, { name: 'B', pins: [`C1.${x}`, 'R2.1'] }]);
+    const merged = compareReadings(main, other, catalog);
+    assert.deepEqual(connectivity(merged.circuit), connectivity(main.circuit));
+    if (kind === 'capacitor') {
+      // Its legs are alike: nothing to ask.
+      assert.equal(merged.circuit.doubts, undefined);
+      continue;
+    }
+    assert.deepEqual(merged.circuit.doubts, [{ pins: ['C1.+', 'C1.-'], note: turnNote('C1', '+'), turn: true }]);
+    assert.match(merged.circuit.doubts![0].note, /plus leg/);
+    // Turned round, it is as the other read saw it.
+    assert.deepEqual(connectivity(swapLegs({ ...merged.circuit, doubts: undefined }, 'C1.+', 'C1.-')), connectivity(other.circuit));
+  }
 });
 
 test('a part only one read saw is kept with a note, and its wires are not doubted', () => {
@@ -305,4 +350,277 @@ test('cancelling stops the reading, and two unusable reads are refused', async (
   await assert.rejects(readSchematic({ first: async () => firstRead(), second: cancel }, catalog), { name: 'AbortError' });
   await assert.rejects(readSchematic({ first: async () => 'x', second: async () => 'y' }, catalog), ReadingError);
   await assert.rejects(readSchematic({ first: async () => 'x' }, catalog), ReadingError);
+});
+
+// Two lines that cross, as a read gives them: apart, or with a crossing it couldn't make out.
+// `turned` lists the second wire's pins the other way round, as another read might.
+const crossingReading = (unclear: boolean, turned = false): Reading => {
+  const long = [{ ref: 'R3', label: '2' }, { ref: 'R4', label: '1' }, { ref: 'R5', label: '1' }];
+  return {
+    parts: ['R1', 'R2', 'R3', 'R4', 'R5'].map((ref, i) => ({ ref, kind: 'resistor', value: '1k', x: 100 + i * 150, y: 300 })),
+    nets: [
+      { pins: [{ ref: 'R1', label: '2' }, { ref: 'R2', label: '1' }], ...(unclear ? { crossings: ['X1'] } : {}) },
+      { pins: turned ? long.reverse() : long, ...(unclear ? { crossings: ['X1'] } : {}) },
+    ],
+    supplies: [],
+  };
+};
+const crossingRead = (unclear: boolean, turned = false) => checkReading(crossingReading(unclear, turned), catalog);
+
+test('a crossing one read could not make out is asked about as a crossing, whichever read is the main one', () => {
+  for (const [main, other] of [
+    [crossingRead(true), crossingRead(false)],
+    [crossingRead(false), crossingRead(true)],
+  ]) {
+    const merged = compareReadings(main, other, catalog);
+    assert.deepEqual(connectivity(merged.circuit), ['R1.2 R2.1 R3.2 R4.1 R5.1']);
+    assert.deepEqual(merged.circuit.doubts?.map((d) => [d.note, d.away]), [[DOUBT_CROSSING, ['R1.2', 'R2.1']]]);
+    const removed = splitNet(merged.circuit, merged.circuit.nets[0].name, merged.circuit.doubts![0].away!);
+    assert.deepEqual(connectivity(removed), ['R1.2 R2.1', 'R3.2 R4.1 R5.1']);
+  }
+});
+
+test('an unclear crossing is one question when both reads raise it, and a read that joined it does not settle it', () => {
+  const both = compareReadings(crossingRead(true), crossingRead(true, true), catalog);
+  assert.deepEqual(both.circuit.doubts?.map((d) => d.note), [DOUBT_CROSSING]);
+
+  const joined = checkReading({ ...crossingReading(false), nets: [{ pins: crossingReading(false).nets.flatMap((n) => n.pins) }] }, catalog);
+  const merged = compareReadings(joined, crossingRead(true), catalog);
+  assert.deepEqual(merged.circuit.doubts?.map((d) => [d.note, d.away]), [[DOUBT_CROSSING, ['R1.2', 'R2.1']]]);
+});
+
+test('an unclear crossing in the two cheap reads is read once more, and still asked about', async () => {
+  const steps: ReadStep[] = [];
+  const out = await readSchematic(
+    { first: async () => crossingReading(true), twin: async () => crossingReading(true, true), second: async () => crossingReading(false) },
+    catalog,
+    (s) => steps.push(s),
+  );
+  assert.equal(out.reads, 3);
+  assert.deepEqual(steps, ['reading', 'checking', 'rereading', 'comparing']);
+  assert.deepEqual(out.circuit.doubts?.map((d) => d.note), [DOUBT_CROSSING]);
+});
+
+// A page that lies upside down in the photo: read that way up, the wire to pin 7 goes astray in
+// both cheap looks alike, as a transistor's legs do.
+const upsideDown = (): Reading => ({ ...secondRead(), turn: 180 });
+const turnedTo = (turn: number) => async (): Promise<Reading> => ({ ...sure(), turn: turn as Reading['turn'] });
+
+test('a page both cheap looks find turned is turned upright and read again', async () => {
+  const steps: ReadStep[] = [];
+  const turns: number[] = [];
+  const out = await readSchematic(
+    {
+      first: async () => upsideDown(),
+      twin: async () => upsideDown(),
+      second: async () => assert.fail('the closer look is at the turned picture'),
+      photo: { width: 1600, height: 1200 },
+      turned: (turn) => {
+        turns.push(turn);
+        return { first: async () => sure(), twin: async () => sure(), second: async () => assert.fail('no third look was needed'), photo: { width: 1200, height: 1600 } };
+      },
+    },
+    catalog,
+    (s) => steps.push(s),
+  );
+  assert.deepEqual(turns, [180]);
+  assert.equal(out.turn, 180);
+  assert.equal(out.reads, 2);
+  assert.deepEqual(steps, ['reading', 'turning', 'checking']);
+  assert.equal(out.notes[0], TURNED_NOTE);
+  assert.equal(out.circuit.doubts, undefined);
+  assert.deepEqual(connectivity(out.circuit), connectivity(loadFixture('ne555-blinker')));
+
+  // Upright, the two differ: the closer look is at the turned picture too.
+  const closer = await readSchematic(
+    {
+      first: async () => upsideDown(),
+      twin: async () => upsideDown(),
+      second: async () => assert.fail('the closer look is at the turned picture'),
+      turned: () => ({ first: async () => sure(), twin: async () => secondRead(), second: async () => sure() }),
+    },
+    catalog,
+  );
+  assert.equal(closer.turn, 180);
+  assert.equal(closer.reads, 3);
+  assert.deepEqual(closer.notes.slice(0, 2), [TURNED_NOTE, THIRD_READ_NOTE]);
+  assert.deepEqual(connectivity(closer.circuit), connectivity(loadFixture('ne555-blinker')));
+});
+
+test('a page is read as it lies unless every look finds it turned the same way and it can be turned', async () => {
+  const turned = () => assert.fail('the picture is not turned');
+  for (const [first, twin] of [
+    [turnedTo(180), async () => sure()],
+    [turnedTo(90), turnedTo(270)],
+    [turnedTo(45), turnedTo(45)],
+  ]) {
+    const out = await readSchematic({ first, twin, turned }, catalog);
+    assert.equal(out.turn, undefined);
+    assert.equal(out.reads, 2);
+    assert.ok(!out.notes.includes(TURNED_NOTE));
+  }
+  // A pasted answer can't be read again turned.
+  const pasted = await readSchematic({ first: turnedTo(180) }, catalog);
+  assert.equal(pasted.turn, undefined);
+  assert.equal(pasted.reads, 1);
+  // One look failed: the one that answered decides.
+  const one = await readSchematic({ first: () => Promise.reject(new Error('busy')), twin: turnedTo(90), turned: () => ({ first: async () => sure() }) }, catalog);
+  assert.equal(one.turn, 90);
+});
+
+test('turned looks that fail leave the looks there are, and a cancel stops them', async () => {
+  const offline = () => Promise.reject(new Error('busy'));
+  for (const turned of [() => ({ first: offline, twin: offline }), () => assert.fail("the picture couldn't be turned")]) {
+    const out = await readSchematic({ first: turnedTo(180), twin: turnedTo(180), turned }, catalog);
+    assert.equal(out.turn, undefined);
+    assert.equal(out.reads, 2);
+    assert.deepEqual(connectivity(out.circuit), connectivity(loadFixture('ne555-blinker')));
+  }
+  const cancel = () => Promise.reject(new DOMException('Reading was cancelled.', 'AbortError'));
+  await assert.rejects(readSchematic({ first: turnedTo(180), twin: turnedTo(180), turned: () => ({ first: cancel, twin: async () => sure() }) }, catalog), { name: 'AbortError' });
+});
+
+test('a page the quick look finds turned is read upright from the start', async () => {
+  const steps: ReadStep[] = [];
+  const turns: number[] = [];
+  const out = await readSchematic(
+    {
+      orient: async () => ({ turn: 90 }),
+      first: async () => assert.fail('the page is not read as it lies'),
+      twin: async () => assert.fail('the page is not read as it lies'),
+      turned: (turn) => {
+        turns.push(turn);
+        return { first: async () => sure(), twin: async () => sure() };
+      },
+    },
+    catalog,
+    (s) => steps.push(s),
+  );
+  assert.deepEqual(turns, [90]);
+  assert.equal(out.turn, 90);
+  assert.equal(out.reads, 2);
+  assert.deepEqual(steps, ['reading', 'turning', 'checking']);
+  assert.equal(out.notes[0], TURNED_NOTE);
+});
+
+test('a page the quick look turned is read as it lay when the cheap looks all find it still turned', async () => {
+  const still = (turn: number) => async () => ({ ...sure(), turn });
+  // Upright after all: read as it lay, and the turned page is not read closer.
+  const steps: ReadStep[] = [];
+  const turns: number[] = [];
+  const back = await readSchematic(
+    {
+      orient: async () => ({ turn: 180 }),
+      first: async () => sure(),
+      twin: async () => sure(),
+      turned: (turn) => {
+        turns.push(turn);
+        return { first: still(180), twin: still(180), second: async () => assert.fail('the turned page is not read closer') };
+      },
+    },
+    catalog,
+    (s) => steps.push(s),
+  );
+  assert.deepEqual(turns, [180]);
+  assert.equal(back.turn, undefined);
+  assert.equal(back.reads, 2);
+  assert.deepEqual(steps, ['reading', 'turning', 'checking']);
+  assert.ok(!back.notes.includes(TURNED_NOTE));
+
+  // Found turned another way: the looks disagree, so it is read as it lay too, and not turned again.
+  const more: number[] = [];
+  const rest = await readSchematic(
+    {
+      orient: async () => ({ turn: 270 }),
+      first: async () => sure(),
+      twin: async () => sure(),
+      turned: (turn) => {
+        more.push(turn);
+        return { first: still(180), twin: still(180) };
+      },
+    },
+    catalog,
+  );
+  assert.deepEqual(more, [270]);
+  assert.equal(rest.turn, undefined);
+  const notAsItLies = async () => assert.fail('the page is not read as it lies');
+
+  // One cheap look that finds it still turned is not enough.
+  const one = await readSchematic({ orient: async () => ({ turn: 180 }), first: notAsItLies, twin: notAsItLies, turned: () => ({ first: still(180), twin: async () => sure() }) }, catalog);
+  assert.equal(one.turn, 180);
+});
+
+test('a quick look that says upright, fails or makes no sense leaves the page as it lies', async () => {
+  const turned = () => assert.fail('the picture is not turned');
+  for (const orient of [async () => ({ turn: 0 }), async () => ({ turn: 45 }), async () => null, () => Promise.reject(new Error('busy'))]) {
+    const out = await readSchematic({ orient, first: async () => sure(), twin: async () => sure(), turned }, catalog);
+    assert.equal(out.turn, undefined);
+    assert.equal(out.reads, 2);
+  }
+  // Upright by the quick look, but every cheap look finds it turned: it is still turned.
+  const late = await readSchematic({ orient: async () => ({ turn: 0 }), first: turnedTo(180), twin: turnedTo(180), turned: () => ({ first: async () => sure() }) }, catalog);
+  assert.equal(late.turn, 180);
+  // Turned by the quick look, but the turned picture can't be read: it is read as it lies, and not turned twice.
+  let tries = 0;
+  const offline = () => Promise.reject(new Error('busy'));
+  const back = await readSchematic({ orient: async () => ({ turn: 180 }), first: turnedTo(180), twin: turnedTo(180), turned: () => (tries++, { first: offline }) }, catalog);
+  assert.equal(back.turn, undefined);
+  assert.equal(tries, 1);
+  // Where the page can't be turned, there is no quick look.
+  const pasted = await readSchematic({ orient: async () => assert.fail('no quick look'), first: async () => sure() }, catalog);
+  assert.equal(pasted.reads, 1);
+  // A cancel during the quick look stops everything.
+  const cancel = () => Promise.reject(new DOMException('Reading was cancelled.', 'AbortError'));
+  await assert.rejects(readSchematic({ orient: cancel, first: async () => sure(), turned }, catalog), { name: 'AbortError' });
+});
+
+// Two 10k resistors in a row, the left one named first; at is where each was seen.
+const divider = (names: [string, string], at: [number, number][]) => ({
+  parts: names.map((ref, i) => ({ ref, kind: 'resistor', value: '10k', x: at[i][0], y: at[i][1] })),
+  nets: [
+    { label: 'VCC', pins: [{ ref: names[0] }] },
+    { pins: [{ ref: names[0] }, { ref: names[1] }] },
+    { label: 'GND', pins: [{ ref: names[1] }] },
+  ],
+  supplies: [
+    { label: 'VCC', volts: 5 },
+    { label: 'GND', volts: 0 },
+  ],
+});
+
+test('a look that gave its positions in pixels is put on the asked scale, one way or both', () => {
+  const photo = { width: 1600, height: 1200 };
+  const seen = (raw: unknown) => (raw as { parts: { x: number; y: number }[] }).parts.map((p) => [p.x, p.y]);
+  const onTheScale = divider(['R1', 'R2'], [[450, 200], [450, 800]]);
+  // Past 1000 across: that way is pixels. Down, the other look says it is pixels too.
+  assert.deepEqual(seen(onScale(divider(['R1', 'R2'], [[720, 240], [1120, 960]]), [divider(['R1', 'R2'], [[450, 200], [700, 800]])], photo)), [[450, 200], [700, 800]]);
+  // Past 1000 down only, and across already on the scale: only down is turned into it.
+  assert.deepEqual(seen(onScale(divider(['R1', 'R2'], [[450, 240], [450, 1100]]), [onTheScale], photo)), [[450, 200], [450, 917]]);
+  // Within 1000 both ways, but where the other look saw the parts once on the scale.
+  assert.deepEqual(seen(onScale(divider(['R1', 'R2'], [[720, 240], [720, 960]]), [onTheScale], photo)), [[450, 200], [450, 800]]);
+  // A look already on the scale stays as it is, whatever the other looks say.
+  const pixels = divider(['R1', 'R2'], [[720, 240], [720, 960]]);
+  assert.equal(onScale(onTheScale, [pixels], photo), onTheScale);
+  assert.equal(onScale(onTheScale, [], photo), onTheScale);
+  // With no other look and nothing past 1000, or no size of the picture, nothing can be told.
+  assert.equal(onScale(pixels, [], photo), pixels);
+  assert.equal(onScale(pixels, [onTheScale], undefined), pixels);
+  // Past the picture itself: no pixels of it either.
+  const wild = divider(['R1', 'R2'], [[720, 240], [1700, 960]]);
+  assert.equal(onScale(wild, [onTheScale], photo), wild);
+});
+
+test('two looks that agree are matched part by part, though one gave its positions in pixels', async () => {
+  const photo = { width: 1600, height: 1200 };
+  // The other look named the left resistor R2, and gave pixels.
+  const first = async () => divider(['R1', 'R2'], [[450, 200], [450, 800]]);
+  const twin = async () => divider(['R2', 'R1'], [[720, 240], [720, 960]]);
+  const out = await readSchematic({ first, twin, photo }, catalog);
+  assert.equal(out.circuit.doubts, undefined);
+  assert.deepEqual(seenOnce(out.notes), []);
+  assert.deepEqual(connectivity(out.circuit), connectivity(checkReading(await first(), catalog, photo).circuit));
+  // Without the size of the picture, the two can't be matched by place, and the wires disagree.
+  const blind = await readSchematic({ first, twin }, catalog);
+  assert.notDeepEqual(connectivity(blind.circuit), connectivity(out.circuit));
+  assert.ok(blind.notes.some((n) => n.includes('disagree')));
 });

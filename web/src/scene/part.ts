@@ -324,6 +324,24 @@ export function buildPart(kit: ModelKit, part: PartModel, materials: THREE.MeshS
     base.rotation.x = Math.PI / 2;
     base.position.copy(mid).setY(legTop + 0.002);
     g.add(can, top, base);
+  } else if (part.kind === 'lamp') {
+    // A clear T-1 3/4 bulb, 5.6 mm across, on two wire legs that bend in to meet it; inside, the
+    // filament hangs between two posts.
+    const r = 5.6 / 2.54 / 2;
+    const glass = kit.mat(0xf6efd6, { roughness: 0.1, transparent: true, opacity: 0.6 });
+    const filament = kit.mat(0x6b4a2e, { roughness: 0.5 });
+    materials.push(glass, filament);
+    const posts = ([[a, -1, first], [b, 1, second]] as [THREE.Vector3, number, THREE.Material][]).map(([hole, side, material]) => {
+      const top = mid.clone().add(axis.clone().multiplyScalar(side * 0.45));
+      g.add(wire(kit, [hole.clone().setY(foot(part.legs[side < 0 ? 0 : 1])), hole.clone().setY(0.6), top.clone().setY(1.1), top.clone().setY(legTop + 1.5)], material));
+      return top.setY(legTop + 1.5);
+    });
+    const coil = new THREE.CatmullRomCurve3([posts[0], mid.clone().setY(legTop + 1.75), posts[1]]);
+    g.add(new THREE.Mesh(kit.track(new THREE.TubeGeometry(coil, 16, 0.05, 6, false)), filament));
+    const dome = Array.from({ length: 25 }, (_, i) => new THREE.Vector2(Math.cos((i / 24) * (Math.PI / 2)) * r, 1.6 + Math.sin((i / 24) * (Math.PI / 2)) * r));
+    const bulb = new THREE.Mesh(kit.track(new THREE.LatheGeometry([new THREE.Vector2(0.5, 0), new THREE.Vector2(r, 0.3), ...dome], 64)), glass);
+    bulb.position.copy(mid).setY(legTop);
+    g.add(bulb);
   } else if (part.kind === 'photoresistor') {
     // A flat disc with its face up: a line of the sensitive material winds between two metal
     // halves (5.10 x 4.30 mm, 2.00 mm thick, legs 3.40 mm apart, PDV-P8103).

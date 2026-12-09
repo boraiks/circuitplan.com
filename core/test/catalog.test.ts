@@ -81,3 +81,17 @@ test('rejects an entry without a datasheet page', () => {
   delete e.source.pinoutPage;
   assert.throws(() => checkEntry(e), /pinout page/);
 });
+
+test("another maker's names for a pin need their datasheet, and mean that pin alone", () => {
+  const unsourced = ne555();
+  unsourced.pins[3].also = ['RST'];
+  assert.throws(() => checkEntry(unsourced), /alsoReference/);
+  const clash = ne555();
+  clash.source.alsoReference = 'A datasheet, page 1';
+  clash.pins[3].also = ['out'];
+  assert.throws(() => checkEntry(clash), /already pin 3's name/);
+  const sourced = ne555();
+  sourced.source.alsoReference = 'A datasheet, page 1';
+  sourced.pins[3].also = ['RST'];
+  assert.doesNotThrow(() => checkEntry(sourced));
+});

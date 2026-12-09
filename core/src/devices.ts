@@ -267,6 +267,16 @@ export function resolveDevices(raw: Raw, catalog: Catalog, tell: Tell): Raw & { 
     }
     if (family === 'potentiometer') {
       const wiper = ends.find((e) => /^W(IPER)?$/.test(e.label)) ?? ends.find((e) => e.number === 2 || e.label === '2');
+      const endLeg = (e: End) => (e.number === 1 || e.label === '1' ? '1' : e.number === 3 || e.label === '3' ? '3' : undefined);
+      // Two legs and no wiper: a variable resistor, an arrow across a resistor. Its two ends would
+      // make a fixed resistor, so it is one end and the wiper, unless both ends are numbered.
+      if (!wiper && ends.length === 2 && !(endLeg(ends[0]) && endLeg(ends[1]))) {
+        const end = ends.find(endLeg) ?? ends[0];
+        set(end, endLeg(end) ?? '1');
+        set(ends.find((e) => e !== end)!, 'W');
+        tell.note(`${ref} is drawn as a variable resistor, so it uses an end leg and the middle leg (wiper): turning it changes the resistance.`);
+        return;
+      }
       const rest = ends.filter((e) => e !== wiper);
       if (wiper) set(wiper, 'W');
       else if (ends.length > 2) tell.flag(`The middle leg (wiper) of ${ref} wasn't marked. Check its wires.`);

@@ -10,13 +10,15 @@
 import { CIRCUIT_FORMAT, GENERIC_PINS, PART_KINDS } from './circuit.ts';
 import type { Circuit, Doubt, Net, Part, PartKind, SchematicLayout, Supply } from './circuit.ts';
 import { GATES } from './catalog.ts';
-import type { Catalog, CatalogEntry, Gate } from './catalog.ts';
+import type { Catalog, CatalogEntry, Gate, PinType } from './catalog.ts';
+import { isPower } from './chip-units.ts';
 import { isUnnamed, resolveDevices } from './devices.ts';
 import type { DeviceSymbol, Drawn } from './devices.ts';
-import { isObject, labelAgrees, labelNames, listed, matchPart, normNet, normRef, otherName, sameName, text } from './naming.ts';
+import { isLogicChip, isObject, labelAgrees, labelNames, listed, matchPart, normNet, normRef, otherName, sameName, shortFor, text, usualChip } from './naming.ts';
+import { powerFor } from './power.ts';
 import { groupSymbols, isGateName } from './symbols.ts';
 import type { DrawnUnit } from './symbols.ts';
-import { parseValue } from './values.ts';
+import { capacitorValue, DECIMAL_COMMA, parseValue } from './values.ts';
 
 export const READING_FORMAT = 'circuitplan/reading@0';
 
@@ -61,6 +63,9 @@ export interface ReadNet {
   label?: string;
   // Names of generators, probes and meters drawn on the wire.
   marks?: string[];
+  // Where this wire crosses (or nearly meets) another and the reader couldn't tell whether the two
+  // are joined: the same name ("X1") is on both wires.
+  crossings?: string[];
   pins: ReadPin[];
 }
 
@@ -69,8 +74,13 @@ export interface ReadSupply {
   volts: number;
 }
 
+// How far a picture is turned clockwise.
+export type Turn = 90 | 180 | 270;
+
 export interface Reading {
   title?: string;
+  // How far the picture must be turned for the page to stand upright (read-flow.ts turns it).
+  turn?: Turn;
   parts: ReadPart[];
   nets: ReadNet[];
   supplies: ReadSupply[];
@@ -89,11 +99,15 @@ export class ReadingError extends Error {}
 // The picture is no schematic at all: a photo of shoes, say. Nothing about it is worth keeping.
 export class NotSchematicError extends ReadingError {}
 
+// Names of rails above ground: +VDD, +12V, VCC, VDD, VS, V+, VBAT, VIN.
+const RAIL_ABOVE_GROUND = /^(?:\+.+|V\+|VS\+?|V(?:CC|DD|BAT|IN|PP|BB)[A-Z0-9_]*)$/;
+
 export const DOUBT_UNSURE = "The reading wasn't sure about this wire.";
 export const DOUBT_TWO_WIRES = 'The reading put this pin on two different wires.';
+export const DOUBT_CROSSING = "The reading couldn't tell whether these two lines are joined. Keep it if they meet at a dot or a T; remove it if one only crosses the other.";
 
 const KINDS = new Set<PartKind>(PART_KINDS);
-const POLARIZED = new Set<PartKind>(['capacitor-polarized', 'led', 'diode', 'zener', 'photodiode', 'phototransistor', 'microphone']);
+const POLARIZED = new Set<PartKind>(['capacitor-polarized', 'led', 'diode', 'zener', 'photodiode', 'phototransistor', 'microphone', 'battery']);
 
 // How marks on a polarized part's legs are written.
 const POLARITY: Record<string, string> = {
@@ -109,7 +123,7 @@ const COLLECTOR: Record<string, string> = { C: '+', COLLECTOR: '+', E: '-', EMIT
 // "10uF" -> "10u", "4.7 kΩ" -> "4.7k", "10µ" -> "10u", "1 mH" -> "1m". Anything else is kept as printed so
 // the Check screen shows exactly what was read.
 export function normalizeValue(raw: string): string {
-  const s = raw.trim().replace(/\s+/g, '').replace(/[µμ]/g, 'u').replace(/(ohms?|Ω|F|H)$/i, '');
+  const s = raw.trim().replace(/\s+/g, '').replace(DECIMAL_COMMA, '$1.$2').replace(/[µμ]/g, 'u').replace(/(ohms?|Ω|F|H)$/i, '').replace(/^\./, '0.');
   return parseValue(s) === undefined ? raw.trim() : s;
 }
 
@@ -137,9 +151,13 @@ function chipPin(ref: string, entry: CatalogEntry, number: number | undefined, l
     if (same.length === 1) return { pin: same[0].name };
     const hits = pins.filter((p) => labelNames(label, p));
     if (hits.length === 1) return { pin: hits[0].name };
-    // Three legs have so few names that another one for the same leg (VIN for IN) is clear.
-    const other = entry.family ? pins.filter((p) => otherName(label, p)) : [];
-    if (other.length === 1) return { pin: other[0].name };
+    // Three legs have so few names that another one for the same leg (VIN for IN) is clear. On a
+    // chip another name (RST for RESET), or the name written short (THRS for THRES), only proposes
+    // a pin: the wire is kept and asked about, not left out.
+    const other = pins.filter((p) => otherName(label, p));
+    if (other.length === 1 && entry.family) return { pin: other[0].name };
+    const short = other.length ? other : pins.filter((p) => shortFor(label, p.name));
+    if (short.length === 1) return { pin: short[0].name, doubt: `This pin is labelled ${label} on the schematic; it was taken for ${short[0].name}, pin ${short[0].number} of the ${entry.id}.` };
     return { problem: `Couldn't tell which pin of ${ref} "${label}" is; a wire to it was left out.` };
   }
   return { problem: `A wire to ${ref} had no pin number or label; it was left out.` };
@@ -150,7 +168,30 @@ function checkShape(raw: unknown): { parts: unknown[]; nets: unknown[]; supplies
   if (raw.schematic === false) throw new NotSchematicError("This doesn't look like a schematic.");
   if (!Array.isArray(raw.parts) || raw.parts.length === 0) throw new ReadingError('No parts were read.');
   if (!Array.isArray(raw.nets)) throw new ReadingError('No wires were read.');
-  return { parts: raw.parts, nets: raw.nets, supplies: Array.isArray(raw.supplies) ? raw.supplies : [], title: text(raw.title) };
+  return { parts: raw.parts, nets: onceEach(raw.nets), supplies: Array.isArray(raw.supplies) ? raw.supplies : [], title: text(raw.title) };
+}
+
+// A wire written twice, end for end, is one wire. It counts only when an end names one pin (a
+// number, or a label such as Q): a gate's "in" takes the next free input each time, so the second
+// copy would use up a gate's other input. Two wires between unlabelled legs are kept, as two
+// resistors side by side have.
+function onceEach(nets: unknown[]): unknown[] {
+  const seen = new Map<string, Record<string, unknown>>();
+  return nets.flatMap((n) => {
+    if (!isObject(n) || !Array.isArray(n.pins)) return [n];
+    const ends = n.pins.filter(isObject);
+    const one = ends.some((p) => typeof p.number === 'number' || !['', 'IN'].includes(text(p.label).toUpperCase()));
+    if (!one) return [n];
+    const key = ends.map((p) => `${normRef(p.ref)}|${text(p.label).toUpperCase()}|${typeof p.number === 'number' ? p.number : ''}`).sort().join(' ');
+    const first = seen.get(key);
+    if (!first) {
+      const copy = { ...n };
+      seen.set(key, copy);
+      return [copy];
+    }
+    if (!text(first.label) && text(n.label)) first.label = n.label;
+    return [];
+  });
 }
 
 // Jacks, sockets and headers (J1, CN2) are where wires leave the board, and a breadboard has no
@@ -207,17 +248,79 @@ function offBoard<T extends { parts: unknown[]; nets: unknown[]; supplies: unkno
   return { ...raw, parts: raw.parts.filter((p) => !away(p)), nets };
 }
 
+// A wire that ends at an arrow saying where it goes: "TO PIN6" is pin 6 of the same chip, and
+// "TO V+" is the wire named V+.
+function arrowsTo<T extends { parts: unknown[]; nets: unknown[]; supplies: unknown[] }>(raw: T, note: (text: string) => void): T {
+  type RawNet = Record<string, unknown> & { pins: unknown[] };
+  const TO = /^TO(?:\s+|(?=[+-]))(.+)$/i;
+  const nets: RawNet[] = raw.nets.filter((n): n is RawNet => isObject(n) && Array.isArray(n.pins)).map((n) => ({ ...n, pins: [...n.pins] }));
+  const chips = new Set(raw.parts.flatMap((p) => (isObject(p) && p.kind === 'ic' ? [normRef(p.ref)] : [])));
+  const gone = new Set<RawNet>();
+  const list = (n: RawNet, key: string) => (Array.isArray(n[key]) ? (n[key] as unknown[]) : []);
+  const into = (from: RawNet, to: RawNet) => {
+    to.pins.push(...from.pins);
+    for (const key of ['crossings', 'marks']) if (list(from, key).length) to[key] = [...list(to, key), ...list(from, key)];
+    gone.add(from);
+  };
+  const other = (net: RawNet, ok: (n: RawNet) => boolean) => nets.find((n) => n !== net && !gone.has(n) && ok(n));
+  for (const net of nets) {
+    const said = text(net.label);
+    const pin = /^TO\s*PIN\s*(\d+)$/i.exec(said);
+    if (pin) {
+      const here = [...new Set(net.pins.flatMap((p) => (isObject(p) && chips.has(normRef(p.ref)) ? [normRef(p.ref)] : [])))];
+      const ref = here.length === 1 ? here[0] : here.length === 0 && chips.size === 1 ? [...chips][0] : undefined;
+      if (!ref) continue;
+      const number = Number(pin[1]);
+      delete net.label;
+      const there = other(net, (n) => n.pins.some((p) => isObject(p) && normRef(p.ref) === ref && (p.number === number || text(p.label) === pin[1])));
+      if (there) into(net, there);
+      else net.pins.push({ ref, number });
+      note(`"${said}" is read as a wire to ${ref} pin ${number}.`);
+      continue;
+    }
+    const to = TO.exec(said);
+    if (!to) continue;
+    net.label = to[1];
+    const there = other(net, (n) => normNet(text(n.label)) === normNet(to[1]));
+    if (there) into(net, there);
+  }
+  const supplies = raw.supplies.map((s) => (isObject(s) && TO.test(text(s.label)) ? { ...s, label: TO.exec(text(s.label))![1] } : s));
+  return { ...raw, nets: nets.filter((n) => !gone.has(n)), supplies };
+}
+
+// A logic drawing marks its supply "1(VCC)" and its ground "0(GND)": logic high and low, not
+// volts. A supply read as 1 V on a page of logic chips that all need more, and all run on 5 V,
+// is 5 V.
+function logicHigh<T extends { parts: unknown[]; supplies: unknown[] }>(raw: T, catalog: Catalog, flag: (text: string) => void): T {
+  const chips = new Set<CatalogEntry>();
+  for (const p of raw.parts) {
+    const printed = isObject(p) ? text(p.partNumber) : '';
+    const entry = printed ? (matchPart(printed, catalog).entry ?? usualChip(printed, catalog)) : undefined;
+    if (entry?.limits?.supplyVolts) chips.add(entry);
+  }
+  const runOn5 = (e: CatalogEntry) => e.limits!.supplyVolts!.min > 1 && e.limits!.supplyVolts!.min <= 5 && e.limits!.supplyVolts!.max >= 5;
+  if (![...chips].some(isLogicChip) || ![...chips].every(runOn5)) return raw;
+  const supplies = raw.supplies.map((s) => {
+    const name = isObject(s) ? normNet(text(s.label)) : '';
+    if (!isObject(s) || s.volts !== 1 || !name) return s;
+    const ids = [...chips].map((e) => e.id);
+    flag(`${name} was read as 1 V, but on a logic drawing a 1 means high, not 1 V. ${listed(ids)} ${ids.length === 1 ? 'runs' : 'run'} on 5 V, so ${name} is +5 V. Check it.`);
+    return { ...s, volts: 5 };
+  });
+  return { ...raw, supplies };
+}
+
 // `photo` is the size of the picture, when known: positions in an answer run from 0 to 1000
 // both across and down, whatever its proportions.
 export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: number; height: number }): ReadingResult {
   const notes: string[] = [];
-  const asDrawn = offBoard(checkShape(raw), catalog, (t) => notes.push(t));
   const doubts: Doubt[] = [];
   let unclear = 0;
   const flag = (text: string) => {
     notes.push(text);
     unclear++;
   };
+  const asDrawn = logicHigh(offBoard(arrowsTo(checkShape(raw), (t) => notes.push(t)), catalog, (t) => notes.push(t)), catalog, flag);
 
   // Transistors, buttons and the like become their catalog parts, and gates and op-amps drawn
   // one by one the chips they are part of.
@@ -262,7 +365,11 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
 
     const out: Part = { ref, kind };
     if (kind === 'ic') {
-      const { entry, widened } = matchPart(part.partNumber ?? '', catalog);
+      const found = matchPart(part.partNumber ?? '', catalog);
+      const usual = found.entry || !part.partNumber ? undefined : usualChip(part.partNumber, catalog);
+      const entry = found.entry ?? usual;
+      const widened = found.widened;
+      if (usual) flag(`${ref} is marked "${part.partNumber}" with no part number, so it is built with the ${usual.id}, the usual ${usual.description.toLowerCase()}. If yours is another chip, change it.`);
       if (entry) {
         out.part = entry.id;
         entries.set(ref, entry);
@@ -275,7 +382,8 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
       }
       if (part.unsure && part.partNumber) flag(`The part number of ${ref} was hard to read (read as ${part.partNumber}). Check it.`);
     } else if (part.value) {
-      out.value = kind === 'led' ? part.value.toLowerCase() : normalizeValue(part.value);
+      const printed = kind === 'capacitor' || kind === 'capacitor-polarized' ? capacitorValue(part.value) : part.value;
+      out.value = kind === 'led' ? printed.toLowerCase() : normalizeValue(printed);
       if (part.unsure) flag(`The value of ${ref} was hard to read (read as ${part.value}). Check it.`);
     }
     parts.push(out);
@@ -330,6 +438,49 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
     }
   });
 
+  // A pin number written twice on a chip, once on a supply wire, while a power pin of that kind is
+  // drawn nowhere: that end is the undrawn pin, as a 555 drawn with "4" twice and no 8 has its VCC
+  // pin on the supply. It is asked about. Any other pin on two wires joins them below, and that
+  // join is asked about.
+  const volts = new Map(shape.supplies.flatMap((s) => (isObject(s) && typeof s.volts === 'number' ? [[normNet(text(s.label)), s.volts] as const] : [])));
+  const railOf = (net: number, besides: End[]): PinType | undefined => {
+    for (const e of ends) {
+      if (e.net !== net || besides.includes(e)) continue;
+      const pin = e.pin === undefined ? undefined : entries.get(e.ref)?.pins.find((p) => p.name === e.pin);
+      if (pin && isPower(pin)) return pin.type;
+      if (read.get(e.ref)!.kind === 'battery' && (e.mark === '+' || e.mark === '-')) return e.mark === '+' ? 'supply' : 'ground';
+    }
+    const label = netLabels[net];
+    const v = volts.get(label);
+    if (v !== undefined) return v > 0 ? 'supply' : v < 0 ? 'negative-supply' : 'ground';
+    if (['GND', '0V', 'VSS'].includes(label)) return 'ground';
+    if (['VCC', 'VDD', 'V+'].includes(label) || /^\+\d/.test(label)) return 'supply';
+    if (['VEE', 'V-'].includes(label) || /^-\d/.test(label)) return 'negative-supply';
+    return undefined;
+  };
+  for (const [ref, entry] of entries) {
+    const mine = ends.filter((e) => e.ref === ref);
+    const undrawn = entry.pins.filter((p) => isPower(p) && !mine.some((e) => e.pin === p.name));
+    for (const pin of entry.pins) {
+      const on = mine.filter((e) => e.pin === pin.name);
+      const wires = [...new Set(on.map((e) => e.net))];
+      if (wires.length !== 2) continue;
+      const fits = wires.flatMap((net) => {
+        const rail = railOf(net, on);
+        return undrawn.filter((p) => p.type === rail).map((p) => ({ net, p }));
+      });
+      if (fits.length !== 1) continue;
+      const { net, p } = fits[0];
+      undrawn.splice(undrawn.indexOf(p), 1);
+      for (const e of on) {
+        if (e.net !== net) continue;
+        e.pin = p.name;
+        e.unsure = true;
+        e.mark = `Pin ${pin.number} of ${ref} is written twice on the schematic and pin ${p.number} nowhere, so the ${pin.number} on this wire was taken for pin ${p.number} (${p.name}).`;
+      }
+    }
+  }
+
   // Hand out the legs of two-terminal parts.
   const twoLegged = new Map<string, End[]>();
   for (const e of ends) {
@@ -358,7 +509,7 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
     }
     const unmarked = unique.filter((e) => !e.pin);
     if (POLARIZED.has(kind) && unmarked.length === 2) {
-      flag(`The ${kind === 'capacitor-polarized' || kind === 'microphone' ? '+' : kind === 'phototransistor' ? 'collector' : 'anode'} leg of ${ref} wasn't marked on the schematic. Check which way round it goes.`);
+      flag(`The ${kind === 'capacitor-polarized' || kind === 'microphone' || kind === 'battery' ? '+' : kind === 'phototransistor' ? 'collector' : 'anode'} leg of ${ref} wasn't marked on the schematic. Check which way round it goes.`);
     }
     for (const e of unmarked) {
       const free = legs.find((l) => !taken.has(l));
@@ -369,10 +520,51 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
     for (const e of list) if (!unique.includes(e)) e.pin = undefined;
   }
 
-  // Nets. A pin the reading put on two wires joins them, and that join is doubted.
-  const nets: { name: string; pins: string[]; printed?: string }[] = [];
   // Two ground symbols are one ground, also when they were read as two wires.
   const supplyLabels = new Set(['GND', 'VSS', '0V', ...shape.supplies.flatMap((s) => (isObject(s) ? [normNet(text(s.label))] : []))]);
+
+  // Lines the reader couldn't tell were joined where they cross: the same crossing name on two
+  // wires. They are joined here and the join is doubted below, so the student says which it is.
+  // Each join hangs one wire (with whatever already hangs off it) off the other, and removing the
+  // join takes exactly that away again. A supply never leaves, and two supplies are never joined.
+  const pinsOn = (net: number) => [...new Set(ends.filter((e) => e.net === net && e.pin).map((e) => `${e.ref}.${e.pin}`))];
+  const hangsOff = new Map<number, number>();
+  const top = (net: number) => {
+    while (hangsOff.has(net)) net = hangsOff.get(net)!;
+    return net;
+  };
+  const under = (root: number) =>
+    shape.nets.flatMap((_, net) => {
+      for (let at: number | undefined = net; at !== undefined; at = hangsOff.get(at)) if (at === root) return [net];
+      return [];
+    });
+  const byName = new Map<string, number[]>();
+  shape.nets.forEach((item, net) => {
+    if (!isObject(item) || !Array.isArray(item.crossings)) return;
+    for (const name of new Set(item.crossings.map(normRef).filter(Boolean))) byName.set(name, [...(byName.get(name) ?? []), net]);
+  });
+  const crossed: { near: number; far: number; away: number }[] = [];
+  for (const [first, ...rest] of byName.values()) {
+    for (const other of rest) {
+      const x = top(first);
+      const y = top(other);
+      if (x === y) continue;
+      const weigh = (root: number) => {
+        const list = under(root);
+        return { supply: list.some((n) => supplyLabels.has(netLabels[n])), named: list.some((n) => !!netLabels[n]), pins: [...new Set(list.flatMap(pinsOn))].sort() };
+      };
+      const a = weigh(x);
+      const b = weigh(y);
+      if ((a.supply && b.supply) || !a.pins.length || !b.pins.length) continue;
+      // The wire that stays: a supply, else a named wire, else the one with more pins.
+      const xStays = a.supply !== b.supply ? a.supply : a.named !== b.named ? a.named : a.pins.length !== b.pins.length ? a.pins.length > b.pins.length : a.pins[0] < b.pins[0];
+      hangsOff.set(xStays ? y : x, xStays ? x : y);
+      crossed.push(xStays ? { near: first, far: other, away: y } : { near: other, far: first, away: x });
+    }
+  }
+
+  // Nets. A pin the reading put on two wires joins them, and that join is doubted.
+  const nets: { name: string; pins: string[]; printed?: string }[] = [];
   const netOf = new Map<string, number>();
   const used = new Set<string>();
   const nameFor = (label: string) => {
@@ -386,7 +578,7 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
     return `N${n}`;
   };
   shape.nets.forEach((_, netIndex) => {
-    const mine = ends.filter((e) => e.net === netIndex && e.pin);
+    const mine = ends.filter((e) => top(e.net) === netIndex && e.pin);
     const pins = [...new Set(mine.map((e) => `${e.ref}.${e.pin}`))];
     if (pins.length === 0) return;
     const shared = pins.find((p) => netOf.has(p));
@@ -420,6 +612,15 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
       doubts.push({ pins: [anchorPin, pin], note: e.mark && read.get(e.ref)!.kind === 'ic' ? e.mark : DOUBT_UNSURE, away: [pin] });
     }
   });
+  for (const { near, far, away } of crossed) {
+    const leaving = new Set(under(away).flatMap(pinsOn));
+    const from = pinsOn(near).find((p) => !leaving.has(p));
+    const to = pinsOn(far).find((p) => leaving.has(p));
+    if (!from || !to || netOf.get(from) !== netOf.get(to)) continue;
+    const net = nets[netOf.get(from)!];
+    const gone = net.pins.filter((p) => leaving.has(p));
+    if (gone.length < net.pins.length) doubts.push({ pins: [from, to], note: DOUBT_CROSSING, away: gone });
+  }
 
   // Supplies. Ground is 0 V by definition, even when the reading didn't list it.
   const supplies: Supply[] = [];
@@ -428,6 +629,12 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
     const label = normNet(text(item.label));
     const volts = item.volts;
     if (!label || typeof volts !== 'number' || !Number.isFinite(volts)) continue;
+    // A rail named as one above ground (+VDD, VCC) read as 0 V had no voltage printed, and the
+    // reading had to give a number. It is no supply, so it isn't joined to ground.
+    if (volts === 0 && RAIL_ABOVE_GROUND.test(label)) {
+      flag(`${label} has no voltage on the schematic, so it isn't taken for a supply.`);
+      continue;
+    }
     if (!nets.some((n) => n.name === label)) {
       flag(`The supply ${label} isn't joined to any wire that was read.`);
       continue;
@@ -469,6 +676,28 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
       return `${names.join(', ')} (${volts > 0 ? '+' : ''}${volts} V)`;
     });
     notes.push(`Supplies with the same voltage are joined into one: ${list.join('; ')}.`);
+  }
+
+  // A chip drawn as a box whose power pins aren't drawn gets them, as a chip drawn gate by gate
+  // does: logic diagrams leave them out, and KiCad hides them on its 74xx symbols. Only from
+  // supplies the drawing has.
+  const powered = new Map<string, { refs: string[]; pins: number }>();
+  for (const [ref, entry] of supplies.length ? entries : []) {
+    if (entry.family) continue;
+    const plan = powerFor(entry, (p) => nets.some((n) => n.pins.includes(`${ref}.${p.name}`)), supplies, 'GND');
+    if (!plan.joins.length) continue;
+    if (plan.added) supplies.push(plan.added);
+    for (const { pin, net } of plan.joins) {
+      const at = nets.find((n) => n.name === net);
+      if (at) at.pins.push(`${ref}.${pin.name}`);
+      else nets.push({ name: net, pins: [`${ref}.${pin.name}`] });
+      if (net === 'GND' && !supplies.some((x) => x.volts === 0)) supplies.push({ net: 'GND', volts: 0 });
+    }
+    powered.set(plan.how, { refs: [...(powered.get(plan.how)?.refs ?? []), ref], pins: plan.joins.length });
+  }
+  for (const [how, { refs, pins }] of powered) {
+    const many = pins > 1 || refs.length > 1;
+    notes.push(`The power ${many ? 'pins' : 'pin'} of ${listed(refs)} ${many ? "aren't" : "isn't"} drawn: ${how}.`);
   }
 
   // Names printed at wires (A, VIN, OUT): where the circuit meets switches, signals and meters.
@@ -551,7 +780,7 @@ function layoutFrom(parts: WholePart[], entries: Map<string, CatalogEntry>, unit
   const seen: NonNullable<SchematicLayout['seen']> = {};
   const layout: SchematicLayout = { parts: {}, seen };
   const taken = new Set<string>();
-  const drawnSizes = parts.flatMap((p) => units.get(p.ref)?.map((u) => ({ x: u.x, y: u.y, ...ROOM.gate })) ?? [{ x: p.x, y: p.y, ...(symbols.has(p.ref) && symbols.get(p.ref) !== 'display' ? ROOM.gate : p.kind === 'ic' ? ROOM.chip : p.rotation === 90 || p.rotation === 270 ? ROOM.upright : ROOM.flat) }]);
+  const drawnSizes = parts.flatMap((p) => units.get(p.ref)?.map((u) => ({ x: u.x, y: u.y, ...(u.gate ? ROOM.gate : ROOM.chip) })) ?? [{ x: p.x, y: p.y, ...(symbols.has(p.ref) && symbols.get(p.ref) !== 'display' ? ROOM.gate : p.kind === 'ic' ? ROOM.chip : p.rotation === 90 || p.rotation === 270 ? ROOM.upright : ROOM.flat) }]);
   const size = 0.6 * spread(drawnSizes, tall);
   const onGrid = (at: { x: number; y: number }) => ({ x: Math.round((at.x * size) / 10) * 10 + 100, y: Math.round((at.y * size * tall) / 10) * 10 + 100 });
   const spot = (at: { x: number; y: number }, step: number) => {
@@ -567,7 +796,7 @@ function layoutFrom(parts: WholePart[], entries: Map<string, CatalogEntry>, unit
     if (spots.every((p) => p.x !== 500 || p.y !== 500)) seen[part.ref] = spots.map(({ x, y }) => ({ x, y }));
     if (drawn) {
       // Drawn piece by piece; the chip itself is in the middle of them.
-      (layout.units ??= {})[part.ref] = drawn.map((d) => ({ unit: d.unit, gate: d.gate, ...spot(d, 60), ...(d.rotation ? { rot: d.rotation } : {}) }));
+      (layout.units ??= {})[part.ref] = drawn.map((d) => ({ unit: d.unit, ...(d.gate ? { gate: d.gate } : {}), ...spot(d, d.gate ? 60 : 90), ...(d.rotation ? { rot: d.rotation } : {}) }));
       layout.parts[part.ref] = onGrid(part);
       continue;
     }

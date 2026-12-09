@@ -22,6 +22,8 @@ export const KIND_NAME: Record<string, string> = {
   photodiode: 'Photodiode',
   phototransistor: 'Phototransistor',
   microphone: 'Microphone',
+  battery: 'Battery',
+  lamp: 'Lamp',
   led: 'LED',
   diode: 'Diode',
   ic: 'Chip',
@@ -46,7 +48,7 @@ export const KIND_NAME: Record<string, string> = {
   controller: 'Controller board',
 };
 export const kindInWords = (kind: string): string => (KIND_NAME[kind] ?? '').replace(/^(?!LED|MOSFET|JFET|SCR|PUT|UJT)./, (a) => a.toLowerCase());
-const EXAMPLE: Partial<Record<PartKind, string>> = { capacitor: '100n', 'capacitor-polarized': '10u', inductor: '10m', diode: '1N4148', zener: '5V1', diac: 'DB3' };
+const EXAMPLE: Partial<Record<PartKind, string>> = { battery: '9V', lamp: '6V', capacitor: '100n', 'capacitor-polarized': '10u', inductor: '10m', diode: '1N4148', zener: '5V1', diac: 'DB3' };
 // Values that are in most kits, to pick instead of typing.
 const USUAL: Partial<Record<PartKind, string[]>> = {
   resistor: ['220', '330', '1k', '4k7', '10k', '100k'],
@@ -56,9 +58,10 @@ const USUAL: Partial<Record<PartKind, string[]>> = {
   thermistor: ['10k'],
   diode: ['1N4148', '1N4007'],
   zener: ['3V3', '5V1'],
+  battery: ['1.5V', '3V', '4.5V', '9V'],
   ic: ['1k', '10k', '100k'],
 };
-const TWO_LEGS: PartKind[] = ['resistor', 'capacitor', 'capacitor-polarized', 'inductor', 'led', 'diode', 'zener', 'photoresistor', 'thermistor', 'diac', 'photodiode', 'phototransistor', 'microphone'];
+const TWO_LEGS: PartKind[] = ['resistor', 'capacitor', 'capacitor-polarized', 'inductor', 'led', 'diode', 'zener', 'photoresistor', 'thermistor', 'diac', 'photodiode', 'phototransistor', 'microphone', 'lamp', 'battery'];
 // Their part number says what they are. Of the others there is one kind each.
 export const byNumber = (family: Family | undefined): boolean => legsDiffer(family) || family === 'regulator' || family === 'sensor' || family === 'controller';
 
@@ -191,7 +194,7 @@ export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, 
       ) : (
         (part.kind !== 'ic' || entry?.family === 'potentiometer') && (
           <label className="field">
-            <span>{part.kind === 'diode' ? 'Type' : 'Value'}</span>
+            <span>{part.kind === 'diode' ? 'Type' : part.kind === 'battery' || part.kind === 'lamp' ? 'Voltage' : 'Value'}</span>
             <input
               className="mono"
               value={draft}

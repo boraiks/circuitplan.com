@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseValue } from '../src/values.ts';
+import { capacitorValue, parseValue, plausibleValue } from '../src/values.ts';
 
 const close = (actual: number | undefined, expected: number) => {
   assert.ok(actual !== undefined, `expected ${expected}, got undefined`);
@@ -19,6 +19,14 @@ test('reads resistor values', () => {
   close(parseValue('10 kohm'), 10000);
 });
 
+test('reads a comma for the decimal point, but not a thousands comma', () => {
+  close(parseValue('4,7k'), 4700);
+  close(parseValue('4,7 kΩ'), 4700);
+  close(parseValue('0,47µF'), 0.47e-6);
+  close(parseValue('2,2'), 2.2);
+  assert.equal(parseValue('1,000'), undefined);
+});
+
 test('reads capacitor values', () => {
   close(parseValue('10u'), 10e-6);
   close(parseValue('10uF'), 10e-6);
@@ -26,6 +34,8 @@ test('reads capacitor values', () => {
   close(parseValue('100n'), 100e-9);
   close(parseValue('22pF'), 22e-12);
   close(parseValue('4n7'), 4.7e-9);
+  close(parseValue('.01uF'), 10e-9);
+  close(parseValue('.1µF'), 100e-9);
 });
 
 test('keeps mega and milli apart', () => {
@@ -38,4 +48,16 @@ test('rejects what it cannot read', () => {
   assert.equal(parseValue('red'), undefined);
   assert.equal(parseValue('1kk'), undefined);
   assert.equal(parseValue('k1'), undefined);
+  assert.equal(parseValue('.'), undefined);
+  assert.equal(parseValue('1.'), undefined);
+});
+
+test('a capacitor written the old way: MF and MFD are microfarads, MMF picofarads, and M alone is MF', () => {
+  assert.deepEqual(['22M', '10MFD', '.01 mfd', '4,7MF', '100MMF', '22m', '22uF', '470'].map(capacitorValue), ['22u', '10u', '.01u', '4,7u', '100p', '22m', '22uF', '470']);
+  // A voltage rating after the value is no part of it.
+  assert.deepEqual(['10uF 16V', '100u/25V', '470µF,35V', '10uF16V', '22MFD 50 VDC', '16V', '4V7'].map(capacitorValue), ['10uF', '100u', '470µF', '10uF', '22u', '16V', '4V7']);
+  assert.equal(plausibleValue('capacitor-polarized', '22M'), false);
+  assert.equal(plausibleValue('capacitor-polarized', '22u'), true);
+  assert.equal(plausibleValue('resistor', '22M'), true);
+  assert.equal(plausibleValue('led', 'red'), true);
 });

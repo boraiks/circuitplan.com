@@ -2,6 +2,7 @@
 // Every problem here is something a wrong reading or a wrong edit can produce,
 // so each one is reported, never silently fixed.
 
+import { batteryIssues } from './battery.ts';
 import { CIRCUIT_FORMAT, GENERIC_PINS, parsePinRef } from './circuit.ts';
 import type { Circuit, Part } from './circuit.ts';
 import { isUnnamed } from './devices.ts';
@@ -22,7 +23,9 @@ export type IssueCode =
   | 'BAD_VALUE'
   | 'UNVERIFIED_PART'
   | 'UNCONNECTED_PIN'
-  | 'SHORTED_PART';
+  | 'SHORTED_PART'
+  | 'BATTERY_CLASH'
+  | 'LOOSE_BATTERY';
 
 export interface Issue {
   code: IssueCode;
@@ -158,6 +161,9 @@ export function validateCircuit(circuit: Circuit, catalog: PinCatalog): Issue[] 
       issues.push({ code: 'SHORTED_PART', ref: part.ref, net: a, message: `Both legs of ${part.ref} are on the same wire, so it does nothing. Check its wires.` });
     }
   }
+
+  // A battery left in the circuit is one that couldn't be turned into supplies (battery.ts).
+  issues.push(...batteryIssues(circuit));
 
   return issues;
 }

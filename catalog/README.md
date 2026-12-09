@@ -6,7 +6,7 @@ switch, DIP switch, relay, 7-segment display, buzzer, speaker). Pin numbers and 
 file says which page they were read on. Where the feet of each package go on the board is in
 `core/src/packages.ts`. `basics.json` lists what any maker makes the same way: resistors,
 capacitors, diodes, LEDs, inductors, photoresistors, thermistors, diacs, photodiodes, phototransistors,
-electret microphones.
+electret microphones, small bulbs.
 
 A wide chip (`"wide": true`, most chips with 24 pins or more) has its two rows 15.24 mm apart. It
 still sits across the middle of the board, with its legs in rows c and g and its body over rows
@@ -25,6 +25,7 @@ Some fields are there for the app, and are not printed in a pin table:
 | --- | --- |
 | `printedAs` | other names schematics use for the part. The student always gets a note about it |
 | `unit` | which gate or op-amp a pin belongs to, read off its name |
+| `also` | other names other makers print for a pin, such as I0 for D0 on a 74151, so a schematic drawn from their datasheet is read right. `source.alsoReference` names those datasheets and pages |
 | `gate` | what each of those is (NAND, op-amp, comparator, amplifier...), so schematics drawn gate by gate can be built with it |
 | `usual` | this part comes first when there is a choice, because labs use it most |
 | `openOutput` | the output only pulls down, so it needs a resistor up to the supply |

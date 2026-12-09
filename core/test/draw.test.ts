@@ -97,6 +97,13 @@ test('a wire has one name, and a leg with a name needs no wire', () => {
   assert.deepEqual(nameWire(c, 'R1.2').terminals, [{ name: 'IN', pin: 'R1.1' }]);
 });
 
+test('two wires with the same name are one wire, as labels are on any schematic', () => {
+  let c = nameWire(disconnectPin(led(), 'R1.1'), 'R1.1', 'IN');
+  c = nameWire(c, 'D1.A', 'IN');
+  assert.deepEqual(c.nets.find((n) => n.pins.includes('D1.A'))?.pins.toSorted(), ['D1.A', 'R1.1', 'R1.2']);
+  assert.deepEqual(c.terminals, [{ name: 'IN', pin: 'D1.A' }]);
+});
+
 test('a part goes where it is put', () => {
   const { circuit, ref } = addPart(led(), 'capacitor', '100n', undefined, undefined, { x: -30, y: 70 });
   assert.deepEqual(circuit.layout?.parts[ref], { x: -30, y: 70, rot: 90 });

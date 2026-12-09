@@ -215,6 +215,8 @@ function roleOf(libId: string, value: string, pinCount: number, catalog: Catalog
   const lib = colon >= 0 ? libId.slice(0, colon) : '';
   const name = colon >= 0 ? libId.slice(colon + 1) : libId;
   const n = name.toUpperCase();
+  // A battery is a part the student sees and checks; it powers the rails when it is built (battery.ts).
+  if (pinCount === 2 && /^BATTERY/.test(n)) return { is: 'part', kind: 'battery' };
   if (SOURCE.test(n) || /^BATTERY/.test(n)) return { is: 'source', current: false };
   if (CURRENT.test(n)) return { is: 'source', current: true };
   if (/^(MOUNTINGHOLE|FIDUCIAL|PWR_FLAG|NETTIE|LOGO|HOLE)/.test(n) || lib === 'Mechanical' || lib === 'Graphic') return { is: 'skip' };
@@ -258,6 +260,7 @@ function roleOf(libId: string, value: string, pinCount: number, catalog: Catalog
   if (/^SW_(SPST|SPDT|SLIDE|TOGGLE)/.test(n)) return { is: 'part', kind: 'switch' };
   if (/^BUZZER/.test(n)) return { is: 'part', kind: 'buzzer' };
   if (two && /^(SPEAKER|LOUDSPEAKER)(_|$)/.test(n)) return { is: 'part', kind: 'speaker' };
+  if (two && /^LAMP(_|$)/.test(n)) return { is: 'part', kind: 'lamp' };
   if (/TRIAC/.test(n)) return { is: 'part', kind: 'triac' };
   if (/^(Q_)?PUT(_|$)/.test(n)) return { is: 'part', kind: 'put' };
   if (/UJT/.test(n)) return { is: 'part', kind: 'ujt' };
@@ -653,10 +656,10 @@ export function readKicad(text: string, title: string, catalog: Catalog = NO_CAT
           label = name === 'A' || name === 'ANODE' ? 'A' : name === 'K' || name === 'CATHODE' ? 'K' : undefined;
         } else if (kind === 'phototransistor') {
           label = name === 'C' || name === 'COLLECTOR' ? 'C' : name === 'E' || name === 'EMITTER' ? 'E' : undefined;
-        } else if (kind === 'microphone') {
+        } else if (kind === 'microphone' || kind === 'battery') {
           // Only a printed + or -: which number a library gives the plus pin is not the same everywhere.
           label = name === '+' || name === '-' ? name : undefined;
-        } else if (!['resistor', 'capacitor', 'inductor', 'photoresistor', 'thermistor', 'diac'].includes(kind)) {
+        } else if (!['resistor', 'capacitor', 'inductor', 'photoresistor', 'thermistor', 'diac', 'lamp'].includes(kind)) {
           // Transistors, potentiometers, switches, displays, buzzers: by the names of their ends.
           // A transistor symbol's numbers are the symbol's own, not the part's legs.
           label = cleanName(x.pin.name) || (threeLegged(kind) ? undefined : x.pin.number) || undefined;
@@ -691,6 +694,10 @@ export function readKicad(text: string, title: string, catalog: Catalog = NO_CAT
       } else if (['resistor', 'capacitor', 'capacitor-polarized', 'inductor'].includes(kind)) {
         const typed = passiveValue(hasValue || isParams(value) ? value : '', p.props, kind);
         if (typed) part.value = typed;
+      } else if (kind === 'battery' || kind === 'lamp') {
+        // Its voltage, if the file gives one; "Battery_Cell" is the symbol's name, not a value.
+        const v = kind === 'battery' ? sourceVolts(p.props, libName) : dcVolts(value);
+        if (v !== undefined && v > 0) part.value = `${v}V`;
       } else if (kind !== 'ic' && !threeLegged(kind) && own) part.value = own;
       if (ends.length === 2 && kind !== 'ic') {
         const first = ends.find((e) => e.pin.label === '+' || e.pin.label === 'A' || e.pin.label === 'C') ?? ends[0];

@@ -8,6 +8,7 @@ import { placeCircuit } from '../../core/src/place.ts';
 import type { Placement, WireStyle } from '../../core/src/place.ts';
 import { buildSteps } from '../../core/src/steps.ts';
 import { verifyPlacement } from '../../core/src/verify.ts';
+import { EXAMPLES } from './examples.ts';
 import type { PartKind } from '../../core/src/circuit.ts';
 import basicsFile from '../../catalog/basics.json';
 import plannedFile from '../../catalog/planned.json';
@@ -34,12 +35,8 @@ export interface Example {
   name: string;
   circuit: Circuit;
 }
-export const examples: Example[] = [
-  { name: 'First light', circuit: firstLight as unknown as Circuit },
-  { name: 'LED blinker', circuit: sampleCircuit },
-  { name: 'Two-LED flasher', circuit: flasher as unknown as Circuit },
-  { name: 'Arduino blink', circuit: arduinoBlink as unknown as Circuit },
-];
+const exampleCircuits: Record<string, unknown> = { 'first-light': firstLight, 'ne555-blinker': blinker, 'two-led-flasher': flasher, 'arduino-blink': arduinoBlink };
+export const examples: Example[] = EXAMPLES.map((e) => ({ name: e.name, circuit: exampleCircuits[e.file] as Circuit }));
 
 // Parts without a catalog file of their own: any maker's resistor, LED and so on.
 export interface Basic {

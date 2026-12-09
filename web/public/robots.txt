@@ -1,0 +1,7 @@
+# Search engines and AI assistants may read every page.
+User-agent: *
+Content-Signal: search=yes, ai-input=yes
+Allow: /
+Disallow: /api/
+
+Sitemap: https://circuitplan.com/sitemap.xml

@@ -10,6 +10,9 @@
   "assets": {
     "directory": "web/dist",
     "binding": "ASSETS",
+    // /about is about.html, and an address with nothing there is a 404, not the app.
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none",
     "run_worker_first": ["/api/*", "/mcp"]
   },
   "durable_objects": {

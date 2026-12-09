@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ANSWER_SHAPE, CLOSER_MODEL, handleRead, looksFrom, MODEL } from '../read.ts';
+import { ANSWER_SHAPE, CLOSER_MODEL, handleRead, looksFrom, MODEL, TURN_SHAPE } from '../read.ts';
 import type { ReadEnv } from '../read.ts';
 
 const KEY = 'test-key-not-real';
@@ -83,6 +83,7 @@ test('two cheap looks, asked in different words, and a closer one by a stronger 
   assert.notEqual(words[0], words[1]);
   for (const w of words) assert.match(w, /not a schematic, give empty lists/);
   assert.deepEqual(looksFrom({ CLOSER_MODEL: 'other', CLOSER_EFFORT: 'low', READ_EFFORT: 'huge' }), {
+    0: { model: MODEL, effort: 'low' },
     1: { model: MODEL, effort: 'medium' },
     2: { model: MODEL, effort: 'medium' },
     3: { model: 'other', effort: 'low' },
@@ -92,8 +93,19 @@ test('two cheap looks, asked in different words, and a closer one by a stronger 
 test('each look is paid for as what it is', async () => {
   const paid: number[] = [];
   const { fake } = provider(200, message(JSON.stringify(READING)));
-  for (const look of [1, 2, 3]) await handleRead(post({ image: JPEG, look }), { ANTHROPIC_API_KEY: KEY }, { take: async (l) => paid.push(l) > 0, fetch: fake });
-  assert.deepEqual(paid, [1, 2, 3]);
+  for (const look of [0, 1, 2, 3]) await handleRead(post({ image: JPEG, look }), { ANTHROPIC_API_KEY: KEY }, { take: async (l) => paid.push(l) > 0, fetch: fake });
+  assert.deepEqual(paid, [0, 1, 2, 3]);
+});
+
+test('the quick look asks only which way the page lies, briefly, with little thought', async () => {
+  const { json, sent } = await ask(post({ image: JPEG, look: 0 }), { body: message('{"turn":180}') });
+  assert.deepEqual(json, { reading: { turn: 180 } });
+  const { body } = sent[0];
+  assert.equal(body.model, MODEL);
+  assert.deepEqual(body.output_config, { effort: 'low', format: { type: 'json_schema', schema: TURN_SHAPE } });
+  assert.ok(body.max_tokens <= 4000);
+  assert.match(JSON.stringify(body.system), /which way the page lies/);
+  assert.doesNotMatch(body.messages[0].content[1].text, /give empty lists/);
 });
 
 test('the shape keeps to what the provider takes', () => {

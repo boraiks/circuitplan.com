@@ -195,6 +195,25 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
           </>
         );
       }
+      case 'battery':
+        // A 9 V battery: its two snaps on top, the small round one plus.
+        return (
+          <>
+            <rect x={20} y={10} width={24} height={32} rx={2} {...s} fill="#2b2d30" />
+            <rect x={20.8} y={22} width={22.4} height={9} fill="#d9a12b" />
+            <rect x={24} y={5} width={6} height={5} rx={1.5} {...s} fill="#c3c7cc" />
+            <path d="M35 5H41L42.5 7.5L41 10H35L33.5 7.5Z" {...s} fill="#c3c7cc" />
+          </>
+        );
+      case 'lamp':
+        // A small clear bulb on two wire legs, its filament inside.
+        return (
+          <>
+            <path d="M28 31L27 43M36 31L37 43" {...s} />
+            <path d="M23 31V18a9 9 0 0 1 18 0V31Z" {...s} fill="#f4efd8" />
+            <path d="M29 31V21M35 31V21M29 21C30 17 34 17 35 21" fill="none" stroke="#e8743b" strokeWidth={1.4} strokeLinecap="round" />
+          </>
+        );
       case 'microphone':
         // A metal can with felt on top, on two short pins.
         return (
