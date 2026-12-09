@@ -68,9 +68,11 @@ export type Sort = (typeof SORTS)[number];
 
 // POST /api/community/mark: a circuit someone built and found working, or one that should not be
 // on the community page. Unknown when it is not on the page.
+// With undo, takes back the one this network made today: not-marked when it made none.
 export interface MarkRequest {
   code: string;
   mark: 'built' | 'report';
+  undo?: boolean;
 }
-export type MarkAnswer = { built: number } | { reported: true } | { error: 'unknown' | 'broken' | 'limit' | 'off' | 'bad-request' };
+export type MarkAnswer = { built: number } | { reported: true } | { undone: true } | { error: 'unknown' | 'broken' | 'limit' | 'not-marked' | 'off' | 'bad-request' };
 export type CommunityAnswer = { circuits: Posted[]; more: boolean } | { error: 'off' };

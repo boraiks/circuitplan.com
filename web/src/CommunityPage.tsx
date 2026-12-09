@@ -1,5 +1,6 @@
 // Circuits people posted from the Share button, the newest first or the most built. One opens on
-// the Check screen, as any shared link does. A post this browser reported is not shown to it again.
+// the Check screen, as any shared link does. A post this browser reported is not shown to it again,
+// only a note with a way to take the report back.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
@@ -8,7 +9,7 @@ import { fromShareCode } from '../../core/src/share.ts';
 import { TOPICS } from '../../server/protocol.ts';
 import type { Posted, Sort, Topic } from '../../server/protocol.ts';
 import { MiniSchematic } from './check/MiniSchematic.tsx';
-import { communityPage, isMarked, markCircuit, partsLine } from './community.ts';
+import { communityPage, isMarked, markCircuit, partsLine, unmarkCircuit } from './community.ts';
 import { catalog } from './data.ts';
 
 const SearchIcon = () => (
@@ -41,14 +42,21 @@ const FlagIcon = () => (
 function PostCard({ post, onOpen }: { post: Posted; onOpen: (code: string) => void }) {
   // Drawn here from the circuit itself; undefined while it is being read, null if it can't be.
   const [circuit, setCircuit] = useState<Circuit | null>();
-  const [report, setReport] = useState<'' | 'sure' | 'sending' | 'done' | 'hidden'>('');
+  const [report, setReport] = useState<'' | 'sure' | 'sending' | 'reported' | 'undoing'>('');
+  // Reported on an earlier visit; and taking it back found no server.
+  const [earlier, setEarlier] = useState(false);
+  const [off, setOff] = useState(false);
   useEffect(() => {
     let gone = false;
     fromShareCode(post.code, catalog).then(
       (c) => !gone && setCircuit(c),
       () => !gone && setCircuit(null),
     );
-    void isMarked(post.code, 'report').then((yes) => !gone && yes && setReport('hidden'));
+    void isMarked(post.code, 'report').then((yes) => {
+      if (gone || !yes) return;
+      setEarlier(true);
+      setReport('reported');
+    });
     return () => {
       gone = true;
     };
@@ -62,7 +70,15 @@ function PostCard({ post, onOpen }: { post: Posted; onOpen: (code: string) => vo
   const send = async () => {
     setReport('sending');
     await markCircuit(post.code, 'report');
-    setReport('done');
+    setReport('reported');
+  };
+  const undo = async () => {
+    setReport('undoing');
+    const answer = await unmarkCircuit(post.code, 'report');
+    const failed = 'error' in answer && answer.error === 'off';
+    setOff(failed);
+    setReport(failed ? 'reported' : '');
+    if (!failed) setEarlier(false);
   };
   // The short link opens it anywhere; a plain click opens it here without loading the page again.
   const open = (e: MouseEvent) => {
@@ -70,11 +86,13 @@ function PostCard({ post, onOpen }: { post: Posted; onOpen: (code: string) => vo
     e.preventDefault();
     onOpen(post.code);
   };
-  if (report === 'hidden') return null;
-  if (report === 'done') {
+  if (report === 'reported' || report === 'undoing') {
     return (
       <li className="post post-gone" role="status">
-        Reported, thank you. We look at every report, and you won’t see this post again.
+        <span>{off ? 'CircuitPlan can’t be reached. Try again in a moment.' : earlier ? 'You reported this post.' : 'Reported, thank you. We look at every report.'}</span>
+        <button className="btn small" onClick={undo} disabled={report === 'undoing'}>
+          Undo
+        </button>
       </li>
     );
   }

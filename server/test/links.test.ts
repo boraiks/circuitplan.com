@@ -5,6 +5,7 @@ import { createCatalog } from '../../core/src/catalog.ts';
 import { fromShareCode, toShareCode } from '../../core/src/share.ts';
 import { loadCatalogEntries, loadFixture } from '../../core/test/helpers.ts';
 import { handleCommunity, handleLink, handleMark, MAX_REQUEST, openLink, PAGE, REPORTS_TO_HIDE, titleOf } from '../links.ts';
+import type { MarkOptions } from '../links.ts';
 import type { Database } from '../links.ts';
 import type { CommunityAnswer, MarkAnswer, Posted } from '../protocol.ts';
 import { d1On } from '../sqlite.ts';
@@ -164,8 +165,10 @@ test('the community comes a page at a time', async () => {
   assert.deepEqual(off, { error: 'off' });
 });
 
-const mark = async (db: Database, code: string, kind: string, take = async () => true) => {
-  const r = await handleMark(new Request('https://circuitplan.com/api/community/mark', { method: 'POST', body: JSON.stringify({ code, mark: kind }) }), { db, catalog: async () => catalog, take });
+const mark = async (db: Database, code: string, kind: string, more: { take?: MarkOptions['take']; giveBack?: MarkOptions['giveBack']; undo?: unknown } = {}) => {
+  const { take = async () => true, giveBack = async () => true, undo } = more;
+  const body = JSON.stringify({ code, mark: kind, ...(undo !== undefined ? { undo } : {}) });
+  const r = await handleMark(new Request('https://circuitplan.com/api/community/mark', { method: 'POST', body }), { db, catalog: async () => catalog, take, giveBack });
   return { status: r.status, body: (await r.json()) as MarkAnswer };
 };
 
@@ -177,14 +180,14 @@ test('a posted circuit that works when built is counted, and can be put first', 
   await posting(db, code, 'Blinker', ['Timer']);
   await posting(db, light, 'First light', [], new Date('2026-12-11T09:00:00Z'));
   const taken: string[] = [];
-  assert.deepEqual((await mark(db, code, 'built', async (name: string, kind: string) => (taken.push(`${kind} ${name}`), true))).body, { built: 1 });
+  assert.deepEqual((await mark(db, code, 'built', { take: async (name, kind) => (taken.push(`${kind} ${name}`), true) })).body, { built: 1 });
   // Found by what the circuit is, so an older link to it counts too.
   assert.deepEqual((await mark(db, `0${Buffer.from(JSON.stringify(blinker)).toString('base64url')}`, 'built')).body, { built: 2 });
   assert.match(taken[0], /^built [0-9A-Za-z]{7}$/);
   assert.deepEqual((await community(db)).circuits.map((c) => [c.title, c.built]), [['First light', 0], ['Blinker', 2]]);
   assert.deepEqual((await community(db, '?sort=built')).circuits.map((c) => c.title), ['Blinker', 'First light']);
   // A network that marked it today, or a circuit that isn't posted or was changed: nothing counted.
-  assert.deepEqual(await mark(db, code, 'built', async () => false), { status: 429, body: { error: 'limit' } });
+  assert.deepEqual(await mark(db, code, 'built', { take: async () => false }), { status: 429, body: { error: 'limit' } });
   assert.deepEqual((await mark(db, await toShareCode({ ...blinker, title: 'Changed' }), 'built')).body, { error: 'unknown' });
   assert.equal((await mark(db, '2nonsense', 'built')).status, 400);
   assert.equal((await mark(db, code, 'like')).status, 400);
@@ -206,4 +209,26 @@ test('enough reports hide a post until it is looked at', async () => {
   db.sqlite.prepare('UPDATE links SET listed = 2 WHERE name = ?').run(name!);
   await mark(db, code, 'report');
   assert.equal((await community(db)).circuits.length, 1);
+});
+
+test('a report made by mistake can be taken back the same day', async () => {
+  const db = databaseOf();
+  const code = await toShareCode(loadFixture('ne555-blinker'));
+  const { name } = await posting(db, code, 'Blinker', []);
+  for (let i = 0; i < REPORTS_TO_HIDE; i++) await mark(db, code, 'report');
+  assert.deepEqual((await community(db)).circuits, []);
+  // Even while its reports hide it: taken back, it is shown again.
+  const given: string[] = [];
+  assert.deepEqual((await mark(db, code, 'report', { undo: true, giveBack: async (n, kind) => (given.push(`${kind} ${n}`), true) })).body, { undone: true });
+  assert.deepEqual(given, [`report ${name}`]);
+  assert.equal((await community(db)).circuits.length, 1);
+  // Only what this network marked today, and never below none.
+  assert.deepEqual(await mark(db, code, 'report', { undo: true, giveBack: async () => false }), { status: 409, body: { error: 'not-marked' } });
+  db.sqlite.prepare('UPDATE links SET reports = 0 WHERE name = ?').run(name!);
+  await mark(db, code, 'report', { undo: true });
+  assert.equal(db.rows().get(name!)!.reports, 0);
+  assert.equal((await mark(db, code, 'report', { undo: 'yes' })).status, 400);
+  // A post taken off for good has nothing to take back.
+  db.sqlite.prepare('UPDATE links SET listed = -1 WHERE name = ?').run(name!);
+  assert.deepEqual((await mark(db, code, 'report', { undo: true })).body, { error: 'unknown' });
 });

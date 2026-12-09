@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CAPS, capsFrom, nameFor, networkOf, PRICE, spend } from '../limits.ts';
+import { CAPS, capsFrom, giveBack, nameFor, networkOf, PRICE, spend } from '../limits.ts';
 
 const counts = () => {
   const kept = new Map<string, number>();
@@ -12,6 +12,18 @@ test('a network has its share of the day, and another network still has its own'
   const caps = { network: 2, everyone: 10 };
   assert.deepEqual([await spend(day, 'a', caps, 1), await spend(day, 'a', caps, 1), await spend(day, 'a', caps, 1)], [true, true, false]);
   assert.equal(await spend(day, 'b', caps, 1), true);
+});
+
+test('only what a network took can be given back, and then taken again', async () => {
+  const day = counts();
+  const caps = { network: 1, everyone: 10 };
+  assert.equal(await giveBack(day, 'a', 1), false);
+  assert.equal(await spend(day, 'a', caps, 1), true);
+  assert.equal(await spend(day, 'a', caps, 1), false);
+  assert.equal(await giveBack(day, 'b', 1), false);
+  assert.equal(await giveBack(day, 'a', 1), true);
+  assert.equal(await giveBack(day, 'a', 1), false);
+  assert.deepEqual([day.get('all'), await spend(day, 'a', caps, 1)], [0, true]);
 });
 
 test('the limit for everyone holds however many networks ask, and a refused look costs nothing', async () => {

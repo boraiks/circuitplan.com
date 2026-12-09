@@ -109,7 +109,7 @@ export function linksInDev(): Plugin {
     });
     mount(middlewares, '/api/community/mark', async (req, res) => {
       const gone = new AbortController();
-      await answer(res, await handleMark(await asRequest(req, '/api/community/mark', gone.signal), { db, catalog, take: async () => true }));
+      await answer(res, await handleMark(await asRequest(req, '/api/community/mark', gone.signal), { db, catalog, take: async () => true, giveBack: async () => true }));
     });
     mount(middlewares, '/api/community', async (req, res) => answer(res, await handleCommunity(new URL(`http://${req.headers.host}/api/community${req.url ?? ''}`), db)));
     middlewares.use('/s', (req, res, next) => {

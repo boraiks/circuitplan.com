@@ -5,7 +5,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { deleteOld, handleKeep, KEEP_CAPS } from './keep.ts';
 import type { Bucket } from './keep.ts';
-import { capsFrom, nameFor, PRICE, spend } from './limits.ts';
+import { capsFrom, giveBack, nameFor, PRICE, spend } from './limits.ts';
 import { handleCommunity, handleLink, handleMark, LINK_CAPS, MARK_CAPS, openLink } from './links.ts';
 import type { Database } from './links.ts';
 import type { Caps } from './limits.ts';
@@ -48,6 +48,12 @@ export class Reads extends DurableObject<Env> {
     return spend({ get: (k) => storage.get<number>(k), put: (k, n) => storage.put(k, n) }, network, caps, cents);
   }
 
+  // Something taken by mistake, such as a report.
+  async giveBack(network: string, cents: number): Promise<boolean> {
+    const { storage } = this.ctx;
+    return giveBack({ get: (k) => storage.get<number>(k), put: (k, n) => storage.put(k, n) }, network, cents);
+  }
+
   // The day is over.
   async alarm(): Promise<void> {
     await this.ctx.storage.deleteAll();
@@ -64,10 +70,13 @@ export default {
     const day = new Date().toISOString().slice(0, 10);
     // No count, no read: when the counts can't be reached, nothing is spent. `about` counts one
     // thing for the network apart, such as one post it marked.
-    const take = async (counts: string, caps: Caps, amount: number, about = '') => {
+    const networkName = async () => {
       const address = request.headers.get('cf-connecting-ip');
-      if (!address) return false;
-      const network = await nameFor(address, day, env.ANTHROPIC_API_KEY ?? '');
+      return address ? nameFor(address, day, env.ANTHROPIC_API_KEY ?? '') : undefined;
+    };
+    const take = async (counts: string, caps: Caps, amount: number, about = '') => {
+      const network = await networkName();
+      if (!network) return false;
       return env.READS.getByName(counts).take(`${network}${about}`, caps, amount);
     };
     if (pathname === '/mcp') {
@@ -88,6 +97,11 @@ export default {
         catalog: async () => (await libraryOf(env, request.url)).catalog,
         // Once a day for each post and network, and only so many a day for each network.
         take: async (name, mark) => (await take(`marked ${day}`, { network: 1, everyone: Infinity }, 1, ` ${mark} ${name}`)) && take(`marks ${day}`, MARK_CAPS, 1),
+        // What it may mark today is not given back, so marking and taking back again and again stops.
+        giveBack: async (name, mark) => {
+          const network = await networkName();
+          return !!network && env.READS.getByName(`marked ${day}`).giveBack(`${network} ${mark} ${name}`, 1);
+        },
       });
     }
     if (pathname === '/api/keep') {

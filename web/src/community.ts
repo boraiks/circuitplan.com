@@ -48,31 +48,45 @@ async function markOf(code: string, mark: MarkRequest['mark']): Promise<string> 
   return `${mark} ${[...hash.slice(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
 }
 export const isMarked = async (code: string, mark: MarkRequest['mark']): Promise<boolean> => markedHere().includes(await markOf(code, mark));
+const keepMarked = (list: string[]) => {
+  try {
+    localStorage.setItem(MARKED, JSON.stringify(list.slice(-500)));
+  } catch {
+    // Then it may be asked again; the server counts it once a day.
+  }
+};
+
+const sendMark = async (request: MarkRequest): Promise<MarkAnswer> => {
+  try {
+    const r = await fetch('/api/community/mark', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(request),
+      signal: AbortSignal.timeout(WAIT),
+    });
+    return (await r.json()) as MarkAnswer;
+  } catch {
+    return { error: 'off' };
+  }
+};
 
 // Says a circuit works, or reports it. Once from each browser: a second time answers as if it was
 // asked before, without asking the server.
 export async function markCircuit(code: string, mark: MarkRequest['mark']): Promise<MarkAnswer> {
   const key = await markOf(code, mark);
   if (markedHere().includes(key)) return { error: 'limit' };
-  try {
-    const r = await fetch('/api/community/mark', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ code, mark }),
-      signal: AbortSignal.timeout(WAIT),
-    });
-    const answer = (await r.json()) as MarkAnswer;
-    if (!('error' in answer) || answer.error === 'limit') {
-      try {
-        localStorage.setItem(MARKED, JSON.stringify([...markedHere(), key].slice(-500)));
-      } catch {
-        // Then it may be asked again; the server counts it once a day.
-      }
-    }
-    return answer;
-  } catch {
-    return { error: 'off' };
-  }
+  const answer = await sendMark({ code, mark });
+  if (!('error' in answer) || answer.error === 'limit') keepMarked([...markedHere(), key]);
+  return answer;
+}
+
+// Takes a mark back. The server takes back only one this network made today; this browser forgets
+// it either way, unless the server can't be reached.
+export async function unmarkCircuit(code: string, mark: MarkRequest['mark']): Promise<MarkAnswer> {
+  const key = await markOf(code, mark);
+  const answer = await sendMark({ code, mark, undo: true });
+  if (!('error' in answer) || answer.error !== 'off') keepMarked(markedHere().filter((k) => k !== key));
+  return answer;
 }
 
 // The topics ticked to begin with: what the parts say, the more telling first.

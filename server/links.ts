@@ -5,7 +5,7 @@
 //
 // A circuit can also be posted, and is then on the community page at once. Whoever builds it can
 // say it works, and anyone can report it: one that REPORTS_TO_HIDE networks report is hidden until
-// it is looked at. By hand, in the database: listed = -1 takes it off for good (it can't be posted
+// it is looked at. A mark made by mistake can be taken back the same day. By hand, in the database: listed = -1 takes it off for good (it can't be posted
 // again), listed = 2 keeps it on whatever the reports, and reports = 0 shows it again.
 //
 // The long link still works without any of this, and the site falls back on it.
@@ -218,13 +218,15 @@ export interface MarkOptions {
   // Takes one mark of this kind on this post for the network asking, and one of what it may mark
   // today. False when it marked this one already, or has used up the day.
   take: (name: string, mark: MarkRequest['mark']) => Promise<boolean>;
+  // Gives back the mark this network made on this post today. False when it made none.
+  giveBack: (name: string, mark: MarkRequest['mark']) => Promise<boolean>;
 }
 
 const marked = (body: MarkAnswer, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
 // POST /api/community/mark with { code, mark }: the circuit is found by what it is, so a circuit
 // changed after it was opened is not the one posted, and is not counted.
-export async function handleMark(request: Request, { db, catalog, take }: MarkOptions): Promise<Response> {
+export async function handleMark(request: Request, { db, catalog, take, giveBack }: MarkOptions): Promise<Response> {
   if (!db) return marked({ error: 'off' }, 503);
   if (request.method !== 'POST') return marked({ error: 'bad-request' }, 405);
   if (Number(request.headers.get('content-length') ?? 0) > MAX_REQUEST) return marked({ error: 'bad-request' }, 413);
@@ -236,8 +238,8 @@ export async function handleMark(request: Request, { db, catalog, take }: MarkOp
   } catch {
     return marked({ error: 'bad-request' }, 400);
   }
-  const { code, mark } = body;
-  if (typeof code !== 'string' || (mark !== 'built' && mark !== 'report')) return marked({ error: 'bad-request' }, 400);
+  const { code, mark, undo = false } = body;
+  if (typeof code !== 'string' || (mark !== 'built' && mark !== 'report') || typeof undo !== 'boolean') return marked({ error: 'bad-request' }, 400);
   let plain;
   try {
     plain = await toShareCode(await fromShareCode(code, await catalog()));
@@ -248,10 +250,17 @@ export async function handleMark(request: Request, { db, catalog, take }: MarkOp
   const long = await nameOf(plain);
   let name: string | undefined;
   for (let size = SHORTEST; size <= LONGEST && !name; size++) {
-    const row = await db.prepare(`SELECT code FROM links WHERE name = ? AND ${SHOWN}`).bind(long.slice(0, size)).first<{ code: string }>();
+    // A post its reports hid can still have one taken back.
+    const row = await db.prepare(`SELECT code FROM links WHERE name = ? AND ${undo ? 'listed >= 1' : SHOWN}`).bind(long.slice(0, size)).first<{ code: string }>();
     if (row?.code === plain) name = long.slice(0, size);
   }
   if (!name) return marked({ error: 'unknown' }, 404);
+  const column = mark === 'built' ? 'built' : 'reports';
+  if (undo) {
+    if (!(await giveBack(name, mark))) return marked({ error: 'not-marked' }, 409);
+    await db.prepare(`UPDATE links SET ${column} = MAX(${column} - 1, 0) WHERE name = ?`).bind(name).run();
+    return marked({ undone: true });
+  }
   if (!(await take(name, mark))) return marked({ error: 'limit' }, 429);
   if (mark === 'report') {
     await db.prepare('UPDATE links SET reports = reports + 1 WHERE name = ?').bind(name).run();

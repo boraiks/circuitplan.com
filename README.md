@@ -56,7 +56,7 @@ your photo before you build.
 - **A community of circuits.** After sharing, you can post the circuit with a title and up to three topics.
   It shows on the Community page at once, where anyone can search the posts, open one and build it.
   Whoever builds it can say it works, so the circuits that work for others can be put first, and a post that
-  doesn't belong there can be reported.
+  doesn't belong there can be reported (and the report taken back the same day, if it was a slip).
 
 ## How well photos are read
 

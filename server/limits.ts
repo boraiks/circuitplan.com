@@ -39,6 +39,16 @@ export async function spend(counts: Counts, network: string, caps: Caps, cents: 
   return true;
 }
 
+// Gives back what was taken, if the network has that much on the day's count.
+export async function giveBack(counts: Counts, network: string, cents: number): Promise<boolean> {
+  const own = (await counts.get(`n:${network}`)) ?? 0;
+  if (own < cents) return false;
+  const all = (await counts.get('all')) ?? 0;
+  await counts.put('all', Math.max(0, all - cents));
+  await counts.put(`n:${network}`, own - cents);
+  return true;
+}
+
 // The part of an address that stands for one network: an IPv6 connection has a whole block of
 // addresses to itself.
 export function networkOf(address: string): string {
