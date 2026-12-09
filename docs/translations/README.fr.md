@@ -75,8 +75,6 @@ connexion, en comparant avec des réponses écrites à la main avant la premièr
 | --- | --- | --- |
 | Composants bien lus (F1) | 93,6 % | 98,3 % |
 | Connexions bien lues (F1) | 99,0 % | 98,8 % |
-| Schéma entièrement juste à la première lecture | 55 % | 92 % |
-| Schéma entièrement juste après les questions de l'étape « Vérifiez » | 73 % | 100 % |
 
 - La précision ci-dessus est la moyenne des deux scores F1. Le F1 compte dans les deux sens : tout ce qui est
   là est trouvé, et rien n'est ajouté qui n'y est pas.

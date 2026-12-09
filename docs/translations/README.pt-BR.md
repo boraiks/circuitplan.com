@@ -73,8 +73,6 @@ ligação, comparando com respostas escritas à mão antes da primeira leitura.
 | --- | --- | --- |
 | Componentes lidos certo (F1) | 93,6% | 98,3% |
 | Ligações lidas certo (F1) | 99,0% | 98,8% |
-| Esquema inteiro certo na primeira leitura | 55% | 92% |
-| Esquema inteiro certo depois das perguntas da etapa Confira | 73% | 100% |
 
 - O acerto acima é a média das duas notas F1. O F1 conta os dois lados: tudo o que está lá é encontrado, e
   nada que não esteja lá é adicionado.

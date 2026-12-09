@@ -66,8 +66,6 @@ connection, against answers written by hand before the first read.
 | --- | --- | --- |
 | Parts read right (F1) | 93.6% | 98.3% |
 | Connections read right (F1) | 99.0% | 98.8% |
-| Whole schematic right on the first read | 55% | 92% |
-| Whole schematic right after the Check screen's questions | 73% | 100% |
 
 - The accuracy above is the average of the two F1 scores. F1 counts both sides: every part or connection
   that is there is found, and nothing is added that isn't.

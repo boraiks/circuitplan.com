@@ -75,8 +75,6 @@ Verbindung für Verbindung, verglichen mit Lösungen, die vor dem ersten Lesen v
 | --- | --- | --- |
 | Bauteile richtig gelesen (F1) | 93,6 % | 98,3 % |
 | Verbindungen richtig gelesen (F1) | 99,0 % | 98,8 % |
-| Ganzer Schaltplan beim ersten Lesen richtig | 55 % | 92 % |
-| Ganzer Schaltplan nach den Rückfragen im Schritt „Prüfen“ richtig | 73 % | 100 % |
 
 - Die Genauigkeit oben ist der Mittelwert der beiden F1-Werte. F1 zählt beide Seiten: Alles, was da ist, wird
   gefunden, und nichts wird hinzugefügt, was nicht da ist.

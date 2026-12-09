@@ -73,8 +73,6 @@ conexión, frente a respuestas escritas a mano antes de la primera lectura.
 | --- | --- | --- |
 | Componentes bien leídos (F1) | 93,6 % | 98,3 % |
 | Conexiones bien leídas (F1) | 99,0 % | 98,8 % |
-| Esquema completo correcto en la primera lectura | 55 % | 92 % |
-| Esquema completo correcto tras las preguntas del paso Revisa | 73 % | 100 % |
 
 - El acierto de arriba es el promedio de los dos valores F1. F1 cuenta en ambos sentidos: se encuentra todo lo
   que hay y no se añade nada que no esté.

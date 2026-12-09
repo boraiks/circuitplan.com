@@ -73,8 +73,6 @@ okumadan önce elle yazılmış cevaplarla tek tek karşılaştırıldı.
 | --- | --- | --- |
 | Doğru okunan parçalar (F1) | %93,6 | %98,3 |
 | Doğru okunan bağlantılar (F1) | %99,0 | %98,8 |
-| İlk okumada tamamen doğru okunan şemalar | %55 | %92 |
-| Kontrol et adımındaki sorulardan sonra tamamen doğru olan şemalar | %73 | %100 |
 
 - Yukarıdaki doğruluk, iki F1 puanının ortalamasıdır. F1 iki yönü de sayar: orada olan her şey bulunur ve
   olmayan hiçbir şey eklenmez.
