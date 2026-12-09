@@ -1,6 +1,6 @@
 # CircuitPlan
 
-> CircuitPlan is a free, open-source web app that turns a schematic (a photo of a lab sheet, a screenshot, an LTspice .asc file or a KiCad .kicad_sch file) into a breadboard layout built one step at a time in 3D. It is made for electronics lab classes and makers. No account is needed.
+> CircuitPlan is a free, open-source web app that turns a schematic (a photo of a lab sheet, a screenshot, an LTspice .asc file, a KiCad .kicad_sch file or a SPICE netlist) into a breadboard layout built one step at a time in 3D. It is made for electronics lab classes and makers. No account is needed.
 
 How it works: Snap (take a photo of the schematic or open a file), Check (see what was read next to the photo, one part at a time, and fix anything read wrong), Build (every leg gets a hole, the parts go in one by one in 3D, and a checklist comes before the power goes on). Photos are read with Claude (Anthropic); files are read in the browser without AI.
 

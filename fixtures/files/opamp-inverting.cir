@@ -1,0 +1,10 @@
+Inverting amplifier, gain -10
+.include uA741.lib
+VCC vcc 0 12
+VEE 0 vee 12
+VIN in 0 SIN(0 0.5 1k) AC 1
+R1 in inv 10k
+R2 inv out 100k
+XU1 0 inv vcc vee out uA741
+.tran 0 5m
+.end

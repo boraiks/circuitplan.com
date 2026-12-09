@@ -217,8 +217,25 @@ test('import_schematic reads LTspice and KiCad files without AI', async () => {
   assert.ok(sch.circuit.parts.some((p: { part?: string }) => p.part === 'NE555P'));
   // Sent without its name.
   assert.equal((await call('import_schematic', { text: fixture('files/ne555-blinker.kicad_sch') })).from, 'KiCad');
-  assert.match(await refused('import_schematic', { name: 'board.kicad_pcb', text: '(kicad_pcb)' }), /\.asc or a KiCad \.kicad_sch/);
+  assert.match(await refused('import_schematic', { name: 'board.kicad_pcb', text: '(kicad_pcb)' }), /\.asc, a KiCad \.kicad_sch or a SPICE netlist/);
   assert.match(await refused('import_schematic', {}), /"text".*"reading"/);
+});
+
+test('import_schematic reads a SPICE netlist, with the model files its chips need', async () => {
+  const blinker = await call('import_schematic', { name: 'ne555-astable.cir', text: fixture('files/ne555-astable.cir') });
+  assert.equal(blinker.from, 'SPICE');
+  assert.ok(blinker.circuit.parts.some((p: { part?: string }) => p.part === 'NE555P'));
+  // Sent without its name.
+  assert.equal((await call('import_schematic', { text: fixture('files/rc-lowpass.net') })).from, 'SPICE');
+
+  const text = fixture('files/opamp-inverting.cir');
+  const alone = await call('import_schematic', { name: 'opamp-inverting.cir', text });
+  assert.ok(!alone.circuit.parts.some((p: { ref: string }) => p.ref === 'U1'));
+  assert.ok(alone.notes.some((n: string) => n.includes('uA741.lib')));
+  const withModel = await call('import_schematic', { name: 'opamp-inverting.cir', text, models: [{ name: 'uA741.lib', text: fixture('files/uA741.lib') }] });
+  assert.ok(withModel.circuit.parts.some((p: { part?: string }) => p.part === 'UA741CP'));
+  assert.equal((await call('check_circuit', { circuit: withModel.circuit })).issues.length, 0);
+  assert.match(await refused('import_schematic', { name: 'opamp-inverting.cir', text, models: [{ name: 'uA741.txt', text: '' }] }), /not a model file/);
 });
 
 test('import_schematic turns a reading of a photo into a circuit, with the catalog deciding the pins', async () => {

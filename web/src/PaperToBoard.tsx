@@ -95,7 +95,7 @@ export function PaperToBoard({ onFiles, onDraw }: { onFiles: (files: File[]) => 
             )}
             , or <button onClick={onDraw}>draw it</button>
           </span>
-          {!touch && <span className="sheet-files">LTspice (.asc) and KiCad (.kicad_sch) files open too, read without AI.</span>}
+          {!touch && <span className="sheet-files">LTspice, KiCad and SPICE netlist files open too, read without AI.</span>}
         </div>
         {drop.over && <div className="sheet-drop">Let go to open it</div>}
         <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={pick} />

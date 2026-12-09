@@ -409,8 +409,8 @@ export function App() {
   }, [go]);
   useImagePaste(screen === 'start' || screen === 'snap' || screen === 'paste', openImage);
 
-  // An LTspice or KiCad file, read right here without AI. LTspice symbol files (.asy) may come
-  // along with the schematic.
+  // An LTspice or KiCad file, or a SPICE netlist, read right here without AI. LTspice symbol files
+  // (.asy) may come along with the schematic, and model files (.lib) with a netlist.
   const openSchematic = useCallback(async (files: File[]) => {
     const ticket = ++opening.current;
     setImageError('');

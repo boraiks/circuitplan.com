@@ -1,0 +1,9 @@
+** Profile: "SCHEMATIC1-bias"  [ C:\work\switch-pspicefiles\schematic1\bias.sim ]
+
+R_R1         IN N00123  10k TC=0,0
+R_R2         VCC N00456  470 TC=0,0
+D_D1         N00456 N00789 D1N4148
+Q_Q1         N00789 N00123 0 Q2N3904
+V_V1         VCC 0 5Vdc
+V_V2         IN 0 DC 0 AC 1
+.END

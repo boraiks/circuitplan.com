@@ -13,6 +13,7 @@ import { CIRCUIT_FORMAT, PART_KINDS } from '../core/src/circuit.ts';
 import type { Circuit, Doubt, PartKind } from '../core/src/circuit.ts';
 import { ImportError, importSchematic, LARGEST_FILE } from '../core/src/import.ts';
 import { matchPart } from '../core/src/naming.ts';
+import { isModelFile, isNetlistFile } from '../core/src/spice.ts';
 import { placeCircuit, PlacementError } from '../core/src/place.ts';
 import type { Placement } from '../core/src/place.ts';
 import { READING_PROMPT, READING_SCHEMA } from '../core/src/reading-prompt.ts';
@@ -206,19 +207,25 @@ for flat wires comes with jumper wires, and "note" says so.`,
   {
     name: 'import_schematic',
     title: 'Import a schematic',
-    description: `Turn a schematic into a circuit for check_circuit and plan_breadboard. Give either a file, an LTspice .asc (with any .asy symbol files it uses) or a KiCad
-.kicad_sch, which is read without AI, or a "reading" of a photo or screenshot of a schematic that you made yourself. Chips are matched to the verified catalog by the part
-number printed on them, and printed pin numbers become pin names there. What doesn't line up comes back as notes, and connections that are unsure as doubts.
+    description: `Turn a schematic into a circuit for check_circuit and plan_breadboard. Give either a file, an LTspice .asc (with any .asy symbol files it uses), a KiCad
+.kicad_sch or a SPICE netlist (.cir, .net, .sp, with any model files it uses), which is read without AI, or a "reading" of a photo or screenshot of a schematic that you
+made yourself. Chips are matched to the verified catalog by the part number printed on them, and printed pin numbers become pin names there. What doesn't line up comes
+back as notes, and connections that are unsure as doubts.
 To read a photo or screenshot, follow the rules in the description of "reading" exactly: report only what is printed, and never a pin number from your own knowledge of a
 chip.`,
     inputSchema: {
       type: 'object',
       properties: {
-        name: { type: 'string', description: 'The file name, ending in .asc or .kicad_sch.' },
+        name: { type: 'string', description: 'The file name, ending in .asc, .kicad_sch, or .cir, .net or .sp for a netlist.' },
         text: { type: 'string', description: 'The whole file, as text.' },
         symbols: {
           type: 'array',
           description: "LTspice only: the .asy symbol files the schematic uses, if they are not LTspice's own.",
+          items: { type: 'object', required: ['name', 'text'], properties: { name: { type: 'string' }, text: { type: 'string' } } },
+        },
+        models: {
+          type: 'array',
+          description: "Netlists only: the model files (.lib, .sub, .mod) the netlist takes chips from. A chip's legs are read from the .subckt of its model, never assumed.",
           items: { type: 'object', required: ['name', 'text'], properties: { name: { type: 'string' }, text: { type: 'string' } } },
         },
         // The site's own instructions to its reader, so that the two can't drift apart.
@@ -610,19 +617,32 @@ function importOne(args: Obj, catalog: Catalog) {
   }
   if (typeof args.text !== 'string' || !args.text.trim()) refuse('Give the schematic file in "text" and its name in "name", or a reading of a photo in "reading".');
   const name = typeof args.name === 'string' && args.name.trim() ? args.name.trim() : guessName(args.text as string);
-  if (!/\.(asc|kicad_sch)$/i.test(name)) refuse('The file must be an LTspice .asc or a KiCad .kicad_sch.');
-  const symbols = args.symbols === undefined ? [] : list(args.symbols, 'symbols', 50).map((y, i) => {
-    const s = entry(y, `Symbol file ${i + 1}`);
-    const file = text(s.name, `The name of symbol file ${i + 1}`, 200);
-    if (!/\.asy$/i.test(file)) refuse(`${file} is not an .asy symbol file.`);
-    if (typeof s.text !== 'string') refuse(`${file} needs its text.`);
-    return { name: file, text: s.text as string };
-  });
-  const files = [{ name, text: args.text as string }, ...symbols];
+  if (!/\.(asc|kicad_sch)$/i.test(name) && !isNetlistFile(name)) refuse('The file must be an LTspice .asc, a KiCad .kicad_sch or a SPICE netlist (.cir, .net or .sp).');
+  const extra = (key: 'symbols' | 'models', what: string, fits: (file: string) => boolean, not: string) =>
+    args[key] === undefined
+      ? []
+      : list(args[key], key, 50).map((y, i) => {
+          const s = entry(y, `${what} ${i + 1}`);
+          const file = text(s.name, `The name of ${what.toLowerCase()} ${i + 1}`, 200);
+          if (!fits(file)) refuse(`${file} is not ${not}.`);
+          if (typeof s.text !== 'string') refuse(`${file} needs its text.`);
+          return { name: file, text: s.text as string };
+        });
+  const symbols = extra('symbols', 'Symbol file', (f) => /\.asy$/i.test(f), 'an .asy symbol file');
+  const models = extra('models', 'Model file', (f) => isModelFile(f) || isNetlistFile(f), 'a model file (.lib, .sub or .mod)');
+  const files = [{ name, text: args.text as string }, ...symbols, ...models];
   if (files.reduce((n, f) => n + f.text.length, 0) > LARGEST_FILE) refuse('The files are too big for a schematic.');
   const { from, ...result } = importSchematic(files, catalog);
   return imported(from, result);
 }
 
-// A file sent without its name: KiCad's start with what they are.
-const guessName = (text: string) => (/^\s*\(kicad_sch\b/.test(text) ? 'schematic.kicad_sch' : /^\s*Version\s+4/.test(text) ? 'schematic.asc' : '');
+// A file sent without its name: KiCad's start with what they are, and a netlist is lines of parts
+// (R1 1 2 1k) or SPICE's own commands.
+const guessName = (text: string) =>
+  /^\s*\(kicad_sch\b/.test(text)
+    ? 'schematic.kicad_sch'
+    : /^\s*Version\s+4/.test(text)
+      ? 'schematic.asc'
+      : /^\s*\.(end|tran|op|ac|dc|subckt|model|include|lib|title)\b/im.test(text) || (text.match(/^\s*[RCLDQMVX]\w*\s+\S+\s+\S+/gim)?.length ?? 0) >= 2
+        ? 'schematic.cir'
+        : '';

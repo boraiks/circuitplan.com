@@ -4,6 +4,7 @@ import { electricalChecks } from '../../../core/src/checks.ts';
 import { pinsInWords } from '../../../core/src/describe.ts';
 import { isUnnamed } from '../../../core/src/devices.ts';
 import { addPart, splitNet, swapLegs } from '../../../core/src/edit.ts';
+import type { FileKind } from '../../../core/src/import.ts';
 import { listed } from '../../../core/src/naming.ts';
 import { circuitsIn, only } from '../../../core/src/split.ts';
 import { buildWith, describeChoice, missingChips, needsAdapter, swapChip } from '../../../core/src/stand-in.ts';
@@ -44,8 +45,8 @@ interface Props {
   demo?: boolean;
   // It came from someone else's link.
   shared?: boolean;
-  // It was read from an LTspice or KiCad file rather than a photo.
-  file?: 'LTspice' | 'KiCad';
+  // It was read from an LTspice or KiCad file, or a SPICE netlist, rather than a photo.
+  file?: FileKind;
 }
 
 const NUMBER: Record<number, string> = { 2: 'Two', 3: 'Three', 4: 'Four' };
@@ -311,7 +312,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
       </section>
       <section className="panel step-panel">
         <div className="check-head">
-          <h1 className="title">{example ? 'Check the circuit' : shared ? 'Check what you were sent' : file ? `Check what we read from your ${file} file` : 'Check what we read'}</h1>
+          <h1 className="title">{example ? 'Check the circuit' : shared ? 'Check what you were sent' : file ? `Check what we read from your ${file === 'SPICE' ? 'netlist' : `${file} file`}` : 'Check what we read'}</h1>
           <div className="detail">
             {circuit.parts.length} parts, {circuit.nets.length} connections
           </div>

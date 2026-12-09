@@ -23,7 +23,7 @@ function FileChip({ x, y, name, kind }: { x: number; y: number; name: string; ki
 
 export function SnapUI() {
   return (
-    <svg viewBox="0 0 280 140" className="art ui snap-ui" role="img" aria-label="A phone reads a schematic on paper and finds its parts; LTspice and KiCad files open too">
+    <svg viewBox="0 0 280 140" className="art ui snap-ui" role="img" aria-label="A phone reads a schematic on paper and finds its parts; LTspice, KiCad and SPICE netlist files open too">
       <defs>
         <clipPath id="su-screen">
           <rect x={60} y={9} width={62} height={122} rx={9} />

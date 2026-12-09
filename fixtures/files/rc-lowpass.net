@@ -1,0 +1,7 @@
+* C:\Users\student\Documents\LTspice\rc-lowpass.asc
+V1 N001 0 SINE(0 1 1k)
+R1 N001 out 1k
+C1 out 0 100n
+.tran 5m
+.backanno
+.end

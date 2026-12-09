@@ -6,6 +6,7 @@ import type { Circuit } from '../src/circuit.ts';
 import { decodeText, importSchematic, ImportError } from '../src/import.ts';
 import { libraryId, parseSexpr, partOf, readKicad, spiceValue, voltsInName } from '../src/kicad.ts';
 import { readLtspice } from '../src/ltspice.ts';
+import { readSpice } from '../src/spice.ts';
 import { placeCircuit } from '../src/place.ts';
 import type { Reading } from '../src/reading.ts';
 import { validateCircuit } from '../src/validate.ts';
@@ -218,7 +219,7 @@ test('files are read as UTF-16 or the Windows code page when that is what they a
 
 test('files that are not one schematic are turned away with a reason', () => {
   const fails = (list: { name: string; text: string }[], message: RegExp) => assert.throws(() => importSchematic(list, catalog), (e: unknown) => e instanceof ImportError && message.test(e.message));
-  fails([{ name: 'notes.txt', text: 'hello' }], /Open an LTspice .asc or a KiCad .kicad_sch/);
+  fails([{ name: 'notes.txt', text: 'hello' }], /Open an LTspice .asc, a KiCad .kicad_sch or a SPICE netlist/);
   fails([{ name: 'x.asy', text: TIMER_ASY }], /only a symbol/);
   fails([{ name: 'a.asc', text: TIMER_ASC }, { name: 'b.asc', text: TIMER_ASC }], /one schematic at a time/);
   fails([{ name: 'a.asc', text: 'hello' }], /doesn't look like an LTspice schematic/);
@@ -661,12 +662,157 @@ test("LTspice's NE555 is read pin by pin, and a VSS with no source is an open en
   assert.ok(read.circuit.terminals?.some((t) => t.name === 'VSS'));
 });
 
+// --- SPICE netlists ---
+
+const netlist = (text: string, name = 'lab.cir', extra: { name: string; text: string }[] = []) => readSpice([{ name, text }, ...extra], name.replace(/\..*$/, ''));
+const modelFile = (name: string) => ({ name, text: readFileSync(new URL(name, files), 'utf8') });
+
+test('a typed-out NE555 blinker with its model in the file', () => {
+  const { circuit, notes } = open('ne555-astable.cir');
+  assert.equal(circuit.title, 'NE555 astable LED blinker');
+  assert.equal(circuit.parts.find((p) => p.ref === 'U1')?.part, 'NE555P');
+  assert.equal(circuit.parts.find((p) => p.ref === 'D1')?.kind, 'led');
+  assert.deepEqual(connectivity(circuit), ['C1 C2 D1.K U1.GND', 'C1 R2 U1.THRES U1.TRIG', 'R3 U1.OUT', 'R1 U1.RESET U1.VCC', 'C2 U1.CONT', 'R1 R2 U1.DISCH', 'D1.A R3'].sort());
+  assert.deepEqual(circuit.supplies, [{ net: 'VCC', volts: 9 }, { net: 'GND', volts: 0 }]);
+  // The model calls pin 5 CTRL: taken for CONT, and asked about.
+  assert.ok(circuit.doubts?.some((d) => d.pins.includes('U1.CONT') && d.note.includes('CTRL')));
+  // Every node has a name in a typed netlist; only the output is a place for a meter.
+  assert.deepEqual(circuit.terminals, [{ name: 'OUT', pin: 'U1.OUT' }]);
+  assert.ok(notes.some((n) => n.includes('electrolytic') && n.includes('C1')));
+});
+
+test("an LTspice netlist: a sine source is an open end, and the schematic's path is no title", () => {
+  const { circuit, notes, from } = open('rc-lowpass.net');
+  assert.equal(from, 'SPICE');
+  assert.equal(circuit.title, 'rc-lowpass');
+  assert.deepEqual(connectivity(circuit), ['C1 R1', 'C1'].sort());
+  assert.ok(circuit.terminals?.some((t) => t.name === 'V1 sine source' && t.pin === 'R1.1'));
+  assert.ok(circuit.terminals?.some((t) => t.name === 'out'));
+  assert.equal(notes.length, 1);
+});
+
+test('a PSpice netlist: its R_R1 names, Q2N3904 and D1N4148 models and 5Vdc supply', () => {
+  const { circuit } = open('transistor-switch.cir');
+  assert.deepEqual(
+    circuit.parts.map((p) => p.ref),
+    ['R1', 'R2', 'D1', 'Q1'],
+  );
+  assert.equal(circuit.parts.find((p) => p.ref === 'Q1')?.part, '2N3904');
+  assert.equal(circuit.parts.find((p) => p.ref === 'D1')?.value, '1N4148');
+  assert.equal(circuit.parts.find((p) => p.ref === 'R1')?.value, '10k');
+  assert.deepEqual(connectivity(circuit), ['Q1.B R1', 'R2', 'D1.A R2', 'D1.K Q1.C', 'Q1.E'].sort());
+  assert.deepEqual(circuit.supplies, [{ net: 'VCC', volts: 5 }, { net: 'GND', volts: 0 }]);
+  // "DC 0 AC 1" is the input of a frequency sweep, not a wire to ground.
+  assert.deepEqual(circuit.terminals, [{ name: 'V2 signal source', pin: 'R1.1' }]);
+});
+
+test("an op-amp's legs come from the CONNECTIONS header of its model file", () => {
+  const { circuit } = open('opamp-inverting.cir', [modelFile('uA741.lib')]);
+  assert.equal(circuit.title, 'Inverting amplifier, gain -10');
+  assert.equal(circuit.parts.find((p) => p.ref === 'U1')?.part, 'UA741CP');
+  assert.deepEqual(connectivity(circuit), ['R1 R2 U1.IN-', 'R2 U1.OUT', 'U1.IN+', 'U1.VCC+', 'U1.VCC-'].sort());
+  assert.deepEqual(circuit.supplies, [{ net: 'VCC', volts: 12 }, { net: 'VEE', volts: -12 }, { net: 'GND', volts: 0 }]);
+  assert.ok(circuit.terminals?.some((t) => t.name === 'VIN sine source' && t.pin === 'R1.1'));
+});
+
+test('a chip whose model is not there is left out, with the nodes of its legs and where its model is', () => {
+  const { circuit, notes, unclear } = open('opamp-inverting.cir');
+  assert.ok(!circuit.parts.some((p) => p.ref === 'U1'));
+  const note = notes.find((n) => n.startsWith('The model of U1'));
+  assert.ok(note?.includes('uA741, on 0, inv, vcc, vee, out'), note);
+  assert.ok(note?.includes('takes its models from uA741.lib'), note);
+  assert.ok(unclear >= 1);
+});
+
+test('a model that numbers its legs without naming them gives no pins', () => {
+  const read = netlist(['* numbered', 'V1 vcc 0 9', 'XU1 vcc 0 out 0 vcc NE555', 'R1 out 0 1k', '.subckt NE555 1 2 3 4 5', '.ends'].join('\n'));
+  assert.ok(!read.reading.parts.some((p) => p.ref === 'U1'));
+  assert.ok(read.flags.some((f) => f.includes('numbers its legs')));
+});
+
+test('netlist lines: continuations, comments, .param values and settings after a value', () => {
+  const read = netlist(
+    [
+      'Divider',
+      '.param top=10k',
+      'V1 in 0 dc 12 ac 0 0 ; Multisim writes ac 0 0 for every source',
+      'R1 in mid {top} tc=0.01',
+      'R2 mid',
+      '+ 0 4.7k $ the bottom resistor',
+      'C1 mid 0 C=100n',
+      '* a comment line',
+      '.end',
+      'R9 after the end 1k',
+    ].join('\n'),
+  );
+  assert.equal(read.reading.title, 'Divider');
+  assert.deepEqual(
+    read.reading.parts.map((p) => `${p.ref} ${p.value}`),
+    ['R1 10k', 'R2 4.7k', 'C1 100n'],
+  );
+  assert.deepEqual(read.reading.supplies, [{ label: 'in', volts: 12 }]);
+  assert.deepEqual(read.flags, []);
+});
+
+test("node names: ground's spellings are GND, a program's numbers are no name", () => {
+  const read = netlist(['.title KiCad schematic', 'V1 /VCC GND 5', 'R1 /VCC Net-(R1-Pad2) 1k', 'R2 Net-(R1-Pad2) N003 1k', 'R3 N003 /out 1k', 'R4 /out 0 1k'].join('\n'), 'divider.cir');
+  assert.equal(read.reading.title, 'divider');
+  assert.deepEqual(rawNets(read.reading).map((n) => n.label ?? '').sort(), ['', '', 'GND', 'VCC', 'out'].sort());
+});
+
+test('a 0 V source is a wire, behavioural and controlled sources are left out', () => {
+  const read = netlist(['V1 vcc 0 5', 'R1 vcc a 1k', 'Vmeter a b 0', 'R2 b 0 1k', 'E1 c 0 a b 10', 'B1 d 0 V=V(a)*2'].join('\n'));
+  assert.deepEqual(netNamed(read.reading, 'GND'), ['R2']);
+  assert.ok(rawNets(read.reading).some((n) => n.ends.join(' ') === 'R1 R2'));
+  assert.ok(read.notes.some((n) => n.includes('Vmeter') && n.includes('plain wire')));
+  assert.ok(read.flags.some((f) => f.includes('E1') && f.includes('controlled source')));
+  assert.ok(read.flags.some((f) => f.includes('B1') && f.includes('behavioural source')));
+});
+
+test("transistors: the model's type gives the polarity; a power MOSFET has three nodes", () => {
+  const read = netlist(['V1 vcc 0 12', 'Q1 c b 0 MYPNP', 'M1 d g 0 0 BS170', 'M2 d2 g 0 IRF9540', 'J1 d3 g 0 J2N3819', '.model MYPNP PNP(IS=1e-14)', '.model IRF9540 VDMOS(pchan Rd=0.1)', '.model J2N3819 NJF(Beta=1m)'].join('\n'));
+  const part = (ref: string) => read.reading.parts.find((p) => p.ref === ref);
+  assert.equal(part('Q1')?.polarity, 'pnp');
+  assert.equal(part('Q1')?.partNumber, 'MYPNP');
+  assert.equal(part('M1')?.partNumber, 'BS170');
+  assert.equal(part('M2')?.polarity, 'p');
+  assert.equal(part('J1')?.polarity, 'n');
+  // M1's body is on its source: nothing to say.
+  assert.deepEqual(read.notes, []);
+});
+
+test('files that are no netlist say what they are', () => {
+  assert.throws(() => netlist('(export (version "E")\n  (design (source "amp.kicad_sch")))', 'amp.net'), (e: Error) => e instanceof ImportError && e.message.includes('circuit board'));
+  assert.throws(() => readSpice([modelFile('uA741.lib')], 'uA741'), (e: Error) => e instanceof ImportError && e.message.includes('Open it together with the netlist'));
+  assert.throws(() => netlist('Just a title\n.tran 1m\n.end'), (e: Error) => e instanceof ImportError && e.message.includes('no parts'));
+  assert.throws(() => netlist('[header]\n{ 1 2 3 }\n(r1 a b)'), ImportError);
+});
+
+test('a netlist without ground leaves the supplies to the student', () => {
+  const read = netlist(['V1 a b 9', 'R1 a b 1k'].join('\n'));
+  assert.deepEqual(read.reading.supplies, []);
+  assert.ok(read.flags.some((f) => f.includes('no ground')));
+});
+
+test('parts of a netlist are drawn apart, each in a place of its own', () => {
+  const read = netlist(readFileSync(new URL('ne555-astable.cir', files), 'utf8'), 'ne555-astable.cir');
+  const spots = read.reading.parts.map((p) => `${p.x},${p.y}`);
+  assert.equal(new Set(spots).size, spots.length);
+  assert.ok(read.reading.parts.every((p) => p.x > 0 && p.x < 1000 && p.y > 0 && p.y < 1000));
+});
+
+test('an .asc opened with its netlist is read from the .asc', () => {
+  const { from } = open('led-resistor.asc', [modelFile('rc-lowpass.net')]);
+  assert.equal(from, 'LTspice');
+});
+
 // --- the whole pool ---
 
 test('every file in the fixture pool opens and gives a circuit that validates', () => {
+  const models = readdirSync(files).filter((name) => /\.lib$/.test(name)).map(modelFile);
   for (const name of readdirSync(files)) {
-    if (!/\.(asc|kicad_sch)$/.test(name)) continue;
-    const { circuit } = open(name);
+    if (!/\.(asc|kicad_sch|cir|net)$/.test(name)) continue;
+    const { circuit } = open(name, /\.(cir|net)$/.test(name) ? models : []);
     assert.ok(circuit.parts.length > 0, name);
     assert.deepEqual(validateCircuit(circuit, catalog), [], name);
   }

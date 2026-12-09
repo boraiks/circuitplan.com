@@ -31,7 +31,7 @@ English · [Deutsch](docs/translations/README.de.md) · [Español](docs/translat
     <td><img src="docs/build.png" alt="Step 8 of 20: a capacitor stands over holes h7 and h8, with its minus and plus legs marked"></td>
   </tr>
   <tr>
-    <td valign="top">Take a photo of your schematic, open an LTspice <code>.asc</code> or KiCad <code>.kicad_sch</code> file, or draw it in the app.</td>
+    <td valign="top">Take a photo of your schematic, open an LTspice <code>.asc</code>, KiCad <code>.kicad_sch</code> or SPICE netlist (<code>.cir</code>, <code>.net</code>) file, or draw it in the app.</td>
     <td valign="top">See what was read next to your photo, one part at a time. Same? Go on. Different? Fix it.</td>
     <td valign="top">Every leg gets a hole. The parts go in one by one in 3D, and a checklist comes before the power goes on.</td>
   </tr>
@@ -99,7 +99,7 @@ Then ask, for example, "Build this on a breadboard" with a photo of a schematic.
 | Tool | What it does |
 | --- | --- |
 | `find_part` | Looks a part up in the catalog: its pins by number and name, and the datasheet page they come from. |
-| `import_schematic` | Turns an LTspice or KiCad file, or the chat's own reading of a photo, into a circuit. |
+| `import_schematic` | Turns an LTspice or KiCad file, a SPICE netlist, or the chat's own reading of a photo, into a circuit. |
 | `check_circuit` | Runs the checks of the Check screen: unknown parts and pins, a reversed LED, a chip with no power. |
 | `plan_breadboard` | Gives the hole of every leg, the build steps, and a link that opens the 3D build. |
 
@@ -121,7 +121,7 @@ schematic or part it is sent.
 
 ## Privacy
 
-No account needed. LTspice and KiCad files never leave your browser. A photo is sent to Claude (Anthropic)
+No account needed. LTspice, KiCad and netlist files never leave your browser. A photo is sent to Claude (Anthropic)
 only when you press Read; our server keeps nothing, and Anthropic normally deletes it within 30 days without
 training on it. A share link holds the circuit, not the photo. If you tick "Keep my photo to improve
 CircuitPlan", we keep that photo and its circuit for a year, with nothing that says whose it is.

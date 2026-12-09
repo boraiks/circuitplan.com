@@ -15,7 +15,7 @@
       })();
     </script>
     <title>About CircuitPlan: from a schematic to a breadboard, step by step</title>
-    <meta name="description" content="CircuitPlan is a free, open-source web app that turns a photo of a lab schematic, an LTspice file or a KiCad file into a breadboard layout built one step at a time in 3D." />
+    <meta name="description" content="CircuitPlan is a free, open-source web app that turns a photo of a lab schematic, an LTspice or KiCad file or a SPICE netlist into a breadboard layout built one step at a time in 3D." />
     <link rel="canonical" href="https://circuitplan.com/about" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta property="og:type" content="website" />
@@ -32,7 +32,7 @@
         "@type": "FAQPage",
         "mainEntity": [
           { "@type": "Question", "name": "Is CircuitPlan free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. There is no account and nothing to pay, and the source code is open under the AGPL-3.0 license." } },
-          { "@type": "Question", "name": "What can CircuitPlan read?", "acceptedAnswer": { "@type": "Answer", "text": "A photo or screenshot of a schematic, an LTspice .asc file or a KiCad .kicad_sch file. You can also draw the circuit in the app." } },
+          { "@type": "Question", "name": "What can CircuitPlan read?", "acceptedAnswer": { "@type": "Answer", "text": "A photo or screenshot of a schematic, an LTspice .asc file, a KiCad .kicad_sch file or a SPICE netlist (.cir, .net, .sp) from Multisim, PSpice, ngspice or a lab sheet. A chip in a netlist needs its model (.subckt) in the file or opened with it, since only the model says which leg is which. You can also draw the circuit in the app." } },
           { "@type": "Question", "name": "How is a photo read?", "acceptedAnswer": { "@type": "Answer", "text": "Photos are read with Claude, an AI by Anthropic. You then check each part against your photo and fix anything read wrong before you build. Files are read in your browser without AI." } },
           { "@type": "Question", "name": "Which parts does it know?", "acceptedAnswer": { "@type": "Answer", "text": "466 parts, from resistors and 555 timers to logic chips, op-amps and MOSFETs, with every pin taken from the maker's datasheet and read at least twice. It also places the Arduino Uno, two ESP32 boards, the Arduino Nano and the Raspberry Pi Pico." } },
           { "@type": "Question", "name": "Is it a simulator?", "acceptedAnswer": { "@type": "Answer", "text": "No. It makes the breadboard match the schematic and catches common wiring mistakes, but it can't tell whether the circuit does what you want." } },
@@ -53,7 +53,7 @@
 
       <h2>How it works</h2>
       <ol>
-        <li><strong>Snap.</strong> Take a photo of your schematic, open an LTspice <code>.asc</code> or KiCad <code>.kicad_sch</code> file, or draw it in the app.</li>
+        <li><strong>Snap.</strong> Take a photo of your schematic, open an LTspice <code>.asc</code>, KiCad <code>.kicad_sch</code> or SPICE netlist (<code>.cir</code>, <code>.net</code>) file, or draw it in the app.</li>
         <li><strong>Check.</strong> See what was read next to your photo, one part at a time. Same? Go on. Different? Fix it.</li>
         <li><strong>Build.</strong> Every leg gets a hole. The parts go in one by one in 3D, and a checklist comes before the power goes on.</li>
       </ol>
@@ -77,13 +77,13 @@
       </ul>
 
       <h2>Privacy</h2>
-      <p>No account needed. LTspice and KiCad files never leave your browser. A photo is sent to Claude (Anthropic) only when you press Read; our server keeps nothing, and Anthropic normally deletes it within 30 days without training on it. A share link holds the circuit, not the photo. If you tick "Keep my photo to improve CircuitPlan", we keep that photo and its circuit for a year, with nothing that says whose it is.</p>
+      <p>No account needed. LTspice, KiCad and netlist files never leave your browser. A photo is sent to Claude (Anthropic) only when you press Read; our server keeps nothing, and Anthropic normally deletes it within 30 days without training on it. A share link holds the circuit, not the photo. If you tick "Keep my photo to improve CircuitPlan", we keep that photo and its circuit for a year, with nothing that says whose it is.</p>
 
       <h2>Questions</h2>
       <h3>Is CircuitPlan free?</h3>
       <p>Yes. There is no account and nothing to pay, and the source code is open under the AGPL-3.0 license.</p>
       <h3>What can CircuitPlan read?</h3>
-      <p>A photo or screenshot of a schematic, an LTspice <code>.asc</code> file or a KiCad <code>.kicad_sch</code> file. You can also draw the circuit in the app.</p>
+      <p>A photo or screenshot of a schematic, an LTspice <code>.asc</code> file, a KiCad <code>.kicad_sch</code> file or a SPICE netlist (<code>.cir</code>, <code>.net</code>, <code>.sp</code>) from Multisim, PSpice, ngspice or a lab sheet. A chip in a netlist needs its model (<code>.subckt</code>) in the file or opened with it, since only the model says which leg is which. You can also draw the circuit in the app.</p>
       <h3>How is a photo read?</h3>
       <p>Photos are read with Claude, an AI by Anthropic. You then check each part against your photo and fix anything read wrong before you build. Files are read in your browser without AI.</p>
       <h3>Which parts does it know?</h3>

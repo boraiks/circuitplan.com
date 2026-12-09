@@ -6,6 +6,7 @@ import { RAIL_ORDERS, railOrderId } from '../../core/src/board.ts';
 import type { RailOrder } from '../../core/src/board.ts';
 import { CIRCUIT_FORMAT } from '../../core/src/circuit.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
+import type { FileKind } from '../../core/src/import.ts';
 import type { WireStyle } from '../../core/src/place.ts';
 import { validateCircuit } from '../../core/src/validate.ts';
 import { catalog } from './data.ts';
@@ -16,9 +17,9 @@ export interface Work {
   // It went through the Check screen, so it may be built.
   passed: boolean;
   // What the reading step had to say, and whether the circuit came from the demo reader, from
-  // someone else's link, from an LTspice or KiCad file, or is drawn by the student. Nothing for
-  // one of our own.
-  reading: { notes: string[]; demo: boolean; shared?: boolean; drawn?: boolean; file?: 'LTspice' | 'KiCad' } | null;
+  // someone else's link, from an LTspice, KiCad or netlist file, or is drawn by the student.
+  // Nothing for one of our own.
+  reading: { notes: string[]; demo: boolean; shared?: boolean; drawn?: boolean; file?: FileKind } | null;
   // The parts found the same as on the student's schematic, and what they were joined to then.
   same?: Record<string, string>;
 }

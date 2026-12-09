@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { DragEvent } from 'react';
+import { SCHEMATIC_FILES } from '../../../core/src/import.ts';
 
 const hasFiles = (e: DragEvent) => [...e.dataTransfer.types].includes('Files');
 
-// What the file pickers take: a picture, or a schematic file (LTspice, with its symbol files, or KiCad).
-export const OPEN_ACCEPT = 'image/*,.asc,.asy,.kicad_sch';
+// What the file pickers take: a picture, or a schematic file (LTspice, with its symbol files, KiCad,
+// or a SPICE netlist with its model files).
+export const OPEN_ACCEPT = ['image/*', ...SCHEMATIC_FILES].join(',');
 
 // Dropping a picture, or schematic files, on an area.
 export function useFileDrop(onFiles: (files: File[]) => void) {

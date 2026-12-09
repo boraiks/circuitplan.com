@@ -64,7 +64,7 @@ export async function forReading(image: PreparedImage): Promise<Blob> {
 }
 
 export async function prepareImage(file: Blob): Promise<PreparedImage> {
-  if (!file.type.startsWith('image/')) throw new ImageError('That file is not an image. Use a photo or a screenshot (JPG, PNG or WebP), or an LTspice (.asc) or KiCad (.kicad_sch) file.');
+  if (!file.type.startsWith('image/')) throw new ImageError('That file is not an image. Use a photo or a screenshot (JPG, PNG or WebP), or an LTspice (.asc), KiCad (.kicad_sch) or SPICE netlist (.cir, .net, .sp) file.');
   if (file.size > MAX_BYTES) throw new ImageError('That image is over 30 MB. Try a smaller photo or a screenshot.');
 
   let bitmap: ImageBitmap;

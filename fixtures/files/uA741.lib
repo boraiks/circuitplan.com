@@ -1,0 +1,13 @@
+* A stand-in for an op-amp model file, with the header makers put above their models. Only the
+* order and names of the legs matter here; the inside is a plain gain stage.
+*
+* connections:      non-inverting input
+*                   | inverting input
+*                   | | positive power supply
+*                   | | | negative power supply
+*                   | | | | output
+*                   | | | | |
+.subckt uA741       1 2 3 4 5
+E1 6 0 1 2 100k
+R1 6 5 75
+.ends uA741

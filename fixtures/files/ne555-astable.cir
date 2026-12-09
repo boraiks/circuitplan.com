@@ -1,0 +1,20 @@
+* NE555 astable LED blinker
+* A netlist as a lab sheet types it out, with the chip's model in the file.
+V1 VCC 0 DC 9
+XU1 0 TRIG OUT VCC CV TRIG DIS VCC NE555
+R1 VCC DIS 1k
+R2 DIS TRIG 10k
+C1 TRIG 0 10u
+C2 CV 0 10n
+R3 OUT LED 470
+D1 LED 0 LED_RED
+.model LED_RED D(IS=1e-20 N=1.8 type=LED)
+
+.subckt NE555 GND TRIG OUT RESET CTRL THRES DISCH VCC
+* The inside of the timer is left out: only the order of its legs matters here.
+R1 VCC CTRL 5k
+R2 CTRL GND 10k
+.ends NE555
+
+.tran 0 2
+.end
