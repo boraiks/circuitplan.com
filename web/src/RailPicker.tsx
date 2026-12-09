@@ -43,9 +43,12 @@ function Board({ edges }: { edges: Edges }) {
 }
 
 // Boards differ in where the red and the blue line are. Getting it wrong swaps two supplies, so
-// the student says once what their board looks like: one question for each edge.
-export function RailPicker({ chosen, onChoose }: { chosen: RailOrder | undefined; onChoose: (order: RailOrder) => void }) {
+// the student says once what their board looks like: one question for each edge. Each time they
+// try to go on without (nudge), it says which edge is still to pick.
+export function RailPicker({ chosen, onChoose, nudge = 0 }: { chosen: RailOrder | undefined; onChoose: (order: RailOrder) => void; nudge?: number }) {
   const [edges, setEdges] = useState<Edges>(chosen ? edgesOf(chosen) : {});
+  const open = (['top', 'bottom'] as const).filter((half) => !edges[half]);
+  const nudged = nudge > 0 && open.length > 0;
   const choose = (half: Half, colour: Colour) => {
     const next = { ...edges, [half]: colour };
     setEdges(next);
@@ -65,7 +68,7 @@ export function RailPicker({ chosen, onChoose }: { chosen: RailOrder | undefined
     </div>
   );
   return (
-    <fieldset className="rails-pick">
+    <fieldset className="rails-pick" data-nudged={nudged ? '' : undefined}>
       <legend>Which colour is at each edge?</legend>
       <p>Hold your board with row a at the top.</p>
       <div className="rails-board">
@@ -75,6 +78,11 @@ export function RailPicker({ chosen, onChoose }: { chosen: RailOrder | undefined
           {question('bottom', 'Bottom edge')}
         </div>
       </div>
+      {nudged && (
+        <p key={nudge} className="rails-nudge" role="alert">
+          {open.length === 2 ? 'Pick the colour at each edge first.' : `Pick the colour at the ${open[0]} edge first.`}
+        </p>
+      )}
     </fieldset>
   );
 }

@@ -46,7 +46,15 @@ export function StepCard({ steps, index, onBack, onNext, rails, onRails, wires, 
   const groups = groupOrder(steps);
   const currentGroup = groups.indexOf(step.group);
   const last = index === steps.length - 1;
-  const showPicker = () => document.querySelector('.rails-pick')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  // Going on before the edges are picked: the picker comes into view and says what it still needs,
+  // and the keys go to the first colour left to pick.
+  const [nudge, setNudge] = useState(0);
+  const showPicker = () => {
+    setNudge((n) => n + 1);
+    const picker = document.querySelector('.rails-pick');
+    picker?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    picker?.querySelector<HTMLButtonElement>('.edge[data-open] button')?.focus({ preventScroll: true });
+  };
   const [checked, setChecked] = useState<Record<string, boolean>>({});
 
   return (
@@ -103,7 +111,7 @@ export function StepCard({ steps, index, onBack, onNext, rails, onRails, wires, 
         )}
       </div>
 
-      {index === 0 && <RailPicker chosen={rails} onChoose={onRails} />}
+      {index === 0 && <RailPicker chosen={rails} onChoose={onRails} nudge={nudge} />}
       {index === 0 && <WirePicker chosen={wires} onChoose={onWires} flat={flat} />}
       {step.kit && (
         <ul className="kit">

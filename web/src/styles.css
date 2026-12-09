@@ -466,6 +466,10 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .edge-choice button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
 .edge-choice button:disabled { cursor: not-allowed; opacity: 0.55; }
 .edge-choice button:disabled:hover { border-color: var(--line); }
+.rails-pick[data-nudged] .edge[data-open] .edge-choice button { border-color: var(--warn-line); }
+.rails-pick .rails-nudge { margin: 10px 0 0; padding: 8px 12px; border: 1px solid var(--warn-line); border-radius: 10px; background: var(--warn-soft); color: var(--warn-text); font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) { .rails-nudge { animation: rails-nudge 0.4s ease-out; } }
+@keyframes rails-nudge { 20% { transform: translateX(-6px); } 45% { transform: translateX(5px); } 70% { transform: translateX(-3px); } }
 .wires-pick { margin-top: 14px; }
 .wires-pick legend { margin-bottom: 8px; }
 .wire-choice { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 0; text-align: center; }
