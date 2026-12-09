@@ -21,6 +21,7 @@ import type { PartKind } from '../../../core/src/circuit.ts';
 import type { BuildStep } from '../../../core/src/steps.ts';
 import { formatHenries, parseValue } from '../../../core/src/values.ts';
 import { ADAPTER_HEIGHT, buildAdapter } from './adapter.ts';
+import { drawMark } from '../mark.ts';
 import { buildChip } from './chip.ts';
 import { buildDevice, DEVICE_HEIGHT } from './device.ts';
 import { ModelKit } from './kit.ts';
@@ -406,17 +407,29 @@ export class BoardScene {
     this.swing = requestAnimationFrame(step);
   }
 
-  // The board as a picture on white, for a report.
+  // The board as a picture on white, for a report, with the site's mark and address small in a
+  // strip under it, where they cover nothing.
   picture(): string {
     this.draw();
     const from = this.renderer.domElement;
+    const mark = Math.round(Math.min(64, Math.max(20, Math.min(from.width, from.height) * 0.04)));
+    const strip = Math.round(mark * 1.8);
     const page = document.createElement('canvas');
     page.width = from.width;
-    page.height = from.height;
+    page.height = from.height + strip;
     const g = page.getContext('2d')!;
     g.fillStyle = '#fff';
     g.fillRect(0, 0, page.width, page.height);
     g.drawImage(from, 0, 0);
+    const left = Math.round(mark * 0.6);
+    const middle = from.height + strip / 2;
+    g.globalAlpha = 0.8;
+    drawMark(g, left, middle - mark / 2, mark);
+    const font = getComputedStyle(document.documentElement).getPropertyValue('--sans').trim() || 'sans-serif';
+    g.font = `600 ${Math.round(mark * 0.55)}px ${font}`;
+    g.fillStyle = '#5b6169';
+    g.textBaseline = 'middle';
+    g.fillText('circuitplan.com', left + mark * 1.25, middle);
     return page.toDataURL('image/png');
   }
 
