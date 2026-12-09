@@ -187,7 +187,8 @@ ${CIRCUIT_IN_WORDS}`,
   {
     name: 'plan_breadboard',
     title: 'Plan the breadboard',
-    description: `Lay a circuit out on a full-size solderless breadboard (830 holes). The same circuit always gives the same board, and a second, separate check goes over it. Gives the hole of
+    description: `Lay a circuit out on a full-size solderless breadboard (830 holes). The same circuit always gives the same board, and a second, separate check goes over it: a
+layout that fails it is never given. "checks" repeats check_circuit's dangers and warnings. Gives the hole of
 every leg and every wire, the build steps in order (parts list, rails, chips, parts, wires, a check before power and what the circuit should do), and a circuitplan.com link
 that opens the circuit, its check and the 3D build step by step. The circuit must have no issues and no doubts left in check_circuit; it uses the same format.`,
     inputSchema: { type: 'object', required: ['circuit'], properties: { circuit: CIRCUIT_SCHEMA } },
@@ -331,6 +332,12 @@ function findPart(args: Obj, { catalog, basics }: Library) {
     const from = (b.source?.part ?? '').replace(/\s*series$/i, '').split(/,\s*/).map(code);
     return b.kind === numbered || from.some((c) => c.length >= 3 && wanted.startsWith(c));
   });
+  // Said in so many words, so that a 1N4007 isn't taken for the 1N4148 its legs were read from.
+  const number = numbered ? query.match(/\b1N\d{3,4}[A-Z]*\b/i)?.[0].toUpperCase() : undefined;
+  const stand = number && basics.find((b) => b.kind === numbered && !(b.source?.part ?? '').toUpperCase().includes(number));
+  const note = stand
+    ? `A ${number} is a basic ${stand.name.toLowerCase()}: in a circuit, kind "${stand.kind}" with value "${number}". Its legs are A and K as on any ${stand.name.toLowerCase()}; the datasheet given is the one they were read from.`
+    : undefined;
 
   // A part number as printed finds its part, whoever made it.
   const printed = matchPart(query, catalog).entry;
@@ -358,6 +365,7 @@ function findPart(args: Obj, { catalog, basics }: Library) {
   const parts = [...basic.map(basicInFull), ...ranked.map((x) => partInFull(x.e))];
   return {
     parts: parts.slice(0, limit),
+    ...(note ? { note } : {}),
     ...(parts.length > limit ? { more: parts.length - limit } : {}),
     ...(parts.length === 0 ? { notFound: `Nothing in the catalog matches "${query}". Try the part number alone, or other words. A part that isn't in the catalog can't be built with CircuitPlan yet.` } : {}),
   };

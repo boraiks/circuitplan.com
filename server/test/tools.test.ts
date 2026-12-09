@@ -86,6 +86,8 @@ test('find_part gives the legs of a basic part, and says plainly when there is n
   for (const [query, kind] of [['1N4148', 'diode'], ['1N4007', 'diode'], ['1N4733A', 'zener'], ['DB3', 'diac']]) {
     assert.deepEqual((await call('find_part', { query })).parts[0].inCircuit, { kind }, query);
   }
+  assert.match((await call('find_part', { query: '1N4007' })).note, /kind "diode" with value "1N4007"/);
+  assert.equal((await call('find_part', { query: '1N4148' })).note, undefined);
   const none = await call('find_part', { query: 'flux capacitor 3000' });
   assert.deepEqual(none.parts, []);
   assert.match(none.notFound, /can't be built with CircuitPlan yet/);
