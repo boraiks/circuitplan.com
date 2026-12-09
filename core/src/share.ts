@@ -1,6 +1,6 @@
 // A circuit as a piece of text that fits in a link, so it can be sent without a server: the
-// circuit itself is in the address. Pressed small where the browser can ("1" in front), written
-// out where it can't ("0").
+// circuit itself is in the address. Packed into letters and digits ("2" in front, pack.ts). Links
+// made before that hold the circuit as JSON, pressed ("1") or written out ("0"), and still open.
 //
 // A link can come from anyone. What is read from one is built up again field by field, within
 // limits, and goes through the Check screen like any other circuit.
@@ -10,6 +10,7 @@ import type { Gate } from './catalog.ts';
 import { CIRCUIT_FORMAT, PART_KINDS } from './circuit.ts';
 import type { Circuit, SchematicLayout } from './circuit.ts';
 import { DEVICE_SYMBOLS } from './devices.ts';
+import { pack, unpack } from './pack.ts';
 import { validateCircuit } from './validate.ts';
 import type { IssueCode, PinCatalog } from './validate.ts';
 
@@ -128,13 +129,22 @@ function circuitOf(x: unknown): Circuit {
 // Doubts stay behind: a circuit is shared once they are settled. So does where things were in the
 // photo, which isn't sent.
 //
-// The code ends in a letter or a digit: chats, markdown and social sites leave a - or _ at the end
-// of a link they find in a text out of the link. Spaces after the circuit, which change nothing in
-// it, move the end.
+// A packed link is read back before it is given out, and must hold the circuit as a link written
+// as JSON would: if it doesn't, the link is written as JSON.
 export async function toShareCode(circuit: Circuit): Promise<string> {
   const { doubts: _, ...settled } = circuit;
   if (settled.layout) settled.layout = { ...settled.layout, seen: undefined };
   const text = JSON.stringify(settled);
+  try {
+    const plain = circuitOf(JSON.parse(text));
+    const code = `2${pack(plain)}`;
+    if (same(circuitOf(unpack(code.slice(1))), plain)) return code;
+  } catch {
+    // Written as JSON below.
+  }
+  // Ending in a letter or a digit: chats, markdown and social sites leave a - or _ at the end of a
+  // link they find in a text out of the link. Spaces after the circuit, which change nothing in it,
+  // move the end.
   let code = '';
   for (let spaces = 0; spaces < 16; spaces++) {
     code = await press(text + ' '.repeat(spaces));
@@ -149,16 +159,27 @@ async function press(text: string): Promise<string> {
   return `1${toBase64Url(await through(bytes, new CompressionStream('deflate-raw'), Infinity))}`;
 }
 
+// The same fields with the same values, in any order.
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(inOrder(a)) === JSON.stringify(inOrder(b));
+const inOrder = (x: unknown): unknown =>
+  Array.isArray(x)
+    ? x.map(inOrder)
+    : typeof x === 'object' && x !== null
+      ? Object.entries(x)
+          .filter(([, v]) => v !== undefined)
+          .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+          .map(([k, v]) => [k, inOrder(v)])
+      : x;
+
 export async function fromShareCode(code: string, catalog: PinCatalog): Promise<Circuit> {
   try {
-    return await unpack(code, catalog);
+    return await open(code, catalog);
   } catch (e) {
-    if (!(e instanceof Broken)) throw e;
-    // A link made before codes ended in a letter may have lost its last - or _ on the way. Put it
-    // back.
+    if (!(e instanceof Broken) || (code[0] !== '0' && code[0] !== '1')) throw e;
+    // A JSON link may have lost its last - or _ on the way. Put it back.
     for (const end of ['_', '-', '__', '_-', '-_', '--']) {
       try {
-        return await unpack(code + end, catalog);
+        return await open(code + end, catalog);
       } catch {
         // Not this one.
       }
@@ -167,20 +188,24 @@ export async function fromShareCode(code: string, catalog: PinCatalog): Promise<
   }
 }
 
-async function unpack(code: string, catalog: PinCatalog): Promise<Circuit> {
+async function open(code: string, catalog: PinCatalog): Promise<Circuit> {
   if (code.length > MOST_CODE) return broken();
   const way = code[0];
-  if (/[2-9]/.test(way ?? '')) throw new ShareError('This link was made with a newer version of the site. Reload the page, then open the link again.');
-  if (way !== '0' && way !== '1') return broken();
+  if (/[3-9]/.test(way ?? '')) throw new ShareError('This link was made with a newer version of the site. Reload the page, then open the link again.');
+  if (way !== '0' && way !== '1' && way !== '2') return broken();
   if (way === '1' && typeof DecompressionStream === 'undefined') throw new ShareError('This browser is too old to open the link. Try another one.');
   try {
-    const bytes = fromBase64Url(code.slice(1));
-    const text = way === '0' ? bytes : await through(bytes, new DecompressionStream('deflate-raw'), MOST_TEXT);
-    const circuit = circuitOf(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(text)));
+    const circuit = circuitOf(way === '2' ? unpack(code.slice(1)) : JSON.parse(await jsonOf(way, code.slice(1))));
     if (validateCircuit(circuit, catalog).some((i) => BROKEN.has(i.code))) return broken();
     return circuit;
   } catch (e) {
     if (e instanceof ShareError) throw e;
     return broken();
   }
+}
+
+async function jsonOf(way: string, code: string): Promise<string> {
+  const bytes = fromBase64Url(code);
+  const text = way === '0' ? bytes : await through(bytes, new DecompressionStream('deflate-raw'), MOST_TEXT);
+  return new TextDecoder('utf-8', { fatal: true }).decode(text);
 }

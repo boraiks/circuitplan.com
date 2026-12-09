@@ -2,14 +2,20 @@ import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
 import { test } from 'node:test';
 import { createCatalog } from '../src/catalog.ts';
+import { GATES } from '../src/catalog.ts';
+import { CIRCUIT_FORMAT, GENERIC_PINS, PART_KINDS } from '../src/circuit.ts';
 import type { Circuit } from '../src/circuit.ts';
+import { DEVICE_SYMBOLS } from '../src/devices.ts';
+import { NUMBERED_NAMES, pack, unpack } from '../src/pack.ts';
 import { ShareError, fromShareCode, toShareCode } from '../src/share.ts';
 import { placeCircuit } from '../src/place.ts';
 import { loadCatalogEntries, loadFixture } from './helpers.ts';
 
 const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
 const FIXTURES = ['first-light', 'ne555-blinker', 'two-led-flasher', 'arduino-blink'];
+// Links as the site made them before packing: pressed JSON, and JSON written out.
 const pressed = (x: unknown): string => `1${deflateRawSync(typeof x === 'string' ? x : JSON.stringify(x)).toString('base64url')}`;
+const written = (x: unknown): string => `0${Buffer.from(JSON.stringify(x)).toString('base64url')}`;
 const refused = (code: string) => assert.rejects(fromShareCode(code, catalog), ShareError);
 
 for (const name of FIXTURES) {
@@ -21,11 +27,21 @@ for (const name of FIXTURES) {
   });
 }
 
-test('a link is short, and only has characters that any chat leaves alone', async () => {
+test('a link is short, and has only letters and digits, which no chat takes for anything else', async () => {
   for (const name of FIXTURES) {
     const code = await toShareCode(loadFixture(name));
-    assert.ok(code.length < 1000, `${name}: ${code.length}`);
-    assert.match(code, /^1[A-Za-z0-9_-]+$/);
+    assert.match(code, /^2[A-Za-z0-9]+$/);
+    // Under half as long as the JSON link the site made before.
+    const before = pressed(await fromShareCode(code, catalog));
+    assert.ok(code.length * 2 < before.length, `${name}: ${code.length} against ${before.length}`);
+  }
+});
+
+test('links the site made before still open', async () => {
+  for (const name of FIXTURES) {
+    const { doubts: _, ...circuit } = loadFixture(name);
+    assert.deepEqual(await fromShareCode(pressed(circuit), catalog), circuit);
+    assert.deepEqual(await fromShareCode(written(circuit), catalog), circuit);
   }
 });
 
@@ -77,16 +93,77 @@ test('doubts and anything unknown stay behind', async () => {
   assert.deepEqual(await fromShareCode(await toShareCode(circuit), catalog), loadFixture('first-light'));
 });
 
-test('a browser that cannot press writes the link out in full', async () => {
+test('a browser that cannot press still packs the link', async () => {
   const keep = globalThis.CompressionStream;
   try {
     (globalThis as { CompressionStream?: unknown }).CompressionStream = undefined;
     const code = await toShareCode(loadFixture('two-led-flasher'));
-    assert.equal(code[0], '0');
+    assert.equal(code[0], '2');
     assert.deepEqual(await fromShareCode(code, catalog), loadFixture('two-led-flasher'));
   } finally {
     globalThis.CompressionStream = keep;
   }
+});
+
+test('links have a number for every part kind, symbol and gate, and a bit for set legs', () => {
+  for (const kind of PART_KINDS) assert.ok(NUMBERED_NAMES.kinds.includes(kind), kind);
+  for (const symbol of DEVICE_SYMBOLS) assert.ok(NUMBERED_NAMES.symbols.includes(symbol), symbol);
+  for (const gate of GATES) assert.ok(NUMBERED_NAMES.gates.includes(gate), gate);
+  for (const [kind, legs] of Object.entries(GENERIC_PINS)) assert.deepEqual(NUMBERED_NAMES.legs[kind], legs, kind);
+  // Links already sent hold these numbers: never reordered.
+  assert.deepEqual(NUMBERED_NAMES.kinds.slice(0, 16), ['resistor', 'capacitor', 'capacitor-polarized', 'inductor', 'led', 'diode', 'zener', 'photoresistor', 'thermistor', 'diac', 'photodiode', 'phototransistor', 'microphone', 'battery', 'lamp', 'ic']);
+  assert.deepEqual(NUMBERED_NAMES.symbols.slice(0, 17), ['npn', 'pnp', 'nmos', 'pmos', 'njf', 'pjf', 'potentiometer', 'button', 'switch', 'display', 'buzzer', 'scr', 'relay', 'speaker', 'triac', 'put', 'ujt']);
+  assert.deepEqual(NUMBERED_NAMES.gates.slice(0, 9), ['and', 'or', 'not', 'nand', 'nor', 'xor', 'xnor', 'buffer', 'opamp']);
+  // Room left in 5, 5 and 4 bits, the last number of each kept for a name written out.
+  assert.ok(NUMBERED_NAMES.kinds.length < 31 && NUMBERED_NAMES.symbols.length < 31 && NUMBERED_NAMES.gates.length < 15);
+});
+
+test('odd refs, text, numbers and places come back from a packed link as they went in', () => {
+  const odd = {
+    format: CIRCUIT_FORMAT,
+    title: 'Ünlü “devre” 🎛 ç ş Ω\uFEFF 100%',
+    supplies: [
+      { net: '+3V3', volts: 3.3 },
+      { net: '-12V', volts: -12 },
+      { net: 'TINY', volts: 1e-7 },
+      { net: 'GND', volts: 0 },
+    ],
+    parts: [
+      { ref: 'R01', kind: 'resistor', value: '4.7k' },
+      { ref: 'R2', kind: 'resistor', value: '4.7k' },
+      { ref: 'U1A', kind: 'ic', part: 'LM358' },
+      { ref: 'constructor', kind: 'led' },
+      { ref: '__proto__', kind: 'capacitor-polarized', value: '10µ' },
+      { ref: 'X.1', kind: 'ic', part: 'SN74HC00N' },
+      { ref: '7', kind: 'not a kind' },
+      { ref: 'L1', kind: 'inductor', value: '回路図' },
+      { ref: 'L2', kind: 'inductor', value: 'half \uD800' },
+    ],
+    nets: [
+      { name: 'N1', pins: ['R01.1', 'U1A.OUT', 'X.1.14'] },
+      { name: 'A_DIS', pins: ['R01.2', 'constructor.A', '__proto__.+'] },
+      { name: 'N7', pins: ['R2.3', 'NOBODY.1', '7.x'] },
+      { name: 'empty', pins: [] },
+    ],
+    terminals: [{ name: 'OUT', pin: 'U1A.OUT' }],
+    layout: {
+      parts: { R01: { x: 12.5, y: -40 }, R2: { x: 0, y: 0, rot: 0 }, U1A: { x: 1e5, y: 3.14159, rot: 270 }, ['__proto__']: { x: 1, y: 2 } },
+      symbols: { constructor: 'not a symbol', R2: 'switch' },
+      units: { U1A: [{ unit: 1, gate: 'opamp', x: 1e5, y: 3.14159 }, { unit: 2, x: -7.25, y: 8, rot: 180 }], 'X.1': [{ unit: 0.5, gate: 'not a gate', x: 0, y: 0 }] },
+      sides: { U1A: { left: ['IN+', 'IN-'], bottom: [] } },
+      power: { U1A: { x: 1, y: -1.5 } },
+    },
+  };
+  assert.deepEqual(unpack(pack(odd as unknown as Circuit)), odd);
+  // On a grid, with legs that have set names.
+  const gridded = loadFixture('ne555-blinker');
+  const layout = {
+    ...gridded.layout!,
+    units: { U1: [{ unit: 1, x: gridded.layout!.parts.U1.x, y: gridded.layout!.parts.U1.y }, { unit: 2, gate: 'nand' as const, x: 30, y: -50, rot: 90 as const }, { unit: 3, x: 33, y: 7 }] },
+    power: { U1: { x: 10, y: 20 } },
+  };
+  const { doubts: _, ...c } = { ...gridded, layout };
+  assert.deepEqual(unpack(pack(c)), c);
 });
 
 test('a chip that is not in the catalog still opens, for Check to say so', async () => {
@@ -96,8 +173,67 @@ test('a chip that is not in the catalog still opens, for Check to say so', async
 });
 
 test('a cut, changed or empty link is refused', async () => {
+  const old = pressed(loadFixture('ne555-blinker'));
+  for (const bad of ['', '1', '0', '9abc', old.slice(0, -20), old.slice(0, 40), `${old.slice(0, 60)}AAAA${old.slice(64)}`, '1%%%', `0${old.slice(1)}`]) await refused(bad);
   const code = await toShareCode(loadFixture('ne555-blinker'));
-  for (const bad of ['', '1', '0', '9abc', code.slice(0, -20), code.slice(0, 40), `${code.slice(0, 60)}AAAA${code.slice(64)}`, '1%%%', `0${code.slice(1)}`]) await refused(bad);
+  for (const bad of ['2', '2A', '2AAA', code.slice(0, -1), code.slice(0, -20), code.slice(0, 40), `${code}A`, `${code.slice(0, 60)}AAAA${code.slice(64)}`, `2${old.slice(1)}`, `1${code.slice(1)}`, `0${code.slice(1)}`, `3${code.slice(1)}`]) await refused(bad);
+});
+
+test('a packed link with any one letter changed is refused', async () => {
+  const code = await toShareCode(loadFixture('ne555-blinker'));
+  for (let i = 1; i < code.length; i++) await refused(code.slice(0, i) + DIGITS[(DIGITS.indexOf(code[i]) + 1) % 62] + code.slice(i + 1));
+});
+
+// A packed link's letters, read and written as pack.ts says, to make links it never would.
+const DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+const lettersFor = (k: number) => {
+  let n = 0;
+  while (62n ** BigInt(n) < 256n ** BigInt(k)) n++;
+  return n;
+};
+const spell = (bytes: number[]): string => {
+  let out = '';
+  for (let at = 0; at < bytes.length; at += 32) {
+    let n = bytes.slice(at, at + 32).reduce((v, b) => v * 256n + BigInt(b), 0n);
+    let s = '';
+    for (let i = lettersFor(Math.min(32, bytes.length - at)); i > 0; i--, n /= 62n) s = DIGITS[Number(n % 62n)] + s;
+    out += s;
+  }
+  return out;
+};
+const unspell = (text: string): number[] =>
+  (text.match(/.{1,43}/g) ?? []).flatMap((chunk) => {
+    let n = [...chunk].reduce((v, ch) => v * 62n + BigInt(DIGITS.indexOf(ch)), 0n);
+    const size = [...Array(33).keys()].find((k) => lettersFor(k) === chunk.length)!;
+    return Array.from({ length: size }, () => {
+      const b = Number(n % 256n);
+      n /= 256n;
+      return b;
+    }).reverse();
+  });
+const sealed = (bytes: number[]): string => {
+  let h = 0x811c9dc5;
+  for (const b of bytes) h = Math.imul(h ^ b, 0x01000193) >>> 0;
+  return `2${spell([...bytes, (h >> 8) & 0xff, h & 0xff])}`;
+};
+
+test('packed links with anything inside are refused or open, and never take long', async () => {
+  const code = await toShareCode(loadFixture('ne555-blinker'));
+  const good = unspell(code.slice(1)).slice(0, -2);
+  assert.equal(sealed(good), code);
+  let seed = 7;
+  const random = (n: number) => Math.floor((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31 * n);
+  const started = Date.now();
+  for (let i = 0; i < 3000; i++) {
+    const bytes =
+      i % 3 === 0
+        ? Array.from({ length: random(300) }, () => random(256))
+        : i % 3 === 1
+          ? good.map((b) => (random(50) ? b : random(256)))
+          : good.slice(0, random(good.length));
+    await fromShareCode(sealed(bytes), catalog).catch((e: unknown) => assert.ok(e instanceof ShareError, String(e)));
+  }
+  assert.ok(Date.now() - started < 15_000, `${Date.now() - started} ms`);
 });
 
 test('nonsense inside a well formed link is refused', async () => {
