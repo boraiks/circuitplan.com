@@ -66,9 +66,13 @@ interface Chip {
 }
 
 const UNIT_REF = /^([A-Z]+\d+)[.:_-]?([A-H])$/;
+// A box that gives a chip drawn piece by piece its power: IC1 beside IC1A and IC1B, or IC2P.
+const POWER_BOX = /^([A-Z]+\d+)(?:[.:_-]?(?:P|PWR))?$/;
+// The letter such a box is taken to have: after every piece, so it has no gate of its own.
+const POWER_PIECE = 26;
 // An op-amp's inputs: "+", "-", "IN+", "IN-". A bare "V+" is its supply.
 const SIGN = /^(?:IN)?([+-])$/;
-const POWER_LABELS = new Set(['V+', 'V-', 'VCC', 'VCC+', 'VCC-', 'VDD', 'VEE', 'VSS', 'GND']);
+const POWER_LABELS = new Set(['V+', 'V-', 'VCC', 'VCC+', 'VCC-', 'VDD', 'VEE', 'VSS', 'GND', 'U+', 'U-', 'VS', 'VS+', 'VS-', '+VS', '+VCC']);
 const OUT = new Set(['OUT', 'OUTPUT', 'Y', 'Q', 'F', 'O']);
 // References that name a whole chip; any other one (G1, A1) names a single gate.
 const CHIP_REF = /^(U|IC)\d+$/;
@@ -96,6 +100,23 @@ export function groupSymbols(raw: { parts: unknown[]; nets: unknown[]; supplies:
   const symbols = new Map<string, Symbol>();
   const rest: unknown[] = [];
   const bases = new Set(raw.parts.flatMap((p) => (isObject(p) && p.kind === 'gate' ? [UNIT_REF.exec(normRef(p.ref))?.[1] ?? []] : [])).flat());
+  // Chips drawn piece by piece, gates or boxes, with the parts printed on their pieces.
+  const pieced = new Map<string, Set<string>>();
+  for (const p of raw.parts) {
+    if (!isObject(p) || (p.kind !== 'gate' && p.kind !== 'ic')) continue;
+    const base = UNIT_REF.exec(normRef(p.ref))?.[1];
+    if (base) pieced.set(base, (pieced.get(base) ?? new Set<string>()).add(matchPart(text(p.partNumber), catalog).entry?.id ?? ''));
+  }
+  // The chip a box of nothing but power pins gives power to: the one drawn in pieces it is named as
+  // (IC1 or IC1P beside IC1A), else the only one drawn in pieces that its part number fits.
+  const powerOf = (ref: string, printed: string): string | undefined => {
+    const named = POWER_BOX.exec(ref)?.[1];
+    if (named && pieced.has(named)) return named;
+    if (!CHIP_REF.test(ref)) return undefined;
+    const id = matchPart(printed, catalog).entry?.id;
+    const fits = [...pieced].filter(([, ids]) => !id || ids.has(id) || ids.has(''));
+    return fits.length === 1 ? fits[0][0] : undefined;
+  };
   // The names drawn at each part's pins, which say whether a box is a whole chip or one piece.
   const labels = new Map<string, string[]>();
   for (const n of raw.nets) {
@@ -103,7 +124,7 @@ export function groupSymbols(raw: { parts: unknown[]; nets: unknown[]; supplies:
     for (const p of n.pins) if (isObject(p)) labels.set(normRef(p.ref), [...(labels.get(normRef(p.ref)) ?? []), text(p.label)]);
   }
   for (const item of raw.parts) {
-    const symbol = asSymbol(item, catalog, bases, labels);
+    const symbol = asSymbol(item, catalog, bases, labels, powerOf);
     if (!symbol) rest.push(item);
     else if (symbols.has(symbol.ref)) tell.flag(`Two symbols were both read as ${symbol.ref}; the second one was left out. Check it.`);
     else symbols.set(symbol.ref, symbol);
@@ -176,14 +197,19 @@ function gateInputs(s: Symbol): number {
   return s.gate === 'not' || s.gate === 'buffer' ? Math.max(1, n) : Math.max(2, n);
 }
 
-function asSymbol(item: unknown, catalog: Catalog, bases: Set<string>, labels: Map<string, string[]>): Symbol | undefined {
+function asSymbol(item: unknown, catalog: Catalog, bases: Set<string>, labels: Map<string, string[]>, powerOf: (ref: string, printed: string) => string | undefined): Symbol | undefined {
   if (!isObject(item)) return undefined;
   const ref = normRef(item.ref);
   if (!ref) return undefined;
-  const unit = UNIT_REF.exec(ref);
+  let unit: [string, string, string] | null = UNIT_REF.exec(ref) as [string, string, string] | null;
   const printed = text(item.partNumber);
   const gate = item.kind === 'gate' && GATES.includes(item.gate as Gate) ? (item.gate as Gate) : undefined;
-  if (!gate) {
+  // A box with nothing but power pins beside a chip drawn piece by piece is that chip's power piece.
+  const names = labels.get(ref) ?? [];
+  const chip = item.kind === 'ic' && !unit && names.length > 0 && names.every((l) => POWER_LABELS.has(normCode(l))) ? powerOf(ref, printed) : undefined;
+  const power = chip !== undefined;
+  if (chip) unit = [ref, chip, String.fromCharCode(64 + POWER_PIECE)];
+  else if (!gate) {
     // A box such as half of a 7474 is a piece too, when its reference says so, or when it is drawn
     // as one flip-flop: its pins named as on any one of them (J, CLK, Q), none as on just one (1J).
     if (item.kind !== 'ic') return undefined;
@@ -207,7 +233,7 @@ function asSymbol(item: unknown, catalog: Catalog, bases: Set<string>, labels: M
   return {
     ref,
     base: unit?.[1] ?? '',
-    letter: unit ? unit[2].charCodeAt(0) - 64 : 0,
+    letter: power ? POWER_PIECE : unit ? unit[2].charCodeAt(0) - 64 : 0,
     gate,
     printed,
     x: at(item.x),
@@ -264,7 +290,7 @@ function formChips(symbols: Symbol[], rest: unknown[], catalog: Catalog, tell: T
   // Top to bottom, left to right: the same drawing always gives the same chips.
   const order = [...symbols].sort((a, b) => a.letter - b.letter || a.y - b.y || a.x - b.x);
   for (const s of order) {
-    const entry = entryFor(s);
+    const entry = entryFor(s) ?? (s.letter === POWER_PIECE ? chips.find((c) => c.ref === s.base)?.entry : undefined);
     if (!entry) continue;
     const units = unitsOf(entry);
     // A piece with nothing but power pins belongs to the chip and to none of its gates.

@@ -61,12 +61,40 @@ Bauteile verwendet werden, die hier noch fehlen, schreib die Typenbezeichnungen 
 Versuchsanleitung einfügen. Gern auf Deutsch. Wir lesen das Datenblatt zweimal und nehmen die Bauteile dann
 auf.
 
+## Wie gut Fotos gelesen werden
+
+**Handgezeichnete Schaltpläne werden zu etwa 96 % richtig gelesen, am Computer gezeichnete zu etwa 98 %.**
+
+Gemessen im Dezember 2026 an Schaltplänen, die die KI noch nie gesehen hatte, Bauteil für Bauteil und
+Verbindung für Verbindung, verglichen mit Lösungen, die vor dem ersten Lesen von Hand aufgeschrieben wurden.
+
+<details>
+<summary>Details</summary>
+
+| | Handgezeichnet | Am Computer gezeichnet |
+| --- | --- | --- |
+| Bauteile richtig gelesen (F1) | 93,6 % | 98,3 % |
+| Verbindungen richtig gelesen (F1) | 99,0 % | 98,8 % |
+
+- Die Genauigkeit oben ist der Mittelwert der beiden F1-Werte. F1 zählt beide Seiten: Alles, was da ist, wird
+  gefunden, und nichts wird hinzugefügt, was nicht da ist.
+- Die handgezeichneten Fotos stammen aus [CGHD](https://huggingface.co/datasets/lowercaseonly/cghd) (DFKI,
+  CC BY), die am Computer gezeichneten wurden zufällig aus den Schaltplänen auf Wikimedia Commons ausgewählt.
+  Schaltpläne mit Bauteilen, die CircuitPlan nicht aufbauen kann, etwa einem Messgerät oder einer Anzeige, die
+  es nur im Simulator gibt, wurden nicht gewertet.
+- Typische Fehler bei Handzeichnungen: Ein handgeschriebenes µ wird als n gelesen, ein Pfeil als zusätzliches
+  Bauteil. Im Schritt „Prüfen“ wird nachgefragt, wenn nur eine der beiden Lesungen ein Bauteil gesehen hat.
+- Die Testsätze wachsen noch: Nimm die Zahlen als Anhaltspunkt, nicht als Versprechen.
+
+</details>
+
 ## Grenzen
 
 - Kein Simulator. Es sorgt dafür, dass das Steckbrett zum Schaltplan passt, und findet häufige
   Verdrahtungsfehler, kann aber nicht sagen, ob die Schaltung das tut, was du willst.
 - Vorerst nur Steckbretter in voller Größe (830 Kontakte).
-- Handgezeichnete und gedruckte Schaltpläne sind bisher wenig getestet. Prüfe sie sorgfältig.
+- Ein Foto kann trotzdem falsch gelesen werden, am ehesten eine Handzeichnung (siehe oben). Vergleiche im
+  Schritt „Prüfen“ jedes Bauteil mit deinem Foto.
 - Frühe Version. Vergleiche jeden Schritt mit deinem Schaltplan, bevor du einschaltest.
 
 ## Datenschutz

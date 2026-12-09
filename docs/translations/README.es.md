@@ -59,12 +59,41 @@ ciclo de FP usan componentes que todavía no están, dinos su número de parte e
 [issue](https://github.com/boraiks/circuitplan.com/issues). Puedes pegar tal cual la lista de materiales de tu
 guía de prácticas. Puedes escribir en español. Leemos la hoja de datos dos veces y los añadimos.
 
+## Qué tan bien se leen las fotos
+
+**Alrededor del 96 % de acierto en esquemas dibujados a mano y del 98 % en esquemas dibujados con software.**
+
+Medido en diciembre de 2026 con esquemas que la IA nunca había visto, componente por componente y conexión por
+conexión, frente a respuestas escritas a mano antes de la primera lectura.
+
+<details>
+<summary>Detalles</summary>
+
+| | A mano | Con software |
+| --- | --- | --- |
+| Componentes bien leídos (F1) | 93,6 % | 98,3 % |
+| Conexiones bien leídas (F1) | 99,0 % | 98,8 % |
+
+- El acierto de arriba es el promedio de los dos valores F1. F1 cuenta en ambos sentidos: se encuentra todo lo
+  que hay y no se añade nada que no esté.
+- Las fotos de esquemas a mano son de [CGHD](https://huggingface.co/datasets/lowercaseonly/cghd) (DFKI,
+  CC BY); los esquemas hechos con software se eligieron al azar entre los diagramas de circuitos de Wikimedia
+  Commons. Se dejaron fuera los esquemas con componentes que CircuitPlan no puede armar, como un medidor o una
+  pantalla que solo existe en el simulador.
+- Los errores habituales en los dibujos a mano son leer una µ escrita a mano como n y tomar una flecha por un
+  componente de más. En el paso Revisa se te pregunta por un componente cuando solo una de las dos lecturas lo
+  vio.
+- Los conjuntos de prueba todavía están creciendo: toma las cifras como una guía, no como una promesa.
+
+</details>
+
 ## Límites
 
 - No es un simulador. Hace que la protoboard coincida con el esquema y detecta errores de cableado comunes,
   pero no puede saber si el circuito hace lo que quieres.
 - Por ahora, solo protoboards de tamaño completo (830 puntos).
-- Los esquemas dibujados a mano o impresos se han probado poco. Revísalos con cuidado.
+- Una foto todavía puede leerse mal, sobre todo un dibujo a mano (ver arriba). Compara cada componente con tu
+  foto en el paso Revisa.
 - Versión temprana. Compara cada paso con tu esquema antes de encender el circuito.
 
 ## Privacidad

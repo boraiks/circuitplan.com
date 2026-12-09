@@ -87,6 +87,8 @@ function pairUp(read: Part[], answer: Part[], catalog: Catalog): Map<string, Par
   pass((r, a) => r.ref.toUpperCase() === a.ref && same(r, a));
   pass(same);
   pass((r, a) => r.ref.toUpperCase() === a.ref && family(r.kind) === family(a.kind));
+  // A part read as another kind, with the value printed by it: one part wrong, not one missing and one extra.
+  pass((r, a) => r.kind !== 'ic' && a.kind !== 'ic' && a.value !== undefined && sameValue(r.value, a.value));
   pass((r, a) => r.kind === a.kind);
   return pairs;
 }
@@ -139,12 +141,18 @@ export function score(reading: Circuit, key: Answer, catalog: Catalog, askedPart
   // Which leg of a resistor is leg 1 is anyone's guess: each such part is turned the way that agrees
   // best. So is which way round a part goes that was read as a kind with no plus.
   const turned = new Set<string>();
+  const drawn = new Map<string, Set<string>>(); // answer ref -> the legs the answer wires
+  for (const p of said) drawn.set(refOf(p), (drawn.get(refOf(p)) ?? new Set<string>()).add(legOf(p)));
   const swaps = (a: Part, r?: Part): [string, string][] | undefined => {
     const legs = GENERIC_PINS[a.kind];
     if (legs?.length === 2 && (SAME_ENDS.has(a.kind) || (r && SAME_ENDS.has(r.kind)))) return [[legs[0], legs[1]]];
     const f = entryOf(a, catalog)?.family;
+    // A switch that only opens and closes has two legs wired, and either may be the one that moves.
+    const two = [...(drawn.get(a.ref) ?? [])];
+    if (f === 'switch' && two.length === 2) return [[two[0], two[1]]];
     return f ? SAME_LEGS[f] : undefined;
   };
+  const flip = (ref: string) => (turned.has(ref) ? turned.delete(ref) : turned.add(ref));
   // Which of a chip's gates or flip-flops is which is anyone's guess too: each read piece is
   // taken for the answer's piece that agrees best.
   const pieces = new Map<string, Map<number, number>>(); // answer ref -> read piece -> answer piece
@@ -193,23 +201,79 @@ export function score(reading: Circuit, key: Answer, catalog: Catalog, askedPart
     for (const net of mapped(read)) for (let i = 0; i < net.length; i++) for (let j = i + 1; j < net.length; j++) if (answerNet.has(net[i]) && answerNet.get(net[i]) === answerNet.get(net[j])) n++;
     return n;
   };
+  // Each gate's inputs taken the way that agrees best: every order where a gate has few inputs, so
+  // that no order needing two swaps at once is missed, else one swap at a time.
+  const orders = (xs: string[]): string[][] => (xs.length < 2 ? [xs] : xs.flatMap((x, i) => orders([...xs.slice(0, i), ...xs.slice(i + 1)]).map((rest) => [x, ...rest])));
+  const bestInputs = (a: Part): boolean => {
+    let changed = false;
+    for (const group of inputsOf(a)) {
+      const map = inputs.get(a.ref) ?? new Map<string, string>();
+      inputs.set(a.ref, map);
+      if (group.length <= 4) {
+        let best = agreement();
+        let pick = group.map((x) => map.get(x) ?? x);
+        for (const order of orders(group)) {
+          group.forEach((x, i) => map.set(x, order[i]));
+          const n = agreement();
+          if (n > best) [best, pick, changed] = [n, order, true];
+        }
+        group.forEach((x, i) => map.set(x, pick[i]));
+        continue;
+      }
+      for (const [i, x] of group.entries()) {
+        for (const y of group.slice(i + 1)) {
+          const swap = () => {
+            const [to, from] = [map.get(x) ?? x, map.get(y) ?? y];
+            map.set(x, from).set(y, to);
+          };
+          const before = agreement();
+          swap();
+          if (agreement() > before) changed = true;
+          else swap();
+        }
+      }
+    }
+    return changed;
+  };
+  // Tries the parts turned every way together, keeps the way that agrees best, and says how well.
+  const bestTurns = (parts: Part[]): number => {
+    const can = parts.filter((a) => swaps(a, readOf(a)));
+    const start = can.map((a) => turned.has(a.ref));
+    let best = -1;
+    let pick = start;
+    for (let mask = 0; mask < 1 << can.length; mask++) {
+      can.forEach((a, i) => turned.has(a.ref) !== (start[i] !== !!(mask & (1 << i))) && flip(a.ref));
+      const n = agreement();
+      if (n > best) [best, pick] = [n, can.map((x) => turned.has(x.ref))];
+    }
+    can.forEach((a, i) => turned.has(a.ref) !== pick[i] && flip(a.ref));
+    return best;
+  };
   for (let round = 0; round < 8; round++) {
     let changed = false;
+    // Inputs first: what a piece or a part is taken for is only weighed right with its inputs right.
+    for (const a of answer.parts) if (paired.has(a.ref) && bestInputs(a)) changed = true;
     // On a drawing without names, which of two alike parts is which is anyone's guess too: two read
-    // parts swap the answer parts they are taken for where the wires agree better that way.
+    // parts swap the answer parts they are taken for where the wires agree better that way, each
+    // turned the way that agrees best (a resistor taken for another is mostly turned too).
     const readRefs = [...pairs.keys()];
     for (const [i, x] of readRefs.entries()) {
       for (const y of readRefs.slice(i + 1)) {
         const [ax, ay] = [pairs.get(x)!, pairs.get(y)!];
         if (!alike(ax, ay, catalog)) continue;
         const before = agreement();
+        const was = [ax, ay].map((a) => turned.has(a.ref));
         pairs.set(x, ay).set(y, ax);
-        if (agreement() > before) changed = true;
-        else pairs.set(x, ax).set(y, ay);
+        if (bestTurns([ax, ay]) > before) changed = true;
+        else {
+          pairs.set(x, ax).set(y, ay);
+          [ax, ay].forEach((a, k) => turned.has(a.ref) !== was[k] && flip(a.ref));
+        }
       }
     }
     for (const a of answer.parts) {
       if (!paired.has(a.ref)) continue;
+      // A chip's pieces, each pair swapped with the gates' inputs taken again for where they now go.
       const chip = piecesOf(a);
       for (const [i, x] of (chip?.units ?? []).entries()) {
         for (const y of chip!.units.slice(i + 1)) {
@@ -220,32 +284,21 @@ export function score(reading: Circuit, key: Answer, catalog: Catalog, askedPart
             pieces.set(a.ref, map);
           };
           const before = agreement();
+          const ins = new Map(inputs.get(a.ref) ?? []);
           swap();
+          bestInputs(a);
           if (agreement() > before) changed = true;
-          else swap();
-        }
-      }
-      for (const group of inputsOf(a)) {
-        for (const [i, x] of group.entries()) {
-          for (const y of group.slice(i + 1)) {
-            const map = inputs.get(a.ref) ?? new Map<string, string>();
-            inputs.set(a.ref, map);
-            const swap = () => {
-              const [to, from] = [map.get(x) ?? x, map.get(y) ?? y];
-              map.set(x, from).set(y, to);
-            };
-            const before = agreement();
+          else {
             swap();
-            if (agreement() > before) changed = true;
-            else swap();
+            inputs.set(a.ref, ins);
           }
         }
       }
       if (!swaps(a, readOf(a))) continue;
       const before = agreement();
-      turned.has(a.ref) ? turned.delete(a.ref) : turned.add(a.ref);
+      flip(a.ref);
       if (agreement() > before) changed = true;
-      else turned.has(a.ref) ? turned.delete(a.ref) : turned.add(a.ref);
+      else flip(a.ref);
     }
     if (!changed) break;
   }

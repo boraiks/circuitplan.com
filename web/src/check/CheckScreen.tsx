@@ -15,6 +15,7 @@ import { AddPart } from './AddPart.tsx';
 import type { NewPart } from './AddPart.tsx';
 import { AskCard, BackButton } from './AskCard.tsx';
 import { EditorPanel, farSide } from './EditorPanel.tsx';
+import { MissingValues } from './MissingValues.tsx';
 import { byNumber, kindInWords } from './PartEditor.tsx';
 import { WireIcon } from './PartIcon.tsx';
 import { PhotoSheet } from './PhotoSheet.tsx';
@@ -23,6 +24,9 @@ import type { PartGeo } from './schematic.ts';
 import { Schematic } from './Schematic.tsx';
 import { UndoRedo } from './UndoRedo.tsx';
 import { useEditor } from './useEditor.ts';
+
+// Problems the student fixes by typing a value, in the list of missing values.
+const VALUE_ISSUES = new Set(['MISSING_VALUE', 'BAD_VALUE']);
 
 interface Props {
   circuit: Circuit;
@@ -127,6 +131,19 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     setAgainKey(undefined);
     setBlocked('');
   };
+  // A value typed into the list of missing ones: it was missing, not wrong, so a part already
+  // checked stays checked.
+  const [typing, setTyping] = useState<string>();
+  const setValue = (ref: string, value: string) => {
+    const next = { ...circuit, parts: circuit.parts.map((p) => (p.ref === ref ? { ...p, value } : p)) };
+    const kept = Object.fromEntries(pieces.filter((g) => g.part.ref === ref && same[g.key] === stateOf(g)).map((g) => [g.key, stateOf(g, next)]));
+    const was = blocked;
+    edit(next);
+    if (Object.keys(kept).length) onSame({ ...same, ...kept });
+    // An edit clears what stopped the build; the list stays until nothing in it is left.
+    if (was && validateCircuit(next, catalog).length) setBlocked(was);
+  };
+  const typed = typing ? pieces.find((g) => g.part.ref === typing) : undefined;
   const fix = (g: PartGeo) => {
     setAskKey(g.key);
     select({ kind: 'part', ref: g.part.ref, key: g.key });
@@ -153,6 +170,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   // Where in the photo to look: at the part asked about, the one that was tapped or the one
   // being wired.
   const lookAt =
+    typed ??
     asked ??
     drawing.parts.find((g) => (selection?.kind === 'part' ? g.part.ref === selection.ref && (!selection.key || g.key === selection.key) : g.pins.some((p) => p.id === joining?.from)));
   const spots = lookAt && circuit.layout?.seen?.[lookAt.part.ref];
@@ -277,7 +295,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
               selection={selection}
               connecting={!!joining}
               connectFrom={joining?.from}
-              asked={asked?.key ?? turningKey}
+              asked={typed?.key ?? asked?.key ?? turningKey}
               badges={partPins.length === 2 && partPins.every((p) => !p.name) ? partPins.map((p) => p.pin) : undefined}
               onSelect={select}
               onPickPin={ed.pickPin}
@@ -431,9 +449,11 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           </ul>
         )}
 
-        {shownIssues.length > 0 && (
+        {shownIssues.length > 0 && <MissingValues circuit={circuit} issues={shownIssues} onValue={setValue} onTyping={setTyping} />}
+
+        {shownIssues.some((i) => !VALUE_ISSUES.has(i.code)) && (
           <ul className="issues">
-            {shownIssues.map((i) => (
+            {shownIssues.filter((i) => !VALUE_ISSUES.has(i.code)).map((i) => (
               <li key={i.message}>{i.message}</li>
             ))}
           </ul>

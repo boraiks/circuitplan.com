@@ -68,6 +68,40 @@ test('alike parts on a drawing without names are told apart by their wires', () 
   assert.equal(score(reading([r('R1'), k('R2')], { A: ['R1.2', 'R1.1'] }), unlike, catalog).wiresWrong, 2);
 });
 
+test('alike parts named round in a ring and each turned are still told apart by their wires', () => {
+  // Three resistors without values between four capacitors; the reading's names go round by one, and
+  // two of them are turned, so no single swap of names makes any wire right.
+  const parts = (): Part[] => [r('R1'), r('R2'), r('R3'), ...['1u', '2u', '3u', '4u'].map((value, i): Part => ({ ref: `C${i + 1}`, kind: 'capacitor', value }))];
+  const drawn = answer(parts(), { J: ['C1.1', 'R2.1', 'R1.2'], G: ['R1.1', 'C2.1'], C: ['R2.2', 'C3.1'], V: ['R3.2', 'C4.1'] });
+  const read = reading(parts(), { V: ['R1.2', 'C4.1'], J: ['C1.1', 'R3.2', 'R2.1'], G: ['R2.2', 'C2.1'], C: ['R3.1', 'C3.1'] });
+  assert.equal(score(read, drawn, catalog).wiresWrong, 0);
+});
+
+test("a switch that only opens and closes may have its two legs either way round; one with three may not", () => {
+  const parts = (): Part[] => [chip('S1', 'EG1218'), r('R1'), { ref: 'R2', kind: 'resistor', value: '2k' }];
+  const drawn = answer(parts(), { A: ['R1.2', 'S1.COM'], B: ['S1.1', 'R2.1'] });
+  assert.equal(score(reading(parts(), { A: ['R1.2', 'S1.1'], B: ['S1.COM', 'R2.1'] }), drawn, catalog).wiresWrong, 0);
+  const three = answer(parts(), { A: ['R1.2', 'S1.COM'], B: ['S1.1', 'R2.1'], C: ['S1.3', 'R1.1'] });
+  assert.equal(score(reading(parts(), { A: ['R1.2', 'S1.1'], B: ['S1.COM', 'R2.1'], C: ['S1.3', 'R1.1'] }), three, catalog).wiresWrong, 4);
+});
+
+test("gates are taken with their inputs right: a selector read right, its chips named the other way round, scores right", () => {
+  // A 4-to-1 selector: two inverters, four 3-input ANDs (two SN74LS11N) and three ORs. The reading names
+  // the OR chip and the second AND chip the other way round and wires each gate's inputs in another
+  // order. Taking the inverters the other way round first fits nearly as well, and then two ANDs.
+  const parts = (and: string, or: string): Part[] => [chip('U1', 'SN74LS04N'), chip('U2', 'SN74LS11N'), chip(and, 'SN74LS11N'), chip(or, 'SN74LS32N')];
+  const drawn = answer(parts('U3', 'U4'), {
+    S1: ['U1.2A', 'U2.3B', 'U3.1B'], S0: ['U1.1A', 'U2.2C', 'U3.1C'], NS0: ['U1.1Y', 'U2.1C', 'U2.3C'], NS1: ['U1.2Y', 'U2.1B', 'U2.2B'],
+    T1: ['U2.1Y', 'U4.1A'], T2: ['U2.2Y', 'U4.1B'], T3: ['U2.3Y', 'U4.2A'], T4: ['U3.1Y', 'U4.2B'], O1: ['U4.1Y', 'U4.3A'], O2: ['U4.2Y', 'U4.3B'],
+  });
+  const read = reading(parts('U4', 'U3'), {
+    S1: ['U1.2A', 'U2.3A', 'U4.1A'], S0: ['U1.1A', 'U2.2A', 'U4.1B'], N1: ['U1.1Y', 'U2.1B', 'U2.3C'], N2: ['U1.2Y', 'U2.1C', 'U2.2C'],
+    N3: ['U2.1Y', 'U3.1A'], N4: ['U2.2Y', 'U3.1B'], N5: ['U2.3Y', 'U3.3A'], N6: ['U4.1Y', 'U3.3B'], N7: ['U3.1Y', 'U3.2A'], N8: ['U3.3Y', 'U3.2B'],
+  });
+  const s = score(read, drawn, catalog);
+  assert.deepEqual([s.parts, s.wiresWrong], [[], 0]);
+});
+
 test('a gate drawn without a part number is paired by its kind, and its inputs may be swapped', () => {
   const drawn = answer([chip('G1', 'OR gate'), chip('G2', 'AND gate'), r('R1')], { A: ['R1.2', 'G2.IN2'], Y: ['G1.OUT', 'G2.IN1'] });
   const read = reading([chip('U1', 'AND gate'), chip('U2', 'OR gate'), r('R1')], { A: ['R1.2', 'U1.IN1'], Y: ['U2.OUT', 'U1.IN2'] });
@@ -125,6 +159,10 @@ test('a capacitor read without its plus is one part wrong, and its wires are rig
   // Drawn without one, a plus read either way is right.
   const flat = answer([{ ref: 'C1', kind: 'capacitor', value: '10u' }, r('R1'), { ref: 'R2', kind: 'resistor', value: '2k' }], { A: ['R1.2', 'C1.1'], B: ['C1.2', 'R2.1'] });
   assert.equal(score(backwards, flat, catalog).wiresWrong, 0);
+  // Read as another kind under a made-up name that is another part's: still one part wrong.
+  const two = answer([{ ref: 'C1', kind: 'capacitor-polarized', value: '100n' }, { ref: 'C2', kind: 'capacitor-polarized', value: '1u' }, r('R1')], { A: ['R1.2', 'C1.+', 'C2.+'], B: ['C1.-', 'C2.-', 'R1.1'] });
+  const crossed = reading([{ ref: 'C1', kind: 'capacitor-polarized', value: '1u' }, { ref: 'C2', kind: 'capacitor', value: '0.1u' }, r('R1')], { A: ['R1.2', 'C2.1', 'C1.+'], B: ['C2.2', 'C1.-', 'R1.1'] });
+  assert.deepEqual(score(crossed, two, catalog).parts, ['C1 (read as C2): kind capacitor, is capacitor-polarized']);
 });
 
 test('a part asked about which way round it goes is turned round where the drawing has it the other way', () => {

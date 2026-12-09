@@ -48,9 +48,9 @@ export const KIND_NAME: Record<string, string> = {
   controller: 'Controller board',
 };
 export const kindInWords = (kind: string): string => (KIND_NAME[kind] ?? '').replace(/^(?!LED|MOSFET|JFET|SCR|PUT|UJT)./, (a) => a.toLowerCase());
-const EXAMPLE: Partial<Record<PartKind, string>> = { battery: '9V', lamp: '6V', capacitor: '100n', 'capacitor-polarized': '10u', inductor: '10m', diode: '1N4148', zener: '5V1', diac: 'DB3' };
+export const EXAMPLE: Partial<Record<PartKind, string>> = { battery: '9V', lamp: '6V', capacitor: '100n', 'capacitor-polarized': '10u', inductor: '10m', diode: '1N4148', zener: '5V1', diac: 'DB3' };
 // Values that are in most kits, to pick instead of typing.
-const USUAL: Partial<Record<PartKind, string[]>> = {
+export const USUAL: Partial<Record<PartKind, string[]>> = {
   resistor: ['220', '330', '1k', '4k7', '10k', '100k'],
   capacitor: ['10n', '100n', '1u'],
   'capacitor-polarized': ['1u', '10u', '100u', '470u'],

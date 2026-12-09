@@ -59,12 +59,40 @@ práticas da sua universidade, instituto federal ou escola técnica, mande o có
 [issue](https://github.com/boraiks/circuitplan.com/issues). Pode colar a lista de materiais do roteiro do
 jeito que está. Pode escrever em português. A gente lê o datasheet duas vezes e adiciona.
 
+## Quão bem as fotos são lidas
+
+**Cerca de 96% de acerto em esquemas desenhados à mão e cerca de 98% em esquemas feitos no computador.**
+
+Medido em dezembro de 2026 com esquemas que a IA nunca tinha visto, componente por componente e ligação por
+ligação, comparando com respostas escritas à mão antes da primeira leitura.
+
+<details>
+<summary>Detalhes</summary>
+
+| | À mão | No computador |
+| --- | --- | --- |
+| Componentes lidos certo (F1) | 93,6% | 98,3% |
+| Ligações lidas certo (F1) | 99,0% | 98,8% |
+
+- O acerto acima é a média das duas notas F1. O F1 conta os dois lados: tudo o que está lá é encontrado, e
+  nada que não esteja lá é adicionado.
+- As fotos de esquemas à mão são do [CGHD](https://huggingface.co/datasets/lowercaseonly/cghd) (DFKI, CC BY);
+  os esquemas feitos no computador foram sorteados entre os diagramas de circuito do Wikimedia Commons.
+  Esquemas com componentes que o CircuitPlan não consegue montar, como um medidor ou um display que só existe
+  no simulador, ficaram de fora.
+- Os erros mais comuns em desenhos à mão são um µ escrito à mão lido como n e uma seta tomada por um
+  componente a mais. Na etapa Confira, aparece uma pergunta quando só uma das duas leituras viu um componente.
+- Os conjuntos de teste ainda estão crescendo: use os números como referência, não como promessa.
+
+</details>
+
 ## Limitações
 
 - Não é um simulador. Ele faz a protoboard bater com o esquema e encontra erros comuns de ligação, mas não
   consegue dizer se o circuito faz o que você quer.
 - Por enquanto, só protoboards de tamanho completo (830 furos).
-- Esquemas desenhados à mão ou impressos foram pouco testados. Confira esses com cuidado.
+- Uma foto ainda pode ser lida errado, principalmente um desenho à mão (veja acima). Compare cada componente
+  com a sua foto na etapa Confira.
 - Versão inicial. Compare cada passo com o seu esquema antes de ligar.
 
 ## Privacidade
