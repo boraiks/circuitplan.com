@@ -1,27 +1,18 @@
-# circuitplan
+# mcp
 
-[CircuitPlan](https://circuitplan.com)'s MCP server, on your own computer. An AI chat or coding agent
-can then find parts, check a circuit, lay it out on an 830-hole breadboard step by step, and import a
-KiCad or LTspice schematic. The tools are the same as at `https://circuitplan.com/mcp`.
+Not published. CircuitPlan's MCP server is at `https://circuitplan.com/mcp`; see
+[the main README](../README.md#use-it-from-an-ai-chat-mcp) for how to add it to an AI chat.
 
-Everything runs on your computer: the parts catalog comes with the package, and the server sends
-nothing over the network. It calls no AI and stores nothing. It needs Node.js 20 or newer.
+This folder runs the same four tools on standard input and output instead, for an AI client that starts
+its MCP servers itself, with the catalog read from disk and nothing sent anywhere. It is the server's code
+under the AGPL, for anyone who wants to run it on their own computer from this repository:
 
-## Add it
+- From the source, with Node.js 22.18 or newer: `node mcp/cli.ts mcp`, for example
+  `claude mcp add circuitplan-local -- node /path/to/circuitplan.com/mcp/cli.ts mcp`.
+- Built as one plain JavaScript file with the catalog beside it: `npm run build:mcp`, then
+  `node mcp/dist/circuitplan.js mcp` (Node.js 20 or newer).
 
-- **Claude Desktop:** Settings, Developer, Edit Config, then add it to `claude_desktop_config.json`:
-
-  ```json
-  { "mcpServers": { "circuitplan": { "command": "npx", "args": ["-y", "circuitplan", "mcp"] } } }
-  ```
-
-- **Claude Code:** `claude mcp add circuitplan -- npx -y circuitplan mcp`
-- **Cursor:** the same JSON as for Claude Desktop, in `~/.cursor/mcp.json` or in `.cursor/mcp.json` in a project.
-
-On Windows, if the client cannot start `npx`, use `"command": "cmd", "args": ["/c", "npx", "-y", "circuitplan", "mcp"]`
-(Claude Code: `claude mcp add circuitplan -- cmd /c npx -y circuitplan mcp`).
-
-## Tools
+`package.json` is marked private, so it can't be published by accident.
 
 | Tool | What it does |
 | --- | --- |
@@ -29,7 +20,3 @@ On Windows, if the client cannot start `npx`, use `"command": "cmd", "args": ["/
 | `import_schematic` | Turns an LTspice or KiCad file, or the chat's own reading of a photo, into a circuit. |
 | `check_circuit` | Runs CircuitPlan's checks: unknown parts and pins, a reversed LED, a chip with no power. |
 | `plan_breadboard` | Gives the hole of every leg, the build steps, and a link that opens the 3D build at circuitplan.com. |
-
-## License
-
-AGPL-3.0-only. The source is at [github.com/boraiks/circuitplan.com](https://github.com/boraiks/circuitplan.com).

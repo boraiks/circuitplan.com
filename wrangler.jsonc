@@ -5,6 +5,9 @@
   "name": "circuitplan",
   "main": "server/worker.ts",
   "compatibility_date": "2026-12-04",
+  // CPU time per request. A breadboard layout for the MCP server takes 15-360 ms; this is room to spare
+  // without letting a runaway request burn on (Workers Paid).
+  "limits": { "cpu_ms": 1000 },
   // Only what is on the main branch is ever online.
   "preview_urls": false,
   "assets": {

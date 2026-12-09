@@ -90,7 +90,7 @@ test('a planned circuit links to circuitplan.com, where the build opens', async 
   assert.ok(planned.result.structuredContent.link.startsWith(`${SITE}/#/c/`));
 });
 
-// The package as npm would run it, from the repository: `circuitplan mcp`.
+// The server on standard input and output, from the repository: `node mcp/cli.ts mcp`.
 const cli = fileURLToPath(new URL('../../mcp/cli.ts', import.meta.url));
 
 function run(args: string[], input = '') {
@@ -124,11 +124,11 @@ test('`circuitplan` alone says how to use it, and --version gives the version', 
   assert.equal((await run(['serve'])).code, 1);
 });
 
-test('the npm package runs plain JavaScript, ships only dist, and matches the repository', () => {
+test('the mcp package is private, builds plain JavaScript, and matches the repository', () => {
   const pkg = JSON.parse(readFileSync(new URL('../../mcp/package.json', import.meta.url), 'utf8'));
   const root = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
   assert.equal(pkg.name, 'circuitplan');
-  assert.equal(pkg.private, undefined, 'it can be published');
+  assert.equal(pkg.private, true, 'never published by accident');
   assert.deepEqual(pkg.bin, { circuitplan: 'dist/circuitplan.js' });
   assert.deepEqual(pkg.files, ['dist']);
   assert.equal(pkg.version, root.version);

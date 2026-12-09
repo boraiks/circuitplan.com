@@ -1,4 +1,4 @@
-// CircuitPlan's MCP server on standard input and output, for `npx circuitplan mcp` on the user's own
+// CircuitPlan's MCP server on standard input and output, for `node mcp/cli.ts mcp` on one's own
 // computer: the AI client starts it and the two talk one JSON-RPC message a line. What each message
 // gets is decided in rpc.ts, the same as at circuitplan.com/mcp. Nothing goes over the network: the
 // catalog is read from disk, and the links it gives open circuitplan.com only when the user follows

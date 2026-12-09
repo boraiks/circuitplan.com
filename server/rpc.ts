@@ -1,6 +1,6 @@
 // What CircuitPlan's MCP server answers to one JSON-RPC message, whatever carried it: HTTP at /mcp on
-// the site (mcp.ts), or standard input and output on the user's own computer (stdio.ts, behind
-// `npx circuitplan mcp`). Its tools (tools.ts) look parts up in the verified catalog, check a circuit,
+// the site (mcp.ts), or standard input and output on one's own computer (stdio.ts, run from the
+// repository by mcp/cli.ts). Its tools (tools.ts) look parts up in the verified catalog, check a circuit,
 // lay it out on a breadboard and import a schematic file or a reading of a photo.
 //
 // Each message is answered on its own and nothing is kept between them. It never calls an AI: a
