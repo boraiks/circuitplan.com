@@ -38,7 +38,7 @@
           { "@type": "Question", "name": "Is it a simulator?", "acceptedAnswer": { "@type": "Answer", "text": "No. It makes the breadboard match the schematic and catches common wiring mistakes, but it can't tell whether the circuit does what you want." } },
           { "@type": "Question", "name": "Which breadboards does it use?", "acceptedAnswer": { "@type": "Answer", "text": "Full-size breadboards with 830 holes, for now." } },
           { "@type": "Question", "name": "What does it check before the power goes on?", "acceptedAnswer": { "@type": "Answer", "text": "The mistakes that burn parts or leave a lab circuit dead: an LED the wrong way round or without a resistor, a reversed electrolytic capacitor, a chip with no power." } },
-          { "@type": "Question", "name": "Can I share a circuit?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. One link holds the whole circuit, so a lab partner can open it. The link holds the circuit, not the photo." } }
+          { "@type": "Question", "name": "Can I share a circuit?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Share gives a short link that opens the whole circuit, so a lab partner can open it. The circuit is kept on our server under that link, not the photo, with nothing that says who shared it." } }
         ]
       }
     </script>
@@ -77,7 +77,7 @@
       </ul>
 
       <h2>Privacy</h2>
-      <p>No account needed. LTspice, KiCad and netlist files never leave your browser. A photo is sent to Claude (Anthropic) only when you press Read; our server keeps nothing, and Anthropic normally deletes it within 30 days without training on it. A share link holds the circuit, not the photo. If you tick "Keep my photo to improve CircuitPlan", we keep that photo and its circuit for a year, with nothing that says whose it is.</p>
+      <p>No account needed. LTspice, KiCad and netlist files never leave your browser. A photo is sent to Claude (Anthropic) only when you press Read; our server keeps nothing, and Anthropic normally deletes it within 30 days without training on it. When you press Share, the circuit (not the photo) is kept on our server under its short link, with the day it was first shared and nothing that says who shared it. To allow at most 50 links a day from one network, the server keeps a count under a keyed hash of the date and your network's address, never the address itself, and deletes it a day later. If you tick "Keep my photo to improve CircuitPlan", we keep that photo and its circuit for a year, with nothing that says whose it is.</p>
 
       <h2>Questions</h2>
       <h3>Is CircuitPlan free?</h3>
@@ -95,7 +95,7 @@
       <h3>What does it check before the power goes on?</h3>
       <p>The mistakes that burn parts or leave a lab circuit dead: an LED the wrong way round or without a resistor, a reversed electrolytic capacitor, a chip with no power.</p>
       <h3>Can I share a circuit?</h3>
-      <p>Yes. One link holds the whole circuit, so a lab partner can open it. The link holds the circuit, not the photo.</p>
+      <p>Yes. Share gives a short link that opens the whole circuit, so a lab partner can open it. The circuit is kept on our server under that link, not the photo, with nothing that says who shared it.</p>
 
       <footer>
         <p><a href="/">Open CircuitPlan</a> · <a href="https://github.com/boraiks/circuitplan.com">Source code</a> · <a href="https://github.com/boraiks/circuitplan.com/issues">Report a problem</a> · <a href="https://github.com/boraiks/circuitplan.com/blob/main/LICENSE">AGPL-3.0 license</a></p>

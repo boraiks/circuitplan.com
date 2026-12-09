@@ -17,7 +17,7 @@
     // /about is about.html, and an address with nothing there is a 404, not the app.
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "none",
-    "run_worker_first": ["/api/*", "/mcp"]
+    "run_worker_first": ["/api/*", "/mcp", "/s/*"]
   },
   "durable_objects": {
     "bindings": [{ "name": "READS", "class_name": "Reads" }]
@@ -27,6 +27,7 @@
   },
   // Photos people choose to give (server/keep.ts). Old ones are deleted every night.
   "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "circuitplan-photos" }],
+  "d1_databases": [{ "binding": "LINKS", "database_name": "circuitplan-links", "database_id": "92ad6b67-4cba-4052-9b19-c0bf1f7053e1" }],
   "triggers": { "crons": ["17 3 * * *"] },
   // Keeps the log lines (one per reading, never the key or the picture) to look back on.
   "observability": { "enabled": true }

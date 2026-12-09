@@ -50,7 +50,9 @@ your photo before you build.
   its rows. Flat wires work beside an Arduino or ESP32 too: only the board's own wires stay jumpers.
 - **Checks before power.** It warns about the mistakes that burn parts or leave a lab circuit dead: an
   LED the wrong way round or without a resistor, a reversed electrolytic, a chip with no power.
-- **A link to share.** Send the whole circuit to a lab partner in one link.
+- **A short link to share.** Share gives a link like `circuitplan.com/s/k7Qm2xP` that opens the whole
+  circuit. The same circuit always gets the same link, and a link is never deleted. If the short link can't
+  be made, you get a longer one that holds the circuit itself and works without our server.
 
 ## How well photos are read
 
@@ -123,8 +125,11 @@ schematic or part it is sent.
 
 No account needed. LTspice, KiCad and netlist files never leave your browser. A photo is sent to Claude (Anthropic)
 only when you press Read; our server keeps nothing, and Anthropic normally deletes it within 30 days without
-training on it. A share link holds the circuit, not the photo. If you tick "Keep my photo to improve
-CircuitPlan", we keep that photo and its circuit for a year, with nothing that says whose it is.
+training on it. When you press Share, the circuit (not the photo) is kept on our server under its short
+link, with the day it was first shared and nothing that says who shared it. To allow at most 50 links a day
+from one network, the server keeps a count under a keyed hash of the date and your network's address, never
+the address itself, and deletes it a day later. If you tick "Keep my photo to improve CircuitPlan", we keep
+that photo and its circuit for a year, with nothing that says whose it is.
 The MCP server calls no AI and keeps no circuit or schematic it is sent; for its daily limit it counts tool
 calls per network (see [Use it from an AI chat](#use-it-from-an-ai-chat-mcp)).
 

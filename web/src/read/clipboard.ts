@@ -10,6 +10,17 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
+// The same for a text still being made: handed over right on the click, as Safari wants, and
+// written once it is there. A browser that can't do that waits for it and writes it then.
+export async function copyTextLater(text: Promise<string>): Promise<boolean> {
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then((t) => new Blob([t], { type: 'text/plain' })) })]);
+    return true;
+  } catch {
+    return copyText(await text);
+  }
+}
+
 // Clipboards only take PNG images, so the photo is turned into one first.
 async function toPng(image: Blob): Promise<Blob> {
   const bitmap = await createImageBitmap(image);

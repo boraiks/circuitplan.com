@@ -34,3 +34,10 @@ export interface KeepCircuit {
 }
 
 export type KeepAnswer = { kept: true; name: string } | { kept: false };
+
+// And at /api/links: a share code, which gets a short name. The short link is /s/ and that name.
+export interface LinkRequest {
+  code: string;
+}
+
+export type LinkAnswer = { name: string } | { error: 'broken' | 'too-big' | 'limit' | 'off' | 'bad-request' };

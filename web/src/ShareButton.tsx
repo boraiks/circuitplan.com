@@ -1,23 +1,28 @@
 import { useEffect, useState } from 'react';
 import type { Circuit } from '../../core/src/circuit.ts';
 import { toShareCode } from '../../core/src/share.ts';
-import { copyText } from './read/clipboard.ts';
+import { copyTextLater } from './read/clipboard.ts';
 import { linkTo } from './route.ts';
+import { shortLink } from './shortLink.ts';
 
 // A phone has its own sheet for sending things; on a computer the link is copied.
 const hasSheet = () => 'share' in navigator && window.matchMedia('(pointer: coarse)').matches;
 
-// A link that opens this circuit. The circuit is in the link itself, so nothing is uploaded.
+// A link that opens this circuit. The circuit is in the long link itself; the short one is kept on
+// the site's server, only once the student shares it.
 function useShare(circuit: Circuit) {
-  // Made ahead, because a browser only copies right on the click.
-  const [link, setLink] = useState('');
+  // The long link is made ahead, because a browser only copies right on the click. The short one is
+  // asked for on the click, and copied when it comes.
+  const [code, setCode] = useState('');
+  const [shown, setShown] = useState('');
   const [state, setState] = useState<'' | 'copied' | 'show'>('');
+  const link = code && linkTo(code);
 
   useEffect(() => {
     let gone = false;
-    setLink('');
+    setCode('');
     setState('');
-    void toShareCode(circuit).then((code) => !gone && setLink(linkTo(code)));
+    void toShareCode(circuit).then((c) => !gone && setCode(c));
     return () => {
       gone = true;
     };
@@ -30,26 +35,34 @@ function useShare(circuit: Circuit) {
   }, [state]);
 
   const share = async () => {
+    const short = shortLink(code, link);
     if (hasSheet()) {
+      // A phone's sheet must open soon after the tap: the long link if the short one is slow.
+      const url = await Promise.race([short, new Promise<string>((done) => setTimeout(() => done(link), 1500))]);
       try {
-        await navigator.share({ title: `${circuit.title} · CircuitPlan`, url: link });
+        await navigator.share({ title: `${circuit.title} · CircuitPlan`, url });
         return;
       } catch (e) {
         // Closed without sending.
         if (e instanceof DOMException && e.name === 'AbortError') return;
+        setShown(url);
+        setState('show');
+        return;
       }
     }
-    setState((await copyText(link)) ? 'copied' : 'show');
+    const copied = await copyTextLater(short);
+    setShown(await short);
+    setState(copied ? 'copied' : 'show');
   };
 
   // Where nothing else works, the link to copy by hand.
   const box = state === 'show' && (
     <label className="share-box">
       Copy this link:
-      <input readOnly value={link} autoFocus onFocus={(e) => e.target.select()} onBlur={() => setState('')} />
+      <input readOnly value={shown} autoFocus onFocus={(e) => e.target.select()} onBlur={() => setState('')} />
     </label>
   );
-  return { share, box, ready: !!link, copied: state === 'copied' };
+  return { share, box, ready: !!code, copied: state === 'copied' };
 }
 
 const ShareIcon = ({ done }: { done: boolean }) => (

@@ -1,10 +1,12 @@
 // The site on Cloudflare: the built pages, the reader at /api/read, the photos people choose to
-// give at /api/keep, and the MCP server for AI clients at /mcp.
+// give at /api/keep, short links at /api/links and /s/, and the MCP server for AI clients at /mcp.
 
 import { DurableObject } from 'cloudflare:workers';
 import { deleteOld, handleKeep, KEEP_CAPS } from './keep.ts';
 import type { Bucket } from './keep.ts';
 import { capsFrom, nameFor, PRICE, spend } from './limits.ts';
+import { handleLink, LINK_CAPS, openLink } from './links.ts';
+import type { Database } from './links.ts';
 import type { Caps } from './limits.ts';
 import { handleMcp, MCP_CAPS } from './mcp.ts';
 import { fromHere, handleRead } from './read.ts';
@@ -17,6 +19,8 @@ interface Env extends ReadEnv {
   READS: { getByName(name: string): { take(network: string, caps: Caps, cents: number): Promise<boolean> } };
   // Without it, no photo can be given.
   PHOTOS?: Bucket;
+  // Without it, the site shares long links only.
+  LINKS?: Database;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -52,7 +56,8 @@ export class Reads extends DurableObject<Env> {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
-    if (pathname !== '/api/read' && pathname !== '/api/keep' && pathname !== '/mcp') return env.ASSETS.fetch(request);
+    if (pathname.startsWith('/s/')) return openLink(pathname.slice(3), env.LINKS);
+    if (pathname !== '/api/read' && pathname !== '/api/keep' && pathname !== '/api/links' && pathname !== '/mcp') return env.ASSETS.fetch(request);
     const day = new Date().toISOString().slice(0, 10);
     // No count, no read: when the counts can't be reached, nothing is spent.
     const take = async (counts: string, caps: Caps, amount: number) => {
@@ -63,6 +68,14 @@ export default {
     };
     if (pathname === '/mcp') {
       return handleMcp(request, { library: () => libraryOf(env, request.url), take: () => take(`mcp ${day}`, MCP_CAPS, 1), log: (line) => console.log(line) });
+    }
+    if (pathname === '/api/links') {
+      if (!fromHere(request)) return Response.json({ error: 'bad-request' }, { status: 403 });
+      return handleLink(request, {
+        db: env.LINKS,
+        catalog: async () => (await libraryOf(env, request.url)).catalog,
+        take: () => take(`links ${day}`, LINK_CAPS, 1),
+      });
     }
     if (pathname === '/api/keep') {
       if (!fromHere(request)) return Response.json({ kept: false }, { status: 403 });
