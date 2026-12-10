@@ -249,7 +249,7 @@ function lineChart(id: string, days: string[], values: number[], what: string, h
   const y = (v: number) => top + (1 - v / max) * (H - top - bottom);
   const points = values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`);
   const last = values.length - 1;
-  const xLabels = (W >= 800 ? [0, 0.25, 0.5, 0.75, 1] : [0, 0.5, 1]).map((f) => Math.round(f * last)).filter((v, i, a) => a.indexOf(v) === i);
+  const xLabels = days.length <= (W >= 800 ? 10 : 5) ? days.map((_, i) => i) : (W >= 800 ? [0, 0.25, 0.5, 0.75, 1] : [0, 0.5, 1]).map((f) => Math.round(f * last)).filter((v, i, a) => a.indexOf(v) === i);
   const data = JSON.stringify({ what, points: values.map((v, i) => [shortDay(days[i]), v, x(i), y(v)]) });
   return `<svg class="chart line" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(what)}" data-line='${esc(data)}'>
   ${ts.map((t) => `<line class="grid" x1="${left}" x2="${W - right}" y1="${y(t)}" y2="${y(t)}"/><text class="tick" x="${left - 8}" y="${y(t) + 4}" text-anchor="end">${tickText(t)}</text>`).join('')}
@@ -391,7 +391,6 @@ export function report(s: Snapshot, before?: Before): string {
   const shares = s.shares.reduce((a, r) => a + r.n, 0);
   const posts = s.posts.reduce((a, r) => a + r.n, 0);
   const works = s.posts.reduce((a, r) => a + (r.built ?? 0), 0);
-  const period = days.length ? `${longDay(days[0])} to ${longDay(days[days.length - 1])}` : s.usage.length ? 'The first day is still being counted' : 'No counts yet';
   const visitors = (s.visitors ?? []).filter((v) => v.day < today);
   let visitorsCard = '';
   if (visitors.length) {
@@ -406,6 +405,9 @@ export function report(s: Snapshot, before?: Before): string {
       true,
     );
   }
+  const shown = [...days, ...visitors.map((v) => v.day)].sort();
+  const period = shown.length ? `${longDay(shown[0])} to ${longDay(shown[shown.length - 1])}` : s.usage.length ? 'The first day is still being counted' : 'No counts yet';
+  const started = !days.length && s.usage.length && shown.length ? ` · the app's own counts began ${longDay(s.usage[0].day)}` : '';
 
   const sections: string[] = [];
   if (days.length) {
@@ -570,7 +572,7 @@ footer { color: var(--text-2); font-size: 13px; margin-top: 8px; }
 <body>
 <div class="viz-root">
 <main>
-<header><h1>CircuitPlan in numbers</h1><p>${esc(period)} · taken ${esc(longDay(s.taken.slice(0, 10)))}</p></header>
+<header><h1>CircuitPlan in numbers</h1><p>${esc(period + started)} · taken ${esc(longDay(s.taken.slice(0, 10)))}</p></header>
 ${s.sample ? '<div class="sample">Sample data: made-up numbers to show the page, not real ones.</div>' : ''}
 ${sections.join('\n')}
 <footer>Counted per day and country, never who: no accounts, no addresses, no circuits. circuitplan.com</footer>
