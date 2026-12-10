@@ -123,7 +123,8 @@ apaga em até 30 dias e não a usa para treinar modelos. Quando você aperta Sha
 fica guardado no nosso servidor com o link curto e o dia em que foi compartilhado pela primeira vez, sem nada que
 diga quem compartilhou. Um circuito publicado na comunidade fica visível para todos com título e temas, também
 sem nada que identifique você. Para os limites diários, não guardamos o seu endereço de rede, e sim um hash com
-chave secreta, apagado no dia seguinte. Se
+chave secreta, apagado no dia seguinte. O servidor também conta, por dia e por país, quantas vezes cada coisa é feita (uma foto
+lida, uma montagem terminada, um circuito compartilhado), nunca quem fez. Se
 você marcar "Keep my photo to improve CircuitPlan", guardamos essa foto e o circuito dela por um ano, sem nada
 que diga de quem ela é.
 

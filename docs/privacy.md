@@ -26,6 +26,15 @@ To allow at most 50 links a day from one network, the server keeps a count under
 your network's address, never the address itself, and deletes it a day later. "It works" and reports count once
 a day per network, kept under the same kind of keyed hash and deleted a day later.
 
+## How much it is used
+
+To know how much CircuitPlan is used, and to show people who might support it, the server counts for each day
+and country how many times each thing was done: the app opened, a photo read, a file opened, a build started or
+finished, a circuit shared, posted or said to work, a tool of the MCP server called. It also counts how many
+networks used the app that day, each once, under the same keyed hash as the daily limits, deleted a day later.
+The country comes from Cloudflare. The page tells the server only which thing was done; the counts keep no
+address, no circuit, no photo and nothing that says who did what.
+
 ## The MCP server
 
 The MCP server calls no AI and keeps no circuit or schematic it is sent; for its daily limit it counts tool calls

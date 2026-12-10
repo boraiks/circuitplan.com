@@ -15,6 +15,7 @@ import { CheckScreen } from './check/CheckScreen.tsx';
 import { DrawScreen } from './check/DrawScreen.tsx';
 import { useImagePaste } from './read/drop.ts';
 import { giveBuilt } from './read/give.ts';
+import { counted } from './usage.ts';
 import { ImageError, prepareImage } from './read/image.ts';
 import type { PreparedImage } from './read/image.ts';
 import { SnapScreen } from './read/SnapScreen.tsx';
@@ -166,11 +167,16 @@ function BuildBoard({ circuit, shared, placement, steps, wires, onWires, flat, o
     keepRails(order);
   };
   // A phone gives one short tap as the tick lands: once, not again after a look back.
-  const arrival = useRef({ from: shown, felt: false });
+  const arrival = useRef({ from: shown, felt: false, counted: false });
   useEffect(() => {
     const a = arrival.current;
     const arrived = !!steps[shown].finish && a.from < shown;
     a.from = shown;
+    // A build that got to its last step, once each time it is opened.
+    if (arrived && !a.counted) {
+      a.counted = true;
+      counted('built');
+    }
     if (!arrived || a.felt) return;
     const timer = setTimeout(() => {
       a.felt = true;
@@ -296,6 +302,7 @@ export function App() {
     const mine = keptDrawing() ?? emptyCircuit('My circuit');
     forgetStep(mine);
     openCircuit(mine, { notes: [], demo: false, drawn: true });
+    counted('draw');
   };
   useEffect(() => {
     if (route.screen === 'draw' && !drawn) takeDrawing();
@@ -375,6 +382,7 @@ export function App() {
   const openExample = (example: Circuit) => {
     forgetStep(example);
     openCircuit(example, null);
+    counted('example');
     go({ screen: 'check' });
   };
 
@@ -386,6 +394,7 @@ export function App() {
     // A circuit that was changed starts its build from the first step.
     if (circuit && !passed) forgetStep(circuit);
     if (circuit && reading && !reading.demo && !reading.shared && !reading.drawn && !reading.file) giveBuilt(circuit);
+    counted('build');
     setPassed(true);
     go({ screen: 'build' });
   };
@@ -424,6 +433,7 @@ export function App() {
       const result = importSchematic(opened, catalog);
       forgetStep(result.circuit);
       openCircuit(result.circuit, { notes: result.notes, demo: false, file: result.from });
+      counted('file');
       go({ screen: 'check' });
     } catch (e) {
       if (ticket !== opening.current) return;

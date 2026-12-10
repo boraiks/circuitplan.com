@@ -124,7 +124,8 @@ un plazo de 30 días y no la usa para entrenar modelos. Cuando presionas Share, 
 guarda en nuestro servidor con su enlace corto y el día en que se compartió por primera vez, sin nada que diga
 quién lo compartió. Un circuito que publicas en la comunidad lo ve cualquiera, con su título y sus temas, también
 sin nada que diga quién eres. Para los límites diarios no guardamos tu dirección de red, sino un hash con clave
-secreta, que se borra al día siguiente.
+secreta, que se borra al día siguiente. Además, el servidor cuenta por día y por país cuántas veces se hace cada cosa
+(una foto leída, un montaje terminado, un circuito compartido), nunca quién lo hizo.
 Si marcas "Keep my photo to improve CircuitPlan", guardamos esa foto y su circuito durante un año, sin nada
 que indique de quién es.
 

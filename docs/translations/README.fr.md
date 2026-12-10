@@ -129,7 +129,8 @@ appuyez sur Share, le circuit (pas la photo) est conservé sur notre serveur sou
 il a été partagé pour la première fois et rien qui indique qui l'a partagé. Un circuit publié dans la
 communauté est visible par tous avec son titre et ses thèmes, là encore sans rien qui vous désigne. Pour les
 limites quotidiennes, nous ne gardons pas votre adresse réseau, mais un hachage à clé secrète, supprimé le
-lendemain. Si vous cochez « Keep my photo to improve CircuitPlan », nous
+lendemain. Le serveur compte aussi, par jour et par pays, combien de fois chaque chose est faite (une photo
+lue, un montage terminé, un circuit partagé), jamais qui l'a faite. Si vous cochez « Keep my photo to improve CircuitPlan », nous
 gardons cette photo et son circuit pendant un an, sans rien qui indique à qui elle appartient.
 
 ## Dans la presse

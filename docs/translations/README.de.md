@@ -128,7 +128,8 @@ Schaltung (nicht das Foto) unter ihrem kurzen Link auf unserem Server gespeicher
 zuerst geteilt wurde, und ohne Angaben dazu, wer sie geteilt hat. Eine Schaltung, die du in der Community
 einstellst, ist mit Titel und Themen für alle sichtbar, ebenfalls ohne Angaben zu dir. Für die Tageslimits wird
 nicht deine Netzwerkadresse gespeichert, sondern ein Hash mit geheimem Schlüssel, der nach einem Tag gelöscht
-wird. Wenn du „Keep my photo to improve CircuitPlan“ ankreuzt, behalten wir dieses Foto
+wird. Außerdem zählt der Server für jeden Tag und jedes Land, wie oft etwas getan wurde (ein Foto gelesen,
+ein Aufbau beendet, eine Schaltung geteilt), aber nie, wer es getan hat. Wenn du „Keep my photo to improve CircuitPlan“ ankreuzt, behalten wir dieses Foto
 und seine Schaltung ein Jahr lang, ohne Angaben dazu, von wem es stammt.
 
 ## In der Presse

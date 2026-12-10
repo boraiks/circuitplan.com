@@ -123,6 +123,8 @@ bastığınızda Claude'a (Anthropic) gönderilir; sunucumuz hiçbir şey saklam
 ve ilk paylaşıldığı günle sunucumuzda saklanır; kimin paylaştığını gösteren hiçbir bilgi tutulmaz.
 Topluluğa gönderdiğiniz devre başlığı ve konularıyla herkese açık görünür, yine kimin gönderdiğini gösteren bir
 şey olmadan. Günlük sınırlar için ağ adresiniz değil, onun anahtarlı bir özeti tutulur ve bir gün sonra silinir.
+Sunucu ayrıca her gün ve ülke için hangi işin kaç kez yapıldığını sayar (okunan fotoğraf, biten kurulum,
+paylaşılan devre); kimin yaptığını tutmaz.
 "Keep my photo to improve CircuitPlan" kutusunu işaretlerseniz, o fotoğrafı ve devresini, kime ait olduğunu
 gösteren hiçbir bilgi olmadan bir yıl saklarız.
 

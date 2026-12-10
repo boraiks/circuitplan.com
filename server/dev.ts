@@ -1,7 +1,7 @@
 // The reader on your own computer, while developing: /api/read on the Vite server. The key is read
 // from .env.local in the repository root, each time, so a change there needs no restart. The MCP
-// server at /mcp, with the catalog read from its files. And short links and the community, kept in
-// memory until the dev server stops.
+// server at /mcp, with the catalog read from its files. And short links, the community and the
+// usage counts, kept in memory until the dev server stops.
 
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
@@ -14,6 +14,7 @@ import { handleCommunity, handleLink, handleMark, openLink } from './links.ts';
 import { handleMcp, MCP_CAPS } from './mcp.ts';
 import { handleRead } from './read.ts';
 import { d1On } from './sqlite.ts';
+import { handleUsage } from './usage.ts';
 import type { ReadEnv } from './read.ts';
 import { libraryFrom } from './tools.ts';
 import type { Library } from './tools.ts';
@@ -110,6 +111,11 @@ export function linksInDev(): Plugin {
     mount(middlewares, '/api/community/mark', async (req, res) => {
       const gone = new AbortController();
       await answer(res, await handleMark(await asRequest(req, '/api/community/mark', gone.signal), { db, catalog, take: async () => true, giveBack: async () => true }));
+    });
+    mount(middlewares, '/api/usage', async (req, res) => {
+      const gone = new AbortController();
+      const day = new Date().toISOString().slice(0, 10);
+      await answer(res, await handleUsage(await asRequest(req, '/api/usage', gone.signal), { db, day, country: 'XX', take: async () => 'again' }));
     });
     mount(middlewares, '/api/community', async (req, res) => answer(res, await handleCommunity(new URL(`http://${req.headers.host}/api/community${req.url ?? ''}`), db)));
     middlewares.use('/s', (req, res, next) => {

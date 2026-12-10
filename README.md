@@ -165,6 +165,8 @@ schematic or part it is sent.
 - Share and community posts keep the circuit, never the photo, with nothing that says who you are. A posted
   circuit is public.
 - Your network's address is never stored: daily limits count under a keyed hash, deleted a day later.
+- We count per day and country how often each thing is done (a photo read, a build finished, a circuit
+  shared), never who did it.
 - A photo is kept only if you tick "Keep my photo to improve CircuitPlan": for a year, with nothing that says
   whose it is.
 
