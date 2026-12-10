@@ -103,19 +103,28 @@ function PostCard({ post, onOpen }: { post: Posted; onOpen: (code: string) => vo
         <span className="cat-text">
           <span className="cat-name">{post.title}</span>
           <span className="cat-sub">{circuit ? partsLine(circuit, catalog) : circuit === null ? 'This circuit can’t be opened.' : ''}</span>
-          <span className="cat-meta">
-            {post.topics.map((t) => (
-              <span key={t} className="post-topic">
-                {t}
-              </span>
-            ))}
-            {post.built > 0 && (
-              <span className="post-built" title="Said it works once they built it">
-                <BuiltIcon />
-                {post.built} built it
+          {/* At the foot of every card alike, whatever it has to say. */}
+          <span className="post-bottom">
+            {post.topics.length > 0 && (
+              <span className="post-topics">
+                {post.topics.map((t) => (
+                  <span key={t} className="post-topic">
+                    {t}
+                  </span>
+                ))}
               </span>
             )}
-            <span className="post-day">{dayOf(post.posted)}</span>
+            <span className="post-foot">
+              {post.built > 0 ? (
+                <span className="post-built" title="Said it works once they built it">
+                  <BuiltIcon />
+                  {post.built} built it
+                </span>
+              ) : (
+                <span>Be the first to build it</span>
+              )}
+              <span className="post-day">{dayOf(post.posted)}</span>
+            </span>
           </span>
         </span>
       </a>

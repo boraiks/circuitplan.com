@@ -837,8 +837,15 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 a.cat-card { color: inherit; text-decoration: none; }
 .post-pic { background: var(--card); }
 .post-pic .sch.mini { position: absolute; left: 12px; top: 12px; width: calc(100% - 24px); height: calc(100% - 24px); }
-.post-topic { padding: 1px 8px; border-radius: 999px; background: var(--soft); color: var(--text); font-size: 12px; }
-.post-day { margin-left: auto; }
+.post-topic { padding: 2px 9px; border-radius: 999px; background: var(--soft); color: var(--text); font-size: 12px; }
+.community .cat-grid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
+.post-card .cat-text { gap: 4px; padding: 14px 16px 12px; }
+.post-card .cat-name { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25; }
+.post-card .cat-sub { min-height: calc(2 * 1.35em); }
+.post-bottom { display: flex; flex-direction: column; gap: 10px; margin-top: auto; padding-top: 10px; }
+.post-topics { display: flex; flex-wrap: wrap; gap: 6px; }
+.post-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--text-2); white-space: nowrap; }
+.post-day { flex: none; }
 .post-built { display: inline-flex; align-items: center; gap: 3px; color: var(--accent-text); font-weight: 600; }
 .post { position: relative; }
 .post-report { position: absolute; top: 8px; right: 8px; display: flex; align-items: center; gap: 5px; height: 30px; min-width: 30px; padding: 0 8px; border: 1px solid transparent; border-radius: 999px; background: color-mix(in srgb, var(--card) 85%, transparent); color: var(--text-2); font-size: 12.5px; font-weight: 600; opacity: 0; transition: opacity 0.15s, border-color 0.15s; }
