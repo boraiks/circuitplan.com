@@ -8,14 +8,9 @@ import { placeCircuit } from '../../core/src/place.ts';
 import type { Placement, WireStyle } from '../../core/src/place.ts';
 import { buildSteps } from '../../core/src/steps.ts';
 import { verifyPlacement } from '../../core/src/verify.ts';
-import { EXAMPLES } from './examples.ts';
 import type { PartKind } from '../../core/src/circuit.ts';
 import basicsFile from '../../catalog/basics.json';
 import plannedFile from '../../catalog/planned.json';
-import arduinoBlink from '../../fixtures/circuits/arduino-blink.json';
-import blinker from '../../fixtures/circuits/ne555-blinker.json';
-import firstLight from '../../fixtures/circuits/first-light.json';
-import flasher from '../../fixtures/circuits/two-led-flasher.json';
 
 const catalogFiles = import.meta.glob('../../catalog/parts/*.json', { eager: true, import: 'default' });
 
@@ -26,17 +21,8 @@ export const catalog = createCatalog(Object.values(catalogFiles), { minReviews: 
 export const everyChip = createCatalog(Object.values(catalogFiles), { minReviews: 0 }).entries();
 export const awaitingPerson = everyChip.filter((e) => checkedBy(e) === 'ai');
 
-// JSON imports widen tuples to arrays; the fixture itself is checked by the core tests.
-export const sampleCircuit = blinker as unknown as Circuit;
-
-// Ready circuits on the start page, easiest first, and last one on a board beside the breadboard:
-// an Arduino Uno, the board most labs start with, with the LED of its Blink sketch.
-export interface Example {
-  name: string;
-  circuit: Circuit;
-}
-const exampleCircuits: Record<string, unknown> = { 'first-light': firstLight, 'ne555-blinker': blinker, 'two-led-flasher': flasher, 'arduino-blink': arduinoBlink };
-export const examples: Example[] = EXAMPLES.map((e) => ({ name: e.name, circuit: exampleCircuits[e.file] as Circuit }));
+export { examples, sampleCircuit } from './samples.ts';
+export type { Example } from './samples.ts';
 
 // Parts without a catalog file of their own: any maker's resistor, LED and so on.
 export interface Basic {

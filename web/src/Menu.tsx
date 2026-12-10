@@ -1,14 +1,17 @@
 // On a phone the pages are behind one button in the top bar, on every screen. What is needed all
 // the time while checking or building stays where it is used, not in here.
 
-import { useRef } from 'react';
+import { Suspense, useRef } from 'react';
 import type { ReactNode } from 'react';
 import type { Circuit } from '../../core/src/circuit.ts';
 import { SOURCE_URL, TO_GITHUB } from './Footer.tsx';
 import { GitHubMark } from './GitHubStar.tsx';
 import { Logo } from './Logo.tsx';
-import { ShareItem } from './ShareButton.tsx';
+import { lazily } from './lazily.ts';
 import { ThemeItem } from './ThemeButton.tsx';
+
+// Sharing is offered while a circuit is built, and loads with it.
+const ShareItem = lazily(() => import('./ShareButton.tsx').then((m) => m.ShareItem));
 
 const icon = { width: 14, height: 14, viewBox: '0 0 14 14', 'aria-hidden': true, fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
@@ -112,7 +115,11 @@ export function Menu({ at, circuit, building, onCircuit, onNew, onDraw, onHow, o
                 </>,
                 onCircuit,
               )}
-            {building && <ShareItem circuit={building} />}
+            {building && (
+              <Suspense fallback={null}>
+                <ShareItem circuit={building} />
+              </Suspense>
+            )}
             {item(<NewIcon />, 'New schematic', onNew, at === 'start')}
             {item(<DrawIcon />, 'Draw a circuit', onDraw, at === 'draw')}
             {item(<HowIcon />, 'How it works', onHow)}

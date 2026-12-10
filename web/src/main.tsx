@@ -5,14 +5,29 @@ import { findReaders } from './read/reader.ts';
 import { Rescue } from './Rescue.tsx';
 import './styles.css';
 import { counted } from './usage.ts';
+import { keptWork, workKept } from './work.ts';
+import type { Work } from './work.ts';
 
 void findReaders();
 counted('visit');
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <Rescue>
-      <App />
-    </Rescue>
-  </StrictMode>,
+// A circuit kept in the tab is checked against the catalog before it opens again. Without one,
+// the app starts at once, and the catalog comes after the first screen.
+async function savedWork(): Promise<Work | null> {
+  if (!workKept()) return null;
+  try {
+    return keptWork((await import('./data.ts')).catalog);
+  } catch {
+    return null;
+  }
+}
+
+void savedWork().then((saved) =>
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <Rescue>
+        <App saved={saved} />
+      </Rescue>
+    </StrictMode>,
+  ),
 );

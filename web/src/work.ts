@@ -8,8 +8,8 @@ import { CIRCUIT_FORMAT } from '../../core/src/circuit.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
 import type { FileKind } from '../../core/src/import.ts';
 import type { WireStyle } from '../../core/src/place.ts';
+import type { Catalog } from '../../core/src/catalog.ts';
 import { validateCircuit } from '../../core/src/validate.ts';
-import { catalog } from './data.ts';
 import type { PreparedImage } from './read/image.ts';
 
 export interface Work {
@@ -56,7 +56,10 @@ function kept(key: string): unknown {
 
 export const keepWork = (work: Work | null): void => keep(WORK, work);
 
-export function keptWork(): Work | null {
+// Whether the tab keeps a circuit at all, before the catalog to check it with has loaded.
+export const workKept = (): boolean => (kept(WORK) as Work | null)?.circuit?.format === CIRCUIT_FORMAT;
+
+export function keptWork(catalog: Catalog): Work | null {
   const work = kept(WORK) as Work | null;
   if (work?.circuit?.format !== CIRCUIT_FORMAT) return null;
   try {
@@ -71,7 +74,7 @@ export function keptWork(): Work | null {
 // The drawing stays when another circuit is opened.
 export const keepDrawing = (circuit: Circuit): void => keep(DRAWING, circuit);
 
-export function keptDrawing(): Circuit | null {
+export function keptDrawing(catalog: Catalog): Circuit | null {
   const circuit = kept(DRAWING) as Circuit | null;
   if (circuit?.format !== CIRCUIT_FORMAT) return null;
   try {

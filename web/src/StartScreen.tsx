@@ -1,5 +1,5 @@
 import type { Circuit } from '../../core/src/circuit.ts';
-import { examples, sampleCircuit } from './data.ts';
+import { examples, sampleCircuit } from './samples.ts';
 import { Footer } from './Footer.tsx';
 import { GitHubStar } from './GitHubStar.tsx';
 import { HowItWorks } from './HowItWorks.tsx';

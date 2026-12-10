@@ -9,7 +9,7 @@ import { readKicad } from './kicad.ts';
 import { readLtspice } from './ltspice.ts';
 import { checkReading, ReadingError } from './reading.ts';
 import type { ReadingResult } from './reading.ts';
-import { isModelFile, isNetlistFile, MODEL_FILES, NETLIST_FILES, readSpice } from './spice.ts';
+import { isModelFile, isNetlistFile, readSpice } from './spice.ts';
 import { ImportError } from './wires.ts';
 import type { FileReading } from './wires.ts';
 
@@ -20,32 +20,7 @@ export interface OpenedFile {
   text: string;
 }
 
-// File names the start screen takes besides pictures.
-export const SCHEMATIC_FILES = ['.asc', '.asy', '.kicad_sch', ...NETLIST_FILES, ...MODEL_FILES];
-export const isSchematicFile = (name: string): boolean => SCHEMATIC_FILES.some((ext) => name.toLowerCase().endsWith(ext));
-
-// Bigger than any schematic a student draws by hand.
-export const LARGEST_FILE = 5_000_000;
-
-// LTspice writes some files as UTF-16, and older ones in the Windows code page.
-export function decodeText(bytes: Uint8Array): string {
-  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes.subarray(2));
-  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes.subarray(2));
-  // UTF-16 without a mark at the start: in plain text every other byte is zero.
-  const sample = bytes.subarray(0, 400);
-  let odd = 0;
-  let even = 0;
-  sample.forEach((b, i) => {
-    if (b === 0) i % 2 ? odd++ : even++;
-  });
-  if (odd > sample.length / 4) return new TextDecoder('utf-16le').decode(bytes);
-  if (even > sample.length / 4) return new TextDecoder('utf-16be').decode(bytes);
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^\uFEFF/, '');
-  } catch {
-    return new TextDecoder('windows-1252').decode(bytes);
-  }
-}
+export { decodeText, isSchematicFile, LARGEST_FILE, SCHEMATIC_FILES } from './files.ts';
 
 const stem = (name: string) => name.replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '');
 

@@ -10,6 +10,7 @@
 // it becomes, is decided by checkReading() as for a photo.
 
 import type { ReadNet, ReadPart, ReadPin, ReadSupply } from './reading.ts';
+import { MODEL_FILES, NETLIST_FILES } from './files.ts';
 import { parseValue } from './values.ts';
 import { dcVolts, ImportError, supplyName, voltagesFrom } from './wires.ts';
 import type { DcSource, FileReading } from './wires.ts';
@@ -19,9 +20,7 @@ export interface SpiceFile {
   text: string;
 }
 
-// The files a netlist comes in, and those that hold only models (.subckt and .model).
-export const NETLIST_FILES = ['.cir', '.net', '.sp', '.spi', '.spice', '.ckt'];
-export const MODEL_FILES = ['.lib', '.sub', '.mod', '.inc'];
+export { MODEL_FILES, NETLIST_FILES };
 const endsWith = (name: string, list: string[]) => list.some((ext) => name.toLowerCase().endsWith(ext));
 export const isNetlistFile = (name: string): boolean => endsWith(name, NETLIST_FILES);
 export const isModelFile = (name: string): boolean => endsWith(name, MODEL_FILES);

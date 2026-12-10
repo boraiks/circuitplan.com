@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { DragEvent } from 'react';
-import { SCHEMATIC_FILES } from '../../../core/src/import.ts';
+import { SCHEMATIC_FILES } from '../../../core/src/files.ts';
 
 const hasFiles = (e: DragEvent) => [...e.dataTransfer.types].includes('Files');
 

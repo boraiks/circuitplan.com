@@ -1,10 +1,19 @@
-import { BuildDemo } from './BuildDemo.tsx';
+import { Suspense } from 'react';
+import { lazily } from './lazily.ts';
 import { CheckUI, SnapUI } from './StepArt.tsx';
+
+// The last card's 3D guide needs the catalog, so it comes after the page; its card keeps its size.
+const BuildDemo = lazily(() => import('./BuildDemo.tsx').then((m) => m.BuildDemo));
 
 const STEPS = [
   { t: 'Snap', d: 'Take a photo of the schematic, use a screenshot, or open an LTspice, KiCad or SPICE netlist file.', art: <SnapUI /> },
   { t: 'Check', d: 'Tap anything that was read wrong and fix it.', art: <CheckUI /> },
-  { t: 'Build', d: 'Place one part at a time. Green rings show where.', art: <BuildDemo /> },
+  { t: 'Build', d: 'Place one part at a time. Green rings show where.', art: (
+      <Suspense fallback={null}>
+        <BuildDemo />
+      </Suspense>
+    ),
+  },
 ];
 
 // Three cards: each step as the app shows it (the last one in the real 3D guide), on a
