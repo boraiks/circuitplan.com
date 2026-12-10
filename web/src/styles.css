@@ -20,6 +20,12 @@
   --faint: #9aa098;
   --off: #c6cac3;
   --soft: #ebedea;
+  /* The blinking logo's LED (LitLogo): off, lit, its hot middle, the glow around it and its rays. */
+  --led-off: #07382d;
+  --led-lit: #0aa67c;
+  --led-hot: #78ffdd;
+  --led-glow: #0fd49c;
+  --led-ray: #0ec290;
   --dot: #d6d9d3;
   --sheet: #ffffff;
   --dot: rgba(22, 25, 29, 0.1);
@@ -75,6 +81,11 @@
   --faint: #757d82;
   --off: #4f575c;
   --soft: #2b3236;
+  --led-off: #124d3f;
+  --led-lit: #2fc39b;
+  --led-hot: #82ffe2;
+  --led-glow: #2fc39b;
+  --led-ray: #50f2c4;
   --dot: #343b40;
   --sheet: #1c2124;
   --dot: rgba(255, 255, 255, 0.07);
@@ -878,7 +889,11 @@ a.cat-card { color: inherit; text-decoration: none; }
 .post-dots { position: absolute; left: 50%; bottom: 9px; translate: -50% 0; display: flex; gap: 5px; }
 .post-dots i { width: 6px; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--text-2) 35%, transparent); }
 .post-dots i[data-on] { background: var(--accent); }
-.post-drawing { position: absolute; left: 50%; bottom: 24px; translate: -50% 0; padding: 3px 10px; border-radius: 999px; background: var(--soft); font-size: 12px; color: var(--text-2); white-space: nowrap; }
+/* While the board is drawn, the schematic goes and the logo blinks in its place: only after a
+   moment, so that a board drawn at once goes straight from the one to the other. */
+.post-pic[data-drawing] .sch.mini { opacity: 0; transition-delay: 0.25s; }
+.post-drawing { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font-size: 13px; font-weight: 600; color: var(--text-2); animation: post-drawing-in 0.2s ease-out 0.25s backwards; }
+@keyframes post-drawing-in { from { opacity: 0; } }
 @media (hover: none) { .post-report, .post-share { opacity: 1; } }
 .post-gone { display: grid; place-items: center; align-content: center; gap: 10px; min-height: 120px; padding: 20px; border: 1.5px dashed color-mix(in srgb, var(--text-2) 40%, transparent); border-radius: 16px; font-size: 13.5px; line-height: 1.4; color: var(--text-2); text-align: center; }
 .post-gone .btn { border-color: color-mix(in srgb, var(--text-2) 45%, transparent); color: var(--text); font-weight: 600; }
@@ -1428,3 +1443,28 @@ html:has(.menu[open]) { overflow: hidden; }
 .to-top:hover { border-color: var(--line-2); color: var(--accent); }
 @keyframes to-top-in { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .to-top { animation: none; } .app[data-page] .topbar { transition: none; } }
+/* The blinking logo, as docs/logo.svg: one blink every 3 s. Dark, the LED lights and its rays shoot
+   out, then all of it fades together. It starts a moment before the light comes, so that a short
+   wait still sees it lit. */
+.logo-lit .led-on, .logo-lit .led-aura, .logo-lit .led-spec, .logo-lit .led-ray { animation: 3s -0.5s infinite; }
+.logo-lit .led-on { animation-name: led-on; }
+.logo-lit .led-aura { animation-name: led-aura; }
+.logo-lit .led-spec { animation-name: led-spec; }
+.logo-lit .led-ray { stroke-dasharray: 63 200; stroke-dashoffset: 64; opacity: 0; animation-name: led-ray; }
+@keyframes led-on { 0%, 26.7% { opacity: 0; animation-timing-function: ease-out; } 35%, 63.3% { opacity: 1; animation-timing-function: ease-in-out; } 83.3%, 100% { opacity: 0; } }
+@keyframes led-aura { 0%, 26.7% { opacity: 0; animation-timing-function: ease-out; } 36.7%, 63.3% { opacity: 0.62; animation-timing-function: ease-in-out; } 83.3%, 100% { opacity: 0; } }
+@keyframes led-spec { 0%, 26.7% { stroke-opacity: 0.26; animation-timing-function: ease-out; } 35%, 63.3% { stroke-opacity: 0.98; animation-timing-function: ease-in-out; } 83.3%, 100% { stroke-opacity: 0.26; } }
+@keyframes led-ray {
+  0%, 27.3% { stroke-dashoffset: 64; opacity: 0; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  38.3% { stroke-dashoffset: -17; opacity: 1; animation-timing-function: linear; }
+  63.3% { stroke-dashoffset: -21; opacity: 1; animation-timing-function: ease-in-out; }
+  80% { stroke-dashoffset: -37; opacity: 0; }
+  80.1%, 100% { stroke-dashoffset: 64; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo-lit .led-on, .logo-lit .led-aura, .logo-lit .led-spec, .logo-lit .led-ray { animation: none; }
+  .logo-lit .led-on { opacity: 1; }
+  .logo-lit .led-aura { opacity: 0.28; }
+  .logo-lit .led-spec { stroke-opacity: 0.92; }
+  .logo-lit .led-ray { stroke-dashoffset: -18.5; opacity: 1; }
+}

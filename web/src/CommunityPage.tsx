@@ -11,6 +11,7 @@ import { TOPICS } from '../../server/protocol.ts';
 import type { Counts, Posted, Sort, Topic } from '../../server/protocol.ts';
 import { boardPicture, letGo } from './boardPicture.ts';
 import { MiniSchematic } from './check/MiniSchematic.tsx';
+import { LitLogo } from './Logo.tsx';
 import { Icon } from './parts/KindIcon.tsx';
 import { communityPage, isMarked, markCircuit, partsLine, unmarkCircuit } from './community.ts';
 import { catalog } from './data.ts';
@@ -92,6 +93,7 @@ function PostCard({ post, onOpen }: { post: Posted; onOpen: (code: string) => vo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wanted, post.name]);
   const showBoard = !!board && boardWanted;
+  const drawing = boardWanted && board === undefined && !!circuit;
   const canTurn = has3D && !!circuit && board !== null;
   const [report, setReport] = useState<'' | 'sure' | 'sending' | 'reported' | 'undoing'>('');
   // Reported on an earlier visit; and taking it back found no server.
@@ -167,10 +169,15 @@ function PostCard({ post, onOpen }: { post: Posted; onOpen: (code: string) => vo
   return (
     <li className="post" onPointerEnter={(e) => e.pointerType === 'mouse' && setNear(true)}>
       <a className="cat-card post-card" href={`/s/${post.name}`} onClick={open}>
-        <span className="cat-pic post-pic" data-board={showBoard || undefined}>
+        <span className="cat-pic post-pic" data-board={showBoard || undefined} data-drawing={drawing || undefined}>
           {circuit ? <MiniSchematic circuit={circuit} least={LEAST} power={false} /> : <span className="cat-pic-wait" />}
           {board && <img className="post-board" src={board} alt="" />}
-          {boardWanted && board === undefined && circuit && <span className="post-drawing">Drawing the board…</span>}
+          {drawing && (
+            <span className="post-drawing" role="status">
+              <LitLogo size={64} />
+              Loading the breadboard…
+            </span>
+          )}
         </span>
         <span className="cat-text">
           <span className="cat-name">{post.title}</span>
