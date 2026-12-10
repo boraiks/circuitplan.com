@@ -1,7 +1,7 @@
 // Circuits people posted from the Share button, the newest first or the most built. One opens on
 // the Check screen, as any shared link does. A post this browser reported is not shown to it again,
-// only a note with a way to take the report back. A card shows the schematic or the finished
-// breadboard, whichever is picked for all, and its arrow turns it to the other one.
+// only a note with a way to take the report back. A card shows the schematic, and its arrow turns
+// it to the finished breadboard and back.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
@@ -16,15 +16,6 @@ import { communityPage, isMarked, markCircuit, partsLine, unmarkCircuit } from '
 import { catalog } from './data.ts';
 import { has3D } from './scene/has3d.ts';
 
-type Look = 'schematic' | 'board';
-const LOOK = 'circuitplan:look';
-const keptLook = (): Look => {
-  try {
-    return has3D && localStorage.getItem(LOOK) === 'board' ? 'board' : 'schematic';
-  } catch {
-    return 'schematic';
-  }
-};
 
 const SearchIcon = () => (
   <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
@@ -75,17 +66,15 @@ const TurnIcon = ({ back }: { back: boolean }) => (
   </svg>
 );
 
-function PostCard({ post, look, onOpen }: { post: Posted; look: Look; onOpen: (code: string) => void }) {
+function PostCard({ post, onOpen }: { post: Posted; onOpen: (code: string) => void }) {
   // Drawn here from the circuit itself; undefined while it is being read, null if it can't be.
   const [circuit, setCircuit] = useState<Circuit | null>();
   // The finished board, once drawn: null where it can't be.
   const [board, setBoard] = useState<string | null>();
-  // Turned by its arrow to the other picture than the one picked for all; and whether the mouse
-  // came near, when the board is drawn ahead so that the arrow turns to it at once.
-  const [turned, setTurned] = useState(false);
+  // Turned by its arrow to the board; and whether the mouse came near, when the board is drawn
+  // ahead so that the arrow turns to it at once.
+  const [boardWanted, setBoardWanted] = useState(false);
   const [near, setNear] = useState(false);
-  useEffect(() => setTurned(false), [look]);
-  const boardWanted = (look === 'board') !== turned;
   const wanted = !!circuit && board === undefined && (boardWanted || near);
   useEffect(() => {
     if (!wanted) return;
@@ -191,7 +180,7 @@ function PostCard({ post, look, onOpen }: { post: Posted; look: Look; onOpen: (c
       </a>
       {canTurn && (
         <div className="post-turns">
-          <button className="post-turn" data-side={boardWanted ? 'left' : 'right'} aria-label={boardWanted ? 'Show the schematic' : 'Show the breadboard'} title={boardWanted ? 'Schematic' : 'Breadboard'} onClick={() => setTurned((t) => !t)}>
+          <button className="post-turn" data-side={boardWanted ? 'left' : 'right'} aria-label={boardWanted ? 'Show the schematic' : 'Show the breadboard'} title={boardWanted ? 'Schematic' : 'Breadboard'} onClick={() => setBoardWanted((b) => !b)}>
             <TurnIcon back={boardWanted} />
           </button>
           <span className="post-dots" aria-hidden="true">
@@ -211,15 +200,6 @@ function PostCard({ post, look, onOpen }: { post: Posted; look: Look; onOpen: (c
 export function CommunityPage({ onOpen }: { onOpen: (code: string) => void }) {
   const [topic, setTopic] = useState<Topic | ''>('');
   const [sort, setSort] = useState<Sort>('new');
-  const [look, setLook] = useState<Look>(keptLook);
-  const chooseLook = (l: Look) => {
-    setLook(l);
-    try {
-      localStorage.setItem(LOOK, l);
-    } catch {
-      // Then it is picked again next time.
-    }
-  };
   // The scene that draws the boards goes with the page.
   useEffect(() => letGo, []);
   const [text, setText] = useState('');
@@ -292,25 +272,13 @@ export function CommunityPage({ onOpen }: { onOpen: (code: string) => void }) {
         <section className="cat-main" aria-label="Circuits" aria-busy={state === 'loading'}>
           <div className="cat-bar post-bar">
             <span className="cat-count">{count}</span>
-            <div className="post-tools">
-              {has3D && (
-                <div className="post-sort" role="group" aria-label="Picture">
-                  <button aria-pressed={look === 'schematic'} onClick={() => chooseLook('schematic')}>
-                    Schematic
-                  </button>
-                  <button aria-pressed={look === 'board'} onClick={() => chooseLook('board')}>
-                    Breadboard
-                  </button>
-                </div>
-              )}
-              <div className="post-sort" role="group" aria-label="Show first">
-                <button aria-pressed={sort === 'new'} onClick={() => setSort('new')}>
-                  Newest
-                </button>
-                <button aria-pressed={sort === 'built'} onClick={() => setSort('built')}>
-                  Most built
-                </button>
-              </div>
+            <div className="post-sort" role="group" aria-label="Show first">
+              <button aria-pressed={sort === 'new'} onClick={() => setSort('new')}>
+                Newest
+              </button>
+              <button aria-pressed={sort === 'built'} onClick={() => setSort('built')}>
+                Most built
+              </button>
             </div>
           </div>
           {state === 'off' ? (
@@ -320,7 +288,7 @@ export function CommunityPage({ onOpen }: { onOpen: (code: string) => void }) {
           ) : (
             <ul className="cat-grid">
               {posts.map((p) => (
-                <PostCard key={p.name} post={p} look={look} onOpen={onOpen} />
+                <PostCard key={p.name} post={p} onOpen={onOpen} />
               ))}
             </ul>
           )}
