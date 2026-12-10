@@ -23,18 +23,18 @@
     "absoluteMaxSupplyVolts": 7
   },
   "source": {
-    "title": "6N137, VO2601, VO2611, VO2630, VO2631, VO4661 High Speed Optocoupler, Single and Dual, 10 MBd",
+    "title": "6N137, VO2601, VO2611 High Speed Optocoupler, 10 MBd",
     "document": "84732",
-    "revision": "Rev. 2.2, 15-Mar-2023",
-    "url": "https://www.vishay.com/docs/84732/6n137.pdf",
+    "revision": "Rev. 2.3, 23-Apr-2024",
+    "url": "https://www.vishay.com/docs/84732/6n137_vo2601_vo2611.pdf",
     "pinoutPage": 1,
     "pinoutView": "TOP_VIEW",
     "pinoutReference": "The single channel drawing (6N137, VO2601, VO2611): 1 NC, 2 A, 3 C (the LED's cathode), 4 NC, 5 GND, 6 VO, 7 VE, 8 VCC",
-    "openPinsReference": "Page 2, truth table: with the enable pin not connected (NC) the output follows the LED; page 1: the detector has an open drain output",
+    "openPinsReference": "Page 3, truth table: with the enable pin not connected (NC) the output follows the LED; page 1: the detector has an open drain output",
     "limitsPage": 3,
     "limitsReference": "Absolute maximum ratings on page 2 (supply voltage 7 V) and recommended operating conditions on page 3 (VCC 4.5 V to 5.5 V, pull-up resistor 330 Ω to 4 kΩ)",
-    "packagePage": 11,
-    "packageReference": "DIP-8 package dimensions: rows 7.62 mm apart (not the 400 mil option 6); ordering information on page 1: 6N137 is DIP-8"
+    "packagePage": 8,
+    "packageReference": "DIP-8 package dimensions: rows 7.62 mm apart (not the 400 mil option 6); ordering information on page 2: 6N137 is DIP-8"
   },
   "reviews": [
     {
