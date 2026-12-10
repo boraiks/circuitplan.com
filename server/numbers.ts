@@ -452,7 +452,7 @@ summary { cursor: pointer; }
 table { border-collapse: collapse; margin-top: 6px; width: 100%; font-variant-numeric: tabular-nums; }
 th, td { text-align: left; padding: 3px 8px 3px 0; border-bottom: 1px solid var(--grid); color: var(--text); }
 th { color: var(--text-2); font-weight: 500; }
-.tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 13px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12); display: none; }
+.tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12); display: none; }
 .tip b { font-size: 15px; }
 footer { color: var(--text-2); font-size: 13px; margin-top: 8px; }
 @media (max-width: 720px) { main, .pair { grid-template-columns: 1fr; } }
@@ -467,8 +467,8 @@ ${s.sample ? '<div class="sample">Sample data: made-up numbers to show the page,
 ${sections.join('\n')}
 <footer>Counted per day and country, never who: no accounts, no addresses, no circuits. circuitplan.com</footer>
 </main>
-</div>
 <div class="tip" role="status"></div>
+</div>
 <script>
 const tip = document.querySelector('.tip');
 const put = (x, y, value, label) => {
