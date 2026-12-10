@@ -30,8 +30,6 @@ interface Props {
 }
 
 // A name that would not fit in a narrow box, or only cut in two.
-const isWide = (label: string) => label.length > 20 || label.split(/[ ,]+/).some((word) => word.length > 7);
-
 // A wire by its colour; one with a female end, for a board's pin, says so, and so does a flat one.
 const female = (k: KitItem) => k.label.startsWith('Female-to-male');
 const flat = (k: KitItem) => k.label.startsWith('Flat');
@@ -116,7 +114,7 @@ export function StepCard({ steps, index, onBack, onNext, rails, onRails, wires, 
       {step.kit && (
         <ul className="kit">
           {step.kit.map((k) => (
-            <li key={k.kind + k.label + (k.colour ?? '')} data-wide={isWide(kitLabel(k)) ? '' : undefined}>
+            <li key={k.kind + k.label + (k.colour ?? '')}>
               <PartIcon item={k} size={52} />
               <span className="kit-count">{k.count}×</span>
               <span className="kit-label">{kitLabel(k)}</span>

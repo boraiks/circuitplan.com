@@ -17,11 +17,12 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
       case 'board':
         return (
           <>
-            <rect x={4} y={8} width={56} height={28} rx={2} {...s} fill="var(--card)" />
+            {/* White in either theme, like the real board and the one in 3D. */}
+            <rect x={4} y={8} width={56} height={28} rx={2} {...s} fill="var(--board-face)" stroke="var(--board-edge)" />
             <path d="M7 12H57" stroke="#d93b3b" strokeWidth={1.2} />
             <path d="M7 32H57" stroke="#2f6fd6" strokeWidth={1.2} />
             {[16, 20, 24, 28].map((y) => (
-              <path key={y} d={`M10 ${y}H54`} stroke="var(--text-2)" strokeWidth={1.4} strokeDasharray="1.4 2.6" />
+              <path key={y} d={`M10 ${y}H54`} stroke="var(--board-hole)" strokeWidth={1.4} strokeDasharray="1.4 2.6" />
             ))}
           </>
         );
