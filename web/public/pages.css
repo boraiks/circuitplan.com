@@ -35,3 +35,7 @@ ol.steps p { margin: 4px 0; }
 .at { font-size: 14px; color: var(--text-2); }
 footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--text-2); font-size: 14px; }
 footer p { color: var(--text-2); }
+.sponsors { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
+.sponsors a { display: block; padding: 6px 10px; background: #fff; border: 1px solid var(--line); border-radius: 9px; }
+.sponsors img { display: block; height: 24px; width: auto; max-width: 140px; }
+.sponsors .lead img { height: 34px; max-width: 200px; }

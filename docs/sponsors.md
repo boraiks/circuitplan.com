@@ -17,10 +17,16 @@ circuit from a diagram.
 
 ## What sponsors get
 
-- Your name or logo in the README and on the site's About page, by tier.
-- A thanks in the release notes.
-- Never ads in the app, and never anything about the people who use it: CircuitPlan keeps no accounts and no
-  personal data ([privacy](privacy.md)).
+- **Supporter:** your name in the README.
+- **Sponsor:** your logo at the foot of every page of the site, on the About page and in the README, and a
+  thanks in the release notes.
+- **Lead sponsor:** all of that with a larger logo, first, and a Buy link to your shop on the pages of the
+  parts you sell.
+- Nothing inside a build: the steps, the checks and the 3D board stay as they are.
+- No tracking. Your logo is served from circuitplan.com, so showing it tells you nothing about who is
+  looking, and your links open your site without saying which page they came from. Sponsors never get
+  anything about the people who use CircuitPlan: it keeps no accounts and no personal data
+  ([privacy](privacy.md)).
 
 ## How much it is used
 

@@ -1,5 +1,6 @@
 import { Logo } from './Logo.tsx';
 import { SOURCE_URL } from './repo.ts';
+import { inOrder, logoSrc, SPONSOR_PAGE, TO_SPONSOR } from './sponsors.ts';
 
 export { SOURCE_URL };
 const MAKER_URL = 'https://github.com/boraiks';
@@ -21,8 +22,10 @@ function Away({ href, children }: { href: string; children: string }) {
   );
 }
 
-// Brand and links on top, the small print and who made it in one line below.
+// Brand and links on top, then the sponsors once there are any, the small print and who made it
+// in one line below.
 export function Footer({ onExample, onDraw, onHow, onParts }: { onExample: () => void; onDraw: () => void; onHow: () => void; onParts: () => void }) {
+  const sponsors = inOrder();
   return (
     <footer className="site-footer">
       <div className="foot-card">
@@ -48,9 +51,22 @@ export function Footer({ onExample, onDraw, onHow, onParts }: { onExample: () =>
               <Away href={SOURCE_URL}>Source code</Away>
               <Away href={`${SOURCE_URL}/issues`}>Report a problem</Away>
               <Away href={`${SOURCE_URL}/blob/main/LICENSE`}>AGPL-3.0 license</Away>
+              <Away href={SPONSOR_PAGE}>Sponsor</Away>
             </div>
           </nav>
         </div>
+        {sponsors.length > 0 && (
+          <div className="foot-sponsors">
+            <div className="foot-h">Sponsored by</div>
+            <div className="foot-logos">
+              {sponsors.map((s) => (
+                <a key={s.name} href={s.url} className={s.lead ? 'lead' : undefined} {...TO_SPONSOR}>
+                  <img src={logoSrc(s)} alt={s.name} loading="lazy" />
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="foot-bottom">
           <div className="foot-legal">
             <p className="foot-copy">© 2026 boraiks · No account needed</p>

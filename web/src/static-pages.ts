@@ -6,6 +6,7 @@
 import type { BuildStep, KitItem } from '../../core/src/steps.ts';
 import type { LibraryItem } from './parts/library.ts';
 import { SOURCE_URL } from './repo.ts';
+import { inOrder, logoSrc, SPONSOR_PAGE, type Sponsor } from './sponsors.ts';
 
 export const SITE = 'https://circuitplan.com';
 
@@ -27,6 +28,18 @@ export interface ExamplePage {
 
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s: string | number): string => String(s).replace(/[&<>"']/g, (c) => ESCAPES[c]);
+
+// The sponsors under a page's links, lead sponsors first, or nothing while there are none. The logo is
+// one of our own files and the link sends no referrer, as in the app's footer (sponsors.ts).
+export const sponsorRow = (list: readonly Sponsor[] = inOrder()): string =>
+  list.length === 0
+    ? ''
+    : `\n        <p class="sponsors">Sponsored by ${list
+        .map(
+          (s) =>
+            `<a href="${esc(s.url)}"${s.lead ? ' class="lead"' : ''} target="_blank" rel="sponsored noopener noreferrer" referrerpolicy="no-referrer"><img src="${esc(logoSrc(s))}" alt="${esc(s.name)}" loading="lazy" /></a>`,
+        )
+        .join(' ')}</p>`;
 
 export const slugOf = (id: string): string =>
   id
@@ -77,7 +90,7 @@ function layout(page: { path: string; title: string; description: string; crumbs
       <nav class="crumbs" aria-label="Where you are">${crumbs}</nav>
 ${page.body}
       <footer>
-        <p><a href="/">Open CircuitPlan</a> · <a href="/parts">Parts</a> · <a href="/about">About</a> · <a href="${SOURCE_URL}">Source code</a> · <a href="${SOURCE_URL}/issues">Report a problem</a></p>
+        <p><a href="/">Open CircuitPlan</a> · <a href="/parts">Parts</a> · <a href="/about">About</a> · <a href="${SOURCE_URL}">Source code</a> · <a href="${SOURCE_URL}/issues">Report a problem</a> · <a href="${SPONSOR_PAGE}">Sponsor</a></p>${sponsorRow()}
         <p>CircuitPlan is an independent project. Part numbers, datasheets and trademarks belong to their manufacturers.</p>
       </footer>
     </main>

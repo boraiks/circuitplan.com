@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createCatalog } from '../../core/src/catalog.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
@@ -7,7 +7,8 @@ import { fromShareCode } from '../../core/src/share.ts';
 import { loadCatalogEntries, loadFixture } from '../../core/test/helpers.ts';
 import { collect } from '../build-pages.ts';
 import { EXAMPLES } from '../src/examples.ts';
-import { esc, kitWords, otherNames, SITE, slugOf } from '../src/static-pages.ts';
+import { esc, kitWords, otherNames, SITE, slugOf, sponsorRow } from '../src/static-pages.ts';
+import { inOrder, SPONSOR_PAGE, SPONSORS } from '../src/sponsors.ts';
 import type { LibraryItem } from '../src/parts/library.ts';
 
 const { pages, sitemap, examples } = await collect();
@@ -114,4 +115,27 @@ test('the parts list names every part and how many there are', () => {
   const count = pages.filter((p) => p.path.startsWith('parts/')).length;
   assert.ok(plain(html).includes(`${count} in all`));
   for (const p of pages.filter((x) => x.path.startsWith('parts/'))) assert.ok(html.includes(`href="/${p.path}"`), p.path);
+});
+
+test('every footer links to the sponsor page, and sponsors show only once there are some, from our own files', () => {
+  for (const html of [...pages.map((p) => p.html), repoFile('web/public/about.html'), repoFile('web/src/Footer.tsx')]) {
+    assert.ok(html.includes(SPONSOR_PAGE) || html.includes('href={SPONSOR_PAGE}'));
+  }
+  assert.equal(sponsorRow([]), '');
+  if (SPONSORS.length === 0) assert.ok(pages.every((p) => !p.html.includes('Sponsored by')));
+  for (const s of SPONSORS) {
+    assert.match(s.url, /^https:\/\//, s.name);
+    assert.match(s.logo, /^[a-z0-9-]+\.(svg|png|webp)$/, s.name);
+    assert.ok(existsSync(new URL(`../public/sponsors/${s.logo}`, import.meta.url)), s.logo);
+  }
+  const row = sponsorRow(
+    inOrder([
+      { name: 'Small & Co', url: 'https://small.example', logo: 'small.svg' },
+      { name: 'Big', url: 'https://big.example', logo: 'big.png', lead: true },
+    ]),
+  );
+  assert.ok(row.indexOf('Big') < row.indexOf('Small'));
+  assert.ok(row.includes('alt="Small &amp; Co"'));
+  assert.equal(row.match(/rel="sponsored noopener noreferrer" referrerpolicy="no-referrer"/g)?.length, 2);
+  assert.deepEqual([...row.matchAll(/src="([^"]+)"/g)].map((m) => m[1]), ['/sponsors/big.png', '/sponsors/small.svg']);
 });
