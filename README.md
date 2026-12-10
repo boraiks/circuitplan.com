@@ -190,5 +190,6 @@ Copyright (C) 2026 boraiks. CircuitPlan is free software under the
 run a changed version for other people, for example as a website, you share your changes under the same
 license.
 
-The CircuitPlan name and logo are not covered by the license: a fork or a service built on this code needs a
-name of its own.
+The CircuitPlan name and logo are not covered by the license. You can fork the code to contribute or for your
+own use as it is. If you run a changed version for other people or share it, give it a name and logo of its
+own; saying it is based on CircuitPlan is fine, and a link back to circuitplan.com is always appreciated.
