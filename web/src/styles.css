@@ -1327,8 +1327,12 @@ html:has(.menu[open]) { overflow: hidden; }
   .stages li + li::before { width: 12px; margin: 0 2px; }
   .stages button { gap: 6px; padding: 5px 6px 5px 4px; }
 }
-@media (max-width: 559px) {
+/* The logo stays beside the menu on a phone, to go back to the start; only the narrowest give its
+   room to the stages. */
+@media (max-width: 359px) {
   .app:not([data-page]) .brand { display: none; }
+}
+@media (max-width: 559px) {
   .drawing .edit-tools span { display: none; }
   .drawing .edit-tools button { padding: 0 10px; }
 }
