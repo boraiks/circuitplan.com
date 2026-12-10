@@ -466,7 +466,7 @@ export function report(s: Snapshot, before?: Before): string {
       ${tile('Reading cost, estimated', `$${(cents / 100).toFixed(2)}`, reads ? `about ${(cents / reads).toFixed(1)} cents a photo` : '')}
       ${tile('Photos that needed a closer look', reads ? `${Math.round((closer / reads) * 100)}%` : '0%', `${whole(closer)} of ${whole(reads)}`)}
       ${tile('Calls from AI chats (MCP)', whole(total('mcp')))}
-      ${tile('Said it works', whole(total('works')), 'on community posts')}
+      ${tile('Shared links opened', whole(total('open')), 'by people the circuit was sent to')}
     </div>`);
     const perDay = [
       ['Photos read a day', daily('read')],
