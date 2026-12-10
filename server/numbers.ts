@@ -458,7 +458,7 @@ export function report(s: Snapshot, before?: Before): string {
     const files = grouped(of('file'), (r) => r.detail).map(([d, n]) => ({ label: FILE_KIND[d] ?? 'Not known', value: n }));
     sections.push(
       card('Where users are', 'Daily users added up over the period, by country.', barChart(top, 'Where users are') + table(['Country', 'User-days'], countries.map(([c, n]) => [countryName(c), n]))) +
-        `<div class="stack">${card('Where builds start', 'What each build was made from.', barChart(from, 'Where builds start') + table(['From', 'Builds'], from.map((r) => [r.label, r.value])))}${
+        `<div class="stack">${from.length ? card('Where builds start', 'What each build was made from.', barChart(from, 'Where builds start') + table(['From', 'Builds'], from.map((r) => [r.label, r.value]))) : ''}${
           files.length ? card('Files opened', 'Read in the browser, without AI.', barChart(files, 'Files opened') + table(['Kind', 'Files'], files.map((r) => [r.label, r.value]))) : ''
         }</div>`,
     );
