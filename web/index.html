@@ -18,14 +18,44 @@
     <style>
       html { background: #f4f5f3; }
       html[data-theme='dark'] { background: #121517; }
-      /* The page as plain text, until the app replaces it. It shows only if the app hasn't started
-         after a moment, so a visitor whose app starts at once never sees it flash. */
-      .plain { max-width: 640px; margin: 0 auto; padding: 48px 20px; color: #16191d; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; opacity: 0; animation: plain-in 0.2s 0.8s forwards; }
+      /* While the app loads, the logo blinks, as docs/logo.svg and LitLogo in the app: only after a
+         moment, so that an app that starts at once never shows it. */
+      html { --boot-ink: #16191d; --boot-soft: #5c6168; --boot-off: #07382d; --boot-lit: #0aa67c; --boot-hot: #78ffdd; --boot-glow: #0fd49c; --boot-ray: #0ec290; }
+      html[data-theme='dark'] { --boot-ink: #eceeec; --boot-soft: #a7adb2; --boot-off: #124d3f; --boot-lit: #2fc39b; --boot-hot: #82ffe2; --boot-glow: #2fc39b; --boot-ray: #50f2c4; }
+      .boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--boot-soft); font: 600 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; opacity: 0; pointer-events: none; animation: boot-show 0.2s 0.3s forwards, boot-hide 0.2s 4s forwards; }
+      .boot::after { content: 'Loading CircuitPlan\2026'; }
+      .boot .led-on, .boot .led-aura, .boot .led-spec, .boot .led-ray { animation: 3s -0.5s infinite; }
+      .boot .led-on { animation-name: boot-on; }
+      .boot .led-aura { animation-name: boot-aura; }
+      .boot .led-spec { animation-name: boot-spec; }
+      .boot .led-ray { stroke-dasharray: 63 200; stroke-dashoffset: 64; opacity: 0; animation-name: boot-ray; }
+      @keyframes boot-show { to { opacity: 1; } }
+      @keyframes boot-hide { from { opacity: 1; } to { opacity: 0; visibility: hidden; } }
+      @keyframes boot-on { 0%, 26.7% { opacity: 0; animation-timing-function: ease-out; } 35%, 63.3% { opacity: 1; animation-timing-function: ease-in-out; } 83.3%, 100% { opacity: 0; } }
+      @keyframes boot-aura { 0%, 26.7% { opacity: 0; animation-timing-function: ease-out; } 36.7%, 63.3% { opacity: 0.62; animation-timing-function: ease-in-out; } 83.3%, 100% { opacity: 0; } }
+      @keyframes boot-spec { 0%, 26.7% { stroke-opacity: 0.26; animation-timing-function: ease-out; } 35%, 63.3% { stroke-opacity: 0.98; animation-timing-function: ease-in-out; } 83.3%, 100% { stroke-opacity: 0.26; } }
+      @keyframes boot-ray { 0%, 27.3% { stroke-dashoffset: 64; opacity: 0; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); } 38.3% { stroke-dashoffset: -17; opacity: 1; animation-timing-function: linear; } 63.3% { stroke-dashoffset: -21; opacity: 1; animation-timing-function: ease-in-out; } 80% { stroke-dashoffset: -37; opacity: 0; } 80.1%, 100% { stroke-dashoffset: 64; opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) {
+        .boot .led-on, .boot .led-aura, .boot .led-spec, .boot .led-ray { animation: none; }
+        .boot .led-on { opacity: 1; }
+        .boot .led-aura { opacity: 0.28; }
+        .boot .led-spec { stroke-opacity: 0.92; }
+        .boot .led-ray { stroke-dashoffset: -18.5; opacity: 1; }
+      }
+      /* The page as plain text, until the app replaces it. It shows in place of the logo only if the
+         app still hasn't started after 4 seconds, and at once where JavaScript is off (below). */
+      .plain { max-width: 640px; margin: 0 auto; padding: 48px 20px; color: #16191d; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; opacity: 0; animation: plain-in 0.2s 4s forwards; }
       html[data-theme='dark'] .plain { color: #eceeec; }
       .plain a { color: #0e7a62; }
       html[data-theme='dark'] .plain a { color: #35c49d; }
       @keyframes plain-in { to { opacity: 1; } }
     </style>
+    <noscript>
+      <style>
+        .boot { display: none; }
+        .plain { opacity: 1; animation: none; }
+      </style>
+    </noscript>
     <title>CircuitPlan</title>
     <meta name="description" content="Turn a photo of a lab schematic into a breadboard, one step at a time in 3D. Free and open source." />
     <link rel="canonical" href="https://circuitplan.com/" />
@@ -63,6 +93,42 @@
       <!-- What the start page says, for a reader that doesn't run JavaScript, as search and AI
            crawlers mostly don't. The app replaces it when it starts: keep it in step with
            StartScreen.tsx, HowItWorks.tsx and Footer.tsx (core/test/library.test.ts checks). -->
+      <!-- The blinking logo while the app loads (styles above). -->
+      <div class="boot" aria-hidden="true">
+        <svg width="72" height="72" viewBox="84 62 858 858">
+          <defs>
+            <radialGradient id="boot-aura" cx="50%" cy="52%" r="50%">
+              <stop offset="0%" style="stop-color: var(--boot-glow); stop-opacity: 0.96" />
+              <stop offset="52%" style="stop-color: var(--boot-glow); stop-opacity: 0.38" />
+              <stop offset="100%" style="stop-color: var(--boot-glow); stop-opacity: 0" />
+            </radialGradient>
+            <radialGradient id="boot-lit" cx="50%" cy="62%" r="62%">
+              <stop offset="0%" style="stop-color: var(--boot-hot)" />
+              <stop offset="56%" style="stop-color: var(--boot-lit)" />
+              <stop offset="100%" style="stop-color: var(--boot-lit)" />
+            </radialGradient>
+          </defs>
+          <g transform="rotate(34 500 514)">
+            <circle class="led-aura" cx="500" cy="635" r="255" fill="url(#boot-aura)" />
+            <path d="M538 236L584 174H642" fill="none" stroke="var(--boot-ink)" stroke-width="32" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="680" cy="174" r="30" fill="none" stroke="var(--boot-ink)" stroke-width="24" />
+            <path d="M612 344C762 346 851 452 874 594C810 651 711 664 636 622C626 529 623 436 612 344ZM664 444L766 514L746 542L650 474Z" fill="var(--boot-ink)" fill-rule="evenodd" />
+            <g transform="matrix(-1 0 0 1 1000 0)">
+              <path d="M538 236L584 174H642" fill="none" stroke="var(--boot-ink)" stroke-width="32" stroke-linecap="round" stroke-linejoin="round" />
+              <circle cx="680" cy="174" r="30" fill="none" stroke="var(--boot-ink)" stroke-width="24" />
+              <path d="M612 344C762 346 851 452 874 594C810 651 711 664 636 622C626 529 623 436 612 344ZM664 444L766 514L746 542L650 474Z" fill="var(--boot-ink)" fill-rule="evenodd" />
+            </g>
+            <path d="M426 278C426 226 456 206 500 206C544 206 574 226 574 278C574 320 548 346 500 346C452 346 426 320 426 278Z" fill="var(--boot-ink)" />
+            <rect x="408" y="376" width="184" height="46" rx="15" fill="var(--boot-ink)" />
+            <path d="M418 446H582V650A82 82 0 0 1 418 650Z" fill="var(--boot-off)" />
+            <path class="led-on" d="M418 446H582V650A82 82 0 0 1 418 650Z" fill="url(#boot-lit)" />
+            <path class="led-spec" d="M454 490V646A48 48 0 0 0 494 692" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round" />
+            <line class="led-ray" x1="500" y1="764" x2="500" y2="896" pathLength="100" stroke="var(--boot-ray)" stroke-width="34" stroke-linecap="round" />
+            <line class="led-ray" x1="400.8" y1="739.1" x2="321.2" y2="840.9" pathLength="100" stroke="var(--boot-ray)" stroke-width="34" stroke-linecap="round" />
+            <line class="led-ray" x1="599.2" y1="739.1" x2="678.8" y2="840.9" pathLength="100" stroke="var(--boot-ray)" stroke-width="34" stroke-linecap="round" />
+          </g>
+        </svg>
+      </div>
       <main class="plain">
         <h1>CircuitPlan: Paper in. Breadboard out.</h1>
         <p>Your lab schematic becomes a step-by-step breadboard guide that never guesses a pin.</p>
