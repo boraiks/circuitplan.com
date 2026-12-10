@@ -264,9 +264,9 @@ class BoardState {
   covered = new Set<string>();
   // Holes under a flat wire: nothing can go into them any more.
   under = new Set<string>();
-  // Flat wires go only into real rail holes, not where the rail has a gap: a jumper wire's end
-  // there is moved to the next hole when it is drawn.
-  realRails = false;
+  // Wires go only into real rail holes, not where the rail has a gap after every fifth hole. A
+  // jumper's end put in a gap used to be drawn in the next hole, which another wire could have.
+  realRails = true;
   stripNet = new Map<string, string | null>();
   netStrips = new Map<string, string[]>();
   // How many leads sit on each strip, so a strip is free again once the last one is lifted.
@@ -498,7 +498,6 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
 
   const state = new BoardState(board);
   const flat = wires === 'flat';
-  state.realRails = flat;
   const ics: PlacedIc[] = [];
   const parts: PlacedPart[] = [];
   const jumpers: PlacedJumper[] = [];

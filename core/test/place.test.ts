@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Circuit } from '../src/circuit.ts';
 import { createCatalog } from '../src/catalog.ts';
-import { HALF_400, holeName } from '../src/board.ts';
+import { HALF_400, holeName, isRailHoleColumn } from '../src/board.ts';
 import type { Hole, RowLetter } from '../src/board.ts';
 import { PlacementError, placeCircuit, scorePlacement } from '../src/place.ts';
 import type { Placement } from '../src/place.ts';
@@ -217,4 +217,18 @@ test('two wires that run along each other, or cross close to an end, cost more t
   // A short low wire under the middle of a long one, and wires a hole apart, are clear.
   assert.equal(together('g18-h28', 'h23-j23'), 0);
   assert.equal(together('g7-g17', 'h7-h17'), 0);
+});
+
+test('a jumper wire never goes where the rail has a gap', () => {
+  // The rail has no hole by columns 6, 12, 18 and on; a wire end put there was drawn in the next
+  // hole, which another wire could have.
+  for (const name of ['ne555-blinker']) {
+    const circuit = loadFixture(name);
+    const placement = placeCircuit(circuit, catalog);
+    for (const j of placement.jumpers) for (const end of [j.from, j.to]) if (end.kind === 'rail') assert.ok(isRailHoleColumn(end.col), `${name} ${j.id} by column ${end.col}`);
+  }
+  const gap = { kind: 'rail', rail: 'top-', col: 12 } as const;
+  const placement = placeCircuit(loadFixture('ne555-blinker'), catalog);
+  const moved = { ...placement, jumpers: [...placement.jumpers.slice(1), { ...placement.jumpers[0], to: gap }] };
+  assert.ok(verifyPlacement(loadFixture('ne555-blinker'), catalog, moved).some((i) => i.message.includes('where the rail has no hole')));
 });

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { isRailHoleColumn } from '../src/board.ts';
 import { createCatalog } from '../src/catalog.ts';
 import type { Circuit } from '../src/circuit.ts';
 import { placeCircuit } from '../src/place.ts';
@@ -63,4 +64,15 @@ test('the board wires every spare input to ground, passes its check, and the ste
   assert.ok(chip.notes.some((n) => n.startsWith('Pins 5, 6, 8, 9, 12 and 13 are inputs nothing is drawn to.')), chip.notes.join(' | '));
   const tieWires = steps.filter((s) => s.notes.some((n) => n.startsWith('Nothing is drawn to pin')));
   assert.equal(tieWires.length, 6);
+});
+
+test('next to each other, the spare inputs still get a rail hole each, never a gap in the rail', () => {
+  // Pins 5 and 6 sit by columns 11 and 12 below the chip, next to its ground pin: the rail has no
+  // hole by column 12, and a wire put there used to be drawn in the hole another wire had.
+  for (const wires of ['jumper', 'flat'] as const) {
+    const placement = placeCircuit(xnor, catalog, undefined, { wires });
+    assert.deepEqual(verifyPlacement(xnor, catalog, placement), [], wires);
+    const railEnds = placement.jumpers.flatMap((j) => [j.from, j.to]).filter((p) => p.kind === 'rail');
+    for (const end of railEnds) assert.ok(isRailHoleColumn(end.col), `${wires}: ${end.kind === 'rail' ? end.rail : ''} by column ${end.col}`);
+  }
 });

@@ -252,6 +252,7 @@ export function verifyPlacement(drawn: Circuit, catalog: Catalog, placement: Pla
   for (const { point, label } of inserted) {
     const key = pointKey(point);
     if (!inBounds(board, point)) add('OUT_OF_BOUNDS', `${label} is off the board at ${key}.`);
+    if (point.kind === 'rail' && !isRailHoleColumn(point.col)) add('OUT_OF_BOUNDS', `${label} goes into ${point.rail} next to column ${point.col}, where the rail has no hole.`);
     const prev = taken.get(key);
     if (prev) add('HOLE_TAKEN', `${label} and ${prev} share ${key}.`);
     taken.set(key, label);
@@ -285,7 +286,6 @@ export function verifyPlacement(drawn: Circuit, catalog: Catalog, placement: Pla
     ] as const;
     for (const [end, next] of ends) {
       if (end.kind !== 'rail') continue;
-      if (!isRailHoleColumn(end.col)) add('FLAT_WIRE', `${label} goes into ${end.rail} where it has no hole.`);
       if (next.col !== end.col) add('FLAT_WIRE', `${label} doesn't come straight out of ${end.rail}.`);
       const other = pointKey({ kind: 'rail', rail: (end.rail.endsWith('+') ? end.rail.replace('+', '-') : end.rail.replace('-', '+')) as RailName, col: end.col });
       if (taken.has(other)) add('FLAT_WIRE', `${label} lies over ${other}, where ${taken.get(other)} goes.`);
