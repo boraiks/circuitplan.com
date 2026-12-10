@@ -17,7 +17,8 @@
     // /about is about.html, and an address with nothing there is a 404, not the app.
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "none",
-    "run_worker_first": ["/api/*", "/mcp", "/s/*"]
+    // The app's own files go through the worker too, which says how long a browser may keep each.
+    "run_worker_first": ["/api/*", "/mcp", "/s/*", "/assets/*"]
   },
   "durable_objects": {
     "bindings": [{ "name": "READS", "class_name": "Reads" }]

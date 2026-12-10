@@ -1,9 +1,11 @@
 // The site on Cloudflare: the built pages, the reader at /api/read, the photos people choose to
 // give at /api/keep, short links at /api/links and /s/, the circuits people posted at /api/community
 // (and marked at /api/community/mark), the MCP server for AI clients at /mcp, and the day's
-// counts of what is used at /api/usage (usage.ts).
+// counts of what is used at /api/usage (usage.ts). The app's own files are answered here too, so
+// that only one that was found is kept by browsers (assets.ts).
 
 import { DurableObject } from 'cloudflare:workers';
+import { keptIfFound } from './assets.ts';
 import { deleteOld, handleKeep, KEEP_CAPS } from './keep.ts';
 import type { Bucket } from './keep.ts';
 import { capsFrom, giveBack, nameFor, PRICE, spend } from './limits.ts';
@@ -94,6 +96,7 @@ export default {
       if (response.ok) ctx.waitUntil(response.clone().json().then((a) => Promise.all(eventsOf(a).map((e) => count(env.LINKS, day, e, country)))).catch(() => {}));
       return response;
     };
+    if (pathname.startsWith('/assets/')) return keptIfFound(await env.ASSETS.fetch(request));
     if (pathname.startsWith('/s/')) {
       const opened = await openLink(pathname.slice(3), env.LINKS);
       if (opened.headers.get('location') !== '/#/c/') used('open');

@@ -3,6 +3,5 @@
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
 
-# Their names change when they do.
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable
+# How long the app's own files (/assets/) are kept is said by the worker (server/assets.ts): a year
+# for one that was found, never for a "not found", which a rule here would keep a year too.

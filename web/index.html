@@ -15,6 +15,36 @@
         document.documentElement.dataset.theme = theme === 'dark' ? 'dark' : 'light';
       })();
     </script>
+    <script>
+      // A file of the app that doesn't come. A browser may still keep a "not found" for it from an
+      // earlier version of the site, which let browsers keep one for a year (server/assets.ts). So
+      // the app's files are fetched once more past the browser's copies, and the page loads again:
+      // once per tab, so that a file truly missing ends at the plain page below.
+      window.addEventListener(
+        'error',
+        function (e) {
+          var file = e.target && (e.target.src || e.target.href);
+          if (!file || !/\/assets\//.test(file) || !/^(SCRIPT|LINK)$/.test(e.target.tagName)) return;
+          try {
+            if (sessionStorage.getItem('circuitplan:fetched-again')) return;
+            sessionStorage.setItem('circuitplan:fetched-again', '1');
+          } catch (x) {
+            return;
+          }
+          var files = [].map.call(document.querySelectorAll('script[src*="/assets/"], link[href*="/assets/"]'), function (n) {
+            return n.src || n.href;
+          });
+          Promise.all(
+            files.map(function (f) {
+              return fetch(f, { cache: 'reload' }).catch(function () {});
+            }),
+          ).then(function () {
+            location.reload();
+          });
+        },
+        true,
+      );
+    </script>
     <style>
       html { background: #f4f5f3; }
       html[data-theme='dark'] { background: #121517; }
