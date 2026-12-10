@@ -6,7 +6,7 @@ import type { Snapshot } from '../numbers.ts';
 test('the sample page says it is made up and draws every part', () => {
   const page = report(sampleSnapshot(), sampleBefore());
   assert.match(page, /Sample data: made-up numbers/);
-  for (const title of ['Daily users', 'From opening the app to a finished build', 'Where users are', 'Where builds start', 'Files opened', 'Circuits shared each week', 'Visitors to circuitplan.com', 'On GitHub', 'Where GitHub visitors came from', 'Different visitors in 14 days']) {
+  for (const title of ['Daily users', 'From opening the app to a finished build', 'Where users are', 'Where builds start', 'Files opened', 'Circuits shared each week', 'Visitors to circuitplan.com', 'Since the start', 'On GitHub', 'Where GitHub visitors came from', 'Different visitors in 14 days']) {
     assert.ok(page.includes(title), title);
   }
   assert.doesNotMatch(page, /NaN|undefined|Infinity/);

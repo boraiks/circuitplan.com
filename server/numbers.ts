@@ -266,6 +266,51 @@ function lineChart(id: string, days: string[], values: number[], what: string, h
 </svg>`;
 }
 
+// Every source on one row of its own, on the same days: each row has its own scale (never two on one
+// axis), and starts on the day its source began counting. One crosshair reads every row at once.
+interface Strip {
+  name: string;
+  // Days it counted, with nothing missing in between.
+  values: Map<string, number>;
+}
+function stripChart(id: string, domain: string[], strips: Strip[], today: string, W = WIDE): string {
+  const left = 52;
+  const right = 64;
+  const row = 106;
+  const axis = 26;
+  const H = strips.length * row + axis;
+  const x = (i: number) => left + (domain.length === 1 ? 0 : (i * (W - left - right)) / (domain.length - 1));
+  const rows = strips.map((st, k) => {
+    const plotTop = k * row + 32;
+    const base = k * row + row - 12;
+    const max = ticks(Math.max(...st.values.values(), 1)).at(-1)!;
+    const y = (v: number) => base - (v / max) * (base - plotTop);
+    const at = domain.map((d, i) => (st.values.has(d) ? ([x(i), y(st.values.get(d)!)] as const) : undefined));
+    const runs: (readonly [number, number])[][] = [];
+    for (const p of at) {
+      if (!p) runs.push([]);
+      else (runs.at(-1) ?? runs[runs.push([]) - 1]).push(p);
+    }
+    const lines = runs.filter((r) => r.length);
+    const end = [...at].reverse().find(Boolean);
+    const last = [...domain].reverse().find((d) => st.values.has(d));
+    return `<text class="label" x="${left}" y="${k * row + 18}">${esc(st.name)}</text>
+  <line class="grid" x1="${left}" x2="${W - right}" y1="${y(max)}" y2="${y(max)}"/><text class="tick" x="${left - 8}" y="${y(max) + 4}" text-anchor="end">${tickText(max)}</text>
+  <line class="axis" x1="${left}" x2="${W - right}" y1="${base}" y2="${base}"/><text class="tick" x="${left - 8}" y="${base + 4}" text-anchor="end">0</text>
+  ${lines.map((r) => (r.length > 1 ? `<path class="wash" d="M${r.map(([a, b]) => `${a.toFixed(1)},${b.toFixed(1)}`).join(' L')} L${r.at(-1)![0]},${base} L${r[0][0]},${base} Z"/><path class="stroke" d="M${r.map(([a, b]) => `${a.toFixed(1)},${b.toFixed(1)}`).join(' L')}"/>` : '')).join('')}
+  ${end && last ? `<circle class="dot" cx="${end[0]}" cy="${end[1]}" r="4"/><text class="value" x="${end[0] + 8}" y="${end[1] + 4}">${whole(st.values.get(last)!)}</text>` : ''}`;
+  });
+  const lastI = domain.length - 1;
+  const labels = domain.length <= 10 ? domain.map((_, i) => i) : [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(f * lastI)).filter((v, i, a) => a.indexOf(v) === i);
+  const data = JSON.stringify({ days: domain.map((d) => (d === today ? 'Today so far' : shortDay(d))), xs: domain.map((_, i) => x(i)), rows: strips.map((st) => [st.name, domain.map((d) => st.values.get(d) ?? null)]) });
+  return `<svg class="chart strips" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(strips.map((st) => st.name).join(', '))}" data-strips='${esc(data)}'>
+  ${rows.join('')}
+  ${labels.map((i) => `<text class="tick" x="${x(i)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === lastI ? 'end' : 'middle'}">${domain[i] === today ? 'Today' : shortDay(domain[i])}</text>`).join('')}
+  <line class="cross" x1="0" x2="0" y1="0" y2="${H - axis}" visibility="hidden"/>
+  <rect class="hit" id="${id}" x="${left}" y="0" width="${W - left - right}" height="${H - axis}"/>
+</svg>`;
+}
+
 // Horizontal bars on one baseline, largest first unless the order means something; the value at
 // each tip. `shades` gives each bar its own step of the ordinal ramp.
 function barChart(rows: { label: string; value: number; tip?: string }[], what: string, shades = false, W = HALF): string {
@@ -415,6 +460,34 @@ export function report(s: Snapshot, before?: Before): string {
   const started = days.length && visitors.length && days[0] > visitors[0].day ? ` · the app's own counts began ${longDay(days[0])}` : '';
 
   const sections: string[] = [];
+
+  // Since the start: every source on the same days, from the first day any of them counted.
+  const span = (byDay: Map<string, number>, until: string): Map<string, number> => {
+    const known = [...byDay.keys()].sort();
+    if (!known.length) return byDay;
+    return new Map(daysBetween(known[0], until < known[0] ? known[0] : until).map((d) => [d, byDay.get(d) ?? 0]));
+  };
+  const strips: Strip[] = [];
+  const lastVisit = visitors.at(-1)?.day ?? today;
+  if (visitors.length) strips.push({ name: 'Visitors to circuitplan.com (Cloudflare)', values: span(new Map(visitors.map((v) => [v.day, v.uniques])), lastVisit) });
+  if (days.length) strips.push({ name: 'Daily users in the app', values: new Map(days.map((d, i) => [d, networks[i]])) });
+  if (s.shares.length) strips.push({ name: 'Circuits shared', values: span(new Map(s.shares.map((r) => [r.day, r.n])), today) });
+  for (const k of [...new Set((before?.days ?? []).flatMap((d) => Object.keys(d).filter((key) => key !== 'day')))]) {
+    strips.push({ name: k, values: new Map((before?.days ?? []).map((d) => [d.day, Number(d[k]) || 0])) });
+  }
+  if (strips.length > 1) {
+    const all = strips.flatMap((st) => [...st.values.keys()]).sort();
+    const domain = daysBetween(all[0], all.at(-1)! > today ? all.at(-1)! : today);
+    sections.push(
+      card(
+        'Since the start',
+        `Every source on the same days, each on its own scale, from the day it began counting.${visitors.length ? ` Cloudflare keeps about a week of visitors, so its line starts on ${shortDay(visitors[0].day)}.` : ''}`,
+        stripChart('since', domain, strips, today) +
+          table(['Day', ...strips.map((st) => st.name)], domain.map((d) => [dayName(d), ...strips.map((st) => (st.values.has(d) ? whole(st.values.get(d)!) : ''))])),
+        true,
+      ),
+    );
+  }
   if (days.length) {
     sections.push(`<div class="tiles">
       ${
@@ -610,6 +683,36 @@ for (const m of document.querySelectorAll('.mark')) {
   m.addEventListener('pointerleave', hide);
   m.addEventListener('focus', () => { const r = m.getBoundingClientRect(); show(r.left + r.width / 2, r.top); });
   m.addEventListener('blur', hide);
+}
+for (const svg of document.querySelectorAll('svg.strips')) {
+  const { days, xs, rows } = JSON.parse(svg.dataset.strips);
+  const hit = svg.querySelector('.hit');
+  const cross = svg.querySelector('.cross');
+  hit.addEventListener('pointermove', (e) => {
+    const p = svg.createSVGPoint();
+    p.x = e.clientX; p.y = e.clientY;
+    const at = p.matrixTransform(svg.getScreenCTM().inverse());
+    let i = 0;
+    for (let k = 1; k < xs.length; k++) if (Math.abs(xs[k] - at.x) < Math.abs(xs[i] - at.x)) i = k;
+    cross.setAttribute('x1', xs[i]); cross.setAttribute('x2', xs[i]);
+    cross.setAttribute('visibility', 'visible');
+    tip.replaceChildren();
+    const head = document.createElement('div');
+    head.textContent = days[i];
+    tip.append(head);
+    for (const [name, values] of rows) {
+      if (values[i] === null) continue;
+      const line = document.createElement('div');
+      const b = document.createElement('b');
+      b.textContent = values[i].toLocaleString('en-US');
+      line.append(b, document.createTextNode(' ' + name));
+      tip.append(line);
+    }
+    tip.style.display = 'block';
+    tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px';
+    tip.style.top = e.clientY + 14 + 'px';
+  });
+  hit.addEventListener('pointerleave', () => { cross.setAttribute('visibility', 'hidden'); hide(); });
 }
 for (const svg of document.querySelectorAll('svg.line')) {
   const { what, points } = JSON.parse(svg.dataset.line);
