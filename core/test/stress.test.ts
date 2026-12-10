@@ -60,10 +60,12 @@ test('stress: a row of chips too long for the board closes up, each switch besid
   // Three 555s, three logic chips, a trimmer, a button and a slide switch: three columns apart
   // they need more than the board's 63. Closed up, two columns lie between their outermost legs,
   // and each part with fixed feet sits after the chip it is wired to, so flat wires find a way too.
+  // The chips go in the order that keeps those wired together close: the AND chip (U5) that the
+  // three 555s and the other two logic chips all feed sits in the middle, not at the far end.
   const placement = placeCircuit(load('clock-module.json'), catalog);
   assert.deepEqual(
     placement.ics.map((ic) => ic.ref),
-    ['U1', 'RV1', 'U2', 'SW1', 'U3', 'SW2', 'U4', 'U5', 'U6'],
+    ['U1', 'RV1', 'U2', 'SW1', 'U6', 'U5', 'U4', 'U3', 'SW2'],
   );
   const legs = placement.ics.map((ic) => ic.pins.map((p) => p.hole.col));
   const gaps = legs.slice(1).map((cols, i) => Math.min(...cols) - Math.max(...legs[i]) - 1);

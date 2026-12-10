@@ -188,27 +188,46 @@ test('the router passes straight under a lying part, but never along it or bendi
 });
 
 test('a part lying over a flat wire says so, and the second check lets a wire pass straight under it only', () => {
-  const circuit = all.find(([n]) => n === 'two-led-flasher.json')![1];
-  const placement = flat.get('two-led-flasher.json')!;
-  const steps = buildSteps(circuit, catalog, placement);
-  const r4 = steps.find((s) => s.title.startsWith('Place R4'))!;
-  assert.ok(r4.notes.includes('It lies on top of the flat wire under it.'), r4.notes.join(' '));
-  // The wire that goes up under R4 (h9-h13), made to jog along under it: up its column to row h,
-  // one hole along, up a row and back, and on up.
-  const r = placement.parts.find((p) => p.ref === 'R4')!;
-  const [left, right] = r.legs.map((l) => l.hole.col).sort((a, b) => a - b);
-  const under = placement.jumpers.find((j) => j.path?.some((c) => c.col > left && c.col < right))!;
-  const i = under.path!.findIndex((c) => c.col > left && c.col < right);
-  const col = under.path![i].col;
+  // A resistor lying along a row with a flat wire passing straight under it, up or down a column
+  // and on for more than a row past it, on any of the test boards.
+  const found = all.flatMap(([name, circuit]) => {
+    const placement = flat.get(name)!;
+    return buildSteps(circuit, catalog, placement).flatMap((step) => {
+      const r = step.item?.type === 'part' ? placement.parts.find((p) => p.ref === step.item!.id) : undefined;
+      if (!r || r.legs[0].hole.kind !== 'hole' || r.legs[1].hole.kind !== 'hole' || r.legs[0].hole.row !== r.legs[1].hole.row) return [];
+      const y = flatLine(r.legs[0].hole, [], r.legs[0].hole)[0].y;
+      const [left, right] = r.legs.map((l) => l.hole.col).sort((a, b) => a - b);
+      return placement.jumpers.flatMap((under) => {
+        if (!under.path) return [];
+        const line = flatLine(under.from, under.path, under.to);
+        const k = line.findIndex((a, i) => i + 1 < line.length && a.col === line[i + 1].col && a.col > left + 1 && a.col < right && Math.min(a.y, line[i + 1].y) < y - 1 && Math.max(a.y, line[i + 1].y) > y + 1);
+        return k < 0 ? [] : [{ circuit, placement, step, r, y, under, k, col: line[k].col, up: Math.sign(line[k + 1].y - line[k].y) }];
+      });
+    });
+  });
+  assert.ok(found.length > 0, 'a test board has a resistor lying over a flat wire');
+  const { circuit, placement, step, r, y, under, k, col, up } = found[0];
+  assert.ok(step.notes.includes('It lies on top of the flat wire under it.'), step.notes.join(' '));
+  // That wire made to jog along under it: along its column to the resistor's row, one hole along,
+  // a row on and back, and on along its column.
   const jog = [
-    { col, y: 9 },
-    { col: col - 1, y: 9 },
-    { col: col - 1, y: 8 },
-    { col, y: 8 },
+    { col, y },
+    { col: col - 1, y },
+    { col: col - 1, y: y + up },
+    { col, y: y + up },
   ];
-  const path = [...under.path!.slice(0, i + 1), ...jog, ...under.path!.slice(i + 1)];
+  const path = [...under.path!.slice(0, k), ...jog, ...under.path!.slice(k)];
   const wrong = verifyPlacement(circuit, catalog, { ...placement, jumpers: placement.jumpers.map((j) => (j === under ? { ...j, path } : j)) });
-  assert.ok(wrong.some((i) => i.code === 'FLAT_WIRE' && /under R4/.test(i.message)), JSON.stringify(wrong));
+  assert.ok(wrong.some((i) => i.code === 'FLAT_WIRE' && i.message.includes(`under ${r.ref}`)), JSON.stringify(wrong));
+});
+
+test("no flat wire on the test boards winds, and the clock module's astable reaches the AND chip in two bends", () => {
+  const most = Math.max(...[...flat.values()].flatMap((p) => p.jumpers.map((j) => j.path?.length ?? 0)));
+  assert.ok(most <= 6, `a flat wire bends ${most} times`);
+  // With the AND chip at the far end of the row, this wire wound round everything on the way: eight
+  // bends.
+  const astable = flat.get('stress/clock-module.json')!.jumpers.find((j) => j.net === 'ASTABLE')!;
+  assert.ok(astable.path!.length <= 2, JSON.stringify(astable.path));
 });
 
 // A flat placement with one thing made wrong.

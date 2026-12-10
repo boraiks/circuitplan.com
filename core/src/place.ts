@@ -150,8 +150,12 @@ const TIGHTEST_GAP = 1;
 // joined that way) but costs more than a straight one; an extra wire costs most.
 // A wire arching over a part body is in the way of fingers and hides the part; over a
 // standing LED or capacitor it has to arch high, so that costs most. Two wires tangled at an end
-// (tangled) can't be drawn apart, and are hard to tell apart on the board.
-const W = { jumper: 10, length: 1.5, diagonal: 4, overChip: 6, overPart: 3, overBody: 4, overTall: 8, span: 1, width: 0.5, crowd: 3, bend: 3, cross: 6, notFlat: 30, overEmpty: 0.15, overUsed: 1.5, tangle: 1000 };
+// (tangled) can't be drawn apart, and are hard to tell apart on the board. A flat wire bent more
+// than EASY_BENDS times is hard to bend to shape and to follow: each bend past them costs more
+// than the one before (manyBends times their count, squared), so that two plain wires win over
+// one that winds.
+const W = { jumper: 10, length: 1.5, diagonal: 4, overChip: 6, overPart: 3, overBody: 4, overTall: 8, span: 1, width: 0.5, crowd: 3, bend: 3, manyBends: 6, cross: 6, notFlat: 30, overEmpty: 0.15, overUsed: 1.5, tangle: 1000 };
+const EASY_BENDS = 3;
 
 // With flat wires, how many of the tidiest layouts are wired flat to find the tidiest of those, and
 // how many goes each gets at its wires. When none of them takes flat wires, the chips go further
@@ -229,6 +233,47 @@ interface Strategy {
   gap?: number;
   // The gap is counted from the outermost legs, not from the edges of the parts' columns.
   tight?: boolean;
+  // The chips left to right by these refs, not in the order of their refs (chipsByNets).
+  chips?: readonly string[];
+}
+
+// Up to this many chips, every order of them is weighed (7! = 5040, each costing next to nothing).
+const MAX_ORDERED = 7;
+
+// The order of the chips that keeps the ones wired to each other close: the fewest chips each
+// signal between them has to pass along the row, ties going to the order of their refs. A signal
+// from one end of the row to the other is a long wire and, a flat one, bends round everything in
+// its way. Undefined when that is the order of their refs anyway.
+function chipsByNets(circuit: Circuit, catalog: Catalog): string[] | undefined {
+  const chips = circuit.parts
+    .filter((p) => {
+      const entry = p.kind === 'ic' && p.part ? catalog.entry(p.part) : undefined;
+      return entry !== undefined && !isBeside(entry.package.type) && !isController(entry) && entry.family === undefined;
+    })
+    .map((p) => p.ref)
+    .sort(compareRefs);
+  if (chips.length < 3 || chips.length > MAX_ORDERED) return undefined;
+  const supplyNets = new Set(circuit.supplies.map((s) => s.net));
+  const between = circuit.nets
+    .filter((n) => !supplyNets.has(n.name))
+    .map((n) => [...new Set(n.pins.map((pin) => pin.slice(0, pin.lastIndexOf('.'))))].filter((ref) => chips.includes(ref)))
+    .filter((refs) => refs.length > 1);
+  const cost = (order: readonly string[]) => {
+    const at = new Map(order.map((ref, i) => [ref, i]));
+    return between.reduce((sum, refs) => sum + Math.max(...refs.map((r) => at.get(r)!)) - Math.min(...refs.map((r) => at.get(r)!)), 0);
+  };
+  let best = chips;
+  let least = cost(chips);
+  const orders = (done: string[], rest: string[]): void => {
+    if (!rest.length) {
+      const c = cost(done);
+      if (c < least) [best, least] = [done, c];
+      return;
+    }
+    rest.forEach((ref, i) => orders([...done, ref], [...rest.slice(0, i), ...rest.slice(i + 1)]));
+  };
+  orders([], chips);
+  return best === chips ? undefined : best;
 }
 
 // How the chips are spaced, roomiest first: IC_GAP columns between them, then closer.
@@ -467,7 +512,7 @@ export function scorePlacement(p: Placement): number {
   score += W.cross * crossings(flat);
   for (const j of p.jumpers) {
     if (j.path) {
-      score += W.jumper + (j.purpose === 'rail-bridge' ? 0 : W.length * lineLength(flatLine(j.from, j.path, j.to)) + W.bend * j.path.length);
+      score += W.jumper + (j.purpose === 'rail-bridge' ? 0 : W.length * lineLength(flatLine(j.from, j.path, j.to)) + W.bend * j.path.length + W.manyBends * Math.max(0, j.path.length - EASY_BENDS) ** 2);
       continue;
     }
     if (p.wires === 'flat' && j.purpose !== 'board') score += W.notFlat;
@@ -542,7 +587,10 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
     const entry = catalog.entry(p.part!)!;
     return isController(entry) ? -1 : Number(entry.family !== undefined);
   };
-  let chips = circuit.parts.filter((p) => p.kind === 'ic' && !besides.includes(p)).sort((a, b) => other(a) - other(b) || compareRefs(a.ref, b.ref));
+  const rank = new Map(strategy.chips?.map((ref, i) => [ref, i]));
+  let chips = circuit.parts
+    .filter((p) => p.kind === 'ic' && !besides.includes(p))
+    .sort((a, b) => other(a) - other(b) || (rank.get(a.ref) ?? 0) - (rank.get(b.ref) ?? 0) || compareRefs(a.ref, b.ref));
   // Closed up, the row is full and a long wire hardly finds a way along it: a part with fixed feet
   // goes right after the chip it shares the most nets with, as on a board built by hand.
   if (strategy.tight) {
@@ -1123,12 +1171,14 @@ export function placeCircuit(drawn: Circuit, catalog: Catalog, board: BoardProfi
   const tried: { score: number; strategy: Strategy; layout: string }[] = [];
   // The roomiest packing at which the circuit fits.
   let packing: Pick<Strategy, 'gap' | 'tight'> = {};
+  // The chips go in the order that keeps those wired together close.
+  const chips = chipsByNets(circuit, catalog);
   for (let i = 0; i < PACKINGS.length && !best; i++) {
     packing = PACKINGS[i];
     for (const icStart of [4, 5, 6, 7]) {
       for (const order of ORDERS) {
         for (const rows of ROW_ORDERS) {
-          const strategy: Strategy = { icStart, order, rows, ...packing };
+          const strategy: Strategy = { icStart, order, rows, ...packing, ...(chips ? { chips } : {}) };
           let placement: Placement;
           try {
             placement = placeWith(circuit, catalog, board, strategy);
