@@ -75,4 +75,9 @@ export interface MarkRequest {
   undo?: boolean;
 }
 export type MarkAnswer = { built: number } | { reported: true } | { undone: true } | { error: 'unknown' | 'broken' | 'limit' | 'not-marked' | 'off' | 'bad-request' };
-export type CommunityAnswer = { circuits: Posted[]; more: boolean } | { error: 'off' };
+// The first page also says how many circuits are on the page in all, and about each topic.
+export interface Counts {
+  all: number;
+  topics: Record<Topic, number>;
+}
+export type CommunityAnswer = { circuits: Posted[]; more: boolean; counts?: Counts } | { error: 'off' };

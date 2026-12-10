@@ -17,7 +17,7 @@ import type { CatalogFiles, Library } from './tools.ts';
 
 interface Env extends ReadEnv {
   ASSETS: { fetch(request: Request): Promise<Response> };
-  READS: { getByName(name: string): { take(network: string, caps: Caps, cents: number): Promise<boolean> } };
+  READS: { getByName(name: string): { take(network: string, caps: Caps, cents: number): Promise<boolean>; giveBack(network: string, cents: number): Promise<boolean> } };
   // Without it, no photo can be given.
   PHOTOS?: Bucket;
   // Without it, the site shares long links only.

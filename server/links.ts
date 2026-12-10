@@ -14,7 +14,7 @@ import type { Circuit } from '../core/src/circuit.ts';
 import type { PinCatalog } from '../core/src/validate.ts';
 import { fromShareCode, toShareCode } from '../core/src/share.ts';
 import { MAX_TOPICS, TITLE_LENGTH, TOPICS } from './protocol.ts';
-import type { CommunityAnswer, LinkAnswer, LinkRequest, MarkAnswer, MarkRequest, Posted, Topic } from './protocol.ts';
+import type { CommunityAnswer, Counts, LinkAnswer, LinkRequest, MarkAnswer, MarkRequest, Posted, Topic } from './protocol.ts';
 
 // The little of a Cloudflare D1 database that is used here.
 export interface Statement {
@@ -173,7 +173,8 @@ export async function handleLink(request: Request, { db, catalog, take, now = ne
 }
 
 // GET /api/community: a page of the circuits posted, the newest first. ?topic= only those about it,
-// ?q= those whose title or parts have it, ?from= the page that starts there.
+// ?q= those whose title or parts have it, ?from= the page that starts there. The first page also
+// counts every circuit on the community page and those about each topic, whatever is asked.
 export async function handleCommunity(url: URL, db: Database | undefined): Promise<Response> {
   if (!db) return Response.json({ error: 'off' } satisfies CommunityAnswer, { status: 503 });
   const topic = url.searchParams.get('topic') ?? '';
@@ -196,9 +197,17 @@ export async function handleCommunity(url: URL, db: Database | undefined): Promi
     .bind(...values, PAGE + 1, from)
     .all<{ name: string; title: string; topics: string; posted: string; code: string; built: number }>();
   const circuits: Posted[] = results.slice(0, PAGE).map((r) => ({ ...r, topics: r.topics.split(',').filter((t): t is Topic => (TOPICS as readonly string[]).includes(t)) }));
-  const body: CommunityAnswer = { circuits, more: results.length > PAGE };
+  const body: CommunityAnswer = { circuits, more: results.length > PAGE, ...(from ? {} : { counts: await countsOf(db) }) };
   // A new post shows within the minute.
   return Response.json(body, { headers: { 'cache-control': 'public, max-age=30' } });
+}
+
+async function countsOf(db: Database): Promise<Counts> {
+  const row = await db
+    .prepare(`SELECT COUNT(*) AS n, ${TOPICS.map((_, i) => `SUM(topics LIKE ?) AS t${i}`).join(', ')} FROM links WHERE ${SHOWN}`)
+    .bind(...TOPICS.map((t) => `%,${t},%`))
+    .first<Record<string, number | null>>();
+  return { all: row?.n ?? 0, topics: Object.fromEntries(TOPICS.map((t, i) => [t, row?.[`t${i}`] ?? 0])) as Record<Topic, number> };
 }
 
 // GET /s/<name>: on to the circuit's long link, which the page opens as any other. A name that

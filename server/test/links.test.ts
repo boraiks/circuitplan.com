@@ -7,7 +7,7 @@ import { loadCatalogEntries, loadFixture } from '../../core/test/helpers.ts';
 import { handleCommunity, handleLink, handleMark, MAX_REQUEST, openLink, PAGE, REPORTS_TO_HIDE, titleOf } from '../links.ts';
 import type { MarkOptions } from '../links.ts';
 import type { Database } from '../links.ts';
-import type { CommunityAnswer, MarkAnswer, Posted } from '../protocol.ts';
+import type { CommunityAnswer, Counts, MarkAnswer, Posted } from '../protocol.ts';
 import { d1On } from '../sqlite.ts';
 
 const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
@@ -95,7 +95,7 @@ test('a broken link is not counted against the day', async () => {
 
 const posting = async (db: Database, code: string, title: string, topics: string[] = [], at = now) =>
   (await (await handleLink(post(JSON.stringify({ code, post: { title, topics } })), { db, catalog: async () => catalog, take: async () => true, now: at })).json()) as { name?: string; posted?: boolean; error?: string };
-const community = async (db: Database, query = '') => (await (await handleCommunity(new URL(`https://circuitplan.com/api/community${query}`), db)).json()) as { circuits: Posted[]; more: boolean };
+const community = async (db: Database, query = '') => (await (await handleCommunity(new URL(`https://circuitplan.com/api/community${query}`), db)).json()) as { circuits: Posted[]; more: boolean; counts?: Counts };
 
 test('a posted circuit is on the community page at once, the newest first', async () => {
   const db = databaseOf();
@@ -109,6 +109,10 @@ test('a posted circuit is on the community page at once, the newest first', asyn
   assert.deepEqual(page.circuits.map((c) => c.title), ['First light', 'My 555 blinker']);
   assert.deepEqual(page.circuits[1], { name, title: 'My 555 blinker', topics: ['Timer', 'LED'], posted: now.toISOString(), code: blinker, built: 0 });
   assert.equal(page.more, false);
+  // The first page counts them all, and those about each topic.
+  assert.equal(page.counts?.all, 2);
+  assert.deepEqual([page.counts?.topics.Timer, page.counts?.topics.LED, page.counts?.topics.Motor], [1, 1, 0]);
+  assert.deepEqual((await community(db, '?topic=Motor&q=x')).counts?.all, 2);
   // By topic, and by what is in its title or its parts.
   assert.deepEqual((await community(db, '?topic=Timer')).circuits.map((c) => c.name), [name]);
   assert.deepEqual((await community(db, '?q=ne555')).circuits.map((c) => c.name), [name]);
@@ -150,7 +154,8 @@ test('the community comes a page at a time', async () => {
   const db = databaseOf();
   const code = await toShareCode(loadFixture('ne555-blinker'));
   // Many posts of one circuit at once can't be made, so rows are written straight in.
-  assert.deepEqual(await community(db), { circuits: [], more: false });
+  const none = await community(db);
+  assert.deepEqual([none.circuits, none.more, none.counts?.all, none.counts?.topics.LED], [[], false, 0, 0]);
   for (let i = 0; i < PAGE + 3; i++) {
     db.sqlite.prepare("INSERT INTO links (name, code, title, made, listed, posted) VALUES (?, ?, ?, '2026-12-10', 1, ?)").run(`n${String(i).padStart(6, '0')}`, code, `Circuit ${i}`, `2026-12-10T10:${String(i).padStart(2, '0')}:00Z`);
   }
@@ -161,6 +166,8 @@ test('the community comes a page at a time', async () => {
   const next = await community(db, `?from=${PAGE}`);
   assert.deepEqual(next.circuits.map((c) => c.title), ['Circuit 2', 'Circuit 1', 'Circuit 0']);
   assert.equal(next.more, false);
+  // Counted once, on the first page.
+  assert.deepEqual([first.counts?.all, next.counts], [PAGE + 3, undefined]);
   const off = (await (await handleCommunity(new URL('https://circuitplan.com/api/community'), undefined)).json()) as CommunityAnswer;
   assert.deepEqual(off, { error: 'off' });
 });

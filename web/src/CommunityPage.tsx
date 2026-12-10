@@ -1,16 +1,17 @@
 // Circuits people posted from the Share button, the newest first or the most built. One opens on
 // the Check screen, as any shared link does. A post this browser reported is not shown to it again,
 // only a note with a way to take the report back. A card shows the schematic or the finished
-// breadboard, whichever is picked, and the other one while the mouse is on it.
+// breadboard, whichever is picked for all, and its arrow turns it to the other one.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import type { Circuit } from '../../core/src/circuit.ts';
 import { fromShareCode } from '../../core/src/share.ts';
 import { TOPICS } from '../../server/protocol.ts';
-import type { Posted, Sort, Topic } from '../../server/protocol.ts';
+import type { Counts, Posted, Sort, Topic } from '../../server/protocol.ts';
 import { boardPicture, letGo } from './boardPicture.ts';
 import { MiniSchematic } from './check/MiniSchematic.tsx';
+import { Icon } from './parts/KindIcon.tsx';
 import { communityPage, isMarked, markCircuit, partsLine, unmarkCircuit } from './community.ts';
 import { catalog } from './data.ts';
 import { has3D } from './scene/has3d.ts';
@@ -32,6 +33,22 @@ const SearchIcon = () => (
   </svg>
 );
 
+// Each topic drawn small, as the kinds of part are on the parts page.
+const TOPIC_ICONS: Record<Topic | '', string> = {
+  '': 'M2 2h4v4H2zM8 2h4v4H8zM2 8h4v4H2zM8 8h4v4H8z',
+  LED: 'M2 3.5L7.5 7L2 10.5zM7.5 3.5v7M9.6 4.6l2.6-2.6M10.4 7.6l2.6-2.6',
+  Timer: 'M7 1.6a5.4 5.4 0 1 0 0 10.8a5.4 5.4 0 1 0 0-10.8M7 4.2V7.2l2.1 1.3',
+  Logic: 'M3.2 2.5h3.3a4.5 4.5 0 0 1 0 9H3.2zM1 5h2.2M1 9h2.2M11 7h2',
+  Counter: 'M1.5 3.5h11v7h-11zM5.2 3.5v7M8.8 3.5v7',
+  Amplifier: 'M2.8 1.8L12 7l-9.2 5.2z',
+  Sensor: 'M3 7a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M7 4.2a3.6 3.6 0 0 1 0 5.6M9.4 2.2a6.4 6.4 0 0 1 0 9.6',
+  Motor: 'M7 1.8a5.2 5.2 0 1 0 0 10.4a5.2 5.2 0 1 0 0-10.4M4.6 9.2V5l2.4 2.8L9.4 5v4.2',
+  Sound: 'M1.8 5.2h2.4L7.4 2.5v9L4.2 8.8H1.8zM9.6 5.1a2.8 2.8 0 0 1 0 3.8M11.3 3.4a5.2 5.2 0 0 1 0 7.2',
+  Power: 'M8.2 1.5L3.6 7.8h3.6l-1.4 4.7l4.6-6.3H6.8z',
+  Microcontroller: 'M1.5 3.5h11v7h-11zM3.5 5.5v.01M5.5 5.5v.01M7.5 5.5v.01M9.5 5.5v.01M3.5 8.5v.01M5.5 8.5v.01M7.5 8.5v.01M9.5 8.5v.01M12.5 5.8h1v2.4h-1',
+  'Lab sheet': 'M3.5 1.5h5l2.5 2.5v8.5h-7.5zM8.5 1.5V4H11M5.5 7h3.5M5.5 9.5h3.5',
+};
+
 // In schematic units: the smallest circuit is drawn as big as a 555 blinker, no bigger.
 const LEAST = { w: 420, h: 294 };
 
@@ -47,8 +64,14 @@ const BuiltIcon = () => (
 );
 
 const FlagIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M3 12.5V2m0 .6h7.2l-1.6 2.7 1.6 2.7H3" />
+  <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3 12.5V2m0 .6h7.2l-1.6 2.7 1.6 2.7H3" fill="currentColor" />
+  </svg>
+);
+
+const TurnIcon = ({ back }: { back: boolean }) => (
+  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d={back ? 'M10 3.5L5.5 8l4.5 4.5' : 'M6 3.5L10.5 8 6 12.5'} />
   </svg>
 );
 
@@ -57,8 +80,13 @@ function PostCard({ post, look, onOpen }: { post: Posted; look: Look; onOpen: (c
   const [circuit, setCircuit] = useState<Circuit | null>();
   // The finished board, once drawn: null where it can't be.
   const [board, setBoard] = useState<string | null>();
-  const [hovering, setHovering] = useState(false);
-  const wanted = !!circuit && board === undefined && (look === 'board' || hovering);
+  // Turned by its arrow to the other picture than the one picked for all; and whether the mouse
+  // came near, when the board is drawn ahead so that the arrow turns to it at once.
+  const [turned, setTurned] = useState(false);
+  const [near, setNear] = useState(false);
+  useEffect(() => setTurned(false), [look]);
+  const boardWanted = (look === 'board') !== turned;
+  const wanted = !!circuit && board === undefined && (boardWanted || near);
   useEffect(() => {
     if (!wanted) return;
     let gone = false;
@@ -69,7 +97,8 @@ function PostCard({ post, look, onOpen }: { post: Posted; look: Look; onOpen: (c
     // circuit is there whenever wanted is.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wanted, post.name]);
-  const showBoard = !!board && (look === 'board') !== hovering;
+  const showBoard = !!board && boardWanted;
+  const canTurn = has3D && !!circuit && board !== null;
   const [report, setReport] = useState<'' | 'sure' | 'sending' | 'reported' | 'undoing'>('');
   // Reported on an earlier visit; and taking it back found no server.
   const [earlier, setEarlier] = useState(false);
@@ -125,11 +154,12 @@ function PostCard({ post, look, onOpen }: { post: Posted; look: Look; onOpen: (c
     );
   }
   return (
-    <li className="post" onPointerEnter={(e) => e.pointerType === 'mouse' && setHovering(true)} onPointerLeave={() => setHovering(false)}>
+    <li className="post" onPointerEnter={(e) => e.pointerType === 'mouse' && setNear(true)}>
       <a className="cat-card post-card" href={`/s/${post.name}`} onClick={open}>
         <span className="cat-pic post-pic" data-board={showBoard || undefined}>
           {circuit ? <MiniSchematic circuit={circuit} least={LEAST} /> : <span className="cat-pic-wait" />}
           {board && <img className="post-board" src={board} alt="" />}
+          {boardWanted && board === undefined && circuit && <span className="post-drawing">Drawing the board…</span>}
         </span>
         <span className="cat-text">
           <span className="cat-name">{post.title}</span>
@@ -159,6 +189,17 @@ function PostCard({ post, look, onOpen }: { post: Posted; look: Look; onOpen: (c
           </span>
         </span>
       </a>
+      {canTurn && (
+        <div className="post-turns">
+          <button className="post-turn" data-side={boardWanted ? 'left' : 'right'} aria-label={boardWanted ? 'Show the schematic' : 'Show the breadboard'} title={boardWanted ? 'Schematic' : 'Breadboard'} onClick={() => setTurned((t) => !t)}>
+            <TurnIcon back={boardWanted} />
+          </button>
+          <span className="post-dots" aria-hidden="true">
+            <i data-on={!boardWanted || undefined} />
+            <i data-on={boardWanted || undefined} />
+          </span>
+        </div>
+      )}
       <button className="post-report" data-sure={report === 'sure' || undefined} disabled={report === 'sending'} aria-label={report === 'sure' ? 'Press again to report this post' : 'Report this post'} title="Report this post" onClick={() => (report === 'sure' ? send() : setReport('sure'))}>
         <FlagIcon />
         {report === 'sure' && <span>Report it?</span>}
@@ -184,6 +225,8 @@ export function CommunityPage({ onOpen }: { onOpen: (code: string) => void }) {
   const [text, setText] = useState('');
   const [q, setQ] = useState('');
   const [posts, setPosts] = useState<Posted[]>([]);
+  // How many there are in all and about each topic, as the first page last said.
+  const [counts, setCounts] = useState<Counts>();
   const [more, setMore] = useState(false);
   const [state, setState] = useState<'loading' | 'ready' | 'off'>('loading');
   // Only the answer to the last question asked is shown.
@@ -203,6 +246,7 @@ export function CommunityPage({ onOpen }: { onOpen: (code: string) => void }) {
       if (n !== asked.current) return;
       if ('error' in answer) return setState('off');
       setPosts((now) => (from ? [...now, ...answer.circuits] : answer.circuits));
+      if (answer.counts) setCounts(answer.counts);
       setMore(answer.more);
       setState('ready');
     },
@@ -235,7 +279,11 @@ export function CommunityPage({ onOpen }: { onOpen: (code: string) => void }) {
           <nav className="cat-kinds" role="group" aria-label="Topic">
             {(['', ...TOPICS] as const).map((t) => (
               <button key={t || 'all'} className="cat-kind" aria-pressed={t === topic} onClick={() => setTopic(t)}>
+                <span className="cat-kind-icon">
+                  <Icon d={TOPIC_ICONS[t]} />
+                </span>
                 <span className="cat-kind-name">{t || 'All'}</span>
+                {counts && <span className="cat-kind-n">{t ? counts.topics[t] : counts.all}</span>}
               </button>
             ))}
           </nav>

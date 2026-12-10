@@ -4,6 +4,7 @@
 
 import type { Circuit } from '../../core/src/circuit.ts';
 import { prepare } from './data.ts';
+import type { FlatFit, Prepared } from './data.ts';
 import type { BoardScene } from './scene/BoardScene.ts';
 import { has3D } from './scene/has3d.ts';
 
@@ -14,12 +15,38 @@ const HEIGHT = 252;
 const pictures = new Map<string, Promise<string | null>>();
 let queue: Promise<unknown> = Promise.resolve();
 let painter: { scene: BoardScene; host: HTMLDivElement } | undefined;
+// Flat wires are tidier to look at, but laying them out can take a second on a crowded board, so
+// a worker does it, as for the build screen. Null once it can't start: then the wires stand up.
+let flat: Worker | null | undefined;
+
+function flatLaid(circuit: Circuit): Promise<Prepared | null> {
+  if (flat === undefined) {
+    try {
+      flat = new Worker(new URL('./flatFit.worker.ts', import.meta.url), { type: 'module' });
+    } catch {
+      flat = null;
+    }
+  }
+  const worker = flat;
+  if (!worker) return Promise.resolve(null);
+  // One at a time, as the pictures are drawn.
+  return new Promise((done) => {
+    worker.onmessage = (e: MessageEvent<FlatFit>) => done(e.data.kind === 'fits' ? e.data.prepared : null);
+    worker.onerror = (e) => {
+      e.preventDefault();
+      worker.terminate();
+      flat = null;
+      done(null);
+    };
+    worker.postMessage(circuit);
+  });
+}
 
 async function paint(circuit: Circuit): Promise<string | null> {
   if (!has3D) return null;
-  let prepared;
+  let prepared = await flatLaid(circuit);
   try {
-    prepared = prepare(circuit);
+    prepared ??= prepare(circuit);
   } catch {
     return null;
   }
@@ -62,5 +89,7 @@ export function letGo(): void {
     painter?.scene.dispose();
     painter?.host.remove();
     painter = undefined;
+    flat?.terminate();
+    flat = undefined;
   });
 }
