@@ -181,6 +181,10 @@ All the details, the MCP server included: [docs/privacy.md](docs/privacy.md).
 Got a wrong build? [Open an issue](https://github.com/boraiks/circuitplan.com/issues) with the schematic.
 To add a part, see [`catalog/README.md`](catalog/README.md).
 
+## Sponsor
+
+CircuitPlan is free, and every photo it reads costs money. [Sponsoring it](docs/sponsors.md) keeps it free.
+
 ## License
 
 Copyright (C) 2026 boraiks. Free software under the [AGPL-3.0](LICENSE) (AGPL-3.0-only): use it, change it,
