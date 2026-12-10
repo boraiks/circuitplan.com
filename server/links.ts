@@ -13,7 +13,7 @@
 import type { Circuit } from '../core/src/circuit.ts';
 import type { PinCatalog } from '../core/src/validate.ts';
 import { fromShareCode, toShareCode } from '../core/src/share.ts';
-import { MAX_TOPICS, TITLE_LENGTH, TOPICS } from './protocol.ts';
+import { MAX_TOPICS, TOPICS, titleOf } from './protocol.ts';
 import type { CommunityAnswer, Counts, LinkAnswer, LinkRequest, MarkAnswer, MarkRequest, Posted, Topic } from './protocol.ts';
 
 // The little of a Cloudflare D1 database that is used here.
@@ -97,15 +97,6 @@ async function nameOf(code: string): Promise<string> {
 }
 
 const answer = (body: LinkAnswer, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
-
-// A title as it is shown: one line, no links in it. Undefined when it can't be shown.
-export function titleOf(raw: unknown): string | undefined {
-  if (typeof raw !== 'string') return undefined;
-  const title = raw.normalize('NFC').replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim();
-  if ([...title].length < TITLE_LENGTH.min || [...title].length > TITLE_LENGTH.max) return undefined;
-  if (/https?:|www\.|\.(com|net|org|io|ly|me|xyz|ru|tk)\b|@/i.test(title)) return undefined;
-  return title;
-}
 
 function topicsOf(raw: unknown): Topic[] | undefined {
   if (!Array.isArray(raw) || raw.length > MAX_TOPICS || !raw.every((t) => (TOPICS as readonly unknown[]).includes(t))) return undefined;

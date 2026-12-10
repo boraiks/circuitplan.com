@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Circuit } from '../../core/src/circuit.ts';
 import { toShareCode } from '../../core/src/share.ts';
-import { MAX_TOPICS, TITLE_LENGTH, TOPICS } from '../../server/protocol.ts';
+import { MAX_TOPICS, TITLE_LENGTH, TOPICS, titleOf } from '../../server/protocol.ts';
 import type { Topic } from '../../server/protocol.ts';
 import { postCircuit, topicsFor } from './community.ts';
 import { catalog } from './data.ts';
@@ -90,14 +90,21 @@ function SharePanel({ circuit, code, link, sent, onClose }: { circuit: Circuit; 
   const [title, setTitle] = useState(circuit.title);
   const [topics, setTopics] = useState<Topic[]>(() => topicsFor(circuit, catalog));
   const [why, setWhy] = useState('');
+  // The post's own link, when its new title made it another circuit.
+  const [posted, setPosted] = useState('');
 
   const flip = (t: Topic) => setTopics((now) => (now.includes(t) ? now.filter((x) => x !== t) : now.length < MAX_TOPICS ? [...now, t] : now));
   const post = async (e: FormEvent) => {
     e.preventDefault();
     setStep('posting');
-    const answer = await postCircuit(code, title, topics);
+    // The circuit takes the post's title, so that whoever opens the post sees it by that name. A new
+    // title makes it another circuit, with a link of its own.
+    const named = titleOf(title);
+    const sending = named && named !== circuit.title ? await toShareCode({ ...circuit, title: named }) : code;
+    const answer = await postCircuit(sending, title, topics);
     const problem = 'error' in answer ? (answer.error in WHY ? answer.error : 'off') : answer.posted ? '' : 'taken';
     setWhy(problem && WHY[problem]);
+    if (!problem && 'name' in answer && sending !== code) setPosted(`${window.location.origin}/s/${answer.name}`);
     setStep(problem ? 'form' : 'posted');
   };
   // From the phone's menu, the menu closes on the way.
@@ -113,7 +120,7 @@ function SharePanel({ circuit, code, link, sent, onClose }: { circuit: Circuit; 
           </svg>
         </button>
       </div>
-      <input readOnly value={link} aria-label="Link" autoFocus={sent === 'by-hand'} onFocus={(e) => e.target.select()} />
+      <input readOnly value={posted || link} aria-label="Link" autoFocus={sent === 'by-hand'} onFocus={(e) => e.target.select()} />
       {step === 'link' && (
         <button className="share-post" onClick={() => setStep('form')}>
           Post it in the community
@@ -148,7 +155,7 @@ function SharePanel({ circuit, code, link, sent, onClose }: { circuit: Circuit; 
       )}
       {step === 'posted' && (
         <p className="share-done" role="status">
-          It’s on the community page.{' '}
+          {posted ? 'It’s on the community page by its new title, at the link above.' : 'It’s on the community page.'}{' '}
           <a href="#/community" onClick={toCommunity}>
             See it
           </a>

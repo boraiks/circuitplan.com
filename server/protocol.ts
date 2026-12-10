@@ -51,6 +51,16 @@ export type Topic = (typeof TOPICS)[number];
 export const MAX_TOPICS = 3;
 export const TITLE_LENGTH = { min: 3, max: 80 };
 
+// A title as it is shown: one line, no links in it. Undefined when it can't be shown. The page
+// names a posted circuit by it too, so the two always agree.
+export function titleOf(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const title = raw.normalize('NFC').replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim();
+  if ([...title].length < TITLE_LENGTH.min || [...title].length > TITLE_LENGTH.max) return undefined;
+  if (/https?:|www\.|\.(com|net|org|io|ly|me|xyz|ru|tk)\b|@/i.test(title)) return undefined;
+  return title;
+}
+
 // GET /api/community?topic=&q=&sort=&from=: the newest circuits first, or the most built, a page
 // at a time.
 export interface Posted {

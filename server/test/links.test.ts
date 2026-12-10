@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import { createCatalog } from '../../core/src/catalog.ts';
 import { fromShareCode, toShareCode } from '../../core/src/share.ts';
 import { loadCatalogEntries, loadFixture } from '../../core/test/helpers.ts';
-import { handleCommunity, handleLink, handleMark, MAX_REQUEST, openLink, PAGE, REPORTS_TO_HIDE, titleOf } from '../links.ts';
+import { handleCommunity, handleLink, handleMark, MAX_REQUEST, openLink, PAGE, REPORTS_TO_HIDE } from '../links.ts';
+import { titleOf } from '../protocol.ts';
 import type { MarkOptions } from '../links.ts';
 import type { Database } from '../links.ts';
 import type { CommunityAnswer, Counts, MarkAnswer, Posted } from '../protocol.ts';
@@ -202,6 +203,19 @@ test('a posted circuit that works when built is counted, and can be put first', 
   assert.equal((await mark(db, '2nonsense', 'built')).status, 400);
   assert.equal((await mark(db, code, 'like')).status, 400);
   assert.equal(db.rows().get(taken[0].split(' ')[1])!.built, 2);
+});
+
+// The page sends a circuit posted by a new title with that title in it (ShareButton.tsx).
+test('a circuit posted by a new title opens by that title, and its builds are counted', async () => {
+  const db = databaseOf();
+  const read = loadFixture('ne555-blinker');
+  const { name: shared } = await share(db, await toShareCode(read));
+  const { name, posted } = await posting(db, await toShareCode({ ...read, title: titleOf('  My  blinker ')! }), 'My blinker', ['Timer']);
+  assert.equal(posted, true);
+  assert.notEqual(name, shared);
+  const [shown] = (await community(db)).circuits;
+  assert.deepEqual([shown.title, (await fromShareCode(shown.code, catalog)).title], ['My blinker', 'My blinker']);
+  assert.deepEqual((await mark(db, shown.code, 'built')).body, { built: 1 });
 });
 
 test('enough reports hide a post until it is looked at', async () => {
