@@ -12,13 +12,26 @@ test('the sample page says it is made up and draws every part', () => {
   assert.doesNotMatch(page, /NaN|undefined|Infinity/);
 });
 
-test('today is not over, so the charts end yesterday', () => {
-  const row = (day: string) => ({ day, event: 'networks', detail: '', country: 'KR', n: 3 });
-  const first = report({ taken: '2026-12-10T10:00:00.000Z', usage: [row('2026-12-10')], shares: [], posts: [] });
-  assert.match(first, /The first day is still being counted/);
-  const second = report({ taken: '2026-12-11T10:00:00.000Z', usage: [row('2026-12-10'), row('2026-12-11')], shares: [], posts: [], visitors: [{ day: '2026-12-11', uniques: 9, pageViews: 9, requests: 9 }] });
-  assert.match(second, /10 December 2026 to 10 December 2026/);
-  assert.doesNotMatch(second, /Visitors to circuitplan.com/);
+test('today is drawn as so far, and left out of the average', () => {
+  const row = (day: string, n: number) => ({ day, event: 'networks', detail: '', country: 'KR', n });
+  const first = report({ taken: '2026-12-10T10:00:00.000Z', usage: [row('2026-12-10', 3)], shares: [], posts: [] });
+  assert.match(first, /10 December 2026 to today, so far/);
+  assert.match(first, /Users today, so far/);
+  assert.doesNotMatch(first, /Daily users<\/h2>/);
+  const second = report({
+    taken: '2026-12-11T10:00:00.000Z',
+    usage: [row('2026-12-10', 8), row('2026-12-11', 2)],
+    shares: [],
+    posts: [],
+    visitors: [
+      { day: '2026-12-10', uniques: 20, pageViews: 9, requests: 9 },
+      { day: '2026-12-11', uniques: 9, pageViews: 9, requests: 9 },
+    ],
+  });
+  assert.match(second, /Daily users, last day<\/div><div class="tile-value">8</);
+  assert.match(second, /11 December 2026, so far/);
+  assert.match(second, /Visitors to circuitplan.com/);
+  assert.match(second, />Today</);
 });
 
 test('a page with no counts yet still draws, and says so', () => {
@@ -84,7 +97,7 @@ test('visitors are asked for as far back as Cloudflare keeps them, a few days at
   assert.deepEqual(asked.slice(1).map((v) => [v.zone, v.from, v.to]), [
     ['zone1', '2026-12-03', '2026-12-05'],
     ['zone1', '2026-12-06', '2026-12-08'],
-    ['zone1', '2026-12-09', '2026-12-09'],
+    ['zone1', '2026-12-09', '2026-12-10'],
   ]);
   t.mock.method(globalThis, 'fetch', async () => Response.json({ data: null, errors: [{ message: 'not authorized for that zone' }] }));
   await assert.rejects(fetchVisitors('tok', 'zone1', '2026-12-10'), /Cloudflare said: not authorized/);

@@ -30,11 +30,12 @@ it.
 npm run numbers
 ```
 
-It keeps a copy of the counts in `launch/numbers/<day>.json` and draws `launch/numbers/report.html`. Cloudflare's
-analytics keeps the site's visitors for only so many days, so each copy keeps them too, and the page puts every
-copy together: run it now and then, and no day is lost. Open the page in a browser and use Print, Save as PDF to
-send it. Both stay out of git. `npm run numbers -- --sample` draws the same page from made-up numbers, and says
-so. `npm run numbers -- --from launch/numbers/<day>.json` draws it again from a copy kept before.
+It keeps the counts in `launch/numbers/latest.json` and draws `launch/numbers/report.html`; today is drawn too,
+marked as so far. Cloudflare's analytics forgets the site's visitors after about a week, so every day it gives is
+kept in `launch/numbers/visitors.json`: run it at least once a week (Windows Task Scheduler can run it each
+evening) and no day is lost. Open the page in a browser and use Print, Save as PDF to send it. All of it stays out
+of git. `npm run numbers -- --sample` draws the same page from made-up numbers, and says so, and
+`npm run numbers -- --from launch/numbers/latest.json` draws it again without fetching.
 
 ## Numbers from other places
 

@@ -1,9 +1,9 @@
 // The numbers for sponsors: the day's counts (usage.ts) and the links, fetched from the D1 database on
 // Cloudflare with a token that can only read, kept on this computer, and drawn as one page.
 //
-//   npm run numbers                fetch, keep a copy in launch/numbers/, draw launch/numbers/report.html
+//   npm run numbers                fetch, keep it in launch/numbers/, draw launch/numbers/report.html
 //   npm run numbers -- --sample    the same page from made-up numbers, which it says in large letters
-//   npm run numbers -- --from launch/numbers/2027-01-08.json    from a copy kept before
+//   npm run numbers -- --from launch/numbers/latest.json    again from the copy kept last
 //
 // The account and the token are read from .env.local: CLOUDFLARE_ACCOUNT_ID, and CLOUDFLARE_D1_TOKEN, a
 // token that can only read (D1 Read, and Analytics Read for the visitors); docs/numbers.md says how to make
@@ -81,7 +81,7 @@ async function graphql<T>(token: string, query: string, variables: Record<string
   return body.data;
 }
 
-// The site's visitors a day, as far back as Cloudflare keeps them, up to yesterday.
+// The site's visitors a day, as far back as Cloudflare keeps them, up to today so far.
 export async function fetchVisitors(token: string, zone: string, today = new Date().toISOString().slice(0, 10)): Promise<Visitors[]> {
   type Settings = { viewer: { zones: { settings: { httpRequests1dGroups: { enabled: boolean; maxDuration: number; notOlderThan: number } } }[] } };
   const limits = (await graphql<Settings>(token, 'query ($zone: string!) { viewer { zones(filter: { zoneTag: $zone }) { settings { httpRequests1dGroups { enabled maxDuration notOlderThan } } } } }', { zone })).viewer.zones[0]
@@ -92,8 +92,8 @@ export async function fetchVisitors(token: string, zone: string, today = new Dat
   const at = (days: number) => new Date(Date.parse(`${today}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
   type Groups = { viewer: { zones: { httpRequests1dGroups: { dimensions: { date: string }; sum: { requests: number; pageViews: number }; uniq: { uniques: number } }[] }[] } };
   const out: Visitors[] = [];
-  for (let from = -back; from < 0; from += span) {
-    const to = Math.min(from + span - 1, -1);
+  for (let from = -back; from <= 0; from += span) {
+    const to = Math.min(from + span - 1, 0);
     const data = await graphql<Groups>(
       token,
       'query ($zone: string!, $from: Date!, $to: Date!) { viewer { zones(filter: { zoneTag: $zone }) { httpRequests1dGroups(limit: 400, filter: { date_geq: $from, date_leq: $to }, orderBy: [date_ASC]) { dimensions { date } sum { requests pageViews } uniq { uniques } } } } }',
@@ -237,7 +237,8 @@ const tickText = (v: number) => (v >= 10_000 ? `${Math.round(v / 1000)}K` : v.to
 
 // A line over days, one series: hairline grid, 2px line, a wash under it, the last value at its end.
 // Drawn at the width it is shown at (1000 across the page, 470 in half of it), so its text keeps its size.
-function lineChart(id: string, days: string[], values: number[], what: string, height = 240, W = WIDE): string {
+// A last day that is `today` is not over: it is labelled Today, and its value is so far.
+function lineChart(id: string, days: string[], values: number[], what: string, height = 240, W = WIDE, today = ''): string {
   const H = height;
   const left = 44;
   const right = 56;
@@ -250,11 +251,12 @@ function lineChart(id: string, days: string[], values: number[], what: string, h
   const points = values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`);
   const last = values.length - 1;
   const xLabels = days.length <= (W >= 800 ? 10 : 5) ? days.map((_, i) => i) : (W >= 800 ? [0, 0.25, 0.5, 0.75, 1] : [0, 0.5, 1]).map((f) => Math.round(f * last)).filter((v, i, a) => a.indexOf(v) === i);
-  const data = JSON.stringify({ what, points: values.map((v, i) => [shortDay(days[i]), v, x(i), y(v)]) });
+  const dayLabel = (i: number) => (days[i] === today ? 'Today' : shortDay(days[i]));
+  const data = JSON.stringify({ what, points: values.map((v, i) => [days[i] === today ? 'today so far' : shortDay(days[i]), v, x(i), y(v)]) });
   return `<svg class="chart line" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(what)}" data-line='${esc(data)}'>
   ${ts.map((t) => `<line class="grid" x1="${left}" x2="${W - right}" y1="${y(t)}" y2="${y(t)}"/><text class="tick" x="${left - 8}" y="${y(t) + 4}" text-anchor="end">${tickText(t)}</text>`).join('')}
   <line class="axis" x1="${left}" x2="${W - right}" y1="${y(0)}" y2="${y(0)}"/>
-  ${xLabels.map((i) => `<text class="tick" x="${x(i)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === last ? 'end' : 'middle'}">${shortDay(days[i])}</text>`).join('')}
+  ${xLabels.map((i) => `<text class="tick" x="${x(i)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === last ? 'end' : 'middle'}">${dayLabel(i)}</text>`).join('')}
   <path class="wash" d="M${points.join(' L')} L${x(last)},${y(0)} L${x(0)},${y(0)} Z"/>
   <path class="stroke" d="M${points.join(' L')}"/>
   <circle class="dot" cx="${x(last)}" cy="${y(values[last])}" r="4"/>
@@ -360,9 +362,10 @@ export function byWeek(rows: { day: string; n: number }[], until: string): Week[
 }
 
 export function report(s: Snapshot, before?: Before): string {
-  // Today is not over, so the charts end yesterday.
+  // Today is not over: it is drawn, as so far, and left out of averages.
   const today = s.taken.slice(0, 10);
-  const usage = s.usage.filter((r) => r.day < today);
+  const usage = s.usage;
+  const dayName = (d: string) => (d === today ? `${longDay(d)}, so far` : longDay(d));
   const days = usage.length ? daysBetween(usage[0].day, usage[usage.length - 1].day) : [];
   const of = (event: string) => usage.filter((r) => r.event === event);
   const daily = (event: string) => {
@@ -378,8 +381,9 @@ export function report(s: Snapshot, before?: Before): string {
   };
 
   const networks = daily('networks');
-  const last7 = networks.slice(-7);
-  const prev7 = networks.slice(-14, -7);
+  const over = days[days.length - 1] === today ? networks.slice(0, -1) : networks;
+  const last7 = over.slice(-7);
+  const prev7 = over.slice(-14, -7);
   const avg = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
   const change = prev7.length === 7 && avg(prev7) > 0 ? Math.round(((avg(last7) - avg(prev7)) / avg(prev7)) * 100) : undefined;
   const reads = total('read');
@@ -391,40 +395,47 @@ export function report(s: Snapshot, before?: Before): string {
   const shares = s.shares.reduce((a, r) => a + r.n, 0);
   const posts = s.posts.reduce((a, r) => a + r.n, 0);
   const works = s.posts.reduce((a, r) => a + (r.built ?? 0), 0);
-  const visitors = (s.visitors ?? []).filter((v) => v.day < today);
+  const visitors = s.visitors ?? [];
   let visitorsCard = '';
-  if (visitors.length) {
+  if (visitors.length > 1) {
     const vdays = daysBetween(visitors[0].day, visitors[visitors.length - 1].day);
     const byDay = new Map(visitors.map((v) => [v.day, v]));
     const uniques = vdays.map((d) => byDay.get(d)?.uniques ?? 0);
     visitorsCard = card(
       'Visitors to circuitplan.com',
       'Different addresses a day, as Cloudflare counts them, bots included.',
-      lineChart('visitors', vdays, uniques, 'Visitors to circuitplan.com') +
-        table(['Day', 'Visitors', 'Page views', 'Requests'], vdays.map((d, i) => [longDay(d), uniques[i], byDay.get(d)?.pageViews ?? 0, byDay.get(d)?.requests ?? 0])),
+      lineChart('visitors', vdays, uniques, 'Visitors to circuitplan.com', 240, WIDE, today) +
+        table(['Day', 'Visitors', 'Page views', 'Requests'], vdays.map((d, i) => [dayName(d), uniques[i], byDay.get(d)?.pageViews ?? 0, byDay.get(d)?.requests ?? 0])),
       true,
     );
   }
   const shown = [...days, ...visitors.map((v) => v.day)].sort();
-  const period = shown.length ? `${longDay(shown[0])} to ${longDay(shown[shown.length - 1])}` : s.usage.length ? 'The first day is still being counted' : 'No counts yet';
-  const started = !days.length && s.usage.length && shown.length ? ` · the app's own counts began ${longDay(s.usage[0].day)}` : '';
+  const lastShown = shown[shown.length - 1];
+  const period = shown.length ? `${longDay(shown[0])} to ${lastShown === today ? 'today, so far' : longDay(lastShown)}` : 'No counts yet';
+  const started = days.length && visitors.length && days[0] > visitors[0].day ? ` · the app's own counts began ${longDay(days[0])}` : '';
 
   const sections: string[] = [];
   if (days.length) {
     sections.push(`<div class="tiles">
-      ${tile('Daily users, last 7 days', whole(avg(last7)), change === undefined ? 'networks a day, on average' : `${change >= 0 ? '+' : ''}${change}% on the 7 days before`)}
-      ${tile('Photos read', whole(reads), `${days.length} days`)}
+      ${
+        last7.length
+          ? tile(`Daily users, last ${last7.length === 1 ? 'day' : `${last7.length} days`}`, whole(avg(last7)), change === undefined ? 'networks a day, on average' : `${change >= 0 ? '+' : ''}${change}% on the 7 days before`)
+          : tile('Users today, so far', whole(networks[networks.length - 1] ?? 0))
+      }
+      ${tile('Photos read', whole(reads), days.length === 1 ? 'today' : `${days.length} days`)}
       ${tile('Builds finished', whole(built), builds ? `${Math.round((built / builds) * 100)}% of builds started` : '')}
       ${tile('Countries', whole(countries.filter(([c]) => c !== 'XX').length), countries[0] ? `most from ${countryName(countries[0][0])}` : '')}
     </div>`);
-    sections.push(
-      card(
-        'Daily users',
-        'Networks that used the app each day, each counted once a day. A network is not always one person: a whole school can be one.',
-        lineChart('users', days, networks, 'Daily users') + table(['Day', 'Users'], days.map((d, i) => [longDay(d), networks[i]])),
-        true,
-      ),
-    );
+    // A line needs two days; until then the tiles say it.
+    if (days.length > 1)
+      sections.push(
+        card(
+          'Daily users',
+          'Networks that used the app each day, each counted once a day. A network is not always one person: a whole school can be one.',
+          lineChart('users', days, networks, 'Daily users', 240, WIDE, today) + table(['Day', 'Users'], days.map((d, i) => [dayName(d), networks[i]])),
+          true,
+        ),
+      );
     if (visitorsCard) sections.push(visitorsCard);
     const steps = [
       { label: 'Opened the app', value: total('visit') },
@@ -461,9 +472,10 @@ export function report(s: Snapshot, before?: Before): string {
       ['Photos read a day', daily('read')],
       ['Builds finished a day', daily('built')],
     ] as const;
-    sections.push(
-      `<div class="pair">${perDay.map(([title, values], i) => card(title, '', lineChart(`small${i}`, days, [...values], title, 200, HALF) + table(['Day', title], days.map((d, k) => [longDay(d), values[k]])))).join('')}</div>`,
-    );
+    if (days.length > 1)
+      sections.push(
+        `<div class="pair">${perDay.map(([title, values], i) => card(title, '', lineChart(`small${i}`, days, [...values], title, 200, HALF, today) + table(['Day', title], days.map((d, k) => [dayName(d), values[k]])))).join('')}</div>`,
+      );
   }
   if (!days.length && visitorsCard) sections.push(visitorsCard);
   if (s.shares.length) {
@@ -631,13 +643,16 @@ async function main(args: string[]): Promise<void> {
   else if (from >= 0) snapshot = JSON.parse(readFileSync(args[from + 1], 'utf8')) as Snapshot;
   else {
     snapshot = await fetchSnapshot();
+    // The counts stay in D1, so one copy of them is enough. Cloudflare forgets visitors after a few days,
+    // so visitors.json keeps every day it has ever given (and older copies named by day, if any).
+    const kept = new URL('visitors.json', OUT);
     const copies = readdirSync(OUT)
-      .filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f))
+      .filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f) || f === 'visitors.json')
       .map((f) => JSON.parse(readFileSync(new URL(f, OUT), 'utf8')) as Snapshot);
     snapshot.visitors = mergeVisitors([...copies, snapshot]);
-    const copy = new URL(`${snapshot.taken.slice(0, 10)}.json`, OUT);
-    writeFileSync(copy, `${JSON.stringify(snapshot)}\n`);
-    console.log(`Kept a copy: ${decodeURIComponent(copy.pathname).replace(/^\/(\w:)/, '$1')}`);
+    writeFileSync(kept, `${JSON.stringify({ taken: snapshot.taken, visitors: snapshot.visitors })}\n`);
+    writeFileSync(new URL('latest.json', OUT), `${JSON.stringify(snapshot)}\n`);
+    console.log(`${new Date().toLocaleString('en-GB')}: kept the counts in latest.json and the visitors in visitors.json.`);
   }
   const beforeFile = new URL('before.json', OUT);
   const before = snapshot.sample ? sampleBefore() : existsSync(beforeFile) ? (JSON.parse(readFileSync(beforeFile, 'utf8')) as Before) : undefined;
