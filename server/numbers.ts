@@ -454,7 +454,7 @@ export function report(s: Snapshot, before?: Before): string {
       true,
     );
   }
-  const shown = [...days, ...visitors.map((v) => v.day)].sort();
+  const shown = [...days, ...visitors.map((v) => v.day), ...(before?.days ?? []).map((d) => d.day)].sort();
   const lastShown = shown[shown.length - 1];
   const period = shown.length ? `${longDay(shown[0])} to ${lastShown === today ? 'today, so far' : longDay(lastShown)}` : 'No counts yet';
   const started = days.length && visitors.length && days[0] > visitors[0].day ? ` · the app's own counts began ${longDay(days[0])}` : '';
