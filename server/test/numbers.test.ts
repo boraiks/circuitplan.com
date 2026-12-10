@@ -1,14 +1,24 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { byWeek, fetchSnapshot, report, sampleBefore, sampleSnapshot } from '../numbers.ts';
+import { byWeek, fetchSnapshot, fetchVisitors, mergeVisitors, report, sampleBefore, sampleSnapshot } from '../numbers.ts';
+import type { Snapshot } from '../numbers.ts';
 
 test('the sample page says it is made up and draws every part', () => {
   const page = report(sampleSnapshot(), sampleBefore());
   assert.match(page, /Sample data: made-up numbers/);
-  for (const title of ['Daily users', 'From opening the app to a finished build', 'Where users are', 'Where builds start', 'Files opened', 'Circuits shared each week', 'Before the counts began']) {
+  for (const title of ['Daily users', 'From opening the app to a finished build', 'Where users are', 'Where builds start', 'Files opened', 'Circuits shared each week', 'Visitors to circuitplan.com', 'On GitHub', 'Where GitHub visitors came from', 'Different visitors in 14 days']) {
     assert.ok(page.includes(title), title);
   }
   assert.doesNotMatch(page, /NaN|undefined|Infinity/);
+});
+
+test('today is not over, so the charts end yesterday', () => {
+  const row = (day: string) => ({ day, event: 'networks', detail: '', country: 'KR', n: 3 });
+  const first = report({ taken: '2026-12-10T10:00:00.000Z', usage: [row('2026-12-10')], shares: [], posts: [] });
+  assert.match(first, /The first day is still being counted/);
+  const second = report({ taken: '2026-12-11T10:00:00.000Z', usage: [row('2026-12-10'), row('2026-12-11')], shares: [], posts: [], visitors: [{ day: '2026-12-11', uniques: 9, pageViews: 9, requests: 9 }] });
+  assert.match(second, /10 December 2026 to 10 December 2026/);
+  assert.doesNotMatch(second, /Visitors to circuitplan.com/);
 });
 
 test('a page with no counts yet still draws, and says so', () => {
@@ -44,7 +54,7 @@ test('the numbers are asked of D1 with the token, and a table not made yet is no
     const results = sql.includes('posted') ? [{ day: '2026-12-09', n: 2, built: 1 }] : [{ day: '2026-12-08', n: 5 }];
     return Response.json({ success: true, result: [{ results }] });
   });
-  const s = await fetchSnapshot({ CLOUDFLARE_ACCOUNT_ID: 'acc', CLOUDFLARE_D1_TOKEN: 'tok' }, '{ "database_id": "db1" }');
+  const s = await fetchSnapshot({ CLOUDFLARE_ACCOUNT_ID: 'acc', CLOUDFLARE_D1_TOKEN: 'tok' }, '{ "database_id": "db1" }', () => {});
   assert.deepEqual(s.usage, []);
   assert.deepEqual(s.shares, [{ day: '2026-12-08', n: 5 }]);
   assert.deepEqual(s.posts, [{ day: '2026-12-09', n: 2, built: 1 }]);
@@ -55,5 +65,33 @@ test('the numbers are asked of D1 with the token, and a table not made yet is no
   }
   await assert.rejects(fetchSnapshot({}, ''), /CLOUDFLARE_ACCOUNT_ID/);
   t.mock.method(globalThis, 'fetch', async () => Response.json({ success: false, errors: [{ message: 'Authentication error' }] }, { status: 403 }));
-  await assert.rejects(fetchSnapshot({ CLOUDFLARE_ACCOUNT_ID: 'acc', CLOUDFLARE_D1_TOKEN: 'tok' }, '{ "database_id": "db1" }'), /Cloudflare said: Authentication error/);
+  await assert.rejects(fetchSnapshot({ CLOUDFLARE_ACCOUNT_ID: 'acc', CLOUDFLARE_D1_TOKEN: 'tok' }, '{ "database_id": "db1" }', () => {}), /Cloudflare said: Authentication error/);
+});
+
+test('visitors are asked for as far back as Cloudflare keeps them, a few days at a time', async (t) => {
+  const asked: Record<string, string>[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    assert.equal(url, 'https://api.cloudflare.com/client/v4/graphql');
+    assert.equal(new Headers(init.headers).get('authorization'), 'Bearer tok');
+    const { query, variables } = JSON.parse(String(init.body)) as { query: string; variables: Record<string, string> };
+    asked.push(variables);
+    if (query.includes('settings')) return Response.json({ data: { viewer: { zones: [{ settings: { httpRequests1dGroups: { enabled: true, maxDuration: 3 * 86400, notOlderThan: 8 * 86400 } } }] } } });
+    const group = (date: string, uniques: number) => ({ dimensions: { date }, sum: { requests: uniques * 10, pageViews: uniques * 2 }, uniq: { uniques } });
+    return Response.json({ data: { viewer: { zones: [{ httpRequests1dGroups: variables.from === '2026-12-03' ? [group('2026-12-04', 40)] : [] }] } } });
+  });
+  const visitors = await fetchVisitors('tok', 'zone1', '2026-12-10');
+  assert.deepEqual(visitors, [{ day: '2026-12-04', uniques: 40, pageViews: 80, requests: 400 }]);
+  assert.deepEqual(asked.slice(1).map((v) => [v.zone, v.from, v.to]), [
+    ['zone1', '2026-12-03', '2026-12-05'],
+    ['zone1', '2026-12-06', '2026-12-08'],
+    ['zone1', '2026-12-09', '2026-12-09'],
+  ]);
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ data: null, errors: [{ message: 'not authorized for that zone' }] }));
+  await assert.rejects(fetchVisitors('tok', 'zone1', '2026-12-10'), /Cloudflare said: not authorized/);
+});
+
+test('visitors from every copy are put together, a later copy winning a day', () => {
+  const copy = (taken: string, visitors: [string, number][]): Snapshot => ({ taken, usage: [], shares: [], posts: [], visitors: visitors.map(([day, uniques]) => ({ day, uniques, pageViews: 0, requests: 0 })) });
+  const merged = mergeVisitors([copy('2026-12-20T10:00:00Z', [['2026-12-18', 7], ['2026-12-19', 5]]), copy('2026-12-10T10:00:00Z', [['2026-12-01', 1], ['2026-12-18', 3]])]);
+  assert.deepEqual(merged.map((v) => [v.day, v.uniques]), [['2026-12-01', 1], ['2026-12-18', 7], ['2026-12-19', 5]]);
 });

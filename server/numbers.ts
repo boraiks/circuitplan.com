@@ -5,14 +5,17 @@
 //   npm run numbers -- --sample    the same page from made-up numbers, which it says in large letters
 //   npm run numbers -- --from launch/numbers/2027-01-08.json    from a copy kept before
 //
-// The account and the token are read from .env.local: CLOUDFLARE_ACCOUNT_ID, and CLOUDFLARE_D1_TOKEN
-// (D1 Read, nothing else); docs/numbers.md says how to make one. Neither is ever printed.
+// The account and the token are read from .env.local: CLOUDFLARE_ACCOUNT_ID, and CLOUDFLARE_D1_TOKEN, a
+// token that can only read (D1 Read, and Analytics Read for the visitors); docs/numbers.md says how to make
+// one. With CLOUDFLARE_ZONE_ID too, it also fetches the site's daily visitors from Cloudflare's analytics,
+// which keeps only so many days; every copy keeps them, and the page puts all the copies together. The
+// token is never printed, and goes nowhere but api.cloudflare.com.
 //
-// Numbers from before the counts began, such as visitors in Cloudflare's own analytics or views in
-// GitHub's traffic, go in launch/numbers/before.json, and the page shows them apart:
-//   { "note": "Cloudflare analytics and GitHub traffic", "days": [{ "day": "2026-12-07", "Visitors": 1234 }] }
+// Numbers from other places, such as GitHub's traffic, go in launch/numbers/before.json, and the page
+// shows them apart (Before, below, has its shape):
+//   { "title": "On GitHub", "days": [{ "day": "2026-12-07", "Views": 763 }], "tables": [...], "tiles": [...] }
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { parseEnv } from 'node:util';
 import { PRICE } from './limits.ts';
@@ -32,10 +35,23 @@ export interface Snapshot {
   // each works.
   shares: { day: string; n: number }[];
   posts: { day: string; n: number; built: number }[];
+  // The site's visitors a day, from Cloudflare's analytics, put together from every copy kept.
+  visitors?: Visitors[];
+}
+export interface Visitors {
+  day: string;
+  uniques: number;
+  pageViews: number;
+  requests: number;
 }
 export interface Before {
+  title?: string;
   note?: string;
+  // A line chart for each name.
   days: ({ day: string } & Record<string, number | string>)[];
+  // Bars, one a row: a name, a number, and a note for the tooltip and the table.
+  tables?: { title: string; note?: string; label: string; unit: string; rows: [string, number, string?][] }[];
+  tiles?: [string, number, string?][];
 }
 
 const ROOT = new URL('../', import.meta.url);
@@ -51,7 +67,51 @@ function settings(): Record<string, string | undefined> {
   }
 }
 
-export async function fetchSnapshot(env = settings(), wrangler = readFileSync(new URL('wrangler.jsonc', ROOT), 'utf8')): Promise<Snapshot> {
+const DAY_SECONDS = 86_400;
+
+async function graphql<T>(token: string, query: string, variables: Record<string, string>): Promise<T> {
+  const r = await fetch('https://api.cloudflare.com/client/v4/graphql', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ query, variables }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  const body = (await r.json().catch(() => ({}))) as { data?: T | null; errors?: { message?: string }[] | null };
+  if (body.errors?.length || !body.data) throw new Error(`Cloudflare said: ${(body.errors ?? []).map((e) => e.message).join('; ') || `answer ${r.status}`}`);
+  return body.data;
+}
+
+// The site's visitors a day, as far back as Cloudflare keeps them, up to yesterday.
+export async function fetchVisitors(token: string, zone: string, today = new Date().toISOString().slice(0, 10)): Promise<Visitors[]> {
+  type Settings = { viewer: { zones: { settings: { httpRequests1dGroups: { enabled: boolean; maxDuration: number; notOlderThan: number } } }[] } };
+  const limits = (await graphql<Settings>(token, 'query ($zone: string!) { viewer { zones(filter: { zoneTag: $zone }) { settings { httpRequests1dGroups { enabled maxDuration notOlderThan } } } } }', { zone })).viewer.zones[0]
+    ?.settings.httpRequests1dGroups;
+  if (!limits?.enabled) throw new Error('Cloudflare keeps no daily visitors for this zone.');
+  const back = Math.min(Math.floor(limits.notOlderThan / DAY_SECONDS) - 1, 366);
+  const span = Math.max(1, Math.floor(limits.maxDuration / DAY_SECONDS));
+  const at = (days: number) => new Date(Date.parse(`${today}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
+  type Groups = { viewer: { zones: { httpRequests1dGroups: { dimensions: { date: string }; sum: { requests: number; pageViews: number }; uniq: { uniques: number } }[] }[] } };
+  const out: Visitors[] = [];
+  for (let from = -back; from < 0; from += span) {
+    const to = Math.min(from + span - 1, -1);
+    const data = await graphql<Groups>(
+      token,
+      'query ($zone: string!, $from: Date!, $to: Date!) { viewer { zones(filter: { zoneTag: $zone }) { httpRequests1dGroups(limit: 400, filter: { date_geq: $from, date_leq: $to }, orderBy: [date_ASC]) { dimensions { date } sum { requests pageViews } uniq { uniques } } } } }',
+      { zone, from: at(from), to: at(to) },
+    );
+    for (const g of data.viewer.zones[0]?.httpRequests1dGroups ?? []) out.push({ day: g.dimensions.date, uniques: g.uniq.uniques, pageViews: g.sum.pageViews, requests: g.sum.requests });
+  }
+  return out;
+}
+
+// Visitors from every copy, a later copy's day over an earlier one's.
+export function mergeVisitors(copies: Snapshot[]): Visitors[] {
+  const days = new Map<string, Visitors>();
+  for (const c of [...copies].sort((a, b) => a.taken.localeCompare(b.taken))) for (const v of c.visitors ?? []) days.set(v.day, v);
+  return [...days.values()].sort((a, b) => a.day.localeCompare(b.day));
+}
+
+export async function fetchSnapshot(env = settings(), wrangler = readFileSync(new URL('wrangler.jsonc', ROOT), 'utf8'), say = console.log): Promise<Snapshot> {
   const account = env.CLOUDFLARE_ACCOUNT_ID?.trim();
   const token = env.CLOUDFLARE_D1_TOKEN?.trim();
   if (!account || !token) throw new Error('Put CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_D1_TOKEN in .env.local (see docs/numbers.md).');
@@ -72,12 +132,22 @@ export async function fetchSnapshot(env = settings(), wrangler = readFileSync(ne
     }
     return body.result?.[0]?.results ?? [];
   };
-  return {
+  const snapshot: Snapshot = {
     taken: new Date().toISOString(),
     usage: await query<UsageRow>('SELECT day, event, detail, country, n FROM usage ORDER BY day'),
     shares: await query('SELECT made AS day, COUNT(*) AS n FROM links GROUP BY made ORDER BY made'),
     posts: await query("SELECT substr(posted, 1, 10) AS day, COUNT(*) AS n, SUM(built) AS built FROM links WHERE listed >= 1 AND posted != '' GROUP BY day ORDER BY day"),
   };
+  const zone = env.CLOUDFLARE_ZONE_ID?.trim();
+  if (!zone) say('No CLOUDFLARE_ZONE_ID in .env.local, so no visitors from Cloudflare this time.');
+  else {
+    try {
+      snapshot.visitors = await fetchVisitors(token, zone, snapshot.taken.slice(0, 10));
+    } catch (e) {
+      say(`No visitors from Cloudflare this time. ${e instanceof Error ? e.message : e}`);
+    }
+  }
+  return snapshot;
 }
 
 // Made-up numbers in the shape of real ones, the same every time.
@@ -113,13 +183,24 @@ export function sampleSnapshot(): Snapshot {
   });
   const shares = days.map((day, i) => ({ day, n: Math.round(6 + i * 0.4 + random() * 5) }));
   const posts = days.filter((_, i) => i % 3 === 0).map((day) => ({ day, n: 1 + Math.floor(random() * 3), built: Math.floor(random() * 4) }));
-  return { taken: `${days[days.length - 1]}T23:00:00.000Z`, sample: true, usage, shares, posts };
+  const visitors = Array.from({ length: 35 }, (_, i) => {
+    const day = new Date(Date.UTC(2026, 11, 4 + i)).toISOString().slice(0, 10);
+    const uniques = Math.round(i < 7 ? [60, 3400, 2100, 1300, 900, 760, 640][i] : 380 + i * 9 + random() * 120);
+    return { day, uniques, pageViews: Math.round(uniques * 1.8), requests: uniques * 31 };
+  });
+  return { taken: `${new Date(Date.UTC(2026, 11, 11 + days.length)).toISOString().slice(0, 10)}T09:00:00.000Z`, sample: true, usage, shares, posts, visitors };
 }
 
 export function sampleBefore(): Before {
   const days = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2026, 11, 4 + i)).toISOString().slice(0, 10));
   const visitors = [40, 2900, 1650, 980, 720, 610, 540];
-  return { note: 'Sample: made up like the rest of this page. Real ones come from Cloudflare analytics and GitHub traffic.', days: days.map((day, i) => ({ day, 'Visitors (Cloudflare)': visitors[i], 'Views on GitHub': Math.round(visitors[i] * 0.4) })) };
+  return {
+    title: 'On GitHub',
+    note: 'Sample: made up like the rest of this page. Real ones come from GitHub traffic.',
+    tiles: [['Different visitors in 14 days', 900, 'to the repository'], ['Clones in 14 days', 400]],
+    days: days.map((day, i) => ({ day, 'Views on GitHub': Math.round(visitors[i] * 0.4) })),
+    tables: [{ title: 'Where GitHub visitors came from', label: 'Site', unit: 'Visitors', rows: [['reddit.com', 300, '420 views'], ['news.ycombinator.com', 120], ['google.com', 40]] }],
+  };
 }
 
 // ---- what the page says ----
@@ -279,7 +360,9 @@ export function byWeek(rows: { day: string; n: number }[], until: string): Week[
 }
 
 export function report(s: Snapshot, before?: Before): string {
-  const usage = s.usage;
+  // Today is not over, so the charts end yesterday.
+  const today = s.taken.slice(0, 10);
+  const usage = s.usage.filter((r) => r.day < today);
   const days = usage.length ? daysBetween(usage[0].day, usage[usage.length - 1].day) : [];
   const of = (event: string) => usage.filter((r) => r.event === event);
   const daily = (event: string) => {
@@ -308,7 +391,21 @@ export function report(s: Snapshot, before?: Before): string {
   const shares = s.shares.reduce((a, r) => a + r.n, 0);
   const posts = s.posts.reduce((a, r) => a + r.n, 0);
   const works = s.posts.reduce((a, r) => a + (r.built ?? 0), 0);
-  const period = days.length ? `${longDay(days[0])} to ${longDay(days[days.length - 1])}` : 'No counts yet';
+  const period = days.length ? `${longDay(days[0])} to ${longDay(days[days.length - 1])}` : s.usage.length ? 'The first day is still being counted' : 'No counts yet';
+  const visitors = (s.visitors ?? []).filter((v) => v.day < today);
+  let visitorsCard = '';
+  if (visitors.length) {
+    const vdays = daysBetween(visitors[0].day, visitors[visitors.length - 1].day);
+    const byDay = new Map(visitors.map((v) => [v.day, v]));
+    const uniques = vdays.map((d) => byDay.get(d)?.uniques ?? 0);
+    visitorsCard = card(
+      'Visitors to circuitplan.com',
+      'Different addresses a day, as Cloudflare counts them, bots included.',
+      lineChart('visitors', vdays, uniques, 'Visitors to circuitplan.com') +
+        table(['Day', 'Visitors', 'Page views', 'Requests'], vdays.map((d, i) => [longDay(d), uniques[i], byDay.get(d)?.pageViews ?? 0, byDay.get(d)?.requests ?? 0])),
+      true,
+    );
+  }
 
   const sections: string[] = [];
   if (days.length) {
@@ -326,6 +423,7 @@ export function report(s: Snapshot, before?: Before): string {
         true,
       ),
     );
+    if (visitorsCard) sections.push(visitorsCard);
     const steps = [
       { label: 'Opened the app', value: total('visit') },
       { label: 'Started a build', value: builds },
@@ -365,8 +463,9 @@ export function report(s: Snapshot, before?: Before): string {
       `<div class="pair">${perDay.map(([title, values], i) => card(title, '', lineChart(`small${i}`, days, [...values], title, 200, HALF) + table(['Day', title], days.map((d, k) => [longDay(d), values[k]])))).join('')}</div>`,
     );
   }
+  if (!days.length && visitorsCard) sections.push(visitorsCard);
   if (s.shares.length) {
-    const weeks = byWeek(s.shares, s.taken.slice(0, 10));
+    const weeks = byWeek(s.shares, today);
     const part = weeks.filter((w) => w.days < 7).length;
     sections.push(`<div class="tiles">
       ${tile('Circuits shared', whole(shares), `since ${longDay(s.shares[0].day)}`)}
@@ -375,18 +474,27 @@ export function report(s: Snapshot, before?: Before): string {
     </div>`);
     sections.push(card('Circuits shared each week', `Each circuit counted once, in the week it was first shared.${part ? ` Weeks that began before the first share, or have not ended, are short.` : ''}`, columnChart(weeks, 'Circuits shared each week') + table(['Week of', 'Shared'], weeks.map((w) => [w.label, w.value])), true));
   }
-  if (before?.days.length) {
+  if (before && (before.days.length || before.tables?.length || before.tiles?.length)) {
+    sections.push(`<div class="part"><h2>${esc(before.title ?? 'Before the counts began')}</h2><p class="sub">${esc(before.note ?? '')}</p></div>`);
+    if (before.tiles?.length) sections.push(`<div class="tiles">${before.tiles.map(([label, value, note]) => tile(label, whole(value), note)).join('')}</div>`);
     const bdays = before.days.map((d) => d.day);
     const keys = [...new Set(before.days.flatMap((d) => Object.keys(d).filter((k) => k !== 'day')))];
-    sections.push(`<div class="part"><h2>Before the counts began</h2><p class="sub">${esc(before.note ?? '')}</p></div>`);
-    sections.push(
-      `<div class="pair">${keys
-        .map((k, i) => {
-          const values = before.days.map((d) => Number(d[k]) || 0);
-          return card(k, '', lineChart(`before${i}`, bdays, values, k, 200, HALF) + table(['Day', k], bdays.map((d, j) => [longDay(d), values[j]])));
-        })
-        .join('')}</div>`,
-    );
+    const cards = keys.map((k, i) => {
+      const values = before.days.map((d) => Number(d[k]) || 0);
+      return card(k, '', lineChart(`before${i}`, bdays, values, k, 200, HALF) + table(['Day', k], bdays.map((d, j) => [longDay(d), values[j]])));
+    });
+    for (const t of before.tables ?? []) {
+      const notes = t.rows.some((r) => r[2]);
+      cards.push(
+        card(
+          t.title,
+          t.note ?? '',
+          barChart(t.rows.map(([label, value, tip]) => ({ label, value, tip })), t.title) +
+            table(notes ? [t.label, t.unit, ''] : [t.label, t.unit], t.rows.map(([label, value, tip]) => (notes ? [label, value, tip ?? ''] : [label, value]))),
+        ),
+      );
+    }
+    if (cards.length) sections.push(`<div class="pair">${cards.join('')}</div>`);
   }
 
   return `<!doctype html>
@@ -521,6 +629,10 @@ async function main(args: string[]): Promise<void> {
   else if (from >= 0) snapshot = JSON.parse(readFileSync(args[from + 1], 'utf8')) as Snapshot;
   else {
     snapshot = await fetchSnapshot();
+    const copies = readdirSync(OUT)
+      .filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f))
+      .map((f) => JSON.parse(readFileSync(new URL(f, OUT), 'utf8')) as Snapshot);
+    snapshot.visitors = mergeVisitors([...copies, snapshot]);
     const copy = new URL(`${snapshot.taken.slice(0, 10)}.json`, OUT);
     writeFileSync(copy, `${JSON.stringify(snapshot)}\n`);
     console.log(`Kept a copy: ${decodeURIComponent(copy.pathname).replace(/^\/(\w:)/, '$1')}`);
@@ -530,7 +642,7 @@ async function main(args: string[]): Promise<void> {
   const page = new URL(snapshot.sample ? 'sample.html' : 'report.html', OUT);
   writeFileSync(page, report(snapshot, before));
   const days = new Set(snapshot.usage.map((r) => r.day)).size;
-  console.log(`${days} days of counts, ${snapshot.shares.reduce((a, r) => a + r.n, 0)} circuits shared.`);
+  console.log(`${days} days of counts, ${snapshot.visitors?.length ?? 0} days of visitors, ${snapshot.shares.reduce((a, r) => a + r.n, 0)} circuits shared.`);
   console.log(`The page: ${decodeURIComponent(page.pathname).replace(/^\/(\w:)/, '$1')}`);
 }
 
