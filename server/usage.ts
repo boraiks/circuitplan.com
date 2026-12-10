@@ -2,8 +2,8 @@
 // sponsor it, and to see what is used at all. Nothing here says who: no address, no name, no
 // circuit, no photo. Only how many times each thing was done that day, and from how many networks.
 //
-// It is kept in the links database. To look at it, in the Cloudflare dashboard (D1,
-// circuitplan-links, Console):
+// It is kept in the links database, and `npm run numbers` (numbers.ts) draws it. Or, in the
+// Cloudflare dashboard (D1, circuitplan-links, Console):
 //   SELECT day, event, SUM(n) AS n FROM usage GROUP BY day, event ORDER BY day DESC, event;
 //   SELECT country, SUM(n) AS n FROM usage WHERE event = 'networks' GROUP BY country ORDER BY n DESC;
 
@@ -38,6 +38,11 @@ export const SERVER_EVENTS = [
   'networks',
 ] as const;
 export type PageEvent = (typeof PAGE_EVENTS)[number];
+// What a page event may say about itself: where a build started, which kind of file was opened.
+export const DETAILS: Partial<Record<PageEvent, readonly string[]>> = {
+  build: ['photo', 'file', 'draw', 'link', 'example'],
+  file: ['ltspice', 'kicad', 'spice'],
+};
 export type UsageEvent = PageEvent | (typeof SERVER_EVENTS)[number];
 
 // What the page may say in a day: a network that says more is not counted for the rest of the
@@ -48,9 +53,10 @@ const MAX_BODY = 100;
 const SCHEMA = `CREATE TABLE IF NOT EXISTS usage (
   day TEXT NOT NULL,
   event TEXT NOT NULL,
+  detail TEXT NOT NULL DEFAULT '',
   country TEXT NOT NULL,
   n INTEGER NOT NULL DEFAULT 0,
-  PRIMARY KEY (day, event, country)
+  PRIMARY KEY (day, event, detail, country)
 ) WITHOUT ROWID`;
 
 const made = new WeakMap<Database, Promise<unknown>>();
@@ -65,10 +71,13 @@ function ready(db: Database): Promise<unknown> {
 }
 
 // One more of `event` today from `country`.
-export async function count(db: Database | undefined, day: string, event: UsageEvent, country: string): Promise<void> {
+export async function count(db: Database | undefined, day: string, event: UsageEvent, country: string, detail = ''): Promise<void> {
   if (!db) return;
   await ready(db);
-  await db.prepare('INSERT INTO usage (day, event, country, n) VALUES (?, ?, ?, 1) ON CONFLICT (day, event, country) DO UPDATE SET n = n + 1').bind(day, event, country).run();
+  await db
+    .prepare('INSERT INTO usage (day, event, detail, country, n) VALUES (?, ?, ?, ?, 1) ON CONFLICT (day, event, detail, country) DO UPDATE SET n = n + 1')
+    .bind(day, event, detail, country)
+    .run();
 }
 
 // The two letters Cloudflare gives for where a request came from, or XX.
@@ -94,7 +103,7 @@ export interface UsageOptions {
   take: () => Promise<'first' | 'again' | 'no'>;
 }
 
-// POST /api/usage with { event }: what the page did. Always answered with nothing, so a page never
+// POST /api/usage with { event, detail? }: what the page did. Always answered with nothing, so a page never
 // waits for it or shows anything about it.
 export async function handleUsage(request: Request, { db, day, country, take }: UsageOptions): Promise<Response> {
   const none = (status = 204) => new Response(null, { status, headers: { 'cache-control': 'no-store' } });
@@ -103,16 +112,19 @@ export async function handleUsage(request: Request, { db, day, country, take }: 
   if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY) return none(413);
   const text = await request.text();
   if (text.length > MAX_BODY) return none(413);
-  let event: unknown;
+  let body: { event?: unknown; detail?: unknown };
   try {
-    event = (JSON.parse(text) ?? {}).event;
+    body = JSON.parse(text) ?? {};
   } catch {
     return none(400);
   }
+  const { event, detail = '' } = body;
   if (!(PAGE_EVENTS as readonly unknown[]).includes(event)) return none(400);
+  const allowed = DETAILS[event as PageEvent] ?? [];
+  if (detail !== '' && !allowed.includes(detail as string)) return none(400);
   const seen = await take();
   if (seen === 'no') return none();
-  await count(db, day, event as PageEvent, country);
+  await count(db, day, event as PageEvent, country, detail as string);
   if (seen === 'first') await count(db, day, 'networks', country);
   return none();
 }

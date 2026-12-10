@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { d1On } from '../sqlite.ts';
-import { count, countryOf, eventsOf, handleUsage, PAGE_EVENTS } from '../usage.ts';
+import { count, countryOf, DETAILS, eventsOf, handleUsage, PAGE_EVENTS } from '../usage.ts';
 import type { UsageOptions } from '../usage.ts';
 
 const DAY = '2026-12-10';
@@ -11,7 +11,7 @@ function databaseOf() {
   const sqlite = new DatabaseSync(':memory:');
   const rows = () =>
     sqlite.prepare("SELECT 1 FROM sqlite_master WHERE name = 'usage'").get()
-      ? (sqlite.prepare('SELECT day, event, country, n FROM usage ORDER BY event, country').all() as { day: string; event: string; country: string; n: number }[]).map((r) => ({ ...r }))
+      ? (sqlite.prepare('SELECT day, event, detail, country, n FROM usage ORDER BY event, detail, country').all() as { day: string; event: string; detail: string; country: string; n: number }[]).map((r) => ({ ...r }))
       : [];
   return { db: d1On(sqlite), rows };
 }
@@ -28,10 +28,10 @@ test('what the page did is counted by day, event and country, and a network once
     assert.equal(await answer.text(), '');
   }
   assert.deepEqual(rows(), [
-    { day: DAY, event: 'build', country: 'KR', n: 1 },
-    { day: DAY, event: 'networks', country: 'KR', n: 1 },
-    { day: DAY, event: 'visit', country: 'KR', n: 1 },
-    { day: DAY, event: 'visit', country: 'US', n: 1 },
+    { day: DAY, event: 'build', detail: '', country: 'KR', n: 1 },
+    { day: DAY, event: 'networks', detail: '', country: 'KR', n: 1 },
+    { day: DAY, event: 'visit', detail: '', country: 'KR', n: 1 },
+    { day: DAY, event: 'visit', detail: '', country: 'US', n: 1 },
   ]);
 });
 
@@ -50,6 +50,21 @@ test('nothing but a known event from the page is counted, and none past the limi
   assert.equal((await handleUsage(say('{"event":"visit"}'), { ...options, db: undefined })).status, 204);
 });
 
+test('a build says where it started and a file what kind it was, and nothing else has a detail', async () => {
+  const { db, rows } = databaseOf();
+  const options: UsageOptions = { db, day: DAY, country: 'JP', take: async () => 'again' };
+  const statuses = [];
+  for (const body of [{ event: 'build', detail: 'photo' }, { event: 'build', detail: 'photo' }, { event: 'file', detail: 'kicad' }, { event: 'build', detail: 'kicad' }, { event: 'visit', detail: 'photo' }, { event: 'file', detail: 3 }]) {
+    statuses.push((await handleUsage(say(JSON.stringify(body)), options)).status);
+  }
+  assert.deepEqual(statuses, [204, 204, 204, 400, 400, 400]);
+  assert.deepEqual(rows(), [
+    { day: DAY, event: 'build', detail: 'photo', country: 'JP', n: 2 },
+    { day: DAY, event: 'file', detail: 'kicad', country: 'JP', n: 1 },
+  ]);
+  for (const [event, details] of Object.entries(DETAILS)) for (const detail of details ?? []) assert.equal((await handleUsage(say(JSON.stringify({ event, detail })), options)).status, 204);
+});
+
 test('every event the page can send is one the server takes', async () => {
   const { db, rows } = databaseOf();
   for (const event of PAGE_EVENTS) await handleUsage(say(JSON.stringify({ event })), { db, day: DAY, country: 'DE', take: async () => 'again' });
@@ -63,8 +78,8 @@ test('counts add up, and the server counts what its answers say was done', async
   await count(db, '2026-12-11', 'read', 'KR');
   await count(undefined, DAY, 'read', 'KR');
   assert.deepEqual(rows(), [
-    { day: DAY, event: 'read', country: 'KR', n: 2 },
-    { day: '2026-12-11', event: 'read', country: 'KR', n: 1 },
+    { day: DAY, event: 'read', detail: '', country: 'KR', n: 2 },
+    { day: '2026-12-11', event: 'read', detail: '', country: 'KR', n: 1 },
   ]);
   assert.deepEqual(eventsOf({ name: 'k7Qm2xP' }), ['share']);
   assert.deepEqual(eventsOf({ name: 'k7Qm2xP', posted: true }), ['share', 'post']);

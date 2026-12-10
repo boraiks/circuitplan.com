@@ -3,9 +3,9 @@
 
 import type { PageEvent } from '../../server/usage.ts';
 
-export function counted(event: PageEvent): void {
+export function counted(event: PageEvent, detail = ''): void {
   try {
-    navigator.sendBeacon?.('/api/usage', JSON.stringify({ event }));
+    navigator.sendBeacon?.('/api/usage', JSON.stringify(detail ? { event, detail } : { event }));
   } catch {
     // Not counted, and that is all.
   }

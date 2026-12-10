@@ -32,8 +32,9 @@ To know how much CircuitPlan is used, and to show people who might support it, t
 and country how many times each thing was done: the app opened, a photo read, a file opened, a build started or
 finished, a circuit shared, posted or said to work, a tool of the MCP server called. It also counts how many
 networks used the app that day, each once, under the same keyed hash as the daily limits, deleted a day later.
-The country comes from Cloudflare. The page tells the server only which thing was done; the counts keep no
-address, no circuit, no photo and nothing that says who did what.
+The country comes from Cloudflare. The page tells the server only which thing was done, and for a build what
+it was made from (a photo, a file, an example, a shared link or a drawing) and for a file which kind it was;
+the counts keep no address, no circuit, no photo and nothing that says who did what.
 
 ## The MCP server
 

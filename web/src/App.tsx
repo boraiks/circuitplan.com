@@ -394,7 +394,7 @@ export function App() {
     // A circuit that was changed starts its build from the first step.
     if (circuit && !passed) forgetStep(circuit);
     if (circuit && reading && !reading.demo && !reading.shared && !reading.drawn && !reading.file) giveBuilt(circuit);
-    counted('build');
+    counted('build', !reading ? 'example' : reading.shared ? 'link' : reading.drawn ? 'draw' : reading.file ? 'file' : reading.demo ? 'example' : 'photo');
     setPassed(true);
     go({ screen: 'build' });
   };
@@ -433,7 +433,7 @@ export function App() {
       const result = importSchematic(opened, catalog);
       forgetStep(result.circuit);
       openCircuit(result.circuit, { notes: result.notes, demo: false, file: result.from });
-      counted('file');
+      counted('file', result.from.toLowerCase());
       go({ screen: 'check' });
     } catch (e) {
       if (ticket !== opening.current) return;
