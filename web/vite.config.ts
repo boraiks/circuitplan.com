@@ -7,20 +7,37 @@ import { REPO } from './src/repo.ts';
 // How many stars the repository has, read once when the site is built or the dev server starts,
 // so that a visitor's browser never asks GitHub. Offline, or past GitHub's limit of 60 unsigned
 // requests an hour (a GITHUB_TOKEN in the build's environment lifts it), there is no number and
-// the button shows none.
+// the button shows none. A build machine shares its address with many others, so there the limit
+// is often gone before the build asks: the log then says why the number is missing.
 async function stars(): Promise<number | null> {
-  try {
-    const token = process.env.GITHUB_TOKEN;
-    const res = await fetch(`https://api.github.com/repos/${REPO}`, {
-      headers: { accept: 'application/vnd.github+json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!res.ok) return null;
-    const count = ((await res.json()) as { stargazers_count?: unknown }).stargazers_count;
-    return typeof count === 'number' ? count : null;
-  } catch {
-    return null;
+  const token = process.env.GITHUB_TOKEN;
+  let why = '';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt) await new Promise((done) => setTimeout(done, 1000));
+    try {
+      const res = await fetch(`https://api.github.com/repos/${REPO}`, {
+        headers: {
+          accept: 'application/vnd.github+json',
+          'user-agent': 'circuitplan-build',
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
+        },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (res.ok) {
+        const count = ((await res.json()) as { stargazers_count?: unknown }).stargazers_count;
+        if (typeof count === 'number') return count;
+        why = 'the answer had no star count';
+        break;
+      }
+      const limited = res.headers.get('x-ratelimit-remaining') === '0';
+      why = `GitHub answered ${res.status}${limited ? ', past the hourly limit' : ''}${token ? '' : ' (no GITHUB_TOKEN set)'}`;
+      if (limited || res.status < 500) break;
+    } catch (error) {
+      why = error instanceof Error ? error.message : String(error);
+    }
   }
+  console.warn(`No GitHub star count on the Star button: ${why}.`);
+  return null;
 }
 
 export default defineConfig(async () => ({
