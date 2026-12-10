@@ -9,6 +9,7 @@
 
 import { socketOf } from './beside.ts';
 import { boardFed, withBoardPower } from './boards.ts';
+import { withSpareTied } from './spare.ts';
 import { GENERIC_PINS } from './circuit.ts';
 import type { Circuit } from './circuit.ts';
 import type { Catalog } from './catalog.ts';
@@ -69,8 +70,9 @@ class UnionFind {
 const nodeOf = (p: Point): string => (p.kind === 'hole' ? `strip:${halfOf(p.row)}:${p.col}` : p.kind === 'rail' ? `rail:${p.rail}` : `socket:${p.ref}.${p.pin}`);
 
 export function verifyPlacement(drawn: Circuit, catalog: Catalog, placement: Placement): PlacementIssue[] {
-  // A wire joined to a controller board's 5 V or ground pin is a supply, drawn as one or not.
-  const circuit = withBoardPower(drawn, catalog);
+  // A wire joined to a controller board's 5 V or ground pin is a supply, drawn as one or not. The
+  // spare inputs of a CMOS chip go to its ground on the board (spare.ts).
+  const circuit = withSpareTied(withBoardPower(drawn, catalog), catalog);
   const issues: PlacementIssue[] = [];
   const add = (code: PlacementIssueCode, message: string) => issues.push({ code, message });
   const board = placement.board;

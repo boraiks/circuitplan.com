@@ -7,6 +7,7 @@
 import { fromUsb, malePins, whereOn } from './beside.ts';
 import { batteryPower, batteryVolts } from './battery.ts';
 import { withBoardPower } from './boards.ts';
+import { spareInputs, withSpareTied } from './spare.ts';
 import type { Circuit, PartKind } from './circuit.ts';
 import { checkedBy } from './catalog.ts';
 import type { Catalog, CatalogEntry, Family } from './catalog.ts';
@@ -169,8 +170,29 @@ function liesUnder(j: PlacedJumper, a: Hole, b: Hole): boolean {
 }
 
 export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placement): BuildStep[] {
-  // A wire joined to a controller board's 5 V or ground pin is a supply, drawn as one or not.
-  const circuit = withBoardPower(drawn, catalog);
+  // A wire joined to a controller board's 5 V or ground pin is a supply, drawn as one or not. The
+  // spare inputs of a CMOS chip go to its ground on the board, and the steps say why.
+  const powered = withBoardPower(drawn, catalog);
+  const spare = spareInputs(powered, catalog);
+  const circuit = withSpareTied(powered, catalog);
+  const spareNote = (ref: string): string[] => {
+    const pins = spare.find((s) => s.ref === ref)?.pins;
+    if (!pins) return [];
+    const numbers = listed(pins.map((p) => String(p.number)));
+    return [`Pin${pins.length > 1 ? 's' : ''} ${numbers} ${pins.length > 1 ? 'are inputs' : 'is an input'} nothing is drawn to. ${pins.length > 1 ? 'They get wires' : 'It gets a wire'} to ground: a CMOS input left open makes the chip act at random.`];
+  };
+  // A wire from a spare input says so.
+  const spareWire = (ends: Point[]): string[] => {
+    const at = ends.flatMap((p) => (p.kind === 'hole' ? [spareAt.get(`${p.col} ${halfOf(p.row)}`)] : [])).find(Boolean);
+    return at ? [`Nothing is drawn to ${at}: this wire holds it at ground, so it can't float.`] : [];
+  };
+  // Where a spare input sits: the five holes of its column on its side of the channel.
+  const spareAt = new Map(
+    placement.ics.flatMap((ic) => {
+      const pins = spare.find((s) => s.ref === ic.ref)?.pins ?? [];
+      return ic.pins.filter((p) => pins.some((x) => x.name === p.name)).map((p) => [`${p.hole.col} ${halfOf(p.hole.row)}`, `pin ${p.number} of ${ic.ref}`] as const);
+    }),
+  );
   const steps: BuildStep[] = [];
   // What a controller board gives comes over its USB cable, and a battery's leads clip onto the
   // rails; the bench supply gives the rest.
@@ -310,14 +332,17 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
       title: `Place ${ic.ref} (${entry.partNumber})`,
       detail: `${entry.description}, ${ic.pins.length}-pin ${onAdapter ? 'chip on an adapter board' : entry.package.wide ? 'wide DIP' : 'DIP'}`,
       at: entry.package.wide ? [`c${ic.startCol}-c${last}`, `g${ic.startCol}-g${last}`] : [`e${ic.startCol}-e${last}`, `f${ic.startCol}-f${last}`],
-      notes: entry.package.wide
-        ? ['It is a wide chip: it straddles the center channel with its legs in rows c and g, over rows d, e and f.', `Notch faces left. The dot marks pin 1, at ${holeName(pin1.hole)}.`]
-        : onAdapter
-        ? [
-            'The adapter board straddles the center channel.',
-            `Its pin 1 goes in ${holeName(pin1.hole)}, at the bottom left. Look for a 1 or a square pad.`,
-          ]
-        : ['It straddles the center channel.', `Notch faces left. The dot marks pin 1, at ${holeName(pin1.hole)}.`],
+      notes: [
+        ...(entry.package.wide
+          ? ['It is a wide chip: it straddles the center channel with its legs in rows c and g, over rows d, e and f.', `Notch faces left. The dot marks pin 1, at ${holeName(pin1.hole)}.`]
+          : onAdapter
+          ? [
+              'The adapter board straddles the center channel.',
+              `Its pin 1 goes in ${holeName(pin1.hole)}, at the bottom left. Look for a 1 or a square pad.`,
+            ]
+          : ['It straddles the center channel.', `Notch faces left. The dot marks pin 1, at ${holeName(pin1.hole)}.`]),
+        ...spareNote(ic.ref),
+      ],
       item: { type: 'ic', id: ic.ref },
       targets: [pin1.hole],
       need: icItem(entry),
@@ -340,7 +365,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
       title: rail && rail.kind === 'rail' ? `Wire to the ${railLabel(rail.rail, placement).split(' (')[0]}` : 'Add a link wire',
       detail: wireDetail(j, placement),
       at: ends.map((p) => pointLabel(p, placement)),
-      notes: [...(what.length ? [`Connects ${what.join(' to ')}${rail ? ' to the rail' : ''}.`] : []), ...notesOf(j)],
+      notes: [...(what.length ? [`Connects ${what.join(' to ')}${rail ? ' to the rail' : ''}.`] : []), ...spareWire(ends), ...notesOf(j)],
       item: { type: 'jumper', id: j.id },
       need: wireItem(j, placement),
       targets: ends,

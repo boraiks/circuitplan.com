@@ -23,6 +23,7 @@ import { socketOf } from './beside.ts';
 import { FlatRouter } from './flat.ts';
 import type { FlatRoute } from './flat.ts';
 import { boardFed, isController, withBoardPower } from './boards.ts';
+import { withSpareTied } from './spare.ts';
 import { GENERIC_PINS } from './circuit.ts';
 import type { Circuit, Part, PartKind } from './circuit.ts';
 import type { Catalog } from './catalog.ts';
@@ -1093,7 +1094,8 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
 const layoutKey = (p: Placement): string => JSON.stringify([p.ics.map((i) => i.startCol), p.parts.map((x) => x.legs.map((l) => pointKey(l.hole)))]);
 
 export function placeCircuit(drawn: Circuit, catalog: Catalog, board: BoardProfile = FULL_830, { wires = 'jumper' }: { wires?: WireStyle } = {}): Placement {
-  const circuit = withBoardPower(drawn, catalog);
+  // The spare inputs of a CMOS chip go to its ground on the board (spare.ts).
+  const circuit = withSpareTied(withBoardPower(drawn, catalog), catalog);
   const issues = validateCircuit(circuit, catalog);
   if (issues.length > 0) {
     throw new PlacementError('INVALID_CIRCUIT', issues.map((i) => i.message).join(' '));
