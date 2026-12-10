@@ -115,6 +115,9 @@ test('a posted circuit is on the community page at once, the newest first', asyn
   assert.deepEqual((await community(db, '?topic=Motor&q=x')).counts?.all, 2);
   // By topic, and by what is in its title or its parts.
   assert.deepEqual((await community(db, '?topic=Timer')).circuits.map((c) => c.name), [name]);
+  // Several topics: those about any of them.
+  assert.deepEqual((await community(db, '?topic=Motor,Timer')).circuits.map((c) => c.name), [name]);
+  assert.deepEqual((await community(db, '?topic=Motor,Logic')).circuits, []);
   assert.deepEqual((await community(db, '?q=ne555')).circuits.map((c) => c.name), [name]);
   assert.deepEqual((await community(db, '?q=first')).circuits.map((c) => c.title), ['First light']);
   assert.deepEqual((await community(db, '?q=%25')).circuits, []);

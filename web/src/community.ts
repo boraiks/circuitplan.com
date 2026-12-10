@@ -23,8 +23,9 @@ export async function postCircuit(code: string, title: string, topics: Topic[]):
   }
 }
 
-export async function communityPage(topic: string, q: string, sort: Sort, from: number): Promise<CommunityAnswer> {
-  const query = new URLSearchParams({ ...(topic ? { topic } : {}), ...(q ? { q } : {}), ...(sort !== 'new' ? { sort } : {}), ...(from ? { from: String(from) } : {}) });
+// The circuits about any of the topics, or all of them when none is chosen.
+export async function communityPage(topics: readonly Topic[], q: string, sort: Sort, from: number): Promise<CommunityAnswer> {
+  const query = new URLSearchParams({ ...(topics.length ? { topic: topics.join(',') } : {}), ...(q ? { q } : {}), ...(sort !== 'new' ? { sort } : {}), ...(from ? { from: String(from) } : {}) });
   try {
     const r = await fetch(`/api/community?${query}`, { signal: AbortSignal.timeout(WAIT) });
     return (await r.json()) as CommunityAnswer;

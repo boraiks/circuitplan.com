@@ -24,6 +24,9 @@ const SearchIcon = () => (
   </svg>
 );
 
+// "LED", "LED or Logic", "LED, Logic or Timer".
+const either = (list: readonly string[]): string => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} or ${list.at(-1)}`);
+
 // Each topic drawn small, as the kinds of part are on the parts page.
 const TOPIC_ICONS: Record<Topic | '', string> = {
   '': 'M2 2h4v4H2zM8 2h4v4H8zM2 8h4v4H2zM8 8h4v4H8z',
@@ -198,7 +201,10 @@ function PostCard({ post, onOpen }: { post: Posted; onOpen: (code: string) => vo
 }
 
 export function CommunityPage({ onOpen }: { onOpen: (code: string) => void }) {
-  const [topic, setTopic] = useState<Topic | ''>('');
+  // The topics chosen, in the order of the list: circuits about any of them. Each goes on and off
+  // with a press; All takes them all off.
+  const [topics, setTopics] = useState<Topic[]>([]);
+  const toggle = (t: Topic) => setTopics((now) => (now.includes(t) ? now.filter((x) => x !== t) : TOPICS.filter((x) => x === t || now.includes(x))));
   const [sort, setSort] = useState<Sort>('new');
   // The scene that draws the boards goes with the page.
   useEffect(() => letGo, []);
@@ -222,7 +228,7 @@ export function CommunityPage({ onOpen }: { onOpen: (code: string) => void }) {
     async (from: number) => {
       const n = ++asked.current;
       setState('loading');
-      const answer = await communityPage(topic, q, sort, from);
+      const answer = await communityPage(topics, q, sort, from);
       if (n !== asked.current) return;
       if ('error' in answer) return setState('off');
       setPosts((now) => (from ? [...now, ...answer.circuits] : answer.circuits));
@@ -230,14 +236,14 @@ export function CommunityPage({ onOpen }: { onOpen: (code: string) => void }) {
       setMore(answer.more);
       setState('ready');
     },
-    [topic, q, sort],
+    [topics, q, sort],
   );
-  // From the top again when the topic or the search changes.
+  // From the top again when the topics or the search change.
   useEffect(() => {
     void load(0);
   }, [load]);
 
-  const count = state === 'off' ? '' : state === 'loading' && !posts.length ? 'Loading…' : `${posts.length}${more ? '+' : ''} circuit${posts.length === 1 ? '' : 's'}${topic ? ` about ${topic}` : ''}${q ? ` with “${q}”` : ''}`;
+  const count = state === 'off' ? '' : state === 'loading' && !posts.length ? 'Loading…' : `${posts.length}${more ? '+' : ''} circuit${posts.length === 1 ? '' : 's'}${topics.length ? ` about ${either(topics)}` : ''}${q ? ` with “${q}”` : ''}`;
 
   return (
     <main className="gallery catalog community">
@@ -258,7 +264,7 @@ export function CommunityPage({ onOpen }: { onOpen: (code: string) => void }) {
         <aside className="cat-side">
           <nav className="cat-kinds" role="group" aria-label="Topic">
             {(['', ...TOPICS] as const).map((t) => (
-              <button key={t || 'all'} className="cat-kind" aria-pressed={t === topic} onClick={() => setTopic(t)}>
+              <button key={t || 'all'} className="cat-kind" aria-pressed={t ? topics.includes(t) : !topics.length} onClick={() => (t ? toggle(t) : setTopics([]))}>
                 <span className="cat-kind-icon">
                   <Icon d={TOPIC_ICONS[t]} />
                 </span>
@@ -284,7 +290,7 @@ export function CommunityPage({ onOpen }: { onOpen: (code: string) => void }) {
           {state === 'off' ? (
             <p className="post-empty">The community can’t be reached right now. Try again in a moment.</p>
           ) : state === 'ready' && !posts.length ? (
-            <p className="post-empty">{topic || q ? 'Nothing found. Try another topic or word.' : 'Nothing here yet. Build a circuit, press Share and post it: it will be the first.'}</p>
+            <p className="post-empty">{topics.length || q ? 'Nothing found. Try another topic or word.' : 'Nothing here yet. Build a circuit, press Share and post it: it will be the first.'}</p>
           ) : (
             <ul className="cat-grid">
               {posts.map((p) => (

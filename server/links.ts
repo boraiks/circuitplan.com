@@ -172,19 +172,19 @@ export async function handleLink(request: Request, { db, catalog, take, now = ne
   return answer({ error: 'off' }, 503);
 }
 
-// GET /api/community: a page of the circuits posted, the newest first. ?topic= only those about it,
-// ?q= those whose title or parts have it, ?from= the page that starts there. The first page also
+// GET /api/community: a page of the circuits posted, the newest first. ?topic= only those about it
+// (?topic=Timer,LED: about either), ?q= those whose title or parts have it, ?from= the page that starts there. The first page also
 // counts every circuit on the community page and those about each topic, whatever is asked.
 export async function handleCommunity(url: URL, db: Database | undefined): Promise<Response> {
   if (!db) return Response.json({ error: 'off' } satisfies CommunityAnswer, { status: 503 });
-  const topic = url.searchParams.get('topic') ?? '';
+  const topics = (url.searchParams.get('topic') ?? '').split(',').filter((t) => (TOPICS as readonly string[]).includes(t));
   const q = (url.searchParams.get('q') ?? '').trim().slice(0, 40);
   const from = Math.min(Math.max(0, Math.floor(Number(url.searchParams.get('from')) || 0)), 10_000);
   const where = [SHOWN];
   const values: (string | number)[] = [];
-  if ((TOPICS as readonly string[]).includes(topic)) {
-    where.push('topics LIKE ?');
-    values.push(`%,${topic},%`);
+  if (topics.length) {
+    where.push(`(${topics.map(() => 'topics LIKE ?').join(' OR ')})`);
+    values.push(...topics.map((t) => `%,${t},%`));
   }
   if (q) {
     const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
