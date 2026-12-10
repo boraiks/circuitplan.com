@@ -632,7 +632,9 @@ function junctions(parts: PartGeo[], netOf: Map<string, string>, wires: { net: s
 }
 
 // `drawn`: the student draws it, so every leg is there to be wired and nothing turns by itself.
-export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false): Drawing {
+// With `power` false, a chip whose leftover pins are only its supply and ground gets no box for
+// them: a small picture keeps its room for the circuit.
+export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false, { power = true }: { power?: boolean } = {}): Drawing {
   const parts: PartGeo[] = [];
   const inPieces: { part: Part; entry: CatalogEntry }[] = [];
   const meanY = wireHeight(circuit, catalog);
@@ -670,7 +672,8 @@ export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false)
       const type = entry.pins.find((p) => p.name === name)!.type;
       return !shown.has(`${part.ref}.${name}`) && (isPower(type) || wiredPins.has(`${part.ref}.${name}`));
     };
-    if (!entry.pins.some((p) => p.type !== 'nc' && left(p.name))) {
+    const leftOver = entry.pins.filter((p) => p.type !== 'nc' && left(p.name));
+    if (!leftOver.length || (!power && leftOver.every((p) => isPower(p.type)))) {
       parts.find((g) => g.part === part)!.value = part.part;
       continue;
     }

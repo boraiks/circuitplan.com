@@ -1,6 +1,7 @@
 // A circuit's schematic as a picture, for the sheet of paper on the start page. With `scan`,
 // every part gets a green frame as the scan line reaches it; `lit` is drawn in green. With `least`,
-// a small circuit is drawn no bigger than one that size would be.
+// a small circuit is drawn no bigger than one that size would be. With `power` false, chips get no
+// boxes for their supply pins alone.
 
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Circuit } from '../../../core/src/circuit.ts';
@@ -17,9 +18,9 @@ export interface Lit {
   net?: string;
 }
 
-export function MiniSchematic({ circuit, scan = false, lit, least }: { circuit: Circuit; scan?: boolean; lit?: Lit; least?: { w: number; h: number } }) {
+export function MiniSchematic({ circuit, scan = false, lit, least, power = true }: { circuit: Circuit; scan?: boolean; lit?: Lit; least?: { w: number; h: number }; power?: boolean }) {
   // Doubts are a question for the Check screen; a preview shows the plain circuit.
-  const drawing = useMemo(() => drawSchematic({ ...circuit, doubts: undefined }, catalog), [circuit]);
+  const drawing = useMemo(() => drawSchematic({ ...circuit, doubts: undefined }, catalog, false, { power }), [circuit, power]);
   const netOf = useMemo(() => new Map(circuit.nets.flatMap((n) => n.pins.map((p) => [p, n.name] as const))), [circuit]);
   const glows = (pin: string) => (lit?.net !== undefined && netOf.get(pin) === lit.net ? 'lit' : undefined);
   // The picture ends where the drawing does, so it is as big as its place allows.

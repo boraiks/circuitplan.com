@@ -146,7 +146,7 @@ function PostCard({ post, onOpen }: { post: Posted; onOpen: (code: string) => vo
     <li className="post" onPointerEnter={(e) => e.pointerType === 'mouse' && setNear(true)}>
       <a className="cat-card post-card" href={`/s/${post.name}`} onClick={open}>
         <span className="cat-pic post-pic" data-board={showBoard || undefined}>
-          {circuit ? <MiniSchematic circuit={circuit} least={LEAST} /> : <span className="cat-pic-wait" />}
+          {circuit ? <MiniSchematic circuit={circuit} least={LEAST} power={false} /> : <span className="cat-pic-wait" />}
           {board && <img className="post-board" src={board} alt="" />}
           {boardWanted && board === undefined && circuit && <span className="post-drawing">Drawing the board…</span>}
         </span>
