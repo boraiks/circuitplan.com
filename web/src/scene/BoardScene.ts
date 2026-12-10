@@ -12,7 +12,7 @@ import { ALL_ROWS, BOTTOM_ROWS, DEFAULT_RAIL_ORDER, RAILS, TOP_ROWS, flatLine, h
 import type { Point, RailOrder } from '../../../core/src/board.ts';
 import { BESIDE, malePins, OUTLINE } from '../../../core/src/beside.ts';
 import type { LedBehaviour } from '../../../core/src/expect.ts';
-import { archHeight, lineCrosses, partFootprint } from '../../../core/src/bodies.ts';
+import { archHeight, lineCrosses, partFootprint, WIRE } from '../../../core/src/bodies.ts';
 import { bodyOf, isDevice } from '../../../core/src/packages.ts';
 import type { BesidePackage } from '../../../core/src/packages.ts';
 import type { Footprint } from '../../../core/src/bodies.ts';
@@ -79,9 +79,9 @@ const BODY_HEIGHT: Record<PartKind, { bottom: number; top: number }> = {
   battery: { bottom: 0, top: 0 },
   ic: { bottom: 0.45, top: 1.32 },
 };
-const WIRE_RADIUS = 0.17;
+const WIRE_RADIUS = WIRE.radius;
 // How far a jumper wire's metal end shows above its hole before the insulation starts.
-const WIRE_TIP = 0.4;
+const WIRE_TIP = WIRE.tip;
 // The black plastic of a jumper wire's end, female or male.
 const END_PLASTIC = 0x141517;
 // A wire's end, female or male, drawn smaller than a real one (a Dupont housing is 2.5 mm square
@@ -93,9 +93,10 @@ const END_PLASTIC = 0x141517;
 const WIRE_END = { lift: 0.55, high: 5 / 2.54, wide: 0.56, pin: 0.09 };
 const END_TOP = WIRE_END.lift + WIRE_END.high;
 // Wires that would touch are lifted over each other, this far apart at least, but no higher
-// than this.
-const WIRE_GAP = 0.3;
-const WIRE_MAX = 8;
+// than this. The placer counts on the same, so that it never lays two wires where they can't be
+// lifted clear of each other.
+const WIRE_GAP = WIRE.gap;
+const WIRE_MAX = WIRE.most;
 // A flat wire lies on the board; where it crosses another one, it goes over it in a little hump
 // this long on each side.
 const FLAT_Y = WIRE_RADIUS + 0.01;
@@ -110,6 +111,9 @@ interface WireShape {
   len: number;
   out: number;
   h: number;
+  // The lowest it can go: as high as it stands on its own, over the bodies in its way. Another
+  // wire can bring it down to this, never lower.
+  least: number;
   under: Obstacle[];
   points: THREE.Vector3[];
   // An end on a pin of an ESP32 board beside the breadboard: where the pin comes up out of the
@@ -1314,9 +1318,10 @@ export class BoardScene {
       const z = az + ((bz - az) * s) / len;
       for (const o of this.obstacles) if (!under.includes(o) && lineCrosses(o.fp, x, z, x, z, WIRE_RADIUS)) under.push(o);
     }
-    const shape = { a, b, len, out, under, h: springy ? 0 : archHeight(len), points: [], pinA, pinB, maleA, maleB, springy };
+    const shape = { a, b, len, out, under, h: springy ? 0 : archHeight(len), least: 0, points: [], pinA, pinB, maleA, maleB, springy };
     this.clearBodies(shape);
     this.clearTall(shape);
+    shape.least = shape.h;
     return shape;
   }
 
@@ -1328,7 +1333,7 @@ export class BoardScene {
     line[0].set(ax, FLAT_Y, az);
     line[line.length - 1].set(bx, FLAT_Y, bz);
     const len = line.slice(1).reduce((sum, p, i) => sum + p.distanceTo(line[i]), 0);
-    return { a: new THREE.Vector3(ax, 0, az), b: new THREE.Vector3(bx, 0, bz), len, out: 0, h: 0, under: [], points: line, springy: false, flat: true, line };
+    return { a: new THREE.Vector3(ax, 0, az), b: new THREE.Vector3(bx, 0, bz), len, out: 0, h: 0, least: 0, under: [], points: line, springy: false, flat: true, line };
   }
 
   // Humps a flat wire over the flat wires laid before it, where it crosses them.
@@ -1362,14 +1367,16 @@ export class BoardScene {
   // of the wires to such a board, other than its own. These stand tall, so it is checked point by
   // point.
   private clearTall(w: WireShape): void {
-    if (!this.tall.length) return;
+    for (let pass = 0; pass < 24 && this.hitsTall(w) && this.raise(w); pass++);
+  }
+
+  private hitsTall(w: WireShape): boolean {
+    if (!this.tall.length) return false;
     const own = [w.pinA ?? w.maleA, w.pinB ?? w.maleB].map((p) => p && pinKey(p.x, p.z));
     const room = WIRE_RADIUS + 0.05;
-    const hit = () =>
-      w.points.find((p) =>
-        this.tall.some((t) => !own.includes(t.pin) && p.y < t.top + room && p.x > t.minX - room && p.x < t.maxX + room && p.z > t.minZ - room && p.z < t.maxZ + room),
-      );
-    for (let pass = 0; pass < 24 && hit() && this.raise(w); pass++);
+    return w.points.some((p) =>
+      this.tall.some((t) => !own.includes(t.pin) && p.y < t.top + room && p.x > t.minX - room && p.x < t.maxX + room && p.z > t.minZ - room && p.z < t.maxZ + room),
+    );
   }
 
   private route(w: WireShape): void {
@@ -1384,18 +1391,25 @@ export class BoardScene {
     return true;
   }
 
+  // Lowers a wire a step, never under the least it needs on its own. A height in between can run
+  // into a body that it slipped under or arched over, so it goes on down until it is clear. False
+  // when it is as low as it can go.
+  private lower(w: WireShape): boolean {
+    if (w.flat || w.h <= w.least) return false;
+    do {
+      w.h = Math.max(w.least, w.h - 0.25);
+      this.route(w);
+    } while (w.h > w.least && (this.hitsBody(w) || this.hitsTall(w)));
+    return true;
+  }
+
   // Raises a wire over the bodies in its way, checked point by point away from its ends, where it
   // rises straight out of its hole. Raising it can bring a body it used to slip under into the
   // way, so it is checked again each time. A springy wire widens its curve, within WIRE_MAX; an
   // arch goes as high as it must.
   private clearBodies(w: WireShape): void {
     this.route(w);
-    const away = (p: THREE.Vector3) => Math.hypot(p.x - w.a.x, p.z - w.a.z) > w.out && Math.hypot(p.x - w.b.x, p.z - w.b.z) > w.out;
-    const hit = () =>
-      w.points.some(
-        (p) => away(p) && w.under.some((o) => p.y + WIRE_RADIUS + 0.05 > o.bottom && p.y - WIRE_RADIUS < o.top + 0.3 && lineCrosses(o.fp, p.x, p.z, p.x, p.z, WIRE_RADIUS)),
-      );
-    for (let pass = 0; pass < 40 && hit(); pass++) {
+    for (let pass = 0; pass < 40 && this.hitsBody(w); pass++) {
       if (w.springy) {
         if (!this.raise(w)) return;
       } else {
@@ -1405,8 +1419,19 @@ export class BoardScene {
     }
   }
 
+  private hitsBody(w: WireShape): boolean {
+    const away = (p: THREE.Vector3) => Math.hypot(p.x - w.a.x, p.z - w.a.z) > w.out && Math.hypot(p.x - w.b.x, p.z - w.b.z) > w.out;
+    return w.points.some(
+      (p) => away(p) && w.under.some((o) => p.y + WIRE_RADIUS + 0.05 > o.bottom && p.y - WIRE_RADIUS < o.top + 0.3 && lineCrosses(o.fp, p.x, p.z, p.x, p.z, WIRE_RADIUS)),
+    );
+  }
+
   // All the wires, none through another: where two would touch, the one that is higher there is
-  // lifted over the other (the longer one, when they are level), a little at a time.
+  // lifted over the other (the longer one, when they are level), a little at a time. Once two
+  // have touched, the same one goes on over the other until they are clear. Two that meet close to
+  // their ends are about as high there, and which is higher changes as they go up: taking turns,
+  // they went up side by side to as high as a wire goes and stayed there, one through the other.
+  // A wire never comes down under the least it needs on its own.
   private wireShapes(jumpers: PlacedJumper[]): Map<string, WireShape> {
     const shapes = new Map(jumpers.map((j) => [j.id, this.wireShape(j)]));
     const list = [...shapes.values()];
@@ -1416,6 +1441,7 @@ export class BoardScene {
     const room = 2 * WIRE_RADIUS + WIRE_GAP;
     const boxes = new Map<WireShape, THREE.Box3>();
     const box = (w: WireShape) => boxes.get(w) ?? boxes.set(w, new THREE.Box3().setFromPoints(w.points).expandByScalar(room / 2)).get(w)!;
+    const over = new Map<string, WireShape>();
     let changed = new Set(list);
     for (let pass = 0; pass < 40 && changed.size; pass++) {
       const moved = new Set<WireShape>();
@@ -1428,14 +1454,21 @@ export class BoardScene {
           const near = closest(one.points, other.points);
           if (near.gap >= room) continue;
           const level = Math.abs(near.at.y - near.atOther.y) < 0.05;
-          let up = level ? (one.len >= other.len ? one : other) : near.at.y > near.atOther.y ? one : other;
-          if (!this.raise(up)) {
-            up = up === one ? other : one;
-            if (!this.raise(up)) continue;
+          const pair = `${i} ${k}`;
+          let up = over.get(pair) ?? (level ? (one.len >= other.len ? one : other) : near.at.y > near.atOther.y ? one : other);
+          let down = up === one ? other : one;
+          // As high as it goes, the one on top waits for the other to come down; when that can go
+          // no lower either, the other goes over it instead, and the first comes down in turn.
+          let moving = this.raise(up) ? up : this.lower(down) ? down : undefined;
+          if (!moving) {
+            [up, down] = [down, up];
+            moving = this.raise(up) ? up : undefined;
           }
-          this.clearBodies(up);
-          boxes.delete(up);
-          moved.add(up);
+          if (!moving) continue;
+          over.set(pair, up);
+          this.clearBodies(moving);
+          boxes.delete(moving);
+          moved.add(moving);
         }
       }
       changed = moved;

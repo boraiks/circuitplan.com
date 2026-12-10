@@ -2,9 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Circuit } from '../src/circuit.ts';
 import { createCatalog } from '../src/catalog.ts';
-import { HALF_400, holeName, isRailHoleColumn } from '../src/board.ts';
+import { readFileSync, readdirSync } from 'node:fs';
+import { HALF_400, holeName, isRailHoleColumn, pointKey } from '../src/board.ts';
 import type { Hole, RowLetter } from '../src/board.ts';
-import { PlacementError, placeCircuit, scorePlacement } from '../src/place.ts';
+import { PlacementError, arches, placeCircuit, scorePlacement, tangled } from '../src/place.ts';
 import type { Placement } from '../src/place.ts';
 import { verifyPlacement } from '../src/verify.ts';
 import { chipFootprint, footprintGap, partFootprint } from '../src/bodies.ts';
@@ -210,13 +211,16 @@ const together = (one: string, other: string): number => {
   return scorePlacement(board(one, other)) - scorePlacement(board(one)) - scorePlacement(board(other));
 };
 
-test('two wires that run along each other, or cross close to an end, cost more than apart', () => {
-  // Each stands up out of its hole right beside the other: no height takes them apart.
+test('two wires that would go through each other cost more than apart', () => {
+  // From holes next to each other along each other, or each over the end of the other: a wire is
+  // low near its ends, so neither can stay over the other all along.
   assert.ok(together('g7-h17', 'g8-h18') > 0);
-  assert.ok(together('b15-f22', 'f21-b24') > 0);
-  // A short low wire under the middle of a long one, and wires a hole apart, are clear.
+  assert.ok(together('d5-d25', 'c4-d6') > 0);
+  // A short low wire under the middle of a long one, wires a hole apart, and two that cross near
+  // their ends where one can still be lifted over the other, are clear.
   assert.equal(together('g18-h28', 'h23-j23'), 0);
   assert.equal(together('g7-g17', 'h7-h17'), 0);
+  assert.equal(together('b15-f22', 'f21-b24'), 0);
 });
 
 test('a jumper wire never goes where the rail has a gap', () => {
@@ -231,4 +235,19 @@ test('a jumper wire never goes where the rail has a gap', () => {
   const placement = placeCircuit(loadFixture('ne555-blinker'), catalog);
   const moved = { ...placement, jumpers: [...placement.jumpers.slice(1), { ...placement.jumpers[0], to: gap }] };
   assert.ok(verifyPlacement(loadFixture('ne555-blinker'), catalog, moved).some((i) => i.message.includes('where the rail has no hole')));
+});
+
+test('no test circuit gets two jumper wires where one would go through the other', () => {
+  const dirs = ['circuits', 'stress'].map((d) => new URL(`../../fixtures/${d}/`, import.meta.url));
+  for (const dir of dirs) {
+    for (const file of readdirSync(dir).filter((f) => f.endsWith('.json') && f !== 'shorted-part.json')) {
+      const wires = placeCircuit(JSON.parse(readFileSync(new URL(file, dir), 'utf8')), catalog).jumpers.filter(arches);
+      for (let i = 0; i < wires.length; i++) {
+        for (let k = i + 1; k < wires.length; k++) {
+          const [one, other] = [wires[i], wires[k]];
+          assert.ok(!tangled(one.from, one.to, other.from, other.to), `${file}: ${pointKey(one.from)}-${pointKey(one.to)} and ${pointKey(other.from)}-${pointKey(other.to)}`);
+        }
+      }
+    }
+  }
 });

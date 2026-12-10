@@ -65,6 +65,16 @@ export function chipFootprint(startCol: number, pinCount: number, wide = false):
 const ARCH = { least: 1.2, part: 0.36, most: 5 };
 export const archHeight = (length: number): number => Math.min(ARCH.most, Math.max(ARCH.least, ARCH.part * length));
 
+// The arch seen from the side, a part s of the way along: 0 at its ends, 1 in its middle. A little
+// squarer than half an ellipse, so that it is already high soon after it leaves its hole.
+export const ARCH_ROUND = 2.4;
+export const archRise = (s: number): number => (1 - Math.abs(1 - 2 * s) ** ARCH_ROUND) ** (1 / ARCH_ROUND);
+
+// A jumper wire: how far its metal end shows above the hole before the arch starts, how thick it
+// is, and how far apart two wires stay where one is lifted over the other, but no higher than
+// `most`. The placer and the 3D board (web/src/scene/BoardScene.ts) both go by these.
+export const WIRE = { tip: 0.4, radius: 0.17, gap: 0.3, most: 8 };
+
 // Gap between two footprints (negative when they overlap).
 export function footprintGap(p: Footprint, q: Footprint): number {
   if (p.shape === 'circle' && q.shape === 'circle') return Math.hypot(p.x - q.x, p.z - q.z) - p.r - q.r;

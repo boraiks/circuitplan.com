@@ -51,7 +51,7 @@ import {
 } from './board.ts';
 import type { BoardProfile, Corner, Half, Hole, Point, RailName, RowLetter, Socket } from './board.ts';
 import { validateCircuit } from './validate.ts';
-import { archHeight, footprintGap, lineCrosses, partFootprint } from './bodies.ts';
+import { archHeight, archRise, footprintGap, lineCrosses, partFootprint, WIRE } from './bodies.ts';
 import type { Footprint } from './bodies.ts';
 
 export interface PlacedIc {
@@ -152,7 +152,7 @@ const TIGHTEST_GAP = 1;
 // A wire arching over a part body is in the way of fingers and hides the part; over a
 // standing LED or capacitor it has to arch high, so that costs most. Two wires tangled at an end
 // (tangled) can't be drawn apart, and are hard to tell apart on the board.
-const W = { jumper: 10, length: 1.5, diagonal: 4, overChip: 6, overPart: 3, overBody: 4, overTall: 8, span: 1, width: 0.5, crowd: 3, bend: 3, cross: 6, notFlat: 30, overEmpty: 0.15, overUsed: 1.5, tangle: 10 };
+const W = { jumper: 10, length: 1.5, diagonal: 4, overChip: 6, overPart: 3, overBody: 4, overTall: 8, span: 1, width: 0.5, crowd: 3, bend: 3, cross: 6, notFlat: 30, overEmpty: 0.15, overUsed: 1.5, tangle: 1000 };
 
 // With flat wires, how many of the tidiest layouts are wired flat to find the tidiest of those, and
 // how many goes each gets at its wires. When none of them takes flat wires, the chips go further
@@ -177,29 +177,49 @@ const REFINE_PASSES = 3;
 const pointY = (p: Point): number => (p.kind === 'hole' ? rowY(p.row) : p.kind === 'rail' ? railY(p.rail) : p.y);
 const pointLength = (a: Point, b: Point): number => Math.hypot(a.col - b.col, pointY(a) - pointY(b));
 
-// Seen from above, how far a point is from the straight line between two others.
-function fromLine(p: Point, a: Point, b: Point): number {
-  const [px, py, ax, ay, bx, by] = [p.col, pointY(p), a.col, pointY(a), b.col, pointY(b)];
-  const [dx, dy] = [bx - ax, by - ay];
-  const t = dx || dy ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy))) : 0;
-  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+// Where two arching wires come close, seen from above, one has to be over the other there by
+// WIRE.gap, all along where they are close: the one on top lifted as high as a wire goes, the
+// other as high as it stands on its own. The 3D board lifts them so. A wire is low near its ends,
+// where it stands up out of its hole, so two that cross near an end of each, or lie along each
+// other, can't be got clear: one goes through the other. Wires a hole apart side by side are clear.
+const APART = 2 * WIRE.radius + WIRE.gap;
+export const arches = (j: PlacedJumper): boolean => !j.path && j.purpose !== 'rail-bridge' && j.purpose !== 'board';
+interface Run {
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  length: number;
+  high: number;
 }
-
-// An arching wire stands straight up out of its hole. Where another wire runs over that end or
-// close beside it (seen from above, within TANGLE pitches), the two can't be lifted clear of each
-// other, unless the first is a lower wire under the middle of the other, a pitch below it at least,
-// which then arches over it. Wires a hole apart side by side are clear.
-const TANGLE = 0.75;
-const arches = (j: PlacedJumper): boolean => !j.path && j.purpose !== 'rail-bridge' && j.purpose !== 'board';
-function endTangled(e: Point, height: number, c: Point, d: Point): boolean {
-  if (fromLine(e, c, d) >= TANGLE) return false;
-  const length = pointLength(c, d);
-  const along = ((e.col - c.col) * (d.col - c.col) + (pointY(e) - pointY(c)) * (pointY(d) - pointY(c))) / length;
-  return Math.min(along, length - along) < 1 || height + 1 > archHeight(length);
+function runOf(a: Point, b: Point): Run {
+  const [x, y, length] = [a.col, pointY(a), pointLength(a, b)];
+  return { x, y, dx: b.col - x, dy: pointY(b) - y, length, high: archHeight(length) };
 }
-function tangled(a: Point, b: Point, c: Point, d: Point): boolean {
-  const [one, other] = [archHeight(pointLength(a, b)), archHeight(pointLength(c, d))];
-  return endTangled(a, one, c, d) || endTangled(b, one, c, d) || endTangled(c, other, a, b) || endTangled(d, other, a, b);
+const heightAt = (s: number, high: number): number => WIRE.tip + (high - WIRE.tip) * archRise(s);
+export function tangled(a: Point, b: Point, c: Point, d: Point): boolean {
+  const [one, other] = [runOf(a, b), runOf(c, d)];
+  const far = (p: Run, q: Run) =>
+    Math.min(p.x, p.x + p.dx) > Math.max(q.x, q.x + q.dx) + APART || Math.min(p.y, p.y + p.dy) > Math.max(q.y, q.y + q.dy) + APART;
+  if (far(one, other) || far(other, one)) return false;
+  // Where they are close: a part s of the way along the one and t along the other, this far apart.
+  const close: { s: number; t: number; apart: number }[] = [];
+  for (const [p, q, swap] of [[one, other, false], [other, one, true]] as const) {
+    const steps = Math.ceil(p.length * 4);
+    for (let i = 0; i <= steps; i++) {
+      const s = i / steps;
+      const [x, y] = [p.x + p.dx * s, p.y + p.dy * s];
+      const t = Math.max(0, Math.min(1, ((x - q.x) * q.dx + (y - q.y) * q.dy) / (q.dx * q.dx + q.dy * q.dy)));
+      const apart = Math.hypot(q.x + q.dx * t - x, q.y + q.dy * t - y);
+      if (apart < APART) close.push(swap ? { s: t, t: s, apart } : { s, t, apart });
+    }
+  }
+  const over = (top: Run) =>
+    close.every(({ s, t, apart }) => {
+      const [high, low] = top === one ? [heightAt(s, WIRE.most), heightAt(t, other.high)] : [heightAt(t, WIRE.most), heightAt(s, one.high)];
+      return high - low >= Math.sqrt(APART * APART - apart * apart);
+    });
+  return close.length > 0 && !over(one) && !over(other);
 }
 
 interface Strategy {

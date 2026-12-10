@@ -2,6 +2,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { ARCH_ROUND } from '../../../core/src/bodies.ts';
 import { elastica, smoothed } from '../../../core/src/elastica.ts';
 import type { Point2 } from '../../../core/src/elastica.ts';
 import type { ModelKit } from './kit.ts';
@@ -55,9 +56,10 @@ function joined(kit: ModelKit, parts: THREE.BufferGeometry[]): THREE.BufferGeome
 // The middle of a jumper wire's insulated part: one round arch, as a bendy wire stands between
 // two holes. It comes straight up from both ends, `low` above them, and bows over to `high` in the
 // middle, a little squarer than half an ellipse so that it is already high soon after it leaves
-// its hole. The ends can be at different heights, a socket on a board beside the breadboard and a
-// hole in it: the arch then stands on the straight line between them.
-const ROUND = 2.4;
+// its hole (archRise in core/src/bodies.ts, which the placer goes by). The ends can be at different
+// heights, a socket on a board beside the breadboard and a hole in it: the arch then stands on the
+// straight line between them.
+const ROUND = ARCH_ROUND;
 export function archPoints(a: THREE.Vector3, b: THREE.Vector3, low: number, high: number): THREE.Vector3[] {
   const rise = high - low;
   const n = 48;
