@@ -53,13 +53,35 @@ Bauteil mit deinem Foto, bevor du aufbaust.
 - **Prüfung vor dem Einschalten.** Warnt vor den Fehlern, bei denen Bauteile durchbrennen oder die Schaltung
   im Labor tot bleibt: eine LED falsch herum oder ohne Vorwiderstand, ein verpolter Elko, ein IC ohne
   Versorgung.
-- **Ein Link zum Teilen.** Schick die ganze Schaltung mit einem einzigen Link an deinen Laborpartner.
+- **Ein kurzer Link zum Teilen.** Share gibt einen Link wie `circuitplan.com/s/k7Qm2xP`, der die ganze
+  Schaltung öffnet. Dieselbe Schaltung bekommt immer denselben Link, und ein Link wird nie gelöscht.
+- **Eine Community für Schaltungen.** Stell eine Schaltung ein, damit andere sie finden und aufbauen: siehe
+  [Community](#community).
 
 **Schreib uns, welche Bauteile ihr im Labor nutzt.** Wenn im Labor an deiner Uni, Hochschule oder Berufsschule
 Bauteile verwendet werden, die hier noch fehlen, schreib die Typenbezeichnungen in ein
 [Issue](https://github.com/boraiks/circuitplan.com/issues). Du kannst auch einfach die Stückliste aus deiner
 Versuchsanleitung einfügen. Gern auf Deutsch. Wir lesen das Datenblatt zweimal und nehmen die Bauteile dann
 auf.
+
+## Community
+
+Auf der [Community-Seite](https://circuitplan.com/#/community) teilen Studierende und Schüler Schaltungen, die
+sie mit CircuitPlan gemacht haben, und jeder kann eine öffnen, prüfen und aufbauen. Kein Konto nötig.
+
+- **Stell deine ein.** Drück auf dem Build-Bildschirm Share und dann *Post it in the community*. Gib ihr einen
+  Titel und bis zu drei Themen: LED, Timer, Logic, Counter, Amplifier, Sensor, Motor, Sound, Power,
+  Microcontroller oder Lab sheet. Sie steht sofort auf der Seite.
+- **Finde eine.** Such nach einem Titel oder einer Teilenummer (`555`, `74LS04`) oder wähl ein Thema. Jede
+  Karte zeigt den Schaltplan; ihr Pfeil dreht sie zum fertig bestückten Steckbrett, gezeichnet in deinem
+  Browser.
+- **Sag, dass sie funktioniert.** Du hast eine Schaltung aus der Community aufgebaut, und sie läuft? Drück im
+  letzten Schritt *It works*. *Most built* zeigt zuerst die Schaltungen, die bei anderen funktioniert haben.
+- **Melde, was nicht dorthin gehört.** Die rote Fahne auf einer Karte meldet sie; Meldungen aus drei Netzen
+  blenden sie aus, bis wir sie angesehen haben. Aus Versehen gedrückt? *Undo* nimmt die Meldung am selben Tag
+  zurück.
+
+Nichts auf der Seite verrät, wer eine Schaltung eingestellt, aufgebaut oder gemeldet hat.
 
 ## Wie gut Fotos gelesen werden
 
@@ -101,8 +123,12 @@ Verbindung für Verbindung, verglichen mit Lösungen, die vor dem ersten Lesen v
 
 Kein Konto nötig. LTspice- und KiCad-Dateien verlassen nie deinen Browser. Ein Foto wird nur dann an Claude
 (Anthropic) geschickt, wenn du auf „Read“ drückst; unser Server speichert nichts, und Anthropic löscht es
-normalerweise innerhalb von 30 Tagen und verwendet es nicht zum Training. Ein Link zum Teilen enthält die
-Schaltung, nicht das Foto. Wenn du „Keep my photo to improve CircuitPlan“ ankreuzt, behalten wir dieses Foto
+normalerweise innerhalb von 30 Tagen und verwendet es nicht zum Training. Wenn du Share drückst, wird die
+Schaltung (nicht das Foto) unter ihrem kurzen Link auf unserem Server gespeichert, mit dem Tag, an dem sie
+zuerst geteilt wurde, und ohne Angaben dazu, wer sie geteilt hat. Eine Schaltung, die du in der Community
+einstellst, ist mit Titel und Themen für alle sichtbar, ebenfalls ohne Angaben zu dir. Für die Tageslimits wird
+nicht deine Netzwerkadresse gespeichert, sondern ein Hash mit geheimem Schlüssel, der nach einem Tag gelöscht
+wird. Wenn du „Keep my photo to improve CircuitPlan“ ankreuzt, behalten wir dieses Foto
 und seine Schaltung ein Jahr lang, ohne Angaben dazu, von wem es stammt.
 
 ## In der Presse

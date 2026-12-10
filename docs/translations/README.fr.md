@@ -53,13 +53,35 @@ composant par rapport à votre photo avant de monter le circuit.
 - **Vérifications avant la mise sous tension.** Il signale les erreurs qui grillent des composants ou
   empêchent un montage de TP de fonctionner : une LED à l'envers ou sans résistance, un condensateur
   électrolytique inversé, un circuit intégré non alimenté.
-- **Un lien à partager.** Envoyez tout le circuit à votre binôme en un seul lien.
+- **Un lien court à partager.** Share donne un lien comme `circuitplan.com/s/k7Qm2xP` qui ouvre tout le
+  circuit. Le même circuit reçoit toujours le même lien, et un lien n'est jamais supprimé.
+- **Une communauté de circuits.** Publiez un circuit pour que d'autres le trouvent et le montent : voir
+  [Communauté](#communauté).
 
 **Dites-nous quels composants vous utilisez en TP.** S'il manque des composants utilisés en TP à l'université,
 en IUT, en BTS ou au lycée, donnez-nous leurs références dans une
 [issue](https://github.com/boraiks/circuitplan.com/issues). Vous pouvez coller telle quelle la liste de
 matériel de votre sujet de TP. Vous pouvez écrire en français. Nous lisons la datasheet deux fois avant de les
 ajouter.
+
+## Communauté
+
+Sur la [page Communauté](https://circuitplan.com/#/community), des étudiants partagent des circuits faits avec
+CircuitPlan, et chacun peut en ouvrir un, le vérifier et le monter. Aucun compte nécessaire.
+
+- **Publiez le vôtre.** Sur l'écran Build, appuyez sur Share puis sur *Post it in the community*. Donnez-lui
+  un titre et jusqu'à trois thèmes : LED, Timer, Logic, Counter, Amplifier, Sensor, Motor, Sound, Power,
+  Microcontroller ou Lab sheet. Il apparaît aussitôt sur la page.
+- **Trouvez-en un.** Cherchez un titre ou une référence de composant (`555`, `74LS04`), ou choisissez un
+  thème. Chaque carte montre le schéma ; sa flèche la tourne vers la breadboard montée, dessinée dans votre
+  navigateur.
+- **Dites que ça marche.** Vous avez monté un circuit de la communauté et il fonctionne ? Appuyez sur
+  *It works* à sa dernière étape. *Most built* met en premier les circuits qui ont marché chez d'autres.
+- **Signalez ce qui n'a rien à faire là.** Le drapeau rouge d'une carte la signale ; des signalements venus de
+  trois réseaux la masquent jusqu'à ce que nous l'ayons examinée. Appuyé par erreur ? *Undo* l'annule le jour
+  même.
+
+Rien sur la page n'indique qui a publié, monté ou signalé un circuit.
 
 ## Qualité de lecture des photos
 
@@ -102,8 +124,12 @@ connexion, en comparant avec des réponses écrites à la main avant la premièr
 
 Aucun compte nécessaire. Les fichiers LTspice et KiCad ne quittent jamais votre navigateur. Une photo n'est
 envoyée à Claude (Anthropic) que lorsque vous appuyez sur « Read » ; notre serveur ne conserve rien, et
-Anthropic la supprime normalement sous 30 jours et ne l'utilise pas pour entraîner ses modèles. Un lien de
-partage contient le circuit, pas la photo. Si vous cochez « Keep my photo to improve CircuitPlan », nous
+Anthropic la supprime normalement sous 30 jours et ne l'utilise pas pour entraîner ses modèles. Quand vous
+appuyez sur Share, le circuit (pas la photo) est conservé sur notre serveur sous son lien court, avec le jour où
+il a été partagé pour la première fois et rien qui indique qui l'a partagé. Un circuit publié dans la
+communauté est visible par tous avec son titre et ses thèmes, là encore sans rien qui vous désigne. Pour les
+limites quotidiennes, nous ne gardons pas votre adresse réseau, mais un hachage à clé secrète, supprimé le
+lendemain. Si vous cochez « Keep my photo to improve CircuitPlan », nous
 gardons cette photo et son circuit pendant un an, sans rien qui indique à qui elle appartient.
 
 ## Dans la presse

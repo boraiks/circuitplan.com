@@ -52,12 +52,32 @@ con tu foto antes de armar.
   también sirven al lado de un Arduino o un ESP32: solo los cables de la propia placa siguen siendo jumpers.
 - **Revisión antes de encender.** Te avisa de los errores que queman componentes o dejan muerto un circuito de
   laboratorio: un LED al revés o sin resistencia, un electrolítico invertido, un chip sin alimentación.
-- **Un enlace para compartir.** Envía todo el circuito a tu compañero de laboratorio con un solo enlace.
+- **Un enlace corto para compartir.** Share te da un enlace como `circuitplan.com/s/k7Qm2xP` que abre todo el
+  circuito. El mismo circuito siempre recibe el mismo enlace, y un enlace nunca se borra.
+- **Una comunidad de circuitos.** Publica un circuito para que otros lo encuentren y lo armen: mira
+  [Comunidad](#comunidad).
 
 **Cuéntanos qué componentes usan en tu laboratorio.** Si en las prácticas de tu universidad, escuela técnica o
 ciclo de FP usan componentes que todavía no están, dinos su número de parte en un
 [issue](https://github.com/boraiks/circuitplan.com/issues). Puedes pegar tal cual la lista de materiales de tu
 guía de prácticas. Puedes escribir en español. Leemos la hoja de datos dos veces y los añadimos.
+
+## Comunidad
+
+En la [página de la comunidad](https://circuitplan.com/#/community), estudiantes comparten circuitos que
+hicieron con CircuitPlan, y cualquiera puede abrir uno, revisarlo y armarlo. No necesitas cuenta.
+
+- **Publica el tuyo.** En la pantalla Build presiona Share y luego *Post it in the community*. Ponle un título
+  y hasta tres temas: LED, Timer, Logic, Counter, Amplifier, Sensor, Motor, Sound, Power, Microcontroller o
+  Lab sheet. Aparece en la página al instante.
+- **Encuentra uno.** Busca por título o por número de pieza (`555`, `74LS04`), o elige un tema. Cada tarjeta
+  muestra el esquema; su flecha la gira hacia la protoboard terminada, dibujada en tu navegador.
+- **Di que funciona.** ¿Armaste un circuito de la comunidad y funciona? Presiona *It works* en su último paso.
+  *Most built* pone primero los circuitos que les funcionaron a otros.
+- **Reporta lo que no corresponde.** La bandera roja de una tarjeta la reporta; los reportes desde tres redes
+  la ocultan hasta que la revisemos. ¿La presionaste por error? *Undo* lo deshace el mismo día.
+
+Nada en la página dice quién publicó, armó o reportó un circuito.
 
 ## Qué tan bien se leen las fotos
 
@@ -100,7 +120,11 @@ conexión, frente a respuestas escritas a mano antes de la primera lectura.
 
 No necesitas cuenta. Los archivos de LTspice y KiCad nunca salen de tu navegador. Una foto se envía a Claude
 (Anthropic) solo cuando presionas "Read"; nuestro servidor no guarda nada, y Anthropic normalmente la borra en
-un plazo de 30 días y no la usa para entrenar modelos. Un enlace compartido contiene el circuito, no la foto.
+un plazo de 30 días y no la usa para entrenar modelos. Cuando presionas Share, el circuito (no la foto) se
+guarda en nuestro servidor con su enlace corto y el día en que se compartió por primera vez, sin nada que diga
+quién lo compartió. Un circuito que publicas en la comunidad lo ve cualquiera, con su título y sus temas, también
+sin nada que diga quién eres. Para los límites diarios no guardamos tu dirección de red, sino un hash con clave
+secreta, que se borra al día siguiente.
 Si marcas "Keep my photo to improve CircuitPlan", guardamos esa foto y su circuito durante un año, sin nada
 que indique de quién es.
 

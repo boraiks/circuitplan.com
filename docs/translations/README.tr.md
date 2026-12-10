@@ -70,8 +70,7 @@ paylaşır; herkes birini açıp kontrol edebilir ve kurabilir. Hesap gerekmez.
   başlık ve en fazla üç konu seçin: LED, Timer, Logic, Counter, Amplifier, Sensor, Motor, Sound, Power,
   Microcontroller ya da Lab sheet. Devre hemen sayfada görünür.
 - **Bir devre bulun.** Başlıkta ya da parça kodunda arayın (`555`, `74LS04`) veya bir konu seçin. Her kart
-  şemayı gösterir; kenarındaki ok onu tarayıcınızda çizilen kurulmuş breadboard'a çevirir. Kartların
-  üstündeki *Breadboard* hepsini birden çevirir.
+  şemayı gösterir; kenarındaki ok onu tarayıcınızda çizilen kurulmuş breadboard'a çevirir.
 - **Çalıştığını söyleyin.** Topluluktan bir devreyi kurdunuz ve çalıştı mı? Son adımda *It works*'e basın.
   *Most built* başkaları için çalışan devreleri öne alır.
 - **Uygun olmayanı bildirin.** Karttaki kırmızı bayrak gönderiyi bildirir; üç farklı ağdan bildirilen

@@ -64,8 +64,7 @@ CircuitPlan, and anyone can open one, check it and build it. No account needed.
   to three topics: LED, Timer, Logic, Counter, Amplifier, Sensor, Motor, Sound, Power, Microcontroller or
   Lab sheet. It is on the page at once.
 - **Find one.** Search a title or a part number (`555`, `74LS04`), or pick a topic. Each card shows the
-  schematic; its arrow turns it to the finished breadboard, drawn in your browser. *Breadboard* above the
-  cards turns them all.
+  schematic; its arrow turns it to the finished breadboard, drawn in your browser.
 - **Say it works.** Built a community circuit and it works? Press *It works* on its last step. *Most built*
   puts the circuits that worked for others first.
 - **Report what doesn't belong.** The red flag on a card reports it, and reports from three networks hide it
