@@ -836,7 +836,12 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 /* The community page: a card is a circuit, its schematic drawn as the picture. */
 a.cat-card { color: inherit; text-decoration: none; }
 .post-pic { background: var(--card); }
-.post-pic .sch.mini { position: absolute; left: 12px; top: 12px; width: calc(100% - 24px); height: calc(100% - 24px); }
+.post-pic .sch.mini { position: absolute; left: 12px; top: 12px; width: calc(100% - 24px); height: calc(100% - 24px); transition: opacity 0.25s; }
+.post-board { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 0.25s; }
+.post-pic[data-board] .post-board { opacity: 1; }
+.post-pic[data-board] .sch.mini { opacity: 0; }
+.post-bar { flex-wrap: wrap; row-gap: 8px; }
+.post-tools { display: flex; flex-wrap: wrap; gap: 8px; }
 .post-topic { padding: 2px 9px; border-radius: 999px; background: var(--soft); color: var(--text); font-size: 12px; }
 .community .cat-grid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
 .post-card .cat-text { gap: 4px; padding: 14px 16px 12px; }

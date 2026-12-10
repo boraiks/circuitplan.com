@@ -1,6 +1,7 @@
 // Circuits people posted from the Share button, the newest first or the most built. One opens on
 // the Check screen, as any shared link does. A post this browser reported is not shown to it again,
-// only a note with a way to take the report back.
+// only a note with a way to take the report back. A card shows the schematic or the finished
+// breadboard, whichever is picked, and the other one while the mouse is on it.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
@@ -8,9 +9,21 @@ import type { Circuit } from '../../core/src/circuit.ts';
 import { fromShareCode } from '../../core/src/share.ts';
 import { TOPICS } from '../../server/protocol.ts';
 import type { Posted, Sort, Topic } from '../../server/protocol.ts';
+import { boardPicture, letGo } from './boardPicture.ts';
 import { MiniSchematic } from './check/MiniSchematic.tsx';
 import { communityPage, isMarked, markCircuit, partsLine, unmarkCircuit } from './community.ts';
 import { catalog } from './data.ts';
+import { has3D } from './scene/has3d.ts';
+
+type Look = 'schematic' | 'board';
+const LOOK = 'circuitplan:look';
+const keptLook = (): Look => {
+  try {
+    return has3D && localStorage.getItem(LOOK) === 'board' ? 'board' : 'schematic';
+  } catch {
+    return 'schematic';
+  }
+};
 
 const SearchIcon = () => (
   <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
@@ -39,9 +52,24 @@ const FlagIcon = () => (
   </svg>
 );
 
-function PostCard({ post, onOpen }: { post: Posted; onOpen: (code: string) => void }) {
+function PostCard({ post, look, onOpen }: { post: Posted; look: Look; onOpen: (code: string) => void }) {
   // Drawn here from the circuit itself; undefined while it is being read, null if it can't be.
   const [circuit, setCircuit] = useState<Circuit | null>();
+  // The finished board, once drawn: null where it can't be.
+  const [board, setBoard] = useState<string | null>();
+  const [hovering, setHovering] = useState(false);
+  const wanted = !!circuit && board === undefined && (look === 'board' || hovering);
+  useEffect(() => {
+    if (!wanted) return;
+    let gone = false;
+    void boardPicture(post.name, circuit!).then((url) => !gone && setBoard(url));
+    return () => {
+      gone = true;
+    };
+    // circuit is there whenever wanted is.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wanted, post.name]);
+  const showBoard = !!board && (look === 'board') !== hovering;
   const [report, setReport] = useState<'' | 'sure' | 'sending' | 'reported' | 'undoing'>('');
   // Reported on an earlier visit; and taking it back found no server.
   const [earlier, setEarlier] = useState(false);
@@ -97,9 +125,12 @@ function PostCard({ post, onOpen }: { post: Posted; onOpen: (code: string) => vo
     );
   }
   return (
-    <li className="post">
+    <li className="post" onPointerEnter={(e) => e.pointerType === 'mouse' && setHovering(true)} onPointerLeave={() => setHovering(false)}>
       <a className="cat-card post-card" href={`/s/${post.name}`} onClick={open}>
-        <span className="cat-pic post-pic">{circuit ? <MiniSchematic circuit={circuit} least={LEAST} /> : <span className="cat-pic-wait" />}</span>
+        <span className="cat-pic post-pic" data-board={showBoard || undefined}>
+          {circuit ? <MiniSchematic circuit={circuit} least={LEAST} /> : <span className="cat-pic-wait" />}
+          {board && <img className="post-board" src={board} alt="" />}
+        </span>
         <span className="cat-text">
           <span className="cat-name">{post.title}</span>
           <span className="cat-sub">{circuit ? partsLine(circuit, catalog) : circuit === null ? 'This circuit can’t be opened.' : ''}</span>
@@ -139,6 +170,17 @@ function PostCard({ post, onOpen }: { post: Posted; onOpen: (code: string) => vo
 export function CommunityPage({ onOpen }: { onOpen: (code: string) => void }) {
   const [topic, setTopic] = useState<Topic | ''>('');
   const [sort, setSort] = useState<Sort>('new');
+  const [look, setLook] = useState<Look>(keptLook);
+  const chooseLook = (l: Look) => {
+    setLook(l);
+    try {
+      localStorage.setItem(LOOK, l);
+    } catch {
+      // Then it is picked again next time.
+    }
+  };
+  // The scene that draws the boards goes with the page.
+  useEffect(() => letGo, []);
   const [text, setText] = useState('');
   const [q, setQ] = useState('');
   const [posts, setPosts] = useState<Posted[]>([]);
@@ -200,15 +242,27 @@ export function CommunityPage({ onOpen }: { onOpen: (code: string) => void }) {
         </aside>
 
         <section className="cat-main" aria-label="Circuits" aria-busy={state === 'loading'}>
-          <div className="cat-bar">
+          <div className="cat-bar post-bar">
             <span className="cat-count">{count}</span>
-            <div className="post-sort" role="group" aria-label="Show first">
-              <button aria-pressed={sort === 'new'} onClick={() => setSort('new')}>
-                Newest
-              </button>
-              <button aria-pressed={sort === 'built'} onClick={() => setSort('built')}>
-                Most built
-              </button>
+            <div className="post-tools">
+              {has3D && (
+                <div className="post-sort" role="group" aria-label="Picture">
+                  <button aria-pressed={look === 'schematic'} onClick={() => chooseLook('schematic')}>
+                    Schematic
+                  </button>
+                  <button aria-pressed={look === 'board'} onClick={() => chooseLook('board')}>
+                    Breadboard
+                  </button>
+                </div>
+              )}
+              <div className="post-sort" role="group" aria-label="Show first">
+                <button aria-pressed={sort === 'new'} onClick={() => setSort('new')}>
+                  Newest
+                </button>
+                <button aria-pressed={sort === 'built'} onClick={() => setSort('built')}>
+                  Most built
+                </button>
+              </div>
             </div>
           </div>
           {state === 'off' ? (
@@ -218,7 +272,7 @@ export function CommunityPage({ onOpen }: { onOpen: (code: string) => void }) {
           ) : (
             <ul className="cat-grid">
               {posts.map((p) => (
-                <PostCard key={p.name} post={p} onOpen={onOpen} />
+                <PostCard key={p.name} post={p} look={look} onOpen={onOpen} />
               ))}
             </ul>
           )}

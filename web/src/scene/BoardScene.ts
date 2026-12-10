@@ -429,6 +429,12 @@ export class BoardScene {
     return page.toDataURL('image/png');
   }
 
+  // The board as it is now, on nothing: for a card's picture.
+  still(): string {
+    this.draw();
+    return this.renderer.domElement.toDataURL('image/png');
+  }
+
   constructor(host: HTMLElement) {
     this.host = host;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
