@@ -9,6 +9,8 @@ coverage/
 .env.*
 !.env.example
 .claude/settings.local.json
+# So do the usage numbers `npm run numbers` fetches.
+/launch/numbers/
 
 # OS clutter
 .DS_Store

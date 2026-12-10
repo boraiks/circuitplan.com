@@ -16,6 +16,7 @@
     "dev": "npm run dev -w web",
     "build": "npm run build -w web",
     "measure": "node server/measure.ts",
+    "numbers": "node server/numbers.ts",
     "build:mcp": "node mcp/build.ts"
   },
   "dependencies": {
