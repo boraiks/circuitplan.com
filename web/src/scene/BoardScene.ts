@@ -215,6 +215,10 @@ function seeThrough(m: THREE.Material, on: boolean): void {
   m.transparent = transparent;
 }
 
+// What is in already, while the next item goes in: faint enough that the new one stands out, clear
+// enough to see where each part sits.
+const DIMMED = 0.36;
+
 // A round spot that fades out, for the light around an LED.
 function softDisc(): THREE.Texture {
   const c = document.createElement('canvas');
@@ -557,11 +561,11 @@ export class BoardScene {
           m.emissiveIntensity = on ? 0.35 : 0;
         }
         seeThrough(m, dim);
-        m.opacity = dim ? 0.28 : (m.userData.baseOpacity ?? 1);
+        m.opacity = dim ? DIMMED : (m.userData.baseOpacity ?? 1);
         m.depthWrite = !dim;
       }
     }
-    for (const g of this.glows) g.sprite.material.opacity = dimmed(g.key) ? 0.12 : 0.6;
+    for (const g of this.glows) g.sprite.material.opacity = dimmed(g.key) ? 0.15 : 0.6;
   }
 
   private pick(clientX: number, clientY: number): { key: string; tip: Tip } | undefined {
