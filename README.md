@@ -53,11 +53,43 @@ your photo before you build.
 - **A short link to share.** Share gives a link like `circuitplan.com/s/k7Qm2xP` that opens the whole
   circuit. The same circuit always gets the same link, and a link is never deleted. If the short link can't
   be made, you get a longer one that holds the circuit itself and works without our server.
-- **A community of circuits.** After sharing, you can post the circuit with a title and up to three topics.
-  It shows on the Community page at once, where anyone can search the posts, open one and build it. Each
-  card shows the schematic or the finished breadboard, drawn in your browser.
-  Whoever builds it can say it works, so the circuits that work for others can be put first, and a post that
-  doesn't belong there can be reported (and the report taken back the same day, if it was a slip).
+- **A community of circuits.** Post a circuit for others to find and build: see [Community](#community).
+
+## Community
+
+On the [Community page](https://circuitplan.com/#/community), students share circuits they made with
+CircuitPlan, and anyone can open one, check it and build it. No account needed.
+
+- **Post yours.** On the Build screen press Share, then *Post it in the community*. Give it a title and up
+  to three topics: LED, Timer, Logic, Counter, Amplifier, Sensor, Motor, Sound, Power, Microcontroller or
+  Lab sheet. It is on the page at once.
+- **Find one.** Search a title or a part number (`555`, `74LS04`), or pick a topic. Each card shows the
+  schematic; its arrow turns it to the finished breadboard, drawn in your browser. *Breadboard* above the
+  cards turns them all.
+- **Say it works.** Built a community circuit and it works? Press *It works* on its last step. *Most built*
+  puts the circuits that worked for others first.
+- **Report what doesn't belong.** The red flag on a card reports it, and reports from three networks hide it
+  until we have looked at it. Pressed it by mistake? *Undo* takes it back the same day.
+
+Nothing on the page says who posted, built or reported a circuit.
+
+<details>
+<summary>Looking after posts</summary>
+
+Posts are rows of the `links` table in the D1 database. In its console:
+
+```sql
+-- the most reported first
+SELECT name, title, reports FROM links WHERE reports > 0 ORDER BY reports DESC;
+-- take a post off for good: it can't be posted again, its short link still opens
+UPDATE links SET listed = -1 WHERE name = 'k7Qm2xP';
+-- keep a post on whatever the reports
+UPDATE links SET listed = 2 WHERE name = 'k7Qm2xP';
+-- show a hidden post again
+UPDATE links SET reports = 0 WHERE name = 'k7Qm2xP';
+```
+
+</details>
 
 ## How well photos are read
 

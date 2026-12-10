@@ -52,12 +52,32 @@ başlamadan önce her parçayı fotoğrafınızla karşılaştırarak kontrol ed
 - **Enerji vermeden önce kontrol.** Parçaları yakan ya da deney devresinin hiç çalışmamasına yol açan hatalara
   karşı uyarır: ters ya da dirençsiz takılmış bir LED, ters takılmış bir elektrolitik kondansatör, beslemesi
   bağlanmamış bir entegre.
-- **Paylaşmak için link.** Devrenin tamamını tek bir linkle laboratuvar arkadaşınıza gönderin.
+- **Paylaşmak için kısa link.** Share, devrenin tamamını açan `circuitplan.com/s/k7Qm2xP` gibi bir link verir.
+  Aynı devre hep aynı linki alır ve link hiç silinmez.
+- **Devre topluluğu.** Bir devreyi başkaları bulsun ve kursun diye gönderin: [Topluluk](#topluluk).
 
 **Okulunuzun laboratuvarında kullanılan parçaları bize yazın.** Üniversitede, meslek yüksekokulunda ya da
 meslek lisesinde deneylerde kullandığınız parçalardan listede olmayan varsa, parça kodlarını bir
 [issue](https://github.com/boraiks/circuitplan.com/issues) açarak yazın. Deney föyündeki malzeme listesini
 olduğu gibi yapıştırabilirsiniz. Türkçe yazabilirsiniz. Datasheet'i iki kez okuyup ekleriz.
+
+## Topluluk
+
+[Topluluk sayfasında](https://circuitplan.com/#/community) öğrenciler CircuitPlan ile yaptıkları devreleri
+paylaşır; herkes birini açıp kontrol edebilir ve kurabilir. Hesap gerekmez.
+
+- **Kendi devrenizi gönderin.** Build ekranında Share'e, sonra *Post it in the community*'ye basın. Bir
+  başlık ve en fazla üç konu seçin: LED, Timer, Logic, Counter, Amplifier, Sensor, Motor, Sound, Power,
+  Microcontroller ya da Lab sheet. Devre hemen sayfada görünür.
+- **Bir devre bulun.** Başlıkta ya da parça kodunda arayın (`555`, `74LS04`) veya bir konu seçin. Her kart
+  şemayı gösterir; kenarındaki ok onu tarayıcınızda çizilen kurulmuş breadboard'a çevirir. Kartların
+  üstündeki *Breadboard* hepsini birden çevirir.
+- **Çalıştığını söyleyin.** Topluluktan bir devreyi kurdunuz ve çalıştı mı? Son adımda *It works*'e basın.
+  *Most built* başkaları için çalışan devreleri öne alır.
+- **Uygun olmayanı bildirin.** Karttaki kırmızı bayrak gönderiyi bildirir; üç farklı ağdan bildirilen
+  gönderi biz bakana kadar gizlenir. Yanlışlıkla mı bastınız? *Undo* aynı gün geri alır.
+
+Sayfada bir devreyi kimin gönderdiğini, kurduğunu ya da bildirdiğini gösteren hiçbir şey yoktur.
 
 ## Fotoğraflar ne kadar doğru okunuyor
 
@@ -100,7 +120,10 @@ okumadan önce elle yazılmış cevaplarla tek tek karşılaştırıldı.
 
 Hesap gerekmez. LTspice ve KiCad dosyaları tarayıcınızdan hiç çıkmaz. Bir fotoğraf yalnızca "Read" düğmesine
 bastığınızda Claude'a (Anthropic) gönderilir; sunucumuz hiçbir şey saklamaz, Anthropic de fotoğrafı normalde
-30 gün içinde siler ve model eğitiminde kullanmaz. Paylaşım linki devreyi içerir, fotoğrafı içermez.
+30 gün içinde siler ve model eğitiminde kullanmaz. Share'e bastığınızda devre (fotoğraf değil) kısa linkiyle
+ve ilk paylaşıldığı günle sunucumuzda saklanır; kimin paylaştığını gösteren hiçbir bilgi tutulmaz.
+Topluluğa gönderdiğiniz devre başlığı ve konularıyla herkese açık görünür, yine kimin gönderdiğini gösteren bir
+şey olmadan. Günlük sınırlar için ağ adresiniz değil, onun anahtarlı bir özeti tutulur ve bir gün sonra silinir.
 "Keep my photo to improve CircuitPlan" kutusunu işaretlerseniz, o fotoğrafı ve devresini, kime ait olduğunu
 gösteren hiçbir bilgi olmadan bir yıl saklarız.
 
