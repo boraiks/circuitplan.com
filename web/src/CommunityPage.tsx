@@ -1,7 +1,8 @@
 // Circuits people posted from the Share button, the newest first or the most built. One opens on
 // the Check screen, as any shared link does. A post this browser reported is not shown to it again,
 // only a note with a way to take the report back. A card shows the schematic, and its arrow turns
-// it to the finished breadboard and back; its share button copies the post's short link.
+// it to the finished breadboard and back, as does a finger drawn sideways across the picture; its
+// share button copies the post's short link.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
@@ -18,6 +19,7 @@ import { catalog } from './data.ts';
 import { copyText } from './read/clipboard.ts';
 import { has3D } from './scene/has3d.ts';
 import { ShareIcon } from './ShareButton.tsx';
+import { useSwipe } from './swipe.ts';
 
 
 const SearchIcon = () => (
@@ -95,6 +97,8 @@ function PostCard({ post, onOpen }: { post: Posted; onOpen: (code: string) => vo
   const showBoard = !!board && boardWanted;
   const drawing = boardWanted && board === undefined && !!circuit;
   const canTurn = has3D && !!circuit && board !== null;
+  // A finger drawn sideways starts the board as soon as it is known to go that way.
+  const swipe = useSwipe({ on: canTurn, onSecond: boardWanted, turn: () => setBoardWanted((b) => !b), starting: () => setNear(true) });
   const [report, setReport] = useState<'' | 'sure' | 'sending' | 'reported' | 'undoing'>('');
   // Reported on an earlier visit; and taking it back found no server.
   const [earlier, setEarlier] = useState(false);
@@ -152,6 +156,7 @@ function PostCard({ post, onOpen }: { post: Posted; onOpen: (code: string) => vo
   };
   // The short link opens it anywhere; a plain click opens it here without loading the page again.
   const open = (e: MouseEvent) => {
+    if (swipe.wasSwipe()) return e.preventDefault();
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     onOpen(post.code);
@@ -169,7 +174,7 @@ function PostCard({ post, onOpen }: { post: Posted; onOpen: (code: string) => vo
   return (
     <li className="post" onPointerEnter={(e) => e.pointerType === 'mouse' && setNear(true)}>
       <a className="cat-card post-card" href={`/s/${post.name}`} onClick={open}>
-        <span className="cat-pic post-pic" data-board={showBoard || undefined} data-drawing={drawing || undefined}>
+        <span className="cat-pic post-pic" data-board={showBoard || undefined} data-drawing={drawing || undefined} {...swipe.handlers}>
           {circuit ? <MiniSchematic circuit={circuit} least={LEAST} power={false} /> : <span className="cat-pic-wait" />}
           {board && <img className="post-board" src={board} alt="" />}
           {drawing && (

@@ -853,11 +853,16 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .cat-text { display: flex; flex: 1; flex-direction: column; gap: 2px; padding: 12px 14px 14px; }
 /* The community page: a card is a circuit, its schematic drawn as the picture. */
 a.cat-card { color: inherit; text-decoration: none; }
-.post-pic { background: var(--card); }
-.post-pic .sch.mini { position: absolute; left: 12px; top: 12px; width: calc(100% - 24px); height: calc(100% - 24px); transition: opacity 0.25s; }
-.post-board { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 0.25s; }
+/* A finger drawn sideways across the picture turns it, as the arrow does; up and down still
+   scrolls the page. While it moves, the picture follows it a little (--swipe, from swipe.ts). */
+.post-pic { background: var(--card); touch-action: pan-y pinch-zoom; }
+.post-pic .sch.mini { position: absolute; left: 12px; top: 12px; width: calc(100% - 24px); height: calc(100% - 24px); transition: opacity 0.25s, translate 0.25s ease-out; }
+.post-board { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 0.25s, translate 0.25s ease-out; }
 .post-pic[data-board] .post-board { opacity: 1; }
 .post-pic[data-board] .sch.mini { opacity: 0; }
+/* The side going out stays where the finger left it while it fades, and goes back once unseen. */
+.post-pic[data-board] .sch.mini, .post-pic:not([data-board]) .post-board { transition: opacity 0.25s, translate 0s 0.25s; }
+.post-pic[data-swiping] :is(.sch.mini, .post-board, .post-drawing) { translate: var(--swipe, 0) 0; transition: opacity 0.25s; }
 .post-bar { flex-wrap: wrap; row-gap: 8px; margin: 4px 0 18px; }
 .post-topic { padding: 2px 9px; border-radius: 999px; background: var(--soft); color: var(--text); font-size: 12px; }
 .community .cat-grid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
@@ -892,7 +897,7 @@ a.cat-card { color: inherit; text-decoration: none; }
 /* While the board is drawn, the schematic goes and the logo blinks in its place: only after a
    moment, so that a board drawn at once goes straight from the one to the other. */
 .post-pic[data-drawing] .sch.mini { opacity: 0; transition-delay: 0.25s; }
-.post-drawing { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font-size: 13px; font-weight: 600; color: var(--text-2); animation: post-drawing-in 0.2s ease-out 0.25s backwards; }
+.post-drawing { position: absolute; inset: 0; transition: translate 0.25s ease-out; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font-size: 13px; font-weight: 600; color: var(--text-2); animation: post-drawing-in 0.2s ease-out 0.25s backwards; }
 @keyframes post-drawing-in { from { opacity: 0; } }
 @media (hover: none) { .post-report, .post-share { opacity: 1; } }
 .post-gone { display: grid; place-items: center; align-content: center; gap: 10px; min-height: 120px; padding: 20px; border: 1.5px dashed color-mix(in srgb, var(--text-2) 40%, transparent); border-radius: 16px; font-size: 13.5px; line-height: 1.4; color: var(--text-2); text-align: center; }
