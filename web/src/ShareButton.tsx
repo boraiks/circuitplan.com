@@ -165,7 +165,7 @@ function SharePanel({ circuit, code, link, sent, onClose }: { circuit: Circuit; 
   );
 }
 
-const ShareIcon = ({ done }: { done: boolean }) => (
+export const ShareIcon = ({ done }: { done: boolean }) => (
   <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
     {done ? <path d="M3 8.600l3.2 3.200L13 4.8" /> : <path d="M8 10V2m0 0L5.2 4.800M8 2l2.8 2.800M3 9v3.500A1.5 1.5 0 0 0 4.5 14h7a1.5 1.5 0 0 0 1.5-1.500V9" />}
   </svg>

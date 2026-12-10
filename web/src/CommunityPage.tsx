@@ -1,7 +1,7 @@
 // Circuits people posted from the Share button, the newest first or the most built. One opens on
 // the Check screen, as any shared link does. A post this browser reported is not shown to it again,
 // only a note with a way to take the report back. A card shows the schematic, and its arrow turns
-// it to the finished breadboard and back.
+// it to the finished breadboard and back; its share button copies the post's short link.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
@@ -14,7 +14,9 @@ import { MiniSchematic } from './check/MiniSchematic.tsx';
 import { Icon } from './parts/KindIcon.tsx';
 import { communityPage, isMarked, markCircuit, partsLine, unmarkCircuit } from './community.ts';
 import { catalog } from './data.ts';
+import { copyText } from './read/clipboard.ts';
 import { has3D } from './scene/has3d.ts';
+import { ShareIcon } from './ShareButton.tsx';
 
 
 const SearchIcon = () => (
@@ -95,6 +97,23 @@ function PostCard({ post, onOpen }: { post: Posted; onOpen: (code: string) => vo
   // Reported on an earlier visit; and taking it back found no server.
   const [earlier, setEarlier] = useState(false);
   const [off, setOff] = useState(false);
+  // The link copied, or not by this browser; said for a moment on the button.
+  const [copied, setCopied] = useState<'' | 'yes' | 'no'>('');
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(''), 2500);
+    return () => clearTimeout(t);
+  }, [copied]);
+  const copyLink = async () => {
+    const url = new URL(`/s/${post.name}`, window.location.origin).href;
+    if (await copyText(url)) return setCopied('yes');
+    // A browser that won't copy may still have a sheet to send it from.
+    try {
+      await navigator.share({ title: `${post.title} · CircuitPlan`, url });
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === 'AbortError')) setCopied('no');
+    }
+  };
   useEffect(() => {
     let gone = false;
     fromShareCode(post.code, catalog).then(
@@ -192,10 +211,16 @@ function PostCard({ post, onOpen }: { post: Posted; onOpen: (code: string) => vo
           </span>
         </div>
       )}
-      <button className="post-report" data-sure={report === 'sure' || undefined} disabled={report === 'sending'} aria-label={report === 'sure' ? 'Press again to report this post' : 'Report this post'} title="Report this post" onClick={() => (report === 'sure' ? send() : setReport('sure'))}>
-        <FlagIcon />
-        {report === 'sure' && <span>Report it?</span>}
-      </button>
+      <div className="post-actions">
+        <button className="post-share" data-done={copied || undefined} aria-label="Copy the link to this circuit" title="Copy the link" onClick={copyLink}>
+          <ShareIcon done={copied === 'yes'} />
+          <span aria-live="polite">{copied === 'yes' ? 'Link copied' : copied === 'no' ? 'Can’t copy here' : ''}</span>
+        </button>
+        <button className="post-report" data-sure={report === 'sure' || undefined} disabled={report === 'sending'} aria-label={report === 'sure' ? 'Press again to report this post' : 'Report this post'} title="Report this post" onClick={() => (report === 'sure' ? send() : setReport('sure'))}>
+          <FlagIcon />
+          {report === 'sure' && <span>Report it?</span>}
+        </button>
+      </div>
     </li>
   );
 }
