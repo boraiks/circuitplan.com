@@ -13,7 +13,8 @@ Bir devre şemasını, adım adım kurabileceğiniz bir breadboard yerleşimine 
 
 **[circuitplan.com](https://circuitplan.com)** · ücretsiz, hesap gerekmez · açık kaynak
 
-[FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/) hakkında yazdı ve [Hacker News](https://news.ycombinator.com/item?id=50818495) ön sayfasına çıktı.
+<a href="https://news.ycombinator.com/item?id=50818495"><img src="../hacker-news.svg" width="280" height="56" alt="Hacker News'te öne çıktı: ön sayfa, 11 Aralık 2026"></a><br>
+<a href="https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/"><img src="../fabscene.svg" width="280" height="56" alt="FabScene'de yer aldı, Japonya, 6 Aralık 2026"></a>
 
 [English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · Türkçe · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 

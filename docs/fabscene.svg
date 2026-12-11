@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="280" height="56" viewBox="0 0 280 56" role="img" aria-label="Featured on FabScene, Japan">
+  <title>Featured on FabScene, Japan</title>
+  <rect x="1" y="1" width="278" height="54" rx="9" fill="#fbf4f2" stroke="#b84a35" stroke-width="2"/>
+  <rect x="11" y="11" width="34" height="34" rx="4" fill="#b84a35"/>
+  <rect x="18" y="18" width="20" height="20" rx="2" fill="#fff"/>
+  <rect x="21" y="21" width="6" height="6" fill="#b84a35"/>
+  <path d="M29 22.5h6M29 25.5h6M21 30h14M21 33.5h14" stroke="#b84a35" stroke-width="1.6"/>
+  <g font-family="Verdana, 'DejaVu Sans', Arial, sans-serif" font-weight="700" fill="#b84a35">
+    <text x="55" y="24" font-size="10" textLength="84" lengthAdjust="spacingAndGlyphs">FEATURED ON</text>
+    <text x="55" y="44" font-size="20" textLength="104" lengthAdjust="spacingAndGlyphs">FabScene</text>
+    <text x="240" y="42" font-size="9" text-anchor="middle" textLength="36" lengthAdjust="spacingAndGlyphs">JAPAN</text>
+  </g>
+  <circle cx="240" cy="19" r="6" fill="#b84a35"/>
+</svg>

@@ -13,7 +13,8 @@ Turns a schematic into a breadboard layout you can build one step at a time.
 
 **[circuitplan.com](https://circuitplan.com)** · free, no account · open source
 
-[FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/) wrote about it, and it made the front page of [Hacker News](https://news.ycombinator.com/item?id=50818495).
+<a href="https://news.ycombinator.com/item?id=50818495"><img src="docs/hacker-news.svg" width="280" height="56" alt="Featured on Hacker News: front page, 11 December 2026"></a><br>
+<a href="https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/"><img src="docs/fabscene.svg" width="280" height="56" alt="Featured on FabScene, Japan, 6 December 2026"></a>
 
 English · [Deutsch](docs/translations/README.de.md) · [Español](docs/translations/README.es.md) · [Français](docs/translations/README.fr.md) · [Português](docs/translations/README.pt-BR.md) · [Türkçe](docs/translations/README.tr.md) · [日本語](docs/translations/README.ja.md) · [简体中文](docs/translations/README.zh-CN.md)
 

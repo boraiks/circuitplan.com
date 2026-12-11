@@ -13,7 +13,8 @@ Transforme un schéma en câblage sur plaque d'essai, à monter étape par étap
 
 **[circuitplan.com](https://circuitplan.com)** · gratuit, sans compte · open source
 
-[FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/) en a parlé, et il a fait la une de [Hacker News](https://news.ycombinator.com/item?id=50818495).
+<a href="https://news.ycombinator.com/item?id=50818495"><img src="../hacker-news.svg" width="280" height="56" alt="Mis en avant sur Hacker News : la une, 11 décembre 2026"></a><br>
+<a href="https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/"><img src="../fabscene.svg" width="280" height="56" alt="Présenté sur FabScene, Japon, 6 décembre 2026"></a>
 
 [English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · Français · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 

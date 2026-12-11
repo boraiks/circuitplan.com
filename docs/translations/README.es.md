@@ -13,7 +13,8 @@ Convierte un esquema en un montaje en protoboard que puedes armar paso a paso.
 
 **[circuitplan.com](https://circuitplan.com)** · gratis, sin cuenta · código abierto
 
-[FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/) escribió sobre él y llegó a la portada de [Hacker News](https://news.ycombinator.com/item?id=50818495).
+<a href="https://news.ycombinator.com/item?id=50818495"><img src="../hacker-news.svg" width="280" height="56" alt="Destacado en Hacker News: portada, 11 de diciembre de 2026"></a><br>
+<a href="https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/"><img src="../fabscene.svg" width="280" height="56" alt="Destacado en FabScene, Japón, 6 de diciembre de 2026"></a>
 
 [English](../../README.md) · [Deutsch](README.de.md) · Español · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 

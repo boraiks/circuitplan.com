@@ -13,7 +13,8 @@
 
 **[circuitplan.com](https://circuitplan.com)** · 無料・アカウント不要 · オープンソース
 
-[FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/)で紹介され、[Hacker News](https://news.ycombinator.com/item?id=50818495)のトップページにも載りました。
+<a href="https://news.ycombinator.com/item?id=50818495"><img src="../hacker-news.svg" width="280" height="56" alt="Hacker News のトップページに掲載（2026年12月11日）"></a><br>
+<a href="https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/"><img src="../fabscene.svg" width="280" height="56" alt="FabScene で紹介（2026年12月6日）"></a>
 
 [English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · 日本語 · [简体中文](README.zh-CN.md)
 
