@@ -44,12 +44,27 @@ export interface PartGeo {
   rot: number;
   pins: PinGeo[];
   box: Box;
-  // Chips only: the symbol's box (unrotated, centred on x, y) and pins per side.
+  // Chips only: the symbol's box (unrotated, centred on x, y) and pins per side, and where its
+  // name and value are written (chipLabels).
   chip?: { w: number; h: number; sides: Partial<Record<Side, PinGeo[]>> };
+  labels?: { name: Label; value?: Label };
   gate?: Gate;
   symbol?: DeviceSymbol;
   mirror?: boolean;
 }
+
+// Where a piece of text is written: its baseline, and the end it starts from.
+export interface Label {
+  x: number;
+  y: number;
+  anchor: 'start' | 'middle' | 'end';
+}
+
+// About how wide a letter is, in schematic units, in each kind of text (the sizes in styles.css).
+const PIN_LETTER = 5.2; // .sch-pin, 8.5px mono
+const NUMBER_LETTER = 4.6; // .sch-num, 8px
+const NAME_LETTER = 6.6; // .sch-ref, 11px
+const VALUE_LETTER = 7.3; // .sch-value, 12px mono
 
 // Names printed at a wire, at the end of a short stub.
 export interface TerminalMark {
@@ -143,10 +158,29 @@ function chipGeometry(part: Part, entry: CatalogEntry | undefined, place: Pt, gi
   const number = (name: string) => Number(name.replace(/^\D+/, ''));
   if (board && !given.right) sides.right.sort((a, b) => number(a) - number(b));
   for (const side of ['left', 'right', 'top', 'bottom'] as const) sides[side] = sides[side].filter((n) => names.includes(n));
-  // Pins on the top and bottom sit 40 apart so their names fit side by side; the box is
-  // wide enough for the names on both sides plus the chip's name in the middle.
-  const w = Math.max(min.w, Math.max(sides.top.length, sides.bottom.length) * 40 + 40);
-  const h = Math.max(min.h, Math.max(sides.left.length, sides.right.length) * 20 + 20);
+  // As Altium and KiCad draw one: every pin's name inside the box, the names on the left and on the
+  // right with room between them, those at the top and bottom side by side; the chip's name and
+  // value go outside (chipLabels). Pins stay on the grid: the box is a whole number of 20s.
+  const wide = (list: string[]) => Math.max(0, ...list.map((n) => n.length)) * PIN_LETTER;
+  const apart = Math.max(40, Math.ceil((wide([...sides.top, ...sides.bottom]) + 10) / 20) * 20);
+  const twenties = (n: number) => Math.ceil(n / 20) * 20;
+  const w = Math.max(min.w, twenties(Math.max(Math.max(sides.top.length, sides.bottom.length) * apart + 40, 12 + wide(sides.left) + 16 + wide(sides.right))));
+  let h = Math.max(min.h, Math.max(sides.left.length, sides.right.length) * 20 + 20);
+  // A name at the top or bottom keeps clear of the side names in the row nearest it, or the box
+  // grows a row.
+  const meetsRow = (band: 'top' | 'bottom') =>
+    sides[band].some((n, i) => {
+      const x = (i - (sides[band].length - 1) / 2) * apart;
+      const [from, to] = [x - (n.length * PIN_LETTER) / 2 - 4, x + (n.length * PIN_LETTER) / 2 + 4];
+      return (['left', 'right'] as const).some((side) => {
+        const list = sides[side];
+        const row = band === 'top' ? list[0] : list.at(-1);
+        if (row === undefined || h / 2 - ((list.length - 1) / 2) * 20 >= 24) return false;
+        const [a, b] = side === 'left' ? [-w / 2 + 6, -w / 2 + 6 + row.length * PIN_LETTER] : [w / 2 - 6 - row.length * PIN_LETTER, w / 2 - 6];
+        return a < to && b > from;
+      });
+    });
+  if (meetsRow('top') || meetsRow('bottom')) h += 20;
   const chipSides: Partial<Record<Side, PinGeo[]>> = {};
   const pins: PinGeo[] = [];
   for (const side of ['left', 'right', 'top', 'bottom'] as const) {
@@ -172,6 +206,44 @@ function chipGeometry(part: Part, entry: CatalogEntry | undefined, place: Pt, gi
     box: { minX: place.x - w / 2, maxX: place.x + w / 2, minY: place.y - h / 2, maxY: place.y + h / 2 },
     chip: { w, h, sides: chipSides },
   };
+}
+
+// A chip's name above its box and its value below, at the left corner as on most schematics. Where a
+// pin and its number are in the way it moves to the right corner, or to the other side, or a line
+// further out; with pins all round, as on a controller board, into the middle of the box.
+function chipLabels(g: PartGeo): NonNullable<PartGeo['labels']> {
+  const { box } = g;
+  const sides = g.chip!.sides;
+  // What the pins at the top and bottom take up: the leg, its number beside it and the mark at its end.
+  const legs = (side: 'top' | 'bottom') => (sides[side] ?? []).map((p) => [p.at.x - 14, p.at.x + Math.max(14, 8 + String(p.number ?? '').length * NUMBER_LETTER)] as const);
+  const rows = [
+    { side: 'top' as const, y: box.minY - 5 },
+    { side: 'bottom' as const, y: box.maxY + 14 },
+    { side: 'top' as const, y: box.minY - 19 },
+    { side: 'bottom' as const, y: box.maxY + 28 },
+  ];
+  const taken: { y: number; from: number; to: number }[] = [];
+  const place = (length: number, order: number[]): Label | undefined => {
+    for (const r of order.map((i) => rows[i])) {
+      for (const anchor of ['start', 'end'] as const) {
+        const [from, to] = anchor === 'start' ? [box.minX, box.minX + length] : [box.maxX - length, box.maxX];
+        if (legs(r.side).some(([a, b]) => a < to && b > from)) continue;
+        if (taken.some((t) => t.y === r.y && t.from < to && t.to > from)) continue;
+        taken.push({ y: r.y, from, to });
+        return { x: anchor === 'start' ? box.minX : box.maxX, y: r.y, anchor };
+      }
+    }
+    return undefined;
+  };
+  const name = place(g.name.length * NAME_LETTER, [0, 1, 2, 3]);
+  const value = g.value ? place(g.value.length * VALUE_LETTER, [1, 0, 3, 2]) : undefined;
+  if (name && (value || !g.value)) return { name, value };
+  // Inside, between the names on the left and on the right and those at the top and bottom.
+  const names = (side: Side) => Math.max(0, ...(sides[side] ?? []).map((p) => p.name.length)) * PIN_LETTER;
+  const x = (box.minX + 12 + names('left') + box.maxX - 12 - names('right')) / 2;
+  const y = (box.minY + (sides.top?.length ? 16 : 0) + box.maxY - (sides.bottom?.length ? 16 : 0)) / 2;
+  const middle = (dy: number): Label => ({ x, y: y + dy, anchor: 'middle' });
+  return name ? { name, value: middle(4) } : { name: middle(-4), value: g.value ? middle(10) : undefined };
 }
 
 // Legs of the parts with a symbol of their own, before rotation.
@@ -469,7 +541,14 @@ function crosses(a: Pt, b: Pt, box: Box): boolean {
 // Where a symbol's name and value are written (as in Schematic.tsx), roughly.
 function labelBoxes(g: PartGeo): Box[] {
   const wide = Math.max(g.name.length, (g.value ?? '').length) * 7;
-  if (g.chip) return [];
+  if (g.chip) {
+    const box = (l: Label, length: number): Box => {
+      const from = l.anchor === 'start' ? l.x : l.anchor === 'end' ? l.x - length : l.x - length / 2;
+      return { minX: from, maxX: from + length, minY: l.y - 10, maxY: l.y + 3 };
+    };
+    const { name, value } = g.labels ?? {};
+    return [...(name ? [box(name, g.name.length * NAME_LETTER)] : []), ...(value && g.value ? [box(value, g.value.length * VALUE_LETTER)] : [])];
+  }
   if (g.gate === 'opamp') return [{ minX: g.x + 8, maxX: g.x + 12 + wide, minY: g.y - 36, maxY: g.y - 20 }, ...(g.value ? [{ minX: g.x + 8, maxX: g.x + 12 + wide, minY: g.y + 20, maxY: g.y + 36 }] : [])];
   if (g.rot === 90 || g.rot === 270) return [];
   if (g.gate) return [{ minX: g.x - wide / 2, maxX: g.x + wide / 2, minY: g.box.minY - 16, maxY: g.box.minY - 3 }];
@@ -683,6 +762,7 @@ export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false,
     parts.push(box);
     if (!moved) x += box.box.maxX - box.box.minX + 60;
   }
+  for (const g of parts) if (g.chip) g.labels = chipLabels(g);
   const pinAt = new Map(parts.flatMap((g) => g.pins.map((p) => [p.id, p] as const)));
   const boxes = parts.map((g) => g.box);
   const supplyOf = new Map(circuit.supplies.map((s) => [s.net, s]));

@@ -500,7 +500,7 @@ export function PartSymbol({ g, drawing }: { g: PartGeo; drawing: Drawing }) {
   const half = { x: (g.box.maxX - g.box.minX) / 2, y: (g.box.maxY - g.box.minY) / 2 };
   const beside = { x: g.x + side * (g.gate ? half.x + 6 : ['resistor', 'inductor', 'thermistor'].includes(g.part.kind) ? 20 : g.part.kind === 'photoresistor' ? 28 : 25), y: g.y - 3, anchor: side > 0 ? ('start' as const) : ('end' as const) };
   const name = g.chip
-    ? { x: g.x, y: g.y - 4, anchor: 'middle' as const }
+    ? (g.labels?.name ?? { x: g.box.minX, y: g.box.minY - 5, anchor: 'start' as const })
     : byPartNumber(g.symbol)
     ? transistorName(drawing, g)
     : vertical
@@ -508,7 +508,9 @@ export function PartSymbol({ g, drawing }: { g: PartGeo; drawing: Drawing }) {
       : g.gate === 'opamp'
         ? { x: g.x + 10, y: g.y - half.y + 2, anchor: 'start' as const }
         : { x: g.x, y: g.gate ? g.y - half.y - 5 : wiperUp(g) ? g.y + 22 : g.y - 31, anchor: 'middle' as const };
-  const valueY = g.gate && !vertical ? g.y + half.y + (g.gate === 'opamp' ? 4 : 13) : name.y + (g.chip ? 14 : 13);
+  const valueY = g.gate && !vertical ? g.y + half.y + (g.gate === 'opamp' ? 4 : 13) : name.y + 13;
+  // A chip's value has a place of its own, below the box.
+  const value = (g.chip && g.labels?.value) || { x: name.x, y: valueY, anchor: name.anchor };
   return (
     <>
       {g.chip ? (
@@ -530,7 +532,7 @@ export function PartSymbol({ g, drawing }: { g: PartGeo; drawing: Drawing }) {
         {g.name}
       </text>
       {g.value && (
-        <text className="sch-value" x={name.x} y={valueY} textAnchor={name.anchor}>
+        <text className="sch-value" x={value.x} y={value.y} textAnchor={value.anchor}>
           {g.value}
         </text>
       )}

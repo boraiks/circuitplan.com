@@ -71,3 +71,35 @@ test('a supply mark is never drawn over a part, a leg or another mark', () => {
   assert.ok(circuits.reduce((n, [, c]) => n + drawSchematic(c, catalog).supplies.length, 0) > 40);
   for (const [name, circuit] of circuits) assert.deepEqual(clashes(drawSchematic(circuit, catalog)), [], name);
 });
+
+test("a chip's name sits above its box and its value below, clear of its legs", () => {
+  const circuits = [
+    ...readdirSync(new URL('fixtures/circuits/', root)).map((f): [string, Circuit] => [f, JSON.parse(readFileSync(new URL(`fixtures/circuits/${f}`, root), 'utf8'))]),
+    ...readdirSync(new URL('fixtures/files/', root))
+      .filter((f) => /\.(asc|kicad_sch|cir|net)$/.test(f))
+      .map((f): [string, Circuit] => [f, importSchematic([{ name: f, text: readFileSync(new URL(`fixtures/files/${f}`, root), 'utf8') }], catalog).circuit]),
+  ];
+  let chips = 0;
+  for (const [file, circuit] of circuits) {
+    for (const g of drawSchematic(circuit, catalog).parts.filter((g) => g.chip)) {
+      chips++;
+      const { name, value } = g.labels!;
+      const texts = [[name, g.name], ...(value ? [[value, g.value!]] : [])] as const;
+      for (const [label, text] of texts) {
+        if (label.anchor === 'middle') continue;
+        // Outside the box, above or below it, from one of its corners.
+        assert.ok(label.y < g.box.minY || label.y > g.box.maxY + 3, `${file} ${text} is outside`);
+        assert.equal(label.x, label.anchor === 'start' ? g.box.minX : g.box.maxX, `${file} ${text} starts at a corner`);
+        // No leg on that side runs through it.
+        const [from, to] = label.anchor === 'start' ? [label.x, label.x + text.length * 7] : [label.x - text.length * 7, label.x];
+        const legs = g.pins.filter((p) => p.out.y === (label.y < g.box.minY ? -1 : 1));
+        assert.deepEqual(legs.filter((p) => p.at.x > from - 4 && p.at.x < to + 4).map((p) => p.name), [], `${file} ${text}`);
+      }
+    }
+  }
+  assert.ok(chips >= 5);
+  // The 555 from KiCad: its name over the top left corner, its part number under the bottom left one.
+  const timer = circuits.find(([f]) => f === 'ne555-blinker.kicad_sch')![1];
+  const u1 = drawSchematic(timer, catalog).parts.find((g) => g.name === 'U1')!;
+  assert.deepEqual([u1.labels!.name.anchor, u1.labels!.name.y < u1.box.minY, u1.labels!.value!.y > u1.box.maxY], ['start', true, true]);
+});
