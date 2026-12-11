@@ -13,6 +13,8 @@
 
 **[circuitplan.com](https://circuitplan.com)** · 無料・アカウント不要 · オープンソース
 
+[FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/)で紹介され、[Hacker News](https://news.ycombinator.com/item?id=50818495)のトップページにも載りました。
+
 [English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · 日本語 · [简体中文](README.zh-CN.md)
 
 </div>
@@ -43,7 +45,7 @@
 
 - **466点の部品。** 抵抗や555から、ロジックIC、オペアンプ、MOSFETまで。ピンはすべてメーカーのデータシートから取り、少なくとも2回読んで確かめています。一覧は[`catalog/`](../../catalog/)にあります。
 - **マイコンボード。** Arduino Unoと2種類のESP32ボードはブレッドボードの横に置き、Arduino NanoとRaspberry Pi Picoはブレッドボードに挿します。
-- **ジャンパーワイヤーか単線か。** ジャンパーワイヤーはボードの上をまたぎ、単線は長さに合わせて切ってボードの列に沿わせます。単線はArduinoやESP32の横でも使えます。ジャンパーワイヤーのまま残るのは、ボード自身の線だけです。
+- **ジャンパーワイヤーか単線か。** ジャンパーワイヤーはボードの上をまたぎ、単線は長さに合わせて切ってボードの列に沿わせます。切る長さは、各手順に穴から穴までのmmで書いてあります。単線はArduinoやESP32の横でも使えます。ジャンパーワイヤーのまま残るのは、ボード自身の線だけです。
 - **電源を入れる前のチェック。** 部品を焼いたり、実験の回路が動かなくなったりするミスを警告します。LEDの向きが逆、LEDに抵抗がない、電解コンデンサーが逆、ICに電源がない、などです。
 - **共有用の短いリンク。** Shareを押すと、回路全体を開く`circuitplan.com/s/k7Qm2xP`のようなリンクができます。同じ回路にはいつも同じリンクが付き、リンクが消えることはありません。
 - **回路のコミュニティ。** ほかの人が見つけて組めるよう、回路を投稿できます。[コミュニティ](#コミュニティ)をご覧ください。

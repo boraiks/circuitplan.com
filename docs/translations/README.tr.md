@@ -13,6 +13,8 @@ Bir devre şemasını, adım adım kurabileceğiniz bir breadboard yerleşimine 
 
 **[circuitplan.com](https://circuitplan.com)** · ücretsiz, hesap gerekmez · açık kaynak
 
+[FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/) hakkında yazdı ve [Hacker News](https://news.ycombinator.com/item?id=50818495) ön sayfasına çıktı.
+
 [English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · Türkçe · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
 </div>
@@ -47,8 +49,9 @@ başlamadan önce her parçayı fotoğrafınızla karşılaştırarak kontrol ed
 - **Mikrodenetleyici kartları.** Arduino Uno ve iki ESP32 kartı breadboard'un yanında durur; Arduino Nano ve
   Raspberry Pi Pico breadboard'un üzerine takılır.
 - **Jumper kablo ya da düz tel.** Jumper kablolar breadboard'un üzerinden kavis çizerek geçer; düz teller
-  gereken uzunlukta kesilir ve breadboard'un satırları boyunca yatırılır. Düz teller bir Arduino ya da
-  ESP32'nin yanında da kullanılabilir: yalnızca kartın kendi kabloları jumper olarak kalır.
+  gereken uzunlukta kesilir ve breadboard'un satırları boyunca yatırılır. Her adım telin kaç mm kesileceğini,
+  delikten deliğe yazar. Düz teller bir Arduino ya da ESP32'nin yanında da kullanılabilir: yalnızca kartın
+  kendi kabloları jumper olarak kalır.
 - **Enerji vermeden önce kontrol.** Parçaları yakan ya da deney devresinin hiç çalışmamasına yol açan hatalara
   karşı uyarır: ters ya da dirençsiz takılmış bir LED, ters takılmış bir elektrolitik kondansatör, beslemesi
   bağlanmamış bir entegre.

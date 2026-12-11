@@ -13,6 +13,8 @@ Macht aus einem Schaltplan einen Steckbrett-Aufbau, den du Schritt für Schritt 
 
 **[circuitplan.com](https://circuitplan.com)** · kostenlos, ohne Konto · Open Source
 
+[FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/) hat darüber geschrieben, und es war auf der Startseite von [Hacker News](https://news.ycombinator.com/item?id=50818495).
+
 [English](../../README.md) · Deutsch · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
 </div>
@@ -48,8 +50,9 @@ Bauteil mit deinem Foto, bevor du aufbaust.
 - **Mikrocontroller-Boards.** Der Arduino Uno und zwei ESP32-Boards liegen neben dem Steckbrett; der Arduino
   Nano und der Raspberry Pi Pico stecken darauf.
 - **Jumper-Kabel oder Drahtbrücken.** Jumper-Kabel spannen sich im Bogen über das Steckbrett; Drahtbrücken
-  werden auf Länge geschnitten und liegen flach entlang der Reihen. Drahtbrücken gehen auch neben einem
-  Arduino oder ESP32: Nur die Verbindungen zum Board selbst bleiben Jumper-Kabel.
+  werden auf Länge geschnitten und liegen flach entlang der Reihen. Jeder Schritt sagt dir, wie lang du den
+  Draht schneidest, in mm von Loch zu Loch. Drahtbrücken gehen auch neben einem Arduino oder ESP32: Nur die
+  Verbindungen zum Board selbst bleiben Jumper-Kabel.
 - **Prüfung vor dem Einschalten.** Warnt vor den Fehlern, bei denen Bauteile durchbrennen oder die Schaltung
   im Labor tot bleibt: eine LED falsch herum oder ohne Vorwiderstand, ein verpolter Elko, ein IC ohne
   Versorgung.

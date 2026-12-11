@@ -13,6 +13,8 @@ Transforme un schéma en câblage sur plaque d'essai, à monter étape par étap
 
 **[circuitplan.com](https://circuitplan.com)** · gratuit, sans compte · open source
 
+[FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/) en a parlé, et il a fait la une de [Hacker News](https://news.ycombinator.com/item?id=50818495).
+
 [English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · Français · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
 </div>
@@ -48,8 +50,9 @@ composant par rapport à votre photo avant de monter le circuit.
 - **Cartes à microcontrôleur.** L'Arduino Uno et deux cartes ESP32 se posent à côté de la plaque ; l'Arduino
   Nano et le Raspberry Pi Pico s'enfichent dessus.
 - **Câbles jumper ou fils rigides.** Les câbles jumper passent en arc au-dessus de la plaque ; les fils
-  rigides sont coupés à longueur et posés à plat le long de ses rangées. Les fils rigides marchent aussi à
-  côté d'un Arduino ou d'un ESP32 : seuls les fils de la carte elle-même restent des jumpers.
+  rigides sont coupés à longueur et posés à plat le long de ses rangées. Chaque étape vous indique la longueur
+  à couper, en mm de trou à trou. Les fils rigides marchent aussi à côté d'un Arduino ou d'un ESP32 : seuls
+  les fils de la carte elle-même restent des jumpers.
 - **Vérifications avant la mise sous tension.** Il signale les erreurs qui grillent des composants ou
   empêchent un montage de TP de fonctionner : une LED à l'envers ou sans résistance, un condensateur
   électrolytique inversé, un circuit intégré non alimenté.

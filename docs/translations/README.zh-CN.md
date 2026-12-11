@@ -13,6 +13,8 @@
 
 **[circuitplan.com](https://circuitplan.com)** · 免费、无需账号 · 开源
 
+[FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/) 报道过它，它也上过 [Hacker News](https://news.ycombinator.com/item?id=50818495) 首页。
+
 [English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · 简体中文
 
 </div>
@@ -43,7 +45,7 @@
 
 - **466 种元件**，从电阻、555 到逻辑芯片、运放和 MOSFET。每个引脚都来自厂商的数据手册，并且数据手册至少读过两遍。完整列表在 [`catalog/`](../../catalog/)。
 - **单片机开发板。** Arduino Uno 和两款 ESP32 开发板放在面包板旁边；Arduino Nano 和 Raspberry Pi Pico 直接插在面包板上。
-- **杜邦线或硬跳线。** 杜邦线从面包板上方拱过去；硬跳线按长度剪好，沿着面包板的行平贴在板上。在 Arduino 或 ESP32 旁边也能用硬跳线：只有开发板自己的连线还是杜邦线。
+- **杜邦线或硬跳线。** 杜邦线从面包板上方拱过去；硬跳线按长度剪好，沿着面包板的行平贴在板上。每一步都写明要剪多长，按孔到孔的毫米数。在 Arduino 或 ESP32 旁边也能用硬跳线：只有开发板自己的连线还是杜邦线。
 - **通电前检查。** 它会提醒那些会烧坏元件、或让实验电路完全不工作的错误：LED 接反或没串限流电阻、电解电容接反、芯片没接电源。
 - **分享短链接。** 按 Share 会得到一个像 `circuitplan.com/s/k7Qm2xP` 这样的链接，打开就是整个电路。同一个电路永远得到同一个链接，链接也永远不会被删除。
 - **电路社区。** 把电路发布出来，让别人找到并搭建：见[社区](#社区)。

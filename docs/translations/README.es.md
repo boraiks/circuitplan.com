@@ -13,6 +13,8 @@ Convierte un esquema en un montaje en protoboard que puedes armar paso a paso.
 
 **[circuitplan.com](https://circuitplan.com)** · gratis, sin cuenta · código abierto
 
+[FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/) escribió sobre él y llegó a la portada de [Hacker News](https://news.ycombinator.com/item?id=50818495).
+
 [English](../../README.md) · [Deutsch](README.de.md) · Español · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
 </div>
@@ -48,8 +50,9 @@ con tu foto antes de armar.
 - **Placas de microcontrolador.** El Arduino Uno y dos placas ESP32 van al lado de la protoboard; el Arduino
   Nano y la Raspberry Pi Pico van insertados en ella.
 - **Cables jumper o puentes rígidos.** Los cables jumper pasan en arco por encima de la protoboard; los
-  puentes rígidos se cortan a medida y van pegados a la placa, a lo largo de sus filas. Los puentes rígidos
-  también sirven al lado de un Arduino o un ESP32: solo los cables de la propia placa siguen siendo jumpers.
+  puentes rígidos se cortan a medida y van pegados a la placa, a lo largo de sus filas. Cada paso te dice
+  cuánto cortar cada uno, en mm de agujero a agujero. Los puentes rígidos también sirven al lado de un Arduino
+  o un ESP32: solo los cables de la propia placa siguen siendo jumpers.
 - **Revisión antes de encender.** Te avisa de los errores que queman componentes o dejan muerto un circuito de
   laboratorio: un LED al revés o sin resistencia, un electrolítico invertido, un chip sin alimentación.
 - **Un enlace corto para compartir.** Share te da un enlace como `circuitplan.com/s/k7Qm2xP` que abre todo el

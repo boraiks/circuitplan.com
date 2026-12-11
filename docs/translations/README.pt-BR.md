@@ -13,6 +13,8 @@ Transforma um esquema em uma montagem na protoboard que você pode fazer passo a
 
 **[circuitplan.com](https://circuitplan.com)** · grátis, sem conta · código aberto
 
+O [FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/) escreveu sobre ele, e ele chegou à página principal do [Hacker News](https://news.ycombinator.com/item?id=50818495).
+
 [English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · Português · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
 </div>
@@ -47,8 +49,9 @@ com a sua foto antes de montar.
 - **Placas de microcontrolador.** O Arduino Uno e duas placas ESP32 ficam ao lado da protoboard; o Arduino
   Nano e o Raspberry Pi Pico ficam encaixados nela.
 - **Jumpers ou fios rígidos.** Os jumpers passam em arco por cima da protoboard; os fios rígidos são cortados
-  na medida e ficam deitados ao longo das fileiras. Os fios rígidos também funcionam ao lado de um Arduino ou
-  ESP32: só os fios da própria placa continuam como jumpers.
+  na medida e ficam deitados ao longo das fileiras. Cada passo diz quanto cortar, em mm de furo a furo. Os
+  fios rígidos também funcionam ao lado de um Arduino ou ESP32: só os fios da própria placa continuam como
+  jumpers.
 - **Verificação antes de ligar.** Avisa sobre os erros que queimam componentes ou deixam um circuito de
   laboratório sem funcionar: um LED ao contrário ou sem resistor, um eletrolítico invertido, um CI sem
   alimentação.

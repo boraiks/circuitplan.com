@@ -13,6 +13,8 @@ Turns a schematic into a breadboard layout you can build one step at a time.
 
 **[circuitplan.com](https://circuitplan.com)** · free, no account · open source
 
+[FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/) wrote about it, and it made the front page of [Hacker News](https://news.ycombinator.com/item?id=50818495).
+
 English · [Deutsch](docs/translations/README.de.md) · [Español](docs/translations/README.es.md) · [Français](docs/translations/README.fr.md) · [Português](docs/translations/README.pt-BR.md) · [Türkçe](docs/translations/README.tr.md) · [日本語](docs/translations/README.ja.md) · [简体中文](docs/translations/README.zh-CN.md)
 
 </div>
@@ -46,8 +48,9 @@ your photo before you build.
   maker's datasheet, read at least twice. The list is in [`catalog/`](catalog/).
 - **Microcontroller boards.** The Arduino Uno and two ESP32 boards lie beside the breadboard; the
   Arduino Nano and the Raspberry Pi Pico sit on it.
-- **Jumper or flat wires.** Jumper wires arch over the board; flat wires are cut to length and lie along
-  its rows. Flat wires work beside an Arduino or ESP32 too: only the board's own wires stay jumpers.
+- **Jumper or flat wires.** Jumper wires arch over the board; flat wires are cut to length and lie along its
+  rows, and each step says how long to cut one, in mm from hole to hole. Flat wires work beside an Arduino or
+  ESP32 too: only the board's own wires stay jumpers.
 - **Checks before power.** It warns about the mistakes that burn parts or leave a lab circuit dead: an
   LED the wrong way round or without a resistor, a reversed electrolytic, a chip with no power.
 - **A short link to share.** Share gives a link like `circuitplan.com/s/k7Qm2xP` that opens the whole
