@@ -136,10 +136,6 @@ wird. Außerdem zählt der Server für jeden Tag und jedes Land, wie oft etwas g
 ein Aufbau beendet, eine Schaltung geteilt), aber nie, wer es getan hat. Wenn du „Keep my photo to improve CircuitPlan“ ankreuzt, behalten wir dieses Foto
 und seine Schaltung ein Jahr lang, ohne Angaben dazu, von wem es stammt.
 
-## In der Presse
-
-- [FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/), Japan, 6. Dezember 2026: eine App, die aus dem Foto eines Schaltplans die Schritte für das Steckbrett macht (auf Japanisch)
-
 ## Rückmeldung
 
 Kam ein falscher Aufbau heraus? [Eröffne ein Issue](https://github.com/boraiks/circuitplan.com/issues) mit dem

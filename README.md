@@ -176,10 +176,6 @@ schematic or part it is sent.
 
 All the details, the MCP server included: [docs/privacy.md](docs/privacy.md).
 
-## In the press
-
-- [FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/), Japan, 6 December 2026: an app that turns a photo of a schematic into breadboard build steps (in Japanese)
-
 ## Feedback
 
 Got a wrong build? [Open an issue](https://github.com/boraiks/circuitplan.com/issues) with the schematic.

@@ -132,10 +132,6 @@ lida, uma montagem terminada, um circuito compartilhado), nunca quem fez. Se
 você marcar "Keep my photo to improve CircuitPlan", guardamos essa foto e o circuito dela por um ano, sem nada
 que diga de quem ela é.
 
-## Na imprensa
-
-- [FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/), Japão, 6 de dezembro de 2026: um app que transforma a foto de um esquema nos passos de montagem na protoboard (em japonês)
-
 ## Feedback
 
 A montagem saiu errada? [Abra uma issue](https://github.com/boraiks/circuitplan.com/issues) com o esquema.

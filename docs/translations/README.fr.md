@@ -137,10 +137,6 @@ lendemain. Le serveur compte aussi, par jour et par pays, combien de fois chaque
 lue, un montage terminé, un circuit partagé), jamais qui l'a faite. Si vous cochez « Keep my photo to improve CircuitPlan », nous
 gardons cette photo et son circuit pendant un an, sans rien qui indique à qui elle appartient.
 
-## Dans la presse
-
-- [FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/), Japon, 6 décembre 2026 : une application qui transforme la photo d'un schéma en étapes de montage sur plaque d'essai (en japonais)
-
 ## Vos retours
 
 Le montage proposé est faux ? [Ouvrez une issue](https://github.com/boraiks/circuitplan.com/issues) avec le

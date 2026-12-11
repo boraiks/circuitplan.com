@@ -133,10 +133,6 @@ secreta, que se borra al día siguiente. Además, el servidor cuenta por día y 
 Si marcas "Keep my photo to improve CircuitPlan", guardamos esa foto y su circuito durante un año, sin nada
 que indique de quién es.
 
-## En la prensa
-
-- [FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/), Japón, 6 de diciembre de 2026: una app que convierte la foto de un esquema en los pasos para montarlo en la protoboard (en japonés)
-
 ## Comentarios
 
 ¿Salió mal un montaje? [Abre un issue](https://github.com/boraiks/circuitplan.com/issues) con el esquema. Para

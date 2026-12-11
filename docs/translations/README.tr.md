@@ -132,10 +132,6 @@ paylaşılan devre); kimin yaptığını tutmaz.
 "Keep my photo to improve CircuitPlan" kutusunu işaretlerseniz, o fotoğrafı ve devresini, kime ait olduğunu
 gösteren hiçbir bilgi olmadan bir yıl saklarız.
 
-## Basında
-
-- [FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/), Japonya, 6 Aralık 2026: bir şema fotoğrafını breadboard kurulum adımlarına çeviren uygulama (Japonca)
-
 ## Geri bildirim
 
 Yerleşim yanlış mı çıktı? Şemayı da ekleyerek bir

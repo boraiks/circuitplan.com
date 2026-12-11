@@ -96,10 +96,6 @@
 
 无需账号。LTspice 和 KiCad 文件永远不会离开你的浏览器。只有在你按下“Read”时，照片才会发送给 Claude（Anthropic）；我们的服务器不保存任何内容，Anthropic 通常会在 30 天内删除照片，并且不会用它来训练模型。按下 Share 后，电路（不是照片）会和它的短链接一起保存在我们的服务器上，只记下首次分享的日期，不记录是谁分享的。发布到社区的电路连同标题和主题对所有人可见，同样不带任何能表明你身份的信息。为了每日限额，我们保存的不是你的网络地址，而是用密钥计算的哈希，第二天就会删除。服务器还会按天、按国家统计每件事做了多少次（读取照片、完成搭建、分享电路等），但从不记录是谁做的。如果你勾选“Keep my photo to improve CircuitPlan”，我们会把这张照片和它的电路保存一年，不附带任何能表明照片属于谁的信息。
 
-## 媒体报道
-
-- [FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/)（日本，2026年12月6日）：一款把电路图照片变成面包板搭建步骤的应用（日文）
-
 ## 反馈
 
 搭建结果不对？请附上电路图[提交 Issue](https://github.com/boraiks/circuitplan.com/issues)。添加元件的方法见 [`catalog/README.md`](../../catalog/README.md)（英文）。
