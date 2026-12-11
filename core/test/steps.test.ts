@@ -1,9 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resistorBands } from '../src/bands.ts';
+import { flatLine } from '../src/board.ts';
 import { createCatalog } from '../src/catalog.ts';
+import { CIRCUIT_FORMAT } from '../src/circuit.ts';
+import type { Circuit } from '../src/circuit.ts';
+import type { PlacedJumper } from '../src/place.ts';
 import { placeCircuit } from '../src/place.ts';
-import { buildSteps, groupOrder, STEP_GROUPS } from '../src/steps.ts';
+import { buildSteps, groupOrder, STEP_GROUPS, wireOrder } from '../src/steps.ts';
 import type { BuildStep, StepGroup } from '../src/steps.ts';
 import { loadCatalogEntries, loadFixture } from './helpers.ts';
 
@@ -101,4 +105,54 @@ test('the guide opens with a counted parts list, like a flat-pack manual', () =>
 test('every step that puts something in says what it needs', () => {
   const all = steps();
   for (const s of all.filter((x) => x.item)) assert.ok(s.need, s.title);
+});
+
+// From issue 1: two flat wires cross, and the 3D view laid them the other way round from the steps.
+const multivibrator: Circuit = {
+  format: CIRCUIT_FORMAT,
+  title: 'Monostable/bistable multivibrator with two 2N3904 transistors',
+  supplies: [
+    { net: '+9V', volts: 9 },
+    { net: 'GND', volts: 0 },
+  ],
+  parts: [
+    ...(['1k8', '1k8', '47k', '47k', '100k', '100k', '10k'] as const).map((value, i) => ({ ref: `R${i + 1}`, kind: 'resistor' as const, value })),
+    { ref: 'Q1', kind: 'ic', part: '2N3904' },
+    { ref: 'Q2', kind: 'ic', part: '2N3904' },
+    { ref: 'D1', kind: 'diode' },
+    { ref: 'D2', kind: 'diode' },
+    { ref: 'C1', kind: 'capacitor', value: '10n' },
+    { ref: 'C2', kind: 'capacitor', value: '10n' },
+  ],
+  nets: [
+    { name: '+9V', pins: ['R1.1', 'R2.1'] },
+    { name: 'QBAR_OUT', pins: ['R1.2', 'R3.1', 'R5.1', 'Q1.C'] },
+    { name: 'Q_OUT', pins: ['R2.2', 'R4.1', 'R6.1', 'Q2.C'] },
+    { name: 'N1', pins: ['R3.2', 'Q2.B', 'D2.A'] },
+    { name: 'N2', pins: ['R4.2', 'Q1.B', 'D1.A'] },
+    { name: 'N3', pins: ['R5.2', 'D1.K', 'C1.1'] },
+    { name: 'N4', pins: ['R6.2', 'D2.K', 'C2.1'] },
+    { name: 'N5', pins: ['C1.2', 'C2.2', 'R7.1'] },
+    { name: 'GND', pins: ['Q1.E', 'Q2.E', 'R7.2'] },
+  ],
+};
+
+test('flat wires are listed in the order the 3D view lays them, so a wire that crosses another goes in after it', () => {
+  const placement = placeCircuit(multivibrator, catalog, undefined, { wires: 'flat' });
+  const listed = buildSteps(multivibrator, catalog, placement).flatMap((s) => (s.item?.type === 'jumper' ? [s.item.id] : []));
+  assert.deepEqual(listed, wireOrder(placement.jumpers).map((j) => j.id));
+  // The case from the issue is here: two wires that cross, which are not in the order the placer
+  // made them.
+  const lines = (j: PlacedJumper) => {
+    const l = flatLine(j.from, j.path ?? [], j.to);
+    return l.slice(1).map((q, i) => [l[i], q] as const);
+  };
+  const inside = (v: number, a: number, b: number) => v > Math.min(a, b) && v < Math.max(a, b);
+  const cross = (a: PlacedJumper, b: PlacedJumper) =>
+    lines(a).some(([p, q]) =>
+      lines(b).some(([c, d]) => (p.y === q.y && c.col === d.col ? inside(c.col, p.col, q.col) && inside(p.y, c.y, d.y) : p.col === q.col && c.y === d.y && inside(p.col, c.col, d.col) && inside(c.y, p.y, q.y))),
+    );
+  const order = wireOrder(placement.jumpers);
+  const swapped = order.some((a, i) => order.slice(i + 1).some((b) => cross(a, b) && placement.jumpers.indexOf(a) > placement.jumpers.indexOf(b)));
+  assert.ok(swapped);
 });

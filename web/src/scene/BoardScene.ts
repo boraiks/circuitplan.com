@@ -18,6 +18,7 @@ import type { BesidePackage } from '../../../core/src/packages.ts';
 import type { Footprint } from '../../../core/src/bodies.ts';
 import type { Placement, PlacedBoard, PlacedIc, PlacedJumper, PlacedPart } from '../../../core/src/place.ts';
 import type { PartKind } from '../../../core/src/circuit.ts';
+import { wireOrder } from '../../../core/src/steps.ts';
 import type { BuildStep } from '../../../core/src/steps.ts';
 import { formatHenries, parseValue } from '../../../core/src/values.ts';
 import { ADAPTER_HEIGHT, buildAdapter } from './adapter.ts';
@@ -1435,8 +1436,8 @@ export class BoardScene {
   private wireShapes(jumpers: PlacedJumper[]): Map<string, WireShape> {
     const shapes = new Map(jumpers.map((j) => [j.id, this.wireShape(j)]));
     const list = [...shapes.values()];
-    // Each flat wire goes over the ones laid before it.
-    const flats = list.filter((w) => w.flat);
+    // Each flat wire goes over the ones laid before it, in the order of the steps.
+    const flats = wireOrder(jumpers).flatMap((j) => shapes.get(j.id) ?? []).filter((w) => w.flat);
     flats.forEach((w, i) => (w.points = this.humped(w.line!, flats.slice(0, i).map((o) => o.line!))));
     const room = 2 * WIRE_RADIUS + WIRE_GAP;
     const boxes = new Map<WireShape, THREE.Box3>();

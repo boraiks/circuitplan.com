@@ -168,6 +168,15 @@ function liesUnder(j: PlacedJumper, a: Hole, b: Hole): boolean {
   });
 }
 
+// The order the wires on the breadboard go in: the wires that join rails, then the wires to the
+// rails, then the links, each from left to right. The 3D view lays flat wires in this order too,
+// each one over those before it where they cross, so the picture and the steps agree.
+export function wireOrder(jumpers: readonly PlacedJumper[]): PlacedJumper[] {
+  const byColumn = (a: PlacedJumper, b: PlacedJumper) => a.from.col - b.from.col || a.to.col - b.to.col;
+  const of = (purpose: PlacedJumper['purpose']) => jumpers.filter((j) => j.purpose === purpose);
+  return [...of('rail-bridge'), ...of('rail-tap').sort(byColumn), ...of('link').sort(byColumn)];
+}
+
 export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placement): BuildStep[] {
   // A wire joined to a controller board's 5 V or ground pin is a supply, drawn as one or not.
   const circuit = withBoardPower(drawn, catalog);
@@ -235,7 +244,8 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     return wireNotes(j, first);
   };
   // Power: join the rails the supply doesn't clip onto directly.
-  for (const j of placement.jumpers.filter((x) => x.purpose === 'rail-bridge')) {
+  const laid = wireOrder(placement.jumpers);
+  for (const j of laid.filter((x) => x.purpose === 'rail-bridge')) {
     steps.push({
       group: 'Power',
       title: j.from.kind === 'rail' && j.from.rail.endsWith('+') ? 'Join the red rails' : 'Join the blue rails',
@@ -328,10 +338,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
   const wireSteps: BuildStep[] = [];
   const partSteps: BuildStep[] = [];
   const boardSteps: BuildStep[] = [];
-  const byColumn = (a: PlacedJumper, b: PlacedJumper) => a.from.col - b.from.col || a.to.col - b.to.col;
-  const taps = placement.jumpers.filter((j) => j.purpose === 'rail-tap').sort(byColumn);
-  const links = placement.jumpers.filter((j) => j.purpose === 'link').sort(byColumn);
-  for (const j of [...taps, ...links]) {
+  for (const j of laid.filter((x) => x.purpose !== 'rail-bridge')) {
     const ends = [j.from, j.to];
     const what = ends.filter((p): p is Hole => p.kind === 'hole').map((h) => describeStrip(h)).filter(Boolean);
     const rail = ends.find((p) => p.kind === 'rail');
