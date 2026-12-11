@@ -57,7 +57,7 @@ başlamadan önce her parçayı fotoğrafınızla karşılaştırarak kontrol ed
   karşı uyarır: ters ya da dirençsiz takılmış bir LED, ters takılmış bir elektrolitik kondansatör, beslemesi
   bağlanmamış bir entegre.
 - **Paylaşmak için kısa link.** Share, devrenin tamamını açan `circuitplan.com/s/k7Qm2xP` gibi bir link verir.
-  Aynı devre hep aynı linki alır ve link hiç silinmez.
+  Aynı devre hep aynı linki alır.
 - **Devre topluluğu.** Bir devreyi başkaları bulsun ve kursun diye gönderin: [Topluluk](#topluluk).
 
 **Okulunuzun laboratuvarında kullanılan parçaları bize yazın.** Üniversitede, meslek yüksekokulunda ya da
@@ -135,8 +135,7 @@ gösteren hiçbir bilgi olmadan bir yıl saklarız.
 ## Geri bildirim
 
 Yerleşim yanlış mı çıktı? Şemayı da ekleyerek bir
-[issue açın](https://github.com/boraiks/circuitplan.com/issues). Parça eklemek için İngilizce olan
-[`catalog/README.md`](../../catalog/README.md) dosyasına bakın.
+[issue açın](https://github.com/boraiks/circuitplan.com/issues).
 
 ## Lisans
 

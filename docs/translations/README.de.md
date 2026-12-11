@@ -58,7 +58,7 @@ Bauteil mit deinem Foto, bevor du aufbaust.
   im Labor tot bleibt: eine LED falsch herum oder ohne Vorwiderstand, ein verpolter Elko, ein IC ohne
   Versorgung.
 - **Ein kurzer Link zum Teilen.** Share gibt einen Link wie `circuitplan.com/s/k7Qm2xP`, der die ganze
-  Schaltung öffnet. Dieselbe Schaltung bekommt immer denselben Link, und ein Link wird nie gelöscht.
+  Schaltung öffnet. Dieselbe Schaltung bekommt immer denselben Link.
 - **Eine Community für Schaltungen.** Stell eine Schaltung ein, damit andere sie finden und aufbauen: siehe
   [Community](#community).
 
@@ -139,7 +139,7 @@ und seine Schaltung ein Jahr lang, ohne Angaben dazu, von wem es stammt.
 ## Rückmeldung
 
 Kam ein falscher Aufbau heraus? [Eröffne ein Issue](https://github.com/boraiks/circuitplan.com/issues) mit dem
-Schaltplan. Wie du ein Bauteil hinzufügst, steht in [`catalog/README.md`](../../catalog/README.md) (auf Englisch).
+Schaltplan.
 
 ## Lizenz
 

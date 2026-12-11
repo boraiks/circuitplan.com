@@ -58,7 +58,7 @@ composant par rapport à votre photo avant de monter le circuit.
   empêchent un montage de TP de fonctionner : une LED à l'envers ou sans résistance, un condensateur
   électrolytique inversé, un circuit intégré non alimenté.
 - **Un lien court à partager.** Share donne un lien comme `circuitplan.com/s/k7Qm2xP` qui ouvre tout le
-  circuit. Le même circuit reçoit toujours le même lien, et un lien n'est jamais supprimé.
+  circuit. Le même circuit reçoit toujours le même lien.
 - **Une communauté de circuits.** Publiez un circuit pour que d'autres le trouvent et le montent : voir
   [Communauté](#communauté).
 
@@ -140,7 +140,7 @@ gardons cette photo et son circuit pendant un an, sans rien qui indique à qui e
 ## Vos retours
 
 Le montage proposé est faux ? [Ouvrez une issue](https://github.com/boraiks/circuitplan.com/issues) avec le
-schéma. Pour ajouter un composant, voir [`catalog/README.md`](../../catalog/README.md) (en anglais).
+schéma.
 
 ## Licence
 

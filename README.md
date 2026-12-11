@@ -55,7 +55,7 @@ your photo before you build.
 - **Checks before power.** It warns about the mistakes that burn parts or leave a lab circuit dead: an
   LED the wrong way round or without a resistor, a reversed electrolytic, a chip with no power.
 - **A short link to share.** Share gives a link like `circuitplan.com/s/k7Qm2xP` that opens the whole
-  circuit. The same circuit always gets the same link, and a link is never deleted. If the short link can't
+  circuit. The same circuit always gets the same link. If the short link can't
   be made, you get a longer one that holds the circuit itself and works without our server.
 - **A community of circuits.** Post a circuit for others to find and build: see [Community](#community).
 
@@ -179,7 +179,7 @@ All the details, the MCP server included: [docs/privacy.md](docs/privacy.md).
 ## Feedback
 
 Got a wrong build? [Open an issue](https://github.com/boraiks/circuitplan.com/issues) with the schematic.
-To add a part, see [`catalog/README.md`](catalog/README.md).
+Missing a part? Open one with its part number.
 
 ## Sponsor
 

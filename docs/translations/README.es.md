@@ -57,7 +57,7 @@ con tu foto antes de armar.
 - **Revisión antes de encender.** Te avisa de los errores que queman componentes o dejan muerto un circuito de
   laboratorio: un LED al revés o sin resistencia, un electrolítico invertido, un chip sin alimentación.
 - **Un enlace corto para compartir.** Share te da un enlace como `circuitplan.com/s/k7Qm2xP` que abre todo el
-  circuito. El mismo circuito siempre recibe el mismo enlace, y un enlace nunca se borra.
+  circuito. El mismo circuito siempre recibe el mismo enlace.
 - **Una comunidad de circuitos.** Publica un circuito para que otros lo encuentren y lo armen: mira
   [Comunidad](#comunidad).
 
@@ -135,8 +135,7 @@ que indique de quién es.
 
 ## Comentarios
 
-¿Salió mal un montaje? [Abre un issue](https://github.com/boraiks/circuitplan.com/issues) con el esquema. Para
-añadir un componente, consulta [`catalog/README.md`](../../catalog/README.md) (en inglés).
+¿Salió mal un montaje? [Abre un issue](https://github.com/boraiks/circuitplan.com/issues) con el esquema.
 
 ## Licencia
 

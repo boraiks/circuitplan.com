@@ -57,7 +57,7 @@ com a sua foto antes de montar.
   laboratório sem funcionar: um LED ao contrário ou sem resistor, um eletrolítico invertido, um CI sem
   alimentação.
 - **Um link curto para compartilhar.** Share dá um link como `circuitplan.com/s/k7Qm2xP` que abre o circuito
-  inteiro. O mesmo circuito sempre recebe o mesmo link, e um link nunca é apagado.
+  inteiro. O mesmo circuito sempre recebe o mesmo link.
 - **Uma comunidade de circuitos.** Publique um circuito para outros encontrarem e montarem: veja
   [Comunidade](#comunidade).
 
@@ -135,7 +135,6 @@ que diga de quem ela é.
 ## Feedback
 
 A montagem saiu errada? [Abra uma issue](https://github.com/boraiks/circuitplan.com/issues) com o esquema.
-Para adicionar um componente, veja [`catalog/README.md`](../../catalog/README.md) (em inglês).
 
 ## Licença
 

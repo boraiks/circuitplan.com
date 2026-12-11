@@ -48,7 +48,7 @@
 - **单片机开发板。** Arduino Uno 和两款 ESP32 开发板放在面包板旁边；Arduino Nano 和 Raspberry Pi Pico 直接插在面包板上。
 - **杜邦线或硬跳线。** 杜邦线从面包板上方拱过去；硬跳线按长度剪好，沿着面包板的行平贴在板上。每一步都写明要剪多长，按孔到孔的毫米数。在 Arduino 或 ESP32 旁边也能用硬跳线：只有开发板自己的连线还是杜邦线。
 - **通电前检查。** 它会提醒那些会烧坏元件、或让实验电路完全不工作的错误：LED 接反或没串限流电阻、电解电容接反、芯片没接电源。
-- **分享短链接。** 按 Share 会得到一个像 `circuitplan.com/s/k7Qm2xP` 这样的链接，打开就是整个电路。同一个电路永远得到同一个链接，链接也永远不会被删除。
+- **分享短链接。** 按 Share 会得到一个像 `circuitplan.com/s/k7Qm2xP` 这样的链接，打开就是整个电路。同一个电路总是得到同一个链接。
 - **电路社区。** 把电路发布出来，让别人找到并搭建：见[社区](#社区)。
 
 **告诉我们你们实验课用的元件。** 如果你在大学、高职或中职的实验课上用到的元件还没有收录，请在 [Issue](https://github.com/boraiks/circuitplan.com/issues) 里告诉我们型号。可以直接贴上实验指导书里的元件清单。用中文写就可以。我们会把数据手册读两遍再加进去。
@@ -98,7 +98,7 @@
 
 ## 反馈
 
-搭建结果不对？请附上电路图[提交 Issue](https://github.com/boraiks/circuitplan.com/issues)。添加元件的方法见 [`catalog/README.md`](../../catalog/README.md)（英文）。
+搭建结果不对？请附上电路图[提交 Issue](https://github.com/boraiks/circuitplan.com/issues)。
 
 ## 许可证
 
