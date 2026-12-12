@@ -11,9 +11,9 @@ Transforme un schéma en câblage sur plaque d'essai, à monter étape par étap
 
 <a href="https://circuitplan.com"><img src="../hero.webp" width="960" alt="Un schéma est lu, puis ses composants sont placés un par un sur une plaque d'essai en 3D, avec des câbles jumper ou des fils rigides."></a>
 
-**[circuitplan.com](https://circuitplan.com)** · gratuit, sans compte · open source
+**[circuitplan.com](https://circuitplan.com)** · gratuit, sans compte · open source · [sponsors recherchés](#sponsors-recherchés)
 
-<a href="https://news.ycombinator.com/item?id=50818495"><img src="../hacker-news.svg" width="280" height="56" alt="Mis en avant sur Hacker News : la une, 11 décembre 2026"></a><br>
+<a href="https://news.ycombinator.com/item?id=50818495"><img src="../hacker-news.svg" width="280" height="56" alt="Mis en avant sur Hacker News : la une, 90 points, 11 décembre 2026"></a><br>
 <a href="https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/"><img src="../fabscene.svg" width="280" height="56" alt="Présenté sur FabScene, Japon, 6 décembre 2026"></a>
 
 [English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · Français · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
@@ -43,24 +43,25 @@ Transforme un schéma en câblage sur plaque d'essai, à monter étape par étap
 Les fichiers sont lus dans votre navigateur, sans IA. Les photos sont lues par Claude, et vous vérifiez chaque
 composant par rapport à votre photo avant de monter le circuit.
 
+## Sponsors recherchés
+
+CircuitPlan est gratuit et sans publicité. C'est un projet mené en solo, encore sans sponsor : je paie donc de
+ma poche chaque photo lue. Il est fait pour les élèves et étudiants dans leurs premiers TP d'électronique, leurs
+enseignants et les makers. Si vous leur vendez des composants, des cartes ou des outils, votre logo peut figurer
+sur chaque page du site et ici.
+
+**[Ce que reçoivent les sponsors (en anglais)](../sponsors.md)** · **[hello@circuitplan.com](mailto:hello@circuitplan.com)**
+
 ## Ce qu'il connaît
 
-- **466 composants**, des résistances et des 555 aux circuits logiques, aux amplificateurs opérationnels et
-  aux MOSFET. Chaque broche vient de la datasheet du fabricant, lue au moins deux fois. La liste se trouve
-  dans [`catalog/`](../../catalog/).
-- **Cartes à microcontrôleur.** L'Arduino Uno et deux cartes ESP32 se posent à côté de la plaque ; l'Arduino
-  Nano et le Raspberry Pi Pico s'enfichent dessus.
-- **Câbles jumper ou fils rigides.** Les câbles jumper passent en arc au-dessus de la plaque ; les fils
-  rigides sont coupés à longueur et posés à plat le long de ses rangées. Chaque étape vous indique la longueur
-  à couper, en mm de trou à trou. Les fils rigides marchent aussi à côté d'un Arduino ou d'un ESP32 : seuls
-  les fils de la carte elle-même restent des jumpers.
-- **Vérifications avant la mise sous tension.** Il signale les erreurs qui grillent des composants ou
-  empêchent un montage de TP de fonctionner : une LED à l'envers ou sans résistance, un condensateur
-  électrolytique inversé, un circuit intégré non alimenté.
-- **Un lien court à partager.** Share donne un lien comme `circuitplan.com/s/k7Qm2xP` qui ouvre tout le
-  circuit. Le même circuit reçoit toujours le même lien.
-- **Une communauté de circuits.** Publiez un circuit pour que d'autres le trouvent et le montent : voir
-  [Communauté](#communauté).
+- **466 composants.** Chaque broche vient de la datasheet du fabricant, lue au moins deux fois. La liste se
+  trouve dans [`catalog/`](../../catalog/).
+- **Cartes à microcontrôleur :** Arduino Uno et Nano, Raspberry Pi Pico et deux cartes ESP32.
+- **Câbles jumper ou fils rigides.** Pour un fil rigide, chaque étape indique la longueur à couper, en mm.
+- **Vérifications avant la mise sous tension :** une LED ou un condensateur électrolytique à l'envers, une LED
+  sans résistance, un circuit intégré non alimenté.
+- **Partage.** Un lien court ouvre tout le circuit, et sur la [page Communauté](https://circuitplan.com/#/community)
+  vous pouvez ouvrir, vérifier et monter ce que d'autres ont publié.
 
 **Dites-nous quels composants vous utilisez en TP.** S'il manque des composants utilisés en TP à l'université,
 en IUT, en BTS ou au lycée, donnez-nous leurs références dans une
@@ -68,31 +69,10 @@ en IUT, en BTS ou au lycée, donnez-nous leurs références dans une
 matériel de votre sujet de TP. Vous pouvez écrire en français. Nous lisons la datasheet deux fois avant de les
 ajouter.
 
-## Communauté
-
-Sur la [page Communauté](https://circuitplan.com/#/community), des étudiants partagent des circuits faits avec
-CircuitPlan, et chacun peut en ouvrir un, le vérifier et le monter. Aucun compte nécessaire.
-
-- **Publiez le vôtre.** Sur l'écran Build, appuyez sur Share puis sur *Post it in the community*. Donnez-lui
-  un titre et jusqu'à trois thèmes : LED, Timer, Logic, Counter, Amplifier, Sensor, Motor, Sound, Power,
-  Microcontroller ou Lab sheet. Il apparaît aussitôt sur la page.
-- **Trouvez-en un.** Cherchez un titre ou une référence de composant (`555`, `74LS04`), ou choisissez un
-  thème. Chaque carte montre le schéma ; sa flèche la tourne vers la breadboard montée, dessinée dans votre
-  navigateur.
-- **Dites que ça marche.** Vous avez monté un circuit de la communauté et il fonctionne ? Appuyez sur
-  *It works* à sa dernière étape. *Most built* met en premier les circuits qui ont marché chez d'autres.
-- **Signalez ce qui n'a rien à faire là.** Le drapeau rouge d'une carte la signale ; des signalements venus de
-  trois réseaux la masquent jusqu'à ce que nous l'ayons examinée. Appuyé par erreur ? *Undo* l'annule le jour
-  même.
-
-Rien sur la page n'indique qui a publié, monté ou signalé un circuit.
-
 ## Qualité de lecture des photos
 
 **Environ 96 % de précision sur les schémas dessinés à la main, environ 98 % sur les schémas dessinés sur ordinateur.**
-
-Mesuré en décembre 2026 sur des schémas que l'IA n'avait jamais vus, composant par composant et connexion par
-connexion, en comparant avec des réponses écrites à la main avant la première lecture.
+Mesuré en décembre 2026 sur des schémas que l'IA n'avait jamais vus.
 
 <details>
 <summary>Détails</summary>
@@ -117,25 +97,16 @@ connexion, en comparant avec des réponses écrites à la main avant la premièr
 
 ## Limites
 
-- Ce n'est pas un simulateur. Il fait correspondre la plaque d'essai au schéma et repère les erreurs de
-  câblage courantes, mais il ne peut pas dire si le circuit fait ce que vous voulez.
+- Ce n'est pas un simulateur : il ne peut pas dire si le circuit fait ce que vous voulez.
 - Plaques d'essai pleine taille (830 points) uniquement, pour l'instant.
-- Une photo peut quand même être mal lue, surtout un dessin à la main (voir plus haut). Comparez chaque
-  composant à votre photo à l'étape « Vérifiez ».
-- Version préliminaire. Comparez chaque étape avec votre schéma avant la mise sous tension.
+- Une photo peut être mal lue, surtout un dessin à la main. Comparez chaque étape avec votre schéma avant la mise
+  sous tension.
 
 ## Confidentialité
 
-Aucun compte nécessaire. Les fichiers LTspice et KiCad ne quittent jamais votre navigateur. Une photo n'est
-envoyée à Claude (Anthropic) que lorsque vous appuyez sur « Read » ; notre serveur ne conserve rien, et
-Anthropic la supprime normalement sous 30 jours et ne l'utilise pas pour entraîner ses modèles. Quand vous
-appuyez sur Share, le circuit (pas la photo) est conservé sur notre serveur sous son lien court, avec le jour où
-il a été partagé pour la première fois et rien qui indique qui l'a partagé. Un circuit publié dans la
-communauté est visible par tous avec son titre et ses thèmes, là encore sans rien qui vous désigne. Pour les
-limites quotidiennes, nous ne gardons pas votre adresse réseau, mais un hachage à clé secrète, supprimé le
-lendemain. Le serveur compte aussi, par jour et par pays, combien de fois chaque chose est faite (une photo
-lue, un montage terminé, un circuit partagé), jamais qui l'a faite. Si vous cochez « Keep my photo to improve CircuitPlan », nous
-gardons cette photo et son circuit pendant un an, sans rien qui indique à qui elle appartient.
+Les fichiers LTspice et KiCad ne quittent jamais votre navigateur. Une photo n'est envoyée à Claude (Anthropic)
+que lorsque vous appuyez sur « Read », et nous ne la gardons que si vous cochez la case prévue pour cela. Rien de
+ce que vous partagez n'indique qui vous êtes. Tous les détails (en anglais) : [docs/privacy.md](../privacy.md).
 
 ## Vos retours
 
@@ -144,13 +115,10 @@ schéma.
 
 ## Licence
 
-Copyright (C) 2026 boraiks. CircuitPlan est un logiciel libre distribué sous la
-[GNU Affero General Public License v3.0](../../LICENSE) (AGPL-3.0-only). Vous pouvez l'utiliser, le modifier et le
-partager. Si vous faites tourner une version modifiée pour d'autres personnes, par exemple sous forme de site
-web, vous devez partager vos modifications sous la même licence.
-
-Le nom et le logo CircuitPlan ne sont pas couverts par la licence : un fork ou un service construit sur ce
-code doit porter son propre nom.
+Copyright (C) 2026 boraiks. Logiciel libre sous [AGPL-3.0](../../LICENSE) (AGPL-3.0-only) : utilisez-le,
+modifiez-le, partagez-le. Si vous faites tourner une version modifiée pour d'autres personnes, partagez aussi vos
+modifications. Le nom et le logo ne sont pas couverts par la licence : une version modifiée doit porter son propre
+nom.
 
 Cette version française s'appuie sur le README en anglais. En cas de différence, c'est la version anglaise qui
 fait foi.

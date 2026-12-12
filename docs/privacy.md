@@ -38,5 +38,7 @@ the counts keep no address, no circuit, no photo and nothing that says who did w
 
 ## The MCP server
 
-The MCP server calls no AI and keeps no circuit or schematic it is sent; for its daily limit it counts tool calls
-per network (see [Use it from an AI chat](../README.md#use-it-from-an-ai-chat-mcp)).
+The MCP server calls no AI and keeps no circuit, schematic or part it is sent. Each network can make 500 tool
+calls a day: to count them, it keeps a number for the day under the same kind of keyed hash, deleted a day
+later. It also logs each call's tool, how it ended and how long it took. None of the
+[tools](../README.md#use-it-from-an-ai-chat-mcp) change anything: they only look things up and work things out.

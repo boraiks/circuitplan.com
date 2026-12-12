@@ -11,9 +11,9 @@ Turns a schematic into a breadboard layout you can build one step at a time.
 
 <a href="https://circuitplan.com"><img src="docs/hero.webp" width="960" alt="A schematic is read and its parts are placed on a 3D breadboard, one by one, with jumper wires or flat wires."></a>
 
-**[circuitplan.com](https://circuitplan.com)** · free, no account · open source
+**[circuitplan.com](https://circuitplan.com)** · free, no account · open source · [looking for sponsors](#sponsors-wanted)
 
-<a href="https://news.ycombinator.com/item?id=50818495"><img src="docs/hacker-news.svg" width="280" height="56" alt="Featured on Hacker News: front page, 11 December 2026"></a><br>
+<a href="https://news.ycombinator.com/item?id=50818495"><img src="docs/hacker-news.svg" width="280" height="56" alt="Featured on Hacker News: front page, 90 points, 11 December 2026"></a><br>
 <a href="https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/"><img src="docs/fabscene.svg" width="280" height="56" alt="Featured on FabScene, Japan, 6 December 2026"></a>
 
 English · [Deutsch](docs/translations/README.de.md) · [Español](docs/translations/README.es.md) · [Français](docs/translations/README.fr.md) · [Português](docs/translations/README.pt-BR.md) · [Türkçe](docs/translations/README.tr.md) · [日本語](docs/translations/README.ja.md) · [简体中文](docs/translations/README.zh-CN.md)
@@ -40,66 +40,31 @@ English · [Deutsch](docs/translations/README.de.md) · [Español](docs/translat
   </tr>
 </table>
 
-Files are read in your browser without AI. Photos are read with Claude, and you check each part against
-your photo before you build.
+Files are read in your browser, without AI. Photos are read with Claude, and you check each part against your
+photo before you build.
+
+## Sponsors wanted
+
+CircuitPlan is free and has no ads. It is a solo project with no sponsors yet, so I pay myself for every photo
+it reads. It is made for students in their first electronics labs, their teachers and makers. If you sell parts,
+boards or tools to them, your logo can be on every page of the site and here.
+
+**[What sponsors get](docs/sponsors.md)** · **[hello@circuitplan.com](mailto:hello@circuitplan.com)**
 
 ## What it knows
 
-- **466 parts**, from resistors and 555s to logic chips, op-amps and MOSFETs. Every pin comes from the
-  maker's datasheet, read at least twice. The list is in [`catalog/`](catalog/).
-- **Microcontroller boards.** The Arduino Uno and two ESP32 boards lie beside the breadboard; the
-  Arduino Nano and the Raspberry Pi Pico sit on it.
-- **Jumper or flat wires.** Jumper wires arch over the board; flat wires are cut to length and lie along its
-  rows, and each step says how long to cut one, in mm from hole to hole. Flat wires work beside an Arduino or
-  ESP32 too: only the board's own wires stay jumpers.
-- **Checks before power.** It warns about the mistakes that burn parts or leave a lab circuit dead: an
-  LED the wrong way round or without a resistor, a reversed electrolytic, a chip with no power.
-- **A short link to share.** Share gives a link like `circuitplan.com/s/k7Qm2xP` that opens the whole
-  circuit. The same circuit always gets the same link. If the short link can't
-  be made, you get a longer one that holds the circuit itself and works without our server.
-- **A community of circuits.** Post a circuit for others to find and build: see [Community](#community).
-
-## Community
-
-On the [Community page](https://circuitplan.com/#/community), students share circuits they made with
-CircuitPlan, and anyone can open one, check it and build it. No account needed.
-
-- **Post yours.** On the Build screen press Share, then *Post it in the community*. Give it a title and up
-  to three topics: LED, Timer, Logic, Counter, Amplifier, Sensor, Motor, Sound, Power, Microcontroller or
-  Lab sheet. It is on the page at once.
-- **Find one.** Search a title or a part number (`555`, `74LS04`), or pick a topic. Each card shows the
-  schematic; its arrow turns it to the finished breadboard, drawn in your browser.
-- **Say it works.** Built a community circuit and it works? Press *It works* on its last step. *Most built*
-  puts the circuits that worked for others first.
-- **Report what doesn't belong.** The red flag on a card reports it, and reports from three networks hide it
-  until we have looked at it. Pressed it by mistake? *Undo* takes it back the same day.
-
-Nothing on the page says who posted, built or reported a circuit.
-
-<details>
-<summary>Looking after posts</summary>
-
-Posts are rows of the `links` table in the D1 database. In its console:
-
-```sql
--- the most reported first
-SELECT name, title, reports FROM links WHERE reports > 0 ORDER BY reports DESC;
--- take a post off for good: it can't be posted again, its short link still opens
-UPDATE links SET listed = -1 WHERE name = 'k7Qm2xP';
--- keep a post on whatever the reports
-UPDATE links SET listed = 2 WHERE name = 'k7Qm2xP';
--- show a hidden post again
-UPDATE links SET reports = 0 WHERE name = 'k7Qm2xP';
-```
-
-</details>
+- **466 parts**, every pin from the maker's datasheet and read at least twice. The list is in
+  [`catalog/`](catalog/).
+- **Microcontroller boards:** Arduino Uno and Nano, Raspberry Pi Pico and two ESP32 boards.
+- **Jumper or flat wires.** For a flat wire, each step says how long to cut it, in mm.
+- **Checks before power:** a reversed LED or electrolytic, an LED without a resistor, a chip with no power.
+- **Sharing.** A short link opens the whole circuit, and on the
+  [community page](https://circuitplan.com/#/community) you can open, check and build what others posted.
 
 ## How well photos are read
 
-**About 96% accurate on hand-drawn schematics, about 98% on computer-drawn ones.**
-
-Measured in December 2026 on schematics the reader had never seen, part by part and connection by
-connection, against answers written by hand before the first read.
+**About 96% accurate on hand-drawn schematics, about 98% on computer-drawn ones.** Measured in December 2026 on
+schematics the reader had never seen.
 
 <details>
 <summary>Details</summary>
@@ -109,8 +74,8 @@ connection, against answers written by hand before the first read.
 | Parts read right (F1) | 93.6% | 98.3% |
 | Connections read right (F1) | 99.0% | 98.8% |
 
-- The accuracy above is the average of the two F1 scores. F1 counts both sides: every part or connection
-  that is there is found, and nothing is added that isn't.
+- The accuracy above is the average of the two F1 scores, against answers written by hand before the first
+  read. F1 counts both sides: every part or connection that is there is found, and nothing is added that isn't.
 - The hand-drawn photos are from [CGHD](https://huggingface.co/datasets/lowercaseonly/cghd) (DFKI, CC BY),
   the computer-drawn ones picked at random from Wikimedia Commons' circuit diagrams. Schematics with parts
   CircuitPlan can't build, such as a meter or a simulator-only display, were left out.
@@ -122,13 +87,15 @@ connection, against answers written by hand before the first read.
 
 ## Use it from an AI chat (MCP)
 
-CircuitPlan is also an MCP server at `https://circuitplan.com/mcp`, so an AI chat or coding agent can use the
-same catalog, checks and breadboard layout instead of making up pins. Nothing to install and no account.
+`https://circuitplan.com/mcp` gives an AI chat or coding agent the same catalog, checks and breadboard layout, so
+it doesn't make up pins. Nothing to install and no account.
 
-- **claude.ai and Claude Desktop:** Settings, Connectors, Add custom connector, with the URL
-  `https://circuitplan.com/mcp`.
+<details>
+<summary>Set it up</summary>
+
+- **claude.ai and Claude Desktop:** Settings, Connectors, Add custom connector, with the URL above.
 - **ChatGPT** (on the web): in [Plugins](https://chatgpt.com/plugins), press + and Add custom MCP server. Give
-  the server URL `https://circuitplan.com/mcp` with No authentication, then Create as a plugin.
+  the URL above with No authentication, then Create as a plugin.
 - **Claude Code:** `claude mcp add --transport http circuitplan https://circuitplan.com/mcp`
 - **Cursor:** add it to `~/.cursor/mcp.json`, or to `.cursor/mcp.json` in a project:
 
@@ -136,7 +103,8 @@ same catalog, checks and breadboard layout instead of making up pins. Nothing to
   { "mcpServers": { "circuitplan": { "url": "https://circuitplan.com/mcp" } } }
   ```
 
-Then ask, for example, "Build this on a breadboard" with a photo of a schematic. It has four tools:
+Then ask, for example, "Build this on a breadboard" with a photo of a schematic. The chat reads the photo with
+its own model; the catalog decides which pin each number is.
 
 | Tool | What it does |
 | --- | --- |
@@ -145,50 +113,28 @@ Then ask, for example, "Build this on a breadboard" with a photo of a schematic.
 | `check_circuit` | Runs the checks of the Check screen: unknown parts and pins, a reversed LED, a chip with no power. |
 | `plan_breadboard` | Gives the hole of every leg, the build steps, and a link that opens the 3D build. |
 
-The chat reads a photo with its own model and reports only what is printed; the catalog decides which
-pin each number is. None of the tools change anything: they only look things up and work things out.
-
-Each network can make 500 tool calls a day. To count them, the server keeps a number for the day under a
-keyed hash of the date and your network's address, never the address itself, and deletes it a day later.
-It also logs each call's tool, how it ended and how long it took. It calls no AI and keeps no circuit,
-schematic or part it is sent.
+</details>
 
 ## Limits
 
-- Not a simulator. It makes the breadboard match the schematic and catches common wiring mistakes, but it
-  can't tell whether the circuit does what you want.
+- Not a simulator: it can't tell whether the circuit does what you want.
 - Full-size (830-hole) breadboards only for now.
-- A photo can still be read wrong, most often a hand drawing (see above). Check each part on the Check screen.
-- Early version. Compare each step with your schematic before you power on.
+- A photo can be read wrong, most often a hand drawing. Compare each step with your schematic before you power
+  on.
 
 ## Privacy
 
-- No account. LTspice, KiCad and netlist files never leave your browser.
-- A photo goes to Claude (Anthropic) only when you press Read. We keep nothing, and Anthropic normally deletes
-  it within 30 days without training on it.
-- Share and community posts keep the circuit, never the photo, with nothing that says who you are. A posted
-  circuit is public.
-- Your network's address is never stored: daily limits count under a keyed hash, deleted a day later.
-- We count per day and country how often each thing is done (a photo read, a build finished, a circuit
-  shared), never who did it.
-- A photo is kept only if you tick "Keep my photo to improve CircuitPlan": for a year, with nothing that says
-  whose it is.
-
-All the details, the MCP server included: [docs/privacy.md](docs/privacy.md).
+LTspice, KiCad and netlist files never leave your browser. A photo goes to Claude (Anthropic) only when you
+press Read, and we keep it only if you tick the box for that. Nothing you share says who you are. All the
+details: [docs/privacy.md](docs/privacy.md).
 
 ## Feedback
 
 Got a wrong build? [Open an issue](https://github.com/boraiks/circuitplan.com/issues) with the schematic.
 Missing a part? Open one with its part number.
 
-## Sponsor
-
-CircuitPlan is free, and every photo it reads costs money. [Sponsoring it](docs/sponsors.md) keeps it free.
-
 ## License
 
 Copyright (C) 2026 boraiks. Free software under the [AGPL-3.0](LICENSE) (AGPL-3.0-only): use it, change it,
-share it. If you run a changed version for other people, share your changes too.
-
-The name and logo are not part of the license. Fork it freely; a changed version you run for others or share
-needs a name of its own. Saying it is based on CircuitPlan, with a link back, is welcome.
+share it. If you run a changed version for other people, share your changes too. The name and logo are not part
+of the license: a changed version needs a name of its own.

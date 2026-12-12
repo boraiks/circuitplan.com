@@ -7,6 +7,8 @@ circuit from a diagram.
 
 ## Where the money goes
 
+CircuitPlan is a solo project with no sponsors yet, so I pay for all of this myself.
+
 - **Reading photos.** Every photo is read by Claude (Anthropic): two quick looks, and a closer one when those
   two differ. A photo costs about 1 cent to read, and up to about 11 cents when it needs the closer look. So
   that this stays affordable, the reader has a daily budget; once it is used up, photos can't be read until the
@@ -37,6 +39,5 @@ front page of [Hacker News](https://news.ycombinator.com/item?id=50818495), and
 
 ## How
 
-[Open an issue](https://github.com/boraiks/circuitplan.com/issues/new?title=Sponsorship) titled "Sponsorship" and
-say what you have in mind: one of the above, a one-off amount or something else. Issues are public, so leave out
-anything private.
+Write to [hello@circuitplan.com](mailto:hello@circuitplan.com) and say what you have in mind: one of the above,
+a one-off amount or something else.
