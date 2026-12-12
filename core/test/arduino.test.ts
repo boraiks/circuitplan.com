@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { holeName } from '../src/board.ts';
+import { HALF_400, holeName, railHalf } from '../src/board.ts';
 import { createCatalog } from '../src/catalog.ts';
 import { electricalChecks } from '../src/checks.ts';
 import { CIRCUIT_FORMAT } from '../src/circuit.ts';
@@ -42,17 +42,17 @@ const build = (c: Circuit) => {
   return { placement, steps: buildSteps(c, catalog, placement) };
 };
 
-test('the Nano sits across the channel in rows c and g, pin 1 at the bottom left, USB to the right', () => {
+test('the Nano sits across the channel in rows d and h, pin 1 at the top right, USB to the left', () => {
   const at = (pin: number) => holeName(pinHole(NANO, pin, 10));
-  assert.deepEqual([1, 15, 16, 30].map(at), ['g10', 'g24', 'c24', 'c10']);
+  assert.deepEqual([1, 15, 16, 30].map(at), ['d24', 'd10', 'h10', 'h24']);
   const entry = catalog.entry('ARDUINO-NANO')!;
   const named = (name: string) => at(entry.pins.find((p) => p.name === name)!.number);
-  assert.deepEqual(['D1', 'D12', 'D13', 'VIN', '5V', 'GND', 'GND2'].map(named), ['g10', 'g24', 'c24', 'c10', 'c13', 'c11', 'g13']);
+  assert.deepEqual(['D1', 'D12', 'D13', 'VIN', '5V', 'GND', 'GND2'].map(named), ['d24', 'd10', 'h10', 'h24', 'h21', 'h23', 'd21']);
   const covered = new Set(coveredHoles(NANO, 10).map(holeName));
   // Under the board: the middle rows, and the columns past either end of its pins.
-  for (const h of ['d10', 'e17', 'f24', 'c9', 'g25', 'e25']) assert.ok(covered.has(h), h);
-  // Rows a, b and h to j stay free, and so do the holes of the pins themselves.
-  for (const h of ['b10', 'a17', 'h24', 'j9', 'c10', 'g24', 'c8', 'g26']) assert.ok(!covered.has(h), h);
+  for (const h of ['g10', 'e17', 'f24', 'd9', 'h25', 'e25']) assert.ok(covered.has(h), h);
+  // Rows a to c, i and j stay free, and so do the holes of the pins themselves.
+  for (const h of ['b10', 'c17', 'i24', 'j9', 'd10', 'h24', 'd8', 'h26']) assert.ok(!covered.has(h), h);
 });
 
 test('schematics name it Arduino Nano or Nano', () => {
@@ -83,9 +83,9 @@ test('a Nano powers its own circuit over USB: no bench supply, its ground pin fe
   assert.deepEqual(stillToDo(c, catalog), []);
   assert.deepEqual(electricalChecks(c, catalog), []);
   const { placement, steps } = build(c);
-  assert.deepEqual(placement.supplies, [{ net: 'N3', volts: 0, rail: 'top-', by: 'U1' }]);
-  // The board goes in first, at the left.
-  assert.equal(placement.ics[0].ref, 'U1');
+  assert.deepEqual(placement.supplies, [{ net: 'N3', volts: 0, rail: 'bottom-', by: 'U1' }]);
+  // The board goes in first, at the left end.
+  assert.deepEqual([placement.ics[0].ref, placement.ics[0].startCol], ['U1', 1]);
   // Its GND pin's strip has a wire to a blue rail.
   const gnd = placement.ics[0].pins.find((p) => p.name === 'GND')!.hole;
   assert.ok(placement.jumpers.some((j) => j.purpose === 'rail-tap' && [j.from, j.to].some((p) => p.kind === 'hole' && p.col === gnd.col)));
@@ -95,7 +95,8 @@ test('a Nano powers its own circuit over USB: no bench supply, its ground pin fe
   assert.ok(!kit.some((k) => k.startsWith('Bench supply')), kit.join(', '));
   const place = steps.find((s) => s.title === 'Place U1 (Arduino Nano)')!;
   assert.equal(place.group, 'Chips');
-  assert.ok(place.notes.some((n) => n.includes('USB socket to the right')));
+  assert.ok(place.notes[0].includes('at the left end of the breadboard') && place.notes[0].includes('USB socket facing out'));
+  assert.ok(place.notes.includes('Pin D12 goes in d1, at the top left, by the USB socket, and D13 in h1, below it.'), place.notes.join(' | '));
   const on = steps.find((s) => s.title === 'Power on')!;
   assert.equal(on.detail, 'USB');
   assert.ok(on.notes[0].startsWith('Upload your program to U1'));
@@ -111,8 +112,8 @@ test("an LED on the board's 5 V is said to light, and the 5 V rail comes from th
   assert.deepEqual(electricalChecks(c, catalog), []);
   const { placement, steps } = build(c);
   assert.deepEqual(placement.supplies, [
-    { net: 'P', volts: 5, rail: 'top+', by: 'U1' },
-    { net: 'G', volts: 0, rail: 'top-', by: 'U1' },
+    { net: 'P', volts: 5, rail: 'bottom+', by: 'U1' },
+    { net: 'G', volts: 0, rail: 'bottom-', by: 'U1' },
   ]);
   assert.deepEqual(steps.at(-1)!.finish!.leds, { D1: { kind: 'on' } });
 });
@@ -151,12 +152,61 @@ test('with a bench supply as well, the bench gives its own voltage and both grou
   assert.deepEqual(electricalChecks(c, catalog), []);
   const { placement, steps } = build(c);
   assert.deepEqual(placement.supplies, [
-    { net: '+9V', volts: 9, rail: 'top+' },
-    { net: 'GND', volts: 0, rail: 'top-' },
+    { net: '+9V', volts: 9, rail: 'bottom+' },
+    { net: 'GND', volts: 0, rail: 'bottom-' },
   ]);
+  // The board's ground pin is in the bottom half, so the leads go there too: with them on the top
+  // rails there would be a bridge for each.
+  assert.ok(placement.jumpers.filter((j) => j.purpose === 'rail-bridge').length <= 1);
   const kit = steps[0].kit!.map((k) => k.label);
   assert.ok(kit.includes('Bench supply, +9 V') && kit.includes('USB cable, Mini-B'), kit.join(', '));
   assert.equal(steps.find((s) => s.title === 'Power on')!.detail, 'Bench supply and USB');
+});
+
+test('a board keeps the left end, its USB socket clear: parts, other chips and bridges go past it', () => {
+  // An LED on each side of the board, and a 595 fed from its 5 V.
+  const c = circuit(
+    [
+      { name: 'O', pins: ['U1.D2', 'R1.1'] },
+      { name: 'L', pins: ['R1.2', 'D1.A'] },
+      { name: 'V', pins: ['U1.5V', 'U2.VCC', "U2.SRCLR'"] },
+      { name: 'G', pins: ['D1.K', 'U1.GND', 'U2.GND', "U2.OE'", 'D2.K'] },
+      { name: 'S', pins: ['U1.D11', 'U2.SER'] },
+      { name: 'C', pins: ['U1.D13', 'U2.SRCLK'] },
+      { name: 'Q', pins: ['U2.QB', 'R2.1'] },
+      { name: 'M', pins: ['R2.2', 'D2.A'] },
+      { name: 'K', pins: ['U1.D8', 'U2.RCLK'] },
+    ],
+    [],
+    [{ ref: 'U2', kind: 'ic', part: 'SN74HC595N' }, { ref: 'R2', kind: 'resistor', value: '330' }, { ref: 'D2', kind: 'led', value: 'green' }],
+  );
+  for (const part of ['ARDUINO-NANO', 'RPI-PICO']) {
+    const names: Record<string, string> = { 'U1.D2': 'U1.GP2', 'U1.5V': 'U1.3V3', 'U1.D11': 'U1.GP19', 'U1.D13': 'U1.GP18', 'U1.D8': 'U1.GP17' };
+    const own: Circuit =
+      part === 'ARDUINO-NANO' ? c : { ...c, parts: c.parts.map((p) => (p.ref === 'U1' ? { ...p, part } : p)), nets: c.nets.map((n) => ({ ...n, pins: n.pins.map((p) => names[p] ?? p) })) };
+    const { placement, steps } = build(own);
+    const [board, chip] = placement.ics;
+    assert.deepEqual([board.ref, board.startCol], ['U1', 1], part);
+    const last = Math.max(...board.pins.map((p) => p.hole.col));
+    assert.ok(chip.startCol > last + 1, part);
+    // The bridges are past everything else, not over the board.
+    const bridges = placement.jumpers.filter((j) => j.purpose === 'rail-bridge');
+    const used = Math.max(...placement.ics.flatMap((i) => i.pins.map((p) => p.hole.col)), ...placement.parts.flatMap((p) => p.legs.map((l) => l.hole.col)));
+    assert.ok(bridges.length > 0 && bridges.every((j) => j.from.col === j.to.col && j.from.col > used), `${part}: ${bridges.map((j) => j.from.col)} past ${used}`);
+    // The step says which way each one carries the supply.
+    for (const j of bridges) {
+      const step = steps.find((s) => s.item?.type === 'jumper' && s.item.id === j.id)!;
+      const from = j.from.kind === 'rail' ? railHalf(j.from.rail) : '';
+      assert.ok(step.notes[0].startsWith(`This carries the supply from the ${from} rail`), step.notes[0]);
+    }
+  }
+});
+
+test('on a half-size board too the Nano starts at column 1 and a small circuit fits beside it', () => {
+  const c = blink();
+  const placement = placeCircuit(c, catalog, HALF_400);
+  assert.deepEqual(verifyPlacement(c, catalog, placement), []);
+  assert.equal(placement.ics[0].startCol, 1);
 });
 
 test('the board power pins must not meet another supply, and its ground has to be the circuit ground', () => {

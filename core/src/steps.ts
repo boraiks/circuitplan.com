@@ -18,6 +18,8 @@ import type { BandColor } from './bands.ts';
 import { lineCrosses, partFootprint } from './bodies.ts';
 import { expected } from './expect.ts';
 import type { LedBehaviour } from './expect.ts';
+import { leadEnds } from './leads.ts';
+import type { LeadEnd } from './leads.ts';
 import { compareRefs, MOUNTS } from './mounting.ts';
 import { listed } from './naming.ts';
 import { bodyOf } from './packages.ts';
@@ -59,6 +61,8 @@ export interface BuildStep {
   item?: { type: 'ic' | 'part' | 'jumper'; id: string };
   targets: Point[];
   checklist?: string[];
+  // Power on: the leads of the supply or battery, and the boards (their refs) a USB cable goes into.
+  power?: { leads: LeadEnd[]; usb: string[] };
   // The parts list (first step only), and what this step uses.
   kit?: KitItem[];
   need?: KitItem;
@@ -251,7 +255,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
       title: j.from.kind === 'rail' && j.from.rail.endsWith('+') ? 'Join the red rails' : 'Join the blue rails',
       detail: wireDetail(j, placement),
       at: [pointLabel(j.from, placement), pointLabel(j.to, placement)],
-      notes: ['This carries the supply from the top rail to the bottom one.', ...notesOf(j)],
+      notes: [`This carries the supply from the ${j.from.kind === 'rail' && railHalf(j.from.rail) === 'bottom' ? 'bottom rail to the top one' : 'top rail to the bottom one'}.`, ...notesOf(j)],
       item: { type: 'jumper', id: j.id },
       need: wireItem(j, placement),
       targets: [j.from, j.to],
@@ -290,7 +294,9 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
         detail: entry.description,
         at: footOf(ic.pins.map((p) => p.hole)),
         notes: [
-          'It straddles the center channel, with its USB socket to the right.',
+          ic.startCol === 1
+            ? 'It straddles the center channel at the left end of the breadboard, its USB socket facing out over the edge, so that the cable stays off the breadboard.'
+            : 'It straddles the center channel, with its USB socket to the left.',
           `${corner.first.said} goes in ${at(corner.first.pin)}, ${corner.first.where}, and ${corner.second.pin} in ${at(corner.second.pin)}, ${corner.second.where}.`,
           'Press it down evenly along both rows, a little at a time, so no pin bends.',
           ...(entry.note ? [entry.note] : []),
@@ -513,6 +519,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     checklist,
   });
 
+  const leads = leadEnds(placement, bench, cellLeads);
   steps.push({
     group: 'Check',
     title: 'Power on',
@@ -525,12 +532,15 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     notes: [
       ...cells.joins.map((legs) => `Join ${listed(legs)}: the ${batteryWord} sit in a row, as in a battery holder.`),
       ...(boards.length ? [`Upload your program to ${listed(boards.map((ic) => ic.ref))} first: its pins do what the program says.`] : []),
+      ...(leads.length ? ['Any hole along the same rail works.'] : []),
+      ...(bench.length ? ['Leads that end in clips don\'t fit a hole: put a short wire in it and clip onto that.'] : []),
       ...(boards.length && bench.length ? ['Plug in the USB cable before you switch on the supply.'] : []),
       bench.length || boards.length || !cellLeads.length
         ? 'If anything gets hot or smells, switch off at once and check the steps again.'
         : `If anything gets hot or smells, take the ${batteryWord} off at once and check the steps again.`,
     ],
-    targets: [],
+    targets: leads.map((l) => l.at),
+    power: { leads, usb: boards.map((ic) => ic.ref) },
     need: bench.length ? { kind: 'supply', label: `Bench supply, ${supplyText}`, count: 1 } : cellLeads.length ? batteryItem(batteries[0].value) : usb(boards[0]),
   });
 
@@ -560,7 +570,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
   const chips = placement.ics.filter((ic) => !catalog.entry(ic.part)!.family).length;
   if (chips) look.push(chips === 1 ? "The chip's notch faces left." : "Every chip's notch faces left.");
   for (const ic of boards) {
-    look.push(besideRefs.has(ic.ref) ? `Each wire from ${ic.ref} is in its socket, and the program on it is the one you want.` : `${ic.ref} has its USB socket to the right, and the program on it is the one you want.`);
+    look.push(besideRefs.has(ic.ref) ? `Each wire from ${ic.ref} is in its socket, and the program on it is the one you want.` : `${ic.ref} has its USB socket to the left, and the program on it is the one you want.`);
   }
   if (flat.length) look.push(`The flat side of each ${flat.every((e) => isThreeLegged(e.family)) ? 'transistor' : 'small part with three legs'} faces you.`);
   if (placement.ics.some((ic) => ic.package.type === 'TO-220' || ic.package.type === 'TO-225')) look.push('The printed side of each power part faces you, with the metal at the back.');
@@ -587,8 +597,8 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
 
 // Two pins at one end of a controller board on the breadboard, to line it up by.
 const CORNERS: Partial<Record<PackageType, { first: { pin: string; said: string; where: string }; second: { pin: string; where: string } }>> = {
-  NANO: { first: { pin: 'D1', said: 'Pin D1 (TX)', where: 'at the bottom left' }, second: { pin: 'VIN', where: 'above it' } },
-  PICO: { first: { pin: 'GP0', said: 'Pin 1 (GP0)', where: 'at the top right, by the USB socket' }, second: { pin: 'VBUS', where: 'below it' } },
+  NANO: { first: { pin: 'D12', said: 'Pin D12', where: 'at the top left, by the USB socket' }, second: { pin: 'D13', where: 'below it' } },
+  PICO: { first: { pin: 'GP0', said: 'Pin 1 (GP0)', where: 'at the bottom left, by the USB socket' }, second: { pin: 'VBUS', where: 'above it' } },
 };
 
 // Parts whose number says which one it is, so it is in the title of their step.
@@ -611,8 +621,8 @@ const FACES: Record<PackageType, string> = {
   SPEAKER: 'pins are in e and f, either side of the channel',
   DIPSW4: 'side marked ON is away from you',
   DIPSW8: 'side marked ON is away from you',
-  NANO: 'USB socket is on the right',
-  PICO: 'USB socket is on the right',
+  NANO: 'USB socket is on the left',
+  PICO: 'USB socket is on the left',
   UNO: 'lies to the left of the breadboard, with its USB socket at the far left',
   DEVKITC: 'lies to the left of the breadboard, with its USB socket at the far left',
   'DEVKIT-V1': 'lies to the left of the breadboard, with its USB socket at the far left',

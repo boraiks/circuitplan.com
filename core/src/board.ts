@@ -78,6 +78,14 @@ export type Point = Hole | RailHole | Socket;
 // Real rails leave a gap after every fifth hole: no rail hole sits next to columns 6, 12, 18 and on.
 export const isRailHoleColumn = (col: number): boolean => (col - 1) % 6 !== 5;
 
+// The column of the nearest real rail hole.
+export function railColumn(col: number): number {
+  for (let d = 0; ; d++) {
+    if (isRailHoleColumn(col + d)) return col + d;
+    if (isRailHoleColumn(col - d)) return col - d;
+  }
+}
+
 export const hole = (col: number, row: RowLetter): Hole => ({ kind: 'hole', col, row });
 export const railHole = (rail: RailName, col: number): RailHole => ({ kind: 'rail', rail, col });
 

@@ -12,7 +12,7 @@ const STEP_MS = 1600;
 const DONE_MS = 3800;
 
 // A hole as it is, a rail by its colour alone: the card is small.
-const short = (at: string) => at.replace(/^(?:top|bottom) (red|blue) rail.*$/, '$1 rail');
+const short = (at: string) => at.replace(/(?:top|bottom) (red|blue) rail.*$/, '$1 rail');
 
 // How it works, step 3, in the real 3D guide: the first example built part by part, each
 // one landing on its green rings, with the step card beside it as the guide shows it. The
@@ -22,7 +22,7 @@ export function BuildDemo() {
   const { placement, steps } = useMemo(() => prepare(examples[0].circuit, { board: HALF_400, centred: true }), []);
   // The empty board, every step that puts something on it, and the finished board; not the
   // checks before power.
-  const shown = useMemo(() => steps.flatMap((s, i) => (i === 0 || s.item || s.finish ? [i] : [])), [steps]);
+  const shown = useMemo(() => steps.flatMap((s, i) => (i === 0 || s.item || s.power || s.finish ? [i] : [])), [steps]);
   const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const [at, setAt] = useState(() => (reduce ? Math.max(0, shown.findIndex((i) => steps[i].item?.type === 'part')) : 0));
   const [near, setNear] = useState(false);
@@ -77,7 +77,7 @@ export function BuildDemo() {
             </span>
           )}
           <span className="b3-title">{step.title}</span>
-          {finish ? <span className="b3-see">{finish.see[0]}</span> : step.at.length > 0 && <span className="b3-at">{step.at.map(short).join(' → ')}</span>}
+          {finish ? <span className="b3-see">{finish.see[0]}</span> : step.at.length > 0 && <span className="b3-at">{step.at.map(short).join(step.power ? ' · ' : ' → ')}</span>}
         </div>
         <span className="b3-track">
           <i style={{ width: `${((index + 1) / steps.length) * 100}%` }} />

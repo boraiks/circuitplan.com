@@ -35,12 +35,12 @@ const blink = () =>
     { name: 'N3', pins: ['D1.K', 'U1.GND'] },
   ]);
 
-test('the Pico sits across the channel in rows c and h, pin 1 at the top right, USB to the right', () => {
+test('the Pico sits across the channel in rows c and h, pin 1 at the bottom left, USB to the left', () => {
   const at = (pin: number) => holeName(pinHole(PICO, pin, 10));
-  assert.deepEqual([1, 20, 21, 40].map(at), ['c29', 'c10', 'h10', 'h29']);
+  assert.deepEqual([1, 20, 21, 40].map(at), ['h10', 'h29', 'c29', 'c10']);
   const entry = catalog.entry('RPI-PICO')!;
   const named = (name: string) => at(entry.pins.find((p) => p.name === name)!.number);
-  assert.deepEqual(['GP0', 'GP15', 'GP16', 'VBUS', 'VSYS', 'GND', 'GND7', 'AGND'].map(named), ['c29', 'c10', 'h10', 'h29', 'h28', 'c27', 'h27', 'h22']);
+  assert.deepEqual(['GP0', 'GP15', 'GP16', 'VBUS', 'VSYS', 'GND', 'GND7', 'AGND'].map(named), ['h10', 'h29', 'c29', 'c10', 'c11', 'h12', 'c12', 'c17']);
   const covered = new Set(coveredHoles(PICO, 10).map(holeName));
   // Under the board: the rows between its pins. Its ends are only 1.37 mm past them.
   for (const h of ['d10', 'e20', 'f29', 'g15', 'd29', 'g10']) assert.ok(covered.has(h), h);
@@ -87,7 +87,7 @@ test('a Pico blink: the board goes in first, over USB, its ground feeding the ra
   assert.deepEqual(electricalChecks(c, catalog), []);
   const placement = placeCircuit(c, catalog);
   assert.deepEqual(verifyPlacement(c, catalog, placement), []);
-  assert.equal(placement.ics[0].ref, 'U1');
+  assert.deepEqual([placement.ics[0].ref, placement.ics[0].startCol], ['U1', 1]);
   assert.deepEqual(placement.supplies.map((s) => [s.volts, s.by]), [[0, 'U1']]);
   const steps = buildSteps(c, catalog, placement);
   const kit = steps[0].kit!.map((k) => k.label);
@@ -95,7 +95,7 @@ test('a Pico blink: the board goes in first, over USB, its ground feeding the ra
   const place = steps.find((s) => s.title === 'Place U1 (Raspberry Pi Pico)')!;
   const gp0 = holeName(placement.ics[0].pins.find((p) => p.name === 'GP0')!.hole);
   const vbus = holeName(placement.ics[0].pins.find((p) => p.name === 'VBUS')!.hole);
-  assert.ok(place.notes.includes(`Pin 1 (GP0) goes in ${gp0}, at the top right, by the USB socket, and VBUS in ${vbus}, below it.`), place.notes.join(' | '));
+  assert.ok(place.notes.includes(`Pin 1 (GP0) goes in ${gp0}, at the bottom left, by the USB socket, and VBUS in ${vbus}, above it.`), place.notes.join(' | '));
   assert.equal(steps.find((s) => s.title === 'Power on')!.detail, 'USB');
 });
 

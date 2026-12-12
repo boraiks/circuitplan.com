@@ -24,6 +24,8 @@ export interface UsbShape {
 // `inside` is drawn from within (THREE.BackSide), so the opening stays open.
 export function usbSocket(kit: ModelKit, s: UsbShape, shell: THREE.Material, inside: THREE.Material, tongue: THREE.Material): THREE.Group {
   const g = new THREE.Group();
+  // For the plug that goes into it (lead.ts).
+  g.userData.usb = s;
   const [w, h, r] = [s.width / 2, s.height / 2, Math.min(s.radius, s.width / 2, s.height / 2)];
   const outline = () => {
     const shape = new THREE.Shape();

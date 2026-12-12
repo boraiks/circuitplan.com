@@ -172,8 +172,8 @@ const SEEN: Record<DevicePackage, string> = {
   DIPSW8: 'Seen from above, the side marked ON at the top. Each switch joins the two pins above and below it.',
   RELAY: 'Seen from the top, the coil end on the left. The datasheet draws it from below.',
   SPEAKER: 'Either way round is the same.',
-  NANO: 'Seen from the top, the USB socket on the right.',
-  PICO: 'Seen from the top, the USB socket on the right.',
+  NANO: 'Seen from the top, the USB socket on the left.',
+  PICO: 'Seen from the top, the USB socket on the left.',
 };
 
 export function ReviewScreen() {

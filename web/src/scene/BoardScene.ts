@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { ALL_ROWS, BOTTOM_ROWS, DEFAULT_RAIL_ORDER, RAILS, TOP_ROWS, flatLine, holeName, isRailHoleColumn, railY, rowY } from '../../../core/src/board.ts';
+import { ALL_ROWS, BOTTOM_ROWS, DEFAULT_RAIL_ORDER, RAILS, TOP_ROWS, flatLine, holeName, isRailHoleColumn, railColumn, railHalf, railY, rowY } from '../../../core/src/board.ts';
 import type { Point, RailOrder } from '../../../core/src/board.ts';
 import { BESIDE, malePins, OUTLINE } from '../../../core/src/beside.ts';
 import type { LedBehaviour } from '../../../core/src/expect.ts';
@@ -26,6 +26,7 @@ import { drawMark } from '../mark.ts';
 import { buildChip } from './chip.ts';
 import { buildDevice, DEVICE_HEIGHT } from './device.ts';
 import { ModelKit } from './kit.ts';
+import { supplyLead, usbPlug } from './lead.ts';
 import { plainLegs } from './legs.ts';
 import { arch, archPoints, closest, springPath, springPoints, wire } from './metal.ts';
 import { buildPart, capacitanceText, LED_HEX } from './part.ts';
@@ -38,6 +39,11 @@ export type ViewMode = 'top' | 'tilted' | 'free';
 const ACCENT = 0x0e7a62;
 // A hole's name beside its ring, in screen pixels.
 const TAG_HEIGHT = 22;
+// The red and the blue of the rails, for plus and minus.
+const PLUS = 0xd93b3b;
+const MINUS = 0x2f6fd6;
+// A black wire.
+const BLACK = 0x222428;
 // Which leg is plus and which is minus on polarized parts.
 const POLARITY: Partial<Record<PlacedPart['kind'], Record<string, '+' | '-'>>> = {
   led: { A: '+', K: '-' },
@@ -49,8 +55,15 @@ const POLARITY: Partial<Record<PlacedPart['kind'], Record<string, '+' | '-'>>> =
   microphone: { '+': '+', '-': '-' },
 };
 
+// The board's long edges, in z.
+const BOARD_TOP = 5.5 - 10.25;
+const BOARD_BOTTOM = 5.5 + 10.25;
+
 const DROP_HEIGHT = 6;
 const MOVE_MS = 360;
+// How far out a USB plug starts, in line with its socket, and how long it takes to go in.
+const PLUG_AWAY = 5;
+const PLUG_MS = 1000;
 // A whole board clearing at once takes longer, so it is not over before it is seen.
 const CLEAR_MS = 900;
 // How long the picture takes to slide over for a board beside the breadboard.
@@ -202,7 +215,9 @@ function partTip(part: PlacedPart): Tip {
   }
 }
 
-const keyOf = (s: BuildStep | undefined) => (s?.item ? `${s.item.type}:${s.item.id}` : undefined);
+// The supply's leads and the USB cables, which go in together when the power goes on.
+const POWER = 'power';
+const keyOf = (s: BuildStep | undefined) => (s?.item ? `${s.item.type}:${s.item.id}` : s?.power ? POWER : undefined);
 // A pin beside the breadboard, by where it is.
 const pinKey = (x: number, z: number) => `${x.toFixed(2)},${z.toFixed(2)}`;
 // A wire to a board beside the breadboard, female-to-male to an ESP32, male-to-male to an Uno.
@@ -211,7 +226,25 @@ const toBoard = (j: PlacedJumper) => j.from.kind === 'socket' || j.to.kind === '
 interface Item {
   group: THREE.Group;
   materials: THREE.MeshStandardMaterial[];
+  moves: Move[];
+  // How long it takes, if not MOVE_MS.
+  ms?: number;
 }
+
+// How a thing goes in: from `away` of where it rests, and back out the same way.
+interface Move {
+  thing: THREE.Object3D;
+  rest: THREE.Vector3;
+  away: THREE.Vector3;
+}
+
+// Straight down onto its holes.
+const dropping = (thing: THREE.Object3D): Move => ({ thing, rest: thing.position.clone(), away: new THREE.Vector3(0, DROP_HEIGHT, 0) });
+
+// 1 is all the way out, 0 at rest.
+const moveTo = (items: readonly Item[], out: number): void => {
+  for (const { thing, rest, away } of items.flatMap((i) => i.moves)) thing.position.copy(rest).addScaledVector(away, out);
+};
 
 // Some parts, like an LED's lens, always are.
 function seeThrough(m: THREE.Material, on: boolean): void {
@@ -219,6 +252,8 @@ function seeThrough(m: THREE.Material, on: boolean): void {
   if (m.transparent !== transparent) m.needsUpdate = true;
   m.transparent = transparent;
 }
+
+const supplyColour = (volts: number): number => (volts > 0 ? PLUS : volts === 0 ? BLACK : MINUS);
 
 // What is in already, while the next item goes in: faint enough that the new one stands out, clear
 // enough to see where each part sits.
@@ -247,6 +282,9 @@ const TILTED = new THREE.Vector3(-18, 38, 55);
 const CAMERA_AWAY = 300;
 // The least room between a hole that is used and the edge of the picture.
 const EDGE = 1.2;
+// The corner of the picture that the Share button is in, with room for half a name beside and under
+// it, in pixels.
+const CORNER = { width: 140, height: 72 };
 // Free columns the start screen's demo shows past each end of the circuit.
 const DEMO_SPARE = 3;
 
@@ -280,7 +318,8 @@ export class BoardScene {
   private used: THREE.Vector3[] = [];
   // The names of this step's holes, each beside its ring and always the same size on screen.
   // `from` is the middle of what goes in: a tag stands on the far side of its hole from it.
-  private tags: { sprite: THREE.Sprite; at: THREE.Vector3; from: THREE.Vector3; width: number }[] = [];
+  // The name of a supply lead has no `from`: it is on the lead itself.
+  private tags: { sprite: THREE.Sprite; at: THREE.Vector3; from?: THREE.Vector3; width: number }[] = [];
   private tagMaterials = new Map<string, THREE.SpriteMaterial>();
   private marks:
     | {
@@ -309,6 +348,8 @@ export class BoardScene {
   private steps: BuildStep[] = [];
   private haloMap?: THREE.Texture;
   private swing = 0;
+  // Where the camera is when that is over.
+  private swingHome: THREE.Vector3 | undefined;
   private dimDone = true;
   private whole = false;
   // A demo of either kind: nothing to drag, tap or read beside the holes.
@@ -324,6 +365,11 @@ export class BoardScene {
   private besideType = new Map<string, BesidePackage>();
   // The breadboard columns the circuit uses.
   private cols: number[] = [];
+  // Where the names of the leads and USB cables go; what the picture has to hold of them; and
+  // whether they are on.
+  private powerTags: { name: string; colour: number; at: THREE.Vector3 }[] = [];
+  private powerUsed: THREE.Vector3[] = [];
+  private powerShown = false;
   private pan = 0;
   // Microcontroller boards, beside the breadboard or on it: never see-through while building, since
   // the wires go to their pins.
@@ -395,10 +441,11 @@ export class BoardScene {
 
   // Once around a little and back, to look the finished board over. Any touch ends it.
   private lookAround(): void {
-    cancelAnimationFrame(this.swing);
+    this.endSwing();
     if (this.demo || this.view === 'top' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const target = this.controls.target.clone();
     const home = this.camera.position.clone().sub(target);
+    this.swingHome = this.camera.position.clone();
     const began = performance.now();
     const LENGTH = 6500;
     const step = () => {
@@ -408,13 +455,25 @@ export class BoardScene {
       this.camera.lookAt(target);
       this.draw();
       if (t < 1) this.swing = requestAnimationFrame(step);
+      else this.swingHome = undefined;
     };
     this.swing = requestAnimationFrame(step);
   }
 
+  private endSwing(): void {
+    cancelAnimationFrame(this.swing);
+    this.swingHome = undefined;
+  }
+
   // The board as a picture on white, for a report, with the site's mark and address small in a
-  // strip under it, where they cover nothing.
+  // strip under it, where they cover nothing. Asked for while the picture still turns, it is taken
+  // from where that ends, with nothing cut off.
   picture(): string {
+    if (this.swingHome) {
+      this.camera.position.copy(this.swingHome);
+      this.camera.lookAt(this.controls.target);
+      this.endSwing();
+    }
     this.draw();
     const from = this.renderer.domElement;
     const mark = Math.round(Math.min(64, Math.max(20, Math.min(from.width, from.height) * 0.04)));
@@ -464,7 +523,7 @@ export class BoardScene {
     this.controls.enableDamping = false;
     this.controls.screenSpacePanning = true;
     this.controls.addEventListener('change', () => this.requestRender());
-    this.controls.addEventListener('start', () => cancelAnimationFrame(this.swing));
+    this.controls.addEventListener('start', () => this.endSwing());
 
     this.resize = new ResizeObserver(() => this.fit());
     this.resize.observe(host);
@@ -491,10 +550,10 @@ export class BoardScene {
   private handleLeave = () => this.onHover(null);
 
   private startAnimation(direction: 'down' | 'up', items: Item[]): void {
-    for (const { group } of items) group.position.y = direction === 'down' ? DROP_HEIGHT : 0;
+    moveTo(items, direction === 'down' ? 1 : 0);
     // What leaves fades on its way up.
     if (direction === 'up') for (const m of items.flatMap((i) => i.materials)) seeThrough(m, true);
-    this.anim = { direction, items, start: performance.now(), length: items.length > 1 ? CLEAR_MS : MOVE_MS };
+    this.anim = { direction, items, start: performance.now(), length: items.length > 1 ? CLEAR_MS : (items[0].ms ?? MOVE_MS) };
     cancelAnimationFrame(this.frame);
     this.frame = 0;
     this.animFrame = requestAnimationFrame(this.tick);
@@ -505,10 +564,8 @@ export class BoardScene {
     const a = this.anim;
     if (!a) return;
     cancelAnimationFrame(this.animFrame);
-    for (const { group } of a.items) {
-      group.position.y = 0;
-      if (a.direction === 'up') group.visible = false;
-    }
+    moveTo(a.items, 0);
+    if (a.direction === 'up') for (const { group } of a.items) group.visible = false;
     this.anim = undefined;
   }
 
@@ -518,9 +575,8 @@ export class BoardScene {
     if (!a) return;
     const t = Math.min(1, (performance.now() - a.start) / a.length);
     // Down: fast then settling. Up: a soft start, gone to nothing by the top.
-    const y = a.direction === 'down' ? DROP_HEIGHT * Math.pow(1 - t, 3) : DROP_HEIGHT * t * t;
-    for (const { group, materials } of a.items) {
-      group.position.y = y;
+    moveTo(a.items, a.direction === 'down' ? Math.pow(1 - t, 3) : t * t);
+    for (const { materials } of a.items) {
       if (a.direction === 'up') for (const m of materials) m.opacity = (m.userData.baseOpacity ?? 1) * (1 - t * t * (3 - 2 * t));
     }
     if (t >= 1) this.finishAnimation();
@@ -666,6 +722,7 @@ export class BoardScene {
     this.besideLeft = side ? BESIDE[side].left - OUTLINE[side].usb : undefined;
     this.besideKeys = new Set(placement.beside.map((b) => `ic:${b.ref}`));
     this.besideShown = this.besideKeys.size > 0;
+    this.powerShown = false;
     this.frameBounds();
     const top = new THREE.Box3();
     this.used = [...this.feet].flatMap(([key, feet]) => {
@@ -735,6 +792,7 @@ export class BoardScene {
 
     // Finish any move still running before the board changes again.
     this.finishAnimation();
+    if (!this.items.has(POWER)) this.addPower(steps.find((s) => s.power)?.power);
     const forward = index > this.lastIndex;
     const backward = this.lastIndex >= 0 && index < this.lastIndex;
     // Going back, what was put in after this step lifts off the board instead of vanishing.
@@ -744,7 +802,8 @@ export class BoardScene {
     this.showing = { current, all: showAll, leaving };
     this.alone = undefined;
     this.onHover(null);
-    for (const [key, item] of this.items) item.group.visible = showAll || key === current || done.has(key) || leaving.has(key);
+    const on = (key: string) => (showAll && key !== POWER) || key === current || done.has(key) || leaving.has(key);
+    for (const [key, item] of this.items) item.group.visible = on(key);
     this.paint();
 
     // Forward, the new item comes down onto its holes; back, the undone items go up and fade
@@ -764,8 +823,10 @@ export class BoardScene {
     this.mark(steps[index]);
 
     const besideShown = [...this.besideKeys].some((k) => showAll || k === current || done.has(k));
-    if (besideShown !== this.besideShown) {
+    const powerShown = current === POWER || done.has(POWER);
+    if (besideShown !== this.besideShown || powerShown !== this.powerShown) {
       this.besideShown = besideShown;
+      this.powerShown = powerShown;
       this.reframe(was >= 0 && !reduceMotion);
     }
 
@@ -803,7 +864,7 @@ export class BoardScene {
   }
 
   setView(view: ViewMode): void {
-    cancelAnimationFrame(this.swing);
+    this.endSwing();
     cancelAnimationFrame(this.pan);
     this.view = view;
     this.fit();
@@ -827,7 +888,7 @@ export class BoardScene {
     this.ledTimers.forEach(clearTimeout);
     this.haloMap?.dispose();
     cancelAnimationFrame(this.frame);
-    cancelAnimationFrame(this.swing);
+    this.endSwing();
     cancelAnimationFrame(this.pan);
     cancelAnimationFrame(this.hoverFrame);
     this.finishAnimation();
@@ -872,7 +933,7 @@ export class BoardScene {
     } else if (this.used.length) {
       // On a small screen: nothing that is used is past an edge, or under the buttons at the top.
       const shown = this.view === 'top' ? new THREE.Matrix4().makeRotationX(Math.PI / 2) : turn;
-      for (const p of this.besideShown ? [...this.used, ...this.besideUsed] : this.used) seen.expandByPoint(new THREE.Vector3(p.x - cx, p.y, p.z - cz).applyMatrix4(shown));
+      for (const p of [...this.used, ...(this.besideShown ? this.besideUsed : []), ...(this.powerShown ? this.powerUsed : [])]) seen.expandByPoint(new THREE.Vector3(p.x - cx, p.y, p.z - cz).applyMatrix4(shown));
       if (this.demo) {
         // A demo seen close: only what the circuit uses, in the middle, with some air.
         const air = EDGE * 1.6;
@@ -886,6 +947,21 @@ export class BoardScene {
         const halfW = halfH * (w / h);
         midX = Math.min(Math.max(0, seen.max.x + EDGE - halfW), seen.min.x - EDGE + halfW);
         if (free < 1) midY = Math.max(0, seen.max.y + EDGE - halfH * (2 * free - 1));
+        // The leads go out over the edge of the board, which is otherwise at the edge of the picture.
+        else if (this.powerShown) {
+          halfH = Math.max(halfH, (seen.max.y - seen.min.y) / 2 + EDGE);
+          midY = Math.max(0, seen.max.y + EDGE - halfH);
+          // Nor is a name under the Share button, in the corner: the picture moves down, and out when
+          // that would cut off the near side of the board.
+          const names = this.powerTags.map((t) => new THREE.Vector3(t.at.x - cx, t.at.y, t.at.z - cz).applyMatrix4(shown));
+          for (let pass = 0; pass < 20; pass++) {
+            const px = (2 * halfH) / h;
+            const corner = names.filter((p) => p.x > midX + halfH * (w / h) - CORNER.width * px);
+            midY = Math.max(midY, ...corner.map((p) => p.y - halfH + CORNER.height * px));
+            if (midY <= Math.max(0, seen.min.y - EDGE + halfH)) break;
+            halfH *= 1.02;
+          }
+        }
       }
     }
     const halfW = halfH * (w / h);
@@ -921,6 +997,10 @@ export class BoardScene {
     const part = key?.startsWith('part:') ? this.partsByRef.get(key.slice(5)) : undefined;
     const polarity = new Map((part?.legs ?? []).map((l) => [holeName(l.hole), POLARITY[part!.kind]?.[l.pin]]));
     this.tagHoles(targets.filter((p) => p.kind !== 'rail'), key, polarity);
+    // What puts the power on is named in its own step, and when it is picked.
+    if (key === POWER) {
+      for (const t of this.powerTags) this.addTag(t.name, t.colour, t.at);
+    }
   }
 
   // Names the holes a step uses, and a socket on a board beside the breadboard by what is printed
@@ -938,33 +1018,36 @@ export class BoardScene {
       const label = h.kind === 'socket' ? `${h.ref} ${h.mark}` : holeName(h);
       const sign = polarity.get(label);
       const name = label + (sign === '+' ? ' +' : sign === '-' ? ' −' : '');
-      const width = 12 + 9 * name.length;
-      let material = this.tagMaterials.get(name);
-      if (!material) {
-        const map = this.canvasTexture(width * 3, TAG_HEIGHT * 3, (ctx) => {
-          ctx.scale(3, 3);
-          ctx.fillStyle = sign === '+' ? '#d93b3b' : sign === '-' ? '#2f6fd6' : `#${ACCENT.toString(16).padStart(6, '0')}`;
-          ctx.beginPath();
-          ctx.roundRect(0, 0, width, TAG_HEIGHT, 6);
-          ctx.fill();
-          ctx.fillStyle = '#ffffff';
-          ctx.font = '700 14px "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(name, width / 2, TAG_HEIGHT / 2 + 0.5);
-        });
-        map.generateMipmaps = false;
-        map.minFilter = THREE.LinearFilter;
-        material = this.track(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
-        this.tagMaterials.set(name, material);
-      }
-      const sprite = new THREE.Sprite(material);
-      sprite.renderOrder = 10;
-      this.rings.add(sprite);
-      const at = new THREE.Vector3(...this.xzVec(h));
-      sprite.position.copy(at);
-      this.tags.push({ sprite, at, from, width });
+      this.addTag(name, sign === '+' ? PLUS : sign === '-' ? MINUS : ACCENT, new THREE.Vector3(...this.xzVec(h)), from);
     }
+  }
+
+  private addTag(name: string, colour: number, at: THREE.Vector3, from?: THREE.Vector3): void {
+    const width = 12 + 9 * name.length;
+    let material = this.tagMaterials.get(name);
+    if (!material) {
+      const map = this.canvasTexture(width * 3, TAG_HEIGHT * 3, (ctx) => {
+        ctx.scale(3, 3);
+        ctx.fillStyle = `#${colour.toString(16).padStart(6, '0')}`;
+        ctx.beginPath();
+        ctx.roundRect(0, 0, width, TAG_HEIGHT, 6);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 14px "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(name, width / 2, TAG_HEIGHT / 2 + 0.5);
+      });
+      map.generateMipmaps = false;
+      map.minFilter = THREE.LinearFilter;
+      material = this.track(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+      this.tagMaterials.set(name, material);
+    }
+    const sprite = new THREE.Sprite(material);
+    sprite.renderOrder = 10;
+    this.rings.add(sprite);
+    sprite.position.copy(at);
+    this.tags.push({ sprite, at, from, width });
   }
 
   // Keeps each tag next to its hole, the same size on screen at any zoom and from any side.
@@ -977,14 +1060,27 @@ export class BoardScene {
       const p = v.clone().project(this.camera);
       return new THREE.Vector2((p.x * w) / 2, (p.y * h) / 2);
     };
+    // The names of the leads, moved apart where the picture is so small that they would touch.
+    const aside = new Map<THREE.Sprite, number>();
+    const named = this.tags.filter((t) => !t.from).sort((a, b) => onScreen(a.at).x - onScreen(b.at).x);
+    named.slice(1).forEach((t, i) => {
+      const [one, other] = [onScreen(named[i].at), onScreen(t.at)];
+      const short = (named[i].width + t.width) / 2 + 4 - (other.x - one.x);
+      if (short <= 0 || Math.abs(other.y - one.y) > TAG_HEIGHT + 4) return;
+      aside.set(named[i].sprite, (aside.get(named[i].sprite) ?? 0) - short / 2);
+      aside.set(t.sprite, short / 2);
+    });
     for (const { sprite, at, from, width } of this.tags) {
       const here = onScreen(at);
       // Not on a demo board, nor for a hole that is out of view.
       sprite.visible = !this.demo && Math.abs(here.x) < w / 2 && Math.abs(here.y) < h / 2;
-      const way = here.clone().sub(onScreen(from));
-      if (way.length() < 1) way.set(0, -1);
-      way.normalize();
-      const off = way.multiplyScalar(0.5 / unit + 3 + (Math.abs(way.x) * width + Math.abs(way.y) * TAG_HEIGHT) / 2);
+      const off = new THREE.Vector2(aside.get(sprite) ?? 0, 0);
+      if (from) {
+        const way = here.clone().sub(onScreen(from));
+        if (way.length() < 1) way.set(0, -1);
+        way.normalize();
+        off.copy(way).multiplyScalar(0.5 / unit + 3 + (Math.abs(way.x) * width + Math.abs(way.y) * TAG_HEIGHT) / 2);
+      }
       const keepIn = (v: number, at0: number, room: number) => Math.max(-room, Math.min(room, at0 + v)) - at0;
       off.set(keepIn(off.x, here.x, w / 2 - width / 2 - 4), keepIn(off.y, here.y, h / 2 - TAG_HEIGHT / 2 - 4));
       sprite.scale.set(width * unit, TAG_HEIGHT * unit, 1);
@@ -1008,10 +1104,8 @@ export class BoardScene {
   private xz(p: Point): [number, number] {
     if (p.kind === 'hole') return [p.col, rowY(p.row)];
     if (p.kind === 'socket') return [p.col, p.y];
-    // Snap a rail end to the nearest real rail hole.
-    let col = p.col;
-    for (let d = 0; !isRailHoleColumn(col); d++) col = isRailHoleColumn(p.col + d) ? p.col + d : p.col - d;
-    return [col, railY(p.rail, this.rails)];
+    // A rail end is in the nearest real rail hole.
+    return [railColumn(p.col), railY(p.rail, this.rails)];
   }
 
   private track<T extends { dispose(): void }>(thing: T): T {
@@ -1036,7 +1130,7 @@ export class BoardScene {
     const signals = new Map<string, number>();
     return (net) => {
       const supply = placement.supplies.find((s) => s.net === net);
-      if (supply) return supply.volts > 0 ? 0xd93b3b : supply.volts === 0 ? 0x222428 : 0x2f6fd6;
+      if (supply) return supplyColour(supply.volts);
       if (!signals.has(net)) signals.set(net, SIGNAL_WIRES[signals.size % SIGNAL_WIRES.length]);
       return signals.get(net)!;
     };
@@ -1059,8 +1153,49 @@ export class BoardScene {
     const group = build(materials);
     group.userData.key = key;
     group.userData.tip = tip;
-    this.items.set(key, { group, materials });
+    this.items.set(key, { group, materials, moves: [dropping(group)] });
     this.scene.add(group);
+  }
+
+  // The leads of the supply and the USB cables, on the finished board. Each lead goes straight out
+  // over the edge its rails are at, two side by side.
+  // The leads come down into their holes; a plug slides into its socket, in line with it.
+  private addPower(power: BuildStep['power']): void {
+    this.powerTags = [];
+    this.powerUsed = [];
+    if (!power) return;
+    const moves: Move[] = [];
+    this.addItem(POWER, { title: 'Power', sub: '' }, (m) => {
+      const g = new THREE.Group();
+      const add = (model: { group: THREE.Group; mark: THREE.Vector3; far: THREE.Vector3 }, name: string, colour: number, sub: string) => {
+        model.group.userData.tip = { title: name, sub, swatch: `#${colour.toString(16).padStart(6, '0')}` } satisfies Tip;
+        g.add(model.group);
+        this.powerTags.push({ name, colour, at: model.mark });
+        this.powerUsed.push(model.far);
+      };
+      for (const { label, clip, volts, at } of power.leads) {
+        const half = railHalf(at.rail);
+        const hole = new THREE.Vector3(...this.xzVec(at));
+        this.powerUsed.push(hole);
+        const colour = supplyColour(volts);
+        const lead = supplyLead(this.kit, hole, half === 'top' ? 'far' : 'near', colour, m, { radius: WIRE_RADIUS, tip: WIRE_TIP, clip });
+        moves.push(dropping(lead.group));
+        add(lead, label, colour, `Into the ${half} ${at.rail.endsWith('+') ? 'red' : 'blue'} rail`);
+      }
+      for (const ref of power.usb) {
+        this.items.get(`ic:${ref}`)?.group.traverse((o) => {
+          if (!o.userData.usb) return;
+          o.updateWorldMatrix(true, false);
+          const plug = usbPlug(this.kit, o.userData.usb, m);
+          for (const thing of [plug.group, plug.mark, plug.far]) thing.applyMatrix4(o.matrixWorld);
+          const away = new THREE.Vector3(-1, 0, 0).transformDirection(o.matrixWorld).multiplyScalar(PLUG_AWAY);
+          moves.push({ thing: plug.group, rest: plug.group.position.clone(), away });
+          add(plug, 'USB', ACCENT, `To ${ref}`);
+        });
+      }
+      return g;
+    });
+    Object.assign(this.items.get(POWER)!, { moves, ...(power.usb.length ? { ms: PLUG_MS } : {}) });
   }
 
   private buildBoard(placement: Placement): void {
@@ -1072,8 +1207,8 @@ export class BoardScene {
     };
     const xmin = -0.5;
     const xmax = cols + 1.5;
-    const zmin = 5.5 - 10.25;
-    const zmax = 5.5 + 10.25;
+    const zmin = BOARD_TOP;
+    const zmax = BOARD_BOTTOM;
     // Real geometry: square openings that narrow into a funnel, with the spring clip at
     // the bottom, and the center channel cut in as a groove.
     const HOLE = 0.5; // opening at the surface

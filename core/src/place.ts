@@ -138,7 +138,8 @@ class NoFlatWay {
   }
 }
 
-// Columns 1-2 stay free for the wires that bridge the top rails to the bottom ones.
+// Columns 1-2 stay free for the wires that bridge the top rails to the bottom ones, unless a
+// controller board has that end of the breadboard (atTheEnd): they go past the circuit then.
 const FIRST_PART_COLUMN = 3;
 const IC_GAP = 3;
 // When the chips and other parts with fixed feet don't fit in a row with IC_GAP columns between
@@ -225,7 +226,12 @@ export function tangled(a: Point, b: Point, c: Point, d: Point): boolean {
   return close.length > 0 && !over(one) && !over(other);
 }
 
+// The columns the first chip is tried at.
+const IC_STARTS = [4, 5, 6, 7];
+
 interface Strategy {
+  // After a controller board at the end of the breadboard, the next chip starts as many columns
+  // further on as this is more than the least of IC_STARTS.
   icStart: number;
   order: 'radial-first' | 'axial-first' | 'by-ref' | 'chip-nets-first';
   rows: readonly RowLetter[];
@@ -287,6 +293,14 @@ const ROW_ORDERS: readonly (readonly RowLetter[])[] = [
   ['b', 'i', 'c', 'h', 'd', 'g', 'e', 'f'],
 ];
 const ORDERS: readonly Strategy['order'][] = ['radial-first', 'chip-nets-first', 'axial-first', 'by-ref'];
+
+// A controller board that goes into the breadboard (a Nano, a Pico) goes at its left end, where its
+// USB socket looks out over the edge: the plug and its cable are then beside the breadboard, not
+// on top of it. A board that lies on the table to the left has that end already.
+function atTheEnd(circuit: Circuit, catalog: Catalog): boolean {
+  const entries = circuit.parts.flatMap((p) => (p.kind === 'ic' && p.part ? (catalog.entry(p.part) ?? []) : []));
+  return entries.some(isController) && !entries.some((e) => isBeside(e.package.type));
+}
 
 // The top red rail takes the highest positive supply, the bottom one the negative supply or a
 // second positive one. Both blue rails are ground. A lower positive supply that a controller
@@ -505,9 +519,9 @@ export function scorePlacement(p: Placement): number {
   const partBodies = [...p.parts.flatMap((x) => partFootprint(x.kind, x.legs[0].hole, x.legs[1].hole) ?? []), ...p.ics.flatMap((ic) => (isChip(ic.package) ? [] : [packageBody(ic.package, ic.startCol)]))];
   let score = 0;
   // A bridge between the rails is still one more wire to cut and place, but it runs along the
-  // left edge, out of the way, so its length doesn't count. A flat wire costs its length, its
-  // bends and where it lies over another; with flat wires, one that had to stay a jumper wire
-  // costs a lot.
+  // left edge or past the circuit, out of the way, so its length doesn't count. A flat wire costs
+  // its length, its bends and where it lies over another; with flat wires, one that had to stay a
+  // jumper wire costs a lot.
   const flat = p.jumpers.filter((j) => j.path);
   score += W.cross * crossings(flat);
   for (const j of p.jumpers) {
@@ -577,7 +591,10 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
   }
 
   // 2. Chips, left to right, notch facing left.
-  let col = strategy.icStart;
+  const ended = atTheEnd(circuit, catalog);
+  const firstCol = ended ? 1 : FIRST_PART_COLUMN;
+  const start = ended ? 1 : strategy.icStart;
+  let col = start;
   // Close up: the right-most leg and body edge so far.
   let lastLeg = -Infinity;
   let lastEdge = -Infinity;
@@ -616,7 +633,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
     if (strategy.tight) {
       const legs = entry.pins.map((p) => pinHole(pack, p.number, 0).col);
       const [left] = bodyEnds(packageBody(pack, 0));
-      col = Math.max(strategy.icStart, lastLeg + (strategy.gap ?? IC_GAP) + 1 - Math.min(...legs), Math.ceil(lastEdge + ROOMY - left));
+      col = Math.max(start, lastLeg + (strategy.gap ?? IC_GAP) + 1 - Math.min(...legs), Math.ceil(lastEdge + ROOMY - left));
       lastLeg = col + Math.max(...legs);
       lastEdge = bodyEnds(packageBody(pack, col))[1];
     }
@@ -636,8 +653,14 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
     const body = packageBody(pack, startCol);
     state.bodies.push(body);
     if (!isChip(pack)) state.partBodies.push(body);
-    col += columnsOf(pack) + (strategy.gap ?? IC_GAP);
+    col += columnsOf(pack) + (strategy.gap ?? IC_GAP) + (ended && ics.length === 1 ? strategy.icStart - IC_STARTS[0] : 0);
   }
+  // What a board on the breadboard gives comes onto the rails on the side its pin is on.
+  supplies = supplies.map((s) => {
+    const pin = ics.find((ic) => ic.ref === s.by)?.pins.find((p) => netOfPin.get(`${s.by}.${p.name}`) === s.net);
+    const rail = pin && railFor(s.net, halfOf(pin.hole.row));
+    return rail ? { ...s, rail } : s;
+  });
 
   // 3. Two-legged parts.
   const mountOf = (p: Part): Mount => {
@@ -778,14 +801,14 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
     list = [];
     const add = (a: Hole, b: Hole) => list!.push([a, b], [b, a]);
     for (const row of strategy.rows) {
-      for (let c = FIRST_PART_COLUMN; c <= lastCol; c++) {
+      for (let c = firstCol; c <= lastCol; c++) {
         for (const span of mount.spans) {
           if (c + span <= lastCol) add(hole(c, row), hole(c + span, row));
         }
       }
     }
     if (mount.style === 'axial') {
-      for (let c = FIRST_PART_COLUMN; c <= lastCol; c++) {
+      for (let c = firstCol; c <= lastCol; c++) {
         for (const [top, bottom] of [['e', 'f'], ['d', 'g']] as [RowLetter, RowLetter][]) {
           if (mount.spans.includes(holeDistance(hole(c, top), hole(c, bottom)))) add(hole(c, top), hole(c, bottom));
         }
@@ -930,7 +953,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
   };
   // Of these pairs of ends, the one with the cheapest flat way, trying the likeliest first: once
   // the least a pair could cost is more than the best way found, no later pair can beat it.
-  const flatBest = <T extends { from: Point; to: Point }>(pairs: T[], minCol = FIRST_PART_COLUMN): { pair: T; route: FlatRoute } | undefined => {
+  const flatBest = <T extends { from: Point; to: Point }>(pairs: T[], minCol = firstCol): { pair: T; route: FlatRoute } | undefined => {
     const r = router;
     if (!r) return undefined;
     const sorted = pairs.map((pair) => ({ pair, bound: r.bound(pair.from, pair.to) })).sort((x, y) => x.bound - y.bound);
@@ -966,7 +989,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
       if (flat) {
         const near: Point[] = [];
         for (let d = 0; d < board.columns && near.length < 6; d++) {
-          for (const rc of d ? [c - d, c + d] : [c]) if (rc >= FIRST_PART_COLUMN && state.isFree(railHole(rail, rc))) near.push(railHole(rail, rc));
+          for (const rc of d ? [c - d, c + d] : [c]) if (rc >= firstCol && state.isFree(railHole(rail, rc))) near.push(railHole(rail, rc));
         }
         const found = flatBest(needHoles(key, net).flatMap((from) => near.map((to) => ({ from, to }))));
         if (found) {
@@ -1100,18 +1123,27 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
 
   // The supply leads clip onto one rail; bridge to any other rail of the same net that is used.
   // Each bridge gets its own column at the left edge, so the long wires don't lie on each other.
+  // With a controller board there, the columns past the circuit come first; on a board that is full
+  // to its other end, the one where the wire passes over the least.
   const bridges = () => {
     const bridgeCols = new Set<number>();
+    const all = Array.from({ length: board.columns }, (_, i) => i + 1);
+    const past = Math.max(state.maxCol, ...jumpers.flatMap((j) => [j.from.col, j.to.col]), ...state.bodies.map((b) => bodyEnds(b)[1] + ROOMY));
+    const over = (c: number) => wireCost(railHole('top+', c), railHole('bottom+', c), ics, isTaken, state.partBodies);
+    const columns = ended ? [...all.filter((c) => c > past), ...all.filter((c) => c <= past).sort((a, b) => over(a) - over(b) || b - a)] : all;
+    // The power pins of a Nano are on the near side: when the bottom rails need fewer bridges, the
+    // supply's leads go there.
+    if (ended) {
+      const below = supplies.map((s) => (s.by ? s : { ...s, rail: railFor(s.net, 'bottom') ?? s.rail }));
+      const needed = (leads: SupplyLead[]) => leads.reduce((n, s) => n + [...(usedRails.get(s.net) ?? [])].filter((r) => r !== s.rail).length, 0);
+      if (needed(below) < needed(supplies)) supplies = below;
+    }
     for (const lead of supplies) {
       for (const rail of usedRails.get(lead.net) ?? []) {
         if (rail === lead.rail) continue;
-        let c = 1;
-        while (
-          c <= board.columns &&
-          (bridgeCols.has(c) || !state.isFree(railHole(lead.rail, c)) || !state.isFree(railHole(rail, c)))
-        ) c++;
+        const c = columns.find((x) => !bridgeCols.has(x) && state.isFree(railHole(lead.rail, x)) && state.isFree(railHole(rail, x)));
+        if (c === undefined) throw new PlacementError('NO_ROOM', `No room to bridge ${lead.rail} to ${rail}.`);
         bridgeCols.add(c);
-        if (c > board.columns) throw new PlacementError('NO_ROOM', `No room to bridge ${lead.rail} to ${rail}.`);
         const [from, to] = [railHole(lead.rail, c), railHole(rail, c)];
         const route = router?.route(from, to, 1);
         if (router && !route) throw new NoFlatWay(lead.net);
@@ -1173,9 +1205,11 @@ export function placeCircuit(drawn: Circuit, catalog: Catalog, board: BoardProfi
   let packing: Pick<Strategy, 'gap' | 'tight'> = {};
   // The chips go in the order that keeps those wired together close.
   const chips = chipsByNets(circuit, catalog);
+  // A controller board always starts at the end: by itself, there is nothing to try.
+  const starts = atTheEnd(circuit, catalog) && circuit.parts.filter((p) => p.kind === 'ic').length === 1 ? IC_STARTS.slice(0, 1) : IC_STARTS;
   for (let i = 0; i < PACKINGS.length && !best; i++) {
     packing = PACKINGS[i];
-    for (const icStart of [4, 5, 6, 7]) {
+    for (const icStart of starts) {
       for (const order of ORDERS) {
         for (const rows of ROW_ORDERS) {
           const strategy: Strategy = { icStart, order, rows, ...packing, ...(chips ? { chips } : {}) };

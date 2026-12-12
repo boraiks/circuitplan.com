@@ -68,10 +68,11 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
           );
         }
         // A Raspberry Pi Pico: green, gold pads along both long edges, its chip square, the BOOTSEL
-        // button white, and the micro USB socket past the right end.
+        // button white, and the micro USB socket past the right end. It and the Nano below are turned
+        // half round: in the breadboard their USB socket is on the left.
         if (item.pack === 'PICO') {
           return (
-            <>
+            <g transform="rotate(180 30 22)">
               <rect x={4} y={9} width={50} height={26} rx={1} fill="#106b3a" />
               {[7, 12, 17, 22, 27, 32, 37, 42, 47, 52].map((x) => (
                 <g key={x} fill="#e0c278">
@@ -82,11 +83,11 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
               <rect x={20} y={16} width={12} height={12} rx={0.8} fill="var(--chip)" />
               <rect x={38} y={16.5} width={5} height={6} rx={0.8} fill="#eceae4" />
               <rect x={49} y={17.5} width={10} height={9} rx={1} fill="#c4c8cc" />
-            </>
+            </g>
           );
         }
         return (
-          <>
+          <g transform="rotate(180 30 22)">
             <rect x={4} y={8} width={52} height={28} rx={1.5} {...s} fill="#1d5f8a" stroke="#1d5f8a" />
             {[9, 15, 21, 27, 33, 39, 45].map((x) => (
               <g key={x} fill="#e0c278">
@@ -96,7 +97,7 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
             ))}
             <rect x={23} y={17} width={10} height={10} fill="var(--chip)" transform="rotate(45 28 22)" />
             <rect x={50} y={17} width={10} height={10} rx={1} fill="#c4c8cc" />
-          </>
+          </g>
         );
       case 'usb':
         return (

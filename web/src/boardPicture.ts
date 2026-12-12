@@ -64,7 +64,7 @@ async function paint(circuit: Circuit): Promise<string | null> {
   }
   const { scene } = painter;
   scene.setPlacement(prepared.placement);
-  // The last step: everything in, the LEDs as the finished circuit has them.
+  // The last step: everything in, the power connected, the LEDs as the finished circuit has them.
   scene.showStep(prepared.steps, prepared.steps.length - 1);
   // Which also sizes the picture to its box, so nothing waits for the page to be drawn.
   scene.setView('tilted');

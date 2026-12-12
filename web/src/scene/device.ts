@@ -53,9 +53,37 @@ const PICO_GOLD = '#d8b25a';
 
 const tube = (kit: ModelKit, points: THREE.Vector3[], material: THREE.Material) => wire(kit, points, material, { radius: 0.075, bend: 0.3 });
 
+interface Device {
+  pack: DevicePackage;
+  marking: string;
+  value?: string;
+  legs: DeviceLeg[];
+  drop?: number;
+}
+
+// A controller board is drawn below with its USB socket on the right, as its maker's drawing lies
+// when its print reads the right way up, and turned half round as a whole: in the breadboard the
+// socket is on the left.
 export function buildDevice(
   kit: ModelKit,
-  device: { pack: DevicePackage; marking: string; value?: string; legs: DeviceLeg[]; drop?: number },
+  device: Device,
+  materials: THREE.MeshStandardMaterial[],
+  legMaterial: LegMaterial,
+  mark?: (mesh: THREE.Object3D, leg: DeviceLeg) => void,
+  housing?: HousingMaterial,
+): THREE.Group {
+  if (device.pack !== 'NANO' && device.pack !== 'PICO') return drawDevice(kit, device, materials, legMaterial, mark, housing);
+  const twice = (ns: number[]) => Math.min(...ns) + Math.max(...ns);
+  const [x2, z2] = [twice(device.legs.map((l) => l.col)), twice(device.legs.map((l) => l.z))];
+  const board = drawDevice(kit, { ...device, legs: device.legs.map((l) => ({ ...l, col: x2 - l.col, z: z2 - l.z })) }, materials, legMaterial, mark, housing);
+  board.rotation.y = Math.PI;
+  board.position.set(x2, 0, z2);
+  return new THREE.Group().add(board);
+}
+
+function drawDevice(
+  kit: ModelKit,
+  device: Device,
   materials: THREE.MeshStandardMaterial[],
   legMaterial: LegMaterial,
   mark: (mesh: THREE.Object3D, leg: DeviceLeg) => void = () => {},
@@ -444,7 +472,7 @@ export function buildDevice(
       const [len, depth, thick, lift] = [51 / 2.54, 21 / 2.54, 1 / 2.54, 1.5];
       const top = lift + thick;
       const [left, back] = [x - len / 2, z - depth / 2];
-      // From that top view to the board as it lies here, USB socket on the right.
+      // From that top view to the board as it is drawn here, USB socket on the right.
       const sx = (ymm: number) => left + (51 - ymm) / 2.54;
       const sz = (xmm: number) => back + xmm / 2.54;
       const px = 100;
