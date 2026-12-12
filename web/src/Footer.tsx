@@ -4,16 +4,18 @@ import { inOrder, logoSrc, SPONSOR_PAGE, TO_SPONSOR } from './sponsors.ts';
 
 export { SOURCE_URL };
 const MAKER_URL = 'https://github.com/boraiks';
+const LINKEDIN_URL = 'https://www.linkedin.com/company/circuitplan';
 
 // Our own pages on GitHub open in a new tab and are told only that the visit came from
 // this site (its name, never the page or a circuit), so the repository's traffic page can
 // count visits from circuitplan.com. Links to anyone else's site send nothing.
 export const TO_GITHUB = { target: '_blank', rel: 'noopener', referrerPolicy: 'origin' } as const;
+const TO_OTHERS = { target: '_blank', rel: 'noopener noreferrer', referrerPolicy: 'no-referrer' } as const;
 
-// A link to our GitHub pages, with a small arrow saying it leaves the site.
-function Away({ href, children }: { href: string; children: string }) {
+// A link that leaves the site, with a small arrow saying so: to our GitHub pages unless `to` says otherwise.
+function Away({ href, to = TO_GITHUB, children }: { href: string; to?: typeof TO_GITHUB | typeof TO_OTHERS; children: string }) {
   return (
-    <a href={href} {...TO_GITHUB}>
+    <a href={href} {...to}>
       {children}
       <svg className="foot-away" viewBox="0 0 12 12" aria-hidden="true">
         <path d="M4.5 2.5h5v5M9.5 2.5l-7 7" />
@@ -52,6 +54,7 @@ export function Footer({ onExample, onDraw, onHow, onParts }: { onExample: () =>
               <Away href={`${SOURCE_URL}/issues`}>Report a problem</Away>
               <Away href={`${SOURCE_URL}/blob/main/LICENSE`}>AGPL-3.0 license</Away>
               <Away href={SPONSOR_PAGE}>Sponsor</Away>
+              <Away href={LINKEDIN_URL} to={TO_OTHERS}>LinkedIn</Away>
             </div>
           </nav>
         </div>
