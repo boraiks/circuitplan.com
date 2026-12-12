@@ -4,7 +4,8 @@ import { groupOrder } from '../../core/src/steps.ts';
 import type { BuildStep, KitItem } from '../../core/src/steps.ts';
 import { FinishTick } from './FinishTick.tsx';
 import { PartIcon } from './PartIcon.tsx';
-import { RailPicker } from './RailPicker.tsx';
+import { useUpright } from './phone.ts';
+import { edgesOf, RailPicker } from './RailPicker.tsx';
 import { WirePicker } from './WirePicker.tsx';
 import type { RailOrder } from '../../core/src/board.ts';
 import type { WireStyle } from '../../core/src/place.ts';
@@ -54,9 +55,13 @@ export function StepCard({ steps, index, onBack, onNext, rails, onRails, wires, 
     picker?.querySelector<HTMLButtonElement>('.edge[data-open] button')?.focus({ preventScroll: true });
   };
   const [checked, setChecked] = useState<Record<string, boolean>>({});
+  // A phone asks about the board on a screen of its own, before the parts.
+  const upright = useUpright();
+  const [told, setTold] = useState(!!rails);
+  const asking = index === 0 && upright && !told;
 
   return (
-    <section className="panel step-panel step-card" aria-live="polite">
+    <section className="panel step-panel step-card" aria-live="polite" data-first={index === 0 ? '' : undefined}>
       <div className="groups">
         {groups.map((g, i) => (
           <span key={g} className={`group${i === currentGroup ? ' current' : i < currentGroup ? ' done' : ''}`}>
@@ -78,8 +83,8 @@ export function StepCard({ steps, index, onBack, onNext, rails, onRails, wires, 
           </div>
         )}
         <div>
-          <h1 className="title">{step.title}</h1>
-          <div className="detail">{step.detail}</div>
+          <h1 className="title">{asking ? 'Your breadboard' : step.title}</h1>
+          <div className="detail">{asking ? 'So the pictures look like yours' : step.detail}</div>
         </div>
       </div>
 
@@ -109,9 +114,21 @@ export function StepCard({ steps, index, onBack, onNext, rails, onRails, wires, 
         )}
       </div>
 
-      {index === 0 && <RailPicker chosen={rails} onChoose={onRails} nudge={nudge} />}
-      {index === 0 && <WirePicker chosen={wires} onChoose={onWires} flat={flat} />}
-      {step.kit && (
+      {index === 0 && (asking || !upright) && (
+        <>
+          <RailPicker chosen={rails} onChoose={onRails} nudge={nudge} />
+          <WirePicker chosen={wires} onChoose={onWires} flat={flat} />
+        </>
+      )}
+      {index === 0 && upright && !asking && rails && (
+        <button className="board-told" onClick={() => setTold(false)}>
+          <span>
+            {edgesOf(rails).top === 'red' ? 'Red' : 'Blue'} at the top edge, {edgesOf(rails).bottom} at the bottom. {wires === 'flat' ? 'Flat' : 'Jumper'} wires.
+          </span>
+          <span className="board-change">Change</span>
+        </button>
+      )}
+      {step.kit && !asking && (
         <ul className="kit">
           {step.kit.map((k) => (
             <li key={k.kind + k.label + (k.colour ?? '')}>
@@ -163,8 +180,8 @@ export function StepCard({ steps, index, onBack, onNext, rails, onRails, wires, 
         <button className="btn back" onClick={onBack} disabled={index === 0}>
           Back
         </button>
-        <button className="btn next" onClick={!rails ? showPicker : last ? onNew : onNext}>
-          {last ? 'New schematic' : !rails ? 'Set up your board' : index === 0 ? 'Start building' : 'Next'}
+        <button className="btn next" onClick={!rails ? showPicker : asking ? () => setTold(true) : last ? onNew : onNext}>
+          {last ? 'New schematic' : asking ? 'Next' : !rails ? 'Set up your board' : index === 0 ? 'Start building' : 'Next'}
         </button>
       </div>
     </section>

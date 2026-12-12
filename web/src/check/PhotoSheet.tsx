@@ -36,8 +36,14 @@ export function PhotoSheet({ photo, look }: { photo: Photo; look?: { x: number; 
   }, []);
 
   const zoom = close ? 1.8 : 1;
-  const w = close ? Math.min(W, Math.max(W / zoom, (H / zoom) * shape)) : W;
-  const h = close ? Math.min(H, Math.max(H / zoom, W / zoom / shape)) : H;
+  // On a phone the room is often wide and low: there it is the photo's width that fills it, with the
+  // whole ring in sight.
+  const near = Math.min(W, H * shape, Math.max(Math.min(W / zoom, (H / zoom) * shape), 3 * (r ?? 0) * Math.max(1, shape)));
+  const [w, h] = !close
+    ? [W, H]
+    : isPhone()
+      ? [near, near / shape]
+      : [Math.min(W, Math.max(W / zoom, (H / zoom) * shape)), Math.min(H, Math.max(H / zoom, W / zoom / shape))];
   const keep = (v: number, size: number, all: number) => Math.min(all - size / 2, Math.max(size / 2, v));
   const [cx, cy] = [keep(centre.x, w, W), keep(centre.y, h, H)];
 

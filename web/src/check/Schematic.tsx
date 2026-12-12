@@ -1,4 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { isPhone } from '../phone.ts';
 import type { RefObject } from 'react';
 import type { Gate as GateKind } from '../../../core/src/catalog.ts';
 import { byPartNumber, GATE_REACH, markBoxes } from './schematic.ts';
@@ -566,6 +567,12 @@ export function labelSide(drawing: Drawing, g: PartGeo): 1 | -1 {
   return busy(1) <= busy(-1) ? 1 : -1;
 }
 
+// How big the drawing is on a phone when a part is asked about, in pixels for each of its units: its
+// values are 12 units high.
+const READABLE = 1;
+// And at most this much closer than all of it.
+const CLOSEST = 12;
+
 export function Schematic({ drawing, selection, connecting, connectFrom, asked, badges, onSelect, onPickPin, onMove, paper, onWire }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   // A part that is moved makes the paper bigger when it is dropped.
@@ -582,22 +589,28 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
   // Fully zoomed out, the view always follows the drawing (so a newly added part shows).
   const view = held ?? (zoom === 1 ? { x: (base.minX + base.maxX) / 2, y: (base.minY + base.maxY) / 2 } : centre);
 
+  // Once the student has zoomed, the zoom is theirs.
+  const zoomed = useRef(false);
   const fit = () => {
+    zoomed.current = true;
     setZoom(1);
     setCentre({ x: (base.minX + base.maxX) / 2, y: (base.minY + base.maxY) / 2 });
   };
-  const zoomBy = (f: number) =>
+  const zoomBy = (f: number) => {
+    zoomed.current = true;
     setZoom((z) => {
       if (z === 1) setCentre(ask ? { x: ask.x, y: ask.y } : { x: (base.minX + base.maxX) / 2, y: (base.minY + base.maxY) / 2 });
-      return z * f < 1.01 ? 1 : Math.min(5, z * f);
+      return z * f < 1.01 ? 1 : Math.min(Math.max(5, z), z * f);
     });
+  };
 
   // Zooms in or out around a place on the screen.
   const zoomAt = (x: number, y: number, next: number, from = { x, y }) => {
+    zoomed.current = true;
     const box = svgRef.current!.getBoundingClientRect();
     const [sx, sy] = [box.left + box.width / 2, box.top + box.height / 2];
     const fitted = Math.min(box.width / (base.maxX - base.minX), box.height / (base.maxY - base.minY));
-    const to = next < 1.01 ? 1 : Math.min(5, next);
+    const to = next < 1.01 ? 1 : Math.min(Math.max(5, zoom), next);
     const on = { x: view.x + (from.x - sx) / (fitted * zoom), y: view.y + (from.y - sy) / (fitted * zoom) };
     setZoom(to);
     setCentre(onSheet({ x: on.x - (x - sx) / (fitted * to), y: on.y - (y - sy) / (fitted * to) }));
@@ -606,11 +619,34 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
   const onSheet = (p: Pt): Pt => (paper ? { x: Math.min(base.maxX, Math.max(base.minX, p.x)), y: Math.min(base.maxY, Math.max(base.minY, p.y)) } : p);
 
   // Zoomed in, the view goes along with the questions.
-  const ask = drawing.parts.find((g) => g.key === asked);
+  const chosen = selection?.kind === 'part' ? (selection.key ?? selection.ref) : undefined;
+  const ask = drawing.parts.find((g) => g.key === asked) ?? (!paper && isPhone() ? drawing.parts.find((g) => g.key === chosen) : undefined);
   const [askX, askY] = [ask?.x, ask?.y];
   useEffect(() => {
     if (askX !== undefined && askY !== undefined) setCentre({ x: askX, y: askY });
-  }, [asked, askX, askY]);
+  }, [ask?.key, askX, askY]);
+
+  // A big drawing is too small to read on a phone: the part asked about or being changed is shown
+  // close up there, with what is around it. The whole drawing comes back when all are done.
+  const span = { w: base.maxX - base.minX, h: base.maxY - base.minY };
+  const part = ask && { w: ask.box.maxX - ask.box.minX, h: ask.box.maxY - ask.box.minY };
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!el || paper || zoomed.current || !isPhone()) return;
+    if (!part) return setZoom(1);
+    const closer = () => {
+      if (zoomed.current || !el.clientHeight) return;
+      const fitted = Math.min(el.clientWidth / span.w, el.clientHeight / span.h);
+      const whole = Math.min(el.clientWidth / (part.w + 90), el.clientHeight / (part.h + 50));
+      const to = Math.min(READABLE, whole) / fitted;
+      // All of it, when it is only a little smaller than that.
+      setZoom(to < 1.45 ? 1 : Math.min(CLOSEST, to));
+    };
+    closer();
+    const watch = new ResizeObserver(closer);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [ask?.key, part?.w, part?.h, span.w, span.h, paper]);
 
   // Wheel zoom on desktop (not passive, so the page doesn't scroll instead).
   const wheel = useRef<(e: WheelEvent) => void>(undefined);

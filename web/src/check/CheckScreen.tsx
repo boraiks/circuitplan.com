@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Circuit } from '../../../core/src/circuit.ts';
 import { electricalChecks } from '../../../core/src/checks.ts';
 import { pinsInWords } from '../../../core/src/describe.ts';
@@ -81,7 +81,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     // The drawing has to be there to change it. On a phone it may be further up.
     onWiring: () => {
       toDrawing();
-      if (isUpright()) document.querySelector('.main.check .sch')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      if (isUpright()) window.scrollTo({ top: 0, behavior: 'smooth' });
     },
   });
   const { drawing, edit, selection, select, joining, adding, setAdding, partPins } = ed;
@@ -182,12 +182,23 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const [least, most] = lookAt?.chip ? [0.1, 0.17] : lookAt?.gate ? [0.08, 0.13] : [0.05, 0.1];
   const look = spot && { ...spot, wide: Math.min(most, Math.max(least, (next / 1000) * 0.7)) };
 
-  // On a phone the sheet at the bottom must not cover the part it is about.
+  // On a phone the pictures fill what the question or the editor at the bottom leaves free
+  // (styles.css).
+  const main = useRef<HTMLElement>(null);
+  const below = asked ? 'question' : selection ? selection.kind : joining ? 'wire' : undefined;
+  useLayoutEffect(() => {
+    const card = below && main.current?.querySelector<HTMLElement>('.ask, .editor');
+    if (!card) return;
+    const measure = () => main.current?.style.setProperty('--ask', `${card.offsetHeight}px`);
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(card);
+    return () => watch.disconnect();
+  }, [below]);
+
+  // They are at the top of the page.
   useEffect(() => {
-    if (selection?.kind !== 'part' || !isUpright()) return;
-    const part = document.querySelector('.main.check .sch-selected')?.getBoundingClientRect();
-    const sheet = document.querySelector('.main.check .editor')?.getBoundingClientRect();
-    if (part && sheet && part.bottom + 24 > sheet.top) window.scrollBy({ top: part.bottom + 24 - sheet.top, behavior: 'smooth' });
+    if (selection && isUpright()) window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [selection]);
 
   const savePart = () => {
@@ -250,7 +261,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
 
   const shownViews = photo ? views : 'drawing';
   return (
-    <main className="main check">
+    <main className="main check" ref={main}>
       <section className="panel sch-panel" aria-label="Schematic">
         <div className="sch-bar">
           <div className="edit-tools" role="toolbar" aria-label="Change the drawing">
@@ -277,6 +288,19 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
             </button>
           </div>
           <UndoRedo ed={ed} />
+          {/* On a phone, while a part is asked about, instead of the tools: what stops the build is
+              told further down the page. */}
+          {asked && (
+            <button
+              className="sch-skip"
+              onClick={() => {
+                build();
+                setTimeout(() => document.querySelector('.main.check > .step-panel')?.scrollIntoView({ block: 'end', behavior: 'smooth' }));
+              }}
+            >
+              Skip and build
+            </button>
+          )}
           {photo && (
             <div className="views sch-views" role="group" aria-label="Show">
               {VIEWS.map((v) => (

@@ -14,6 +14,8 @@ interface Props {
   view: ViewMode;
   // Which rail is which colour on the student's board.
   rails?: RailOrder;
+  // How much of the bottom of the picture something covers, in pixels.
+  under?: number;
   // For the start screen; 'close' frames only what the circuit uses.
   demo?: boolean | 'close';
   // Filled with a way to take a picture of the board.
@@ -29,7 +31,7 @@ export function SceneView(props: Props) {
   return <No3D>{!props.demo && 'You can still build: every step names its holes.'}</No3D>;
 }
 
-function Scene({ placement, steps, index, view, rails, demo = false, shot, onFail }: Props & { onFail: () => void }) {
+function Scene({ placement, steps, index, view, rails, under = 0, demo = false, shot, onFail }: Props & { onFail: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<BoardScene | null>(null);
   const [hover, setHover] = useState<{ tip: Tip; x: number; y: number } | null>(null);
@@ -77,6 +79,10 @@ function Scene({ placement, steps, index, view, rails, demo = false, shot, onFai
   useEffect(() => {
     scene.current?.showStep(steps, index);
   }, [steps, index, ready]);
+
+  useEffect(() => {
+    scene.current?.setUnder(under);
+  }, [under, ready]);
 
   useEffect(() => {
     scene.current?.setView(view);

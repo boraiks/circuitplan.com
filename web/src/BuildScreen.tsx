@@ -1,6 +1,6 @@
 // The Build screen: the board in 3D and the step card beside it. Loaded when a circuit is built.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { RailOrder } from '../../core/src/board.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
 import type { Placement, WireStyle } from '../../core/src/place.ts';
@@ -9,6 +9,7 @@ import { BuildFeedback } from './BuildFeedback.tsx';
 import { flatFit, prepare } from './data.ts';
 import type { FlatFit, Prepared } from './data.ts';
 import { checkFlatFit } from './flatCheck.ts';
+import { isPhone, isUpright } from './phone.ts';
 import { SceneView } from './SceneView.tsx';
 import type { ViewMode } from './scene/BoardScene.ts';
 import { FINISH_MS } from './scene/finish.ts';
@@ -66,6 +67,28 @@ function useScreenAwake() {
   }, []);
 }
 
+// On a phone the step's card lies over the bottom of the board's picture. Its usual height is kept
+// free; this is how much more the steps with more to say cover, for the board to make room. A few
+// pixels are let be, so that the board stays where it is from step to step.
+function useUnder(index: number): number {
+  const [under, setUnder] = useState(0);
+  useLayoutEffect(() => {
+    const [scene, card] = ['.scene-panel', '.step-card'].map((c) => document.querySelector(`.main.build ${c}`));
+    if (!scene || !card) return;
+    const measure = () => {
+      const [s, c] = [scene.getBoundingClientRect(), card.getBoundingClientRect()];
+      const over = s.bottom - c.top - 16;
+      setUnder(index > 0 && isUpright() && over > 48 ? Math.round(Math.min(over, s.height * 0.45)) : 0);
+    };
+    const watch = new ResizeObserver(measure);
+    watch.observe(card);
+    watch.observe(scene);
+    measure();
+    return () => watch.disconnect();
+  }, [index]);
+  return under;
+}
+
 // Laying the circuit out can still fail for a circuit the Check screen let through (a board
 // too small, say). Then Build says so instead of breaking.
 export function BuildScreen({ circuit, from, shared, onBack, onNew }: { circuit: Circuit; from: string; shared: boolean; onBack: () => void; onNew: () => void }) {
@@ -118,7 +141,8 @@ export function BuildScreen({ circuit, from, shared, onBack, onNew }: { circuit:
 
 function BuildBoard({ circuit, shared, placement, steps, wires, onWires, flat, onNew }: { circuit: Circuit; shared: boolean; placement: Placement; steps: BuildStep[]; wires: WireStyle; onWires: (w: WireStyle) => void; flat: FlatFit; onNew: () => void }) {
   const [index, setIndex] = useRememberedStep(`circuitplan:step:${circuit.title}`, steps.length);
-  const [view, setView] = useState<ViewMode>('tilted');
+  // Seen from above, a phone shows every hole and its row and column; the tilt hides some of them.
+  const [view, setView] = useState<ViewMode>(() => (isPhone() ? 'top' : 'tilted'));
   const [rails, setRails] = useState(keptRails);
   const shot = useRef<(() => string) | null>(null);
   useScreenAwake();
@@ -126,6 +150,7 @@ function BuildBoard({ circuit, shared, placement, steps, wires, onWires, flat, o
   // No further than the first step until the student has said what their board looks like.
   const last = rails ? steps.length - 1 : 0;
   const shown = Math.min(index, last);
+  const under = useUnder(shown);
   const back = useCallback(() => setIndex((i) => Math.max(0, i - 1)), [setIndex]);
   const next = useCallback(() => setIndex((i) => Math.min(last, i + 1)), [setIndex, last]);
   const chooseRails = (order: RailOrder) => {
@@ -168,7 +193,7 @@ function BuildBoard({ circuit, shared, placement, steps, wires, onWires, flat, o
   return (
     <main className="main build">
       <section className="panel scene-panel" aria-label="Breadboard">
-        <SceneView placement={placement} steps={steps} index={shown} view={view} rails={rails} shot={shot} />
+        <SceneView placement={placement} steps={steps} index={shown} view={view} rails={rails} under={under} shot={shot} />
         <ShareButton circuit={circuit} />
         {has3D && (
           <div className="views" role="group" aria-label="View">

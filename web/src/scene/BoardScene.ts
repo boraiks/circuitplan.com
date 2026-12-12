@@ -33,6 +33,8 @@ import { buildPart, capacitanceText, LED_HEX } from './part.ts';
 import { buildEsp32, ESP32_HEADER } from './esp32.ts';
 import { buildUno, UNO_SOCKET_TOP, UNO_TOP } from './uno.ts';
 import { FINISH_MS } from './finish.ts';
+import { nearSpan } from './follow.ts';
+import type { Span } from './follow.ts';
 
 export type ViewMode = 'top' | 'tilted' | 'free';
 
@@ -69,7 +71,8 @@ const CLEAR_MS = 900;
 // How long the picture takes to slide over for a board beside the breadboard.
 const PAN_MS = 650;
 
-const SIGNAL_WIRES = [0x1d9e75, 0xe8743b, 0x7f77dd, 0xf2f2ee, 0x3fa7d6];
+// None of them white: the board is.
+const SIGNAL_WIRES = [0x1d9e75, 0xe8743b, 0x7f77dd, 0xe3b41f, 0x3fa7d6];
 
 
 // Where each body starts and ends above the board, in pitches, as drawn below. A wire can
@@ -282,6 +285,8 @@ const TILTED = new THREE.Vector3(-18, 38, 55);
 const CAMERA_AWAY = 300;
 // The least room between a hole that is used and the edge of the picture.
 const EDGE = 1.2;
+// The outer lines of the rails, with some air.
+const BOARD_Z = { min: -4.1, max: 15.1 };
 // The corner of the picture that the Share button is in, with room for half a name beside and under
 // it, in pixels.
 const CORNER = { width: 140, height: 72 };
@@ -371,6 +376,12 @@ export class BoardScene {
   private powerUsed: THREE.Vector3[] = [];
   private powerShown = false;
   private pan = 0;
+  // On a phone: the columns of a long circuit that are shown, and how much of the bottom of the
+  // picture the step's card covers, in pixels.
+  private near: Span | undefined;
+  private under = 0;
+  // The letters of the rows, at the left edge of the picture.
+  private rowNames: HTMLElement | undefined;
   // Microcontroller boards, beside the breadboard or on it: never see-through while building, since
   // the wires go to their pins.
   private boards = new Set<string>();
@@ -525,7 +536,7 @@ export class BoardScene {
     this.controls.addEventListener('change', () => this.requestRender());
     this.controls.addEventListener('start', () => this.endSwing());
 
-    this.resize = new ResizeObserver(() => this.fit());
+    this.resize = new ResizeObserver(() => (this.cols.length && this.onPhone() ? this.reframe(false) : this.fit()));
     this.resize.observe(host);
 
     const canvas = this.renderer.domElement;
@@ -751,12 +762,67 @@ export class BoardScene {
   // breadboard once it is out.
   private frameBounds(): void {
     const left = this.besideShown ? this.besideLeft : undefined;
-    this.bounds = { minX: Math.min(...this.cols, ...(left === undefined ? [] : [left])) - 1.5, maxX: Math.max(...this.cols) + 1.5, minZ: -4.5, maxZ: 15.5 };
+    const all = { min: Math.min(...this.cols, ...(left === undefined ? [] : [left])) - 1.5, max: Math.max(...this.cols) + 1.5 };
+    this.near = this.onPhone() ? nearSpan(all, this.stepHoles().map((p) => p.x), this.columnsToRead(), this.near) : undefined;
+    const { min, max } = this.near ?? all;
+    this.bounds = { minX: min, maxX: max, minZ: -4.5, maxZ: 15.5 };
+  }
+
+  // What lies over the picture: the view buttons at its top, and the card at its bottom. Only a
+  // phone has something there.
+  private covered(): number {
+    return Number(getComputedStyle(this.host).getPropertyValue('--covered') || 0);
+  }
+
+  private coveredBelow(): number {
+    return this.onPhone() ? Number(getComputedStyle(this.host).getPropertyValue('--under') || 0) + this.under : 0;
+  }
+
+  private onPhone(): boolean {
+    return !this.demo && this.covered() > 0;
+  }
+
+  // As many columns as fit beside each other when the depth of the board fills the picture.
+  private columnsToRead(): number {
+    const [w, h] = [this.host.clientWidth || 1, this.host.clientHeight || 1];
+    return (this.seenDepth() / (1 - (this.covered() + this.coveredBelow() - this.under) / h)) * (w / h);
+  }
+
+  // In the tilted view the board's depth is foreshortened by the camera angle.
+  private seenDepth(): number {
+    const depth = this.bounds.maxZ - this.bounds.minZ;
+    return this.view === 'top' ? depth : depth * 0.55 + 5;
+  }
+
+  // The holes and sockets this step uses. Getting the parts ready, the last look and the finished
+  // board use none: they are about all of it.
+  private stepHoles(): THREE.Vector3[] {
+    const step = this.steps[this.lastIndex];
+    if (!step || step.finish) return [];
+    if (step.power) return this.powerUsed;
+    return step.targets.map((p) => new THREE.Vector3(...this.xzVec(p)));
+  }
+
+  // The middle of the picture. A phone that is zoomed in looks at what the step uses instead.
+  private lookFrom(): THREE.Vector3 {
+    const middle = new THREE.Vector3((this.bounds.minX + this.bounds.maxX) / 2, 0, (this.bounds.minZ + this.bounds.maxZ) / 2);
+    const holes = this.stepHoles();
+    if (this.camera.zoom < 1.05 || !holes.length || !this.onPhone()) return middle;
+    const { left, right, top, bottom } = this.camera;
+    const [across, up] = [0, 1].map((i) => new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, i));
+    return new THREE.Box3().setFromPoints(holes).getCenter(new THREE.Vector3()).addScaledVector(across, -(left + right) / 2).addScaledVector(up, -(top + bottom) / 2);
+  }
+
+  // How much of the bottom of the picture the card covers: the last steps have more to say.
+  setUnder(pixels: number): void {
+    if (pixels === this.under) return;
+    this.under = pixels;
+    if (this.cols.length && this.onPhone()) this.reframe(this.lastIndex > 0 && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   }
 
   // When a board beside the breadboard comes out, the picture slides over to make room for it,
-  // the breadboard moving aside as the board comes down; when it goes, back. The camera keeps
-  // its angle and zoom.
+  // the breadboard moving aside as the board comes down; when it goes, back. On a phone it slides to
+  // the holes of the step as well. The camera keeps its angle and zoom.
   private reframe(animate: boolean): void {
     cancelAnimationFrame(this.pan);
     const middle = () => new THREE.Vector3((this.bounds.minX + this.bounds.maxX) / 2, 0, (this.bounds.minZ + this.bounds.maxZ) / 2);
@@ -764,7 +830,8 @@ export class BoardScene {
     const [from, before, target, position] = [frame(), middle(), this.controls.target.clone(), this.camera.position.clone()];
     this.frameBounds();
     this.fit();
-    const [to, shift] = [frame(), middle().sub(before)];
+    // On a phone the picture goes back to where the step is, wherever a finger has moved it.
+    const [to, shift] = [frame(), this.onPhone() ? this.lookFrom().sub(target) : middle().sub(before)];
     const at = (e: number) => {
       const mix = (a: number, b: number) => a + (b - a) * e;
       Object.assign(this.camera, { left: mix(from.left, to.left), right: mix(from.right, to.right), top: mix(from.top, to.top), bottom: mix(from.bottom, to.bottom) });
@@ -824,7 +891,7 @@ export class BoardScene {
 
     const besideShown = [...this.besideKeys].some((k) => showAll || k === current || done.has(k));
     const powerShown = current === POWER || done.has(POWER);
-    if (besideShown !== this.besideShown || powerShown !== this.powerShown) {
+    if (besideShown !== this.besideShown || powerShown !== this.powerShown || this.onPhone()) {
       this.besideShown = besideShown;
       this.powerShown = powerShown;
       this.reframe(was >= 0 && !reduceMotion);
@@ -867,6 +934,7 @@ export class BoardScene {
     this.endSwing();
     cancelAnimationFrame(this.pan);
     this.view = view;
+    if (this.cols.length) this.frameBounds();
     this.fit();
     const cx = (this.bounds.minX + this.bounds.maxX) / 2;
     const cz = (this.bounds.minZ + this.bounds.maxZ) / 2;
@@ -878,6 +946,8 @@ export class BoardScene {
     else this.camera.position.copy(TILTED).setLength(CAMERA_AWAY).add(new THREE.Vector3(cx, 0, cz));
     this.camera.lookAt(cx, 0, cz);
     this.controls.enableRotate = view === 'free';
+    // One finger moves the board, where it doesn't turn it.
+    this.controls.touches.ONE = view === 'free' ? THREE.TOUCH.ROTATE : THREE.TOUCH.PAN;
     this.camera.zoom = 1;
     this.camera.updateProjectionMatrix();
     this.controls.update();
@@ -902,6 +972,7 @@ export class BoardScene {
     this.clear();
     this.renderer.dispose();
     this.renderer.domElement.remove();
+    this.rowNames?.remove();
   }
 
   // ---- layout and rendering ----
@@ -914,10 +985,7 @@ export class BoardScene {
     this.renderer.domElement.style.width = `${w}px`;
     this.renderer.domElement.style.height = `${h}px`;
     const width = this.bounds.maxX - this.bounds.minX;
-    const depth = this.bounds.maxZ - this.bounds.minZ;
-    // In the tilted view the board's depth is foreshortened by the camera angle.
-    const seenDepth = this.view === 'top' ? depth : depth * 0.55 + 5;
-    let halfH = (Math.max(seenDepth, width * (h / w)) / 2) * 1.06;
+    let halfH = (Math.max(this.seenDepth(), width * (h / w)) / 2) * 1.06;
     let [midX, midY] = [0, 0];
     // What the tilted camera sees of some points on the board.
     const turn = new THREE.Matrix4().lookAt(TILTED, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)).invert();
@@ -933,7 +1001,8 @@ export class BoardScene {
     } else if (this.used.length) {
       // On a small screen: nothing that is used is past an edge, or under the buttons at the top.
       const shown = this.view === 'top' ? new THREE.Matrix4().makeRotationX(Math.PI / 2) : turn;
-      for (const p of [...this.used, ...(this.besideShown ? this.besideUsed : []), ...(this.powerShown ? this.powerUsed : [])]) seen.expandByPoint(new THREE.Vector3(p.x - cx, p.y, p.z - cz).applyMatrix4(shown));
+      const used = [...this.used, ...(this.besideShown ? this.besideUsed : []), ...(this.powerShown ? this.powerUsed : [])];
+      for (const p of this.near ? used.filter((u) => u.x >= this.near!.min && u.x <= this.near!.max) : used) seen.expandByPoint(new THREE.Vector3(p.x - cx, p.y, p.z - cz).applyMatrix4(shown));
       if (this.demo) {
         // A demo seen close: only what the circuit uses, in the middle, with some air.
         const air = EDGE * 1.6;
@@ -941,12 +1010,22 @@ export class BoardScene {
         midX = (seen.min.x + seen.max.x) / 2;
         midY = (seen.min.y + seen.max.y) / 2;
       } else {
-        const free = 1 - Number(getComputedStyle(this.host).getPropertyValue('--covered') || 0) / h;
+        const [over, under] = [this.covered() / h, this.coveredBelow() / h];
+        const free = 1 - over - under;
+        const flat = this.view === 'top' && this.onPhone();
+        // From above, a phone has room for the whole depth of the board and nothing more.
+        if (flat && !this.under) halfH = Math.max((width * (h / w)) / 2, (BOARD_Z.max - BOARD_Z.min) / 2 / free);
         halfH = Math.max(halfH, ((seen.max.x - seen.min.x) / 2 + EDGE) * (h / w));
         if (free < 1) halfH = Math.max(halfH, ((seen.max.y - seen.min.y) / 2 + EDGE) / free);
         const halfW = halfH * (w / h);
         midX = Math.min(Math.max(0, seen.max.x + EDGE - halfW), seen.min.x - EDGE + halfW);
-        if (free < 1) midY = Math.max(0, seen.max.y + EDGE - halfH * (2 * free - 1));
+        // Nor is there an empty strip beside the end of the board, when the board is wider than that.
+        const ends = [(this.besideShown ? this.besideLeft : undefined) ?? -0.6, this.columns + 1.6];
+        if (flat && ends[1] - ends[0] > 2 * halfW) midX = Math.min(Math.max(midX, ends[0] - cx + halfW), ends[1] - cx - halfW);
+        if (free < 1) {
+          midY = Math.max(flat && !this.under ? halfH * (over - under) : 0, seen.max.y + EDGE - halfH * (1 - 2 * over));
+          if (under) midY = Math.min(midY, seen.min.y - EDGE + halfH * (1 - 2 * under));
+        }
         // The leads go out over the edge of the board, which is otherwise at the edge of the picture.
         else if (this.powerShown) {
           halfH = Math.max(halfH, (seen.max.y - seen.min.y) / 2 + EDGE);
@@ -1088,8 +1167,31 @@ export class BoardScene {
     }
   }
 
+  // The letters of the rows are printed at the two ends of the board. Seen from above, close, with
+  // only its middle in the picture, they stand at the left edge instead, each beside its row.
+  private placeRowNames(): void {
+    const { clientWidth: w, clientHeight: h } = this.host;
+    const on = (x: number, z: number) => {
+      const p = new THREE.Vector3(x, 0, z).project(this.camera);
+      return { x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h };
+    };
+    const apart = on(0, 1).y - on(0, 0).y;
+    const wanted = this.view === 'top' && !this.demo && this.columns > 0 && apart > 14 && on(0.1, 0).x < 4 && on(this.columns + 0.9, 0).x > w - 4;
+    if (!wanted && !this.rowNames) return;
+    if (!this.rowNames) {
+      this.rowNames = document.createElement('div');
+      this.rowNames.className = 'row-names';
+      this.rowNames.setAttribute('aria-hidden', 'true');
+      for (const r of ALL_ROWS) this.rowNames.append(Object.assign(document.createElement('span'), { textContent: r }));
+      this.host.append(this.rowNames);
+    }
+    this.rowNames.hidden = !wanted;
+    if (wanted) ALL_ROWS.forEach((r, i) => ((this.rowNames!.children[i] as HTMLElement).style.top = `${on(0, rowY(r)).y}px`));
+  }
+
   private draw(): void {
     this.placeTags();
+    this.placeRowNames();
     this.renderer.render(this.scene, this.camera);
   }
 

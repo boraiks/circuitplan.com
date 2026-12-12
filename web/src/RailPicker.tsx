@@ -9,7 +9,7 @@ const INK: Record<Colour, string> = { red: '#d93b3b', blue: '#2f6fd6' };
 const other = (c: Colour): Colour => (c === 'red' ? 'blue' : 'red');
 
 // The line nearest the board's edge: the first one at the top, the last one at the bottom.
-const edgesOf = (o: RailOrder): Edges => ({
+export const edgesOf = (o: RailOrder): { top: Colour; bottom: Colour } => ({
   top: o.top.split('-')[0] as Colour,
   bottom: o.bottom.split('-')[1] as Colour,
 });

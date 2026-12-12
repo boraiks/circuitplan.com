@@ -141,6 +141,10 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .scene-panel { position: relative; overflow: hidden; background: var(--stage); }
 .scene-host { position: absolute; inset: 0; }
 .scene-host canvas { display: block; touch-action: none; }
+/* In the colours of the board they stand on, which is white in the dark theme too. */
+.row-names { position: absolute; inset: 0 auto 0 0; width: 20px; pointer-events: none; }
+.row-names[hidden] { display: none; }
+.row-names span { position: absolute; left: 3px; width: 17px; height: 17px; margin-top: -8.5px; border-radius: 5px; background: rgba(255, 255, 255, 0.92); color: #5c6168; font-size: 13px; font-weight: 600; line-height: 16px; text-align: center; }
 /* Instead of the picture, where 3D can't be shown. */
 .no-3d { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 20px; text-align: center; color: var(--text-2); font-size: 14px; }
 .no-3d strong { color: var(--text); }
@@ -333,6 +337,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .sch-zoom button:disabled { color: var(--off); cursor: default; }
 .sch-zoom button:not(:disabled):hover { background: var(--bg); color: var(--text); }
 /* What changes the drawing is at the drawing. The panel next to it asks the questions. */
+.sch-skip { display: none; }
 .sch-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
 .sch-hint { align-self: center; padding: 4px 12px; border-radius: 999px; font-size: 13px; color: var(--text-2); text-align: center; }
 .sch-hint[data-now] { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
@@ -449,7 +454,20 @@ html:has(.app[data-page]) { overflow-y: scroll; }
   /* Both, the bar above and the question below are on the screen together. */
   .sheets[data-views='both'] .photo-view svg, .main.check .sheets[data-views='both'] .sch { max-height: 27vh; max-height: max(140px, calc((100svh - 334px) / 2)); }
   /* The question, or what is being changed, stays at the bottom of the screen, under the pictures. */
+  /* The pictures fill the screen above it. */
+  .main.check:not(.drawing):has(.ask, .editor:not(.add-part)) { padding-bottom: calc(var(--ask, 183px) + 12px); }
+  .main.check:not(.drawing):has(.ask, .editor:not(.add-part)) .sch-bar { min-height: 44px; }
+  .main.check:not(.drawing):has(.ask, .editor:not(.add-part)) .sheets { flex: none; height: calc(100svh - var(--top-h) - var(--ask, 183px) - 82px); min-height: 136px; grid-template-rows: minmax(0, 1fr); }
+  .main.check:not(.drawing):has(.ask, .editor:not(.add-part)) .sheets[data-views='both'] { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+  .main.check:not(.drawing):has(.ask, .editor:not(.add-part)) .sch-wrap { height: 100%; min-height: 0; }
+  .main.check:not(.drawing):has(.ask, .editor:not(.add-part)) .sheets :is(.sch, .photo-view svg) { height: 100%; max-height: none; }
+  /* While a part is asked about or changed there is one thing to do: the tools wait until that is
+     done, and one zoom button goes the other way from how it is now. */
+  .main.check:not(.drawing):has(.ask, .editor:not(.add-part)) .edit-tools, .main.check:has(.ask) .undo { display: none; }
+  .main.check:not(.drawing):has(.ask, .editor:not(.add-part)) .sch[data-zoomed] ~ .sch-zoom button[aria-label] { display: none; }
+  .sch-skip { display: block; min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--text-2); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
   .ask, .ask-done, .editor { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; padding: 12px var(--side) calc(12px + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px -12px rgba(22, 25, 29, 0.35); }
+  .ask .pin-list { gap: 1px; line-height: 1.4; }
   .ask-body { min-height: 60px; max-height: 28vh; overflow-y: auto; }
   .ask-back { margin: -12px 0; padding: 12px 10px; font-size: 14px; }
   .editor { border-width: 1px 0 0; background: var(--card); max-height: 60vh; max-height: 60svh; overflow-y: auto; }
@@ -463,7 +481,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
   /* As high with two results as with all of them, so that the search stays above the keyboard. */
   .editor.add-part { height: 78vh; max-height: none; }
   /* The kinds in one row to swipe, above their parts. */
-  .add-body { display: flex; flex-direction: column; gap: 8px; }
+  .add-body { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
   .add-kinds { position: static; flex: none; flex-direction: row; gap: 6px; margin: 0 calc(-1 * var(--side)); padding: 0 var(--side) 2px; overflow-x: auto; scrollbar-width: none; }
   .add-kinds button { flex: none; flex-direction: row; gap: 6px; padding: 3px 12px 3px 3px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; }
   .add-kinds button[aria-pressed='true'] { border-color: transparent; }
@@ -1321,6 +1339,14 @@ html:has(.menu[open]) { overflow: hidden; }
   .step-card .kit svg { width: 38px; height: auto; }
   .step-card .finish { flex-flow: row wrap; align-items: center; gap: 2px 18px; }
   .step-card .finish-see, .step-card .finish details[open], .step-card .feedback { flex-basis: 100%; }
+  /* The finished board is what there is to see: what is said about it stays short. */
+  .step-card .step-head:has(.finish-tick) { align-items: center; }
+  .step-card .finish-tick { width: 36px; height: 36px; }
+  .step-card .finish-tick + div .detail { display: none; }
+  .step-card .finish-see { font-size: 16px; }
+  .step-card .feedback-ask { display: grid; grid-template-columns: 1fr 1fr; }
+  .step-card .feedback-ask span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .step-card .feedback-ask .btn { padding-inline: 6px; white-space: nowrap; }
   .step-card .notes { color: var(--text); }
   .step-card .actions { position: sticky; bottom: 0; z-index: 1; margin: auto -16px 0; padding: 4px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--card); }
   /* More of it below: it fades out above the buttons. */
@@ -1354,6 +1380,7 @@ html:has(.menu[open]) { overflow: hidden; }
   .app:has(.main.build) { height: 100vh; height: 100dvh; min-height: 0; }
   /* The board keeps its place and its size from step to step. A longer step rises over it. */
   .main.build { --step: calc(244px + env(safe-area-inset-bottom)); flex: 1; position: relative; display: block; padding: 0; }
+  .main.build .scene-host { --under: 18; }
   .main.build .scene-panel { position: absolute; inset: 0 0 calc(var(--step) - 16px); border-width: 1px 0 0; border-radius: 0; }
   .sch-panel { padding: 8px; gap: 8px; }
   .sch-bar { gap: 6px 4px; }
@@ -1375,6 +1402,11 @@ html:has(.menu[open]) { overflow: hidden; }
   .drawing .todo[data-ready] { margin: 0; padding: 8px 12px; border-radius: 12px; background: var(--accent-soft); }
   .draw-hint { font-size: 15px; color: var(--text-2); }
   .step-card { position: absolute; inset: auto 0 0; min-height: var(--step); max-height: calc(100% - 120px); border-width: 1px 0 0; border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px -12px rgba(22, 25, 29, 0.35); overflow-y: auto; }
+  /* Before anything goes on the board, the first step has the screen to itself. */
+  .step-card[data-first] { inset: 0; max-height: none; border-radius: 0; box-shadow: none; gap: 14px; }
+  .main.build:has(.step-card[data-first]) .views { display: none; }
+  .board-told { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--text-2); font-size: 14px; text-align: left; }
+  .board-change { color: var(--accent-text); font-weight: 600; }
 }
 
 /* A phone held sideways: the board and the step next to each other, like on a computer. */
