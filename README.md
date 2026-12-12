@@ -40,7 +40,7 @@ English · [Deutsch](docs/translations/README.de.md) · [Español](docs/translat
   </tr>
 </table>
 
-Files are read in your browser, without AI. Photos are read with Claude, and you check each part against your
+Files are read in your browser, without AI. Photos are read with AI, and you check each part against your
 photo before you build.
 
 ## Sponsors wanted
@@ -124,8 +124,8 @@ its own model; the catalog decides which pin each number is.
 
 ## Privacy
 
-LTspice, KiCad and netlist files never leave your browser. A photo goes to Claude (Anthropic) only when you
-press Read, and we keep it only if you tick the box for that. Nothing you share says who you are. All the
+LTspice, KiCad and netlist files never leave your browser. A photo goes to an AI service (Anthropic) only when
+you press Read, and we keep it only if you tick the box for that. Nothing you share says who you are. All the
 details: [docs/privacy.md](docs/privacy.md).
 
 ## Feedback

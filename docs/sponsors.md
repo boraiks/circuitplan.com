@@ -9,7 +9,7 @@ circuit from a diagram.
 
 CircuitPlan is a solo project with no sponsors yet, so I pay for all of this myself.
 
-- **Reading photos.** Every photo is read by Claude (Anthropic): two quick looks, and a closer one when those
+- **Reading photos.** Every photo is read by AI: two quick looks, and a closer one when those
   two differ. Each look costs money, so the reader has a daily budget; once it is used up, photos can't be read
   until the next day (files and drawing still work). Sponsorship raises that budget first.
 - **Hosting.** The site, its short links and the community page run on Cloudflare.

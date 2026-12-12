@@ -40,7 +40,7 @@ Zeigt dir Schritt für Schritt, wie du deinen Schaltplan auf dem Steckbrett aufb
   </tr>
 </table>
 
-Dateien werden direkt im Browser gelesen, ganz ohne KI. Fotos liest Claude, und bevor du mit dem Aufbau
+Dateien werden direkt im Browser gelesen, ganz ohne KI. Fotos liest eine KI, und bevor du mit dem Aufbau
 anfängst, vergleichst du jedes Bauteil mit deinem Foto.
 
 ## Sponsoren gesucht
@@ -106,9 +106,9 @@ im Dezember 2026 mit Schaltplänen, die die KI noch nie gesehen hatte.
 
 ## Datenschutz
 
-LTspice- und KiCad-Dateien sowie Netzlisten verlassen deinen Browser nicht. Ein Foto geht erst an Claude
-(Anthropic), wenn du auf „Read“ drückst. CircuitPlan speichert es nur, wenn du das entsprechende Häkchen
-setzt. Wer eine Schaltung geteilt hat, ist nicht zu sehen. Alle Details (Englisch):
+LTspice- und KiCad-Dateien sowie Netzlisten verlassen deinen Browser nicht. Ein Foto geht erst an den
+KI-Dienst (Anthropic), wenn du auf „Read“ drückst. CircuitPlan speichert es nur, wenn du das entsprechende
+Häkchen setzt. Wer eine Schaltung geteilt hat, ist nicht zu sehen. Alle Details (Englisch):
 [docs/privacy.md](../privacy.md).
 
 ## Feedback

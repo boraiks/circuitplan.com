@@ -40,8 +40,8 @@ Vous guide pas à pas pour monter votre schéma sur une plaque d'essai.
   </tr>
 </table>
 
-Les fichiers sont lus directement dans votre navigateur, sans IA. Les photos sont lues par Claude, et vous
-comparez chaque composant à votre photo avant de passer au montage.
+Les fichiers sont lus directement dans votre navigateur, sans IA. Les photos, elles, sont lues par une IA, et
+vous comparez chaque composant à votre photo avant de passer au montage.
 
 ## Je cherche des sponsors
 
@@ -105,9 +105,9 @@ Mesuré en décembre 2026 sur des schémas que l'IA n'avait jamais vus.
 
 ## Confidentialité
 
-Les fichiers LTspice et KiCad et les netlists ne quittent pas votre navigateur. Une photo n'est envoyée à
-Claude (Anthropic) que lorsque vous appuyez sur « Read », et CircuitPlan ne la conserve que si vous cochez la
-case prévue. Rien de ce que vous partagez n'indique qui vous êtes. Tous les détails (en anglais) :
+Les fichiers LTspice et KiCad et les netlists ne quittent pas votre navigateur. Une photo n'est envoyée au
+service d'IA (Anthropic) que lorsque vous appuyez sur « Read », et CircuitPlan ne la conserve que si vous
+cochez la case prévue. Rien de ce que vous partagez n'indique qui vous êtes. Tous les détails (en anglais) :
 [docs/privacy.md](../privacy.md).
 
 ## Vos retours

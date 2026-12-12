@@ -40,8 +40,8 @@ Elinizdeki devre şemasını breadboard'a nasıl kuracağınızı adım adım g�
   </tr>
 </table>
 
-Dosyalar yapay zekâ kullanılmadan, doğrudan tarayıcınızda okunur. Fotoğrafları Claude okur; kuruluma geçmeden
-önce her parçayı fotoğrafınızla karşılaştırırsınız.
+Dosyalar yapay zekâ kullanılmadan, doğrudan tarayıcınızda okunur. Fotoğrafları ise yapay zekâ okur; kuruluma
+geçmeden önce her parçayı fotoğrafınızla karşılaştırırsınız.
 
 ## Sponsor arıyorum
 
@@ -106,7 +106,7 @@ yeterli. Datasheet'ini iki kez kontrol edip eklerim.
 ## Gizlilik
 
 LTspice, KiCad ve netlist dosyalarınız tarayıcınızdan dışarı çıkmaz. Fotoğrafınız ancak “Read” düğmesine
-bastığınızda Claude'a (Anthropic) gönderilir. CircuitPlan'da saklanması için ayrıca izin kutusunu
+bastığınızda yapay zekâ servisine (Anthropic) gönderilir. CircuitPlan'da saklanması için ayrıca izin kutusunu
 işaretlemeniz gerekir. Paylaştığınız devrelerde kim olduğunuz görünmez. Ayrıntılar (İngilizce):
 [docs/privacy.md](../privacy.md).
 

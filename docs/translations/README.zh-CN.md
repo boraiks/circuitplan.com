@@ -40,7 +40,7 @@
   </tr>
 </table>
 
-文件直接在浏览器里读取，不用 AI。照片由 Claude 识别，动手搭建之前，你可以对照照片逐个核对元件。
+文件直接在浏览器里读取，不用 AI。照片由 AI 识别，动手搭建之前，你可以对照照片逐个核对元件。
 
 ## 寻求赞助
 
@@ -85,7 +85,7 @@ CircuitPlan 免费，没有广告。这个项目由我一个人开发，目前�
 
 ## 隐私
 
-LTspice、KiCad 和网表文件不会离开你的浏览器。只有在你按下“Read”后，照片才会发送给 Claude（Anthropic）；只有在你勾选相应选项后，CircuitPlan 才会保存照片。你分享的内容不会显示你是谁。详细说明（英文）：[docs/privacy.md](../privacy.md)。
+LTspice、KiCad 和网表文件不会离开你的浏览器。只有在你按下“Read”后，照片才会发送给 AI 服务（Anthropic）；只有在你勾选相应选项后，CircuitPlan 才会保存照片。你分享的内容不会显示你是谁。详细说明（英文）：[docs/privacy.md](../privacy.md)。
 
 ## 反馈
 

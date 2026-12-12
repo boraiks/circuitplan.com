@@ -40,7 +40,7 @@ Te guía paso a paso para armar tu esquema en una protoboard.
   </tr>
 </table>
 
-Los archivos se leen en tu propio navegador, sin IA. Las fotos las lee Claude y, antes de empezar a armar,
+Los archivos se leen en tu propio navegador, sin IA. Las fotos las lee una IA y, antes de empezar a armar,
 comparas cada componente con tu foto.
 
 ## Busco patrocinadores
@@ -106,9 +106,9 @@ diciembre de 2026 con esquemas que la IA nunca había visto.
 
 ## Privacidad
 
-Los archivos de LTspice y KiCad y las netlists no salen de tu navegador. La foto solo se envía a Claude
-(Anthropic) cuando presionas “Read”, y CircuitPlan solo la guarda si marcas la casilla correspondiente. Lo que
-compartes no revela quién eres. Todos los detalles (en inglés): [docs/privacy.md](../privacy.md).
+Los archivos de LTspice y KiCad y las netlists no salen de tu navegador. La foto solo se envía al servicio de
+IA (Anthropic) cuando presionas “Read”, y CircuitPlan solo la guarda si marcas la casilla correspondiente. Lo
+que compartes no revela quién eres. Todos los detalles (en inglés): [docs/privacy.md](../privacy.md).
 
 ## Comentarios
 

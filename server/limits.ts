@@ -12,8 +12,7 @@ export interface Caps {
 
 export const CAPS: Caps = { network: 40, everyone: 200 };
 
-// What a look costs, on the safe side of what was measured on hand-drawn photos: 0.4 to 0.5 cents
-// for a look by Haiku, 5 to 10 for one by Sonnet.
+// What each look counts as, on the safe side.
 // The quick look at which way the page lies thinks little and says one number.
 export const PRICE: Record<Look, number> = { 0: 0.1, 1: 0.6, 2: 0.6, 3: 10 };
 

@@ -1,4 +1,4 @@
-// The numbers for sponsors: the day's counts (usage.ts) and the links, fetched from the D1 database on
+// The usage numbers: the day's counts (usage.ts) and the links, fetched from the D1 database on
 // Cloudflare with a token that can only read, kept on this computer, and drawn as one page.
 //
 //   npm run numbers                fetch, keep it in launch/numbers/, draw launch/numbers/report.html
@@ -6,10 +6,10 @@
 //   npm run numbers -- --from launch/numbers/latest.json    again from the copy kept last
 //
 // The account and the token are read from .env.local: CLOUDFLARE_ACCOUNT_ID, and CLOUDFLARE_D1_TOKEN, a
-// token that can only read (D1 Read, and Analytics Read for the visitors); docs/numbers.md says how to make
-// one. With CLOUDFLARE_ZONE_ID too, it also fetches the site's daily visitors from Cloudflare's analytics,
-// which keeps only so many days; every copy keeps them, and the page puts all the copies together. The
-// token is never printed, and goes nowhere but api.cloudflare.com.
+// token that can only read (D1 Read, and Analytics Read for the visitors). With CLOUDFLARE_ZONE_ID too, it
+// also fetches the site's daily visitors from Cloudflare's analytics, which keeps only so many days; every
+// copy keeps them, and the page puts all the copies together. The token is never printed, and goes nowhere
+// but api.cloudflare.com.
 //
 // Numbers from other places, such as GitHub's traffic, go in launch/numbers/before.json, and the page
 // shows them apart (Before, below, has its shape):
@@ -114,7 +114,7 @@ export function mergeVisitors(copies: Snapshot[]): Visitors[] {
 export async function fetchSnapshot(env = settings(), wrangler = readFileSync(new URL('wrangler.jsonc', ROOT), 'utf8'), say = console.log): Promise<Snapshot> {
   const account = env.CLOUDFLARE_ACCOUNT_ID?.trim();
   const token = env.CLOUDFLARE_D1_TOKEN?.trim();
-  if (!account || !token) throw new Error('Put CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_D1_TOKEN in .env.local (see docs/numbers.md).');
+  if (!account || !token) throw new Error('Put CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_D1_TOKEN in .env.local (see .env.example).');
   const database = /"database_id":\s*"([^"]+)"/.exec(wrangler)?.[1];
   if (!database) throw new Error('No database_id in wrangler.jsonc.');
   const query = async <T>(sql: string): Promise<T[]> => {

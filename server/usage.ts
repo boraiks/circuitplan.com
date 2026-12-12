@@ -1,6 +1,6 @@
-// How much CircuitPlan is used, a day at a time and by country: the numbers to show anyone who might
-// sponsor it, and to see what is used at all. Nothing here says who: no address, no name, no
-// circuit, no photo. Only how many times each thing was done that day, and from how many networks.
+// How much CircuitPlan is used, a day at a time and by country, to see which parts of it are used.
+// Nothing here says who: no address, no name, no circuit, no photo. Only how many times each thing was done
+// that day, and from how many networks.
 //
 // It is kept in the links database, and `npm run numbers` (numbers.ts) draws it. Or, in the
 // Cloudflare dashboard (D1, circuitplan-links, Console):
