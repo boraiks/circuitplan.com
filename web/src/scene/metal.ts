@@ -39,10 +39,12 @@ export function wire(kit: ModelKit, points: THREE.Vector3[], material: THREE.Mat
   return new THREE.Mesh(joined(kit, [tube, cap(points[0], points[0].clone().sub(points[1]), radius, sides, 0.6)]), material);
 }
 
-// The end of a round wire, towards `out`: a low dome as wide as the wire.
+// The end of a round wire, towards `out`: a low dome as wide as the wire, set into it a little so
+// that nothing shows between the two.
 function cap(at: THREE.Vector3, out: THREE.Vector3, radius: number, sides: number, rise: number): THREE.BufferGeometry {
   const dome = new THREE.SphereGeometry(radius, sides, 4, 0, Math.PI * 2, 0, Math.PI / 2);
   dome.scale(1, rise, 1);
+  dome.translate(0, -radius * 0.12, 0);
   dome.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), out.clone().normalize()));
   return dome.translate(at.x, at.y, at.z);
 }

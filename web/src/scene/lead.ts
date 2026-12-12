@@ -37,8 +37,8 @@ const THIN: Record<'far' | 'near', Way> = {
 };
 // The same from the back of a clip, which points from the wire it holds towards the first of these.
 const CLIPPED: Record<'far' | 'near', Way> = {
-  far: [[3.25, 2.9], [4.1, 3.23], [4.9, 3.54], [6.4, 4.13]],
-  near: [[3.4, 2.13], [4.2, 1.95], [4.85, 0.75], [5.1, -1.1], [5.2, -3.2]],
+  far: [[3.9, 3.15], [4.75, 3.48], [5.55, 3.79], [7.05, 4.38]],
+  near: [[4.08, 2.23], [4.88, 2.05], [5.53, 0.85], [5.78, -1], [5.88, -3.1]],
 };
 // The short wire that stands in the hole for a clip: how high its plastic goes, where the clip bites
 // the bare end above that, and how high that end goes.
@@ -61,6 +61,8 @@ function cut(kit: ModelKit, outline: (readonly [number, number])[], thick: numbe
 // plane of x and y, with their tips at x < 0 and the cable at x = `length`.
 const TIP = -0.36;
 const PIVOT = 1.7;
+// How much larger it is than that: about as long as a slide switch.
+const CLIP_SIZE = 1.2;
 function clip(kit: ModelKit, length: number, plastic: THREE.Material, metal: THREE.Material): THREE.Group {
   const group = new THREE.Group();
   // Between the jaws there is a narrow wedge, as wide as the wire where they hold it, with low
@@ -68,7 +70,8 @@ function clip(kit: ModelKit, length: number, plastic: THREE.Material, metal: THR
   const inner = (x: number) => 0.05 * ((PIVOT - x) / PIVOT);
   const teeth: [number, number][] = [];
   for (let x = TIP + 0.08; x < 0.9; x += 0.2) teeth.push([x, inner(x)], [x + 0.1, inner(x) + 0.025]);
-  const thin = (x: number) => THREE.MathUtils.lerp(0.6, 1, THREE.MathUtils.smoothstep(x, TIP, 1.2));
+  // Evenly thinner towards the tip: that keeps the sides of the jaws flat.
+  const thin = (x: number) => 0.6 + (0.4 * (x - TIP)) / (1.2 - TIP);
   for (const side of [1, -1]) {
     const jaw: [number, number][] = [...teeth, [PIVOT, 0.02], [PIVOT, 0.33], [1, 0.32], [0.3, 0.25], [TIP + 0.1, 0.18], [TIP, 0.11]];
     group.add(cut(kit, jaw.map(([x, y]) => [x, y * side] as const), 0.42, metal, thin));
@@ -104,11 +107,12 @@ export function supplyLead(
   if (size.clip) {
     const plastic = kit.mat(color, { roughness: 0.55 });
     materials.push(plastic);
-    group.add(wire(kit, [point(0, -0.05), point(0, STUB.top)], metal, { radius: 0.075 }));
+    group.add(wire(kit, [point(0, STUB.top), point(0, -0.05)], metal, { radius: 0.075 }));
     const cover = new THREE.Mesh(kit.track(new THREE.CylinderGeometry(size.radius, size.radius, STUB.plastic - size.tip, 16)), plastic);
     cover.position.copy(point(0, (size.tip + STUB.plastic) / 2));
     const grip = point(0, STUB.grip);
-    const held = clip(kit, grip.distanceTo(way[0]), plastic, metal);
+    const held = clip(kit, grip.distanceTo(way[0]) / CLIP_SIZE, plastic, metal);
+    held.scale.setScalar(CLIP_SIZE);
     held.position.copy(grip);
     // Along the clip, sideways across the board, and up: it holds the wire from left and right.
     const along = way[0].clone().sub(grip).normalize();
