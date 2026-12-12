@@ -7,6 +7,7 @@ import { fromShareCode } from '../../core/src/share.ts';
 import { loadCatalogEntries, loadFixture } from '../../core/test/helpers.ts';
 import { collect } from '../build-pages.ts';
 import { EXAMPLES } from '../src/examples.ts';
+import { MAIL } from '../src/repo.ts';
 import { esc, kitWords, otherNames, SITE, slugOf, sponsorRow } from '../src/static-pages.ts';
 import { inOrder, SPONSOR_PAGE, SPONSORS } from '../src/sponsors.ts';
 import type { LibraryItem } from '../src/parts/library.ts';
@@ -117,9 +118,10 @@ test('the parts list names every part and how many there are', () => {
   for (const p of pages.filter((x) => x.path.startsWith('parts/'))) assert.ok(html.includes(`href="/${p.path}"`), p.path);
 });
 
-test('every footer links to the sponsor page, and sponsors show only once there are some, from our own files', () => {
+test('every footer links to the sponsor page and our address, and sponsors show only once there are some, from our own files', () => {
   for (const html of [...pages.map((p) => p.html), repoFile('web/public/about.html'), repoFile('web/src/Footer.tsx')]) {
     assert.ok(html.includes(SPONSOR_PAGE) || html.includes('href={SPONSOR_PAGE}'));
+    assert.ok(html.includes(`mailto:${MAIL}`) || html.includes('mailto:${MAIL}'));
   }
   assert.equal(sponsorRow([]), '');
   if (SPONSORS.length === 0) assert.ok(pages.every((p) => !p.html.includes('Sponsored by')));

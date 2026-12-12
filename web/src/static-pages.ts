@@ -5,7 +5,7 @@
 
 import type { BuildStep, KitItem } from '../../core/src/steps.ts';
 import type { LibraryItem } from './parts/library.ts';
-import { SOURCE_URL } from './repo.ts';
+import { MAIL, SOURCE_URL } from './repo.ts';
 import { inOrder, logoSrc, SPONSOR_PAGE, type Sponsor } from './sponsors.ts';
 
 export const SITE = 'https://circuitplan.com';
@@ -90,7 +90,7 @@ function layout(page: { path: string; title: string; description: string; crumbs
       <nav class="crumbs" aria-label="Where you are">${crumbs}</nav>
 ${page.body}
       <footer>
-        <p><a href="/">Open CircuitPlan</a> · <a href="/parts">Parts</a> · <a href="/about">About</a> · <a href="${SOURCE_URL}">Source code</a> · <a href="${SOURCE_URL}/issues">Report a problem</a> · <a href="${SPONSOR_PAGE}">Sponsor</a></p>${sponsorRow()}
+        <p><a href="/">Open CircuitPlan</a> · <a href="/parts">Parts</a> · <a href="/about">About</a> · <a href="${SOURCE_URL}">Source code</a> · <a href="${SOURCE_URL}/issues">Report a problem</a> · <a href="${SPONSOR_PAGE}">Sponsor</a> · <a href="mailto:${MAIL}">${MAIL}</a></p>${sponsorRow()}
         <p>CircuitPlan is an independent project. Part numbers, datasheets and trademarks belong to their manufacturers.</p>
       </footer>
     </main>
