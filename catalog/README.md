@@ -115,5 +115,4 @@ Asked for but missing:
 - **LM13700 and LM3080:** TI sells the LM13700 only for soldering (SOIC), and has no datasheet for
   the LM3080 any more.
 - **LF351:** TI has no datasheet for it any more. The TL081CP stands in for it: the same pins.
-- **Others in one or two sheets:** not yet. [Adding one](#parts-catalog) takes one file and its
-  datasheet.
+- **Others in one or two sheets:** not yet.

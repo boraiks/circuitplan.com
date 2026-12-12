@@ -2,10 +2,7 @@
 // Nothing here says who: no address, no name, no circuit, no photo. Only how many times each thing was done
 // that day, and from how many networks.
 //
-// It is kept in the links database, and `npm run numbers` (numbers.ts) draws it. Or, in the
-// Cloudflare dashboard (D1, circuitplan-links, Console):
-//   SELECT day, event, SUM(n) AS n FROM usage GROUP BY day, event ORDER BY day DESC, event;
-//   SELECT country, SUM(n) AS n FROM usage WHERE event = 'networks' GROUP BY country ORDER BY n DESC;
+// It is kept in the links database, and `npm run numbers` (numbers.ts) draws it.
 
 import type { Database } from './links.ts';
 
