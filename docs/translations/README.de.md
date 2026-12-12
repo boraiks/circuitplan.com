@@ -7,13 +7,13 @@
 
 # CircuitPlan
 
-Macht aus einem Schaltplan einen Steckbrett-Aufbau, den du Schritt für Schritt nachbauen kannst.
+Zeigt dir Schritt für Schritt, wie du deinen Schaltplan auf dem Steckbrett aufbaust.
 
-<a href="https://circuitplan.com"><img src="../hero.webp" width="960" alt="Ein Schaltplan wird eingelesen, und seine Bauteile werden nacheinander auf ein 3D-Steckbrett gesetzt, mit Jumper-Kabeln oder Drahtbrücken."></a>
+<a href="https://circuitplan.com"><img src="../hero.webp" width="960" alt="Ein Schaltplan wird gelesen, dann landen die Bauteile nacheinander auf einem 3D-Steckbrett, verbunden mit Jumperkabeln oder Drahtbrücken."></a>
 
 **[circuitplan.com](https://circuitplan.com)** · kostenlos, ohne Konto · Open Source · [Sponsoren gesucht](#sponsoren-gesucht)
 
-<a href="https://news.ycombinator.com/item?id=50818495"><img src="../hacker-news.svg" width="280" height="56" alt="Auf Hacker News vorgestellt: Startseite, 90 Punkte, 11. Dezember 2026"></a><br>
+<a href="https://news.ycombinator.com/item?id=50818495"><img src="../hacker-news.svg" width="280" height="56" alt="Auf der Startseite von Hacker News, 90 Punkte, 11. Dezember 2026"></a><br>
 <a href="https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/"><img src="../fabscene.svg" width="280" height="56" alt="Vorgestellt auf FabScene, Japan, 6. Dezember 2026"></a>
 
 [English](../../README.md) · Deutsch · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
@@ -29,94 +29,98 @@ Macht aus einem Schaltplan einen Steckbrett-Aufbau, den du Schritt für Schritt 
     <th width="33%">3. Aufbauen</th>
   </tr>
   <tr>
-    <td><img src="../snap.png" alt="Die Startseite auf einem Handy: ein 555-Schaltplan und ein Button, um deinen eigenen zu fotografieren"></td>
-    <td><img src="../check.png" alt="Ein Foto eines Schaltplans über dem neu gezeichneten. Kondensator C1 ist in beiden markiert, mit der Frage „Same on your schematic?“ (Genauso in deinem Schaltplan?)"></td>
-    <td><img src="../build.png" alt="Schritt 8 von 20: ein Kondensator steht über den Löchern h7 und h8, sein Minus- und Plusbeinchen sind markiert"></td>
+    <td><img src="../snap.png" alt="Die Startseite auf dem Handy: ein 555-Schaltplan und ein Button, um den eigenen zu fotografieren"></td>
+    <td><img src="../check.png" alt="Oben das Foto eines Schaltplans, darunter die neu gezeichnete Fassung. In beiden ist der Kondensator C1 markiert, dazu die Frage „Same on your schematic?“ (Ist das in deinem Schaltplan auch so?)"></td>
+    <td><img src="../build.png" alt="Schritt 8 von 20: ein Kondensator über den Löchern h7 und h8, Plus- und Minusbeinchen sind markiert"></td>
   </tr>
   <tr>
-    <td valign="top">Fotografiere deinen Schaltplan, öffne eine LTspice-Datei (<code>.asc</code>) oder KiCad-Datei (<code>.kicad_sch</code>) oder zeichne ihn in der App.</td>
-    <td valign="top">Sieh dir direkt neben deinem Foto an, was erkannt wurde, ein Bauteil nach dem anderen. Gleich? Weiter. Anders? Korrigieren.</td>
-    <td valign="top">Jedes Beinchen bekommt ein Loch. Die Bauteile kommen nacheinander in 3D aufs Steckbrett, und vor dem Einschalten gibt es eine Checkliste.</td>
+    <td valign="top">Fotografiere deinen Schaltplan. Du kannst auch eine Datei aus LTspice (<code>.asc</code>) oder KiCad (<code>.kicad_sch</code>) oder eine SPICE-Netzliste (<code>.cir</code>, <code>.net</code>) öffnen oder die Schaltung in der App zeichnen.</td>
+    <td valign="top">Das Ergebnis siehst du zusammen mit deinem Foto. Geh die Bauteile einzeln durch: Was stimmt, bestätigst du, was nicht stimmt, korrigierst du.</td>
+    <td valign="top">Für jedes Beinchen steht fest, in welches Loch es kommt. Du steckst ein Bauteil nach dem anderen, immer mit der 3D-Ansicht vor Augen. Vor dem Einschalten gibt es noch eine Checkliste.</td>
   </tr>
 </table>
 
-Dateien werden ohne KI direkt in deinem Browser eingelesen. Fotos liest Claude ein, und du vergleichst jedes
-Bauteil mit deinem Foto, bevor du aufbaust.
+Dateien werden direkt im Browser gelesen, ganz ohne KI. Fotos liest Claude, und bevor du mit dem Aufbau
+anfängst, vergleichst du jedes Bauteil mit deinem Foto.
 
 ## Sponsoren gesucht
 
-CircuitPlan ist kostenlos und ohne Werbung. Es ist ein Soloprojekt und hat noch keine Sponsoren, deshalb bezahle
-ich jedes gelesene Foto selbst. Es ist für Studierende und Schüler in ihren ersten Elektronik-Laboren, ihre
-Lehrkräfte und Maker gemacht. Wenn du ihnen Bauteile, Boards oder Werkzeug verkaufst, kann dein Logo auf jeder
-Seite der Website und hier stehen.
+CircuitPlan ist kostenlos und werbefrei. Ich entwickle das Projekt allein und habe noch keine Sponsoren, das
+Auslesen der Fotos zahle ich also aus eigener Tasche. Gedacht ist CircuitPlan für alle, die gerade ihr erstes
+Elektronikpraktikum machen, für ihre Lehrkräfte und für Maker. Ihr verkauft Bauteile, Boards oder Werkzeug an
+genau diese Leute? Dann kann euer Logo auf jeder Seite der Website und hier stehen.
 
-**[Was Sponsoren bekommen (Englisch)](../sponsors.md)** · **[hello@circuitplan.com](mailto:hello@circuitplan.com)**
+**[Was Sponsoren bekommen (Englisch)](../sponsors.md)** ·
+**[hello@circuitplan.com](mailto:hello@circuitplan.com)**
 
-## Was es kennt
+## Was drin ist
 
-- **466 Bauteile.** Jeder Pin stammt aus dem Datenblatt des Herstellers, das mindestens zweimal gelesen wurde.
-  Die Liste liegt in [`catalog/`](../../catalog/).
+- **466 Bauteile.** Jede Pinbelegung stammt aus dem Datenblatt des Herstellers und ist mindestens zweimal
+  geprüft. Die Liste liegt in [`catalog/`](../../catalog/).
 - **Mikrocontroller-Boards:** Arduino Uno und Nano, Raspberry Pi Pico und zwei ESP32-Boards.
-- **Jumper-Kabel oder Drahtbrücken.** Bei Drahtbrücken sagt jeder Schritt, wie lang du sie schneidest, in mm.
-- **Prüfung vor dem Einschalten:** eine LED oder ein Elko falsch herum, eine LED ohne Vorwiderstand, ein IC ohne
-  Versorgung.
-- **Teilen.** Ein kurzer Link öffnet die ganze Schaltung, und auf der
-  [Community-Seite](https://circuitplan.com/#/community) kannst du öffnen, prüfen und aufbauen, was andere eingestellt haben.
+- **Jumperkabel oder Drahtbrücken.** Bei Drahtbrücken steht in jedem Schritt, auf wie viele Millimeter du den
+  Draht kürzt.
+- **Prüfung vor dem Einschalten:** LED oder Elko verpolt, LED ohne Vorwiderstand, IC ohne Versorgungsspannung.
+- **Teilen.** Ein Kurzlink öffnet die komplette Schaltung. Auf der
+  [Community-Seite](https://circuitplan.com/#/community) findest du Schaltungen von anderen, die du prüfen und
+  nachbauen kannst.
 
-**Schreib uns, welche Bauteile ihr im Labor nutzt.** Wenn im Labor an deiner Uni, Hochschule oder Berufsschule
-Bauteile verwendet werden, die hier noch fehlen, schreib die Typenbezeichnungen in ein
-[Issue](https://github.com/boraiks/circuitplan.com/issues). Du kannst auch einfach die Stückliste aus deiner
-Versuchsanleitung einfügen. Gern auf Deutsch. Wir lesen das Datenblatt zweimal und nehmen die Bauteile dann
+**Welche Bauteile nutzt ihr im Labor?** Fehlt hier etwas, das ihr an der Uni, der Hochschule oder der
+Berufsschule verwendet? Dann schreib die Typenbezeichnung in ein
+[Issue](https://github.com/boraiks/circuitplan.com/issues). Du kannst auch einfach die Materialliste aus der
+Versuchsanleitung hineinkopieren, gern auf Deutsch. Ich prüfe das Datenblatt zweimal und nehme das Bauteil
 auf.
 
-## Wie gut Fotos gelesen werden
+## Wie zuverlässig werden Fotos gelesen?
 
-**Handgezeichnete Schaltpläne werden zu etwa 96 % richtig gelesen, am Computer gezeichnete zu etwa 98 %.**
-Gemessen im Dezember 2026 an Schaltplänen, die die KI noch nie gesehen hatte.
+**Rund 96 % Genauigkeit bei handgezeichneten Schaltplänen, rund 98 % bei am Computer gezeichneten.** Gemessen
+im Dezember 2026 mit Schaltplänen, die die KI noch nie gesehen hatte.
 
 <details>
 <summary>Details</summary>
 
-| | Handgezeichnet | Am Computer gezeichnet |
+| | Von Hand gezeichnet | Am Computer gezeichnet |
 | --- | --- | --- |
-| Bauteile richtig gelesen (F1) | 93,6 % | 98,3 % |
-| Verbindungen richtig gelesen (F1) | 99,0 % | 98,8 % |
+| Richtig erkannte Bauteile (F1) | 93,6 % | 98,3 % |
+| Richtig erkannte Verbindungen (F1) | 99,0 % | 98,8 % |
 
-- Die Genauigkeit oben ist der Mittelwert der beiden F1-Werte. F1 zählt beide Seiten: Alles, was da ist, wird
-  gefunden, und nichts wird hinzugefügt, was nicht da ist.
-- Die handgezeichneten Fotos stammen aus [CGHD](https://huggingface.co/datasets/lowercaseonly/cghd) (DFKI,
-  CC BY), die am Computer gezeichneten wurden zufällig aus den Schaltplänen auf Wikimedia Commons ausgewählt.
-  Schaltpläne mit Bauteilen, die CircuitPlan nicht aufbauen kann, etwa einem Messgerät oder einer Anzeige, die
-  es nur im Simulator gibt, wurden nicht gewertet.
-- Typische Fehler bei Handzeichnungen: Ein handgeschriebenes µ wird als n gelesen, ein Pfeil als zusätzliches
-  Bauteil. Im Schritt „Prüfen“ wird nachgefragt, wenn nur eine der beiden Lesungen ein Bauteil gesehen hat.
-- Die Testsätze wachsen noch: Nimm die Zahlen als Anhaltspunkt, nicht als Versprechen.
+- Die Prozentwerte oben sind der Durchschnitt der beiden F1-Werte. Bei F1 zählt beides als Fehler: was
+  übersehen und was dazugedichtet wurde.
+- Die Handzeichnungen stammen aus [CGHD](https://huggingface.co/datasets/lowercaseonly/cghd) (DFKI, CC BY),
+  die Computerzeichnungen sind zufällig ausgewählte Schaltpläne von Wikimedia Commons. Schaltpläne mit
+  Bauteilen, die sich mit CircuitPlan nicht aufbauen lassen, zum Beispiel Messgeräte oder reine
+  Simulator-Anzeigen, sind nicht dabei.
+- Typische Fehler bei Handzeichnungen: Ein handschriftliches µ wird als n gelesen oder ein Pfeil für ein
+  Bauteil gehalten. Jedes Foto wird zweimal gelesen. Taucht ein Bauteil nur einmal auf, fragt die App beim
+  Prüfen nach.
+- Die Testsammlung wächst noch. Die Zahlen sind ein Anhaltspunkt, keine Garantie.
 
 </details>
 
 ## Grenzen
 
-- Kein Simulator: Es kann nicht sagen, ob die Schaltung das tut, was du willst.
-- Vorerst nur Steckbretter in voller Größe (830 Kontakte).
-- Ein Foto kann falsch gelesen werden, am ehesten eine Handzeichnung. Vergleiche jeden Schritt mit deinem
+- CircuitPlan ist kein Simulator und sagt dir nicht, ob die Schaltung tut, was sie soll.
+- Bisher werden nur große Steckbretter mit 830 Kontakten unterstützt.
+- Beim Lesen von Fotos passieren Fehler, vor allem bei Handzeichnungen. Vergleiche jeden Schritt mit deinem
   Schaltplan, bevor du einschaltest.
 
 ## Datenschutz
 
-LTspice- und KiCad-Dateien verlassen nie deinen Browser. Ein Foto wird nur dann an Claude (Anthropic) geschickt,
-wenn du auf „Read“ drückst, und wir behalten es nur, wenn du das Kästchen dafür ankreuzt. Nichts, was du teilst,
-verrät, wer du bist. Alle Einzelheiten (Englisch): [docs/privacy.md](../privacy.md).
+LTspice- und KiCad-Dateien sowie Netzlisten verlassen deinen Browser nicht. Ein Foto geht erst an Claude
+(Anthropic), wenn du auf „Read“ drückst. CircuitPlan speichert es nur, wenn du das entsprechende Häkchen
+setzt. Wer eine Schaltung geteilt hat, ist nicht zu sehen. Alle Details (Englisch):
+[docs/privacy.md](../privacy.md).
 
-## Rückmeldung
+## Feedback
 
-Kam ein falscher Aufbau heraus? [Eröffne ein Issue](https://github.com/boraiks/circuitplan.com/issues) mit dem
-Schaltplan.
+Der Aufbau stimmt nicht? [Öffne ein Issue](https://github.com/boraiks/circuitplan.com/issues) und häng den
+Schaltplan an.
 
 ## Lizenz
 
-Copyright (C) 2026 boraiks. Freie Software unter der [AGPL-3.0](../../LICENSE) (AGPL-3.0-only): nutze sie,
-verändere sie, gib sie weiter. Wenn du eine veränderte Version für andere betreibst, teile auch deine Änderungen.
-Name und Logo fallen nicht unter die Lizenz: Eine veränderte Version braucht einen eigenen Namen.
+Copyright (C) 2026 boraiks. Freie Software unter der [AGPL-3.0](../../LICENSE) (AGPL-3.0-only): Du darfst sie
+nutzen, verändern und weitergeben. Wenn du eine veränderte Version für andere bereitstellst, musst du auch
+deine Änderungen veröffentlichen. Name und Logo gehören nicht zur Lizenz, eine veränderte Version braucht also
+einen eigenen Namen.
 
-Diese deutsche Fassung beruht auf der englischen README. Wenn sie sich unterscheiden, gilt die englische
-Fassung.
+Bei Abweichungen gilt die englische README.

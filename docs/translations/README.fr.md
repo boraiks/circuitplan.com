@@ -7,13 +7,13 @@
 
 # CircuitPlan
 
-Transforme un schéma en câblage sur plaque d'essai, à monter étape par étape.
+Vous guide pas à pas pour monter votre schéma sur une plaque d'essai.
 
-<a href="https://circuitplan.com"><img src="../hero.webp" width="960" alt="Un schéma est lu, puis ses composants sont placés un par un sur une plaque d'essai en 3D, avec des câbles jumper ou des fils rigides."></a>
+<a href="https://circuitplan.com"><img src="../hero.webp" width="960" alt="Un schéma est lu, puis les composants se placent un par un sur une plaque d'essai en 3D, reliés par des câbles jumper ou des fils rigides."></a>
 
-**[circuitplan.com](https://circuitplan.com)** · gratuit, sans compte · open source · [sponsors recherchés](#sponsors-recherchés)
+**[circuitplan.com](https://circuitplan.com)** · gratuit, sans compte · open source · [je cherche des sponsors](#je-cherche-des-sponsors)
 
-<a href="https://news.ycombinator.com/item?id=50818495"><img src="../hacker-news.svg" width="280" height="56" alt="Mis en avant sur Hacker News : la une, 90 points, 11 décembre 2026"></a><br>
+<a href="https://news.ycombinator.com/item?id=50818495"><img src="../hacker-news.svg" width="280" height="56" alt="À la une de Hacker News, 90 points, 11 décembre 2026"></a><br>
 <a href="https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/"><img src="../fabscene.svg" width="280" height="56" alt="Présenté sur FabScene, Japon, 6 décembre 2026"></a>
 
 [English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · Français · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
@@ -30,95 +30,96 @@ Transforme un schéma en câblage sur plaque d'essai, à monter étape par étap
   </tr>
   <tr>
     <td><img src="../snap.png" alt="La page d'accueil sur un téléphone : un schéma de 555 et un bouton pour photographier le vôtre"></td>
-    <td><img src="../check.png" alt="La photo d'un schéma au-dessus du schéma redessiné. Le condensateur C1 est repéré sur les deux, avec la question « Same on your schematic? » (Pareil sur votre schéma ?)"></td>
-    <td><img src="../build.png" alt="Étape 8 sur 20 : un condensateur se dresse au-dessus des trous h7 et h8, avec ses pattes moins et plus repérées"></td>
+    <td><img src="../check.png" alt="En haut, la photo d'un schéma ; en dessous, le schéma redessiné. Le condensateur C1 est repéré sur les deux, avec la question « Same on your schematic? » (Est-ce pareil sur votre schéma ?)"></td>
+    <td><img src="../build.png" alt="Étape 8 sur 20 : un condensateur au-dessus des trous h7 et h8, pattes plus et moins repérées"></td>
   </tr>
   <tr>
-    <td valign="top">Prenez votre schéma en photo, ouvrez un fichier LTspice <code>.asc</code> ou KiCad <code>.kicad_sch</code>, ou dessinez-le dans l'appli.</td>
-    <td valign="top">Voyez ce qui a été lu à côté de votre photo, un composant à la fois. Pareil ? Continuez. Différent ? Corrigez.</td>
-    <td valign="top">Chaque patte reçoit un trou. Les composants se placent un par un en 3D, et une liste de vérification arrive avant la mise sous tension.</td>
+    <td valign="top">Prenez votre schéma en photo. Vous pouvez aussi ouvrir un fichier LTspice (<code>.asc</code>) ou KiCad (<code>.kicad_sch</code>), une netlist SPICE (<code>.cir</code>, <code>.net</code>), ou dessiner le circuit dans l'appli.</td>
+    <td valign="top">Le résultat s'affiche avec votre photo. Passez les composants en revue un par un : c'est bon, continuez ; sinon, corrigez.</td>
+    <td valign="top">Pour chaque patte, vous savez dans quel trou elle va. Placez les composants un par un en suivant la vue 3D, puis parcourez la liste de contrôle avant de mettre sous tension.</td>
   </tr>
 </table>
 
-Les fichiers sont lus dans votre navigateur, sans IA. Les photos sont lues par Claude, et vous vérifiez chaque
-composant par rapport à votre photo avant de monter le circuit.
+Les fichiers sont lus directement dans votre navigateur, sans IA. Les photos sont lues par Claude, et vous
+comparez chaque composant à votre photo avant de passer au montage.
 
-## Sponsors recherchés
+## Je cherche des sponsors
 
-CircuitPlan est gratuit et sans publicité. C'est un projet mené en solo, encore sans sponsor : je paie donc de
-ma poche chaque photo lue. Il est fait pour les élèves et étudiants dans leurs premiers TP d'électronique, leurs
-enseignants et les makers. Si vous leur vendez des composants, des cartes ou des outils, votre logo peut figurer
-sur chaque page du site et ici.
+CircuitPlan est gratuit et sans publicité. Je développe ce projet en solo, encore sans sponsor : la lecture
+des photos est donc entièrement à mes frais. Il s'adresse aux élèves et étudiants qui débutent en TP
+d'électronique, à leurs enseignants et aux makers. Vous leur vendez des composants, des cartes ou des outils ?
+Votre logo peut figurer sur toutes les pages du site, et ici.
 
-**[Ce que reçoivent les sponsors (en anglais)](../sponsors.md)** · **[hello@circuitplan.com](mailto:hello@circuitplan.com)**
+**[Ce que reçoivent les sponsors (en anglais)](../sponsors.md)** ·
+**[hello@circuitplan.com](mailto:hello@circuitplan.com)**
 
-## Ce qu'il connaît
+## Ce que propose CircuitPlan
 
-- **466 composants.** Chaque broche vient de la datasheet du fabricant, lue au moins deux fois. La liste se
-  trouve dans [`catalog/`](../../catalog/).
+- **466 composants.** Tous les brochages viennent de la datasheet du fabricant et ont été vérifiés au moins
+  deux fois. La liste est dans [`catalog/`](../../catalog/).
 - **Cartes à microcontrôleur :** Arduino Uno et Nano, Raspberry Pi Pico et deux cartes ESP32.
-- **Câbles jumper ou fils rigides.** Pour un fil rigide, chaque étape indique la longueur à couper, en mm.
-- **Vérifications avant la mise sous tension :** une LED ou un condensateur électrolytique à l'envers, une LED
-  sans résistance, un circuit intégré non alimenté.
-- **Partage.** Un lien court ouvre tout le circuit, et sur la [page Communauté](https://circuitplan.com/#/community)
-  vous pouvez ouvrir, vérifier et monter ce que d'autres ont publié.
+- **Câbles jumper ou fils rigides.** Avec des fils rigides, chaque étape indique la longueur à couper, en mm.
+- **Vérifications avant la mise sous tension :** LED ou condensateur électrolytique à l'envers, LED sans
+  résistance, circuit intégré non alimenté.
+- **Partage.** Un lien court ouvre le circuit complet. Sur la [page
+  Communauté](https://circuitplan.com/#/community), vous pouvez ouvrir les circuits publiés par d'autres, les
+  vérifier et les monter.
 
-**Dites-nous quels composants vous utilisez en TP.** S'il manque des composants utilisés en TP à l'université,
-en IUT, en BTS ou au lycée, donnez-nous leurs références dans une
-[issue](https://github.com/boraiks/circuitplan.com/issues). Vous pouvez coller telle quelle la liste de
-matériel de votre sujet de TP. Vous pouvez écrire en français. Nous lisons la datasheet deux fois avant de les
-ajouter.
+**Quels composants utilisez-vous en TP ?** S'il en manque un que vous utilisez à la fac, en IUT, en BTS ou au
+lycée, ouvrez une [issue](https://github.com/boraiks/circuitplan.com/issues) avec sa référence. Vous pouvez
+aussi y coller telle quelle la liste de matériel de votre sujet de TP. N'hésitez pas à écrire en français. Je
+vérifie deux fois la datasheet avant d'ajouter le composant.
 
-## Qualité de lecture des photos
+## Les photos sont-elles bien lues ?
 
-**Environ 96 % de précision sur les schémas dessinés à la main, environ 98 % sur les schémas dessinés sur ordinateur.**
+**Environ 96 % de précision sur les schémas dessinés à la main, environ 98 % sur ceux faits à l'ordinateur.**
 Mesuré en décembre 2026 sur des schémas que l'IA n'avait jamais vus.
 
 <details>
 <summary>Détails</summary>
 
-| | À la main | Sur ordinateur |
+| | À la main | À l'ordinateur |
 | --- | --- | --- |
 | Composants bien lus (F1) | 93,6 % | 98,3 % |
 | Connexions bien lues (F1) | 99,0 % | 98,8 % |
 
-- La précision ci-dessus est la moyenne des deux scores F1. Le F1 compte dans les deux sens : tout ce qui est
-  là est trouvé, et rien n'est ajouté qui n'y est pas.
-- Les photos de schémas à la main viennent de [CGHD](https://huggingface.co/datasets/lowercaseonly/cghd)
-  (DFKI, CC BY) ; les schémas sur ordinateur ont été tirés au hasard parmi les schémas électriques de
-  Wikimedia Commons. Les schémas avec des composants que CircuitPlan ne sait pas monter, comme un appareil de
-  mesure ou un afficheur qui n'existe que dans un simulateur, ont été écartés.
-- Les erreurs les plus courantes sur les dessins à la main : un µ manuscrit lu comme un n, une flèche prise
-  pour un composant en trop. À l'étape « Vérifiez », une question est posée quand une seule des deux lectures
-  a vu un composant.
-- Ces jeux de test s'agrandissent encore : prenez ces chiffres comme une indication, pas comme une promesse.
+- Les pourcentages ci-dessus sont la moyenne des deux scores F1. Le F1 pénalise aussi bien les oublis que les
+  ajouts.
+- Les schémas à la main viennent de [CGHD](https://huggingface.co/datasets/lowercaseonly/cghd) (DFKI, CC BY) ;
+  ceux faits à l'ordinateur ont été tirés au hasard sur Wikimedia Commons. Les schémas comportant un élément
+  impossible à monter avec CircuitPlan, comme un appareil de mesure ou un afficheur propre à un simulateur,
+  ont été écartés.
+- Sur les dessins à la main, les erreurs les plus courantes sont un µ manuscrit lu comme un n et une flèche
+  prise pour un composant. Chaque photo est lue deux fois ; si un composant n'apparaît que dans une seule
+  lecture, l'appli vous pose la question au moment de vérifier.
+- Les jeux de test continuent de grossir : ces chiffres donnent un ordre de grandeur, pas une garantie.
 
 </details>
 
 ## Limites
 
-- Ce n'est pas un simulateur : il ne peut pas dire si le circuit fait ce que vous voulez.
-- Plaques d'essai pleine taille (830 points) uniquement, pour l'instant.
-- Une photo peut être mal lue, surtout un dessin à la main. Comparez chaque étape avec votre schéma avant la mise
-  sous tension.
+- CircuitPlan n'est pas un simulateur et ne vous dira pas si le circuit fait ce que vous attendez.
+- Pour l'instant, seules les plaques d'essai pleine taille (830 points) sont prises en charge.
+- Une photo peut être mal lue, surtout si le schéma est dessiné à la main. Comparez chaque étape à votre
+  schéma avant de mettre sous tension.
 
 ## Confidentialité
 
-Les fichiers LTspice et KiCad ne quittent jamais votre navigateur. Une photo n'est envoyée à Claude (Anthropic)
-que lorsque vous appuyez sur « Read », et nous ne la gardons que si vous cochez la case prévue pour cela. Rien de
-ce que vous partagez n'indique qui vous êtes. Tous les détails (en anglais) : [docs/privacy.md](../privacy.md).
+Les fichiers LTspice et KiCad et les netlists ne quittent pas votre navigateur. Une photo n'est envoyée à
+Claude (Anthropic) que lorsque vous appuyez sur « Read », et CircuitPlan ne la conserve que si vous cochez la
+case prévue. Rien de ce que vous partagez n'indique qui vous êtes. Tous les détails (en anglais) :
+[docs/privacy.md](../privacy.md).
 
 ## Vos retours
 
-Le montage proposé est faux ? [Ouvrez une issue](https://github.com/boraiks/circuitplan.com/issues) avec le
-schéma.
+Le montage proposé est faux ? [Ouvrez une issue](https://github.com/boraiks/circuitplan.com/issues) et joignez
+le schéma.
 
 ## Licence
 
-Copyright (C) 2026 boraiks. Logiciel libre sous [AGPL-3.0](../../LICENSE) (AGPL-3.0-only) : utilisez-le,
-modifiez-le, partagez-le. Si vous faites tourner une version modifiée pour d'autres personnes, partagez aussi vos
-modifications. Le nom et le logo ne sont pas couverts par la licence : une version modifiée doit porter son propre
-nom.
+Copyright (C) 2026 boraiks. Logiciel libre sous [AGPL-3.0](../../LICENSE) (AGPL-3.0-only) : vous pouvez
+l'utiliser, le modifier et le partager. Si vous mettez une version modifiée à la disposition d'autres
+personnes, vous devez aussi publier vos modifications. Le nom et le logo ne sont pas couverts par la licence :
+une version modifiée doit porter un autre nom.
 
-Cette version française s'appuie sur le README en anglais. En cas de différence, c'est la version anglaise qui
-fait foi.
+En cas de différence, le README en anglais fait foi.

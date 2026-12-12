@@ -32,8 +32,8 @@ CircuitPlan is a solo project with no sponsors yet, so I pay for all of this mys
 ## How much it is used
 
 The site counts, for each day and country, how many photos are read, files opened, builds started and
-finished, and circuits shared and posted, never who did it. Ask for the latest numbers. It has been on the
-front page of [Hacker News](https://news.ycombinator.com/item?id=50818495), and
+finished, and circuits shared and posted, never who did it. Ask for the latest numbers. It reached the front
+page of [Hacker News](https://news.ycombinator.com/item?id=50818495) with 90 points, and
 [FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/) wrote about it.
 
 ## How
