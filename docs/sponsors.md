@@ -37,6 +37,6 @@ front page of [Hacker News](https://news.ycombinator.com/item?id=50818495), and
 
 ## How
 
-Use the Sponsor button at the top of the [repository](https://github.com/boraiks/circuitplan.com). For a
-company sponsorship, an invoice or anything else, [open an issue](https://github.com/boraiks/circuitplan.com/issues)
-titled "Sponsorship".
+[Open an issue](https://github.com/boraiks/circuitplan.com/issues/new?title=Sponsorship) titled "Sponsorship" and
+say what you have in mind: one of the above, a one-off amount or something else. Issues are public, so leave out
+anything private.
