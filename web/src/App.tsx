@@ -49,6 +49,9 @@ const loading = <main className="main" aria-busy="true" />;
 // The test circuits, only for ?debug: loaded when asked for.
 const DebugScreen = lazy(() => import('./DebugScreen.tsx').then((m) => ({ default: m.DebugScreen })));
 
+// The start page's title, as in index.html: search engines may read either.
+const START_TITLE = 'CircuitPlan: Schematic to Breadboard, Step by Step';
+
 // The pages around a build; the other screens are its stages.
 const PAGES = new Set<Screen>(['start', 'parts', 'part', 'review', 'community']);
 
@@ -174,7 +177,7 @@ export function App({ saved }: { saved: Work | null }) {
   useEffect(() => {
     if (screen === 'part') return;
     const on = screen === 'parts' ? 'Parts' : screen === 'community' ? 'Community' : screen === 'draw' ? 'Draw' : screen === 'check' || screen === 'build' ? circuit?.title : undefined;
-    document.title = on ? `${on} · CircuitPlan` : 'CircuitPlan';
+    document.title = on ? `${on} · CircuitPlan` : screen === 'start' ? START_TITLE : 'CircuitPlan';
   }, [screen, circuit?.title]);
 
   useEffect(() => whenIdle(() => SCREENS.forEach((s) => void s.preload().catch(() => {}))), []);

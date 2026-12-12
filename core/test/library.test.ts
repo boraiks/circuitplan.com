@@ -83,6 +83,8 @@ test('the start page as plain HTML says what the app says', () => {
   ];
   assert.ok(said.length >= 7, said.join(' | '));
   for (const s of said) assert.ok(page.includes(plain(s)), `index.html doesn't say: ${s}`);
+  const title = /START_TITLE = '([^']+)'/.exec(repoFile('web/src/App.tsx'))![1];
+  assert.ok(repoFile('web/index.html').includes(`<title>${title}</title>`), `index.html's title isn't: ${title}`);
 });
 
 test("the About page's questions for search engines are the ones it shows", () => {
