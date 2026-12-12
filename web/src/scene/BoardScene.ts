@@ -35,6 +35,7 @@ import { buildUno, UNO_SOCKET_TOP, UNO_TOP } from './uno.ts';
 import { FINISH_MS } from './finish.ts';
 import { nearSpan } from './follow.ts';
 import type { Span } from './follow.ts';
+import { Glide, slideTime } from './motion.ts';
 
 export type ViewMode = 'top' | 'tilted' | 'free';
 
@@ -68,8 +69,8 @@ const PLUG_AWAY = 5;
 const PLUG_MS = 1000;
 // A whole board clearing at once takes longer, so it is not over before it is seen.
 const CLEAR_MS = 900;
-// How long the picture takes to slide over for a board beside the breadboard.
-const PAN_MS = 650;
+// How long the last look around the finished board takes.
+const LOOK_MS = 6500;
 
 // None of them white: the board is.
 const SIGNAL_WIRES = [0x1d9e75, 0xe8743b, 0x7f77dd, 0xe3b41f, 0x3fa7d6];
@@ -276,6 +277,7 @@ function softDisc(): THREE.Texture {
   return new THREE.CanvasTexture(c);
 }
 
+const UP = new THREE.Vector3(0, 1, 0);
 // Which way the tilted camera looks at the middle of the board.
 const TILTED = new THREE.Vector3(-18, 38, 55);
 // How far the camera sits from what it looks at. Seen without perspective the picture is the
@@ -338,7 +340,6 @@ export class BoardScene {
   // while a step wires one, it turns green, as on the parts page, instead of getting a ring.
   private boardPins = new Map<string, THREE.Mesh[]>();
   private litPins: { mesh: THREE.Mesh; rest: THREE.Material | THREE.Material[] }[] = [];
-  private animFrame = 0;
   private lastIndex = -1;
   private rails: RailOrder = DEFAULT_RAIL_ORDER;
   private down: { x: number; y: number } | undefined;
@@ -352,9 +353,11 @@ export class BoardScene {
   private alone: string | undefined;
   private steps: BuildStep[] = [];
   private haloMap?: THREE.Texture;
-  private swing = 0;
-  // Where the camera is when that is over.
-  private swingHome: THREE.Vector3 | undefined;
+  // The last look around: where the camera stands from what it looks at when that is over, and how
+  // far round it is by then.
+  private around: { home: THREE.Vector3; angle: (now: number) => number; over: (now: number) => boolean } | undefined;
+  // Whether a finger stopped that on its way, which leaves the board turned.
+  private askew = false;
   private dimDone = true;
   private whole = false;
   // A demo of either kind: nothing to drag, tap or read beside the holes.
@@ -375,10 +378,14 @@ export class BoardScene {
   private powerTags: { name: string; colour: number; at: THREE.Vector3 }[] = [];
   private powerUsed: THREE.Vector3[] = [];
   private powerShown = false;
-  private pan = 0;
+  // The picture on its way to what a step uses: the edges of what is seen, and the middle of it.
+  private lens: Glide | undefined;
+  private look: Glide | undefined;
   // On a phone: the columns of a long circuit that are shown, and how much of the bottom of the
   // picture the step's card covers, in pixels.
   private near: Span | undefined;
+  // The steps go by on their own.
+  private passing = false;
   private under = 0;
   // The letters of the rows, at the left edge of the picture.
   private rowNames: HTMLElement | undefined;
@@ -452,39 +459,29 @@ export class BoardScene {
 
   // Once around a little and back, to look the finished board over. Any touch ends it.
   private lookAround(): void {
-    this.endSwing();
     if (this.demo || this.view === 'top' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    const target = this.controls.target.clone();
-    const home = this.camera.position.clone().sub(target);
-    this.swingHome = this.camera.position.clone();
     const began = performance.now();
-    const LENGTH = 6500;
-    const step = () => {
-      const t = Math.min(1, (performance.now() - began) / LENGTH);
-      const angle = 0.5 * Math.sin(2 * Math.PI * t) * Math.sin(Math.PI * t);
-      this.camera.position.copy(home.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), angle).add(target));
-      this.camera.lookAt(target);
-      this.draw();
-      if (t < 1) this.swing = requestAnimationFrame(step);
-      else this.swingHome = undefined;
+    const part = (now: number) => Math.min(1, (now - began) / LOOK_MS);
+    this.around = {
+      home: this.camera.position.clone().sub(this.controls.target),
+      angle: (now) => 0.5 * Math.sin(2 * Math.PI * part(now)) * Math.sin(Math.PI * part(now)),
+      over: (now) => part(now) >= 1,
     };
-    this.swing = requestAnimationFrame(step);
   }
 
-  private endSwing(): void {
-    cancelAnimationFrame(this.swing);
-    this.swingHome = undefined;
+  // Back from wherever that got to, when the build goes back a step.
+  private lookBack(): void {
+    if (!this.around) return;
+    const now = performance.now();
+    const back = new Glide([this.around.angle(now)], [0], now, slideTime(0));
+    this.around = { home: this.around.home, angle: (t) => back.at(t)[0], over: (t) => back.over(t) };
   }
 
   // The board as a picture on white, for a report, with the site's mark and address small in a
-  // strip under it, where they cover nothing. Asked for while the picture still turns, it is taken
+  // strip under it, where they cover nothing. Asked for while something still moves, it is taken
   // from where that ends, with nothing cut off.
   picture(): string {
-    if (this.swingHome) {
-      this.camera.position.copy(this.swingHome);
-      this.camera.lookAt(this.controls.target);
-      this.endSwing();
-    }
+    this.advance(Infinity);
     this.draw();
     const from = this.renderer.domElement;
     const mark = Math.round(Math.min(64, Math.max(20, Math.min(from.width, from.height) * 0.04)));
@@ -533,10 +530,21 @@ export class BoardScene {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = false;
     this.controls.screenSpacePanning = true;
-    this.controls.addEventListener('change', () => this.requestRender());
-    this.controls.addEventListener('start', () => this.endSwing());
+    // A finger that moves the board takes over from a slide; a tap lets that go on.
+    this.controls.addEventListener('change', () => {
+      this.look = undefined;
+      this.requestRender();
+    });
+    this.controls.addEventListener('start', () => {
+      this.askew ||= !!this.around;
+      this.around = undefined;
+    });
 
-    this.resize = new ResizeObserver(() => (this.cols.length && this.onPhone() ? this.reframe(false) : this.fit()));
+    this.resize = new ResizeObserver(() => {
+      if (this.cols.length && this.onPhone()) return this.reframe(false);
+      this.lens = undefined;
+      this.fit();
+    });
     this.resize.observe(host);
 
     const canvas = this.renderer.domElement;
@@ -565,35 +573,44 @@ export class BoardScene {
     // What leaves fades on its way up.
     if (direction === 'up') for (const m of items.flatMap((i) => i.materials)) seeThrough(m, true);
     this.anim = { direction, items, start: performance.now(), length: items.length > 1 ? CLEAR_MS : (items[0].ms ?? MOVE_MS) };
-    cancelAnimationFrame(this.frame);
-    this.frame = 0;
-    this.animFrame = requestAnimationFrame(this.tick);
+    this.requestRender();
   }
 
   // Jumps a running move to its end state.
   private finishAnimation(): void {
     const a = this.anim;
     if (!a) return;
-    cancelAnimationFrame(this.animFrame);
     moveTo(a.items, 0);
     if (a.direction === 'up') for (const { group } of a.items) group.visible = false;
     this.anim = undefined;
   }
 
-  // Runs only while something is moving, then stops: an idle page does no GPU work.
-  private tick = () => {
+  // Puts everything where it is at this moment; says whether something still moves.
+  private advance(now: number): boolean {
     const a = this.anim;
-    if (!a) return;
-    const t = Math.min(1, (performance.now() - a.start) / a.length);
-    // Down: fast then settling. Up: a soft start, gone to nothing by the top.
-    moveTo(a.items, a.direction === 'down' ? Math.pow(1 - t, 3) : t * t);
-    for (const { materials } of a.items) {
-      if (a.direction === 'up') for (const m of materials) m.opacity = (m.userData.baseOpacity ?? 1) * (1 - t * t * (3 - 2 * t));
+    if (a) {
+      const t = Math.min(1, (now - a.start) / a.length);
+      // Down: fast then settling. Up: a soft start, gone to nothing by the top.
+      moveTo(a.items, a.direction === 'down' ? Math.pow(1 - t, 3) : t * t);
+      if (a.direction === 'up') for (const m of a.items.flatMap((i) => i.materials)) m.opacity = (m.userData.baseOpacity ?? 1) * (1 - t * t * (3 - 2 * t));
+      if (t >= 1) this.finishAnimation();
     }
-    if (t >= 1) this.finishAnimation();
-    this.draw();
-    if (this.anim) this.animFrame = requestAnimationFrame(this.tick);
-  };
+    if (this.lens) {
+      const [left, right, top, bottom] = this.lens.at(now);
+      Object.assign(this.camera, { left, right, top, bottom });
+      this.camera.updateProjectionMatrix();
+      if (this.lens.over(now)) this.lens = undefined;
+    }
+    if (this.look || this.around) {
+      const from = this.around?.home.clone().applyAxisAngle(UP, this.around.angle(now)) ?? this.camera.position.clone().sub(this.controls.target);
+      if (this.look) this.controls.target.fromArray(this.look.at(now));
+      this.camera.position.copy(this.controls.target).add(from);
+      if (this.around) this.camera.lookAt(this.controls.target);
+      if (this.look?.over(now)) this.look = undefined;
+      if (this.around?.over(now)) this.around = undefined;
+    }
+    return !!(this.anim || this.lens || this.look || this.around);
+  }
 
   private handleDown = (e: PointerEvent) => {
     this.down = { x: e.clientX, y: e.clientY };
@@ -620,7 +637,7 @@ export class BoardScene {
   // Full colour for what matters now, see-through for the rest.
   private paint(): void {
     const { current, all, leaving } = this.showing;
-    const dimmed = (key: string) => (this.alone ? key !== this.alone : !all && key !== current && !leaving.has(key) && this.dimDone && !this.boards.has(key));
+    const dimmed = (key: string) => (this.alone ? key !== this.alone : !all && key !== current && !leaving.has(key) && this.dimDone && !this.passing && !this.boards.has(key));
     // The wire picked or wired in this step has its female ends green, with the pins under them.
     const picked = this.alone ?? (all ? undefined : current);
     for (const [key, item] of this.items) {
@@ -763,7 +780,10 @@ export class BoardScene {
   private frameBounds(): void {
     const left = this.besideShown ? this.besideLeft : undefined;
     const all = { min: Math.min(...this.cols, ...(left === undefined ? [] : [left])) - 1.5, max: Math.max(...this.cols) + 1.5 };
-    this.near = this.onPhone() ? nearSpan(all, this.stepHoles().map((p) => p.x), this.columnsToRead(), this.near) : undefined;
+    // A USB plug is past the end of the board it goes into.
+    const holes = this.stepHoles().map((p) => p.x);
+    const reach = { min: Math.min(all.min, ...holes.map((x) => x - EDGE)), max: all.max };
+    this.near = this.onPhone() && !this.passing ? nearSpan(reach, holes, this.columnsToRead(), this.near) : undefined;
     const { min, max } = this.near ?? all;
     this.bounds = { minX: min, maxX: max, minZ: -4.5, maxZ: 15.5 };
   }
@@ -820,34 +840,33 @@ export class BoardScene {
     if (this.cols.length && this.onPhone()) this.reframe(this.lastIndex > 0 && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   }
 
+  // While the steps go by on their own, what is in keeps its colour, and a phone shows the whole
+  // circuit: going to each step's holes would throw the picture about.
+  setPassing(on: boolean): void {
+    if (on === this.passing) return;
+    this.passing = on;
+    this.paint();
+    if (this.cols.length && this.onPhone()) this.reframe(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    this.requestRender();
+  }
+
   // When a board beside the breadboard comes out, the picture slides over to make room for it,
   // the breadboard moving aside as the board comes down; when it goes, back. On a phone it slides to
   // the holes of the step as well. The camera keeps its angle and zoom.
   private reframe(animate: boolean): void {
-    cancelAnimationFrame(this.pan);
+    const now = performance.now();
     const middle = () => new THREE.Vector3((this.bounds.minX + this.bounds.maxX) / 2, 0, (this.bounds.minZ + this.bounds.maxZ) / 2);
-    const frame = () => ({ left: this.camera.left, right: this.camera.right, top: this.camera.top, bottom: this.camera.bottom });
-    const [from, before, target, position] = [frame(), middle(), this.controls.target.clone(), this.camera.position.clone()];
+    const frame = () => [this.camera.left, this.camera.right, this.camera.top, this.camera.bottom];
+    const [from, before, target] = [frame(), middle(), this.controls.target.clone()];
     this.frameBounds();
     this.fit();
     // On a phone the picture goes back to where the step is, wherever a finger has moved it.
-    const [to, shift] = [frame(), this.onPhone() ? this.lookFrom().sub(target) : middle().sub(before)];
-    const at = (e: number) => {
-      const mix = (a: number, b: number) => a + (b - a) * e;
-      Object.assign(this.camera, { left: mix(from.left, to.left), right: mix(from.right, to.right), top: mix(from.top, to.top), bottom: mix(from.bottom, to.bottom) });
-      this.camera.updateProjectionMatrix();
-      this.controls.target.copy(target).addScaledVector(shift, e);
-      this.camera.position.copy(position).addScaledVector(shift, e);
-      this.draw();
-    };
-    if (!animate) return at(1);
-    const began = performance.now();
-    const step = () => {
-      const t = Math.min(1, (performance.now() - began) / PAN_MS);
-      at(t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
-      if (t < 1) this.pan = requestAnimationFrame(step);
-    };
-    this.pan = requestAnimationFrame(step);
+    const at = this.onPhone() ? this.lookFrom() : (this.look ? new THREE.Vector3().fromArray(this.look.to) : target.clone()).add(middle()).sub(before);
+    const length = animate ? slideTime(at.distanceTo(target) / (this.camera.right - this.camera.left)) : 0;
+    this.lens = (this.lens ?? new Glide(from, from)).turn(frame(), now, length);
+    this.look = (this.look ?? new Glide(target.toArray(), target.toArray())).turn(at.toArray(), now, length);
+    this.advance(now);
+    this.requestRender();
   }
 
   // Shows the build up to and including step `index`.
@@ -904,7 +923,8 @@ export class BoardScene {
     else if (finish) this.runLeds(finish.leds);
     if (was !== index) {
       if (finish) this.lookAround();
-      else if (steps[was]?.finish) this.setView(this.view);
+      else if (this.around) this.lookBack();
+      else if (this.askew && this.view === 'tilted') this.setView(this.view);
     }
     this.requestRender();
   }
@@ -931,8 +951,8 @@ export class BoardScene {
   }
 
   setView(view: ViewMode): void {
-    this.endSwing();
-    cancelAnimationFrame(this.pan);
+    this.around = this.lens = this.look = undefined;
+    this.askew = false;
     this.view = view;
     if (this.cols.length) this.frameBounds();
     this.fit();
@@ -957,11 +977,9 @@ export class BoardScene {
   dispose(): void {
     this.ledTimers.forEach(clearTimeout);
     this.haloMap?.dispose();
-    cancelAnimationFrame(this.frame);
-    this.endSwing();
-    cancelAnimationFrame(this.pan);
     cancelAnimationFrame(this.hoverFrame);
     this.finishAnimation();
+    cancelAnimationFrame(this.frame);
     const canvas = this.renderer.domElement;
     canvas.removeEventListener('pointermove', this.handleMove);
     canvas.removeEventListener('pointerleave', this.handleLeave);
@@ -981,7 +999,8 @@ export class BoardScene {
   private fit(): number {
     const w = this.host.clientWidth || 1;
     const h = this.host.clientHeight || 1;
-    this.renderer.setSize(w, h, false);
+    const size = this.renderer.getSize(new THREE.Vector2());
+    if (size.x !== w || size.y !== h) this.renderer.setSize(w, h, false);
     this.renderer.domElement.style.width = `${w}px`;
     this.renderer.domElement.style.height = `${h}px`;
     const width = this.bounds.maxX - this.bounds.minX;
@@ -1015,12 +1034,13 @@ export class BoardScene {
         const flat = this.view === 'top' && this.onPhone();
         // From above, a phone has room for the whole depth of the board and nothing more.
         if (flat && !this.under) halfH = Math.max((width * (h / w)) / 2, (BOARD_Z.max - BOARD_Z.min) / 2 / free);
-        halfH = Math.max(halfH, ((seen.max.x - seen.min.x) / 2 + EDGE) * (h / w));
+        // Part of a long circuit is always seen at the same size, so that the board only slides.
+        if (!this.near) halfH = Math.max(halfH, ((seen.max.x - seen.min.x) / 2 + EDGE) * (h / w));
         if (free < 1) halfH = Math.max(halfH, ((seen.max.y - seen.min.y) / 2 + EDGE) / free);
         const halfW = halfH * (w / h);
-        midX = Math.min(Math.max(0, seen.max.x + EDGE - halfW), seen.min.x - EDGE + halfW);
+        if (!this.near) midX = Math.min(Math.max(0, seen.max.x + EDGE - halfW), seen.min.x - EDGE + halfW);
         // Nor is there an empty strip beside the end of the board, when the board is wider than that.
-        const ends = [(this.besideShown ? this.besideLeft : undefined) ?? -0.6, this.columns + 1.6];
+        const ends = [Math.min((this.besideShown ? this.besideLeft : undefined) ?? -0.6, seen.min.x + cx - EDGE), this.columns + 1.6];
         if (flat && ends[1] - ends[0] > 2 * halfW) midX = Math.min(Math.max(midX, ends[0] - cx + halfW), ends[1] - cx - halfW);
         if (free < 1) {
           midY = Math.max(flat && !this.under ? halfH * (over - under) : 0, seen.max.y + EDGE - halfH * (1 - 2 * over));
@@ -1195,12 +1215,16 @@ export class BoardScene {
     this.renderer.render(this.scene, this.camera);
   }
 
+  // Runs only while something is moving, then stops: an idle page does no GPU work.
+  private run = (): void => {
+    this.frame = 0;
+    const moving = this.advance(performance.now());
+    this.draw();
+    if (moving) this.requestRender();
+  };
+
   private requestRender(): void {
-    if (this.frame || this.anim) return; // a running drop renders every frame anyway
-    this.frame = requestAnimationFrame(() => {
-      this.frame = 0;
-      this.draw();
-    });
+    this.frame ||= requestAnimationFrame(this.run);
   }
 
   private xz(p: Point): [number, number] {

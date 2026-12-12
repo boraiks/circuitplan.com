@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { groupOrder } from '../../core/src/steps.ts';
 import type { BuildStep, KitItem } from '../../core/src/steps.ts';
@@ -16,6 +16,8 @@ interface Props {
   index: number;
   onBack: () => void;
   onNext: () => void;
+  // The steps go by on their own.
+  passing?: boolean;
   // The student's board. Building starts once they have said what it looks like.
   rails: RailOrder | undefined;
   onRails: (order: RailOrder) => void;
@@ -40,7 +42,7 @@ const kitLabel = (k: KitItem) => (k.kind !== 'wire' ? k.label : `${colourOf(k)} 
 
 // One step, read the way a flat-pack manual is read: the big number, the part you need
 // in your hand, where it goes, and as few words as possible.
-export function StepCard({ steps, index, onBack, onNext, rails, onRails, wires, onWires, flat, onPicture, feedback, onNew }: Props) {
+export function StepCard({ steps, index, onBack, onNext, passing = false, rails, onRails, wires, onWires, flat, onPicture, feedback, onNew }: Props) {
   const step = steps[index];
   const groups = groupOrder(steps);
   const currentGroup = groups.indexOf(step.group);
@@ -59,9 +61,14 @@ export function StepCard({ steps, index, onBack, onNext, rails, onRails, wires, 
   const upright = useUpright();
   const [told, setTold] = useState(!!rails);
   const asking = index === 0 && upright && !told;
+  // The card stays, with its bar and its buttons; what it says is new, from the top.
+  const card = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (card.current) card.current.scrollTop = 0;
+  }, [index]);
 
   return (
-    <section className="panel step-panel step-card" aria-live="polite" data-first={index === 0 ? '' : undefined}>
+    <section ref={card} className="panel step-panel step-card" aria-live={passing ? 'off' : 'polite'} data-first={index === 0 ? '' : undefined}>
       <div className="groups">
         {groups.map((g, i) => (
           <span key={g} className={`group${i === currentGroup ? ' current' : i < currentGroup ? ' done' : ''}`}>
@@ -73,6 +80,7 @@ export function StepCard({ steps, index, onBack, onNext, rails, onRails, wires, 
         <div style={{ width: `${((index + 1) / steps.length) * 100}%` }} />
       </div>
 
+      <Fragment key={index}>
       <div className="step-head">
         {step.finish ? (
           <FinishTick />
@@ -176,6 +184,7 @@ export function StepCard({ steps, index, onBack, onNext, rails, onRails, wires, 
           {feedback}
         </div>
       )}
+      </Fragment>
       <div className="actions">
         <button className="btn back" onClick={onBack} disabled={index === 0}>
           Back

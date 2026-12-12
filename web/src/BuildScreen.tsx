@@ -14,6 +14,7 @@ import { SceneView } from './SceneView.tsx';
 import type { ViewMode } from './scene/BoardScene.ts';
 import { FINISH_MS } from './scene/finish.ts';
 import { has3D } from './scene/has3d.ts';
+import { SLIDE_MS } from './scene/motion.ts';
 import { ShareButton } from './ShareButton.tsx';
 import { StepCard } from './StepCard.tsx';
 import { counted } from './usage.ts';
@@ -24,6 +25,30 @@ const VIEWS: { id: ViewMode; label: string }[] = [
   { id: 'tilted', label: 'Tilted' },
   { id: 'free', label: 'Free 3D' },
 ];
+
+// Goes through the steps on its own, faster and faster, for a student who is further along already:
+// as far as the checks before the power goes on, which are theirs to do.
+const [SLOWEST_MS, FASTEST_MS] = [440, 170];
+function useFastForward(index: number, steps: BuildStep[], next: () => void) {
+  const [running, setRunning] = useState(false);
+  const pace = useRef(SLOWEST_MS);
+  const checks = steps.findIndex((s) => s.checklist);
+  const end = checks < 0 ? steps.length - 1 : checks;
+  useEffect(() => {
+    if (!running) return;
+    if (index >= end) return setRunning(false);
+    const timer = setTimeout(next, pace.current);
+    pace.current = Math.max(FASTEST_MS, pace.current * 0.9);
+    return () => clearTimeout(timer);
+  }, [running, index, end, next]);
+  const start = () => {
+    pace.current = SLOWEST_MS;
+    setRunning(true);
+    next();
+  };
+  // Not from the list of parts, nor for the last step or two.
+  return { running, start, stop: useCallback(() => setRunning(false), []), offered: index > 0 && end - index > 1 };
+}
 
 // The phone lies next to the breadboard: it should neither lose the step nor go dark.
 function useRememberedStep(key: string, count: number) {
@@ -69,22 +94,38 @@ function useScreenAwake() {
 
 // On a phone the step's card lies over the bottom of the board's picture. Its usual height is kept
 // free; this is how much more the steps with more to say cover, for the board to make room. A few
-// pixels are let be, so that the board stays where it is from step to step.
+// pixels are let be, so that the board stays where it is from step to step. The card grows and
+// shrinks as the board moves.
 function useUnder(index: number): number {
   const [under, setUnder] = useState(0);
+  // The card's height at the step before, or on its way there.
+  const height = useRef(0);
   useLayoutEffect(() => {
     const [scene, card] = ['.scene-panel', '.step-card'].map((c) => document.querySelector(`.main.build ${c}`));
     if (!scene || !card) return;
+    let growing: Animation | undefined;
     const measure = () => {
+      if (growing?.playState === 'running') return;
       const [s, c] = [scene.getBoundingClientRect(), card.getBoundingClientRect()];
+      height.current = c.height;
       const over = s.bottom - c.top - 16;
       setUnder(index > 0 && isUpright() && over > 48 ? Math.round(Math.min(over, s.height * 0.45)) : 0);
     };
     const watch = new ResizeObserver(measure);
     watch.observe(card);
     watch.observe(scene);
+    const from = height.current;
     measure();
-    return () => watch.disconnect();
+    const to = height.current;
+    if (from && from !== to && isUpright() && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const at = (h: number) => ({ height: `${h}px`, overflow: 'hidden' });
+      growing = card.animate([at(from), at(to)], { duration: SLIDE_MS, easing: 'cubic-bezier(0.33, 0, 0.67, 1)' });
+    }
+    return () => {
+      watch.disconnect();
+      if (growing?.playState === 'running') height.current = card.getBoundingClientRect().height;
+      growing?.cancel();
+    };
   }, [index]);
   return under;
 }
@@ -153,6 +194,10 @@ function BuildBoard({ circuit, shared, placement, steps, wires, onWires, flat, o
   const under = useUnder(shown);
   const back = useCallback(() => setIndex((i) => Math.max(0, i - 1)), [setIndex]);
   const next = useCallback(() => setIndex((i) => Math.min(last, i + 1)), [setIndex, last]);
+  const fast = useFastForward(shown, steps, next);
+  // While that runs, any of the buttons only stops it.
+  const { running, stop } = fast;
+  const [onBack, onNext] = useMemo(() => (running ? [stop, stop] : [back, next]), [running, stop, back, next]);
   const chooseRails = (order: RailOrder) => {
     setRails(order);
     keepRails(order);
@@ -183,17 +228,17 @@ function BuildBoard({ circuit, shared, placement, steps, wires, onWires, flat, o
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement) return;
-      if (e.key === 'ArrowRight') next();
-      if (e.key === 'ArrowLeft') back();
+      if (e.key === 'ArrowRight') onNext();
+      if (e.key === 'ArrowLeft') onBack();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [back, next]);
+  }, [onBack, onNext]);
 
   return (
     <main className="main build">
       <section className="panel scene-panel" aria-label="Breadboard">
-        <SceneView placement={placement} steps={steps} index={shown} view={view} rails={rails} under={under} shot={shot} />
+        <SceneView placement={placement} steps={steps} index={shown} view={view} rails={rails} under={under} passing={running} shot={shot} />
         <ShareButton circuit={circuit} />
         {has3D && (
           <div className="views" role="group" aria-label="View">
@@ -204,13 +249,20 @@ function BuildBoard({ circuit, shared, placement, steps, wires, onWires, flat, o
             ))}
           </div>
         )}
+        {has3D && (running || fast.offered) && (
+          <button className="fast" aria-label={running ? 'Stop' : 'Fast forward'} title={running ? 'Stop' : 'Fast forward'} onClick={running ? stop : fast.start}>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path d={running ? 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z' : 'M3.5 5.5 11.5 12l-8 6.5zM12.5 5.5l8 6.5-8 6.5z'} fill="currentColor" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+            </svg>
+          </button>
+        )}
       </section>
       <StepCard
-        key={shown}
         steps={steps}
         index={shown}
-        onBack={back}
-        onNext={next}
+        onBack={onBack}
+        onNext={onNext}
+        passing={running}
         rails={rails}
         onRails={chooseRails}
         wires={wires}
