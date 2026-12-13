@@ -31,7 +31,7 @@ Te guía paso a paso para armar tu esquema en una protoboard.
   <tr>
     <td><img src="../snap.png" alt="La página de inicio en el teléfono: un esquema con un 555 y un botón para fotografiar el tuyo"></td>
     <td><img src="../check.png" alt="Arriba, la foto de un esquema; abajo, el mismo esquema redibujado. El capacitor C1 está marcado en los dos, con la pregunta “Same on your schematic?” (¿En tu esquema también es así?)"></td>
-    <td><img src="../build.png" alt="Paso 8 de 20: un capacitor sobre los agujeros h7 y h8, con la pata positiva y la negativa marcadas"></td>
+    <td><img src="../build.png" alt="Paso 8 de 20: un capacitor sobre los agujeros c9 y c10, con la pata positiva y la negativa marcadas"></td>
   </tr>
   <tr>
     <td valign="top">Toma una foto de tu esquema. También puedes abrir un archivo de LTspice (<code>.asc</code>) o de KiCad (<code>.kicad_sch</code>), una netlist SPICE (<code>.cir</code>, <code>.net</code>) o dibujar el circuito en la app.</td>

@@ -31,7 +31,7 @@ Vous guide pas à pas pour monter votre schéma sur une plaque d'essai.
   <tr>
     <td><img src="../snap.png" alt="La page d'accueil sur un téléphone : un schéma de 555 et un bouton pour photographier le vôtre"></td>
     <td><img src="../check.png" alt="En haut, la photo d'un schéma ; en dessous, le schéma redessiné. Le condensateur C1 est repéré sur les deux, avec la question « Same on your schematic? » (Est-ce pareil sur votre schéma ?)"></td>
-    <td><img src="../build.png" alt="Étape 8 sur 20 : un condensateur au-dessus des trous h7 et h8, pattes plus et moins repérées"></td>
+    <td><img src="../build.png" alt="Étape 8 sur 20 : un condensateur au-dessus des trous c9 et c10, pattes plus et moins repérées"></td>
   </tr>
   <tr>
     <td valign="top">Prenez votre schéma en photo. Vous pouvez aussi ouvrir un fichier LTspice (<code>.asc</code>) ou KiCad (<code>.kicad_sch</code>), une netlist SPICE (<code>.cir</code>, <code>.net</code>), ou dessiner le circuit dans l'appli.</td>

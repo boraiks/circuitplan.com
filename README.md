@@ -31,7 +31,7 @@ English · [Deutsch](docs/translations/README.de.md) · [Español](docs/translat
   <tr>
     <td><img src="docs/snap.png" alt="The start page on a phone: a 555 schematic and a button to take a photo of yours"></td>
     <td><img src="docs/check.png" alt="A photo of a schematic above the redrawn one. Capacitor C1 is marked in both, with the question: same on your schematic?"></td>
-    <td><img src="docs/build.png" alt="Step 8 of 20: a capacitor stands over holes h7 and h8, with its minus and plus legs marked"></td>
+    <td><img src="docs/build.png" alt="Step 8 of 20: a capacitor stands over holes c9 and c10, with its minus and plus legs marked"></td>
   </tr>
   <tr>
     <td valign="top">Take a photo of your schematic, open an LTspice <code>.asc</code>, KiCad <code>.kicad_sch</code> or SPICE netlist (<code>.cir</code>, <code>.net</code>) file, or draw it in the app.</td>

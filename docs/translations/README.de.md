@@ -31,7 +31,7 @@ Zeigt dir Schritt für Schritt, wie du deinen Schaltplan auf dem Steckbrett aufb
   <tr>
     <td><img src="../snap.png" alt="Die Startseite auf dem Handy: ein 555-Schaltplan und ein Button, um den eigenen zu fotografieren"></td>
     <td><img src="../check.png" alt="Oben das Foto eines Schaltplans, darunter die neu gezeichnete Fassung. In beiden ist der Kondensator C1 markiert, dazu die Frage „Same on your schematic?“ (Ist das in deinem Schaltplan auch so?)"></td>
-    <td><img src="../build.png" alt="Schritt 8 von 20: ein Kondensator über den Löchern h7 und h8, Plus- und Minusbeinchen sind markiert"></td>
+    <td><img src="../build.png" alt="Schritt 8 von 20: ein Kondensator über den Löchern c9 und c10, Plus- und Minusbeinchen sind markiert"></td>
   </tr>
   <tr>
     <td valign="top">Fotografiere deinen Schaltplan. Du kannst auch eine Datei aus LTspice (<code>.asc</code>) oder KiCad (<code>.kicad_sch</code>) oder eine SPICE-Netzliste (<code>.cir</code>, <code>.net</code>) öffnen oder die Schaltung in der App zeichnen.</td>

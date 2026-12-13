@@ -31,7 +31,7 @@ Elinizdeki devre şemasını breadboard'a nasıl kuracağınızı adım adım g�
   <tr>
     <td><img src="../snap.png" alt="Telefonda açılış sayfası: örnek bir 555 şeması ve kendi şemanızı çekmeniz için bir düğme"></td>
     <td><img src="../check.png" alt="Üstte şemanın fotoğrafı, altta yeniden çizilmiş hâli. İkisinde de C1 kondansatörü işaretli, altında “Same on your schematic?” (Sizin şemanızda da böyle mi?) sorusu var"></td>
-    <td><img src="../build.png" alt="20 adımın 8.'si: kondansatör h7 ve h8 deliklerinin üzerinde, artı ve eksi bacağı işaretli"></td>
+    <td><img src="../build.png" alt="20 adımın 8.'si: kondansatör c9 ve c10 deliklerinin üzerinde, artı ve eksi bacağı işaretli"></td>
   </tr>
   <tr>
     <td valign="top">Şemanızın fotoğrafını çekin. Dilerseniz LTspice (<code>.asc</code>), KiCad (<code>.kicad_sch</code>) ya da SPICE netlist (<code>.cir</code>, <code>.net</code>) dosyası açın veya devreyi uygulamada çizin.</td>

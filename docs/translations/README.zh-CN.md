@@ -31,7 +31,7 @@
   <tr>
     <td><img src="../snap.png" alt="手机上的首页：一张 555 电路图示例，以及拍摄自己电路图的按钮"></td>
     <td><img src="../check.png" alt="上方是电路图照片，下方是重新绘制的电路图，两张图都标出了电容 C1，并询问“Same on your schematic?”（和你的电路图一致吗？）"></td>
-    <td><img src="../build.png" alt="第 8 步，共 20 步：电容位于 h7 和 h8 孔上方，正负极引脚都有标记"></td>
+    <td><img src="../build.png" alt="第 8 步，共 20 步：电容位于 c9 和 c10 孔上方，正负极引脚都有标记"></td>
   </tr>
   <tr>
     <td valign="top">给电路图拍张照。也可以打开 LTspice（<code>.asc</code>）、KiCad（<code>.kicad_sch</code>）或 SPICE 网表（<code>.cir</code>、<code>.net</code>）文件，或者直接在应用里画电路。</td>

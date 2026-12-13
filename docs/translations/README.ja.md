@@ -31,7 +31,7 @@
   <tr>
     <td><img src="../snap.png" alt="スマートフォンのスタート画面。555の回路図の例と、自分の回路図を撮影するボタン"></td>
     <td><img src="../check.png" alt="上に回路図の写真、下に描き直した回路図。どちらもコンデンサーC1に印が付き、「Same on your schematic?」（お手元の回路図と同じですか？）と表示されている"></td>
-    <td><img src="../build.png" alt="全20ステップの8番目。穴h7とh8の上にコンデンサーがあり、プラスとマイナスの足に印が付いている"></td>
+    <td><img src="../build.png" alt="全20ステップの8番目。穴c9とc10の上にコンデンサーがあり、プラスとマイナスの足に印が付いている"></td>
   </tr>
   <tr>
     <td valign="top">回路図を撮影します。LTspice（<code>.asc</code>）、KiCad（<code>.kicad_sch</code>）、SPICEネットリスト（<code>.cir</code>、<code>.net</code>）のファイルを開くことも、アプリで回路を描くこともできます。</td>
