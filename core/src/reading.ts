@@ -7,14 +7,15 @@
 // never a guess. Whatever comes out still goes through the normal validation and the
 // Check screen before anything is built.
 
+import { bandsValue } from './bands.ts';
 import { CIRCUIT_FORMAT, GENERIC_PINS, PART_KINDS } from './circuit.ts';
 import type { Circuit, Doubt, Net, Part, PartKind, SchematicLayout, Supply } from './circuit.ts';
 import { GATES } from './catalog.ts';
-import type { Catalog, CatalogEntry, Gate, PinType } from './catalog.ts';
+import type { Catalog, CatalogEntry, CatalogPin, Gate, PinType } from './catalog.ts';
 import { isPower } from './chip-units.ts';
 import { isUnnamed, resolveDevices } from './devices.ts';
 import type { DeviceSymbol, Drawn } from './devices.ts';
-import { isLogicChip, isObject, labelAgrees, labelNames, listed, matchPart, normNet, normRef, otherName, sameName, shortFor, text, usualChip } from './naming.ts';
+import { isLogicChip, isObject, labelAgrees, labelNames, listed, matchPart, normCode, normNet, normRef, otherName, sameName, shortFor, text, usualChip } from './naming.ts';
 import { powerFor } from './power.ts';
 import { groupSymbols, isGateName } from './symbols.ts';
 import type { DrawnUnit } from './symbols.ts';
@@ -108,6 +109,9 @@ export const DOUBT_CROSSING = "The reading couldn't tell whether these two lines
 
 const KINDS = new Set<PartKind>(PART_KINDS);
 const POLARIZED = new Set<PartKind>(['capacitor-polarized', 'led', 'diode', 'zener', 'photodiode', 'phototransistor', 'microphone', 'battery']);
+// Diode types printed often: small-signal, rectifier and Schottky diodes, and zeners.
+const PLAIN_DIODE = /^(?:1N(?:914|4148|4448|400[1-7]|540[0-8]|581[7-9]|5711)|BA[TVWS]?\d{2,3}[A-Z]?)$/i;
+const ZENER_DIODE = /^(?:1N47[2-6]\d|1N52[2-8]\d|BZ[XVT]\d+\w*|ZPD\w+|ZMM\w+)A?$/i;
 
 // How marks on a polarized part's legs are written.
 const POLARITY: Record<string, string> = {
@@ -161,6 +165,35 @@ function chipPin(ref: string, entry: CatalogEntry, number: number | undefined, l
     return { problem: `Couldn't tell which pin of ${ref} "${label}" is; a wire to it was left out.` };
   }
   return { problem: `A wire to ${ref} had no pin number or label; it was left out.` };
+}
+
+// What labels that name no pin of a regulator say about its legs: a voltage is what a leg puts out,
+// and 0 V (or 0V read as OV) is its ground, or on an adjustable one the leg its output is set from.
+// Of two voltages the higher is what comes in. A plus (U+, V+) is where the supply comes in, a
+// minus on a negative one. Labels are as normCode() writes them. Two labels for one leg, or a
+// label on the side of the box where that leg isn't drawn (the input on the right, the output on
+// the left), say nothing.
+function regulatorLegs(entry: CatalogEntry, labels: string[], sides: ReadPart['sides']): Map<string, CatalogPin> {
+  const input = entry.pins.find((p) => p.type === 'supply' || p.type === 'negative-supply');
+  const output = entry.pins.find((p) => p.type === 'output');
+  const zero = entry.pins.find((p) => p.type === 'ground') ?? entry.pins.find((p) => p.type === 'terminal');
+  const volts = (label: string) => {
+    const m = /^([+-]?)(\d+(?:[.,]\d+)?|O)V$/.exec(label);
+    return m ? (m[2] === 'O' ? 0 : Number(m[2].replace(',', '.'))) * (m[1] === '-' ? -1 : 1) : undefined;
+  };
+  const powered = labels.filter((l) => !!volts(l)).sort((x, y) => Math.abs(volts(y)!) - Math.abs(volts(x)!));
+  const supply = input?.type === 'negative-supply' ? ['-', 'U-', 'V-', '-U', '-V'] : ['+', 'U+', 'V+', '+U', '+V', 'UE', 'UIN'];
+  const side = (label: string) => (['left', 'right'] as const).find((s) => Array.isArray(sides?.[s]) && sides![s]!.some((x) => normCode(String(x)) === label));
+  const legs = new Map<string, CatalogPin>();
+  for (const label of labels) {
+    const v = volts(label);
+    const pin = v === 0 ? zero : v !== undefined ? (powered.length === 2 && label === powered[0] ? input : powered.length <= 2 ? output : undefined) : supply.includes(label) ? input : undefined;
+    if (!pin || (pin === input && side(label) === 'right') || (pin === output && side(label) === 'left')) continue;
+    legs.set(label, pin);
+  }
+  const twice = new Set([...legs.values()].filter((p, i, all) => all.indexOf(p) !== i));
+  for (const [label, pin] of legs) if (twice.has(pin)) legs.delete(label);
+  return legs;
 }
 
 // The chip whose pins have the names and numbers drawn on a box printed without a part number: at
@@ -407,10 +440,23 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
         else flag(`No part number was read for ${ref}, so it can't be built until you add one.`);
       }
       if (part.unsure && part.partNumber) flag(`The part number of ${ref} was hard to read (read as ${part.partNumber}). Check it.`);
-    } else if (part.value) {
-      const printed = kind === 'capacitor' || kind === 'capacitor-polarized' ? capacitorValue(part.value) : kind === 'resistor' ? resistorValue(part.value) : part.value;
-      out.value = kind === 'led' ? printed.toLowerCase() : normalizeValue(printed);
-      if (part.unsure) flag(`The value of ${ref} was hard to read (read as ${part.value}). Check it.`);
+    } else {
+      // The type printed by a diode (1N4148) is its value, also where the reading gave it as a part number.
+      if (!part.value && (kind === 'diode' || kind === 'zener' || kind === 'photodiode')) part.value = part.partNumber;
+      // A resistor marked only with its colour bands has the value they spell.
+      const bands = kind === 'resistor' && part.value ? bandsValue(part.value) : undefined;
+      if (bands) notes.push(`${ref} is marked with colour bands (${part.value}), which spell ${bands}.`);
+      if (part.value) {
+        const printed = kind === 'capacitor' || kind === 'capacitor-polarized' ? capacitorValue(part.value) : kind === 'resistor' ? (bands ?? resistorValue(part.value)) : part.value;
+        out.value = kind === 'led' ? printed.toLowerCase() : normalizeValue(printed);
+        if (part.unsure) flag(`The value of ${ref} was hard to read (read as ${part.value}). Check it.`);
+      }
+      // That type tells a diode from a zener better than the bar drawn on it does.
+      const marked = kind === 'zener' && PLAIN_DIODE.test(out.value ?? '') ? 'diode' : kind === 'diode' && ZENER_DIODE.test(out.value ?? '') ? 'zener' : undefined;
+      if (marked) {
+        out.kind = part.kind = marked;
+        notes.push(`${ref} is marked ${out.value}, which is a ${marked === 'zener' ? 'zener diode' : 'plain diode'}, so it is shown as one.`);
+      }
     }
     parts.push(out);
   }
@@ -433,6 +479,8 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
   // once every marked leg is known, so a marked "+" fixes which leg the other wire is on.
   type End = { net: number; ref: string; pin?: string; mark?: string; unsure: boolean };
   const ends: End[] = [];
+  // Ends at a chip whose label names none of its pins, or that have neither a number nor a label.
+  const unnamed: { net: number; ref: string; label: string; unsure: boolean; problem: string }[] = [];
   const netLabels: string[] = [];
   shape.nets.forEach((item, netIndex) => {
     netLabels.push(isObject(item) ? normNet(text(item.label)) : '');
@@ -456,6 +504,10 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
           continue;
         }
         const plan = chipPin(ref, entry, number, label);
+        if (plan.problem && number === undefined) {
+          unnamed.push({ net: netIndex, ref, label, unsure, problem: plan.problem });
+          continue;
+        }
         if (plan.problem) flag(plan.problem);
         if (plan.pin) ends.push({ net: netIndex, ref, pin: plan.pin, unsure: unsure || !!plan.doubt, mark: plan.doubt });
       } else {
@@ -463,6 +515,39 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
       }
     }
   });
+
+  // Ends at a chip whose label names no pin of it. On a regulator the label can say what the leg
+  // does (regulatorLegs()); where that names every leg of it, it is built so, with a note. A leg
+  // left over where one pin of the chip is left too is taken for that pin, and the wire is asked
+  // about, as is every leg of that chip named by what it does. Any other end is left out.
+  for (const ref of new Set(unnamed.map((u) => u.ref))) {
+    const entry = entries.get(ref)!;
+    const mine = unnamed.filter((u) => u.ref === ref);
+    const printed = new Map(mine.map((u) => [normCode(u.label), u.label]));
+    const labels = [...printed.keys()];
+    const named = new Set(ends.filter((e) => e.ref === ref).map((e) => e.pin));
+    const roles = entry.family === 'regulator' ? regulatorLegs(entry, labels.filter(Boolean), read.get(ref)!.sides) : new Map<string, CatalogPin>();
+    for (const [label, pin] of roles) if (named.has(pin.name)) roles.delete(label);
+    const free = entry.pins.filter((p) => p.type !== 'nc' && !named.has(p.name) && ![...roles.values()].includes(p));
+    const left = labels.filter((l) => !roles.has(l));
+    const guess = left.length === 1 && free.length === 1 ? free[0] : undefined;
+    const plain = left.length === 0 && free.length === 0;
+    for (const u of mine) {
+      const label = normCode(u.label);
+      const pin = roles.get(label) ?? (label === left[0] ? guess : undefined);
+      if (!pin) {
+        flag(u.problem);
+        continue;
+      }
+      const what = u.label ? `This pin is labelled ${u.label} on the schematic` : `This wire to ${ref} has no pin number or label`;
+      const mark = plain ? undefined : `${what}; it was taken for ${pin.name}, pin ${pin.number} of the ${entry.id}.`;
+      ends.push({ net: u.net, ref, pin: pin.name, unsure: u.unsure || !plain, mark });
+    }
+    if (plain && roles.size) {
+      const one = roles.size === 1;
+      notes.push(`${one ? 'A leg' : 'Legs'} of ${ref} ${one ? 'is' : 'are'} labelled ${listed([...roles.keys()].map((l) => printed.get(l)!))} on the schematic, so ${one ? 'it was' : 'they were'} taken for its ${listed([...roles.values()].map((p) => p.name))}. Check ${one ? 'it' : 'them'}.`);
+    }
+  }
 
   // A pin number written twice on a chip, once on a supply wire, while a power pin of that kind is
   // drawn nowhere: that end is the undrawn pin, as a 555 drawn with "4" twice and no 8 has its VCC

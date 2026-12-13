@@ -153,9 +153,12 @@ test('a capacitor read without its plus is one part wrong, and its wires are rig
   const plain = reading([{ ref: 'C1', kind: 'capacitor', value: '10u' }, r('R1'), { ref: 'R2', kind: 'resistor', value: '2k' }], { A: ['R1.2', 'C1.1'], B: ['C1.2', 'R2.1'] });
   const s = score(plain, drawn, catalog);
   assert.deepEqual([s.parts, s.wiresWrong], [['C1: kind capacitor, is capacitor-polarized'], 0]);
-  // Read with a plus, it has to be the right way round.
+  // Read with a plus, it has to be the right way round: the wrong way round is one mistake, not
+  // every wire it puts wrong (as scored before, four).
   const backwards = reading([{ ref: 'C1', kind: 'capacitor-polarized', value: '10u' }, r('R1'), { ref: 'R2', kind: 'resistor', value: '2k' }], { A: ['R1.2', 'C1.+'], B: ['C1.-', 'R2.1'] });
-  assert.equal(score(backwards, drawn, catalog).wiresWrong, 4);
+  const b = score(backwards, drawn, catalog);
+  assert.deepEqual([b.wiresWrong, b.turns], [0, ['C1 is the wrong way round']]);
+  assert.deepEqual([score(backwards, drawn, catalog, [], [], { before: true }).wiresWrong, score(backwards, drawn, catalog, [], [], { before: true }).turns], [4, []]);
   // Drawn without one, a plus read either way is right.
   const flat = answer([{ ref: 'C1', kind: 'capacitor', value: '10u' }, r('R1'), { ref: 'R2', kind: 'resistor', value: '2k' }], { A: ['R1.2', 'C1.1'], B: ['C1.2', 'R2.1'] });
   assert.equal(score(backwards, flat, catalog).wiresWrong, 0);
@@ -171,10 +174,147 @@ test('a part asked about which way round it goes is turned round where the drawi
   const turn = { pins: ['C1.+', 'C1.-'] as [string, string], note: 'Which way round?', turn: true as const };
   const backwards = { ...reading(parts(), { A: ['R1.2', 'C1.+'], B: ['C1.-', 'R2.1'] }), doubts: [turn] };
   const s = score(backwards, drawn, catalog);
-  assert.deepEqual([s.wiresWrong, s.asked.map((q) => q.keep), s.wiresWrongAfter], [4, [false], 0]);
+  assert.deepEqual([s.turns.length, s.wiresWrong, s.asked.map((q) => q.keep), s.turnsAfter.length, s.wiresWrongAfter], [1, 0, [false], 0, 0]);
   const right = { ...reading(parts(), { A: ['R1.2', 'C1.-'], B: ['C1.+', 'R2.1'] }), doubts: [turn] };
   const t = score(right, drawn, catalog);
-  assert.deepEqual([t.wiresWrong, t.asked.map((q) => q.keep), t.wiresWrongAfter], [0, [true], 0]);
+  assert.deepEqual([t.turns.length, t.wiresWrong, t.asked.map((q) => q.keep), t.wiresWrongAfter], [0, 0, [true], 0]);
+  // Not asked about, it is still the wrong way round after the questions.
+  const u = score({ ...backwards, doubts: undefined }, drawn, catalog);
+  assert.deepEqual([u.turnsAfter, u.wiresWrongAfter], [['C1 is the wrong way round'], 0]);
+});
+
+test('a transistor read with two legs swapped is one mistake, and a question about one of those legs is answered as drawn', () => {
+  const parts = (): Part[] => [chip('Q1', '2N3904'), r('R1'), { ref: 'R2', kind: 'resistor', value: '2k' }, { ref: 'R3', kind: 'resistor', value: '3k' }];
+  const drawn = answer(parts(), { C: ['R1.2', 'Q1.C'], B: ['R2.2', 'Q1.B'], E: ['Q1.E', 'R3.1'] });
+  // The collector read as the emitter: the read's "E" is the drawn collector.
+  const asked = { pins: ['Q1.E', 'R1.2'] as [string, string], note: 'Only one of the two reads saw this wire.', away: ['R1.2'] };
+  const swapped = { ...reading(parts(), { C: ['R1.2', 'Q1.E'], B: ['R2.2', 'Q1.B'], E: ['Q1.C', 'R3.1'] }), doubts: [asked] };
+  const s = score(swapped, drawn, catalog);
+  assert.deepEqual([s.turns, s.wiresWrong, s.asked.map((q) => q.keep), s.turnsAfter.length, s.wiresWrongAfter], [['Q1 has its collector and emitter swapped'], 0, [true], 1, 0]);
+  // As scored before: four wires, and the question removes a wire that is there.
+  const old = score(swapped, drawn, catalog, [], [], { before: true });
+  assert.deepEqual([old.turns, old.wiresWrong, old.asked.map((q) => q.keep)], [[], 4, [false]]);
+  // One leg on a wrong wire is no turn: turning puts right only one of its two wrong wires.
+  const off = score(reading(parts(), { C: ['R1.2', 'Q1.C', 'R3.1'], B: ['R2.2', 'Q1.B'], E: ['Q1.E'] }), drawn, catalog);
+  assert.deepEqual([off.turns, off.wiresWrong], [[], 2]);
+});
+
+test("the op-amps of one chip read as another op-amp chip and as op-amps of their own are that chip, wire by wire", () => {
+  const rs = [r('R1'), { ref: 'R2', kind: 'resistor', value: '2k' }, { ref: 'R3', kind: 'resistor', value: '3k' }, { ref: 'R4', kind: 'resistor', value: '4k' }] as Part[];
+  const drawn = answer([chip('U1', 'LM324N'), ...rs], {
+    A: ['R1.1', 'U1.1'], B: ['R1.2', 'U1.2'], C: ['R2.1', 'U1.3'], D: ['U1.14', 'R3.1'], E: ['R3.2', 'U1.13'], F: ['R2.2', 'U1.12'], V: ['U1.4', 'R4.1'], G: ['U1.11', 'R4.2'],
+  });
+  const nets = (f: string) => ({ A: ['R1.1', 'U1.OUT1'], B: ['R1.2', 'U1.IN1-'], C: ['R2.1', 'U1.IN1+'], D: ['U1B.OUT', 'R3.1'], E: ['R3.2', 'U1B.IN-'], F: [f, 'U1B.IN+'], V: ['U1.V+', 'U1B.V+', 'R4.1'], G: ['U1.V-', 'R4.2'] });
+  const read = reading([chip('U1', 'LM358P'), chip('U1B', 'op-amp'), ...rs], nets('R2.2'));
+  const s = score(read, drawn, catalog);
+  assert.deepEqual([s.parts, s.wiresWrong, s.partsRead], [['U1: part LM358P, is LM324N'], 0, 5]);
+  // A wire on the wrong input of the loose op-amp is still wrong.
+  const wrong = score(reading([chip('U1', 'LM358P'), chip('U1B', 'op-amp'), ...rs], { ...nets('R2.2'), E: ['R3.2', 'U1B.IN+'], F: ['R2.2', 'U1B.IN-'] }), drawn, catalog);
+  assert.equal(wrong.wiresWrong, 4);
+  // As scored before: an extra part, and every wire of the chip wrong.
+  const old = score(read, drawn, catalog, [], [], { before: true });
+  assert.ok(old.parts.includes('extra part U1B (op-amp)') && old.wiresWrong > 6, `${old.parts} ${old.wiresWrong}`);
+});
+
+test("a chip read by its pin numbers, without a part number, is compared by number with the answer's chip", () => {
+  const drawn = answer([chip('IC1', 'NE555'), r('R1'), { ref: 'R2', kind: 'resistor', value: '2k' }], { V: ['IC1.8', 'IC1.4', 'R1.1'], T: ['R1.2', 'IC1.6', 'IC1.2', 'R2.1'], G: ['IC1.1', 'R2.2'] });
+  const read = reading([{ ref: 'IC1', kind: 'ic' }, r('R1'), { ref: 'R2', kind: 'resistor', value: '2k' }], { V: ['IC1.8', 'IC1.4', 'R1.1'], T: ['R1.2', 'IC1.6', 'IC1.2', 'R2.1'], G: ['IC1.1', 'R2.2'] });
+  const s = score(read, drawn, catalog);
+  assert.deepEqual([s.parts, s.wiresWrong], [['IC1: part none, is NE555'], 0]);
+  // A number on the wrong wire is still wrong.
+  assert.equal(score(reading(read.parts, { V: ['IC1.8', 'R1.1'], T: ['R1.2', 'IC1.6', 'IC1.2', 'R2.1', 'IC1.4'], G: ['IC1.1', 'R2.2'] }), drawn, catalog).wiresWrong, 2);
+  assert.ok(score(read, drawn, catalog, [], [], { before: true }).wiresWrong > 0);
+});
+
+test('alike parts named the other way round are paired by their wires, also where only one has a value drawn', () => {
+  const cap = (ref: string, value?: string): Part => ({ ref, kind: 'capacitor-polarized', ...(value ? { value } : {}) });
+  const rs = [r('R1'), { ref: 'R2', kind: 'resistor', value: '2k' }, { ref: 'R3', kind: 'resistor', value: '3k' }, { ref: 'R4', kind: 'resistor', value: '4k' }] as Part[];
+  // C1 at the base has no value drawn, C2 at the collector is 22u. The read names them the other
+  // way round and gives both 22u.
+  const drawn = answer([cap('C1'), cap('C2', '22u'), ...rs], { BASE: ['R1.2', 'C1.+'], COL: ['R2.2', 'C2.+'], X: ['C1.-', 'R3.1'], Y: ['C2.-', 'R4.1'] });
+  const read = reading([cap('C1', '22u'), cap('C2', '22u'), ...rs], { BASE: ['R1.2', 'C2.+'], COL: ['R2.2', 'C1.+'], X: ['C2.-', 'R3.1'], Y: ['C1.-', 'R4.1'] });
+  const s = score(read, drawn, catalog);
+  assert.deepEqual([s.parts, s.wiresWrong], [[], 0]);
+  assert.equal(score(read, drawn, catalog, [], [], { before: true }).wiresWrong, 8);
+  // Values that are drawn are never swapped to make wires right: two capacitors put in each other's place are wrong.
+  const both = answer([cap('C1', '10u'), cap('C2', '22u'), ...rs], { BASE: ['R1.2', 'C1.+'], COL: ['R2.2', 'C2.+'], X: ['C1.-', 'R3.1'], Y: ['C2.-', 'R4.1'] });
+  const crossed = reading([cap('C1', '10u'), cap('C2', '22u'), ...rs], { BASE: ['R1.2', 'C2.+'], COL: ['R2.2', 'C1.+'], X: ['C2.-', 'R3.1'], Y: ['C1.-', 'R4.1'] });
+  assert.equal(score(crossed, both, catalog).wiresWrong, 8);
+});
+
+test('values written in other ways are the same value', () => {
+  const one = (value: string): Part[] => [{ ref: 'BT1', kind: 'battery', value }, { ref: 'C1', kind: 'capacitor', value: '0,1uF' }, { ref: 'R1', kind: 'resistor', value: '4K7' }, { ref: 'D1', kind: 'diode', value: '1N4148' }];
+  const nets = { A: ['BT1.+', 'C1.1', 'R1.1', 'D1.A'], B: ['BT1.-', 'C1.2', 'R1.2', 'D1.K'] };
+  const drawn = answer(one('9V'), nets);
+  for (const battery of ['9VDC', '9 V', '+9V', '9V DC']) {
+    const read = reading([{ ref: 'BT1', kind: 'battery', value: battery }, { ref: 'C1', kind: 'capacitor', value: '0.1u' }, { ref: 'R1', kind: 'resistor', value: '4.7k' }, { ref: 'D1', kind: 'diode', value: '1n4148' }], nets);
+    assert.deepEqual(score(read, drawn, catalog).parts, [], battery);
+  }
+  const old = reading([{ ref: 'BT1', kind: 'battery', value: '9VDC' }, ...one('9V').slice(1)], nets);
+  assert.deepEqual(score(old, drawn, catalog, [], [], { before: true }).parts, ['BT1: value 9VDC, is 9V']);
+  assert.deepEqual(score(reading(one('12VDC'), nets), drawn, catalog).parts, ['BT1: value 12VDC, is 9V']);
+  // A resistor given by its colour bands has the value they spell.
+  const tenK = answer([{ ref: 'R1', kind: 'resistor', value: '10k' }], { A: ['R1.1'], B: ['R1.2'] });
+  const bands = reading([{ ref: 'R1', kind: 'resistor', value: 'Brown, Black, Orange' }], { A: ['R1.1'], B: ['R1.2'] });
+  assert.deepEqual(score(bands, tenK, catalog).parts, []);
+  assert.deepEqual(score(bands, tenK, catalog, [], [], { before: true }).parts, ['R1: value Brown, Black, Orange, is 10k']);
+});
+
+test("pieces of one chip read as boxes of their own, wired to none of each other's pins, are that chip", () => {
+  const drawn = answer([chip('U1', 'SN74LS04N'), r('R1'), { ref: 'R2', kind: 'resistor', value: '2k' }], { A: ['R1.2', 'U1.1'], B: ['U1.2', 'U1.3'], Y: ['U1.4', 'R2.1'], V: ['U1.14', 'R1.1'], G: ['U1.7', 'R2.2'] });
+  // Each box powered by the reading.
+  const read = reading([chip('U1', 'SN74LS04N'), chip('U2', 'SN74LS04N'), r('R1'), { ref: 'R2', kind: 'resistor', value: '2k' }], {
+    A: ['R1.2', 'U1.1A'], B: ['U1.1Y', 'U2.2A'], Y: ['U2.2Y', 'R2.1'], V: ['U1.VCC', 'U2.VCC', 'R1.1'], G: ['U1.GND', 'U2.GND', 'R2.2'],
+  });
+  const s = score(read, drawn, catalog);
+  assert.deepEqual([s.parts, s.wiresWrong, s.partsRead], [[], 0, 3]);
+  // Two boxes wired to the same pin are two chips.
+  const two = reading(read.parts, { A: ['R1.2', 'U1.1A'], B: ['U1.1Y', 'U2.1A'], Y: ['U2.1Y', 'R2.1'] });
+  assert.ok(score(two, drawn, catalog).parts.includes('extra part U2 (SN74LS04N)'));
+  assert.ok(score(read, drawn, catalog, [], [], { before: true }).parts.includes('extra part U2 (SN74LS04N)'));
+});
+
+test('an LED read for a diode is one part wrong, and two alike parts each read the wrong way round are two turns', () => {
+  const pt = (ref: string): Part => ({ ref, kind: 'phototransistor' });
+  const k = (ref: string): Part => ({ ref, kind: 'resistor', value: `${ref.slice(1)}k` });
+  const drawn = answer([pt('PT1'), pt('PT2'), k('R1'), k('R2'), k('R3'), k('R4'), { ref: 'D1', kind: 'diode' }, { ref: 'LED1', kind: 'led' }], {
+    A: ['R1.2', 'PT1.C'], B: ['PT1.E', 'R2.1'], C: ['R3.2', 'PT2.C'], D: ['PT2.E', 'R4.1'], E: ['R2.2', 'D1.A'], F: ['D1.K', 'LED1.A'], G: ['LED1.K', 'R4.2'],
+  });
+  const read = reading([pt('Q1'), pt('Q2'), k('R1'), k('R2'), k('R3'), k('R4'), { ref: 'D1', kind: 'led' }, { ref: 'D2', kind: 'led' }], {
+    A: ['R1.2', 'Q1.E'], B: ['Q1.C', 'R2.1'], C: ['R3.2', 'Q2.E'], D: ['Q2.C', 'R4.1'], E: ['R2.2', 'D1.A'], F: ['D1.K', 'D2.A'], G: ['D2.K', 'R4.2'],
+  });
+  const s = score(read, drawn, catalog);
+  assert.deepEqual([s.parts, s.turns.length, s.wiresWrong], [['D1: kind led, is diode'], 2, 0]);
+  assert.ok(score(read, drawn, catalog, [], [], { before: true }).parts.length >= 2);
+});
+
+test('a transistor read with all three legs moved round is one mistake', () => {
+  const parts = (): Part[] => [chip('Q1', 'BC547'), r('R1'), { ref: 'R2', kind: 'resistor', value: '2k' }, { ref: 'R3', kind: 'resistor', value: '3k' }];
+  const drawn = answer(parts(), { C: ['R1.2', 'Q1.C'], B: ['R2.2', 'Q1.B'], E: ['Q1.E', 'R3.1'] });
+  const moved = reading(parts(), { C: ['R1.2', 'Q1.B'], B: ['R2.2', 'Q1.E'], E: ['Q1.C', 'R3.1'] });
+  const s = score(moved, drawn, catalog);
+  assert.deepEqual([s.turns, s.wiresWrong], [['Q1 has its base, collector and emitter on the wrong wires'], 0]);
+  assert.equal(score(moved, drawn, catalog, [], [], { before: true }).wiresWrong, 6);
+});
+
+test('a part whose legs the Check screen asks to pick takes the choice the drawing has; a kind to pick is right once answered', () => {
+  const parts = (): Part[] => [chip('Q1', '2N3904'), r('R1'), { ref: 'R2', kind: 'resistor', value: '2k' }, { ref: 'R3', kind: 'resistor', value: '3k' }];
+  const drawn = answer(parts(), { C: ['R1.2', 'Q1.C'], B: ['R2.2', 'Q1.B'], E: ['Q1.E', 'R3.1'] });
+  const legs = { pins: ['Q1.E', 'Q1.C'] as [string, string], note: 'Q1?', legs: [{ label: 'as shown', take: {} }, { label: 'turned', take: { C: 'E', E: 'C' } }] };
+  const swapped = { ...reading(parts(), { C: ['R1.2', 'Q1.E'], B: ['R2.2', 'Q1.B'], E: ['Q1.C', 'R3.1'] }), doubts: [legs] };
+  const s = score(swapped, drawn, catalog);
+  assert.deepEqual([s.turns.length, s.asked.map((q) => q.keep), s.turnsAfter.length, s.wiresWrongAfter], [1, [false], 0, 0]);
+  const right = score({ ...swapped, nets: reading(parts(), { C: ['R1.2', 'Q1.C'], B: ['R2.2', 'Q1.B'], E: ['Q1.E', 'R3.1'] }).nets }, drawn, catalog);
+  assert.deepEqual(right.asked.map((q) => q.keep), [true]);
+
+  const led = answer([{ ref: 'D1', kind: 'led' }, r('R1')], { A: ['R1.2', 'D1.A'] });
+  const diode = reading([{ ref: 'D1', kind: 'diode' }, r('R1')], { A: ['R1.2', 'D1.A'] });
+  const notes = ['D1 was read as a diode twice and an LED once; it is shown as a diode. Check it.'];
+  const asked = questionsIn(diode, notes);
+  assert.deepEqual(asked.kinds.map((k) => [k.name, ...k.kinds]), [['D1', 'diode', 'led']]);
+  const k = score(diode, led, catalog, [], [], { kinds: asked.kinds });
+  assert.deepEqual([k.parts, k.kindsAsked, k.partsCaught, k.partsAfter], [['D1: kind diode, is led (asked about)'], 1, 1, 0]);
+  assert.equal(score(diode, led, catalog).partsAfter, 1);
 });
 
 test('an extra part the Check screen asks about is gone once answered; one nobody asked about stays', () => {
@@ -208,6 +348,7 @@ test('a first sight is taken once, from the first read, with the code it was rea
     partsRight: 0,
     partsAsked: 0,
     valuesAsked: 0,
+    kindsAsked: 0,
     partsCaught: 0,
     valuesRight: [],
     partsAfter: 0,
@@ -217,6 +358,9 @@ test('a first sight is taken once, from the first read, with the code it was rea
     asked: [...Array(caught)].map(() => ({ doubt, crossing: false, keep: false })).concat({ doubt, crossing: false, keep: true }),
     wiresWrongAfter: wires - caught,
     after: [],
+    turns: [],
+    turnsAfter: [],
+    partsRead: 0,
   });
 
   const first = carried(undefined, 'aaa');

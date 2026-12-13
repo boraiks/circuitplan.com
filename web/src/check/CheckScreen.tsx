@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { Circuit } from '../../../core/src/circuit.ts';
+import type { Circuit, PartKind } from '../../../core/src/circuit.ts';
 import { electricalChecks } from '../../../core/src/checks.ts';
-import { readTwoWays } from '../../../core/src/compare.ts';
+import { readKinds, readTwoWays } from '../../../core/src/compare.ts';
 import { pinsInWords } from '../../../core/src/describe.ts';
 import { isUnnamed } from '../../../core/src/devices.ts';
-import { addPart, setSupplyVolts, splitNet, swapLegs } from '../../../core/src/edit.ts';
+import { addPart, changeKind, moveLegs, setSupplyVolts, splitNet, swapLegs } from '../../../core/src/edit.ts';
 import type { FileKind } from '../../../core/src/import.ts';
 import { listed } from '../../../core/src/naming.ts';
 import { circuitsIn, only } from '../../../core/src/split.ts';
@@ -105,13 +105,15 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     const supply = circuit.supplies.find((s) => s.net === d.name);
     return part ? !!part.value && d.seen.includes(part.value) : !!supply && d.seen.some((s) => parseFloat(s) === supply.volts);
   });
+  // A part the reads took for different kinds, while it is still one of them.
+  const kinds = readKinds(notes ?? []).filter((d) => !answered.includes(d.note) && d.kinds.includes(circuit.parts.find((p) => p.ref === d.name)?.kind as PartKind));
   // Parts of the file that were left out, and the parts there were when the screen opened.
   const [leftDone, setLeftDone] = useState<string[]>([]);
   const leftOut = (left ?? []).filter((t) => !leftDone.includes(t));
   const [atStart] = useState(() => circuit.parts.map((p) => p.ref));
   const added = circuit.parts.some((p) => !atStart.includes(p.ref));
   // A note about a part that is gone says nothing any more.
-  const shownNotes = (notes ?? []).filter((n) => !twoWays.some((d) => d.note === n)).filter((n) => {
+  const shownNotes = (notes ?? []).filter((n) => !twoWays.some((d) => d.note === n) && !kinds.some((d) => d.note === n)).filter((n) => {
     const ref = /^([A-Z]+\d+)(?=[ ,])/.exec(n)?.[1];
     return !ref || circuit.parts.some((p) => p.ref === ref);
   });
@@ -136,10 +138,10 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const pieces = drawing.parts.filter((g) => !g.key.endsWith('/power')).sort(inOrder);
   const open = pieces.filter((g) => same[g.key] !== stateOf(g));
   // A question about what is being built at all comes first.
-  const waiting = doubts.length > 0 || twoWays.length > 0 || leftOut.length > 0 || (separate.length > 1 && !both) || missing.length > 0 || adapters.length > 0;
+  const waiting = doubts.length > 0 || twoWays.length > 0 || kinds.length > 0 || leftOut.length > 0 || (separate.length > 1 && !both) || missing.length > 0 || adapters.length > 0;
   const asked = waiting || selection || joining || adding ? undefined : (pieces.find((g) => g.key === againKey) ?? open.find((g) => g.key === askKey) ?? open[0]);
-  // A part asked about which way round it goes is shown like one asked about.
-  const turning = doubts.find((d) => d.turn);
+  // A part asked about which way round it goes, or where its legs go, is shown like one asked about.
+  const turning = doubts.find((d) => d.turn || d.legs);
   const turningKey = turning ? pieces.find((g) => g.part.ref === turning.pins[0].slice(0, turning.pins[0].indexOf('.')))?.key : undefined;
   // The one before it, or the last one when all are done.
   const before = pieces[(asked ? pieces.indexOf(asked) : pieces.length) - 1];
@@ -227,11 +229,13 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
 
   // Keeping a doubted wire just clears the doubt; removing it takes away the pins the doubt
   // names (or, if it names none, the far side of the drawn wire). A part asked about which way
-  // round it goes is turned round instead.
-  const resolve = (index: number, keep: boolean) => {
+  // round it goes is turned round instead, and one asked about where its legs go takes the
+  // legs picked.
+  const resolve = (index: number, keep: boolean, pick = 0) => {
     const doubt = doubts[index];
     const rest = doubts.filter((_, i) => i !== index);
     const settled = { ...circuit, doubts: rest.length ? rest : undefined };
+    if (doubt.legs) return edit(moveLegs(settled, doubt.pins[0].slice(0, doubt.pins[0].indexOf('.')), doubt.legs[pick].take));
     if (keep) return edit(settled);
     if (doubt.turn) return edit(swapLegs(settled, doubt.pins[0], doubt.pins[1]));
     const drawn = drawing.wires.find((w) => w.doubt === index);
@@ -241,8 +245,8 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   };
 
   const build = () => {
-    if (doubts.length) return setBlocked(doubts[0].turn ? 'Decide which way round the highlighted part goes first.' : 'Decide on the highlighted wire first.');
-    if (twoWays.length) return setBlocked('Pick what your schematic shows first.');
+    if (doubts.length) return setBlocked(doubts[0].legs ? 'Pick where the legs of the highlighted part go first.' : doubts[0].turn ? 'Decide which way round the highlighted part goes first.' : 'Decide on the highlighted wire first.');
+    if (twoWays.length || kinds.length) return setBlocked('Pick what your schematic shows first.');
     if (leftOut.length) return setBlocked('Add what was left out first, or choose to build without it.');
     if (issues.length) return setBlocked('Fix the problems listed above first.');
     // Danger means a part could be damaged at power on: ask once more before building.
@@ -258,6 +262,12 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     const part = circuit.parts.find((p) => p.ref === d.name);
     if (part && part.value !== choice) setValue(d.name, choice);
     else if (!part) edit(setSupplyVolts(circuit, d.name, parseFloat(choice)));
+    setAnswered([...answered, d.note]);
+    onReading?.({ notes: (notes ?? []).filter((n) => n !== d.note) });
+  };
+  // The kind the student picked from what the reads saw.
+  const pickKind = (d: (typeof kinds)[number], kind: PartKind) => {
+    if (circuit.parts.find((p) => p.ref === d.name)?.kind !== kind) edit(changeKind(circuit, d.name, kind));
     setAnswered([...answered, d.note]);
     onReading?.({ notes: (notes ?? []).filter((n) => n !== d.note) });
   };
@@ -462,19 +472,51 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           )
         )}
 
-        {!editing && doubts.map((d, i) => (
-          <div key={d.pins.join()} className="doubt" role="alert">
+        {!editing && doubts.map((d, i) =>
+          d.legs ? (
+            <div key={d.pins.join()} className="doubt" role="alert">
+              <div>
+                <strong>{`${d.pins[0].slice(0, d.pins[0].indexOf('.'))}: which way are its legs?`}</strong>
+                <div>{d.note}</div>
+              </div>
+              <div className="doubt-actions">
+                {d.legs.map((choice, k) => (
+                  <button key={choice.label} className="btn" onClick={() => resolve(i, k === 0, k)}>
+                    {choice.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div key={d.pins.join()} className="doubt" role="alert">
+              <div>
+                <strong>{d.turn ? 'Not sure which way round this goes' : 'Not sure about this wire'}</strong>
+                <div>{d.turn ? d.note : `${ed.pinLabel(d.pins[0])} to ${ed.pinLabel(d.pins[1])}. ${d.note}`}</div>
+              </div>
+              <div className="doubt-actions">
+                <button className="btn" onClick={() => resolve(i, true)}>
+                  {d.turn ? 'Keep it as shown' : 'Keep it'}
+                </button>
+                <button className="btn" onClick={() => resolve(i, false)}>
+                  {d.turn ? 'Turn it round' : 'Remove'}
+                </button>
+              </div>
+            </div>
+          ),
+        )}
+
+        {!editing && kinds.map((d) => (
+          <div key={d.note} className="doubt" role="alert">
             <div>
-              <strong>{d.turn ? 'Not sure which way round this goes' : 'Not sure about this wire'}</strong>
-              <div>{d.turn ? d.note : `${ed.pinLabel(d.pins[0])} to ${ed.pinLabel(d.pins[1])}. ${d.note}`}</div>
+              <strong>{`Which kind is ${d.name}?`}</strong>
+              <div>The reads of your photo saw it differently. Pick the one your schematic shows.</div>
             </div>
             <div className="doubt-actions">
-              <button className="btn" onClick={() => resolve(i, true)}>
-                {d.turn ? 'Keep it as shown' : 'Keep it'}
-              </button>
-              <button className="btn" onClick={() => resolve(i, false)}>
-                {d.turn ? 'Turn it round' : 'Remove'}
-              </button>
+              {d.kinds.map((k) => (
+                <button key={k} className="btn" onClick={() => pickKind(d, k)}>
+                  {kindInWords(k)}
+                </button>
+              ))}
             </div>
           </div>
         ))}
@@ -483,7 +525,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           <div key={d.note} className="doubt" role="alert">
             <div>
               <strong>{circuit.parts.some((p) => p.ref === d.name) ? `Which value is ${d.name}?` : `Which voltage is ${d.name}?`}</strong>
-              <div>{d.unusual ? `${d.seen[0]} is unusual for ${d.unusual}.` : 'The two reads of your photo saw it differently.'} Pick the one your schematic shows.</div>
+              <div>{d.unusual ? `${d.seen[0]} is unusual for ${d.unusual}.` : 'The reads of your photo saw it differently.'} Pick the one your schematic shows.</div>
             </div>
             <div className="doubt-actions">
               {d.seen.map((s) => (

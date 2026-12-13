@@ -151,6 +151,14 @@ const renamePins = (c: Circuit, name: (pin: string) => string): Circuit => ({
 // The other way round: each of the two pins gets the other's wires.
 export const swapLegs = (c: Circuit, a: string, b: string): Circuit => renamePins(c, (pin) => (pin === a ? b : pin === b ? a : pin));
 
+// The wires on each leg of a part named move to the leg it names: { C: 'E', E: 'C' } swaps two
+// legs, { C: 'B', B: 'E', E: 'C' } moves all three round.
+export const moveLegs = (c: Circuit, ref: string, take: Record<string, string>): Circuit =>
+  renamePins(c, (pin) => {
+    const leg = pin.startsWith(`${ref}.`) ? take[pin.slice(ref.length + 1)] : undefined;
+    return leg ? `${ref}.${leg}` : pin;
+  });
+
 // --- parts ---
 
 const STORES_VALUE: Partial<Record<PartKind, string>> = { capacitor: 'farads', 'capacitor-polarized': 'farads', resistor: 'ohms', thermistor: 'ohms', inductor: 'henries' };

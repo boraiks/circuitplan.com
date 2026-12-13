@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createCatalog } from '../src/catalog.ts';
-import { addPart, changeKind, changePart, connectPins, connectSupply, disconnectPin, duplicatePart, moveLeg, movePart, removePart, setSupplyVolts, splitNet, swapLegs, turnPart } from '../src/edit.ts';
+import { addPart, changeKind, changePart, connectPins, connectSupply, disconnectPin, duplicatePart, moveLeg, moveLegs, movePart, removePart, setSupplyVolts, splitNet, swapLegs, turnPart } from '../src/edit.ts';
 import { validateCircuit } from '../src/validate.ts';
 import { loadCatalogEntries, loadFixture } from './helpers.ts';
 
@@ -219,6 +219,10 @@ test('a part read the wrong way round is turned round with its wires', () => {
   assert.equal(net(out, 'D1.K'), net(c, 'D1.A'));
   assert.equal(net(out, 'D1.A'), 'GND');
   assert.deepEqual(validateCircuit(out, catalog), []);
+  // Legs moved as named: two swapped, as swapLegs does, or all three round.
+  assert.deepEqual(moveLegs(c, 'D1', { A: 'K', K: 'A' }), out);
+  const t = { ...c, nets: [{ name: 'X', pins: ['Q1.C'] }, { name: 'Y', pins: ['Q1.B'] }, { name: 'Z', pins: ['Q1.E', 'Q2.C'] }] };
+  assert.deepEqual(moveLegs(t, 'Q1', { C: 'B', B: 'E', E: 'C' }).nets.map((n) => n.pins), [['Q1.B'], ['Q1.E'], ['Q1.C', 'Q2.C']]);
 });
 
 test('a part read as the wrong kind keeps its wires', () => {

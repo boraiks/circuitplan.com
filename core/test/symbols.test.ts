@@ -215,6 +215,36 @@ test('an op-amp with no part number: the pin numbers drawn choose the chip', () 
   assert.equal(part(checkReading(bare, catalog).circuit, 'U1'), 'op-amp');
 });
 
+test('four op-amps whose pin numbers only a quad has are one LM324N, with a note, however they are named', () => {
+  const pin = (ref: string, label: string, number: number): ReadPin => ({ ref, label, number });
+  // The pins of op-amps 1 to 4 of a quad, and its supply on 4 and 11.
+  const quad = (refs: string[]): Reading => ({
+    parts: [...refs.map((ref, k) => gate(ref, 'opamp', 200 + 200 * k, 400)), ...[1, 2, 3, 4].map((k) => ({ ref: `R${k}`, kind: 'resistor' as const, value: `${k}k`, x: 200 * k, y: 700 }))],
+    nets: [
+      { pins: [pin(refs[0], 'out', 1), pin(refs[0], '-', 2), { ref: 'R1' }] },
+      { pins: [pin(refs[0], '+', 3), pin(refs[1], 'out', 7), { ref: 'R2' }] },
+      { pins: [pin(refs[1], '+', 5), pin(refs[1], '-', 6), pin(refs[2], 'out', 8)] },
+      { pins: [pin(refs[2], '-', 9), pin(refs[2], '+', 10), { ref: 'R3' }] },
+      { pins: [pin(refs[3], '+', 12), pin(refs[3], '-', 13), pin(refs[3], 'out', 14), { ref: 'R4' }] },
+      { label: '+12V', pins: [pin(refs[3], 'V+', 4), { ref: 'R1' }, { ref: 'R2' }] },
+      { label: 'GND', pins: [pin(refs[3], 'V-', 11), { ref: 'R3' }, { ref: 'R4' }] },
+    ],
+    supplies: [{ label: '+12V', volts: 12 }, { label: 'GND', volts: 0 }],
+  });
+  for (const refs of [['U1A', 'U1B', 'U1C', 'U1D'], ['U1', 'U2', 'U3', 'U4']]) {
+    const { circuit, notes } = checkReading(quad(refs), catalog);
+    assert.deepEqual(circuit.parts.filter((p) => p.kind === 'ic').map((p) => [p.ref, p.part]), [['U1', 'LM324N']], refs.join());
+    assert.ok(notes.includes('No part number is printed for U1, but its pin numbers fit the LM324N (op-amps), so it is built with that. If yours is another chip, change it.'), notes.join(' | '));
+    assert.ok(circuit.nets.some((n) => n.pins.includes('U1.4OUT') && n.pins.includes('U1.4IN-') && n.pins.includes('U1.4IN+')));
+    assert.ok(circuit.nets.find((n) => n.name === '+12V')?.pins.includes('U1.VCC+'));
+  }
+  // Pins 1 to 3 alone fit the usual pair, as before.
+  const half = quad(['U1A', 'U1B', 'U1C', 'U1D']);
+  half.parts = half.parts.filter((p) => p.ref === 'U1A' || p.kind === 'resistor');
+  half.nets = half.nets.map((n) => ({ ...n, pins: n.pins.filter((p) => p.ref !== 'U1B' && p.ref !== 'U1C' && p.ref !== 'U1D') }));
+  assert.equal(part(checkReading(half, catalog).circuit, 'U1'), 'LM358P');
+});
+
 test('a power piece drawn on its own belongs to the chip', () => {
   const { circuit, unclear } = checkReading(
     {

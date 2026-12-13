@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import { createCatalog } from '../src/catalog.ts';
 import { CIRCUIT_FORMAT } from '../src/circuit.ts';
 import type { Circuit, Doubt, Net, Part, Supply } from '../src/circuit.ts';
-import { askUnusual, compareReadings, DOUBT_ONE_READ, needsSecondRead, readTwoWays, seenOnce, turnNote } from '../src/compare.ts';
-import { splitNet, swapLegs } from '../src/edit.ts';
+import { askReversed, askUnusual, compareReadings, DOUBT_ONE_READ, DOUBT_STRONG_ONLY, DOUBT_TWO_OF_THREE, legsNote, needsSecondRead, readKinds, readTwoWays, seenOnce, turnNote } from '../src/compare.ts';
+import { moveLegs, splitNet, swapLegs } from '../src/edit.ts';
 import { onScale, readSchematic, SECOND_READ_NOTE, THIRD_READ_NOTE, TURNED_NOTE } from '../src/read-flow.ts';
 import type { ReadStep } from '../src/read-flow.ts';
 import { checkReading, DOUBT_CROSSING, NotSchematicError, ReadingError } from '../src/reading.ts';
@@ -301,6 +301,155 @@ test('values: the main read wins with a note, and a value only one read made out
       ['VCC', '9 V', '12 V'],
     ],
   );
+});
+
+test('with a third read, a value two reads saw wins and is still asked about; one only one read saw is not taken', () => {
+  const nets = [{ name: 'A', pins: ['R1.2', 'R2.1', 'C1.1'] }];
+  const read = (r1: string, r2?: string, c1?: string) =>
+    result([{ ref: 'R1', kind: 'resistor', value: r1 }, { ref: 'R2', kind: 'resistor', ...(r2 ? { value: r2 } : {}) }, { ref: 'C1', kind: 'capacitor', ...(c1 ? { value: c1 } : {}) }], nets);
+  const main = read('33K', '10k', '22u');
+  const merged = compareReadings(main, read('3.3K'), catalog, true, read('3.3K'));
+  assert.deepEqual(merged.circuit.parts.map((p) => p.value), ['3.3K', undefined, undefined]);
+  assert.deepEqual(readTwoWays(merged.notes).map((d) => [d.name, ...d.seen]), [['R1', '3.3K', '33K']]);
+  assert.ok(merged.notes.includes('R1 was read as 3.3K twice and 33K once; 3.3K is used. Check it.'), merged.notes.join(' | '));
+  assert.ok(merged.notes.includes('Only one of three reads saw a value for C1 (22u), so it has none. Add it if your schematic shows one.'));
+  // Nor is one the other cheap read alone made out.
+  assert.equal(compareReadings(read('33K'), read('33K', '47k'), catalog, true, read('33K')).circuit.parts[1].value, undefined);
+  // Without a third, as before: the main read's value, and the other's where the main read has none.
+  assert.deepEqual(compareReadings(main, read('3.3K', undefined, undefined), catalog, true).circuit.parts.map((p) => p.value), ['33K', '10k', '22u']);
+  // A value no resistor is made in doesn't win over one that is.
+  assert.equal(compareReadings(read('470'), read('420'), catalog, true, read('420')).circuit.parts[0].value, '470');
+  // Two reads that number the parts the other way round from the main read back no change.
+  const crossed = compareReadings(read('10k', '4k7'), read('4k7', '10k'), catalog, true, read('4k7', '10k'));
+  assert.deepEqual(crossed.circuit.parts.map((p) => p.value), ['10k', '4k7', undefined]);
+  // An electrolytic one read took for a plain capacitor still counts for its value.
+  const caps = (c1: string, kind: Part['kind'] = 'capacitor-polarized') => result([{ ref: 'C1', kind, value: c1 }, { ref: 'C2', kind: 'capacitor-polarized', value: '100u' }], []);
+  assert.equal(compareReadings(caps('100u'), caps('10u', 'capacitor'), catalog, true, caps('10u')).circuit.parts[0].value, '10u');
+});
+
+// Four resistors, and the wires each read saw.
+const four = (nets: Record<string, string[]>) => result(['1k', '2k', '3k', '4k'].map((value, i): Part => ({ ref: `R${i + 1}`, kind: 'resistor', value })), Object.entries(nets).map(([name, pins]) => ({ name, pins })));
+
+test("with a third read, the stronger read's wires stand: a join one cheap read made is not asked, one both made is joined and asked", () => {
+  const strong = four({ A: ['R1.2', 'R2.1'], B: ['R2.2', 'R3.1'] });
+  const joined = four({ A: ['R1.2', 'R2.1', 'R4.1'], B: ['R2.2', 'R3.1'] });
+  // Only one cheap read joined R4.
+  const one = compareReadings(strong, joined, catalog, true, strong);
+  assert.deepEqual(connectivity(one.circuit), connectivity(strong.circuit));
+  assert.equal(one.circuit.doubts, undefined);
+  // Both did: two reads of three saw it, so it is shown, and asked about.
+  const both = compareReadings(strong, joined, catalog, true, structuredClone(joined));
+  assert.deepEqual(connectivity(both.circuit), connectivity(joined.circuit));
+  assert.deepEqual(both.circuit.doubts?.map((d) => [d.note, d.away]), [[DOUBT_TWO_OF_THREE, ['R4.1']]]);
+});
+
+test('with a third read, a join only the stronger read made is asked only where both cheap reads put those pins on one other wire', () => {
+  const strong = four({ A: ['R1.2', 'R2.1'], B: ['R2.2', 'R3.1', 'R4.2'] });
+  const apart = four({ A: ['R1.2', 'R2.1'], B: ['R2.2', 'R3.1'], C: ['R4.2', 'R1.1'] });
+  const asked = compareReadings(strong, apart, catalog, true, structuredClone(apart));
+  assert.deepEqual(asked.circuit.doubts?.map((d) => [d.note, d.away]), [
+    [DOUBT_STRONG_ONLY, ['R4.2', 'R1.1']],
+    [DOUBT_TWO_OF_THREE, ['R1.1']],
+  ]);
+  // Removed, the wires are the cheap reads'.
+  assert.deepEqual(connectivity(splitNet(asked.circuit, 'B', asked.circuit.doubts![0].away!)), connectivity(apart.circuit));
+  // The cheap reads only missed it: no question.
+  const missed = four({ A: ['R1.2', 'R2.1'], B: ['R2.2', 'R3.1'] });
+  assert.equal(compareReadings(strong, missed, catalog, true, structuredClone(missed)).circuit.doubts, undefined);
+  // Nor where the two put it on different wires.
+  const elsewhere = four({ A: ['R1.2', 'R2.1'], B: ['R2.2', 'R3.1'], C: ['R4.2', 'R2.1'] });
+  assert.equal(compareReadings(strong, apart, catalog, true, elsewhere).circuit.doubts, undefined);
+});
+
+test('with a third read, a diode two reads saw where the stronger read saw an LED is shown as a diode, and asked about', () => {
+  const read = (kind: Part['kind'], value?: string) => result([{ ref: 'D1', kind, ...(value ? { value } : {}) }, ...resistors(1)], [{ name: 'A', pins: ['R1.2', 'D1.A'] }]);
+  const merged = compareReadings(read('led'), read('diode', '1N4148'), catalog, true, read('diode', '1N4148'));
+  assert.deepEqual(merged.circuit.parts[0], { ref: 'D1', kind: 'diode', value: '1N4148' });
+  assert.ok(merged.notes.includes('D1 was read as an LED once and a diode twice; it is shown as a diode. Check it.'), merged.notes.join(' | '));
+  assert.deepEqual(readKinds(merged.notes).map((d) => [d.name, ...d.kinds]), [['D1', 'diode', 'led']]);
+  // Two of three with the stronger read: its kind, and no question.
+  const kept = compareReadings(read('led'), read('diode'), catalog, true, read('led'));
+  assert.equal(kept.circuit.parts[0].kind, 'led');
+  assert.deepEqual(readKinds(kept.notes), []);
+  // Without a third read, as before: the stronger read's kind, with a note.
+  assert.equal(compareReadings(read('led'), read('diode'), catalog, true).circuit.parts[0].kind, 'led');
+});
+
+test("parts are paired by place on one scale, though a read saw them all further down, and a part much nearer beats one of the same ref", () => {
+  // Five resistors in a column; the other read gives each spot 1.36 times further down, so its R4
+  // sits nearest the main read's R5.
+  const column = (scale: number) => {
+    const r = result(resistors(5), [{ name: 'A', pins: ['R1.2', 'R2.1'] }, { name: 'B', pins: ['R2.2', 'R3.1'] }, { name: 'C', pins: ['R3.2', 'R4.1'] }, { name: 'D', pins: ['R4.2', 'R5.1'] }]);
+    r.circuit.layout!.seen = Object.fromEntries(r.circuit.parts.map((p, i) => [p.ref, [{ x: 300, y: Math.round((300 + i * 100) * scale) }]]));
+    return r;
+  };
+  const renamed = (r: ReadingResult) => ({ ...r, circuit: { ...r.circuit, parts: r.circuit.parts.map((p) => ({ ...p, value: '1k' })) } });
+  const merged = compareReadings(renamed(column(1)), renamed(column(1.36)), catalog, true);
+  assert.equal(merged.circuit.doubts, undefined);
+  assert.deepEqual(seenOnce(merged.notes), []);
+  // Two capacitors the reads numbered the other way round, a little apart: each is where the other read saw it.
+  const caps = (c1: number, c2: number) => {
+    const [near, far] = c1 < c2 ? ['C1', 'C2'] : ['C2', 'C1'];
+    const r = result([{ ref: 'C1', kind: 'capacitor', value: '1u' }, { ref: 'C2', kind: 'capacitor', value: '1u' }, ...resistors(2)], [{ name: 'A', pins: ['R1.2', `${near}.1`] }, { name: 'B', pins: ['R2.2', `${far}.1`] }]);
+    r.circuit.layout!.seen = { C1: [{ x: c1, y: 300 }], C2: [{ x: c2, y: 300 }], R1: [{ x: 100, y: 600 }], R2: [{ x: 700, y: 600 }] };
+    return r;
+  };
+  const crossed = compareReadings(caps(200, 320), caps(330, 210), catalog, true);
+  assert.equal(crossed.circuit.doubts, undefined);
+});
+
+test("a transistor whose legs the two reads put on different wires is one question, its choices each read's legs", () => {
+  const parts: Part[] = [{ ref: 'Q1', kind: 'ic', part: '2N3904' }, { ref: 'R1', kind: 'resistor', value: '1k' }, { ref: 'R2', kind: 'resistor', value: '2k' }, { ref: 'R3', kind: 'resistor', value: '3k' }];
+  const main = result(parts, [{ name: 'C', pins: ['R1.2', 'Q1.C'] }, { name: 'B', pins: ['R2.2', 'Q1.B'] }, { name: 'E', pins: ['Q1.E', 'R3.1'] }]);
+  const other = result(parts, [{ name: 'C', pins: ['R1.2', 'Q1.E'] }, { name: 'B', pins: ['R2.2', 'Q1.B'] }, { name: 'E', pins: ['Q1.C', 'R3.1'] }]);
+  const merged = compareReadings(main, other, catalog, true);
+  assert.deepEqual(connectivity(merged.circuit), connectivity(main.circuit));
+  assert.deepEqual(merged.circuit.doubts, [
+    {
+      pins: ['Q1.E', 'Q1.C'],
+      note: legsNote('Q1'),
+      legs: [
+        { label: 'emitter to R3, base to R2, collector to R1', take: {} },
+        { label: 'emitter to R1, base to R2, collector to R3', take: { C: 'E', E: 'C' } },
+      ],
+    },
+  ]);
+  assert.equal(merged.circuit.doubts![0].note, 'The reads put the legs of Q1 on different wires. Pick the one your schematic shows.');
+  // Picking the other read's legs gives its wires.
+  assert.deepEqual(connectivity(moveLegs({ ...merged.circuit, doubts: undefined }, 'Q1', merged.circuit.doubts![0].legs![1].take)), connectivity(other.circuit));
+  // All three legs moved round: still one question.
+  const round = result(parts, [{ name: 'C', pins: ['R1.2', 'Q1.B'] }, { name: 'B', pins: ['R2.2', 'Q1.E'] }, { name: 'E', pins: ['Q1.C', 'R3.1'] }]);
+  const three = compareReadings(main, round, catalog, true);
+  assert.deepEqual(connectivity(three.circuit), connectivity(main.circuit));
+  assert.equal(three.circuit.doubts?.length, 1);
+  assert.deepEqual(connectivity(moveLegs({ ...three.circuit, doubts: undefined }, 'Q1', three.circuit.doubts![0].legs![1].take)), connectivity(round.circuit));
+});
+
+test('a switch with two legs wired, which the reads named the other way round, is no question', () => {
+  const parts: Part[] = [{ ref: 'S1', kind: 'ic', part: 'EG1218' }, { ref: 'R1', kind: 'resistor', value: '1k' }, { ref: 'R2', kind: 'resistor', value: '2k' }];
+  const main = result(parts, [{ name: 'A', pins: ['R1.2', 'S1.COM'] }, { name: 'B', pins: ['S1.1', 'R2.1'] }]);
+  const other = result(parts, [{ name: 'A', pins: ['R1.2', 'S1.1'] }, { name: 'B', pins: ['S1.COM', 'R2.1'] }]);
+  const merged = compareReadings(main, other, catalog, true);
+  assert.deepEqual(connectivity(merged.circuit), connectivity(main.circuit));
+  assert.equal(merged.circuit.doubts, undefined);
+});
+
+test('an electrolytic from an NPN collector, minus leg there, to a base, plus leg there, is asked about which way round it goes', () => {
+  const parts: Part[] = [{ ref: 'T1', kind: 'ic', part: '2N3904' }, { ref: 'T2', kind: 'ic', part: '2N3904' }, { ref: 'C1', kind: 'capacitor-polarized', value: '10u' }, ...resistors(2)];
+  const odd = askReversed(result(parts, [{ name: 'A', pins: ['T1.B', 'C1.+'] }, { name: 'B', pins: ['C1.-', 'T2.C'] }]), catalog);
+  assert.deepEqual(odd.circuit.doubts, [
+    {
+      pins: ['C1.+', 'C1.-'],
+      note: 'C1 looks the wrong way round: its plus leg is on the base of T1 and its minus leg on the collector of T2, which is the higher side. Keep it if your schematic shows it so; otherwise turn it round.',
+      turn: true,
+    },
+  ]);
+  // The usual way round, a PNP pair, or a part asked about already: nothing more is asked.
+  assert.equal(askReversed(result(parts, [{ name: 'A', pins: ['T2.C', 'C1.+'] }, { name: 'B', pins: ['C1.-', 'T1.B'] }]), catalog).circuit.doubts, undefined);
+  const pnp = parts.map((p) => (p.kind === 'ic' ? { ...p, part: '2N3906' } : p));
+  assert.equal(askReversed(result(pnp, [{ name: 'A', pins: ['T1.B', 'C1.+'] }, { name: 'B', pins: ['C1.-', 'T2.C'] }]), catalog).circuit.doubts, undefined);
+  const asked = { pins: ['C1.+', 'C1.-'] as [string, string], note: turnNote('C1', '+'), turn: true as const };
+  assert.deepEqual(askReversed(result(parts, [{ name: 'A', pins: ['T1.B', 'C1.+'] }, { name: 'B', pins: ['C1.-', 'T2.C'] }], { doubts: [asked] }), catalog).circuit.doubts, [asked]);
 });
 
 test('a capacitor value unusual for its kind is asked about, offering the value it more likely has', async () => {

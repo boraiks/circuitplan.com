@@ -12,8 +12,8 @@ import type { DcSource } from './wires.ts';
 
 export const isBattery = (p: Part): boolean => p.kind === 'battery';
 
-// "9V", "9", "1,5 V": the voltage of a battery or a lamp.
-export const batteryVolts = (value: string | undefined): number | undefined => dcVolts((value ?? '').replace(',', '.'));
+// "9V", "9v", "9", "1,5 V", "9VDC", "9 V DC": the voltage of a battery or a lamp.
+export const batteryVolts = (value: string | undefined): number | undefined => dcVolts((value ?? '').replace(',', '.').replace(/(?<=\d|v)\s*dc\s*$/i, ''));
 
 export interface BatteryPower {
   // The circuit without its batteries, with a supply on every wire they hold.

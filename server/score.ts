@@ -2,15 +2,16 @@
 // which parts are right, which wires are joined or split wrongly, and what the questions on the Check
 // screen catch. Kept apart from the tool, which reads photos and costs money, so it can be tested.
 
+import { bandsValue } from '../core/src/bands.ts';
 import { batteryPower, batteryVolts, isBattery } from '../core/src/battery.ts';
 import { CIRCUIT_FORMAT, GENERIC_PINS, SAME_ENDS } from '../core/src/circuit.ts';
 import type { Circuit, Doubt, Part, PartKind } from '../core/src/circuit.ts';
-import type { Catalog, CatalogEntry, PinType } from '../core/src/catalog.ts';
+import type { Catalog, CatalogEntry, CatalogPin, PinType } from '../core/src/catalog.ts';
 import { inUnit, unitsOf } from '../core/src/chip-units.ts';
-import { SAME_LEGS } from '../core/src/devices.ts';
-import { splitNet, swapLegs } from '../core/src/edit.ts';
-import { readTwoWays, seenOnce } from '../core/src/compare.ts';
-import { matchPart } from '../core/src/naming.ts';
+import { isThreeLegged, isUnnamed, legsDiffer, SAME_LEGS } from '../core/src/devices.ts';
+import { moveLegs, splitNet, swapLegs } from '../core/src/edit.ts';
+import { readKinds, readTwoWays, seenOnce } from '../core/src/compare.ts';
+import { listed, matchPart, normCode } from '../core/src/naming.ts';
 import { DOUBT_CROSSING } from '../core/src/reading.ts';
 import { validateCircuit } from '../core/src/validate.ts';
 import { parseValue } from '../core/src/values.ts';
@@ -21,25 +22,39 @@ export interface Answer {
   supplies: { net: string; volts: number }[];
 }
 
+export interface ScoreOptions {
+  // Scored as before 13 December 2026, for numbers that compare with those kept from then: a
+  // voltage only matches when it ends in V, a chip read by pin numbers alone never matches one
+  // whose pins have names, op-amps drawn apart are each a part, alike parts only change places
+  // where their values are the same, and a part the wrong way round counts as every wire it puts
+  // wrong.
+  before?: boolean;
+  // The parts whose kind the Check screen asks to pick, and the kinds it offers.
+  kinds?: { name: string; kinds: PartKind[] }[];
+}
+
 const refOf = (pin: string) => pin.slice(0, pin.indexOf('.'));
 const legOf = (pin: string) => pin.slice(pin.indexOf('.') + 1);
 const family = (kind: PartKind) => (kind === 'ic' ? 'ic' : 'two');
 const entryOf = (p: Part, catalog: Catalog): CatalogEntry | undefined => (p.part ? (catalog.entry(p.part) ?? matchPart(p.part, catalog).entry) : undefined);
 const describe = (p: Part) => `${p.ref} (${[p.kind === 'ic' ? '' : p.kind, p.part ?? p.value ?? ''].filter(Boolean).join(' ')})`;
 
-function sameValue(x?: string, y?: string): boolean {
+// The same value however it is written: "4K7" and "4.7k", "0,1uF" and "0.1u", a battery's "9V",
+// "+9V", "9 V" and "9VDC", and a resistor's colour bands ("brown, black, orange" is 10k). Before: a
+// voltage only where it ends in V, and no colour bands.
+function sameValue(x?: string, y?: string, before = false): boolean {
   if (!x || !y) return !x && !y;
-  const u = parseValue(x);
-  const v = parseValue(y);
+  const u = parseValue((!before && bandsValue(x)) || x);
+  const v = parseValue((!before && bandsValue(y)) || y);
   if (u !== undefined && v !== undefined) return Math.abs(u - v) <= 1e-9 * Math.max(Math.abs(u), Math.abs(v));
-  // A battery's voltage, written "9V" or "+9V".
-  const volts = (s: string) => (/v$/i.test(s.trim()) ? batteryVolts(s) : undefined);
+  const volts = (s: string) => {
+    const t = before ? s.trim() : s.trim().replace(/(v)\s*dc$/i, '$1');
+    return /v$/i.test(t) ? batteryVolts(t) : undefined;
+  };
   const [a, b] = [volts(x), volts(y)];
   if (a !== undefined && b !== undefined) return a === b;
   return x.toLowerCase() === y.toLowerCase();
 }
-// Parts that are the same as far as the drawing says: which is which is anyone's guess where it names neither.
-const alike = (x: Part, y: Part, catalog: Catalog) => x.kind === y.kind && sameValue(x.value, y.value) && samePart(x.part, y.part, catalog);
 // A gate drawn without a part number, as the reading names it ("OR gate", "3-input NAND gate"), whose inputs may be swapped.
 const UNNAMED_GATE = /^(?:\d+-input )?(?:AND|OR|NAND|NOR|XOR|XNOR) gate$/i;
 function samePart(x: string | undefined, y: string | undefined, catalog: Catalog): boolean {
@@ -71,7 +86,7 @@ export function parseAnswer(json: unknown, catalog: Catalog): { answer: Answer; 
 
 // Which read part is which part of the answer: the same ref, then the same kind and value, then
 // the same kind. Parts alike on the drawing are sorted out by their wires later (score()).
-function pairUp(read: Part[], answer: Part[], catalog: Catalog): Map<string, Part> {
+function pairUp(read: Part[], answer: Part[], catalog: Catalog, before: boolean): Map<string, Part> {
   const pairs = new Map<string, Part>();
   const taken = new Set<string>();
   const pass = (ok: (r: Part, a: Part) => boolean) => {
@@ -84,24 +99,29 @@ function pairUp(read: Part[], answer: Part[], catalog: Catalog): Map<string, Par
     }
   };
   // A name only counts first when the part matches too: a reading may number two chips the other way round.
-  const same = (r: Part, a: Part) => r.kind === a.kind && sameValue(r.value, a.value) && samePart(r.part, a.part, catalog);
+  const same = (r: Part, a: Part) => r.kind === a.kind && sameValue(r.value, a.value, before) && samePart(r.part, a.part, catalog);
   pass((r, a) => r.ref.toUpperCase() === a.ref && same(r, a));
   pass(same);
   pass((r, a) => r.ref.toUpperCase() === a.ref && family(r.kind) === family(a.kind));
   // A part read as another kind, with the value printed by it: one part wrong, not one missing and one extra.
-  pass((r, a) => r.kind !== 'ic' && a.kind !== 'ic' && a.value !== undefined && sameValue(r.value, a.value));
+  pass((r, a) => r.kind !== 'ic' && a.kind !== 'ic' && a.value !== undefined && sameValue(r.value, a.value, before));
   pass((r, a) => r.kind === a.kind);
+  // A part left over of a kind drawn nearly alike (an LED for a diode): one part wrong, not one
+  // missing and one extra.
+  if (!before) pass((r, a) => !!KIND_GROUP[r.kind] && KIND_GROUP[r.kind] === KIND_GROUP[a.kind]);
   return pairs;
 }
+const KIND_GROUP: Partial<Record<PartKind, string>> = { capacitor: 'capacitor', 'capacitor-polarized': 'capacitor', diode: 'diode', led: 'diode', zener: 'diode', photodiode: 'diode' };
 
 export interface Score {
   parts: string[];
   partsRight: number;
-  // Parts the Check screen asks about (only one read saw them), and values it asks to pick. The part
-  // errors these catch (an extra part, a value with the drawn one among the choices), and the part
-  // errors left once each is answered the way the drawing says.
+  // Parts the Check screen asks about (only one read saw them), and values and kinds it asks to pick.
+  // The part errors these catch (an extra part, a value or kind with the drawn one among the
+  // choices), and the part errors left once each is answered the way the drawing says.
   partsAsked: number;
   valuesAsked: number;
+  kindsAsked: number;
   partsCaught: number;
   // The parts whose value the Check screen asks to pick although it was read right.
   valuesRight: string[];
@@ -112,22 +132,48 @@ export interface Score {
   asked: { doubt: Doubt; crossing: boolean; keep: boolean | undefined }[];
   wiresWrongAfter: number;
   after: string[];
+  // Parts read the wrong way round, or with two legs swapped: one error each, apart from the wires,
+  // as the Check screen first shows them and as they are left after the questions.
+  turns: string[];
+  turnsAfter: string[];
+  // How many parts the read has, the op-amps of one chip drawn apart counted once, as that chip.
+  partsRead: number;
 }
 
 // A chip's supply pins, which a drawing of gates leaves out.
 const POWER = new Set<PinType>(['supply', 'negative-supply', 'ground']);
 
-// What the Check screen asks about a read: the parts only one read saw, and the values to pick from,
-// while the part still has one of them.
-export function questionsIn(c: Circuit, notes: string[]): { parts: string[]; values: ReturnType<typeof readTwoWays> } {
+// What an op-amp drawn on its own (an "op-amp" with no part number) names its supply pins.
+const UP = new Set(['V+', 'VCC', 'VCC+', 'VDD', 'U+', 'VS', 'VS+', '+VS', '+VCC']);
+const DOWN = new Set(['V-', 'VCC-', 'VEE', 'VSS', 'GND', 'U-', 'VS-', '-VS', '-VCC']);
+const LOOSE_OPAMP = /^op-?amp$/i;
+// What an op-amp pin does in its op-amp: "IN+", "IN-" or "OUT". "1IN+" and "IN1+" are both "IN+".
+const roleOf = (pin: CatalogPin) => normCode(pin.name).replace(pin.unit === undefined ? '' : String(pin.unit), '');
+// A transistor's legs, as a sentence names them.
+const LEG_WORDS: Record<string, string> = { C: 'collector', E: 'emitter', B: 'base', D: 'drain', S: 'source', G: 'gate' };
+
+// What the Check screen asks about a read: the parts only one read saw, the values to pick from,
+// while the part still has one of them, and the kinds to pick from, while it is one of them.
+export function questionsIn(c: Circuit, notes: string[]): { parts: string[]; values: ReturnType<typeof readTwoWays>; kinds: ReturnType<typeof readKinds> } {
   const values = readTwoWays(notes).filter((d) => {
     const value = c.parts.find((p) => p.ref === d.name)?.value;
     return !!value && d.seen.includes(value);
   });
-  return { parts: seenOnce(notes), values };
+  const kinds = readKinds(notes).filter((d) => {
+    const kind = c.parts.find((p) => p.ref === d.name)?.kind;
+    return !!kind && d.kinds.includes(kind);
+  });
+  return { parts: seenOnce(notes), values, kinds };
 }
 
-export function score(reading: Circuit, key: Answer, catalog: Catalog, askedParts: string[] = [], askedValues: { name: string; seen: string[] }[] = []): Score {
+export function score(
+  reading: Circuit,
+  key: Answer,
+  catalog: Catalog,
+  askedParts: string[] = [],
+  askedValues: { name: string; seen: string[] }[] = [],
+  { before: asBefore = false, kinds: askedKinds = [] }: ScoreOptions = {},
+): Score {
   // A battery and the supplies it gives are the same circuit: where only one side has a battery,
   // it becomes its supplies, as the site turns it before placing.
   const battery = (parts: Part[]) => parts.some(isBattery);
@@ -137,12 +183,90 @@ export function score(reading: Circuit, key: Answer, catalog: Catalog, askedPart
     const { parts, nets, supplies } = batteryPower({ format: CIRCUIT_FORMAT, title: 'answer', ...key }).circuit;
     answer = { parts, nets, supplies };
   }
-  const pairs = pairUp(read.parts, answer.parts, catalog);
+  const same = (x?: string, y?: string) => sameValue(x, y, asBefore);
+  const pairs = pairUp(read.parts, answer.parts, catalog, asBefore);
   const paired = new Set([...pairs.values()].map((a) => a.ref));
   const readParts = new Map(read.parts.map((p) => [p.ref, p]));
   const readOf = (a: Part) => {
     for (const [ref, x] of pairs) if (x.ref === a.ref) return readParts.get(ref);
   };
+
+  // The op-amps of one chip read as another op-amp chip, or drawn apart as op-amps of their own
+  // (U1 an LM358P beside U1B, U1C and U1D, where the answer has one LM324N): each read op-amp is
+  // taken for an op-amp of the answer's chip, its pins by what they do there (IN1+ of the LM358P is
+  // 1IN+ of the LM324N). Op-amps no read part was paired with become pieces of the answer's chip
+  // while it has op-amps left, and are no extra part.
+  const opampOf = (p: Part) => {
+    const e = p.kind === 'ic' ? entryOf(p, catalog) : undefined;
+    return e?.gate === 'opamp' && unitsOf(e).size ? e : undefined;
+  };
+  const loose = (p: Part) => p.kind === 'ic' && !entryOf(p, catalog) && LOOSE_OPAMP.test(p.part ?? '');
+  // Which op-amp of the read part a pin is in (0 for a supply pin), and what it does there.
+  const opampPin = (r: Part, leg: string): { unit: number; role: string } | undefined => {
+    const e = opampOf(r);
+    if (!e) return UP.has(leg) ? { unit: 0, role: 'V+' } : DOWN.has(leg) ? { unit: 0, role: 'V-' } : ['IN+', 'IN-', 'OUT'].includes(leg) ? { unit: 1, role: leg } : undefined;
+    const pin = e.pins.find((x) => x.name.toUpperCase() === leg);
+    if (!pin) return undefined;
+    if (pin.type === 'supply') return { unit: 0, role: 'V+' };
+    if (pin.type === 'negative-supply' || pin.type === 'ground') return { unit: 0, role: 'V-' };
+    return { unit: pin.unit ?? 1, role: roleOf(pin) };
+  };
+  const opampLeg = (e: CatalogEntry, unit: number, role: string) =>
+    role === 'V+'
+      ? e.pins.find((x) => x.type === 'supply')
+      : role === 'V-'
+        ? (e.pins.find((x) => x.type === 'negative-supply') ?? e.pins.find((x) => x.type === 'ground'))
+        : e.pins.find((x) => (x.unit ?? 1) === unit && !POWER.has(x.type) && roleOf(x) === role);
+  const opampsUsed = (r: Part) =>
+    [...new Set(read.nets.flatMap((n) => n.pins).flatMap((p) => (refOf(p) === r.ref ? [opampPin(r, legOf(p).toUpperCase())?.unit ?? 0] : [])))].filter((u) => u > 0).sort((x, y) => x - y);
+  const folded = new Map<string, Part>(); // read ref -> the answer's op-amp chip it is a piece of
+  const slots = new Map<string, number>(); // read ref # its op-amp -> the answer's op-amp it is first taken for
+  const bySlot = (r: Part, a: Part) => folded.has(r.ref) || (!!opampOf(a) && (loose(r) || (!!opampOf(r) && opampOf(r)!.id !== opampOf(a)!.id)));
+  if (!asBefore) {
+    const left = new Map<string, number[]>(); // answer ref -> its op-amps no read op-amp is taken for yet
+    for (const a of answer.parts) {
+      const e = opampOf(a);
+      if (!e) continue;
+      let units = [...unitsOf(e).keys()].sort((x, y) => x - y);
+      const r = readOf(a);
+      if (r && bySlot(r, a)) for (const u of opampsUsed(r)) slots.set(`${r.ref}#${u}`, units.shift() ?? 0);
+      else if (r) units = units.filter((u) => !opampsUsed(r).includes(u));
+      left.set(a.ref, units);
+    }
+    for (const r of read.parts) {
+      if (pairs.has(r.ref) || !(loose(r) || opampOf(r))) continue;
+      const need = opampsUsed(r);
+      const fit = answer.parts.filter((a) => need.length && (left.get(a.ref)?.length ?? 0) >= need.length);
+      const base = r.ref.replace(/(?<=\d)[A-H]$/, '');
+      const a = fit.find((x) => x.ref === base || readOf(x)?.ref === base) ?? fit[0];
+      if (!a) continue;
+      folded.set(r.ref, a);
+      paired.add(a.ref);
+      for (const u of need) slots.set(`${r.ref}#${u}`, left.get(a.ref)!.shift()!);
+    }
+  }
+  // Pieces of one chip read as boxes of their own (three inverters of one CD4007 with its pin
+  // numbers): a box no answer part is taken for, of the same part as a read chip that is, wired to
+  // none of the pins that chip and its other pieces are wired to, is a piece of that chip. Supply
+  // pins don't count: the reading gives each box its own.
+  const pieceOf = new Map<string, string>(); // read ref -> the read chip it is a piece of
+  if (!asBefore) {
+    const signal = (r: Part) => {
+      const e = entryOf(r, catalog);
+      return read.nets.flatMap((n) => n.pins).filter((p) => refOf(p) === r.ref && !POWER.has(e?.pins.find((x) => x.name.toUpperCase() === legOf(p).toUpperCase())?.type ?? 'terminal')).map(legOf);
+    };
+    for (const r of read.parts) {
+      const e = r.kind === 'ic' && !pairs.has(r.ref) && !folded.has(r.ref) ? entryOf(r, catalog) : undefined;
+      if (!e) continue;
+      const host = read.parts.find((x) => {
+        const a = pairs.get(x.ref);
+        if (!a || x.kind !== 'ic' || entryOf(x, catalog)?.id !== e.id || !samePart(x.part, a.part, catalog)) return false;
+        const taken = [x, ...read.parts.filter((y) => pieceOf.get(y.ref) === x.ref)].flatMap(signal);
+        return signal(r).every((leg) => !taken.includes(leg));
+      });
+      if (host) pieceOf.set(r.ref, host.ref);
+    }
+  }
   // A chip's supply pins the answer leaves out don't count: the drawing shows its gates, and the
   // reading powers the chip, as the site does.
   const said = new Set(answer.nets.flatMap((n) => n.pins));
@@ -188,9 +312,11 @@ export function score(reading: Circuit, key: Answer, catalog: Catalog, askedPart
     return [...unitsOf(entry).values()].map((pins) => pins.filter((p) => p.type === 'input').map((p) => p.name.toUpperCase())).filter((l) => l.length > 1);
   };
   const toAnswer = (pin: string): string | undefined => {
-    const a = pairs.get(refOf(pin));
+    const a = pairs.get(refOf(pin)) ?? folded.get(refOf(pin)) ?? pairs.get(pieceOf.get(refOf(pin)) ?? '');
     if (!a) return undefined;
     let leg = legOf(pin).toUpperCase();
+    // The supply pins the reading gave a piece of a chip are its chip's own.
+    if (pieceOf.has(refOf(pin)) && POWER.has(entryOf(a, catalog)?.pins.find((x) => x.name.toUpperCase() === leg)?.type ?? 'terminal')) return undefined;
     // A part read as another kind counts once, under parts: its legs are taken in order.
     const r = readParts.get(refOf(pin));
     if (r && r.kind !== a.kind) {
@@ -198,6 +324,16 @@ export function score(reading: Circuit, key: Answer, catalog: Catalog, askedPart
       const i = from?.indexOf(leg) ?? -1;
       if (to && i >= 0 && i < to.length) leg = to[i];
     }
+    if (!asBefore && r && bySlot(r, a)) {
+      const at = opampPin(r, leg);
+      const unit = at?.unit ? slots.get(`${r.ref}#${at.unit}`) : 0;
+      const own = at && unit !== undefined ? opampLeg(opampOf(a)!, unit, at.role) : undefined;
+      leg = own ? own.name.toUpperCase() : `?${leg}`;
+    }
+    // A chip read by its pin numbers alone, without a part number: each number is the pin of the
+    // answer's chip with that number.
+    const keyed = !asBefore && r && /^\d+$/.test(leg) && !entryOf(r, catalog) ? entryOf(a, catalog)?.pins.find((x) => x.number === Number(leg)) : undefined;
+    if (keyed) leg = keyed.name.toUpperCase();
     const chip = piecesOf(a);
     const own = chip?.entry.pins.find((x) => x.name.toUpperCase() === leg);
     const piece = own?.unit !== undefined ? pieces.get(a.ref)?.get(own.unit) : undefined;
@@ -211,10 +347,38 @@ export function score(reading: Circuit, key: Answer, catalog: Catalog, askedPart
     return `${a.ref}.${leg}`;
   };
   const mapped = (c: Circuit) => c.nets.map((n) => n.pins.map(toAnswer).filter((p): p is string => !!p && !unsaid.has(p)));
-  const agreement = () => {
+  const agreement = (c: Circuit = read) => {
     let n = 0;
-    for (const net of mapped(read)) for (let i = 0; i < net.length; i++) for (let j = i + 1; j < net.length; j++) if (answerNet.has(net[i]) && answerNet.get(net[i]) === answerNet.get(net[j])) n++;
+    for (const net of mapped(c)) for (let i = 0; i < net.length; i++) for (let j = i + 1; j < net.length; j++) if (answerNet.has(net[i]) && answerNet.get(net[i]) === answerNet.get(net[j])) n++;
     return n;
+  };
+  // The ways a read part may have been read the wrong way round, or with legs swapped, as moves of
+  // its legs (moveLegs()): two legs swapped, or all three of a transistor moved round. Parts whose
+  // legs may go either way have none.
+  const legMoves = (r: Part, a: Part, c: Circuit): Record<string, string>[] => {
+    if (swaps(a, r)) return [];
+    const two = [GENERIC_PINS[r.kind], GENERIC_PINS[a.kind]];
+    if (r.kind !== 'ic') return two[0]?.length === 2 && two[1]?.length === 2 ? [{ [two[0][0]]: two[0][1], [two[0][1]]: two[0][0] }] : [];
+    const f = (entryOf(r, catalog) ?? entryOf(a, catalog))?.family;
+    if (!legsDiffer(f) && !isUnnamed(r.part) && !isUnnamed(a.part)) return [];
+    const legs = [...new Set(c.nets.flatMap((n) => n.pins).filter((p) => refOf(p) === r.ref).map(legOf))].sort();
+    const pairs = legs.flatMap((x, i) => legs.slice(i + 1).map((y) => ({ [x]: y, [y]: x })));
+    const [x, y, z] = legs;
+    const round = legs.length === 3 && (isThreeLegged(f) || isUnnamed(r.part)) ? [{ [x]: y, [y]: z, [z]: x }, { [x]: z, [z]: y, [y]: x }] : [];
+    return [...pairs, ...round];
+  };
+  // How well the wires agree with two read parts each read as it is or with its legs moved.
+  const bestLegs = (x: string, y: string) => {
+    const ways = (ref: string) => [undefined, ...legMoves(readParts.get(ref)!, pairs.get(ref)!, read)];
+    let best = -1;
+    for (const mx of ways(x)) {
+      for (const my of ways(y)) {
+        let c = mx ? moveLegs(read, x, mx) : read;
+        if (my) c = moveLegs(c, y, my);
+        best = Math.max(best, agreement(c));
+      }
+    }
+    return best;
   };
   // Each gate's inputs taken the way that agrees best: every order where a gate has few inputs, so
   // that no order needing two swaps at once is missed, else one swap at a time.
@@ -264,22 +428,42 @@ export function score(reading: Circuit, key: Answer, catalog: Catalog, askedPart
     can.forEach((a, i) => turned.has(a.ref) !== pick[i] && flip(a.ref));
     return best;
   };
+  // Parts that are the same as far as the drawing says: which is which is anyone's guess where it
+  // names neither. Two read parts may change the answer parts they are taken for where those are
+  // of one kind and part, and no value right before is then wrong: a part drawn without a value is
+  // alike to any of its kind, and refs the drawing doesn't print don't hold them. Before: only
+  // parts whose values are the same.
+  const valueWrong = (r: Part | undefined, a: Part) => !!r && r.kind !== 'ic' && a.value !== undefined && !same(r.value, a.value);
+  // So are an LED and a diode where the read took both for one kind: swapped, no more kinds are wrong.
+  const wrongs = (r: Part | undefined, a: Part) => Number(valueWrong(r, a)) + Number(!!r && r.kind !== a.kind);
+  const alike = (x: string, y: string) => {
+    const [ax, ay] = [pairs.get(x)!, pairs.get(y)!];
+    const kinds = ax.kind === ay.kind || (!asBefore && !!KIND_GROUP[ax.kind] && KIND_GROUP[ax.kind] === KIND_GROUP[ay.kind]);
+    if (!kinds || !samePart(ax.part, ay.part, catalog)) return false;
+    if (asBefore) return same(ax.value, ay.value);
+    const [rx, ry] = [readParts.get(x), readParts.get(y)];
+    return wrongs(rx, ay) + wrongs(ry, ax) <= wrongs(rx, ax) + wrongs(ry, ay);
+  };
   for (let round = 0; round < 8; round++) {
     let changed = false;
     // Inputs first: what a piece or a part is taken for is only weighed right with its inputs right.
     for (const a of answer.parts) if (paired.has(a.ref) && bestInputs(a)) changed = true;
     // On a drawing without names, which of two alike parts is which is anyone's guess too: two read
     // parts swap the answer parts they are taken for where the wires agree better that way, each
-    // turned the way that agrees best (a resistor taken for another is mostly turned too).
+    // turned the way that agrees best (a resistor taken for another is mostly turned too). Not
+    // where each read the wrong way round, or with legs swapped, agrees as well: that is a turn
+    // each, counted below, not two parts taken for each other.
     const readRefs = [...pairs.keys()];
     for (const [i, x] of readRefs.entries()) {
       for (const y of readRefs.slice(i + 1)) {
         const [ax, ay] = [pairs.get(x)!, pairs.get(y)!];
-        if (!alike(ax, ay, catalog)) continue;
+        if (!alike(x, y)) continue;
         const before = agreement();
+        const kept = asBefore ? before : bestLegs(x, y);
         const was = [ax, ay].map((a) => turned.has(a.ref));
         pairs.set(x, ay).set(y, ax);
-        if (bestTurns([ax, ay]) > before) changed = true;
+        const swapped = bestTurns([ax, ay]);
+        if ((asBefore ? swapped : Math.max(swapped, bestLegs(x, y))) > kept) changed = true;
         else {
           pairs.set(x, ax).set(y, ay);
           [ax, ay].forEach((a, k) => turned.has(a.ref) !== was[k] && flip(a.ref));
@@ -324,6 +508,7 @@ export function score(reading: Circuit, key: Answer, catalog: Catalog, askedPart
   let partsCaught = 0;
   const valuesRight: string[] = [];
   for (const r of read.parts) {
+    if (folded.has(r.ref) || pieceOf.has(r.ref)) continue;
     const a = pairs.get(r.ref);
     if (!a) {
       // A battery whose wires keep it from becoming supplies: that shows under wires and supplies.
@@ -335,15 +520,17 @@ export function score(reading: Circuit, key: Answer, catalog: Catalog, askedPart
     const wrong: string[] = [];
     if (r.kind !== a.kind) wrong.push(`kind ${r.kind}, is ${a.kind}`);
     else if (r.kind === 'ic' && !samePart(r.part, a.part, catalog)) wrong.push(`part ${r.part ?? 'none'}, is ${a.part ?? 'none'}`);
-    if (r.kind !== 'ic' && a.value !== undefined && !sameValue(r.value, a.value)) wrong.push(`value ${r.value ?? 'none'}, is ${a.value}`);
+    if (valueWrong(r, a)) wrong.push(`value ${r.value ?? 'none'}, is ${a.value}`);
     else if (askedValues.some((v) => v.name === r.ref)) valuesRight.push(r.ref);
     if (!wrong.length) {
       partsRight++;
       continue;
     }
-    // A value the Check screen asks to pick, with the drawn one among the choices: right once
-    // answered, where the value was all that was wrong.
-    const picked = r.kind === a.kind && r.kind !== 'ic' && wrong.length === 1 && !!askedValues.find((v) => v.name === r.ref)?.seen.some((s) => sameValue(s, a.value));
+    // A value or a kind the Check screen asks to pick, with the drawn one among the choices: right
+    // once answered, where it was all that was wrong.
+    const value = r.kind === a.kind && r.kind !== 'ic' && wrong.length === 1 && !!askedValues.find((v) => v.name === r.ref)?.seen.some((s) => same(s, a.value));
+    const kind = r.kind !== a.kind && wrong.length === 1 && !!askedKinds.find((k) => k.name === r.ref)?.kinds.includes(a.kind);
+    const picked = value || kind;
     parts.push(`${a.ref}${r.ref !== a.ref ? ` (read as ${r.ref})` : ''}: ${wrong.join('; ')}${picked ? ' (asked about)' : ''}`);
     if (picked) partsCaught++;
   }
@@ -376,7 +563,36 @@ export function score(reading: Circuit, key: Answer, catalog: Catalog, askedPart
     }
     return { lines, wrong };
   };
-  const before = wiresOf(read);
+  // A part read the wrong way round, or a transistor read with two legs swapped or all three moved
+  // round, is one mistake, not every wire it puts wrong: where moving its legs puts right at least
+  // two wires, it is counted once, as a turn, and its wires as moved. Parts whose legs may go
+  // either way are left alone.
+  const turnsIn = (start: Circuit) => {
+    let c = start;
+    let wires = wiresOf(c);
+    const turns: string[] = [];
+    const legs = new Map<string, Record<string, string>>(); // read ref -> how its legs were moved
+    if (asBefore) return { wires, turns, legs };
+    for (const r of c.parts) {
+      const a = pairs.get(r.ref);
+      if (!a) continue;
+      let best: { c: Circuit; wires: ReturnType<typeof wiresOf>; move: Record<string, string> } | undefined;
+      for (const move of legMoves(r, a, c)) {
+        const t = moveLegs(c, r.ref, move);
+        const w = wiresOf(t);
+        if (w.wrong <= (best ? best.wires.wrong - 1 : wires.wrong - 2)) best = { c: t, wires: w, move };
+      }
+      if (!best) continue;
+      [c, wires] = [best.c, best.wires];
+      legs.set(r.ref, best.move);
+      const name = `${a.ref}${r.ref !== a.ref ? ` (read as ${r.ref})` : ''}`;
+      const moved = Object.keys(best.move).map((leg) => LEG_WORDS[leg] ?? `leg ${leg}`);
+      turns.push(r.kind !== 'ic' ? `${name} is the wrong way round` : moved.length === 2 ? `${name} has its ${moved[0]} and ${moved[1]} swapped` : `${name} has its ${listed(moved)} on the wrong wires`);
+    }
+    return { wires, turns, legs };
+  };
+  const shown = turnsIn(read);
+  const before = shown.wires;
 
   // Supplies, on the wire they power.
   const supplies: string[] = [];
@@ -392,31 +608,71 @@ export function score(reading: Circuit, key: Answer, catalog: Catalog, askedPart
   // The questions, answered the way the drawing says: keep a doubted wire if its two pins are on
   // one wire of the answer. Removing one takes its pins away, as on the Check screen. A part asked
   // about which way round it goes is kept as shown unless turned round it has fewer wrong wires.
-  const truth = (d: Doubt, c: Circuit) => {
+  // A leg of a part read turned is the leg the drawing has there: a wire to the emitter the read
+  // calls the collector is a wire to the drawn emitter.
+  // A part whose legs the Check screen asks to pick takes the choice with the fewest wrong wires; it
+  // is kept as shown where that is as few as any.
+  const turnedLegs = new Map(shown.legs);
+  const asDrawn = (pin: string) => {
+    const leg = turnedLegs.get(refOf(pin))?.[legOf(pin)];
+    return leg ? `${refOf(pin)}.${leg}` : pin;
+  };
+  const truth = (d: Doubt, c: Circuit): { keep: boolean | undefined; take?: Record<string, string> } => {
+    if (d.legs) {
+      const wrong = d.legs.map((choice) => wiresOf(moveLegs(c, refOf(d.pins[0]), choice.take)).wrong);
+      const fewest = Math.min(...wrong);
+      if (wrong.every((n) => n === fewest)) return { keep: undefined };
+      return wrong[0] === fewest ? { keep: true } : { keep: false, take: d.legs[wrong.indexOf(fewest)].take };
+    }
     if (d.turn) {
       const shown = wiresOf(c).wrong;
       const turned = wiresOf(swapLegs(c, d.pins[0], d.pins[1])).wrong;
-      return shown === turned ? undefined : shown < turned;
+      return { keep: shown === turned ? undefined : shown < turned };
     }
-    const [p, q] = d.pins.map(toAnswer);
-    if (!p || !q || unsaid.has(p) || unsaid.has(q)) return undefined;
-    return answerNet.has(p) && answerNet.get(p) === answerNet.get(q);
+    const [p, q] = d.pins.map(asDrawn).map(toAnswer);
+    if (!p || !q || unsaid.has(p) || unsaid.has(q)) return { keep: undefined };
+    return { keep: answerNet.has(p) && answerNet.get(p) === answerNet.get(q) };
   };
   const asked: Score['asked'] = [];
   let left = read;
   for (let i = 0; left.doubts?.length && i < 100; i++) {
     const [doubt, ...rest] = left.doubts;
-    const keep = truth(doubt, left);
+    const { keep, take } = truth(doubt, left);
     asked.push({ doubt, crossing: doubt.note === DOUBT_CROSSING, keep });
     const settled = { ...left, doubts: rest.length ? rest : undefined };
     const net = left.nets.find((n) => n.pins.includes(doubt.pins[0]));
-    if (keep === false && doubt.turn) left = swapLegs(settled, doubt.pins[0], doubt.pins[1]);
-    else left = keep === false && doubt.away && net ? splitNet(settled, net.name, doubt.away) : settled;
+    if (keep === false && take) {
+      left = moveLegs(settled, refOf(doubt.pins[0]), take);
+      turnedLegs.delete(refOf(doubt.pins[0]));
+    } else if (keep === false && doubt.turn) {
+      left = swapLegs(settled, doubt.pins[0], doubt.pins[1]);
+      turnedLegs.delete(refOf(doubt.pins[0]));
+    } else left = keep === false && doubt.away && net ? splitNet(settled, net.name, doubt.away) : settled;
   }
-  const after = wiresOf(left);
+  const answered = turnsIn(left);
+  const after = answered.wires;
   const partsAsked = askedParts.filter((ref) => readParts.has(ref)).length;
   const valuesAsked = askedValues.filter((v) => readParts.has(v.name)).length;
-  return { parts, partsRight, partsAsked, valuesAsked, partsCaught, valuesRight, partsAfter: parts.length - partsCaught, wires: before.lines, wiresWrong: before.wrong, supplies, asked, wiresWrongAfter: after.wrong, after: after.lines };
+  const kindsAsked = askedKinds.filter((k) => readParts.has(k.name)).length;
+  return {
+    parts,
+    partsRight,
+    partsAsked,
+    valuesAsked,
+    kindsAsked,
+    partsCaught,
+    valuesRight,
+    partsAfter: parts.length - partsCaught,
+    wires: before.lines,
+    wiresWrong: before.wrong,
+    supplies,
+    asked,
+    wiresWrongAfter: after.wrong,
+    after: after.lines,
+    turns: shown.turns,
+    turnsAfter: answered.turns,
+    partsRead: reading.parts.length - folded.size - pieceOf.size,
+  };
 }
 
 // --- First sight -------------------------------------------------------------------------------

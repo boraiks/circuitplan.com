@@ -4,12 +4,14 @@
 // how a change to checking and putting reads together (core/src/reading.ts, compare.ts,
 // read-flow.ts) does, on every photo read so far.
 //
-//   npm run replay -- <folder> [<folder> ...]
+//   npm run replay -- <folder> [<folder> ...] [--before]
 //
 // For each folder: part and wire errors as the Check screen first shows them and as they are left
-// once every question on it is answered the way the drawing says, the questions and how many caught
-// a mistake, the values asked about as unusual for their part and how many of them were read right,
-// how many of the parts were read right (precision, recall, F1), and each error.
+// once every question on it is answered the way the drawing says, the parts read the wrong way
+// round, the questions and how many caught a mistake, the values asked about as unusual for their
+// part and how many of them were read right, how many of the parts were read right (precision,
+// recall, F1), the same counts as scored before 13 December 2026 (server/score.ts), and each error.
+// With --before, everything is scored as before.
 //
 // A photo whose reading now wants a look that isn't kept (a third look where two once agreed) is
 // counted apart: it can't be scored without buying that look.
@@ -23,7 +25,7 @@ import { readSchematic } from '../core/src/read-flow.ts';
 import type { ReadOutcome, Readers, Turn } from '../core/src/read-flow.ts';
 import type { Look } from './protocol.ts';
 import { parseAnswer, questionsIn, score } from './score.ts';
-import type { Answer, FirstSight, Score } from './score.ts';
+import type { Answer, FirstSight, Score, ScoreOptions } from './score.ts';
 
 // What is kept of a photo's reads in <folder>/.reads/<photo>.json.
 export interface Usage {
@@ -82,15 +84,14 @@ export function readersFor(kept: Kept, look?: (n: Look, turn?: Turn) => Promise<
 }
 
 // A read scored against its answer, with the questions the Check screen asks about it.
-export const scoreRead = (outcome: ReadOutcome, answer: Answer, catalog: Catalog): Score => {
+export const scoreRead = (outcome: ReadOutcome, answer: Answer, catalog: Catalog, options: ScoreOptions = {}): Score => {
   const asked = questionsIn(outcome.circuit, outcome.notes);
-  return score(outcome.circuit, answer, catalog, asked.parts, asked.values);
+  return score(outcome.circuit, answer, catalog, asked.parts, asked.values, { kinds: asked.kinds, ...options });
 };
 
 // --- The run -----------------------------------------------------------------------------------
 
 interface Totals {
-  photos: number;
   scored: number;
   keyParts: number;
   readParts: number;
@@ -99,6 +100,8 @@ interface Totals {
   partsAfter: number;
   wires: number;
   wiresAfter: number;
+  turns: number;
+  turnsAfter: number;
   questions: number;
   caught: number;
   // Values asked about as unusual for their part, and how many of them were read right.
@@ -107,12 +110,30 @@ interface Totals {
 }
 
 const percent = (n: number, of: number) => (of ? `${((100 * n) / of).toFixed(1)} %` : '-');
+const totals = (): Totals => ({ scored: 0, keyParts: 0, readParts: 0, partsRight: 0, parts: 0, partsAfter: 0, wires: 0, wiresAfter: 0, turns: 0, turnsAfter: 0, questions: 0, caught: 0, unusual: 0, unusualRight: 0 });
 
-async function replay(folder: string, catalog: Catalog): Promise<void> {
+// One photo's score added to a folder's.
+function tally(t: Totals, s: Score, answer: Answer, read: number): void {
+  t.scored++;
+  t.keyParts += answer.parts.length;
+  t.readParts += read;
+  t.partsRight += s.partsRight;
+  t.parts += s.parts.length;
+  t.partsAfter += s.partsAfter;
+  t.wires += s.wiresWrong;
+  t.wiresAfter += s.wiresWrongAfter;
+  t.turns += s.turns.length;
+  t.turnsAfter += s.turnsAfter.length;
+  t.questions += s.asked.length + s.partsAsked + s.valuesAsked + s.kindsAsked;
+  t.caught += s.asked.filter((q) => q.keep === false).length + s.partsCaught;
+}
+
+async function replay(folder: string, catalog: Catalog, asBefore: boolean): Promise<void> {
   const photos = readdirSync(folder)
     .filter((f) => PHOTO.test(f) && existsSync(join(folder, '.reads', `${f}.json`)))
     .sort();
-  const t: Totals = { photos: photos.length, scored: 0, keyParts: 0, readParts: 0, partsRight: 0, parts: 0, partsAfter: 0, wires: 0, wiresAfter: 0, questions: 0, caught: 0, unusual: 0, unusualRight: 0 };
+  const t = totals();
+  const old = totals();
   let keyed = 0;
   const lines: string[] = [];
   const unscored: string[] = [];
@@ -129,18 +150,9 @@ async function replay(folder: string, catalog: Catalog): Promise<void> {
       continue;
     }
     const { answer } = parseAnswer(JSON.parse(readFileSync(answerFile, 'utf8')), catalog);
-    const s = scoreRead(outcome, answer, catalog);
-    const caught = s.asked.filter((q) => q.keep === false).length + s.partsCaught;
-    t.scored++;
-    t.keyParts += answer.parts.length;
-    t.readParts += outcome.circuit.parts.length;
-    t.partsRight += s.partsRight;
-    t.parts += s.parts.length;
-    t.partsAfter += s.partsAfter;
-    t.wires += s.wiresWrong;
-    t.wiresAfter += s.wiresWrongAfter;
-    t.questions += s.asked.length + s.partsAsked + s.valuesAsked;
-    t.caught += caught;
+    const s = scoreRead(outcome, answer, catalog, { before: asBefore });
+    tally(t, s, answer, asBefore ? outcome.circuit.parts.length : s.partsRead);
+    if (!asBefore) tally(old, scoreRead(outcome, answer, catalog, { before: true }), answer, outcome.circuit.parts.length);
     const name = photo.slice(0, -extname(photo).length);
     for (const v of questionsIn(outcome.circuit, outcome.notes).values.filter((d) => d.unusual)) {
       const right = s.valuesRight.includes(v.name);
@@ -149,26 +161,33 @@ async function replay(folder: string, catalog: Catalog): Promise<void> {
       lines.push(`  ${name}  unusual value asked: ${v.name} ${v.seen.join(' or ')} (${right ? 'read right' : 'read wrong'})`);
     }
     for (const p of s.parts) lines.push(`  ${name}  part: ${p}`);
+    for (const p of s.turns) lines.push(`  ${name}  turned: ${p}`);
+    for (const p of s.turnsAfter) lines.push(`  ${name}  turned after the questions: ${p}`);
     for (const w of s.wires) lines.push(`  ${name}  wire: ${w}`);
     for (const w of s.after) lines.push(`  ${name}  wire left after the questions: ${w}`);
     for (const w of s.supplies) lines.push(`  ${name}  supply: ${w}`);
   }
-  const f1 = percent(2 * t.partsRight, t.keyParts + t.readParts);
+  const f1 = (x: Totals) => percent(2 * x.partsRight, x.keyParts + x.readParts);
   console.log(`\n${folder}`);
-  console.log(`  Photos: ${t.photos} with kept looks, ${keyed} with an answer, ${t.scored} scored`);
+  console.log(`  Photos: ${photos.length} with kept looks, ${keyed} with an answer, ${t.scored} scored`);
   console.log(`  Part errors: ${t.parts} shown, ${t.partsAfter} after the questions`);
   console.log(`  Wire errors: ${t.wires} shown, ${t.wiresAfter} after the questions`);
+  if (!asBefore) console.log(`  Parts the wrong way round: ${t.turns} shown, ${t.turnsAfter} after the questions`);
   console.log(`  Questions: ${t.questions}, ${t.caught} caught a mistake`);
   console.log(`  Values asked about as unusual for the part: ${t.unusual}, ${t.unusualRight} of them read right`);
-  console.log(`  Parts: precision ${percent(t.partsRight, t.readParts)}, recall ${percent(t.partsRight, t.keyParts)}, F1 ${f1} (${t.partsRight} right of ${t.keyParts}, ${t.readParts} read)`);
+  console.log(`  Parts: precision ${percent(t.partsRight, t.readParts)}, recall ${percent(t.partsRight, t.keyParts)}, F1 ${f1(t)} (${t.partsRight} right of ${t.keyParts}, ${t.readParts} read)`);
+  if (!asBefore) {
+    console.log(`  As scored before: part errors ${old.parts} shown, ${old.partsAfter} after; wire errors ${old.wires} shown, ${old.wiresAfter} after; parts F1 ${f1(old)}`);
+  }
   for (const u of unscored) console.log(`  Not scored: ${u}`);
   if (lines.length) console.log(lines.join('\n'));
 }
 
 async function main(args: string[]): Promise<void> {
-  const folders = args.map((a) => resolve(a));
+  const asBefore = args.includes('--before');
+  const folders = args.filter((a) => a !== '--before').map((a) => resolve(a));
   if (!folders.length || folders.some((f) => !existsSync(f))) {
-    console.log('Usage: npm run replay -- <folder of photos> [<folder> ...]');
+    console.log('Usage: npm run replay -- <folder of photos> [<folder> ...] [--before]');
     process.exitCode = 1;
     return;
   }
@@ -179,7 +198,7 @@ async function main(args: string[]): Promise<void> {
       .map((f) => JSON.parse(readFileSync(new URL(`catalog/parts/${f}`, root), 'utf8'))),
     { minReviews: 2 },
   );
-  for (const folder of folders) await replay(folder, catalog);
+  for (const folder of folders) await replay(folder, catalog, asBefore);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

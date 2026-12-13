@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { batteryPower, GROUND_NOTE, groundToMinus } from '../src/battery.ts';
+import { batteryPower, batteryVolts, GROUND_NOTE, groundToMinus } from '../src/battery.ts';
 import { createCatalog } from '../src/catalog.ts';
 import type { Circuit } from '../src/circuit.ts';
 import { electricalChecks } from '../src/checks.ts';
@@ -119,6 +119,14 @@ test('a battery read from a photo is a part, and asks for its voltage when none 
   const nine = value(circuit, 'B1', '9V');
   assert.deepEqual(stillToDo(nine, catalog), []);
   assert.deepEqual(verifyPlacement(nine, catalog, placeCircuit(nine, catalog)), []);
+});
+
+test('a battery voltage is read however it is written: 9V, 9v, 9 V, 9VDC and 9 V DC', () => {
+  assert.deepEqual(['9V', '9v', '9 V', '9', '9VDC', '9 V DC', '9V DC', '9vdc', '+9V', '1,5 V'].map(batteryVolts), [9, 9, 9, 9, 9, 9, 9, 9, 9, 1.5]);
+  assert.deepEqual(['DC', 'nine volts', '9VAC', ''].map(batteryVolts), [undefined, undefined, undefined, undefined]);
+  // Written so, it passes the check that every battery has its voltage.
+  assert.deepEqual(validateCircuit(value(torch(), 'BT1', '9VDC'), catalog), []);
+  assert.equal(validateCircuit(value(torch(), 'BT1', 'nine volts'), catalog)[0]?.code, 'BAD_VALUE');
 });
 
 test('a battery whose minus was read apart from the ground symbol is joined to it, and the Check screen asks', () => {

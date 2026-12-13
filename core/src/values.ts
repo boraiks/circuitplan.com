@@ -80,6 +80,17 @@ export function plausibleValue(kind: string, value: string): boolean {
   return !range || v === undefined || (v >= range[0] && v <= range[1]);
 }
 
+// Resistors are made in the values of the E24 and E96 series: 4.7k and 4.75k, never 420. True for
+// a resistor value in them, and for anything that isn't a resistor or can't be read.
+const E24 = [1, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2, 2.2, 2.4, 2.7, 3, 3.3, 3.6, 3.9, 4.3, 4.7, 5.1, 5.6, 6.2, 6.8, 7.5, 8.2, 9.1];
+const SERIES = [...E24, ...Array.from({ length: 96 }, (_, i) => Math.round(10 ** (i / 96) * 100) / 100)];
+export function onSeries(kind: string, value: string): boolean {
+  const v = kind === 'resistor' ? parseValue(value) : undefined;
+  if (!v || v <= 0) return true;
+  const m = v / 10 ** Math.floor(Math.log10(v) + 1e-9);
+  return SERIES.some((s) => Math.abs(m - s) <= 0.001 * s);
+}
+
 // The value a capacitor more likely has where the one read is unusual for it: an electrolytic in
 // nanofarads or picofarads, or any capacitor in millifarads, is taken for microfarads ("470n" ->
 // "470u", "4m7" -> "4u7"), as a handwritten µ is read as n or m. Undefined where the value is usual.

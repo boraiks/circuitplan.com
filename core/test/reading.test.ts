@@ -95,6 +95,55 @@ test("a regulator's leg written another way is clear: Vadj is ADJUST", () => {
   assert.equal(circuit.doubts, undefined);
 });
 
+test("a regulator's legs labelled by what they do are its pins: U+ comes in, +1,25V goes out, 0V is ADJUST", () => {
+  const box = (labels: [string, string, string], sides?: Reading['parts'][number]['sides']): Reading => ({
+    parts: [
+      { ref: 'U1', kind: 'ic', partNumber: 'LM317', x: 500, y: 300, ...(sides ? { sides } : {}) },
+      { ref: 'C1', kind: 'capacitor', value: '100n', x: 200, y: 400 },
+      { ref: 'R1', kind: 'resistor', value: '240', x: 700, y: 400 },
+      { ref: 'R2', kind: 'resistor', value: '1k', x: 700, y: 600 },
+    ],
+    nets: [
+      { pins: [{ ref: 'U1', label: labels[0] }, { ref: 'C1' }] },
+      { pins: [{ ref: 'U1', label: labels[1] }, { ref: 'R1' }] },
+      { pins: [{ ref: 'U1', label: labels[2] }, { ref: 'R1' }, { ref: 'R2' }] },
+    ],
+    supplies: [],
+  });
+  const plain = checkReading(box(['U+', '+1,25V', '0V']), catalog);
+  assert.deepEqual(connectivity(plain.circuit), ['C1.1 U1.INPUT', 'R1.1 U1.OUTPUT', 'R1.2 R2.1 U1.ADJUST']);
+  assert.equal(plain.circuit.doubts, undefined);
+  assert.ok(plain.notes.includes('Legs of U1 are labelled U+, +1,25V and 0V on the schematic, so they were taken for its INPUT, OUTPUT and ADJUST. Check them.'), plain.notes.join(' | '));
+  // 0V read as OV, beside a name that is one: the same.
+  assert.deepEqual(connectivity(checkReading(box(['U+', 'OUT', 'OV']), catalog).circuit), ['C1.1 U1.INPUT', 'R1.1 U1.OUTPUT', 'R1.2 R2.1 U1.ADJUST']);
+  // A leg with no label, where one pin is left: taken for that pin, and asked about, as is every leg named by what it does.
+  const left = checkReading(box(['U+', '', 'OV']), catalog);
+  assert.deepEqual(connectivity(left.circuit), ['C1.1 U1.INPUT', 'R1.1 U1.OUTPUT', 'R1.2 R2.1 U1.ADJUST']);
+  assert.deepEqual(left.circuit.doubts?.map((d) => d.note), [
+    'This pin is labelled U+ on the schematic; it was taken for INPUT, pin 3 of the LM317KCS.',
+    'This wire to U1 has no pin number or label; it was taken for OUTPUT, pin 2 of the LM317KCS.',
+    'This pin is labelled OV on the schematic; it was taken for ADJUST, pin 1 of the LM317KCS.',
+  ]);
+  // The input drawn on the right of the box: nothing is taken from its label, and what can't be told is left out.
+  const right = checkReading(box(['U+', 'X', '0V'], { right: ['U+'], left: ['X'] }), catalog);
+  assert.deepEqual(connectivity(right.circuit), ['R1.2 R2.1 U1.ADJUST']);
+  assert.ok(right.notes.some((n) => n.includes('Couldn\'t tell which pin of U1 "U+" is')));
+});
+
+test("a diode's printed type is its value, and tells a diode from a zener", () => {
+  const diodes = (kind: 'diode' | 'zener', field: 'value' | 'partNumber', type: string): Reading => ({
+    parts: [{ ref: 'D1', kind, [field]: type, x: 500, y: 500 }, { ref: 'R1', kind: 'resistor', value: '1k', x: 200, y: 500 }],
+    nets: [{ pins: [{ ref: 'D1', label: 'A' }, { ref: 'R1' }] }, { pins: [{ ref: 'D1', label: 'K' }, { ref: 'R1' }] }],
+    supplies: [],
+  });
+  const read = checkReading(diodes('zener', 'partNumber', '1N4148'), catalog);
+  assert.deepEqual(read.circuit.parts[0], { ref: 'D1', kind: 'diode', value: '1N4148' });
+  assert.ok(read.notes.includes('D1 is marked 1N4148, which is a plain diode, so it is shown as one.'));
+  assert.equal(checkReading(diodes('diode', 'value', 'BZX55C5V1'), catalog).circuit.parts[0].kind, 'zener');
+  // A type that says neither keeps the kind drawn.
+  assert.deepEqual(checkReading(diodes('zener', 'value', '5V1'), catalog).circuit.parts[0], { ref: 'D1', kind: 'zener', value: '5V1' });
+});
+
 test('a rail named above ground but read as 0 V is no supply, and is not joined to ground', () => {
   const reading: Reading = {
     parts: [{ ref: 'R1', kind: 'resistor', value: '1k', x: 0, y: 0 }, { ref: 'R2', kind: 'resistor', value: '1k', x: 100, y: 0 }, { ref: 'R3', kind: 'resistor', value: '1k', x: 200, y: 0 }],
@@ -572,4 +621,13 @@ test('a wire read twice is one wire, but two wires between unlabelled legs stay 
     catalog,
   );
   assert.equal(side.circuit.nets.length, 2);
+});
+
+test('a resistor marked only with its colour bands has the value they spell', () => {
+  const read = checkReading(tiny([{ pins: [{ ref: 'R1', label: '1' }, { ref: 'U1', number: 2 }] }], [{ ref: 'R2', kind: 'resistor', value: 'Brown, Black, Orange', x: 300, y: 500 }]), catalog);
+  assert.equal(read.circuit.parts.find((p) => p.ref === 'R2')?.value, '10k');
+  assert.ok(read.notes.includes('R2 is marked with colour bands (Brown, Black, Orange), which spell 10k.'), read.notes.join(' | '));
+  // Colour words on anything else, or words that are not all colours, are kept as read.
+  const led = checkReading(tiny([{ pins: [{ ref: 'R1', label: '1' }, { ref: 'D1', label: 'A' }] }], [{ ref: 'D1', kind: 'led', value: 'red', x: 300, y: 500 }]), catalog);
+  assert.equal(led.circuit.parts.find((p) => p.ref === 'D1')?.value, 'red');
 });

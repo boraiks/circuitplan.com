@@ -273,7 +273,7 @@ async function main() {
   // A photo read before keeps its first sight through --fresh; only its first read ever gets one.
   const readBefore = (photo: string): Kept | undefined => (existsSync(keptFile(photo)) ? JSON.parse(readFileSync(keptFile(photo), 'utf8')) : undefined);
   const today = new Date().toISOString().slice(0, 10);
-  let totals = { photos: 0, parts: 0, partsAfter: 0, wires: 0, wiresAfter: 0 };
+  let totals = { photos: 0, parts: 0, partsAfter: 0, wires: 0, wiresAfter: 0, turns: 0, turnsAfter: 0 };
   let firstSights = { photos: 0, parts: [0, 0], wires: [0, 0], after: [0, 0] };
   const toRead = photos.filter((p) => !kept.has(p));
   const { looks } = provider;
@@ -355,16 +355,25 @@ async function main() {
     } else {
       const { answer, warnings } = parseAnswer(JSON.parse(readFileSync(answerFile, 'utf8')), catalog);
       const s = scoreRead(outcome, answer, catalog);
-      totals = { photos: totals.photos + 1, parts: totals.parts + s.parts.length, partsAfter: totals.partsAfter + s.partsAfter, wires: totals.wires + s.wiresWrong, wiresAfter: totals.wiresAfter + s.wiresWrongAfter };
+      totals = {
+        photos: totals.photos + 1,
+        parts: totals.parts + s.parts.length,
+        partsAfter: totals.partsAfter + s.partsAfter,
+        wires: totals.wires + s.wiresWrong,
+        wiresAfter: totals.wiresAfter + s.wiresWrongAfter,
+        turns: totals.turns + s.turns.length,
+        turnsAfter: totals.turnsAfter + s.turnsAfter.length,
+      };
       const crossings = s.asked.filter((q) => q.crossing).length;
       const caught = s.asked.filter((q) => q.keep === false).length;
       for (const w of warnings) lines.push(`Warning: ${w}`);
       lines.push(`Parts: ${s.partsRight} of ${answer.parts.length} right${s.parts.length ? '' : '.'}`);
       for (const p of s.parts) lines.push(`- ${p}`);
-      if (s.partsAsked || s.valuesAsked) lines.push(`Asked about on the Check screen: ${s.partsAsked} parts only one read saw, ${s.valuesAsked} values to pick; ${s.partsCaught} of them caught a mistake. Part errors left: ${s.partsAfter}`);
+      if (s.partsAsked || s.valuesAsked || s.kindsAsked) lines.push(`Asked about on the Check screen: ${s.partsAsked} parts only one read saw, ${s.valuesAsked} values and ${s.kindsAsked} kinds to pick; ${s.partsCaught} of them caught a mistake. Part errors left: ${s.partsAfter}`);
       lines.push(`Wire errors before the questions: ${s.wiresWrong}`);
       for (const w of s.wires) lines.push(`- ${w}`);
       for (const w of s.supplies) lines.push(`- ${w}`);
+      if (s.turns.length) lines.push(`Parts the wrong way round before the questions: ${s.turns.length}`, ...s.turns.map((t) => `- ${t}`));
       lines.push(`Questions on the Check screen: ${s.asked.length}${crossings ? ` (${crossings} about crossing lines)` : ''}, ${caught} of them caught a mistake`);
       for (const q of s.asked) {
         const verdict = q.keep === undefined ? "can't tell (a pin not in the answer)" : q.keep ? 'keep (the read was right)' : q.doubt.turn ? 'turn it round (the read was wrong)' : 'remove (the read was wrong)';
@@ -372,6 +381,7 @@ async function main() {
       }
       lines.push(`Wire errors left after answering every question right: ${s.wiresWrongAfter}`);
       for (const w of s.after) lines.push(`- ${w}`);
+      if (s.turnsAfter.length) lines.push(`Parts still the wrong way round: ${s.turnsAfter.length}`, ...s.turnsAfter.map((t) => `- ${t}`));
       const sight = firstSightOf(record, codeId, s, today);
       if (sight) {
         record.firstSight = sight;
@@ -410,7 +420,10 @@ async function main() {
         ]
       : []),
     ...(totals.photos
-      ? [`On the ${totals.photos} scored photo${totals.photos === 1 ? '' : 's'}: ${totals.parts} part errors, ${totals.partsAfter} after the questions; ${totals.wires} wire errors, ${totals.wiresAfter} after the questions.`, '']
+      ? [
+          `On the ${totals.photos} scored photo${totals.photos === 1 ? '' : 's'}: ${totals.parts} part errors, ${totals.partsAfter} after the questions; ${totals.wires} wire errors, ${totals.wiresAfter} after the questions; ${totals.turns} parts the wrong way round, ${totals.turnsAfter} after the questions.`,
+          '',
+        ]
       : []),
     '| Photo | Reads | Cost | Part errors | Part errors after | Wire errors | Questions | Wire errors after | First sight (parts / wires / after) |',
     '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',

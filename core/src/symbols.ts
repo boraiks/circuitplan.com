@@ -255,6 +255,8 @@ function formChips(symbols: Symbol[], rest: unknown[], catalog: Catalog, tell: T
   // References printed on the schematic come first, so a made-up one never collides.
   for (const s of symbols) if (s.base) taken.add(s.base);
 
+  // The symbols whose chip is taken by the pin numbers drawn on them, where no usual chip has those numbers.
+  const byNumbers = new Set<Symbol>();
   const entryFor = (s: Symbol): CatalogEntry | undefined => {
     const printed = s.printed || symbols.find((o) => s.base && o.base === s.base && o.printed)?.printed || '';
     if (printed) {
@@ -278,11 +280,31 @@ function formChips(symbols: Symbol[], rest: unknown[], catalog: Catalog, tell: T
     // a single one such as the LM741, not half of an LM358. Where every chip left puts the drawn
     // ends on the same pins, any of them builds the drawing, and the first is taken.
     if (!s.ends.some((e) => e.number !== undefined)) return undefined;
+    // The numbers on all the symbols of the chip decide together: U1A with pins 1 to 3 and U1B with
+    // 12 to 14 are one quad op-amp, not half of a pair and a quad. Where no usual chip has them, the
+    // chip they fit is taken, if every chip they fit is wired alike.
+    const group = symbols.filter((o) => o.gate === s.gate && !o.printed && (s.base ? o.base === s.base : !o.base) && o.ends.some((e) => e.number !== undefined));
+    const together = (list: CatalogEntry[]) =>
+      list.flatMap((e) => {
+        const at = group.map((o) => drawnPins(o, e));
+        const pieces = group.map((o) => pieceOf(o, e)).filter((u) => u !== undefined);
+        return at.every((x) => x !== undefined) && new Set(pieces).size === pieces.length ? [{ e, at: at.join('|') }] : [];
+      });
+    const alike = (placed: { e: CatalogEntry; at: string }[]) => placed.length > 0 && placed.every((p) => p.at === placed[0].at);
+    const common = together(usual);
+    if (alike(common)) return common[0].e;
+    if (!common.length) {
+      const any = together(fits);
+      if (alike(any)) {
+        for (const o of group) byNumbers.add(o);
+        return (any.find((p) => p.e.id === USUAL_BY_SIZE[p.e.package.pins]) ?? any[0]).e;
+      }
+    }
     const placed = usual.flatMap((e) => {
       const at = drawnPins(s, e);
       return at ? [{ e, at }] : [];
     });
-    return placed.length && placed.every((p) => p.at === placed[0].at) ? placed[0].e : undefined;
+    return alike(placed) ? placed[0].e : undefined;
   };
 
   const chips: Chip[] = [];
@@ -336,14 +358,32 @@ function formChips(symbols: Symbol[], rest: unknown[], catalog: Catalog, tell: T
     chip.members.push({ symbol: s, unit: room(chip) ?? wanted ?? 1 });
   }
 
-  // One sentence for the chips that nothing printed asked for.
+  // One sentence for the chips that nothing printed asked for, and one for each taken by its pin numbers.
   const picked = new Map<CatalogEntry, number>();
-  for (const c of chips) if (!c.printed) picked.set(c.entry, (picked.get(c.entry) ?? 0) + 1);
+  for (const c of chips) {
+    if (c.printed) continue;
+    if (c.members.some((m) => byNumbers.has(m.symbol))) {
+      tell.note(`No part number is printed for ${c.ref}, but its pin numbers fit the ${c.entry.id} (${GATE_NAME[c.entry.gate!]}s), so it is built with that. If yours is another chip, change it.`);
+    } else picked.set(c.entry, (picked.get(c.entry) ?? 0) + 1);
+  }
   if (picked.size) {
     const list = [...picked].map(([e, n]) => `${n > 1 ? `${n} x ` : ''}${e.id} (${GATE_NAME[e.gate!]}s)`);
     tell.note(`No part numbers are printed for some symbols, so they are built with ${listed(list)}.`);
   }
   return chips;
+}
+
+// The usual chip of its size among those that pin numbers drawn on op-amps fit, where no usual
+// chip has those numbers: the LM324N for four op-amps, as the LM358P is the usual pair.
+const USUAL_BY_SIZE: Record<number, string> = { 14: 'LM324N' };
+
+// Which piece of the chip the numbered ends of a symbol are on, if any are.
+function pieceOf(s: Symbol, entry: CatalogEntry): number | undefined {
+  for (const e of s.ends) {
+    const p = e.number === undefined ? undefined : entry.pins.find((x) => x.number === e.number);
+    if (p && !isPower(p)) return p.unit ?? 1;
+  }
+  return undefined;
 }
 
 // Which pin of the chip each end of a symbol drawn without a part number would be, as one string

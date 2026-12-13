@@ -5,8 +5,10 @@
 // twin, one read that leaves nothing unclear is the result.
 //
 // Otherwise a second look is taken by a stronger model, and compared with the cheap read it
-// agrees with most. It is the main read: where the two agree the wires stand, where they
-// disagree the student decides. A part only the cheap read saw is left out, with a note.
+// agrees with most. It is the main read: its wires stand, and the student decides only where both
+// cheap reads agree with each other against it. A part only the cheap read saw is left out, with
+// a note. Where the two disagree on a part's value, or on whether it is a diode, an LED or a
+// zener, the other cheap read settles which is shown.
 //
 // A page that lies sideways or upside down in the photo is turned upright before it is read: a
 // quick look says which way it lies. Should the cheap looks still all find it turned the same
@@ -17,12 +19,13 @@
 //
 // A battery whose minus was read apart from the ground symbol is joined to it at the end, with
 // a question (battery.ts). A capacitor whose value is unusual for it is asked about at the end
-// too (compare.ts).
+// too, and so is an electrolytic that looks the wrong way round between two transistors
+// (compare.ts).
 //
 // The readers are plain functions here, so any provider (or the demo) fits.
 
 import { groundToMinus } from './battery.ts';
-import { askUnusual, compareReadings, needsSecondRead } from './compare.ts';
+import { askReversed, askUnusual, compareReadings, needsSecondRead } from './compare.ts';
 import type { Catalog } from './catalog.ts';
 import { checkReading, NotSchematicError, ReadingError } from './reading.ts';
 import type { ReadingResult, Turn } from './reading.ts';
@@ -184,7 +187,7 @@ async function readTurned(readers: Readers, turn: Turn, catalog: Catalog, onStep
 
 export async function readSchematic(readers: Readers, catalog: Catalog, onStep: (step: ReadStep) => void = () => {}): Promise<ReadOutcome> {
   const outcome = await readPage(readers, catalog, onStep);
-  return askUnusual({ ...outcome, circuit: groundToMinus(outcome.circuit) });
+  return askReversed(askUnusual({ ...outcome, circuit: groundToMinus(outcome.circuit) }), catalog);
 }
 
 async function readPage(readers: Readers, catalog: Catalog, onStep: (step: ReadStep) => void): Promise<ReadOutcome> {
@@ -247,6 +250,7 @@ async function settle(readers: Readers, looks: PromiseSettledResult<unknown>[], 
   if (!cheap.length) return { ...second, reads: 2 };
 
   onStep('comparing');
-  const [best] = cheap.map((r) => compareReadings(second, r, catalog, true)).sort((x, y) => open(x) - open(y));
+  // The other cheap read, where there are two, is the third opinion on values.
+  const [best] = cheap.map((r, i) => compareReadings(second, r, catalog, true, twice ? cheap[1 - i] : undefined)).sort((x, y) => open(x) - open(y));
   return { ...best, notes: [readers.twin ? THIRD_READ_NOTE : SECOND_READ_NOTE, ...best.notes], reads: twice ? 3 : 2 };
 }

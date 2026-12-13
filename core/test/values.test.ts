@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { capacitance, capacitorValue, parseValue, plausibleValue, resistorValue, spiceValue, usualCapacitance, withoutUnit } from '../src/values.ts';
+import { bandsValue } from '../src/bands.ts';
+import { capacitance, capacitorValue, onSeries, parseValue, plausibleValue, resistorValue, spiceValue, usualCapacitance, withoutUnit } from '../src/values.ts';
 
 const close = (actual: number | undefined, expected: number) => {
   assert.ok(actual !== undefined, `expected ${expected}, got undefined`);
@@ -71,6 +72,13 @@ test("a resistor's power rating is no part of its value", () => {
   assert.deepEqual(['100R 1W', '100Ω 1W', '470 1/4W', '1k/0.5W', '4k7 0,25W', '10k', '2W'].map(resistorValue), ['100R', '100Ω', '470', '1k', '4k7', '10k', '2W']);
 });
 
+test('resistors come in the values of the E24 and E96 series', () => {
+  assert.deepEqual(['470', '4k7', '3.3K', '2R2', '4.75k', '1M', '100', '10'].map((v) => onSeries('resistor', v)), [true, true, true, true, true, true, true, true]);
+  assert.deepEqual(['420', '4k2', '345', '1.23k'].map((v) => onSeries('resistor', v)), [false, false, false, false]);
+  // Anything else, or what can't be read, is not held against it.
+  assert.deepEqual([onSeries('capacitor', '420n'), onSeries('resistor', 'Rf'), onSeries('resistor', '')], [true, true, true]);
+});
+
 test('an electrolytic read in nanofarads or picofarads, or any capacitor in millifarads, more likely is microfarads', () => {
   assert.deepEqual(['470n', '4n7', '100p', '470m', '0.47n'].map((v) => usualCapacitance('capacitor-polarized', v)), ['470u', '4u7', '100u', '470u', '0.47u']);
   assert.deepEqual(['470m', '4m7'].map((v) => usualCapacitance('capacitor', v)), ['470u', '4u7']);
@@ -108,4 +116,13 @@ test('a value from a simulator file: M is milli, MEG is mega, and a part number 
   const read = ['10M', '10m', '1Meg', '1U', '2.2K', '4k7', '100nF', '10µ', '1e-6', '10mH', '1kohm', '0.1', '100', '1N4148', 'BC547', '{R}'].map(spiceValue);
   // Written as CircuitPlan reads it where that differs, and as in the file where it doesn't.
   assert.deepEqual(read, ['10m', '10m', '1M', '1u', '2.2K', '4k7', '100nF', '10µ', '1u', '10mH', '1kohm', '0.1', '100', undefined, undefined, undefined]);
+});
+
+test("a resistor's colour bands spell its value: two digits and a multiplier, a tolerance band, or three digits", () => {
+  assert.equal(bandsValue('Brown, Black, Orange'), '10k');
+  assert.equal(bandsValue('yellow violet red gold'), '4.7k');
+  assert.equal(bandsValue('brown-black-black-red-brown'), '10k');
+  assert.equal(bandsValue('red red gold'), '2.2');
+  assert.equal(bandsValue('Grey, Red, Green'), '8.2M');
+  assert.deepEqual(['10k', 'red', 'red LED', 'gold black red', 'brown black'].map(bandsValue), [undefined, undefined, undefined, undefined, undefined]);
 });

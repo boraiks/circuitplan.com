@@ -62,6 +62,10 @@ export interface Doubt {
   // The pins that leave the net if the student removes this connection. Without it, the
   // pins on the far side of the drawn wire leave.
   away?: string[];
+  // Not a connection but a part with three legs the reads put on different wires: pins are two of
+  // its legs. Each choice says in words where its legs go, and which leg each leg shown becomes
+  // ({ C: 'E', E: 'C' }, as moveLegs() takes it); the first is the part as shown.
+  legs?: { label: string; take: Record<string, string> }[];
 }
 
 export interface Circuit {
