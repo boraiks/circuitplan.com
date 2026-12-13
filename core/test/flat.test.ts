@@ -46,13 +46,26 @@ test('a board asked for with flat wires has flat wires on the breadboard, or onl
   }
 });
 
-test('every test circuit gets flat wires, but the clock module', () => {
-  // Its row of chips fills the board from the bridges between the rails to the far end, and no
-  // flat wire finds a way round it.
+test('every test circuit gets flat wires', () => {
   assert.deepEqual(
     all.filter(([name]) => flat.get(name)!.noFlat).map(([name]) => name),
-    ['stress/clock-module.json'],
+    [],
   );
+});
+
+test("where a row of chips fills the board, a flat wire goes round its end over the bridges between the rails", () => {
+  // The clock module's first chip starts right after the two columns of the bridges, and a part
+  // stands right after it: its own pins are joined round its left end, across both bridges.
+  const placement = flat.get('stress/clock-module.json')!;
+  assert.equal(placement.wires, 'flat');
+  const bridges = placement.jumpers.filter((j) => j.purpose === 'rail-bridge');
+  assert.deepEqual(bridges.map((j) => j.from.col), [3, 4]);
+  const round = placement.jumpers.filter((j) => j.purpose === 'link' && flatLine(j.from, j.path!, j.to).some((c) => c.col < 3));
+  assert.ok(round.length > 0);
+  // The bridges still go straight from rail to rail, and come after the other wires.
+  for (const j of bridges) assert.deepEqual(j.path, []);
+  assert.deepEqual(placement.jumpers.map((j) => j.id), placement.jumpers.map((_, i) => `W${i + 1}`));
+  assert.ok(placement.jumpers.findIndex((j) => j.purpose === 'rail-bridge') > placement.jumpers.findLastIndex((j) => j.purpose === 'link' || j.purpose === 'rail-tap'));
 });
 
 test("with flat wires, an Arduino's wires are jumper wires and go in last, after the parts", () => {
@@ -230,8 +243,11 @@ test('a part lying over a flat wire says so, and the second check lets a wire pa
 });
 
 test('no flat wire on the test boards winds', () => {
+  // A bend costs the router as much as three pitches of wire, and the nets that reach furthest are
+  // laid first: with a bend at a pitch and a half and the nets in their order, the counter had a
+  // wire with six bends.
   const most = Math.max(...[...flat.values()].flatMap((p) => p.jumpers.map((j) => j.path?.length ?? 0)));
-  assert.ok(most <= 6, `a flat wire bends ${most} times`);
+  assert.ok(most <= 4, `a flat wire bends ${most} times`);
 });
 
 // A flat placement with one thing made wrong.

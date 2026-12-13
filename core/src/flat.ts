@@ -34,10 +34,10 @@ const ROW_AT = new Map<number, RowLetter>([
 const TOP_LANE = 0;
 const BOTTOM_LANE = LANES.length - 1;
 
-// What a way costs, in pitches of wire: a bend as much as a pitch and a half, since it has to be
+// What a way costs, in pitches of wire: a bend as much as three pitches, since it has to be
 // bent and lies less neatly, and crossing another wire most, since one then lies on the other.
 // Lying over a hole costs what the placer says (nothing can go into it after).
-const BEND = 1.5;
+const BEND = 3;
 const CROSS = 4;
 // Passing under a lying part: the part then sits on the wire, so a short way round is better.
 const UNDER = 2;
@@ -72,47 +72,69 @@ const STEP: readonly [number, number][] = [
   [0, 1],
   [0, -1],
 ];
-const across = (d: number) => (d < 2 ? 'h' : 'v');
+// How a wire goes through a grid node, and under a lying part: along a row, across it, or ends,
+// bends or is crossed there.
+const H = 1;
+const V = 2;
+const X = 3;
+const across = (d: number) => (d < 2 ? H : V);
 
 // The other rail of the same half: a wire into the outer rail passes over the inner one's hole in
 // the same column. Which one is outer depends on the student's board, so both count.
 const otherRail = (rail: RailName): RailName => (rail.endsWith('+') ? (rail.replace('+', '-') as RailName) : (rail.replace('-', '+') as RailName));
 
+// The costs and the values side by side, and the cost and value last popped.
 class Heap {
-  private items: [number, number][] = [];
+  private costs: number[] = [];
+  private values: number[] = [];
+  cost = 0;
+  value = 0;
   get size(): number {
-    return this.items.length;
+    return this.costs.length;
+  }
+  private swap(i: number, k: number): void {
+    const c = this.costs;
+    const v = this.values;
+    const ci = c[i];
+    const vi = v[i];
+    c[i] = c[k];
+    v[i] = v[k];
+    c[k] = ci;
+    v[k] = vi;
   }
   push(cost: number, value: number): void {
-    const a = this.items;
-    a.push([cost, value]);
-    let i = a.length - 1;
+    const c = this.costs;
+    c.push(cost);
+    this.values.push(value);
+    let i = c.length - 1;
     while (i > 0) {
       const up = (i - 1) >> 1;
-      if (a[up][0] <= a[i][0]) break;
-      [a[up], a[i]] = [a[i], a[up]];
+      if (c[up] <= c[i]) break;
+      this.swap(up, i);
       i = up;
     }
   }
-  pop(): [number, number] {
-    const a = this.items;
-    const top = a[0];
-    const last = a.pop()!;
-    if (a.length) {
-      a[0] = last;
+  pop(): void {
+    const c = this.costs;
+    this.cost = c[0];
+    this.value = this.values[0];
+    const lastCost = c.pop()!;
+    const lastValue = this.values.pop()!;
+    if (c.length) {
+      c[0] = lastCost;
+      this.values[0] = lastValue;
       let i = 0;
       for (;;) {
         const l = 2 * i + 1;
         const r = l + 1;
         let m = i;
-        if (l < a.length && a[l][0] < a[m][0]) m = l;
-        if (r < a.length && a[r][0] < a[m][0]) m = r;
+        if (l < c.length && c[l] < c[m]) m = l;
+        if (r < c.length && c[r] < c[m]) m = r;
         if (m === i) break;
-        [a[m], a[i]] = [a[i], a[m]];
+        this.swap(m, i);
         i = m;
       }
     }
-    return top;
   }
 }
 
@@ -123,14 +145,23 @@ export class FlatRouter {
   private readonly underBody: Uint8Array;
   // How a laid wire goes through a node: 'h' along it, 'v' across it, 'x' where it ends, bends or
   // is crossed already: nothing more can go through there.
-  private readonly used = new Map<number, 'h' | 'v' | 'x'>();
+  private readonly used: Uint8Array;
   // Grid nodes under a lying part, between its legs, and which way the part lies: 'h' along a
   // row, so a wire crosses it down the column; 'v' across the channel.
-  private readonly underPart = new Map<number, 'h' | 'v'>();
+  private readonly underPart: Uint8Array;
 
   // What lying over a hole or a rail's hole costs, or undefined if nothing can lie over it:
   // something is in it, or a body lies over it, or it is a hole that a wire still needs.
   private readonly over: (p: Point) => number | undefined;
+  // What it said for each hole of the grid, until something on the board changes (forget): NaN not
+  // asked yet, -1 nothing can lie over it.
+  private readonly overHole: Float64Array;
+  // For each way of being at a node, the least cost there so far and where from, in the search that
+  // set it last (searched): kept from one search to the next.
+  private readonly best: Float64Array;
+  private readonly came: Int32Array;
+  private readonly searched: Uint32Array;
+  private search = 0;
 
   // bodies: what no wire lies under (chips, standing parts); lying: the legs of the parts lying
   // flat, which a wire may pass under.
@@ -139,6 +170,14 @@ export class FlatRouter {
     this.board = board;
     this.cols = board.columns;
     this.underBody = new Uint8Array(LANES.length * (this.cols + 1));
+    this.overHole = new Float64Array(LANES.length * (this.cols + 1)).fill(NaN);
+    this.used = new Uint8Array(LANES.length * (this.cols + 1));
+    this.underPart = new Uint8Array(LANES.length * (this.cols + 1));
+    // One more way: in the rail at the far end.
+    const states = LANES.length * (this.cols + 1) * 4 + 1;
+    this.best = new Float64Array(states);
+    this.came = new Int32Array(states);
+    this.searched = new Uint32Array(states);
     for (let lane = 0; lane < LANES.length; lane++) {
       for (let col = 1; col <= this.cols; col++) {
         if (bodies.some((fp) => lineCrosses(fp, col, LANES[lane], col, LANES[lane], MARGIN))) this.underBody[this.node(col, lane)] = 1;
@@ -146,12 +185,17 @@ export class FlatRouter {
     }
     for (const [p, q] of lying) {
       if (p.row === q.row) {
-        for (let col = Math.min(p.col, q.col) + 1; col < Math.max(p.col, q.col); col++) this.underPart.set(this.node(col, laneOfRow(p.row)), 'h');
+        for (let col = Math.min(p.col, q.col) + 1; col < Math.max(p.col, q.col); col++) this.underPart[this.node(col, laneOfRow(p.row))] = H;
       } else if (p.col === q.col) {
         const [l0, l1] = [laneOfRow(p.row), laneOfRow(q.row)].sort((x, y) => x - y);
-        for (let lane = l0 + 1; lane < l1; lane++) this.underPart.set(this.node(p.col, lane), 'v');
+        for (let lane = l0 + 1; lane < l1; lane++) this.underPart[this.node(p.col, lane)] = V;
       }
     }
+  }
+
+  // Something went into a hole or over one: ask again.
+  forget(): void {
+    this.overHole.fill(NaN);
   }
 
   private node(col: number, lane: number): number {
@@ -202,8 +246,8 @@ export class FlatRouter {
       [a, from],
       [b, to],
     ] as const) {
-      const use = this.used.get(end.node);
-      if (p.kind === 'hole' ? use : use && use !== 'h') return undefined;
+      const use = this.used[end.node];
+      if (p.kind === 'hole' ? use : use && use !== H) return undefined;
     }
 
     // Into a rail, the wire leaves the lane the way it came out of the rail at the other end.
@@ -211,14 +255,24 @@ export class FlatRouter {
     const gx = this.colOf(b.node);
     const gy = LANES[this.laneOf(b.node)];
     const h = (n: number) => Math.abs(this.colOf(n) - gx) + Math.abs(LANES[this.laneOf(n)] - gy);
-    const states = LANES.length * (this.cols + 1) * 4;
-    // One more state: in the rail at the far end.
-    const GOAL = states;
-    const best = new Float64Array(states + 1).fill(Infinity);
-    const came = new Int32Array(states + 1).fill(-1);
+    const GOAL = this.best.length - 1;
+    const search = ++this.search;
+    const { searched } = this;
+    const best = this.best;
+    const came = this.came;
+    // Not reached yet in this search: Infinity, from nowhere.
+    const reach = (t: number) => {
+      if (searched[t] !== search) {
+        searched[t] = search;
+        best[t] = Infinity;
+        came[t] = -1;
+      }
+    };
+    reach(GOAL);
     const heap = new Heap();
     const seed = (dir: Dir) => {
       const s = a.node * 4 + dir;
+      reach(s);
       best[s] = 0;
       heap.push(h(a.node), s);
     };
@@ -227,7 +281,9 @@ export class FlatRouter {
 
     let done = false;
     while (heap.size) {
-      const [f, s] = heap.pop();
+      heap.pop();
+      const f = heap.cost;
+      const s = heap.value;
       if (s === GOAL) {
         done = true;
         break;
@@ -236,7 +292,7 @@ export class FlatRouter {
       const dir = (s & 3) as Dir;
       const g = best[s];
       if (f - h(n) > g + 1e-9) continue;
-      const here = this.used.get(n);
+      const here = this.used[n];
       if (n === b.node) {
         if (exit === undefined) {
           done = true;
@@ -254,11 +310,11 @@ export class FlatRouter {
           }
         }
       }
-      for (const d of [0, 1, 2, 3] as Dir[]) {
+      for (let d = 0; d < 4; d++) {
         if (d === (dir ^ 1)) continue;
         const turning = d !== dir;
         // No bend on a node another wire goes through, or under a part.
-        if (turning && (here || this.underPart.has(n))) continue;
+        if (turning && (here || this.underPart[n])) continue;
         const col = this.colOf(n) + STEP[d][0];
         const lane = this.laneOf(n) + STEP[d][1];
         if (col < minCol || col > this.cols || lane < 0 || lane >= LANES.length) continue;
@@ -267,21 +323,23 @@ export class FlatRouter {
         // Its own end in a hole is free, even under the rim of a standing part; nothing else is.
         if (!(m === b.node && to.kind === 'hole')) {
           if (this.underBody[m]) continue;
-          const use = this.used.get(m);
-          if (use === 'x' || use === across(d)) continue;
+          const use = this.used[m];
+          if (use === X || use === across(d)) continue;
           // Under a lying part only straight across it, and over no other wire.
-          const part = this.underPart.get(m);
+          const part = this.underPart[m];
           if (part && (part === across(d) || use)) continue;
           if (part) cost += UNDER;
-          const at = this.holeAt(m);
-          if (at) {
-            const extra = this.over(at);
-            if (extra === undefined) continue;
-            cost += extra;
+          let extra = this.overHole[m];
+          if (Number.isNaN(extra)) {
+            const at = this.holeAt(m);
+            extra = this.overHole[m] = at ? (this.over(at) ?? -1) : 0;
           }
+          if (extra < 0) continue;
+          cost += extra;
           if (use) cost += CROSS;
         }
         const t = m * 4 + d;
+        reach(t);
         if (cost < best[t] - 1e-9) {
           best[t] = cost;
           came[t] = s;
@@ -304,7 +362,7 @@ export class FlatRouter {
     for (let i = 1; i < nodes.length - 1; i++) if (dirs[i + 1] !== dirs[i]) corner(nodes[i]);
     if (exit !== undefined && dirs[dirs.length - 1] !== exit) corner(b.node);
     // Lane nodes at a rail's end count as crossed too, if a wire lies along the lane there.
-    const crossings = nodes.filter((n, i) => this.used.has(n) && !((i === 0 && from.kind === 'hole') || (i === nodes.length - 1 && to.kind === 'hole'))).length;
+    const crossings = nodes.filter((n, i) => this.used[n] && !((i === 0 && from.kind === 'hole') || (i === nodes.length - 1 && to.kind === 'hole'))).length;
     let length = 0;
     for (let i = 1; i < nodes.length; i++) length += Math.abs(this.colOf(nodes[i]) - this.colOf(nodes[i - 1])) + Math.abs(LANES[this.laneOf(nodes[i])] - LANES[this.laneOf(nodes[i - 1])]);
     for (const [p, n] of [
@@ -328,8 +386,8 @@ export class FlatRouter {
       const inHole = (i === 0 && !railEnds[0]) || (i === nodes.length - 1 && !railEnds[1]);
       const prev = nodes[Math.max(0, i - 1)];
       const next = nodes[Math.min(nodes.length - 1, i + 1)];
-      const dir = end && !inHole ? 'v' : this.laneOf(prev) === this.laneOf(next) ? 'h' : 'v';
-      this.used.set(n, inHole || isCorner.has(n) || this.used.has(n) ? 'x' : dir);
+      const dir = end && !inHole ? V : this.laneOf(prev) === this.laneOf(next) ? H : V;
+      this.used[n] = inHole || isCorner.has(n) || this.used[n] ? X : dir;
     });
   }
 }

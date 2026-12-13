@@ -171,8 +171,14 @@ test('flat wires are listed in the order the 3D view lays them, so a wire that c
   const placement = placeCircuit(multivibrator, catalog, undefined, { wires: 'flat' });
   const listed = buildSteps(multivibrator, catalog, placement).flatMap((s) => (s.item?.type === 'jumper' ? [s.item.id] : []));
   assert.deepEqual(listed, wireOrder(placement.jumpers).map((j) => j.id));
-  // The case from the issue is here: two wires that cross, which are not in the order the placer
-  // made them.
+  // The case from the issue is on the board with capacitors across the supply: two wires that
+  // cross, which are not in the order the placer made them.
+  const decoupling: Circuit = JSON.parse(readFileSync(new URL('../../fixtures/stress/decoupling.json', import.meta.url), 'utf8'));
+  const crossing = placeCircuit(decoupling, catalog, undefined, { wires: 'flat' });
+  assert.deepEqual(
+    buildSteps(decoupling, catalog, crossing).flatMap((s) => (s.item?.type === 'jumper' ? [s.item.id] : [])),
+    wireOrder(crossing.jumpers).map((j) => j.id),
+  );
   const lines = (j: PlacedJumper) => {
     const l = flatLine(j.from, j.path ?? [], j.to);
     return l.slice(1).map((q, i) => [l[i], q] as const);
@@ -182,8 +188,8 @@ test('flat wires are listed in the order the 3D view lays them, so a wire that c
     lines(a).some(([p, q]) =>
       lines(b).some(([c, d]) => (p.y === q.y && c.col === d.col ? inside(c.col, p.col, q.col) && inside(p.y, c.y, d.y) : p.col === q.col && c.y === d.y && inside(p.col, c.col, d.col) && inside(c.y, p.y, q.y))),
     );
-  const order = wireOrder(placement.jumpers);
-  const swapped = order.some((a, i) => order.slice(i + 1).some((b) => cross(a, b) && placement.jumpers.indexOf(a) > placement.jumpers.indexOf(b)));
+  const order = wireOrder(crossing.jumpers);
+  const swapped = order.some((a, i) => order.slice(i + 1).some((b) => cross(a, b) && crossing.jumpers.indexOf(a) > crossing.jumpers.indexOf(b)));
   assert.ok(swapped);
 });
 

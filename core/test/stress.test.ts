@@ -22,10 +22,11 @@ const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
 // The most wires each board has needed so far. A placer change that needs more is a step
 // back; one that needs fewer should lower the number here.
 const WIRE_BUDGET: Record<string, number> = {
-  'busy-chip-pin.json': 14,
+  'busy-chip-pin.json': 13,
   // Four of these join the two halves of its rails.
-  'clock-module.json': 46,
+  'clock-module.json': 45,
   'crowded-node.json': 5,
+  'decoupled-chips.json': 14,
   'decoupling.json': 10,
   'parallel-resistors.json': 2,
   'rc-same-pins.json': 3,
