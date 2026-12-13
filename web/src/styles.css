@@ -441,6 +441,8 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .btn:disabled { color: var(--line); cursor: default; }
 .btn.next:disabled { color: var(--on-accent); opacity: 0.4; }
 /* A way past the check: plainly a button that can be pressed, but not the green one. */
+/* The build button once a danger has been pointed out: the second press builds. */
+.btn.sure { flex: 2; background: var(--error); border-color: var(--error); color: #fff; font-weight: 600; }
 .btn.skip { background: var(--card); border-color: var(--line-2); color: var(--text); font-weight: 600; }
 .btn.skip:not(:disabled):hover { border-color: var(--accent); color: var(--accent-text); }
 .btn.skip:disabled { border-color: var(--line); color: var(--off); }

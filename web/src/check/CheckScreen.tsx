@@ -247,7 +247,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     // Danger means a part could be damaged at power on: ask once more before building.
     if (checks.some((x) => x.severity === 'danger') && !dangerOk) {
       setDangerOk(true);
-      return setBlocked('This could damage a part when the power goes on. Tap again to build anyway.');
+      return setBlocked('This could damage a part when the power goes on.');
     }
     onBuild();
   };
@@ -276,11 +276,13 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   };
 
   const editing = !!(selection || joining || adding);
+  // After the warning about a danger, the button itself asks for the second press.
+  const armed = dangerOk && checks.some((x) => x.severity === 'danger');
   const buildButton = (
     <div style={{ flex: 1 }}>
       {blocked && <div className="field-error">{blocked}</div>}
-      <button className={allSame && !asked ? 'btn next' : 'btn skip'} style={{ width: '100%' }} onClick={build}>
-        {allSame ? 'Build it' : 'Skip and build'}
+      <button className={armed ? 'btn sure' : allSame && !asked ? 'btn next' : 'btn skip'} style={{ width: '100%' }} onClick={build}>
+        {armed ? 'Yes, build it anyway' : allSame ? 'Build it' : 'Skip and build'}
       </button>
     </div>
   );

@@ -163,7 +163,7 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
     }
     if (checks.some((x) => x.severity === 'danger') && !dangerOk) {
       setDangerOk(true);
-      return setBlocked('This could damage a part when the power goes on. Tap again to build anyway.');
+      return setBlocked('This could damage a part when the power goes on.');
     }
     onBuild();
   };
@@ -309,8 +309,8 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
               </button>
             )}
             {!(upright && empty) && (
-              <button className={ready ? 'btn next' : 'btn skip'} disabled={empty} onClick={build}>
-                Build it
+              <button className={dangerOk && checks.some((x) => x.severity === 'danger') ? 'btn sure' : ready ? 'btn next' : 'btn skip'} disabled={empty} onClick={build}>
+                {dangerOk && checks.some((x) => x.severity === 'danger') ? 'Yes, build it anyway' : 'Build it'}
               </button>
             )}
           </div>
