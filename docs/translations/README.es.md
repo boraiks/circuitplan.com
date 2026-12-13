@@ -13,7 +13,7 @@ Te guía paso a paso para armar tu esquema en una protoboard.
 
 **[circuitplan.com](https://circuitplan.com)** · gratis, sin cuenta · código abierto · [busco patrocinadores](#busco-patrocinadores)
 
-<a href="https://news.ycombinator.com/item?id=50818495"><img src="../hacker-news.svg" width="280" height="56" alt="En la portada de Hacker News, 90 puntos, 11 de diciembre de 2026"></a><br>
+<a href="https://news.ycombinator.com/item?id=50818495"><img src="../hacker-news.svg" width="280" height="56" alt="En la portada de Hacker News, 98 puntos, 11 de diciembre de 2026"></a><br>
 <a href="https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/"><img src="../fabscene.svg" width="280" height="56" alt="Reseñado en FabScene, Japón, 6 de diciembre de 2026"></a>
 
 [English](../../README.md) · [Deutsch](README.de.md) · Español · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
