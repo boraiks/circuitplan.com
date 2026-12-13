@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resistorBands } from '../src/bands.ts';
-import { flatLine } from '../src/board.ts';
+import { flatLine, holeName, railY } from '../src/board.ts';
+import type { RailOrder } from '../src/board.ts';
 import { createCatalog } from '../src/catalog.ts';
 import { CIRCUIT_FORMAT } from '../src/circuit.ts';
 import type { Circuit } from '../src/circuit.ts';
@@ -164,4 +165,85 @@ test('flat wires are listed in the order the 3D view lays them, so a wire that c
   const order = wireOrder(placement.jumpers);
   const swapped = order.some((a, i) => order.slice(i + 1).some((b) => cross(a, b) && placement.jumpers.indexOf(a) > placement.jumpers.indexOf(b)));
   assert.ok(swapped);
+});
+
+test('a flat wire to a rail is as long as it is on a board with its rails the other way round', () => {
+  const circuit = loadFixture('ne555-blinker');
+  const placement = placeCircuit(circuit, catalog, undefined, { wires: 'flat' });
+  const swapped: RailOrder = { top: 'blue-red', bottom: 'blue-red' };
+  const lengths = (s: BuildStep[]) => s.filter((x) => x.detail.startsWith('Flat wire')).map((x) => x.detail);
+  const usual = lengths(buildSteps(circuit, catalog, placement));
+  const other = lengths(buildSteps(circuit, catalog, placement, swapped));
+  assert.equal(usual.length, other.length);
+  assert.notDeepEqual(usual, other);
+  // Each length is what the wire's line measures on that board.
+  const toRail = placement.jumpers.find((j) => j.path && j.to.kind === 'rail' && j.to.rail === 'top+')!;
+  const step = buildSteps(circuit, catalog, placement, swapped).find((s) => s.item?.id === toRail.id)!;
+  const line = flatLine(toRail.from, toRail.path!, toRail.to, swapped);
+  const mm = Math.round(line.slice(1).reduce((sum, c, i) => sum + Math.abs(c.col - line[i].col) + Math.abs(c.y - line[i].y), 0) * 2.54);
+  assert.ok(step.detail.endsWith(`, ${mm} mm`), step.detail);
+  assert.notEqual(railY('top+', swapped), railY('top+'));
+});
+
+test('a minus supply on a red rail is said to be minus, in its wire step, the checklist and power on', () => {
+  const circuit: Circuit = {
+    format: CIRCUIT_FORMAT,
+    title: 'Divider between +12 V and -12 V',
+    supplies: [
+      { net: 'VPOS', volts: 12 },
+      { net: 'GND', volts: 0 },
+      { net: 'VNEG', volts: -12 },
+    ],
+    parts: [
+      { ref: 'R1', kind: 'resistor', value: '10k' },
+      { ref: 'R2', kind: 'resistor', value: '10k' },
+      { ref: 'D1', kind: 'diode', value: '1N4148' },
+    ],
+    nets: [
+      { name: 'VPOS', pins: ['R1.1'] },
+      { name: 'MID', pins: ['R1.2', 'R2.1'] },
+      { name: 'VNEG', pins: ['R2.2', 'D1.A'] },
+      { name: 'GND', pins: ['D1.K'] },
+    ],
+  };
+  const placement = placeCircuit(circuit, catalog);
+  const all = buildSteps(circuit, catalog, placement);
+  const said = 'The bottom red rail carries -12 V, the minus supply, not plus. It is not the blue rail next to it, which is ground.';
+  const wire = all.find((s) => s.title === 'Wire to the bottom red rail')!;
+  assert.ok(wire.notes.includes(said));
+  assert.ok(!all.find((s) => s.title === 'Wire to the top red rail')!.notes.some((n) => n.includes('minus')));
+  const [check, power, done] = all.slice(-3);
+  assert.ok(check.checklist!.includes(said));
+  assert.ok(power.notes.includes('The -12 V lead goes to the bottom red rail, not to the blue rail next to it: on this board that red rail is the minus supply.'));
+  // The diode's stripe is checked before power on too.
+  const d1 = placement.parts.find((p) => p.ref === 'D1')!;
+  assert.ok(check.checklist!.includes(`D1 stripe (cathode) is in ${holeName(d1.legs.find((l) => l.pin === 'K')!.hole)}.`));
+  assert.ok(!done.finish!.look.some((l) => l.includes('tall capacitor')));
+});
+
+test('a battery that gives the minus supply is said to go on the red rail too', () => {
+  const circuit: Circuit = {
+    format: CIRCUIT_FORMAT,
+    title: 'Split supply from two batteries',
+    supplies: [{ net: 'GND', volts: 0 }],
+    parts: [
+      { ref: 'BT1', kind: 'battery', value: '9V' },
+      { ref: 'BT2', kind: 'battery', value: '9V' },
+      { ref: 'R1', kind: 'resistor', value: '10k' },
+      { ref: 'R2', kind: 'resistor', value: '10k' },
+    ],
+    nets: [
+      { name: 'VPOS', pins: ['BT1.+', 'R1.1'] },
+      { name: 'GND', pins: ['BT1.-', 'BT2.+', 'R1.2', 'R2.1'] },
+      { name: 'VNEG', pins: ['BT2.-', 'R2.2'] },
+    ],
+  };
+  const power = buildSteps(circuit, catalog, placeCircuit(circuit, catalog)).find((s) => s.title === 'Power on')!;
+  assert.ok(power.at.includes('BT2 minus to bottom red rail'), power.at.join('; '));
+  assert.ok(power.notes.includes('The -9 V lead goes to the bottom red rail, not to the blue rail next to it: on this board that red rail is the minus supply.'));
+});
+
+test('the last look at an electrolytic points at the hole its step says', () => {
+  const look = steps().at(-1)!.finish!.look;
+  assert.ok(look.includes('The stripe of each tall capacitor is on its minus leg, in the hole its step says.'));
 });

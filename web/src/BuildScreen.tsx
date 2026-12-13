@@ -4,9 +4,10 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { RailOrder } from '../../core/src/board.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
 import type { Placement, WireStyle } from '../../core/src/place.ts';
+import { buildSteps } from '../../core/src/steps.ts';
 import type { BuildStep } from '../../core/src/steps.ts';
 import { BuildFeedback } from './BuildFeedback.tsx';
-import { flatFit, prepare } from './data.ts';
+import { catalog, flatFit, prepare } from './data.ts';
 import type { FlatFit, Prepared } from './data.ts';
 import { checkFlatFit } from './flatCheck.ts';
 import { isPhone, isUpright } from './phone.ts';
@@ -180,11 +181,13 @@ export function BuildScreen({ circuit, from, shared, onBack, onNew }: { circuit:
   return <BuildBoard circuit={circuit} shared={shared} placement={prepared.placement} steps={prepared.steps} wires={shown} onWires={chooseWires} flat={fit} onNew={onNew} />;
 }
 
-function BuildBoard({ circuit, shared, placement, steps, wires, onWires, flat, onNew }: { circuit: Circuit; shared: boolean; placement: Placement; steps: BuildStep[]; wires: WireStyle; onWires: (w: WireStyle) => void; flat: FlatFit; onNew: () => void }) {
-  const [index, setIndex] = useRememberedStep(`circuitplan:step:${circuit.title}`, steps.length);
+function BuildBoard({ circuit, shared, placement, steps: laid, wires, onWires, flat, onNew }: { circuit: Circuit; shared: boolean; placement: Placement; steps: BuildStep[]; wires: WireStyle; onWires: (w: WireStyle) => void; flat: FlatFit; onNew: () => void }) {
+  const [index, setIndex] = useRememberedStep(`circuitplan:step:${circuit.title}`, laid.length);
   // Seen from above, a phone shows every hole and its row and column; the tilt hides some of them.
   const [view, setView] = useState<ViewMode>(() => (isPhone() ? 'top' : 'tilted'));
   const [rails, setRails] = useState(keptRails);
+  // How long a flat wire is depends on the order of the rails on the student's board.
+  const steps = useMemo(() => (rails ? buildSteps(circuit, catalog, placement, rails) : laid), [circuit, placement, laid, rails]);
   const shot = useRef<(() => string) | null>(null);
   useScreenAwake();
 

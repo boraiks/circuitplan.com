@@ -11,8 +11,8 @@ import type { Circuit, PartKind } from './circuit.ts';
 import { checkedBy } from './catalog.ts';
 import type { Catalog, CatalogEntry, Family } from './catalog.ts';
 import { isThreeLegged } from './devices.ts';
-import { BOTTOM_ROWS, flatLine, halfOf, hole, holeName, pointKey, railHalf, rowY, TOP_ROWS } from './board.ts';
-import type { Hole, Point, RailName } from './board.ts';
+import { BOTTOM_ROWS, DEFAULT_RAIL_ORDER, flatLine, halfOf, hole, holeName, pointKey, railHalf, rowY, TOP_ROWS } from './board.ts';
+import type { Hole, Point, RailName, RailOrder } from './board.ts';
 import { resistorBands } from './bands.ts';
 import type { BandColor } from './bands.ts';
 import { lineCrosses, partFootprint } from './bodies.ts';
@@ -79,6 +79,14 @@ const railLabel = (rail: RailName, placement: Placement): string => {
   return `${side} ${colour} rail${volts ? ` (${volts})` : ''}`;
 };
 
+// The voltage of a red rail that carries a minus supply, said plainly in the steps.
+const minusOn = (rail: RailName, placement: Placement): number | undefined => {
+  const volts = placement.supplies.find((s) => s.net === placement.rails[rail])?.volts;
+  return rail.endsWith('+') && volts !== undefined && volts < 0 ? volts : undefined;
+};
+const minusWords = (rail: RailName, placement: Placement, volts: number) =>
+  `The ${railLabel(rail, placement).split(' (')[0]} carries ${volts} V, the minus supply, not plus. It is not the blue rail next to it, which is ground.`;
+
 const pointLabel = (p: Point, placement: Placement): string =>
   p.kind === 'hole' ? holeName(p) : p.kind === 'rail' ? railLabel(p.rail, placement) : `${p.ref} ${p.mark}`;
 
@@ -143,23 +151,24 @@ function wireItem(j: PlacedJumper, placement: Placement): KitItem {
   return { kind: 'wire', label, count: 1, colour: colour === 'any other colour' ? 'other' : colour };
 }
 
-// How long a flat wire lies on the board from hole to hole, in millimetres.
-const flatMillimetres = (j: PlacedJumper): number => {
-  const line = flatLine(j.from, j.path!, j.to);
+// How long a flat wire lies on the board from hole to hole, in millimetres, with the rails in the
+// order of the student's board.
+const flatMillimetres = (j: PlacedJumper, rails: RailOrder): number => {
+  const line = flatLine(j.from, j.path!, j.to, rails);
   const pitches = line.slice(1).reduce((sum, c, i) => sum + Math.abs(c.col - line[i].col) + Math.abs(c.y - line[i].y), 0);
   return Math.round(pitches * 2.54);
 };
 
 // What a wire is, for a step: a flat wire's length too.
-const wireDetail = (j: PlacedJumper, placement: Placement): string =>
-  j.path ? `Flat wire, ${wireColour(j, placement)}, ${flatMillimetres(j)} mm` : `Jumper wire, ${wireColour(j, placement)}`;
+const wireDetail = (j: PlacedJumper, placement: Placement, rails: RailOrder): string =>
+  j.path ? `Flat wire, ${wireColour(j, placement)}, ${flatMillimetres(j, rails)} mm` : `Jumper wire, ${wireColour(j, placement)}`;
 
 // How a flat wire goes in, and how to bend one the first time.
-function wireNotes(j: PlacedJumper, first: boolean): string[] {
+function wireNotes(j: PlacedJumper, first: boolean, rails: RailOrder): string[] {
   if (!j.path) return [];
   const bends = j.path.length;
   const shape = bends === 0 ? 'straight' : bends === 1 ? 'with one bend' : `with ${bends} bends`;
-  return [`It lies flat, ${shape}, ${flatMillimetres(j)} mm from hole to hole.`, ...(first ? ['Bend its ends down into the holes and press it flat on the board.'] : [])];
+  return [`It lies flat, ${shape}, ${flatMillimetres(j, rails)} mm from hole to hole.`, ...(first ? ['Bend its ends down into the holes and press it flat on the board.'] : [])];
 }
 
 // Does a flat wire pass under this part, lying between its legs? It goes in first.
@@ -184,7 +193,8 @@ export function wireOrder(jumpers: readonly PlacedJumper[]): PlacedJumper[] {
   return [...of('rail-bridge'), ...of('rail-tap').sort(byColumn), ...of('link').sort(byColumn)];
 }
 
-export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placement): BuildStep[] {
+// Rails: the order of the rails on the student's board, which the length of a flat wire depends on.
+export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placement, rails: RailOrder = DEFAULT_RAIL_ORDER): BuildStep[] {
   // A wire joined to a controller board's 5 V or ground pin is a supply, drawn as one or not.
   const circuit = withBoardPower(drawn, catalog);
   const steps: BuildStep[] = [];
@@ -248,7 +258,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
   const notesOf = (j: PlacedJumper): string[] => {
     const first = !!j.path && !bendTold;
     bendTold ||= first;
-    return wireNotes(j, first);
+    return wireNotes(j, first, rails);
   };
   // Power: join the rails the supply doesn't clip onto directly.
   const laid = wireOrder(placement.jumpers);
@@ -256,7 +266,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     steps.push({
       group: 'Power',
       title: j.from.kind === 'rail' && j.from.rail.endsWith('+') ? 'Join the red rails' : 'Join the blue rails',
-      detail: wireDetail(j, placement),
+      detail: wireDetail(j, placement, rails),
       at: [pointLabel(j.from, placement), pointLabel(j.to, placement)],
       notes: [`This carries the supply from the ${j.from.kind === 'rail' && railHalf(j.from.rail) === 'bottom' ? 'bottom rail to the top one' : 'top rail to the bottom one'}.`, ...notesOf(j)],
       item: { type: 'jumper', id: j.id },
@@ -354,9 +364,13 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     wireSteps.push({
       group: 'Wires',
       title: rail && rail.kind === 'rail' ? `Wire to the ${railLabel(rail.rail, placement).split(' (')[0]}` : 'Add a link wire',
-      detail: wireDetail(j, placement),
+      detail: wireDetail(j, placement, rails),
       at: ends.map((p) => pointLabel(p, placement)),
-      notes: [...(what.length ? [`Connects ${what.join(' to ')}${rail ? ' to the rail' : ''}.`] : []), ...notesOf(j)],
+      notes: [
+        ...(what.length ? [`Connects ${what.join(' to ')}${rail ? ' to the rail' : ''}.`] : []),
+        ...(rail?.kind === 'rail' && minusOn(rail.rail, placement) !== undefined ? [minusWords(rail.rail, placement, minusOn(rail.rail, placement)!)] : []),
+        ...notesOf(j),
+      ],
       item: { type: 'jumper', id: j.id },
       need: wireItem(j, placement),
       targets: ends,
@@ -510,7 +524,14 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     if (part.kind === 'capacitor-polarized') {
       checklist.push(`${part.ref} stripe faces ${holeName(part.legs.find((l) => l.pin === '-')!.hole)}.`);
     }
+    if (part.kind === 'diode' || part.kind === 'zener') checklist.push(`${part.ref} stripe (cathode) is in ${holeName(part.legs.find((l) => l.pin === 'K')!.hole)}.`);
   }
+  // A minus supply on a red rail.
+  const minusRails = (Object.keys(placement.rails) as RailName[]).flatMap((rail) => {
+    const volts = minusOn(rail, placement);
+    return volts !== undefined ? [{ rail, volts }] : [];
+  });
+  for (const { rail, volts } of minusRails) checklist.push(minusWords(rail, placement, volts));
   for (const s of bench.filter((x) => x.volts !== 0)) checklist.push(`The supply is set to ${s.volts > 0 ? '+' : ''}${s.volts} V.`);
   steps.push({
     group: 'Check',
@@ -535,6 +556,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     notes: [
       ...cells.joins.map((legs) => `Join ${listed(legs)}: the ${batteryWord} sit in a row, as in a battery holder.`),
       ...(boards.length ? [`Upload your program to ${listed(boards.map((ic) => ic.ref))} first: its pins do what the program says.`] : []),
+      ...minusRails.filter(({ rail }) => [...bench, ...cellLeads].some((s) => s.rail === rail)).map(({ rail, volts }) => `The ${volts} V lead goes to the ${railLabel(rail, placement).split(' (')[0]}, not to the blue rail next to it: on this board that red rail is the minus supply.`),
       ...(leads.length ? ['Any hole along the same rail works.'] : []),
       ...(bench.length ? ['Leads that end in clips don\'t fit a hole: put a short wire in it and clip onto that.'] : []),
       ...(boards.length && bench.length ? ['Plug in the USB cable before you switch on the supply.'] : []),
@@ -583,7 +605,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
   if (families.has('dipswitch')) look.push('Each DIP switch has its side marked ON away from you, and each of its switches is set the way you want it.');
   if (placement.parts.some((p) => p.kind === 'led')) look.push('The long leg of each LED is where its step says.');
   if (placement.parts.some((p) => p.kind === 'photodiode' || p.kind === 'phototransistor')) look.push('The flat side of each light sensor is where its step says.');
-  if (placement.parts.some((p) => p.kind === 'capacitor-polarized')) look.push('The stripe of each tall capacitor is on its minus side.');
+  if (placement.parts.some((p) => p.kind === 'capacitor-polarized')) look.push('The stripe of each tall capacitor is on its minus leg, in the hole its step says.');
   look.push('Every wire is pushed all the way in, and in the right hole.');
   steps.push({
     group: 'Check',
