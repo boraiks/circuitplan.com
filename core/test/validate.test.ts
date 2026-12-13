@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Circuit } from '../src/circuit.ts';
 import { createCatalog } from '../src/catalog.ts';
-import { validateCircuit } from '../src/validate.ts';
+import { supplyIssues, validateCircuit } from '../src/validate.ts';
 import type { PinCatalog } from '../src/validate.ts';
 import { loadCatalogEntries, loadFixture } from './helpers.ts';
 
@@ -73,4 +73,19 @@ test('a capacitor value without its unit is no issue: it stays as written', () =
     const c = { ...circuit, parts: circuit.parts.map((p) => (p.ref === 'C2' ? { ...p, value } : p)) };
     assert.deepEqual(codes(c, production), [], value);
   }
+});
+
+test('a circuit the board has no rails for says what to change: no ground, two grounds, too many supplies', () => {
+  const said = (circuit: Circuit) => supplyIssues(circuit, production).map((i) => `${i.code}: ${i.message}`);
+  const blinker = loadFixture('ne555-blinker');
+  assert.deepEqual(said(blinker), []);
+  for (const name of ['first-light', 'two-led-flasher', 'arduino-blink']) assert.deepEqual(said(loadFixture(name)), [], name);
+
+  assert.deepEqual(said({ ...blinker, supplies: blinker.supplies.filter((s) => s.volts !== 0) }), ['NO_GROUND: Nothing goes to ground (0 V), and the board needs it. Wire what goes to 0 V on your schematic to ground.']);
+  const twoGrounds = { ...blinker, supplies: [...blinker.supplies, { net: 'AGND', volts: 0 }], nets: [...blinker.nets, { name: 'AGND', pins: ['R1.1'] }] };
+  assert.match(said(twoGrounds)[0], /^NO_GROUND: GND and AGND are each ground/);
+  const three = { ...blinker, supplies: [...blinker.supplies, { net: 'V5', volts: 5 }, { net: 'VNEG', volts: -9 }] };
+  assert.deepEqual(said(three), ['TOO_MANY_SUPPLIES: The board has room for two supplies besides ground, and this circuit has +9 V, +5 V and -9 V. Change it so it needs two of them: a regulator can make one voltage from another.']);
+  const twoMinus = { ...blinker, supplies: [...blinker.supplies.filter((s) => s.volts === 0), { net: 'VNEG', volts: -9 }, { net: 'VEE', volts: -5 }] };
+  assert.match(said(twoMinus)[0], /^TOO_MANY_SUPPLIES: The board has room for one minus supply, and this circuit has -9 V and -5 V/);
 });

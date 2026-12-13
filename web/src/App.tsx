@@ -260,7 +260,7 @@ export function App({ saved }: { saved: Work | null }) {
       if (ticket !== opening.current) return;
       const result = importSchematic(opened, catalog);
       forgetStep(result.circuit);
-      openCircuit(result.circuit, { notes: result.notes, demo: false, file: result.from });
+      openCircuit(result.circuit, { notes: result.notes, demo: false, file: result.from, ...(result.left.length ? { left: result.left } : {}) });
       counted('file', result.from.toLowerCase());
       go({ screen: 'check' });
     } catch (e) {
@@ -409,6 +409,7 @@ export function App({ saved }: { saved: Work | null }) {
             demo={reading?.demo}
             shared={reading?.shared}
             file={reading?.file}
+            left={reading?.left}
             onReading={(change) => setReading((r) => r && { ...r, ...change })}
             onBuild={openBuild}
           />

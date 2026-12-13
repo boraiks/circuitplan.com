@@ -22,7 +22,7 @@ import type { ReadingResult } from '../core/src/reading.ts';
 import { fromShareCode, toShareCode } from '../core/src/share.ts';
 import { buildSteps } from '../core/src/steps.ts';
 import type { BuildStep, KitItem } from '../core/src/steps.ts';
-import { validateCircuit } from '../core/src/validate.ts';
+import { supplyIssues, validateCircuit } from '../core/src/validate.ts';
 import type { Issue } from '../core/src/validate.ts';
 import { verifyPlacement } from '../core/src/verify.ts';
 
@@ -491,7 +491,7 @@ function checksOf(circuit: Circuit, catalog: Catalog): CheckResult[] {
 
 function checkCircuit(args: Obj, catalog: Catalog) {
   const circuit = circuitFrom(args.circuit);
-  const issues = validateCircuit(circuit, catalog);
+  const issues = [...validateCircuit(circuit, catalog), ...supplyIssues(circuit, catalog)];
   const checks = checksOf(circuit, catalog);
   const doubts = circuit.doubts ?? [];
   const danger = checks.some((c) => c.severity === 'danger');
@@ -559,7 +559,7 @@ async function linkTo(circuit: Circuit, site: string, catalog: Catalog, flat = f
 
 async function planBreadboard(args: Obj, { library: { catalog }, site }: ToolContext) {
   const circuit = circuitFrom(args.circuit);
-  const issues = validateCircuit(circuit, catalog);
+  const issues = [...validateCircuit(circuit, catalog), ...supplyIssues(circuit, catalog)];
   if (issues.length) refuse(`The circuit has issues to fix first (check_circuit lists them): ${issues.map((i) => i.message).join(' ')}`);
   if (circuit.doubts?.length) refuse(`The circuit still has ${circuit.doubts.length === 1 ? 'a doubt' : `${circuit.doubts.length} doubts`}. ${SETTLE}`);
 
@@ -592,13 +592,18 @@ async function planBreadboard(args: Obj, { library: { catalog }, site }: ToolCon
 // --- import_schematic ---
 
 // A reading's notes and doubts, and what to do next.
-function imported(from: string, result: ReadingResult) {
+function imported(from: string, result: ReadingResult, left: string[] = []) {
   const doubts = result.circuit.doubts?.length ?? 0;
   return {
     from,
     circuit: result.circuit,
     notes: result.notes,
-    next: doubts ? `Check it with check_circuit. ${SETTLE}` : 'Check it with check_circuit, and show the user the notes.',
+    ...(left.length ? { left } : {}),
+    next: left.length
+      ? 'Parts of the file were left out (see left), so the circuit is not complete. Tell the user, and add them or have the user decide to build without them, before plan_breadboard.'
+      : doubts
+        ? `Check it with check_circuit. ${SETTLE}`
+        : 'Check it with check_circuit, and show the user the notes.',
   };
 }
 
@@ -632,8 +637,8 @@ function importOne(args: Obj, catalog: Catalog) {
   const models = extra('models', 'Model file', (f) => isModelFile(f) || isNetlistFile(f), 'a model file (.lib, .sub or .mod)');
   const files = [{ name, text: args.text as string }, ...symbols, ...models];
   if (files.reduce((n, f) => n + f.text.length, 0) > LARGEST_FILE) refuse('The files are too big for a schematic.');
-  const { from, ...result } = importSchematic(files, catalog);
-  return imported(from, result);
+  const { from, left, ...result } = importSchematic(files, catalog);
+  return imported(from, result, left);
 }
 
 // A file sent without its name: KiCad's start with what they are, and a netlist is lines of parts

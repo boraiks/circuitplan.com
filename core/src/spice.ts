@@ -11,7 +11,7 @@
 
 import type { ReadNet, ReadPart, ReadPin, ReadSupply } from './reading.ts';
 import { MODEL_FILES, NETLIST_FILES } from './files.ts';
-import { capacitance } from './values.ts';
+import { capacitance, spiceValue } from './values.ts';
 import { dcVolts, ImportError, supplyName, voltagesFrom } from './wires.ts';
 import type { DcSource, FileReading } from './wires.ts';
 
@@ -84,8 +84,15 @@ function parse(text: string, titled: boolean): Parsed {
   }
 
   let depth = 0;
+  // ngspice's commands for running the simulation (run, plot, let, alter) are not parts.
+  let control = false;
   for (const { words, above } of lines) {
     const head = words[0].toLowerCase();
+    if (head === '.control') control = true;
+    if (control) {
+      if (head === '.endc') control = false;
+      continue;
+    }
     if (head === '.subckt') {
       if (depth++ === 0 && words[1]) out.subckts.push({ name: words[1], pins: namesOf(nodesOf(words.slice(2)), above) });
       continue;
@@ -152,8 +159,8 @@ function opampEnds(pins: string[]): string[] | undefined {
   return ['+', '-', 'out'].every((e) => ends.includes(e)) ? (ends as string[]) : undefined;
 }
 
-// A value as the reading writes it: "Meg" as M, without Ω. A parameter ({R}) is no value, unless
-// a .param line gives it one.
+// A value as the reading writes it: in the letters CircuitPlan reads (10Meg as 10M, 10M as 10m),
+// without Ω. A parameter ({R}) is no value, unless a .param line gives it one.
 function valueOf(word: string | undefined, params: Map<string, string>): { value?: string; param?: string } {
   if (!word) return {};
   let v = /^(?:r|c|l|value)=(.+)$/i.exec(word)?.[1] ?? word;
@@ -161,7 +168,8 @@ function valueOf(word: string | undefined, params: Map<string, string>): { value
   const param = /^[{'](\w+)[}']$/.exec(v);
   if (param && params.has(param[1].toLowerCase())) v = params.get(param[1].toLowerCase())!;
   if (/^[{']/.test(v)) return { param: word };
-  v = v.replace(/meg/i, 'M').replace(/(Ω|ohms?)$/i, '');
+  v = v.replace(/(Ω|ohms?)$/i, '');
+  v = spiceValue(v) ?? v.replace(/meg/i, 'M');
   return v ? { value: v } : {};
 }
 
@@ -437,18 +445,19 @@ export function readSpice(files: SpiceFile[], stem: string): FileReading {
   for (const [what, names] of simulated) {
     flags.push(`The ${what}${s(names.length, '', 's')} ${list(names)} ${s(names.length, 'has', 'have')} no part to put on a breadboard, so ${s(names.length, 'it was', 'they were')} left out.`);
   }
+  const left: string[] = [];
   if (noModel.length) {
     const from = main.includes.length ? ` The netlist takes its models from ${list(main.includes)}.` : '';
-    flags.push(
+    left.push(
       `The model of ${list(noModel)} isn't in the file, so the order of ${s(noModel.length, 'its', 'their')} legs isn't known and ${s(noModel.length, 'that part was', 'those parts were')} left out.${from} ` +
         `Open the netlist again together with the model file (.lib, .sub or .mod), or add ${s(noModel.length, 'the part', 'them')} on the next screen. An LTspice or KiCad schematic opens best as its own file (.asc or .kicad_sch).`,
     );
   }
-  if (unnamed.length) flags.push(`The model of ${list(unnamed)} numbers ${s(unnamed.length, 'its', 'their')} legs without saying what they are, so ${s(unnamed.length, 'that part was', 'those parts were')} left out. Add ${s(unnamed.length, 'it', 'them')} on the next screen.`);
+  if (unnamed.length) left.push(`The model of ${list(unnamed)} numbers ${s(unnamed.length, 'its', 'their')} legs without saying what they are, so ${s(unnamed.length, 'that part was', 'those parts were')} left out. Add ${s(unnamed.length, 'it', 'them')} on the next screen.`);
   if (valueParams.length) flags.push(`The value of ${list(valueParams)} is a parameter in the file. Type the value on the next screen.`);
   if (bodies.length) notes.push(`The body of ${list(bodies)} is on another node than ${s(bodies.length, 'its', 'their')} source in the file. On a MOSFET for a breadboard it is tied to the source inside.`);
   if (big.length) notes.push(`A netlist doesn't say which capacitors are electrolytic. If ${list(big)} ${s(big.length, 'is', 'are')}, make ${s(big.length, 'it', 'them')} one on the next screen and check which leg is +.`);
-  if (parts.length === 0) throw new ImportError(flags.length ? flags.join(' ') : 'None of the parts in this netlist can be built.');
+  if (parts.length === 0) throw new ImportError(flags.length + left.length ? [...flags, ...left].join(' ') : 'None of the parts in this netlist can be built.');
 
   // Supplies: the voltage of every net a DC source ties to ground.
   const root = (key: string) => nets.find(key);
@@ -516,7 +525,7 @@ export function readSpice(files: SpiceFile[], stem: string): FileReading {
   );
   // A program's own title says nothing a student wrote.
   const title = main.title && !/[\\/]|^kicad schematic$|netlist/i.test(main.title) ? main.title : stem;
-  return { reading: { title, parts: parts.map((p) => p.part), nets: readNets, supplies }, flags, notes, size: { width: 1000, height: 1000 } };
+  return { reading: { title, parts: parts.map((p) => p.part), nets: readNets, supplies }, flags, notes, left, size: { width: 1000, height: 1000 } };
 }
 
 // Where each part is drawn. A netlist has no drawing, so parts that share a wire go next to each

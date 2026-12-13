@@ -77,6 +77,39 @@ export const withoutUnit = (text: string): boolean => /^(\d+(?:\.\d+)?|\.\d+)$/.
 // and pF on another, so it is not taken for farads: undefined, as for a value that can't be read.
 export const capacitance = (value: string | undefined): number | undefined => (!value || withoutUnit(value) ? undefined : parseValue(value));
 
+// A resistor's, capacitor's or inductor's value as a SPICE simulator reads it, where case doesn't
+// matter: M and m are milli and MEG is mega, F is femto, and a unit after the letter is left out
+// (10uF, 1kohm). A value CircuitPlan reads the same way stays as written; any other is written
+// with the letters CircuitPlan reads: 10M as 10m, 1MEG as 1M, 1e-6 as 1u. A number without a
+// letter stays as it is. Undefined for anything that isn't a number.
+const SPICE_SCALE: Record<string, number> = { t: 1e12, g: 1e9, meg: 1e6, k: 1e3, '': 1, m: 1e-3, u: 1e-6, µ: 1e-6, μ: 1e-6, n: 1e-9, p: 1e-12, f: 1e-15 };
+const WRITTEN: [number, string][] = [
+  [1e9, 'G'],
+  [1e6, 'M'],
+  [1e3, 'k'],
+  [1, ''],
+  [1e-3, 'm'],
+  [1e-6, 'u'],
+  [1e-9, 'n'],
+  [1e-12, 'p'],
+];
+export function spiceValue(text: string): string | undefined {
+  const s = text.trim();
+  // LTspice also reads 4k7 as 4.7k.
+  const infix = /^(\d+)(meg|[tgkmuµμnpfr])(\d{1,3})([a-zΩ]*)$/i.exec(s);
+  const plain = /^([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)(meg|[tgkmuµμnpf])?([a-zΩ]*)$/i.exec(s);
+  const [num, scale] = infix ? [`${infix[1]}.${infix[3]}`, infix[2].toLowerCase() === 'r' ? '' : infix[2]] : plain ? [plain[1], plain[2] ?? ''] : [];
+  if (num === undefined) return undefined;
+  if (plain && !scale && !/e/i.test(num)) return num;
+  const v = Number(num) * SPICE_SCALE[scale!.toLowerCase()];
+  if (!Number.isFinite(v)) return undefined;
+  const ours = parseValue(s);
+  if (ours !== undefined && Math.abs(ours - v) <= 1e-9 * Math.abs(v)) return s;
+  if (v === 0) return '0';
+  const [size, letter] = WRITTEN.find(([n]) => Math.abs(v) >= n * 0.9999999) ?? WRITTEN.at(-1)!;
+  return `${Number((v / size).toPrecision(6))}${letter}`;
+}
+
 // "4,7k": a comma for the decimal point, as much of Europe writes it. "1,000" is left alone: it
 // may be a thousand.
 export const DECIMAL_COMMA = /^(\d+),(\d{1,2})(?!\d)/;

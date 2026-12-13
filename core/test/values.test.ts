@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { capacitance, capacitorValue, parseValue, plausibleValue, withoutUnit } from '../src/values.ts';
+import { capacitance, capacitorValue, parseValue, plausibleValue, spiceValue, withoutUnit } from '../src/values.ts';
 
 const close = (actual: number | undefined, expected: number) => {
   assert.ok(actual !== undefined, `expected ${expected}, got undefined`);
@@ -72,4 +72,10 @@ test('a capacitor value without its unit is not taken for farads', () => {
   // Nor is it too big for a capacitor, as 470 F is.
   assert.equal(plausibleValue('capacitor-polarized', '470'), true);
   assert.equal(plausibleValue('capacitor-polarized', '470F'), false);
+});
+
+test('a value from a simulator file: M is milli, MEG is mega, and a part number is no value', () => {
+  const read = ['10M', '10m', '1Meg', '1U', '2.2K', '4k7', '100nF', '10µ', '1e-6', '10mH', '1kohm', '0.1', '100', '1N4148', 'BC547', '{R}'].map(spiceValue);
+  // Written as CircuitPlan reads it where that differs, and as in the file where it doesn't.
+  assert.deepEqual(read, ['10m', '10m', '1M', '1u', '2.2K', '4k7', '100nF', '10µ', '1u', '10mH', '1kohm', '0.1', '100', undefined, undefined, undefined]);
 });

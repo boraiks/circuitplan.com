@@ -206,6 +206,16 @@ test('plan_breadboard takes no circuit with issues or doubts', async () => {
   assert.match(await refused('plan_breadboard', { circuit: LED({ a: 'D1.A', k: 'D1.X' }) }), /issues to fix first.*D1 has no pin "X"/);
 });
 
+test('a circuit the board has no rails for is an issue in check_circuit, not a failed plan_breadboard', async () => {
+  const led = LED({ a: 'D1.A', k: 'D1.K' });
+  // Its cathode goes to a named end for a meter, and nothing goes to ground.
+  const floating = { ...led, supplies: led.supplies.filter((s) => s.volts !== 0), nets: led.nets.filter((n) => n.name !== 'GND'), terminals: [{ name: 'OUT', pin: 'D1.K' }] };
+  const result = await call('check_circuit', { circuit: floating });
+  assert.equal(result.ok, false);
+  assert.deepEqual(result.issues.map((i: { code: string }) => i.code), ['NO_GROUND']);
+  assert.match(await refused('plan_breadboard', { circuit: floating }), /issues to fix first.*Nothing goes to ground/);
+});
+
 test('import_schematic reads LTspice and KiCad files without AI', async () => {
   const asc = await call('import_schematic', { name: 'led-resistor.asc', text: fixture('files/led-resistor.asc') });
   assert.equal(asc.from, 'LTspice');
@@ -231,7 +241,8 @@ test('import_schematic reads a SPICE netlist, with the model files its chips nee
   const text = fixture('files/opamp-inverting.cir');
   const alone = await call('import_schematic', { name: 'opamp-inverting.cir', text });
   assert.ok(!alone.circuit.parts.some((p: { ref: string }) => p.ref === 'U1'));
-  assert.ok(alone.notes.some((n: string) => n.includes('uA741.lib')));
+  assert.ok(alone.left.some((n: string) => n.includes('uA741.lib')));
+  assert.match(alone.next, /left out/);
   const withModel = await call('import_schematic', { name: 'opamp-inverting.cir', text, models: [{ name: 'uA741.lib', text: fixture('files/uA741.lib') }] });
   assert.ok(withModel.circuit.parts.some((p: { part?: string }) => p.part === 'UA741CP'));
   assert.equal((await call('check_circuit', { circuit: withModel.circuit })).issues.length, 0);

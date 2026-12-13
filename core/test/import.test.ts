@@ -124,14 +124,17 @@ test('LTspice flags with the same name join; a 0 V source is a wire', () => {
   assert.ok(read.notes.some((n) => n.startsWith('The 0 V source V9')));
 });
 
-test('LTspice values: Meg is mega, a parameter is no value, a default value is no value', () => {
-  const asc = ['Version 4', 'SHEET 1 880 680', res('R1', 0, 0), 'SYMATTR Value 1Meg', res('R2', 200, 0), 'SYMATTR Value {Rload}', 'SYMBOL cap 400 0 R0', 'SYMATTR InstName C1', 'SYMATTR Value 10µ Rser=0.1', 'SYMBOL cap 500 0 R0', 'SYMATTR InstName C2', 'SYMATTR Value C'].join('\n');
+test('LTspice values: Meg is mega, M is milli, a parameter is no value, a default value is no value', () => {
+  const asc = ['Version 4', 'SHEET 1 880 680', res('R1', 0, 0), 'SYMATTR Value 1Meg', res('R2', 200, 0), 'SYMATTR Value {Rload}', 'SYMBOL cap 400 0 R0', 'SYMATTR InstName C1', 'SYMATTR Value 10µ Rser=0.1', 'SYMBOL cap 500 0 R0', 'SYMATTR InstName C2', 'SYMATTR Value C', res('R3', 600, 0), 'SYMATTR Value 10M', 'SYMBOL cap 700 0 R0', 'SYMATTR InstName C3', 'SYMATTR Value .1'].join('\n');
   const read = readLtspice(asc, 'test');
   const value = (ref: string) => read.reading.parts.find((p) => p.ref === ref)?.value;
   assert.equal(value('R1'), '1M');
   assert.equal(value('R2'), undefined);
   assert.equal(value('C1'), '10µ');
   assert.equal(value('C2'), undefined);
+  assert.equal(value('R3'), '10m');
+  // A number without a letter stays as written.
+  assert.equal(value('C3'), '.1');
   assert.ok(read.flags.some((f) => f.includes('R2 ({Rload})')));
 });
 
@@ -197,7 +200,7 @@ const TIMER_ASC = ['Version 4', 'SHEET 1 880 680', 'SYMBOL Misc\\\\MyTimer 0 0 R
 test('an LTspice symbol CircuitPlan does not know is named; with its .asy file it is read', () => {
   const without = importSchematic([{ name: 'timer.asc', text: TIMER_ASC }], catalog);
   // Named as in the file, with the folder LTspice keeps it in.
-  assert.ok(without.notes.some((n) => n.includes('symbol Misc\\MyTimer (U1)') && n.includes('together with MyTimer.asy:') && n.includes('lib\\sym\\Misc ')));
+  assert.ok(without.left.some((n) => n.includes('symbol Misc\\MyTimer (U1)') && n.includes('together with MyTimer.asy:') && n.includes('lib\\sym\\Misc ')));
   assert.ok(!without.circuit.parts.some((p) => p.ref === 'U1'));
 
   const { circuit } = importSchematic([{ name: 'timer.asc', text: TIMER_ASC }, { name: 'MyTimer.asy', text: TIMER_ASY }], catalog);
@@ -461,7 +464,7 @@ test('KiCad odds and ends: no annotation, a missing symbol, sub-sheets, escaped 
   const read = readKicad(sch, 'odds', catalog);
   assert.deepEqual(read.reading.parts.map((p) => p.ref), ['R1', 'R2']);
   assert.ok(read.notes.some((n) => n.includes("isn't annotated")));
-  assert.ok(read.flags.some((f) => f.includes('demo:Gone')));
+  assert.ok(read.left?.some((f) => f.includes('demo:Gone')));
   assert.ok(read.flags.some((f) => f.includes('sub-sheet') && f.includes('Power')));
   assert.deepEqual(parseSexpr('(a "b \\"c\\"" d)'), ['a', 'b "c"', 'd']);
   // A mark at the start of the file, as some editors save it.
@@ -716,9 +719,11 @@ test("an op-amp's legs come from the CONNECTIONS header of its model file", () =
 });
 
 test('a chip whose model is not there is left out, with the nodes of its legs and where its model is', () => {
-  const { circuit, notes, unclear } = open('opamp-inverting.cir');
+  const { circuit, notes, left, unclear } = open('opamp-inverting.cir');
   assert.ok(!circuit.parts.some((p) => p.ref === 'U1'));
-  const note = notes.find((n) => n.startsWith('The model of U1'));
+  // Until the student adds it or builds without it, the Check screen holds the build.
+  assert.ok(!notes.some((n) => n.startsWith('The model of U1')));
+  const note = left.find((n) => n.startsWith('The model of U1'));
   assert.ok(note?.includes('uA741, on 0, inv, vcc, vee, out'), note);
   assert.ok(note?.includes('takes its models from uA741.lib'), note);
   assert.ok(unclear >= 1);
@@ -727,7 +732,7 @@ test('a chip whose model is not there is left out, with the nodes of its legs an
 test('a model that numbers its legs without naming them gives no pins', () => {
   const read = netlist(['* numbered', 'V1 vcc 0 9', 'XU1 vcc 0 out 0 vcc NE555', 'R1 out 0 1k', '.subckt NE555 1 2 3 4 5', '.ends'].join('\n'));
   assert.ok(!read.reading.parts.some((p) => p.ref === 'U1'));
-  assert.ok(read.flags.some((f) => f.includes('numbers its legs')));
+  assert.ok(read.left?.some((f) => f.includes('numbers its legs')));
 });
 
 test('netlist lines: continuations, comments, .param values and settings after a value', () => {
@@ -828,4 +833,29 @@ test('notes about what was left out stay on the Check screen', () => {
     const ref = /^([A-Z]+\d+)(?=[ ,])/.exec(note)?.[1];
     assert.ok(!ref || circuit.parts.some((p) => p.ref === ref), note);
   }
+});
+
+test('a netlist: M is milli and MEG is mega, as the simulator reads them, and its .control block is no parts', () => {
+  const read = netlist(
+    [
+      'Values',
+      'V1 vcc 0 9',
+      'R1 vcc a 10M',
+      'R2 a b 1MEG',
+      'R3 b 0 4.7kohm',
+      'C1 a 0 100nF',
+      'C2 b 0 1e-6',
+      'C3 b 0 .1',
+      '.control',
+      'run',
+      'let gain = v(b) / v(a)',
+      'set color0=white',
+      'plot v(a) v(b)',
+      '.endc',
+      '.end',
+    ].join('\n'),
+  );
+  const values = Object.fromEntries(read.reading.parts.map((p) => [p.ref, p.value]));
+  assert.deepEqual(values, { R1: '10m', R2: '1M', R3: '4.7k', C1: '100nF', C2: '1u', C3: '.1' });
+  assert.deepEqual(read.flags, []);
 });

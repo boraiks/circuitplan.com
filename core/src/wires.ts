@@ -173,6 +173,9 @@ export interface FileReading {
   flags: string[];
   // Something that was done and is worth knowing.
   notes: string[];
+  // Parts the file has that were left out because their legs aren't known: the circuit can't be
+  // built without them until the student adds them.
+  left?: string[];
   // The drawing's proportions, for the layout.
   size: { width: number; height: number };
 }

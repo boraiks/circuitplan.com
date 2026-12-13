@@ -3,9 +3,12 @@
 // so each one is reported, never silently fixed.
 
 import { batteryIssues } from './battery.ts';
+import { boardFed, withBoardPower } from './boards.ts';
+import type { Catalog } from './catalog.ts';
 import { CIRCUIT_FORMAT, GENERIC_PINS, parsePinRef } from './circuit.ts';
 import type { Circuit, Part } from './circuit.ts';
 import { isUnnamed } from './devices.ts';
+import { listed } from './naming.ts';
 import { isGateName } from './symbols.ts';
 import { parseValue } from './values.ts';
 
@@ -25,7 +28,9 @@ export type IssueCode =
   | 'UNCONNECTED_PIN'
   | 'SHORTED_PART'
   | 'BATTERY_CLASH'
-  | 'LOOSE_BATTERY';
+  | 'LOOSE_BATTERY'
+  | 'NO_GROUND'
+  | 'TOO_MANY_SUPPLIES';
 
 export interface Issue {
   code: IssueCode;
@@ -165,5 +170,30 @@ export function validateCircuit(circuit: Circuit, catalog: PinCatalog): Issue[] 
   // A battery left in the circuit is one that couldn't be turned into supplies (battery.ts).
   issues.push(...batteryIssues(circuit));
 
+  return issues;
+}
+
+// What the breadboard's rails can take: one ground, and two supplies besides it, of which one may
+// be minus (place.ts). A lower supply a controller board gives next to its 5 V takes no rail. A
+// battery that is still a part is one its own issues are about.
+export function supplyIssues(drawn: Circuit, catalog: Catalog): Issue[] {
+  if (drawn.parts.length === 0) return [];
+  const c = withBoardPower(drawn, catalog);
+  if (c.parts.some((p) => p.kind === 'battery')) return [];
+  const fed = boardFed(c, catalog);
+  const say = (list: { volts: number }[]) => listed(list.map((s) => `${s.volts > 0 ? '+' : ''}${s.volts} V`));
+  const pos = c.supplies
+    .filter((s) => s.volts > 0)
+    .sort((a, b) => b.volts - a.volts)
+    .filter((s, i) => i === 0 || !fed.has(s.net));
+  const gnd = c.supplies.filter((s) => s.volts === 0);
+  const neg = c.supplies.filter((s) => s.volts < 0);
+  const issues: Issue[] = [];
+  if (gnd.length === 0) issues.push({ code: 'NO_GROUND', message: 'Nothing goes to ground (0 V), and the board needs it. Wire what goes to 0 V on your schematic to ground.' });
+  if (gnd.length > 1) issues.push({ code: 'NO_GROUND', message: `${listed(gnd.map((s) => s.net))} are each ground (0 V), on wires that are not joined. Join them into one ground.` });
+  if (neg.length > 1) issues.push({ code: 'TOO_MANY_SUPPLIES', message: `The board has room for one minus supply, and this circuit has ${say(neg)}. Change it so it needs one of them.` });
+  else if (pos.length + neg.length > 2) {
+    issues.push({ code: 'TOO_MANY_SUPPLIES', message: `The board has room for two supplies besides ground, and this circuit has ${say([...pos, ...neg])}. Change it so it needs two of them: a regulator can make one voltage from another.` });
+  }
   return issues;
 }

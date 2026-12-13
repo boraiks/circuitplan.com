@@ -433,7 +433,8 @@ export function readKicad(text: string, title: string, catalog: Catalog = NO_CAT
       shared = true;
     } else seen.set(p.ref, [...before, p]);
   }
-  if (missing.size) flags.push(`The file has no copy of the symbol${missing.size === 1 ? '' : 's'} ${[...missing].join(', ')}, so ${missing.size === 1 ? 'that part was' : 'those parts were'} left out. Save the schematic again in KiCad and open it here.`);
+  const left: string[] = [];
+  if (missing.size) left.push(`The file has no copy of the symbol${missing.size === 1 ? '' : 's'} ${[...missing].join(', ')}, so ${missing.size === 1 ? 'that part was' : 'those parts were'} left out. Save the schematic again in KiCad and open it here.`);
   if (!placed.some((p) => !p.lib.power)) throw new ImportError('There are no parts in this schematic.');
   // A sheet of a KiCad 6 or 7 project keeps no names of its own: they are in the top sheet.
   const keepsNames = sheets.length > 0 || !!list(root, 'symbol_instances') || !!list(root, 'sheet_instances') || lists(root, 'symbol').some((s) => list(s, 'instances'));
@@ -731,6 +732,6 @@ export function readKicad(text: string, title: string, catalog: Catalog = NO_CAT
     if (marks.has(r)) net.marks = marks.get(r);
     nets.push(net);
   }
-  if (parts.size === 0) throw new ImportError(flags.length ? flags.join(' ') : 'None of the parts in this schematic can be built.');
-  return { reading: { title, parts: [...parts.values()], nets, supplies }, flags, notes, size: spread.size };
+  if (parts.size === 0) throw new ImportError(flags.length + left.length ? [...flags, ...left].join(' ') : 'None of the parts in this schematic can be built.');
+  return { reading: { title, parts: [...parts.values()], nets, supplies }, flags, notes, left, size: spread.size };
 }

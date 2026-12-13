@@ -26,7 +26,9 @@ const stem = (name: string) => name.replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, 
 
 export type FileKind = 'LTspice' | 'KiCad' | 'SPICE';
 
-export function importSchematic(files: OpenedFile[], catalog: Catalog): ReadingResult & { from: FileKind } {
+// Left: parts of the file that were left out because their legs aren't known. The circuit can't be
+// built as drawn until the student adds them.
+export function importSchematic(files: OpenedFile[], catalog: Catalog): ReadingResult & { from: FileKind; left: string[] } {
   const main = files.filter((f) => /\.(asc|kicad_sch)$/i.test(f.name));
   // A netlist only when the schematic it came from isn't there too: that says more.
   const spice = main.length ? [] : files.filter((f) => isNetlistFile(f.name) || isModelFile(f.name));
@@ -41,17 +43,19 @@ export function importSchematic(files: OpenedFile[], catalog: Catalog): ReadingR
   else if (from === 'KiCad') read = readKicad(file.text, stem(file.name), catalog);
   else read = readLtspice(file.text, stem(file.name), Object.fromEntries(files.filter((f) => /\.asy$/i.test(f.name)).map((f) => [f.name, f.text])));
 
+  const left = read.left ?? [];
   let result: ReadingResult;
   try {
     result = checkReading(read.reading, catalog, read.size);
   } catch (e) {
-    if (e instanceof ReadingError) throw new ImportError([...read.flags, e.message].join(' '));
+    if (e instanceof ReadingError) throw new ImportError([...read.flags, ...left, e.message].join(' '));
     throw e;
   }
   return {
     ...result,
     notes: [...read.flags, ...read.notes, ...result.notes],
-    unclear: result.unclear + read.flags.length,
+    unclear: result.unclear + read.flags.length + left.length,
     from,
+    left,
   };
 }

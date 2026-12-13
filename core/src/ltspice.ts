@@ -7,6 +7,7 @@
 // what a part is, and which catalog part it becomes, is decided by checkReading() as for a photo.
 
 import type { ReadNet, ReadPart, ReadPin, ReadSupply } from './reading.ts';
+import { spiceValue } from './values.ts';
 import { dcVolts, ImportError, joinWires, keyOf, rotationOf, spreadOver, supplyName, voltagesFrom } from './wires.ts';
 import type { DcSource, FileReading, Point, Segment } from './wires.ts';
 
@@ -78,6 +79,8 @@ const OPAMP_ENDS: Record<string, string> = { 'IN+': '+', NONINVIN: '+', '+': '+'
 // Values a symbol has before anyone types one.
 const DEFAULT_VALUES = new Set(['R', 'C', 'L', 'D', 'V', 'I', 'NPN', 'PNP', 'NMOS', 'PMOS', 'NJF', 'PJF', 'OPAMP', 'OPAMP2']);
 const COLOURS = new Set(['red', 'green', 'blue', 'yellow', 'white', 'orange', 'amber', 'pink', 'purple', 'violet', 'uv', 'ir', 'infrared', 'warm white', 'rgb']);
+// Parts whose value LTspice reads as a number, in its own letters.
+const PASSIVE = new Set(['resistor', 'capacitor', 'capacitor-polarized', 'inductor', 'potentiometer']);
 
 // Where a pin at (x, y) in the symbol lands when the symbol is placed at (ox, oy), turned by R
 // or mirrored by M first and then turned. Checked against wires in real LTspice files.
@@ -201,12 +204,12 @@ function endLabel(role: Extract<Role, { is: 'part' }>, pinName: string): string 
   }
 }
 
-// A value as the reading writes it: the first word, "Meg" as M. A parameter ({R}) is no value.
+// A value as it is in the file: the first word. A parameter ({R}) is no value.
 function cleanValue(raw: string | undefined): { value?: string; param?: string } {
   const v = (raw ?? '').trim();
   if (!v) return {};
   if (v.startsWith('{')) return { param: v };
-  const first = v.split(/\s+/)[0].replace(/meg/i, 'M');
+  const first = v.split(/\s+/)[0];
   return DEFAULT_VALUES.has(first.toUpperCase()) ? {} : { value: first };
 }
 
@@ -399,7 +402,7 @@ export function readLtspice(text: string, title: string, symbolFiles: Record<str
     } else if (role.kind === 'ic' || role.kind === 'gate' || role.kind === 'transistor' || role.kind === 'mosfet' || role.kind === 'jfet') {
       const number = value ?? (role.kind === 'ic' ? baseName(p.symbol).toUpperCase() : undefined);
       if (number) part.partNumber = number;
-    } else if (value) part.value = value;
+    } else if (value) part.value = PASSIVE.has(role.kind) ? (spiceValue(value) ?? value.replace(/meg/i, 'M')) : value;
 
     const at = p.def.pins.map((pin) => ({ pin, at: p.at(pin) }));
     if (at.length === 2 && role.kind !== 'gate' && role.kind !== 'ic') {
@@ -427,10 +430,11 @@ export function readLtspice(text: string, title: string, symbolFiles: Record<str
     }
   });
 
+  const left: string[] = [];
   for (const [symbol, list] of unknown) {
     // LTspice's own symbols are in its lib\sym folder, in a subfolder named as in the file.
     const folder = symbol.includes('\\') ? `\\${symbol.slice(0, symbol.lastIndexOf('\\'))}` : '';
-    flagsOut.push(
+    left.push(
       `The LTspice symbol ${symbol} (${list.join(', ')}) has pins CircuitPlan doesn't know, so ${list.length === 1 ? 'that part was' : 'those parts were'} left out. ` +
         `To read ${list.length === 1 ? 'it' : 'them'}, open the .asc again together with ${shortName(symbol)}.asy: LTspice keeps its symbols in lib\\sym${folder} ` +
         `(on Windows usually in AppData\\Local\\LTspice); a symbol you were given comes with the schematic.`,
@@ -468,9 +472,9 @@ export function readLtspice(text: string, title: string, symbolFiles: Record<str
     if (marks.has(key)) net.marks = marks.get(key);
     nets.push(net);
   }
-  if (parts.length === 0) throw new ImportError(flagsOut.length ? flagsOut.join(' ') : 'None of the parts in this schematic can be built.');
+  if (parts.length === 0) throw new ImportError(flagsOut.length + left.length ? [...flagsOut, ...left].join(' ') : 'None of the parts in this schematic can be built.');
 
-  return { reading: { title, parts, nets, supplies }, flags: flagsOut, notes, size: spread.size };
+  return { reading: { title, parts, nets, supplies }, flags: flagsOut, notes, left, size: spread.size };
 }
 
 // Which side of a box each pin is drawn on, top to bottom and left to right.

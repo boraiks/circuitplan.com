@@ -9,7 +9,7 @@ import type { FileKind } from '../../../core/src/import.ts';
 import { listed } from '../../../core/src/naming.ts';
 import { circuitsIn, only } from '../../../core/src/split.ts';
 import { buildWith, describeChoice, missingChips, needsAdapter, swapChip } from '../../../core/src/stand-in.ts';
-import { validateCircuit } from '../../../core/src/validate.ts';
+import { supplyIssues, validateCircuit } from '../../../core/src/validate.ts';
 import { catalog } from '../data.ts';
 import { FinishTick } from '../FinishTick.tsx';
 import { isUpright } from '../phone.ts';
@@ -48,8 +48,10 @@ interface Props {
   shared?: boolean;
   // It was read from an LTspice or KiCad file, or a SPICE netlist, rather than a photo.
   file?: FileKind;
-  // A note answered.
-  onReading?: (change: { notes?: string[] }) => void;
+  // What the file had that couldn't be brought in, until the student adds it or builds without it.
+  left?: string[];
+  // A note answered, or a part left out that the student has dealt with.
+  onReading?: (change: { notes?: string[]; left?: string[] }) => void;
 }
 
 const NUMBER: Record<number, string> = { 2: 'Two', 3: 'Three', 4: 'Four' };
@@ -70,7 +72,7 @@ const VIEWS: { id: Views; label: string }[] = [
   { id: 'photo', label: 'Photo' },
 ];
 
-export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, example, notes, demo, shared, file, onReading }: Props) {
+export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, example, notes, demo, shared, file, left, onReading }: Props) {
   const [views, setViews] = useState<Views>('both');
   const [dangerOk, setDangerOk] = useState(false);
   const [blocked, setBlocked] = useState('');
@@ -102,6 +104,11 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     const supply = circuit.supplies.find((s) => s.net === d.name);
     return part ? !!part.value && d.seen.includes(part.value) : !!supply && d.seen.some((s) => parseFloat(s) === supply.volts);
   });
+  // Parts of the file that were left out, and the parts there were when the screen opened.
+  const [leftDone, setLeftDone] = useState<string[]>([]);
+  const leftOut = (left ?? []).filter((t) => !leftDone.includes(t));
+  const [atStart] = useState(() => circuit.parts.map((p) => p.ref));
+  const added = circuit.parts.some((p) => !atStart.includes(p.ref));
   // A note about a part that is gone says nothing any more.
   const shownNotes = (notes ?? []).filter((n) => !twoWays.some((d) => d.note === n)).filter((n) => {
     const ref = /^([A-Z]+\d+)(?=[ ,])/.exec(n)?.[1];
@@ -109,7 +116,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   });
   const missing = useMemo(() => missingChips(circuit, catalog), [circuit]);
   const adapters = useMemo(() => needsAdapter(circuit, catalog), [circuit]).filter((a) => !onAdapter.includes(a.chip.id));
-  const issues = useMemo(() => validateCircuit(circuit, catalog), [circuit]);
+  const issues = useMemo(() => [...validateCircuit(circuit, catalog), ...supplyIssues(circuit, catalog)], [circuit]);
   const checks = useMemo(() => electricalChecks(circuit, catalog), [circuit]);
   const [askKey, setAskKey] = useState<string>();
   // A part that is looked at again.
@@ -128,7 +135,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const pieces = drawing.parts.filter((g) => !g.key.endsWith('/power')).sort(inOrder);
   const open = pieces.filter((g) => same[g.key] !== stateOf(g));
   // A question about what is being built at all comes first.
-  const waiting = doubts.length > 0 || twoWays.length > 0 || (separate.length > 1 && !both) || missing.length > 0 || adapters.length > 0;
+  const waiting = doubts.length > 0 || twoWays.length > 0 || leftOut.length > 0 || (separate.length > 1 && !both) || missing.length > 0 || adapters.length > 0;
   const asked = waiting || selection || joining || adding ? undefined : (pieces.find((g) => g.key === againKey) ?? open.find((g) => g.key === askKey) ?? open[0]);
   // A part asked about which way round it goes is shown like one asked about.
   const turning = doubts.find((d) => d.turn);
@@ -153,7 +160,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     edit(next);
     if (Object.keys(kept).length) onSame({ ...same, ...kept });
     // An edit clears what stopped the build; the list stays until nothing in it is left.
-    if (was && validateCircuit(next, catalog).length) setBlocked(was);
+    if (was && [...validateCircuit(next, catalog), ...supplyIssues(next, catalog)].length) setBlocked(was);
   };
   const typed = typing ? pieces.find((g) => g.part.ref === typing) : undefined;
   const fix = (g: PartGeo) => {
@@ -235,6 +242,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const build = () => {
     if (doubts.length) return setBlocked(doubts[0].turn ? 'Decide which way round the highlighted part goes first.' : 'Decide on the highlighted wire first.');
     if (twoWays.length) return setBlocked('Pick what your schematic shows first.');
+    if (leftOut.length) return setBlocked('Add what was left out first, or choose to build without it.');
     if (issues.length) return setBlocked('Fix the problems listed above first.');
     // Danger means a part could be damaged at power on: ask once more before building.
     if (checks.some((x) => x.severity === 'danger') && !dangerOk) {
@@ -251,6 +259,10 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     else if (!part) edit(setSupplyVolts(circuit, d.name, parseFloat(choice)));
     setAnswered([...answered, d.note]);
     onReading?.({ notes: (notes ?? []).filter((n) => n !== d.note) });
+  };
+  const leftDealt = (text: string) => {
+    setLeftDone([...leftDone, text]);
+    onReading?.({ left: (left ?? []).filter((t) => t !== text) });
   };
 
   const addNew = ({ kind, value, entry }: NewPart) => {
@@ -476,6 +488,30 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
                   {s}
                 </button>
               ))}
+            </div>
+          </div>
+        ))}
+
+        {!editing && leftOut.map((text) => (
+          <div key={text} className="doubt" role="alert">
+            <div>
+              <strong>Not all of your file is here</strong>
+              <div>{text} The circuit is not complete without it.</div>
+            </div>
+            <div className="doubt-actions">
+              <button
+                className="btn"
+                onClick={() => {
+                  select(undefined);
+                  setAdding(true);
+                  toDrawing();
+                }}
+              >
+                Add a part
+              </button>
+              <button className="btn" onClick={() => leftDealt(text)}>
+                {added ? 'It is added' : 'Build without it'}
+              </button>
             </div>
           </div>
         ))}

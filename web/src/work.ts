@@ -9,7 +9,7 @@ import type { Circuit } from '../../core/src/circuit.ts';
 import type { FileKind } from '../../core/src/import.ts';
 import type { WireStyle } from '../../core/src/place.ts';
 import type { Catalog } from '../../core/src/catalog.ts';
-import { validateCircuit } from '../../core/src/validate.ts';
+import { supplyIssues, validateCircuit } from '../../core/src/validate.ts';
 import type { PreparedImage } from './read/image.ts';
 
 export interface Work {
@@ -18,8 +18,9 @@ export interface Work {
   passed: boolean;
   // What the reading step had to say, and whether the circuit came from the demo reader, from
   // someone else's link, from an LTspice, KiCad or netlist file, or is drawn by the student.
-  // Nothing for one of our own.
-  reading: { notes: string[]; demo: boolean; shared?: boolean; drawn?: boolean; file?: FileKind } | null;
+  // Nothing for one of our own. Left: what a file had that couldn't be brought in, until the
+  // student has added it or chosen to build without it.
+  reading: { notes: string[]; demo: boolean; shared?: boolean; drawn?: boolean; file?: FileKind; left?: string[] } | null;
   // The parts found the same as on the student's schematic, and what they were joined to then.
   same?: Record<string, string>;
 }
@@ -64,7 +65,7 @@ export function keptWork(catalog: Catalog): Work | null {
   if (work?.circuit?.format !== CIRCUIT_FORMAT) return null;
   try {
     // It may be from before an update of the site.
-    const sound = validateCircuit(work.circuit, catalog).length === 0 && !work.circuit.doubts?.length;
+    const sound = validateCircuit(work.circuit, catalog).length === 0 && supplyIssues(work.circuit, catalog).length === 0 && !work.circuit.doubts?.length;
     return { circuit: work.circuit, passed: work.passed && sound, reading: work.reading ?? null, same: work.same ?? {} };
   } catch {
     return null;
