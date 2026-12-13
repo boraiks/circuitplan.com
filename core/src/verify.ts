@@ -15,7 +15,7 @@ import type { Catalog } from './catalog.ts';
 import { bodyOf, coveredHoles, isBeside, pinHole } from './packages.ts';
 import { MOUNTS } from './mounting.ts';
 import { footprintGap, lineCrosses, partFootprint } from './bodies.ts';
-import { ALL_ROWS, flatLine, halfOf, hole, holeDistance, holeName, holesBetween, inBounds, isRailHoleColumn, pointKey, rowY } from './board.ts';
+import { ALL_ROWS, flatLine, halfOf, hole, holeDistance, holeName, holesBetween, inBounds, isRailHoleColumn, pointKey, RAILS, RAIL_BREAK, railEnd, railHole, railSide, rowY } from './board.ts';
 import type { Corner, Point, RailName } from './board.ts';
 import type { Placement } from './place.ts';
 
@@ -65,15 +65,17 @@ class UnionFind {
   }
 }
 
-// The electrical node a point belongs to: a strip of five holes, a whole rail, or a socket.
-const nodeOf = (p: Point): string => (p.kind === 'hole' ? `strip:${halfOf(p.row)}:${p.col}` : p.kind === 'rail' ? `rail:${p.rail}` : `socket:${p.ref}.${p.pin}`);
-
 export function verifyPlacement(drawn: Circuit, catalog: Catalog, placement: Placement): PlacementIssue[] {
   // A wire joined to a controller board's 5 V or ground pin is a supply, drawn as one or not.
   const circuit = withBoardPower(drawn, catalog);
   const issues: PlacementIssue[] = [];
   const add = (code: PlacementIssueCode, message: string) => issues.push({ code, message });
   const board = placement.board;
+  // The electrical node a point belongs to: a strip of five holes, a rail, or a socket. Each half of
+  // a rail is a node of its own, as on the boards whose rails stop in the middle: what is right
+  // there is right on a board whose rails run on.
+  const nodeOf = (p: Point): string =>
+    p.kind === 'hole' ? `strip:${halfOf(p.row)}:${p.col}` : p.kind === 'rail' ? `rail:${p.rail}:${railSide(board, p.col)}` : `socket:${p.ref}.${p.pin}`;
 
   // Every inserted lead, wire end and chip pin, with a label for messages.
   const inserted: { point: Point; label: string }[] = [];
@@ -250,7 +252,8 @@ export function verifyPlacement(drawn: Circuit, catalog: Catalog, placement: Pla
   for (const { point, label } of inserted) {
     const key = pointKey(point);
     if (!inBounds(board, point)) add('OUT_OF_BOUNDS', `${label} is off the board at ${key}.`);
-    if (point.kind === 'rail' && !isRailHoleColumn(point.col)) add('OUT_OF_BOUNDS', `${label} goes into ${point.rail} next to column ${point.col}, where the rail has no hole.`);
+    if (point.kind === 'rail' && !isRailHoleColumn(board, point.col)) add('OUT_OF_BOUNDS', `${label} goes into ${point.rail} next to column ${point.col}, where the rail has no hole.`);
+    if (board.splitRails && point.kind === 'rail' && point.col > RAIL_BREAK.left && point.col < RAIL_BREAK.right) add('OUT_OF_BOUNDS', `${label} goes into ${point.rail} next to column ${point.col}, where many boards have the break in it.`);
     const prev = taken.get(key);
     if (prev) add('HOLE_TAKEN', `${label} and ${prev} share ${key}.`);
     taken.set(key, label);
@@ -263,7 +266,7 @@ export function verifyPlacement(drawn: Circuit, catalog: Catalog, placement: Pla
   // with something in it, or under a body; never along another flat wire. Into a rail, straight
   // out of it at one of its holes, past the other rail's hole in that column, which stays empty.
   // A part lying flat goes in after the wires, so one may pass under it: straight across it,
-  // without bending there.
+  // without bending there. One from a rail to the same rail lies straight along it.
   const LANE_YS = new Set([-1, 5.5, 12]);
   const rowAt = new Map(ALL_ROWS.map((r) => [rowY(r), r]));
   const pieces: { id: string; a: Corner; b: Corner }[] = [];
@@ -278,10 +281,19 @@ export function verifyPlacement(drawn: Circuit, catalog: Catalog, placement: Pla
       if (!Number.isInteger(c.col) || c.col < 1 || c.col > board.columns || !(rowAt.has(c.y) || LANE_YS.has(c.y))) add('FLAT_WIRE', `${label} bends off the holes and lanes of the board.`);
     }
     const line = flatLine(j.from, j.path, j.to);
-    const ends = [
-      [j.from, line[1]],
-      [j.to, line[line.length - 2]],
-    ] as const;
+    const along = j.from.kind === 'rail' && j.to.kind === 'rail' && j.from.rail === j.to.rail && !j.path.length;
+    if (along && j.from.kind === 'rail') {
+      for (let c = Math.min(j.from.col, j.to.col) + 1; c < Math.max(j.from.col, j.to.col); c++) {
+        const key = pointKey(railHole(j.from.rail, c));
+        if (taken.has(key)) add('FLAT_WIRE', `${label} lies over ${key}, where ${taken.get(key)} goes.`);
+      }
+    }
+    const ends = along
+      ? []
+      : ([
+          [j.from, line[1]],
+          [j.to, line[line.length - 2]],
+        ] as const);
     for (const [end, next] of ends) {
       if (end.kind !== 'rail') continue;
       if (next.col !== end.col) add('FLAT_WIRE', `${label} doesn't come straight out of ${end.rail}.`);
@@ -373,7 +385,14 @@ export function verifyPlacement(drawn: Circuit, catalog: Catalog, placement: Pla
   const uf = new UnionFind();
   for (const j of placement.jumpers) uf.union(nodeOf(j.from), nodeOf(j.to));
   for (const [a, b] of joins) uf.union(a, b);
-  for (const lead of placement.supplies) if (!lead.by) uf.union(`supply:${lead.net}`, nodeOf({ kind: 'rail', rail: lead.rail, col: 1 }));
+  if (!board.splitRails) for (const rail of RAILS) uf.union(nodeOf(railHole(rail, board.railStart)), nodeOf(railHole(rail, railEnd(board))));
+  // A lead clips onto its rail on a side where there is a wire in it. With wires on both sides, one
+  // of those has to join them.
+  for (const lead of placement.supplies) {
+    if (lead.by) continue;
+    const there = placement.jumpers.flatMap((j) => [j.from, j.to]).find((p) => p.kind === 'rail' && p.rail === lead.rail);
+    uf.union(`supply:${lead.net}`, nodeOf(there ?? railHole(lead.rail, board.railStart)));
+  }
 
   const netRoot = new Map<string, string>();
   for (const net of circuit.nets) {

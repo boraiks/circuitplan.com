@@ -52,8 +52,8 @@ export interface Hole {
   row: RowLetter;
 }
 
-// Rail holes are indexed by the column they sit next to. Real rails leave a gap after every
-// fifth hole; drawing them at their true positions is the renderer's job.
+// Rail holes are indexed by the column they sit next to. Not every column has one: the board says
+// which do (isRailHoleColumn).
 export interface RailHole {
   kind: 'rail';
   rail: RailName;
@@ -75,17 +75,6 @@ export interface Socket {
 
 export type Point = Hole | RailHole | Socket;
 
-// Real rails leave a gap after every fifth hole: no rail hole sits next to columns 6, 12, 18 and on.
-export const isRailHoleColumn = (col: number): boolean => (col - 1) % 6 !== 5;
-
-// The column of the nearest real rail hole.
-export function railColumn(col: number): number {
-  for (let d = 0; ; d++) {
-    if (isRailHoleColumn(col + d)) return col + d;
-    if (isRailHoleColumn(col - d)) return col - d;
-  }
-}
-
 export const hole = (col: number, row: RowLetter): Hole => ({ kind: 'hole', col, row });
 export const railHole = (rail: RailName, col: number): RailHole => ({ kind: 'rail', rail, col });
 
@@ -99,10 +88,75 @@ export interface BoardProfile {
   id: string;
   name: string;
   columns: number;
+  // Each rail is railGroups groups of five holes, with a hole's room between two groups, its first
+  // hole next to column railStart.
+  railStart: number;
+  railGroups: number;
+  // Long enough for its rails to stop halfway, as they do on many boards.
+  splitRails?: boolean;
 }
 
-export const FULL_830: BoardProfile = { id: 'full-830', name: 'Full size, 830 holes', columns: 63 };
-export const HALF_400: BoardProfile = { id: 'half-400', name: 'Half size, 400 holes', columns: 30 };
+// 630 holes in the strips and 50 in each rail. The rails are centred along the board: their first
+// hole is next to column 3 and their last next to column 61.
+export const FULL_830: BoardProfile = { id: 'full-830', name: 'Full size, 830 holes', columns: 63, railStart: 3, railGroups: 10, splitRails: true };
+// 300 holes in the strips and 25 in each rail, the first next to column 1.
+export const HALF_400: BoardProfile = { id: 'half-400', name: 'Half size, 400 holes', columns: 30, railStart: 1, railGroups: 5 };
+
+// The column next to a rail's last hole.
+export const railEnd = (board: BoardProfile): number => board.railStart + board.railGroups * 6 - 2;
+
+// Whether a rail has a hole next to this column: not past its ends, nor in the room after every
+// fifth hole.
+export const isRailHoleColumn = (board: BoardProfile, col: number): boolean =>
+  Number.isInteger(col) && col >= board.railStart && col <= railEnd(board) && (col - board.railStart) % 6 !== 5;
+
+// The columns a rail has holes next to, from left to right.
+export const railColumns = (board: BoardProfile): number[] =>
+  Array.from({ length: board.columns }, (_, i) => i + 1).filter((c) => isRailHoleColumn(board, c));
+
+// The column of the nearest real rail hole.
+export function railColumn(board: BoardProfile, col: number): number {
+  for (let d = 0; d <= board.columns; d++) {
+    if (isRailHoleColumn(board, col + d)) return col + d;
+    if (isRailHoleColumn(board, col - d)) return col - d;
+  }
+  return col;
+}
+
+// The middle of a rail, where it stops on the boards whose rails do: on the full-size board the room
+// between its fifth and sixth groups of holes, by column 32.
+export const railMiddle = (board: BoardProfile): number => board.railStart + board.railGroups * 3 - 1;
+
+// On many long boards each rail is two, with a break halfway; on others it runs on. Where the break
+// is differs by a hole or two between makers (their rails start next to column 1, 2 or 3), but next
+// to these two columns there is a hole on every board, one on each side of it: on the board here in
+// the fifth group (27-31) and the sixth (33-37). So a rail used on both sides gets a wire from the
+// one to the other, and nothing else goes into the rails from here to there: that is right on
+// either kind of board.
+export const RAIL_BREAK = { left: 29, right: 34 } as const;
+export const nearBreak = (board: BoardProfile, col: number): boolean => !!board.splitRails && col >= RAIL_BREAK.left && col <= RAIL_BREAK.right;
+export type RailSide = 'left' | 'right';
+// Which half of a rail that stops in the middle a column is in.
+export const railSide = (board: BoardProfile, col: number): RailSide => (col < railMiddle(board) ? 'left' : 'right');
+
+// The pieces of the red and blue lines printed along a rail, in columns from left to right, each
+// from two holes' room before its first hole to two past its last, but never more than half a
+// pitch past the outer columns: the board ends a pitch and a half past them, and the + or - printed
+// past each end of a line needs the room between. On a long board each line stops in the middle, as
+// on the boards whose rails do: a little past the last hole before the middle and before the first
+// one after it.
+const LINE_END = 2;
+const LINE_MOST = 0.5;
+const LINE_PAST = 0.3;
+export function railLines(board: BoardProfile): [number, number][] {
+  const ends: [number, number] = [Math.max(board.railStart - LINE_END, 1 - LINE_MOST), Math.min(railEnd(board) + LINE_END, board.columns + LINE_MOST)];
+  if (!board.splitRails) return [ends];
+  const middle = railMiddle(board);
+  return [
+    [ends[0], middle - 1 + LINE_PAST],
+    [middle + 1 - LINE_PAST, ends[1]],
+  ];
+}
 
 // A socket is never on the breadboard.
 export const inBounds = (board: BoardProfile, p: Point): boolean =>

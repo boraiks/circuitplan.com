@@ -117,6 +117,7 @@ class Heap {
 }
 
 export class FlatRouter {
+  private readonly board: BoardProfile;
   private readonly cols: number;
   // Grid nodes under a body, which no wire can lie under.
   private readonly underBody: Uint8Array;
@@ -135,6 +136,7 @@ export class FlatRouter {
   // flat, which a wire may pass under.
   constructor(board: BoardProfile, over: (p: Point) => number | undefined, bodies: Footprint[], lying: readonly (readonly [Hole, Hole])[] = []) {
     this.over = over;
+    this.board = board;
     this.cols = board.columns;
     this.underBody = new Uint8Array(LANES.length * (this.cols + 1));
     for (let lane = 0; lane < LANES.length; lane++) {
@@ -174,7 +176,7 @@ export class FlatRouter {
   private endOf(p: Point): { node: number; dir?: Dir } | undefined {
     if (p.kind === 'hole') return { node: this.node(p.col, laneOfRow(p.row)) };
     if (p.kind === 'rail') {
-      if (!isRailHoleColumn(p.col)) return undefined;
+      if (!isRailHoleColumn(this.board, p.col)) return undefined;
       return railHalf(p.rail) === 'top' ? { node: this.node(p.col, TOP_LANE), dir: 2 } : { node: this.node(p.col, BOTTOM_LANE), dir: 3 };
     }
     return undefined;

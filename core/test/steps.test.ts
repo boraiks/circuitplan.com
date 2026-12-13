@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { resistorBands } from '../src/bands.ts';
 import { flatLine, holeName, railY } from '../src/board.ts';
 import type { RailOrder } from '../src/board.ts';
@@ -146,6 +147,25 @@ const multivibrator: Circuit = {
     { name: 'GND', pins: ['Q1.E', 'Q2.E', 'R7.2'] },
   ],
 };
+
+test('the wires across the middle come right after the rails are joined, and say when they can be left out', () => {
+  const circuit: Circuit = JSON.parse(readFileSync(new URL('../../fixtures/stress/clock-module.json', import.meta.url), 'utf8'));
+  for (const wires of ['jumper', 'flat'] as const) {
+    const all = buildSteps(circuit, catalog, placeCircuit(circuit, catalog, undefined, { wires }));
+    const at = all.flatMap((s, i) => (s.title.endsWith('in the middle') ? [i] : []));
+    assert.deepEqual(
+      at.map((i) => all[i].title),
+      ['Join the top red rail in the middle', 'Join the top blue rail in the middle', 'Join the bottom red rail in the middle', 'Join the bottom blue rail in the middle'],
+    );
+    assert.equal(at[3] - at[0], 3);
+    assert.equal(all[at[0] - 1].title, 'Join the blue rails');
+    for (const i of at) assert.ok(all[i].notes.some((n) => n.includes('leave this wire out')));
+    assert.ok(all.find((s) => s.title === 'Power on')!.notes.includes('Any hole along the same rail works.'));
+  }
+  // A short circuit has no such wire, so only its own half of the rail works.
+  assert.ok(!steps().some((s) => s.title.endsWith('in the middle')));
+  assert.ok(steps().find((s) => s.title === 'Power on')!.notes.includes('Any hole along the same rail works, on the same half of the board.'));
+});
 
 test('flat wires are listed in the order the 3D view lays them, so a wire that crosses another goes in after it', () => {
   const placement = placeCircuit(multivibrator, catalog, undefined, { wires: 'flat' });

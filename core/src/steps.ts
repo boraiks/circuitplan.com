@@ -18,12 +18,13 @@ import type { BandColor } from './bands.ts';
 import { lineCrosses, partFootprint } from './bodies.ts';
 import { expected } from './expect.ts';
 import type { LedBehaviour } from './expect.ts';
-import { leadEnds } from './leads.ts';
+import { leadEnds, reachOf } from './leads.ts';
 import type { LeadEnd } from './leads.ts';
 import { compareRefs, MOUNTS } from './mounting.ts';
 import { listed } from './naming.ts';
 import { bodyOf } from './packages.ts';
 import type { BesidePackage, PackageType } from './packages.ts';
+import { joinsRails } from './place.ts';
 import type { Placement, PlacedJumper } from './place.ts';
 import { capacitance, formatFarads, formatHenries, formatOhms, parseValue } from './values.ts';
 
@@ -190,7 +191,7 @@ function liesUnder(j: PlacedJumper, a: Hole, b: Hole): boolean {
 export function wireOrder(jumpers: readonly PlacedJumper[]): PlacedJumper[] {
   const byColumn = (a: PlacedJumper, b: PlacedJumper) => a.from.col - b.from.col || a.to.col - b.to.col;
   const of = (purpose: PlacedJumper['purpose']) => jumpers.filter((j) => j.purpose === purpose);
-  return [...of('rail-bridge'), ...of('rail-tap').sort(byColumn), ...of('link').sort(byColumn)];
+  return [...of('rail-bridge'), ...of('rail-join'), ...of('rail-tap').sort(byColumn), ...of('link').sort(byColumn)];
 }
 
 // Rails: the order of the rails on the student's board, which the length of a flat wire depends on.
@@ -275,6 +276,24 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     });
   }
 
+  // Then the rails whose two halves are both in use: on many long boards they stop in the middle.
+  laid.filter((x) => x.purpose === 'rail-join').forEach((j, i) => {
+    steps.push({
+      group: 'Power',
+      title: `Join the ${pointLabel(j.from, placement).split(' (')[0]} in the middle`,
+      detail: wireDetail(j, placement, rails),
+      at: [`column ${j.from.col}`, `column ${j.to.col}`],
+      notes: [
+        ...(i === 0 ? ['On many long boards the rails stop halfway, where the red and blue lines have a gap. This wire carries the supply across.'] : []),
+        'No gap in the line on your board? Then you can leave this wire out.',
+        ...notesOf(j),
+      ],
+      item: { type: 'jumper', id: j.id },
+      need: wireItem(j, placement),
+      targets: [j.from, j.to],
+    });
+  });
+
   // A board beside the breadboard goes down first, so that its wires have somewhere to start.
   for (const b of placement.beside) {
     const entry = catalog.entry(b.part)!;
@@ -357,7 +376,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
   const wireSteps: BuildStep[] = [];
   const partSteps: BuildStep[] = [];
   const boardSteps: BuildStep[] = [];
-  for (const j of laid.filter((x) => x.purpose !== 'rail-bridge')) {
+  for (const j of laid.filter((x) => !joinsRails(x))) {
     const ends = [j.from, j.to];
     const what = ends.filter((p): p is Hole => p.kind === 'hole').map((h) => describeStrip(h)).filter(Boolean);
     const rail = ends.find((p) => p.kind === 'rail');
@@ -557,7 +576,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
       ...cells.joins.map((legs) => `Join ${listed(legs)}: the ${batteryWord} sit in a row, as in a battery holder.`),
       ...(boards.length ? [`Upload your program to ${listed(boards.map((ic) => ic.ref))} first: its pins do what the program says.`] : []),
       ...minusRails.filter(({ rail }) => [...bench, ...cellLeads].some((s) => s.rail === rail)).map(({ rail, volts }) => `The ${volts} V lead goes to the ${railLabel(rail, placement).split(' (')[0]}, not to the blue rail next to it: on this board that red rail is the minus supply.`),
-      ...(leads.length ? ['Any hole along the same rail works.'] : []),
+      ...(leads.length ? [`Any hole along the same rail works${leads.every((l) => [1, placement.board.columns].every(reachOf(placement, l.at.rail))) ? '' : ', on the same half of the board'}.`] : []),
       ...(bench.length ? ['Leads that end in clips don\'t fit a hole: put a short wire in it and clip onto that.'] : []),
       ...(boards.length && bench.length ? ['Plug in the USB cable before you switch on the supply.'] : []),
       bench.length || boards.length || !cellLeads.length
@@ -606,6 +625,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
   if (placement.parts.some((p) => p.kind === 'led')) look.push('The long leg of each LED is where its step says.');
   if (placement.parts.some((p) => p.kind === 'photodiode' || p.kind === 'phototransistor')) look.push('The flat side of each light sensor is where its step says.');
   if (placement.parts.some((p) => p.kind === 'capacitor-polarized')) look.push('The stripe of each tall capacitor is on its minus leg, in the hole its step says.');
+  if (placement.jumpers.some((j) => j.purpose === 'rail-join')) look.push('Where the red and blue lines have a gap in the middle, a wire joins their two halves.');
   look.push('Every wire is pushed all the way in, and in the right hole.');
   steps.push({
     group: 'Check',

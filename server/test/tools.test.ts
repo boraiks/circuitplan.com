@@ -194,6 +194,21 @@ test('plan_breadboard gives a hole for every leg, the steps in words, and a link
   assert.deepEqual(await call('plan_breadboard', { circuit: blinker }), plan);
 });
 
+test('plan_breadboard joins the two halves of a rail used on both sides of the middle, and says when that wire can be left out', async () => {
+  const long = JSON.parse(fixture('stress/clock-module.json'));
+  const plan = await call('plan_breadboard', { circuit: long });
+  const joins = plan.wires.filter((w: { note?: string }) => w.note);
+  assert.equal(joins.length, 4);
+  for (const w of joins) {
+    assert.match(w.from, /^(top|bottom) (red|blue) rail .* by column 29$/);
+    assert.equal(w.to, w.from.replace(/29$/, '34'));
+    assert.match(w.note, /stops in the middle.*can be left out/);
+  }
+  assert.ok(plan.steps.some((s: string) => /^\d+\. Join the top red rail in the middle\. .*At column 29, column 34\. .*leave this wire out/.test(s)));
+  const { doubts: _, ...blinker } = circuitOf('ne555-blinker');
+  assert.ok(!(await call('plan_breadboard', { circuit: blinker })).wires.some((w: { note?: string }) => w.note));
+});
+
 test('plan_breadboard leaves out a drawing the site could not read, and keeps the link', async () => {
   const circuit = { ...LED({ a: 'D1.A', k: 'D1.K' }), layout: { parts: { R1: { x: 'left' } } } };
   const plan = await call('plan_breadboard', { circuit });

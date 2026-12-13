@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { HALF_400, isRailHoleColumn, railColumn, railHalf } from '../src/board.ts';
+import { HALF_400, isRailHoleColumn, nearBreak, railColumn, railHalf, railSide } from '../src/board.ts';
 import type { BoardProfile, Point } from '../src/board.ts';
 import { createCatalog } from '../src/catalog.ts';
 import type { Circuit } from '../src/circuit.ts';
@@ -21,7 +21,7 @@ function powerOf(circuit: Circuit, board?: BoardProfile) {
 
 // The columns with a wire in either rail of one half.
 const wiredIn = (p: Placement, half: 'top' | 'bottom') =>
-  p.jumpers.flatMap((j) => [j.from, j.to]).flatMap((e: Point) => (e.kind === 'rail' && railHalf(e.rail) === half ? [railColumn(e.col)] : []));
+  p.jumpers.flatMap((j) => [j.from, j.to]).flatMap((e: Point) => (e.kind === 'rail' && railHalf(e.rail) === half ? [railColumn(p.board, e.col)] : []));
 
 test('the power step shows a hole for each lead, in the rail its words name', () => {
   const { step, steps, placement } = powerOf(loadFixture('ne555-blinker'));
@@ -84,8 +84,14 @@ test('a lead never goes into a hole that is taken or not there, on a full board 
       const { placement, step } = power;
       const { leads } = step.power!;
       for (const { at } of leads) {
-        assert.ok(isRailHoleColumn(at.col) && at.col >= 1 && at.col <= placement.board.columns, `${file}: ${at.rail} ${at.col}`);
+        assert.ok(isRailHoleColumn(placement.board, at.col) && at.col >= 1 && at.col <= placement.board.columns, `${file}: ${at.rail} ${at.col}`);
         assert.ok(!wiredIn(placement, railHalf(at.rail)).includes(at.col), `${file}: ${at.rail} ${at.col} is taken`);
+        // On a board whose rails stop in the middle, on the side that the circuit uses, or on
+        // either if a wire joins the two.
+        const sideOf = (col: number) => railSide(placement.board, col);
+        const sides = new Set(placement.jumpers.flatMap((j) => [j.from, j.to]).flatMap((e) => (e.kind === 'rail' && e.rail === at.rail ? [sideOf(e.col)] : [])));
+        const split = !!placement.board.splitRails;
+        assert.ok(!split || (!nearBreak(placement.board, at.col) && (!sides.size || sides.has(sideOf(at.col)))), `${file}: ${at.rail} ${at.col} is past the break`);
       }
       // Those that go in from the same side stand side by side, not one at each end of the board.
       for (const half of ['top', 'bottom'] as const) {

@@ -23,7 +23,8 @@ const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
 // back; one that needs fewer should lower the number here.
 const WIRE_BUDGET: Record<string, number> = {
   'busy-chip-pin.json': 14,
-  'clock-module.json': 43,
+  // Four of these join the two halves of its rails.
+  'clock-module.json': 46,
   'crowded-node.json': 5,
   'decoupling.json': 10,
   'parallel-resistors.json': 2,

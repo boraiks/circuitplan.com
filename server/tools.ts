@@ -193,7 +193,8 @@ layout that fails it is never given. "checks" repeats check_circuit's dangers an
 every leg and every wire, the build steps in order (parts list, rails, chips, parts, wires, a check before power and what the circuit should do), and a circuitplan.com link
 that opens the circuit, its check and the 3D build step by step. The circuit must have no issues and no doubts left in check_circuit; it uses the same format.
 Jumper wires unless "wires" is "flat": wires cut to length that lie on the board along its rows and columns, each step giving its length and shape. A circuit too crowded
-for flat wires comes with jumper wires, and "note" says so.`,
+for flat wires comes with jumper wires, and "note" says so. On many full-size boards each rail stops in the middle: a rail used on both sides of the middle gets a wire
+from one half to the other, and its "note" in "wires" says so.`,
     inputSchema: {
       type: 'object',
       required: ['circuit'],
@@ -537,6 +538,9 @@ function railName(rail: string, placement: Placement): string {
   return `${rail.startsWith('top') ? 'top' : 'bottom'} ${rail.endsWith('+') ? 'red' : 'blue'} rail${volts}`;
 }
 
+// What a wire from one half of a rail to the other is for.
+const JOIN_NOTE = 'Joins the two halves of a rail: on many full-size boards each rail stops in the middle, where its red or blue line has a gap. On a board whose lines run on without a gap it can be left out.';
+
 const where = (p: Point, placement: Placement): string =>
   p.kind === 'hole' ? holeName(p) : p.kind === 'rail' ? `${railName(p.rail, placement)} by column ${p.col}` : `${p.ref} socket ${p.mark}`;
 
@@ -582,7 +586,14 @@ async function planBreadboard(args: Obj, { library: { catalog }, site }: ToolCon
     chips: placement.ics.map((ic) => ({ ref: ic.ref, part: ic.part, pins: ic.pins.map((p) => ({ number: p.number, name: p.name, hole: holeName(p.hole) })) })),
     parts: placement.parts.map((p) => ({ ref: p.ref, kind: p.kind, ...(p.value ? { value: p.value } : {}), legs: p.legs.map((l) => ({ pin: l.pin, hole: holeName(l.hole) })) })),
     ...(placement.beside.length ? { beside: placement.beside.map((b) => ({ ref: b.ref, part: b.part, note: 'Lies on the table beside the breadboard; its wires go onto its header pins.' })) } : {}),
-    wires: placement.jumpers.map((j) => ({ id: j.id, net: j.net, ...(flat ? { kind: j.path ? 'flat' : 'jumper' } : {}), from: where(j.from, placement), to: where(j.to, placement) })),
+    wires: placement.jumpers.map((j) => ({
+      id: j.id,
+      net: j.net,
+      ...(flat ? { kind: j.path ? 'flat' : 'jumper' } : {}),
+      from: where(j.from, placement),
+      to: where(j.to, placement),
+      ...(j.purpose === 'rail-join' ? { note: JOIN_NOTE } : {}),
+    })),
     steps: steps.map(stepLine),
     checks: checksOf(circuit, catalog),
     ...(link ? { link } : {}),

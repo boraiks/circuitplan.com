@@ -33,6 +33,8 @@ import type { Mount } from './mounting.ts';
 import {
   BOTTOM_ROWS,
   FULL_830,
+  RAILS,
+  RAIL_BREAK,
   TOP_ROWS,
   halfOf,
   hole,
@@ -41,14 +43,16 @@ import {
   holesBetween,
   inBounds,
   isRailHoleColumn,
+  nearBreak,
   pointKey,
   railHalf,
   railHole,
+  railSide,
   railY,
   rowY,
   stripKey,
 } from './board.ts';
-import type { BoardProfile, Corner, Half, Hole, Point, RailName, RowLetter, Socket } from './board.ts';
+import type { BoardProfile, Corner, Half, Hole, Point, RailName, RailSide, RowLetter, Socket } from './board.ts';
 import { validateCircuit } from './validate.ts';
 import { archHeight, archRise, footprintGap, lineCrosses, partFootprint, WIRE } from './bodies.ts';
 import type { Footprint } from './bodies.ts';
@@ -78,10 +82,11 @@ export interface PlacedBoard {
 }
 
 // A board wire runs from a socket of a board beside the breadboard (its `from`) into it.
-export type JumperPurpose = 'rail-bridge' | 'rail-tap' | 'link' | 'board';
+// A rail-bridge goes from a top rail to a bottom one, a rail-join from one half of a rail to the other.
+export type JumperPurpose = 'rail-bridge' | 'rail-join' | 'rail-tap' | 'link' | 'board';
 
-// A rail end means "any hole of that rail next to this column": rails are continuous,
-// so the renderer snaps it to the nearest real rail hole.
+// A rail end means "any hole of that rail next to this column", on the same side of the break in
+// the middle of a long board.
 export interface PlacedJumper {
   id: string;
   net: string;
@@ -138,9 +143,11 @@ class NoFlatWay {
   }
 }
 
-// Columns 1-2 stay free for the wires that bridge the top rails to the bottom ones, unless a
-// controller board has that end of the breadboard (atTheEnd): they go past the circuit then.
-const FIRST_PART_COLUMN = 3;
+// The columns of the first two rail holes stay free for the wires that bridge the top rails to the
+// bottom ones, and the parts start past them, unless a controller board has that end of the
+// breadboard (atTheEnd): the bridges go past the circuit then.
+const BRIDGE_COLUMNS = 2;
+const firstPartColumn = (board: BoardProfile): number => board.railStart + BRIDGE_COLUMNS;
 const IC_GAP = 3;
 // When the chips and other parts with fixed feet don't fit in a row with IC_GAP columns between
 // them, they close up: the gap is then counted from their outermost legs, as long as their bodies
@@ -187,6 +194,7 @@ const pointLength = (a: Point, b: Point): number => Math.hypot(a.col - b.col, po
 // where it stands up out of its hole, so two that cross near an end of each, or lie along each
 // other, can't be got clear: one goes through the other. Wires a hole apart side by side are clear.
 const APART = 2 * WIRE.radius + WIRE.gap;
+export const joinsRails = (j: PlacedJumper): boolean => j.purpose === 'rail-bridge' || j.purpose === 'rail-join';
 export const arches = (j: PlacedJumper): boolean => !j.path && j.purpose !== 'rail-bridge' && j.purpose !== 'board';
 interface Run {
   x: number;
@@ -226,8 +234,8 @@ export function tangled(a: Point, b: Point, c: Point, d: Point): boolean {
   return close.length > 0 && !over(one) && !over(other);
 }
 
-// The columns the first chip is tried at.
-const IC_STARTS = [4, 5, 6, 7];
+// How many columns past the first part column the first chip is tried at.
+const IC_STARTS = [1, 2, 3, 4];
 
 interface Strategy {
   // After a controller board at the end of the breadboard, the next chip starts as many columns
@@ -342,8 +350,9 @@ class BoardState {
   covered = new Set<string>();
   // Holes under a flat wire: nothing can go into them any more.
   under = new Set<string>();
-  // Wires go only into real rail holes, not where the rail has a gap after every fifth hole. A
-  // jumper's end put in a gap used to be drawn in the next hole, which another wire could have.
+  // Wires go only into real rail holes, not past the ends of the rail or where it has a gap after
+  // every fifth hole. A jumper's end put in a gap used to be drawn in the next hole, which another
+  // wire could have.
   realRails = true;
   stripNet = new Map<string, string | null>();
   netStrips = new Map<string, string[]>();
@@ -355,16 +364,17 @@ class BoardState {
 
   constructor(board: BoardProfile) {
     this.board = board;
+    this.maxCol = firstPartColumn(board);
   }
 
   isFree(p: Point): boolean {
     const key = pointKey(p);
-    if (this.realRails && p.kind === 'rail' && !isRailHoleColumn(p.col)) return false;
+    if (this.realRails && p.kind === 'rail' && (!isRailHoleColumn(this.board, p.col) || nearBreak(this.board, p.col))) return false;
     return inBounds(this.board, p) && !this.occupied.has(key) && !this.covered.has(key) && !this.under.has(key);
   }
 
   // Rightmost column with anything in it.
-  maxCol = FIRST_PART_COLUMN;
+  maxCol: number;
 
   insert(p: Point): void {
     this.occupied.add(pointKey(p));
@@ -526,11 +536,11 @@ export function scorePlacement(p: Placement): number {
   score += W.cross * crossings(flat);
   for (const j of p.jumpers) {
     if (j.path) {
-      score += W.jumper + (j.purpose === 'rail-bridge' ? 0 : W.length * lineLength(flatLine(j.from, j.path, j.to)) + W.bend * j.path.length + W.manyBends * Math.max(0, j.path.length - EASY_BENDS) ** 2);
+      score += W.jumper + (joinsRails(j) ? 0 : W.length * lineLength(flatLine(j.from, j.path, j.to)) + W.bend * j.path.length + W.manyBends * Math.max(0, j.path.length - EASY_BENDS) ** 2);
       continue;
     }
     if (p.wires === 'flat' && j.purpose !== 'board') score += W.notFlat;
-    score += W.jumper + (j.purpose === 'rail-bridge' ? 0 : wireCost(j.from, j.to, p.ics, (k) => taken.has(k), partBodies));
+    score += W.jumper + (joinsRails(j) ? 0 : wireCost(j.from, j.to, p.ics, (k) => taken.has(k), partBodies));
   }
   const arching = p.jumpers.filter(arches);
   for (let i = 0; i < arching.length; i++) {
@@ -592,8 +602,8 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
 
   // 2. Chips, left to right, notch facing left.
   const ended = atTheEnd(circuit, catalog);
-  const firstCol = ended ? 1 : FIRST_PART_COLUMN;
-  const start = ended ? 1 : strategy.icStart;
+  const firstCol = ended ? 1 : firstPartColumn(board);
+  const start = ended ? 1 : firstCol + strategy.icStart;
   let col = start;
   // Close up: the right-most leg and body edge so far.
   let lastLeg = -Infinity;
@@ -1069,7 +1079,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
   const boardWires = () => {
     const boardRail = new Set<string>();
     const freeStrip = (): string | undefined => {
-      for (let c = FIRST_PART_COLUMN; c <= board.columns; c++) {
+      for (let c = firstCol; c <= board.columns; c++) {
         const key = stripKey(hole(c, 'a'));
         if (!state.stripNet.has(key) && TOP_ROWS.every((r) => state.isFree(hole(c, r)))) return key;
       }
@@ -1094,7 +1104,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
       const own = (Object.keys(rails) as RailName[]).filter((r) => rails[r] === net);
       if (supplyNets.has(net) && own.length) {
         for (const rail of own) {
-          for (let c = FIRST_PART_COLUMN; c <= board.columns; c++) {
+          for (let c = firstCol; c <= board.columns; c++) {
             if (state.isFree(railHole(rail, c))) {
               consider(railHole(rail, c));
               break;
@@ -1152,8 +1162,23 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
     }
   };
 
+  // Where each rail has a wire in it: on which sides of the break in the middle.
+  const sidesOf = (rail: RailName): Set<RailSide> =>
+    new Set(jumpers.flatMap((j) => [j.from, j.to]).flatMap((p) => (p.kind === 'rail' && p.rail === rail ? [railSide(board, p.col)] : [])));
+  // A rail with wires on both sides of the break gets one across it. A flat one lies along the rail.
+  const joins = () => {
+    if (!board.splitRails) return;
+    for (const rail of RAILS) {
+      const net = rails[rail];
+      if (!net || sidesOf(rail).size < 2) continue;
+      addJumper(net, 'rail-join', railHole(rail, RAIL_BREAK.left), railHole(rail, RAIL_BREAK.right));
+      if (flat) jumpers[jumpers.length - 1].path = [];
+    }
+  };
+
   // One go at all the wires: the nets asked for first, then supplies to the rails, then the other
-  // nets, then the wires from a board beside the breadboard, then the bridges between the rails.
+  // nets, then the wires from a board beside the breadboard, then the bridges between the rails and
+  // the wires across the middle.
   // With flat wires the board's wires take their holes first, so that no flat wire lies over one.
   const layWires = (first: string[]) => {
     if (flat) boardWires();
@@ -1163,6 +1188,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
     }
     if (!flat) boardWires();
     bridges();
+    joins();
   };
   let first: string[] = [];
   for (let go = 1; ; go++) {
@@ -1206,10 +1232,12 @@ export function placeCircuit(drawn: Circuit, catalog: Catalog, board: BoardProfi
   // The chips go in the order that keeps those wired together close.
   const chips = chipsByNets(circuit, catalog);
   // A controller board always starts at the end: by itself, there is nothing to try.
-  const starts = atTheEnd(circuit, catalog) && circuit.parts.filter((p) => p.kind === 'ic').length === 1 ? IC_STARTS.slice(0, 1) : IC_STARTS;
+  const ended = atTheEnd(circuit, catalog);
+  const starts = ended && circuit.parts.filter((p) => p.kind === 'ic').length === 1 ? IC_STARTS.slice(0, 1) : IC_STARTS;
   for (let i = 0; i < PACKINGS.length && !best; i++) {
     packing = PACKINGS[i];
-    for (const icStart of starts) {
+    // Closed up, the first chip can also go right after the columns of the bridges.
+    for (const icStart of packing.tight && !ended ? [0, ...starts] : starts) {
       for (const order of ORDERS) {
         for (const rows of ROW_ORDERS) {
           const strategy: Strategy = { icStart, order, rows, ...packing, ...(chips ? { chips } : {}) };

@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import type { Circuit } from '../src/circuit.ts';
 import { createCatalog } from '../src/catalog.ts';
 import { readFileSync, readdirSync } from 'node:fs';
-import { HALF_400, holeName, isRailHoleColumn, pointKey } from '../src/board.ts';
-import type { Hole, RowLetter } from '../src/board.ts';
+import { FULL_830, HALF_400, RAILS, RAIL_BREAK, holeName, isRailHoleColumn, nearBreak, pointKey, railColumns, railHole, railSide } from '../src/board.ts';
+import type { Hole, RailName, RowLetter } from '../src/board.ts';
 import { PlacementError, arches, placeCircuit, scorePlacement, tangled } from '../src/place.ts';
 import type { Placement } from '../src/place.ts';
+import { buildSteps } from '../src/steps.ts';
 import { verifyPlacement } from '../src/verify.ts';
 import { chipFootprint, footprintGap, partFootprint } from '../src/bodies.ts';
 import { loadCatalogEntries, loadFixture } from './helpers.ts';
@@ -224,17 +225,109 @@ test('two wires that would go through each other cost more than apart', () => {
 });
 
 test('a jumper wire never goes where the rail has a gap', () => {
-  // The rail has no hole by columns 6, 12, 18 and on; a wire end put there was drawn in the next
-  // hole, which another wire could have.
+  // The rail has no hole by columns 8, 14, 20 and on, nor by the two columns at each end of the
+  // board; a wire end put there was drawn in the next hole, which another wire could have.
   for (const name of ['ne555-blinker']) {
     const circuit = loadFixture(name);
     const placement = placeCircuit(circuit, catalog);
-    for (const j of placement.jumpers) for (const end of [j.from, j.to]) if (end.kind === 'rail') assert.ok(isRailHoleColumn(end.col), `${name} ${j.id} by column ${end.col}`);
+    for (const j of placement.jumpers) for (const end of [j.from, j.to]) if (end.kind === 'rail') assert.ok(isRailHoleColumn(placement.board, end.col), `${name} ${j.id} by column ${end.col}`);
   }
-  const gap = { kind: 'rail', rail: 'top-', col: 12 } as const;
   const placement = placeCircuit(loadFixture('ne555-blinker'), catalog);
-  const moved = { ...placement, jumpers: [...placement.jumpers.slice(1), { ...placement.jumpers[0], to: gap }] };
-  assert.ok(verifyPlacement(loadFixture('ne555-blinker'), catalog, moved).some((i) => i.message.includes('where the rail has no hole')));
+  for (const col of [14, 1]) {
+    const gap = { kind: 'rail', rail: 'top-', col } as const;
+    const moved = { ...placement, jumpers: [...placement.jumpers.slice(1), { ...placement.jumpers[0], to: gap }] };
+    assert.ok(verifyPlacement(loadFixture('ne555-blinker'), catalog, moved).some((i) => i.message.includes('where the rail has no hole')), `column ${col}`);
+  }
+});
+
+// Every test circuit, on each board, with each kind of wire.
+const everyBoard = (): { name: string; circuit: Circuit; placement: Placement }[] =>
+  ['circuits', 'stress'].flatMap((d) => {
+    const dir = new URL(`../../fixtures/${d}/`, import.meta.url);
+    return readdirSync(dir)
+      .filter((f) => f.endsWith('.json') && f !== 'shorted-part.json')
+      .flatMap((file) => {
+        const circuit: Circuit = JSON.parse(readFileSync(new URL(file, dir), 'utf8'));
+        return [FULL_830, HALF_400].flatMap((board) =>
+          (['jumper', 'flat'] as const).flatMap((wires) => {
+            try {
+              return [{ name: `${file} on ${board.id}, ${wires}`, circuit, placement: placeCircuit(circuit, catalog, board, { wires }) }];
+            } catch (e) {
+              if (e instanceof PlacementError && e.code === 'NO_ROOM') return [];
+              throw e;
+            }
+          }),
+        );
+      });
+  });
+
+test('no wire or lead of the supply ever ends where the rail has no hole, on either board', () => {
+  let seen = 0;
+  for (const { name, circuit, placement } of everyBoard()) {
+    const steps = buildSteps(circuit, catalog, placement);
+    const leads = steps.find((s) => s.title === 'Power on')!.power!.leads.map((l) => l.at);
+    const ends = [...placement.jumpers.flatMap((j) => [j.from, j.to]), ...leads];
+    for (const end of ends) if (end.kind === 'rail') assert.ok(isRailHoleColumn(placement.board, end.col), `${name}: ${end.rail} by column ${end.col}`);
+    assert.deepEqual(verifyPlacement(circuit, catalog, placement), [], name);
+    // The wires that bridge the top rails to the bottom ones go into the first two holes, past
+    // the end of the circuit.
+    const bridges = placement.jumpers.filter((j) => j.purpose === 'rail-bridge');
+    const first = railColumns(placement.board).slice(0, 2);
+    if (!placement.ics.some((ic) => ic.package.type === 'NANO' || ic.package.type === 'PICO')) {
+      for (const j of bridges) assert.ok(first.includes(j.from.col) && j.to.col === j.from.col, `${name}: ${j.id} by column ${j.from.col}`);
+      const used = [...placement.parts.flatMap((p) => p.legs.map((l) => l.hole.col)), ...placement.ics.flatMap((ic) => ic.pins.map((p) => p.hole.col))];
+      if (bridges.length) assert.ok(Math.min(...used) > Math.max(...first), name);
+    }
+    seen++;
+  }
+  assert.ok(seen >= 40, `${seen} boards`);
+});
+
+// The sides of the middle where a rail has a wire in it, the one across the middle left out.
+const sidesOf = (p: Placement, rail: RailName) =>
+  new Set(p.jumpers.filter((j) => j.purpose !== 'rail-join').flatMap((j) => [j.from, j.to]).flatMap((e) => (e.kind === 'rail' && e.rail === rail ? [railSide(p.board, e.col)] : [])));
+
+test('a rail used on both sides of the middle gets a wire across it, any other does not', () => {
+  const dirs = ['circuits', 'stress'].map((d) => new URL(`../../fixtures/${d}/`, import.meta.url));
+  const joined = new Set<string>();
+  for (const dir of dirs) {
+    for (const file of readdirSync(dir).filter((f) => f.endsWith('.json') && f !== 'shorted-part.json')) {
+      for (const wires of ['jumper', 'flat'] as const) {
+        const placement = placeCircuit(JSON.parse(readFileSync(new URL(file, dir), 'utf8')), catalog, undefined, { wires });
+        for (const rail of RAILS) {
+          const joins = placement.jumpers.filter((j) => j.purpose === 'rail-join' && j.from.kind === 'rail' && j.from.rail === rail);
+          assert.equal(joins.length, sidesOf(placement, rail).size === 2 ? 1 : 0, `${file}, ${wires}: ${rail}`);
+          for (const j of joins) {
+            assert.deepEqual([j.from, j.to], [railHole(rail, RAIL_BREAK.left), railHole(rail, RAIL_BREAK.right)]);
+            // From the fifth group of holes to the sixth, across the middle.
+            const holes = railColumns(placement.board);
+            assert.deepEqual([holes.indexOf(j.from.col), holes.indexOf(j.to.col)].map((i) => Math.floor(i / 5)), [4, 5]);
+          }
+          if (joins.length) joined.add(`${file} ${wires}`);
+        }
+        const others = placement.jumpers.filter((j) => j.purpose !== 'rail-join').flatMap((j) => [j.from, j.to]);
+        assert.ok(!others.some((e) => e.kind === 'rail' && nearBreak(placement.board, e.col)), `${file}, ${wires}`);
+      }
+    }
+  }
+  assert.ok(joined.has('clock-module.json jumper') && joined.has('clock-module.json flat'));
+  assert.ok(!joined.has('ne555-blinker.json jumper'));
+});
+
+test('the second check finds a rail whose two halves are not joined', () => {
+  const circuit: Circuit = JSON.parse(readFileSync(new URL('../../fixtures/stress/clock-module.json', import.meta.url), 'utf8'));
+  const placement = placeCircuit(circuit, catalog);
+  const joins = placement.jumpers.filter((j) => j.purpose === 'rail-join');
+  assert.equal(joins.length, 4);
+  const without = (gone: typeof joins) => ({ ...placement, jumpers: placement.jumpers.filter((j) => !gone.includes(j)) });
+  assert.ok(codes(circuit, without(joins)).includes('NET_SPLIT'));
+  // On a board whose rails run on, the same wires can be left out, as the steps say.
+  assert.deepEqual(codes(circuit, { ...without(joins), board: { ...placement.board, splitRails: false } }), []);
+});
+
+test('a half-size board has no break in its rails', () => {
+  const placement = placeCircuit(loadFixture('two-led-flasher'), catalog, HALF_400);
+  assert.ok(!placement.jumpers.some((j) => j.purpose === 'rail-join'));
 });
 
 test('no test circuit gets two jumper wires where one would go through the other', () => {

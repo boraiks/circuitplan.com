@@ -8,8 +8,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { ALL_ROWS, BOTTOM_ROWS, DEFAULT_RAIL_ORDER, RAILS, TOP_ROWS, flatLine, holeName, isRailHoleColumn, railColumn, railHalf, railY, rowY } from '../../../core/src/board.ts';
-import type { Point, RailOrder } from '../../../core/src/board.ts';
+import { ALL_ROWS, BOTTOM_ROWS, DEFAULT_RAIL_ORDER, FULL_830, RAILS, TOP_ROWS, flatLine, holeName, isRailHoleColumn, railColumn, railHalf, railLines, railY, rowY } from '../../../core/src/board.ts';
+import type { BoardProfile, Point, RailOrder } from '../../../core/src/board.ts';
 import { BESIDE, malePins, OUTLINE } from '../../../core/src/beside.ts';
 import type { LedBehaviour } from '../../../core/src/expect.ts';
 import { archHeight, lineCrosses, partFootprint, WIRE } from '../../../core/src/bodies.ts';
@@ -363,6 +363,7 @@ export class BoardScene {
   // A demo of either kind: nothing to drag, tap or read beside the holes.
   private demo = false;
   private columns = 0;
+  private board: BoardProfile = FULL_830;
   // Where a board beside the breadboard begins, if there is one; its scene items; the corners
   // of its box; and whether it is out yet. The picture makes room for it only once it is.
   private besideLeft: number | undefined;
@@ -733,7 +734,9 @@ export class BoardScene {
     const shapes = this.wireShapes(placement.jumpers);
     for (const j of placement.jumpers) {
       const colour = netColour(j.net);
-      this.addItem(`jumper:${j.id}`, { title: 'Wire', sub: `${end(j.from)} to ${end(j.to)}`, swatch: hex(colour) }, (m) =>
+      // One that joins the two halves of a rail has both its ends in that rail.
+      const sub = j.purpose === 'rail-join' ? `${end(j.from)}, across the middle` : `${end(j.from)} to ${end(j.to)}`;
+      this.addItem(`jumper:${j.id}`, { title: 'Wire', sub, swatch: hex(colour) }, (m) =>
         this.buildJumper(shapes.get(j.id)!, colour, m),
       );
     }
@@ -1231,7 +1234,7 @@ export class BoardScene {
     if (p.kind === 'hole') return [p.col, rowY(p.row)];
     if (p.kind === 'socket') return [p.col, p.y];
     // A rail end is in the nearest real rail hole.
-    return [railColumn(p.col), railY(p.rail, this.rails)];
+    return [railColumn(this.board, p.col), railY(p.rail, this.rails)];
   }
 
   private track<T extends { dispose(): void }>(thing: T): T {
@@ -1325,8 +1328,10 @@ export class BoardScene {
   }
 
   private buildBoard(placement: Placement): void {
-    const cols = placement.board.columns;
+    const board = placement.board;
+    const cols = board.columns;
     this.columns = cols;
+    this.board = board;
     const add = (mesh: THREE.Object3D) => {
       mesh.userData.board = true;
       this.scene.add(mesh);
@@ -1372,7 +1377,7 @@ export class BoardScene {
     const positions: [number, number][] = [];
     for (let c = 1; c <= cols; c++) {
       for (const r of ALL_ROWS) positions.push([c, rowY(r)]);
-      if (isRailHoleColumn(c)) for (const z of railZs) positions.push([c, z]);
+      if (isRailHoleColumn(board, c)) for (const z of railZs) positions.push([c, z]);
     }
     const rowZs = new Set([...ALL_ROWS.map(rowY), ...railZs]);
     const isHoleAt = (x: number, z: number) => {
@@ -1380,7 +1385,7 @@ export class BoardScene {
       const r = Math.round(z);
       if (c < 1 || c > cols || Math.abs(x - c) >= HOLE / 2) return false;
       if (!rowZs.has(r) || Math.abs(z - r) >= HOLE / 2) return false;
-      return railZs.has(r) ? isRailHoleColumn(c) : true;
+      return railZs.has(r) ? isRailHoleColumn(board, c) : true;
     };
 
     // The surface as a grid of cells cut along every hole edge: solid cells become faces,
@@ -1462,10 +1467,14 @@ export class BoardScene {
     add(sockets);
     add(clips);
 
+    // On a long board the lines stop in the middle, as the rails under them do on many of them.
+    const spans = railLines(board);
     const stripe = (z: number, color: number) => {
-      const mesh = new THREE.Mesh(this.track(new THREE.BoxGeometry(cols + 1, 0.02, 0.18)), this.mat(color));
-      mesh.position.set((cols + 1) / 2, 0.006, z);
-      add(mesh);
+      for (const [from, to] of spans) {
+        const mesh = new THREE.Mesh(this.track(new THREE.BoxGeometry(to - from, 0.02, 0.18)), this.mat(color));
+        mesh.position.set((from + to) / 2, 0.006, z);
+        add(mesh);
+      }
     };
     // Each line is printed beside its rail, on the side away from the other rail.
     for (const rail of RAILS) {
