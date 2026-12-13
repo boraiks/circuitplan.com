@@ -39,7 +39,10 @@ export interface CheckResult {
     | 'BOARD_RESERVED_PIN'
     | 'BOARD_PIN_VOLTAGE'
     | 'RELAY_COIL_VOLTAGE'
-    | 'RELAY_NO_DIODE';
+    | 'RELAY_NO_DIODE'
+    | 'TRANSISTOR_ACROSS_SUPPLY'
+    | 'INDUCTOR_ACROSS_SUPPLY'
+    | 'LED_TOO_LITTLE_VOLTAGE';
   message: string;
   refs: string[];
 }
@@ -50,6 +53,23 @@ const THROUGH = new Set<Family>(['switch', 'button', 'dipswitch', 'potentiometer
 
 // The size of resistor found in lab kits.
 const LAB_RESISTOR_WATTS = 0.25;
+
+// About the least voltage an LED of this colour needs before it lights. Blue, white, violet and UV
+// ones need about 3 V; red, yellow and the others less than 2 V.
+const LED_VOLTS: Record<string, number> = { blue: 3, white: 3, 'warm white': 3, uv: 3, violet: 3, purple: 3, pink: 3, ir: 1.1, infrared: 1.1 };
+const ledVolts = (colour: string | undefined): number => LED_VOLTS[(colour ?? '').trim().toLowerCase()] ?? 1.8;
+
+// A zener's voltage as written: "12V", "5.1 V", "5V1", "BZX55C5V1", or just "12".
+export function zenerVolts(value: string | undefined): number | undefined {
+  const text = (value ?? '').trim().replace(',', '.');
+  const split = /(\d+)V(\d+)$/i.exec(text);
+  if (split) return Number(`${split[1]}.${split[2]}`);
+  const m = /^(\d+(?:\.\d+)?)\s*V?$/i.exec(text);
+  return m ? Number(m[1]) : undefined;
+}
+
+// The two legs a switching transistor passes current between.
+const SWITCHED: Partial<Record<Family, Record<string, string>>> = { transistor: { C: 'E', E: 'C' }, mosfet: { D: 'S', S: 'D' } };
 
 export function electricalChecks(drawn: Circuit, catalog: Catalog): CheckResult[] {
   // A wire joined to a controller board's 5 V or ground pin is a supply, drawn as one or not.
@@ -66,6 +86,11 @@ export function electricalChecks(drawn: Circuit, catalog: Catalog): CheckResult[
   const voltsOf = (pin: string) => {
     const net = netOf(pin);
     return net ? (c.supplies.find((s) => s.net === net.name)?.volts ?? made.get(net.name)) : undefined;
+  };
+  // On a supply itself, not on a regulator's output.
+  const supplyAt = (pin: string) => {
+    const net = netOf(pin);
+    return net ? c.supplies.find((s) => s.net === net.name)?.volts : undefined;
   };
   // On a supply, on a regulator's output, or fed through a switch or the like.
   const isFed = (pin: string): boolean => {
@@ -87,6 +112,47 @@ export function electricalChecks(drawn: Circuit, catalog: Catalog): CheckResult[
       const ref = p.split('.')[0];
       return c.parts.find((x) => x.ref === ref)?.kind === 'resistor';
     });
+  };
+  const partOf = (pin: string) => c.parts.find((x) => x.ref === pin.slice(0, pin.indexOf('.')));
+  const legOf = (pin: string) => pin.slice(pin.indexOf('.') + 1);
+  const openEnds = new Set(c.terminals?.map((t) => t.pin));
+  // A pin that pushes current into its wire by itself: a chip's output that drives both ways, or a
+  // controller board's pin. An output that only pulls down (a comparator's, a 555's discharge pin)
+  // passes on what a resistor lets through.
+  const drives = (pin: string): boolean => {
+    const entry = partOf(pin)?.part ? catalog.entry(partOf(pin)!.part!) : undefined;
+    const type = entry?.pins.find((x) => x.name === legOf(pin))?.type;
+    if (entry?.family === 'controller') return type === 'input-output' || type === 'output';
+    return !!entry && !entry.family && !entry.openOutput && type === 'output' && !/^DIS(CH)?\d*$/i.test(legOf(pin));
+  };
+  // The legs at the far end of a part the same current flows through: another LED or diode in a
+  // row, a switch, or a transistor between its collector and emitter.
+  const farLegs = (pin: string): string[] => {
+    const part = partOf(pin);
+    if (!part) return [];
+    const leg = legOf(pin);
+    if (part.kind === 'led' || part.kind === 'diode' || part.kind === 'zener' || part.kind === 'photodiode' || part.kind === 'lamp' || part.kind === 'inductor') {
+      return GENERIC_PINS[part.kind]!.filter((x) => x !== leg).map((x) => `${part.ref}.${x}`);
+    }
+    const entry = part.part ? catalog.entry(part.part) : undefined;
+    if (entry?.family && THROUGH.has(entry.family)) return entry.pins.filter((x) => x.name !== leg).map((x) => `${part.ref}.${x.name}`);
+    const other = entry?.family ? SWITCHED[entry.family]?.[leg] : undefined;
+    return other ? [`${part.ref}.${other}`] : [];
+  };
+  // Does the current through this leg have to go through a resistor? Its wire has one (a
+  // photoresistor or thermistor too), and nothing there drives the wire straight, or the wire
+  // leads on through parts in a row to one that has. A leg on a named open end can't be told, so
+  // it counts as limited.
+  const RESISTORS = new Set<PartKind | undefined>(['resistor', 'photoresistor', 'thermistor']);
+  const limited = (pin: string, seen = new Set<string>()): boolean => {
+    const net = netOf(pin);
+    if (openEnds.has(pin) || net?.pins.some((p) => openEnds.has(p))) return true;
+    if (!net || seen.has(net.name) || voltsOf(pin) !== undefined) return false;
+    seen.add(net.name);
+    const others = net.pins.filter((p) => p !== pin);
+    if (others.some(drives)) return false;
+    if (others.some((p) => RESISTORS.has(partOf(p)?.kind))) return true;
+    return others.some((p) => farLegs(p).some((q) => limited(q, seen)));
   };
 
   // The supply voltages a leg reaches through resistors, switches and pots, or undefined when
@@ -127,6 +193,22 @@ export function electricalChecks(drawn: Circuit, catalog: Catalog): CheckResult[
     }
   }
 
+  // A transistor that switches straight from one supply to another, with nothing to take the
+  // voltage, shorts them when it turns on. One whose base or gate is open, or tied to its emitter
+  // or source, stays off.
+  function acrossSupply(ref: string, pin: (name: string) => string, [top, end, control]: [string, string, string], words: [string, string]): void {
+    if (out.some((x) => x.code === 'TRANSISTOR_UPSIDE_DOWN' && x.refs.includes(ref))) return;
+    const [vt, ve] = [supplyAt(pin(top)), supplyAt(pin(end))];
+    const held = netOf(pin(control));
+    if (vt === undefined || ve === undefined || vt === ve || (!held && !openEnds.has(pin(control))) || held === netOf(pin(end))) return;
+    out.push({
+      severity: 'danger',
+      code: 'TRANSISTOR_ACROSS_SUPPLY',
+      message: `${ref} goes straight across the supply, from its ${words[0]} on ${signed(vt)} to its ${words[1]} on ${signed(ve)}, with nothing in between. When it turns on it shorts the supply and burns out. What it switches, such as an LED with its resistor or a motor, goes between it and the supply.`,
+      refs: [ref],
+    });
+  }
+
   function deviceChecks(ref: string, entry: CatalogEntry, pin: (name: string) => string): void {
     if (entry.family === 'mosfet') {
       const vs = voltsOf(pin('S'));
@@ -145,6 +227,7 @@ export function electricalChecks(drawn: Circuit, catalog: Catalog): CheckResult[
         out.push({ severity: 'warning', code: 'INPUT_FLOATING', message: `The gate of ${ref} has nothing connected. It can switch on by itself.`, refs: [ref] });
       }
       openLegs(ref, entry, pin, [['D', 'drain'], ['S', 'source']]);
+      acrossSupply(ref, pin, ['D', 'S', 'G'], ['drain', 'source']);
     }
     if (entry.family === 'regulator') regulatorChecks(ref, entry, pin);
     if (entry.family === 'controller') boardChecks(ref, entry, pin);
@@ -167,6 +250,7 @@ export function electricalChecks(drawn: Circuit, catalog: Catalog): CheckResult[
           refs: [ref],
         });
       }
+      acrossSupply(ref, pin, ['C', 'E', 'B'], ['collector', 'emitter']);
     }
     if (entry.family === 'display') {
       const shared = hasResistor(pin('COM')) || hasResistor(pin('COM2'));
@@ -187,15 +271,32 @@ export function electricalChecks(drawn: Circuit, catalog: Catalog): CheckResult[
     }
   }
 
+  // The supply a transistor or MOSFET on this wire switches it to when it turns on, and that part.
+  const switchedTo = (pin: string): { volts: number; by: string } | undefined => {
+    for (const p of netOf(pin)?.pins ?? []) {
+      const part = partOf(p);
+      const family = part?.part ? catalog.entry(part.part)?.family : undefined;
+      const other = family ? SWITCHED[family]?.[legOf(p)] : undefined;
+      const volts = other !== undefined ? voltsOf(`${part!.ref}.${other}`) : undefined;
+      if (volts !== undefined) return { volts, by: part!.ref };
+    }
+    return undefined;
+  };
+
   // The coil: its voltage, and the diode that takes the spike it makes when it turns off.
   function relayChecks(ref: string, entry: CatalogEntry, pin: (name: string) => string): void {
     const [a, b] = [netOf(pin('COIL1')), netOf(pin('COIL2'))];
-    const [va, vb] = [voltsOf(pin('COIL1')), voltsOf(pin('COIL2'))];
+    const [direct1, direct2] = [voltsOf(pin('COIL1')), voltsOf(pin('COIL2'))];
+    // One end on the supply and the other switched to another one: what the coil gets when it is on.
+    const [s1, s2] = [direct1 === undefined && direct2 !== undefined ? switchedTo(pin('COIL1')) : undefined, direct2 === undefined && direct1 !== undefined ? switchedTo(pin('COIL2')) : undefined];
+    const [va, vb] = [direct1 ?? s1?.volts, direct2 ?? s2?.volts];
+    const by = s1?.by ?? s2?.by;
+    const when = by ? ` when ${by} turns on` : '';
     const range = entry.limits?.supplyVolts;
     if (va !== undefined && vb !== undefined && range) {
       const v = Math.abs(va - vb);
-      if (v > range.max) out.push({ severity: 'danger', code: 'RELAY_COIL_VOLTAGE', message: `The coil of ${ref} takes at most ${range.max} V, and this circuit gives it ${v} V.`, refs: [ref] });
-      else if (v > 0 && v < range.min) out.push({ severity: 'warning', code: 'RELAY_COIL_VOLTAGE', message: `The coil of ${ref} needs at least ${range.min} V to switch, and this circuit gives it ${v} V.`, refs: [ref] });
+      if (v > range.max) out.push({ severity: 'danger', code: 'RELAY_COIL_VOLTAGE', message: `The coil of ${ref} takes at most ${range.max} V, and this circuit gives it ${v} V${when}.`, refs: [ref] });
+      else if (v > 0 && v < range.min) out.push({ severity: 'warning', code: 'RELAY_COIL_VOLTAGE', message: `The coil of ${ref} needs at least ${range.min} V to switch, and this circuit gives it ${v} V${when}.`, refs: [ref] });
     }
     if (!a || !b || a === b) return;
     const across = c.parts.some((part) => {
@@ -321,8 +422,22 @@ export function electricalChecks(drawn: Circuit, catalog: Catalog): CheckResult[
   for (const part of c.parts) {
     if (part.kind === 'zener' || part.kind === 'diode' || part.kind === 'photodiode') {
       const [va, vk] = [voltsOf(`${part.ref}.A`), voltsOf(`${part.ref}.K`)];
-      if (va !== undefined && vk !== undefined && (part.kind === 'zener' ? va !== vk : va > vk)) {
+      // Backwards, a zener only conducts above its own voltage.
+      const zener = part.kind === 'zener' ? zenerVolts(part.value) : undefined;
+      const breaks = part.kind === 'zener' && va !== undefined && vk !== undefined && vk > va && (zener === undefined || zener < vk - va);
+      if (va !== undefined && vk !== undefined && (va > vk || breaks)) {
         out.push({ severity: 'danger', code: 'ZENER_NO_RESISTOR', message: `${part.ref} goes straight across the supply. It needs a resistor in series or it will burn out.`, refs: [part.ref] });
+      }
+    }
+    if (part.kind === 'inductor') {
+      const [va, vb] = [voltsOf(`${part.ref}.1`), voltsOf(`${part.ref}.2`)];
+      if (va !== undefined && vb !== undefined && va !== vb) {
+        out.push({
+          severity: 'danger',
+          code: 'INDUCTOR_ACROSS_SUPPLY',
+          message: `${part.ref} goes straight across the supply. For a steady current a coil is only a long wire, so it shorts the supply and gets hot. It needs something in series with it, such as a resistor.`,
+          refs: [part.ref],
+        });
       }
     }
     if (part.kind === 'led') {
@@ -330,18 +445,19 @@ export function electricalChecks(drawn: Circuit, catalog: Catalog): CheckResult[
       const k = `${part.ref}.K`;
       const va = voltsOf(a);
       const vk = voltsOf(k);
-      if (va !== undefined && vk !== undefined && va > vk) {
+      const straight = va !== undefined && vk !== undefined && va > vk;
+      if (straight) {
         out.push({
           severity: 'danger',
           code: 'LED_ACROSS_SUPPLY',
           message: `${part.ref} goes straight across the supply. It needs a resistor in series or it will burn out.`,
           refs: [part.ref],
         });
-      } else if (!hasResistor(a) && !hasResistor(k)) {
+      } else if (!limited(a) && !limited(k)) {
         out.push({
           severity: 'warning',
           code: 'LED_NO_RESISTOR',
-          message: `${part.ref} has no resistor next to it. Most LEDs need one to limit the current.`,
+          message: `${part.ref} has no resistor in series with it to limit its current. Most LEDs need one.`,
           refs: [part.ref],
         });
       }
@@ -354,6 +470,19 @@ export function electricalChecks(drawn: Circuit, catalog: Catalog): CheckResult[
           message: `${part.ref} looks the wrong way round: its anode (the longer leg) leads to ${signed(Math.max(...up))} and its cathode to ${signed(Math.min(...down))}. Built like this it won't light.`,
           refs: [part.ref],
         });
+      } else if (up && down && !straight) {
+        // The most it can get is less than its colour needs.
+        const most = Math.round((Math.max(...up) - Math.min(...down)) * 100) / 100;
+        const need = ledVolts(part.value);
+        if (most <= need) {
+          const colour = part.value?.trim() ? (/^(uv|ir)$/i.test(part.value.trim()) ? part.value.trim().toUpperCase() : part.value.trim().toLowerCase()) : '';
+          out.push({
+            severity: 'warning',
+            code: 'LED_TOO_LITTLE_VOLTAGE',
+            message: `${part.ref}${colour ? `, ${/^([aeio]|ul)/i.test(colour) ? 'an' : 'a'} ${colour} LED,` : ''} needs about ${need} V to light, and this circuit gives it ${most} V at most. It will stay dark or glow only faintly.`,
+            refs: [part.ref],
+          });
+        }
       }
     }
 
@@ -381,6 +510,17 @@ export function electricalChecks(drawn: Circuit, catalog: Catalog): CheckResult[
           message: `${part.ref} is the wrong way round: its plus leg is on the lower voltage. A reversed electrolytic can burst.`,
           refs: [part.ref],
         });
+      } else {
+        // Followed out to the supply through resistors, its plus leg ends up lower than its minus leg.
+        const [up, down] = [reach(`${part.ref}.+`), reach(`${part.ref}.-`)];
+        if (up && down && Math.max(...up) < Math.min(...down)) {
+          out.push({
+            severity: 'warning',
+            code: 'CAP_REVERSED',
+            message: `${part.ref} looks the wrong way round: its plus leg leads to ${signed(Math.max(...up))} and its minus leg to ${signed(Math.min(...down))}. A reversed electrolytic can burst.`,
+            refs: [part.ref],
+          });
+        }
       }
     }
 
