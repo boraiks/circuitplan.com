@@ -13,7 +13,7 @@
 
 **[circuitplan.com](https://circuitplan.com)** · 免费，无需注册 · 开源 · [寻求赞助](#寻求赞助)
 
-<a href="https://news.ycombinator.com/item?id=50818495"><img src="../hacker-news.svg" width="280" height="56" alt="登上 Hacker News 首页，98 分（2026 年 12 月 11 日）"></a><br>
+<a href="https://news.ycombinator.com/item?id=50818495"><img src="../hacker-news.svg" width="280" height="56" alt="登上 Hacker News 首页，105 分（2026 年 12 月 11 日）"></a><br>
 <a href="https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/"><img src="../fabscene.svg" width="280" height="56" alt="日本网站 FabScene 报道（2026 年 12 月 6 日）"></a>
 
 [English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · 简体中文

@@ -13,7 +13,7 @@ Zeigt dir Schritt für Schritt, wie du deinen Schaltplan auf dem Steckbrett aufb
 
 **[circuitplan.com](https://circuitplan.com)** · kostenlos, ohne Konto · Open Source · [Sponsoren gesucht](#sponsoren-gesucht)
 
-<a href="https://news.ycombinator.com/item?id=50818495"><img src="../hacker-news.svg" width="280" height="56" alt="Auf der Startseite von Hacker News, 98 Punkte, 11. Dezember 2026"></a><br>
+<a href="https://news.ycombinator.com/item?id=50818495"><img src="../hacker-news.svg" width="280" height="56" alt="Auf der Startseite von Hacker News, 105 Punkte, 11. Dezember 2026"></a><br>
 <a href="https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/"><img src="../fabscene.svg" width="280" height="56" alt="Vorgestellt auf FabScene, Japan, 6. Dezember 2026"></a>
 
 [English](../../README.md) · Deutsch · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
