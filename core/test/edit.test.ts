@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createCatalog } from '../src/catalog.ts';
-import { addPart, changeKind, changePart, connectPins, connectSupply, disconnectPin, moveLeg, movePart, removePart, setSupplyVolts, splitNet, swapLegs, turnPart } from '../src/edit.ts';
+import { addPart, changeKind, changePart, connectPins, connectSupply, disconnectPin, duplicatePart, moveLeg, movePart, removePart, setSupplyVolts, splitNet, swapLegs, turnPart } from '../src/edit.ts';
 import { validateCircuit } from '../src/validate.ts';
 import { loadCatalogEntries, loadFixture } from './helpers.ts';
 
@@ -190,6 +190,27 @@ test('one leg moves to another wire, and nothing moves with it', () => {
 test('a name printed at a wire stays with the wire when the leg leaves it', () => {
   const c = { ...loadFixture('ne555-blinker'), terminals: [{ name: 'VOUT', pin: 'U1.OUT' }] };
   assert.deepEqual(moveLeg(c, 'U1.OUT', { volts: 0 }).terminals, [{ name: 'VOUT', pin: 'R3.1' }]);
+});
+
+test('a name printed at a leg stays with its wire when the part is removed', () => {
+  const c = { ...loadFixture('ne555-blinker'), terminals: [{ name: 'T', pin: 'R2.2' }, { name: 'VOUT', pin: 'U1.OUT' }] };
+  const after = removePart(c, 'R2');
+  assert.deepEqual(after.terminals, [{ name: 'T', pin: c.nets.find((n) => n.name === 'TIMING')!.pins.find((p) => !p.startsWith('R2.')) }, { name: 'VOUT', pin: 'U1.OUT' }]);
+  assert.ok(after.nets.find((n) => n.name === 'TIMING')!.pins.includes(after.terminals![0].pin));
+  // One leg is no wire: the name goes with the part.
+  assert.deepEqual(removePart(c, 'U1').terminals, [{ name: 'T', pin: 'R2.2' }]);
+});
+
+test('one more like a part has its kind, value and turn, the next free reference and no wires', () => {
+  const c = loadFixture('ne555-blinker');
+  const r1 = c.parts.find((p) => p.ref === 'R1')!;
+  const { circuit, ref } = duplicatePart(turnPart(c, 'R1', { x: 0, y: 0 }), 'R1', { x: 500, y: 40 });
+  assert.equal(ref, 'R4');
+  assert.deepEqual(circuit.parts.at(-1), { ...r1, ref: 'R4' });
+  assert.deepEqual(circuit.layout!.parts.R4, { x: 500, y: 40, rot: turnPart(c, 'R1', { x: 0, y: 0 }).layout!.parts.R1.rot });
+  assert.ok(!circuit.nets.some((n) => n.pins.some((p) => p.startsWith('R4.'))));
+  assert.equal(duplicatePart(circuit, 'U1', { x: 0, y: 0 }).ref, 'U2');
+  assert.equal(duplicatePart(c, 'X9', { x: 0, y: 0 }).circuit, c);
 });
 
 test('a part read the wrong way round is turned round with its wires', () => {

@@ -4,8 +4,9 @@ import { test } from 'node:test';
 import { createCatalog } from '../../core/src/catalog.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
 import { importSchematic } from '../../core/src/import.ts';
+import { keepSwaps, moveParts, swapsIn } from '../src/check/arrange.ts';
 import { drawSchematic, legBox, markBoxes, meets } from '../src/check/schematic.ts';
-import type { Drawing } from '../src/check/schematic.ts';
+import type { Box, Drawing, Pt } from '../src/check/schematic.ts';
 
 const root = new URL('../../', import.meta.url);
 const catalog = createCatalog(
@@ -102,4 +103,254 @@ test("a chip's name sits above its box and its value below, clear of its legs", 
   const timer = circuits.find(([f]) => f === 'ne555-blinker.kicad_sch')![1];
   const u1 = drawSchematic(timer, catalog).parts.find((g) => g.name === 'U1')!;
   assert.deepEqual([u1.labels!.name.anchor, u1.labels!.name.y < u1.box.minY, u1.labels!.value!.y > u1.box.maxY], ['start', true, true]);
+});
+
+test('a transistor the student placed keeps its legs where they were put, wherever its wires go', () => {
+  // The collector goes to a resistor far below, which would be reached sooner with the legs mirrored.
+  const npn: Circuit = {
+    format: 'circuitplan/circuit@0',
+    title: 'Mine',
+    supplies: [],
+    parts: [
+      { ref: 'Q1', kind: 'ic', part: '2N3904' },
+      { ref: 'R1', kind: 'resistor', value: '1k' },
+    ],
+    nets: [{ name: 'N1', pins: ['Q1.C', 'R1.1'] }],
+    layout: { parts: { Q1: { x: 200, y: 200, rot: 0 }, R1: { x: 210, y: 400, rot: 90 } } },
+  };
+  const at = (d: Drawing, id: string) => d.pins.find((p) => p.id === id)!.at;
+  const read = drawSchematic(npn, catalog);
+  assert.ok(at(read, 'Q1.C').y > at(read, 'Q1.E').y, 'a read schematic is drawn the way its wires go');
+  const drawn = drawSchematic(npn, catalog, true);
+  assert.equal(drawn.parts.find((g) => g.key === 'Q1')!.mirror, false);
+  assert.ok(at(drawn, 'Q1.C').y < at(drawn, 'Q1.E').y);
+});
+
+// A drawing of one's own, as the Draw screen makes it.
+const mine = (title: string, parts: Circuit['parts'], nets: Circuit['nets'], at: Circuit['layout'], supplies: Circuit['supplies'] = []): Circuit => ({ format: 'circuitplan/circuit@0', title, supplies, parts, nets, layout: at });
+
+// A 555 with a resistor from its supply pin, on top, to its trigger, on the left.
+const timerAndResistor = (r1: { x: number; y: number; rot?: 0 | 90 | 180 | 270 }) =>
+  mine(
+    'Timer',
+    [
+      { ref: 'U1', kind: 'ic', part: 'NE555P' },
+      { ref: 'R1', kind: 'resistor', value: '10k' },
+    ],
+    [
+      { name: 'N1', pins: ['R1.1', 'U1.VCC'] },
+      { name: 'N2', pins: ['R1.2', 'U1.TRIG'] },
+    ],
+    { parts: { U1: { x: 0, y: 0 }, R1: r1 } },
+  );
+
+// An LED with its resistor, between plus and ground.
+const ledAndResistor = mine(
+  'LED',
+  [
+    { ref: 'R1', kind: 'resistor', value: '470' },
+    { ref: 'D1', kind: 'led', value: 'red' },
+  ],
+  [
+    { name: 'VCC', pins: ['R1.1'] },
+    { name: 'N1', pins: ['R1.2', 'D1.A'] },
+    { name: 'GND', pins: ['D1.K'] },
+  ],
+  { parts: { R1: { x: 0, y: 0, rot: 90 }, D1: { x: 0, y: 120, rot: 90 } } },
+  [{ net: 'VCC', volts: 9 }, { net: 'GND', volts: 0 }],
+);
+
+// A transistor switching an LED, with all three of its legs wired.
+const transistorSwitch = mine(
+  'Switch',
+  [
+    { ref: 'Q1', kind: 'ic', part: '2N3904' },
+    { ref: 'R1', kind: 'resistor', value: '1k' },
+    { ref: 'R2', kind: 'resistor', value: '470' },
+    { ref: 'D1', kind: 'led', value: 'red' },
+  ],
+  [
+    { name: 'IN', pins: ['R1.2', 'Q1.B'] },
+    { name: 'VCC', pins: ['R1.1', 'R2.1'] },
+    { name: 'N1', pins: ['R2.2', 'D1.A'] },
+    { name: 'N2', pins: ['D1.K', 'Q1.C'] },
+    { name: 'GND', pins: ['Q1.E'] },
+  ],
+  { parts: { Q1: { x: 200, y: 200 }, R1: { x: 60, y: 120, rot: 90 }, R2: { x: 210, y: -40, rot: 90 }, D1: { x: 210, y: 70, rot: 90 } } },
+  [{ net: 'VCC', volts: 9 }, { net: 'GND', volts: 0 }],
+);
+
+// A part dragged as the Draw screen drags it (useEditor): every step drawn from the way the step
+// before was drawn, and what dropping it there would show.
+function drag(circuit: Circuit, keys: string[], steps: Pt[]) {
+  const start = drawSchematic(circuit, catalog, true);
+  const from = keys.map((k): [string, Pt] => {
+    const g = start.parts.find((x) => x.key === k)!;
+    return [k, { x: g.x, y: g.y }];
+  });
+  let was = swapsIn(start);
+  return steps.map((by) => {
+    const moved = moveParts(circuit, from, by);
+    const shown = drawSchematic(moved, catalog, true, { was });
+    was = swapsIn(shown);
+    return { by, moved, shown, dropped: drawSchematic(keepSwaps(moved, shown), catalog, true) };
+  });
+}
+
+// Each step of a path around a point, `far` out, one grid step at a time.
+function around(far: number): Pt[] {
+  const steps: Pt[] = [];
+  for (let t = -far; t < far; t += 10) steps.push({ x: t, y: -far });
+  for (let t = -far; t < far; t += 10) steps.push({ x: far, y: t });
+  for (let t = far; t > -far; t -= 10) steps.push({ x: t, y: far });
+  for (let t = far; t > -far; t -= 10) steps.push({ x: -far, y: t });
+  return steps;
+}
+
+const inside = (a: Pt, b: Pt, box: Box) =>
+  a.y === b.y ? a.y > box.minY && a.y < box.maxY && Math.max(a.x, b.x) > box.minX && Math.min(a.x, b.x) < box.maxX : a.x > box.minX && a.x < box.maxX && Math.max(a.y, b.y) > box.minY && Math.min(a.y, b.y) < box.maxY;
+const apart = (d: Drawing) => d.parts.every((g, i) => d.parts.slice(i + 1).every((h) => g.box.maxX + 20 <= h.box.minX || h.box.maxX + 20 <= g.box.minX || g.box.maxY + 20 <= h.box.minY || h.box.maxY + 20 <= g.box.minY));
+
+// What is wrong with a drawing: a wire that does not start and end on the ends of the two legs it
+// joins, a leg on a wire that no wire or supply mark reaches, and, with `bodies`, a wire through a
+// part's body while the parts are apart.
+function wrong(circuit: Circuit, d: Drawing, bodies = true): string[] {
+  const found: string[] = [];
+  const at = new Map(d.pins.map((p) => [p.id, p.at]));
+  const netOf = new Map(circuit.nets.flatMap((n) => n.pins.map((p) => [p, n.name] as const)));
+  for (const w of d.wires) {
+    const ends = w.pins.map((p) => at.get(p));
+    if (w.pins.some((p) => netOf.get(p) !== w.net)) found.push(`${w.pins} not on ${w.net}`);
+    if (JSON.stringify([w.points[0], w.points.at(-1)]) !== JSON.stringify(ends)) found.push(`${w.pins} ends at ${JSON.stringify([w.points[0], w.points.at(-1)])}, legs at ${JSON.stringify(ends)}`);
+    w.points.slice(1).forEach((p, i) => p.x !== w.points[i].x && p.y !== w.points[i].y && found.push(`${w.pins} slants`));
+  }
+  const reached = new Set([...d.wires.flatMap((w) => w.pins), ...d.supplies.map((s) => s.pin)]);
+  for (const n of circuit.nets) if (n.pins.length > 1 || circuit.supplies.some((s) => s.net === n.name)) for (const p of n.pins) if (!reached.has(p)) found.push(`${p} left open`);
+  for (const s of d.supplies) if (JSON.stringify(s.at) !== JSON.stringify(at.get(s.pin))) found.push(`mark of ${s.pin} away from its leg`);
+  if (bodies && apart(d)) for (const w of d.wires) for (const g of d.parts) w.points.slice(1).forEach((p, i) => inside(w.points[i], p, g.box) && found.push(`${w.pins} through ${g.key}`));
+  return found;
+}
+
+// What is seen, without how each part was put down.
+const seen = (d: Drawing) => JSON.stringify({ wires: d.wires, dots: d.dots, supplies: d.supplies, terminals: d.terminals, pins: d.pins, parts: d.parts.map((g) => [g.key, g.x, g.y, g.rot, !!g.mirror, g.box]) });
+
+// The router does not find a way round every part: in a few spots of the drawings in fixtures/ a
+// wire crosses a body, dropped there or not. Those are checked for the rest.
+test('while a part is dragged, its wires stay on the ends of the legs they join, and dropping it changes nothing', () => {
+  const fixtures = readdirSync(new URL('fixtures/circuits/', root)).map((f): [string, Circuit] => [f, JSON.parse(readFileSync(new URL(`fixtures/circuits/${f}`, root), 'utf8'))]);
+  const drags: [string, Circuit, string[], Pt[]][] = [
+    // The resistor all the way round the 555, upright and lying down.
+    ['555 and resistor', timerAndResistor({ x: 0, y: 0, rot: 90 }), ['R1'], around(170)],
+    ['555 and resistor lying', timerAndResistor({ x: 0, y: 0, rot: 0 }), ['R1'], around(190)],
+    ['LED and resistor', ledAndResistor, ['D1'], around(120).map((p) => ({ x: p.x, y: p.y + 60 }))],
+    ['transistor', transistorSwitch, ['Q1'], around(150)],
+    ['transistor and its base resistor', transistorSwitch, ['Q1', 'R1'], around(150)],
+    ...fixtures.flatMap(([file, c]): [string, Circuit, string[], Pt[]][] => Object.keys(c.layout!.parts).map((k) => [`${file} ${k}`, c, [k], around(100).filter((_, i) => i % 3 === 0)])),
+    // Several at once.
+    ...fixtures.map(([file, c]): [string, Circuit, string[], Pt[]] => [`${file} all`, c, Object.keys(c.layout!.parts).slice(0, 3), around(80).filter((_, i) => i % 4 === 0)]),
+  ];
+  let steps = 0;
+  let free = 0;
+  for (const [name, circuit, keys, path] of drags) {
+    // The 555 sits in the middle of the path.
+    const c = name.startsWith('555') ? { ...circuit, layout: { parts: { ...circuit.layout!.parts, R1: { ...circuit.layout!.parts.R1, x: 0, y: 0 } } } } : circuit;
+    for (const { by, moved, shown, dropped } of drag(c, keys, path)) {
+      steps++;
+      if (apart(shown)) free++;
+      assert.deepEqual(wrong(moved, shown, !name.includes('.json')), [], `${name} moved by ${JSON.stringify(by)}`);
+      assert.equal(seen(shown), seen(dropped), `${name}: dropping it at ${JSON.stringify(by)} changes the drawing`);
+      assert.deepEqual(moved.nets, c.nets);
+    }
+  }
+  assert.ok(steps > 1000 && free > 400, `${steps} steps, ${free} with the parts apart`);
+});
+
+// Where two wires cross or touch.
+const meeting = (v: Pt[], w: Pt[]) =>
+  v.slice(1).flatMap((a, i) =>
+    w.slice(1).flatMap((c, j) => {
+      const [p, q] = [v[i], a];
+      const [r, s] = [w[j], c];
+      const within = (x: number, m: number, n: number) => x >= Math.min(m, n) && x <= Math.max(m, n);
+      const cross = p.x === q.x ? r.y === s.y && within(p.x, r.x, s.x) && within(r.y, p.y, q.y) : r.x === s.x && within(r.x, p.x, q.x) && within(p.y, r.y, s.y);
+      const along = p.x === q.x ? r.x === s.x && r.x === p.x && Math.min(Math.max(p.y, q.y), Math.max(r.y, s.y)) > Math.max(Math.min(p.y, q.y), Math.min(r.y, s.y)) : r.y === s.y && r.y === p.y && Math.min(Math.max(p.x, q.x), Math.max(r.x, s.x)) > Math.max(Math.min(p.x, q.x), Math.min(r.x, s.x));
+      return cross || along ? [`${i}/${j}`] : [];
+    }),
+  );
+
+test("a resistor's two wires do not cross: it is drawn the other way round, which looks the same", () => {
+  // Upright to the upper left of the 555: the leg to the trigger, below, is drawn at the lower end.
+  for (const [x, y] of [[-140, -120], [-180, -160], [-220, -200], [-260, -120], [-260, 0], [-100, -160], [20, -160], [60, -200]]) {
+    for (const rot of [90, 270] as const) {
+      const c = timerAndResistor({ x, y, rot });
+      const d = drawSchematic(c, catalog, true);
+      const [a, b] = d.wires;
+      assert.deepEqual(meeting(a.points, b.points), [], `R1 at ${x}, ${y} turned ${rot}`);
+      assert.deepEqual(wrong(c, d), []);
+      // Only drawn so: the circuit and where its parts are stay as they were.
+      assert.deepEqual(c, timerAndResistor({ x, y, rot }));
+      const r1 = d.parts.find((g) => g.key === 'R1')!;
+      assert.equal(r1.rot, (rot + (r1.swapped ? 180 : 0)) % 360);
+    }
+  }
+  // The other way round is kept when the resistor is dropped, so that nothing moves then.
+  const c = timerAndResistor({ x: -140, y: -120, rot: 270 });
+  const d = drawSchematic(c, catalog, true);
+  assert.equal(d.parts.find((g) => g.key === 'R1')!.swapped, true);
+  const kept = keepSwaps(c, d);
+  assert.deepEqual(kept.nets, c.nets);
+  assert.deepEqual(kept.layout!.parts.R1, { x: -140, y: -120, rot: 90 });
+  assert.equal(seen(drawSchematic(kept, catalog, true)), seen(d));
+});
+
+test('a part whose legs differ is never drawn the other way round, however its wires go', () => {
+  for (const [kind, a, b] of [['led', 'A', 'K'], ['diode', 'A', 'K'], ['capacitor-polarized', '+', '-']] as const) {
+    for (const [x, y] of [[-140, -120], [-260, 0], [20, -160]]) {
+      for (const rot of [90, 270] as const) {
+        const c = mine(
+          'Mine',
+          [{ ref: 'U1', kind: 'ic', part: 'NE555P' }, { ref: 'D1', kind, value: kind === 'led' ? 'red' : '1u' }],
+          [{ name: 'N1', pins: [`D1.${a}`, 'U1.VCC'] }, { name: 'N2', pins: [`D1.${b}`, 'U1.TRIG'] }],
+          { parts: { U1: { x: 0, y: 0 }, D1: { x, y, rot } } },
+        );
+        const d1 = drawSchematic(c, catalog, true).parts.find((g) => g.key === 'D1')!;
+        assert.deepEqual([d1.rot, d1.swapped], [rot, undefined], `${kind} at ${x}, ${y}`);
+      }
+    }
+  }
+  const q1 = drawSchematic(transistorSwitch, catalog, true).parts.find((g) => g.key === 'Q1')!;
+  assert.deepEqual([q1.rot, q1.mirror, q1.swapped], [0, false, undefined]);
+});
+
+test('a speaker, whose legs are alike, is mirrored to keep its wires apart; a buzzer is not', () => {
+  const sounder = (part: string, legs: [string, string]) =>
+    mine(
+      'Mine',
+      [{ ref: 'U1', kind: 'ic', part: 'NE555P' }, { ref: 'LS1', kind: 'ic', part }],
+      [{ name: 'N1', pins: [`LS1.${legs[0]}`, 'U1.TRIG'] }, { name: 'N2', pins: [`LS1.${legs[1]}`, 'U1.CONT'] }],
+      { parts: { U1: { x: 0, y: 0 }, LS1: { x: -200, y: 0, rot: 180 } } },
+    );
+  const speaker = drawSchematic(sounder('AST-01508MR-R', ['1', '2']), catalog, true);
+  const ls1 = speaker.parts.find((g) => g.key === 'LS1')!;
+  assert.deepEqual([ls1.swapped, ls1.mirror], [true, true]);
+  assert.deepEqual(meeting(speaker.wires[0].points, speaker.wires[1].points), []);
+  const buzzer = drawSchematic(sounder('AI-1223-TWT-5V-2-R', ['+', '-']), catalog, true).parts.find((g) => g.key === 'LS1')!;
+  assert.deepEqual([buzzer.swapped, buzzer.mirror], [undefined, false]);
+});
+
+test('the part a wire is being drawn from stays the way round it is drawn', () => {
+  const c = timerAndResistor({ x: -140, y: -120, rot: 270 });
+  assert.equal(drawSchematic(c, catalog, true).parts.find((g) => g.key === 'R1')!.swapped, true);
+  for (const held of [true, false]) assert.equal(drawSchematic(c, catalog, true, { held: { R1: held } }).parts.find((g) => g.key === 'R1')!.swapped, held);
+});
+
+test('a resistor dragged past a chip turns over once where that untangles its wires, not back and forth', () => {
+  for (const rot of [90, 270] as const) {
+    // From the upper left of the 555 across the top to the upper right, and back.
+    const path = [...Array.from({ length: 41 }, (_, i) => ({ x: i * 10, y: 0 })), ...Array.from({ length: 41 }, (_, i) => ({ x: 400 - i * 10, y: 0 }))];
+    const turns = drag(timerAndResistor({ x: -200, y: -160, rot }), ['R1'], path)
+      .map(({ shown }) => shown.parts.find((g) => g.key === 'R1')!.swapped)
+      .filter((s, i, all) => i > 0 && s !== all[i - 1]).length;
+    assert.ok(turns <= 2, `${turns} turns`);
+  }
 });

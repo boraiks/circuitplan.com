@@ -51,6 +51,9 @@ export interface PartGeo {
   gate?: Gate;
   symbol?: DeviceSymbol;
   mirror?: boolean;
+  // For a part that works either way round with legs that look alike: whether it is drawn the
+  // other way round from how it was placed (untangle).
+  swapped?: boolean;
 }
 
 // Where a piece of text is written: its baseline, and the end it starts from.
@@ -89,6 +92,9 @@ export interface SupplyMark {
   dir: 1 | -1; // drawn downwards or upwards from the pin
   side?: 1 | -1; // drawn sideways instead, to the right or left
 }
+
+// Room around what is drawn, in the view of a drawing.
+export const VIEW_MARGIN = 50;
 
 export interface Drawing {
   parts: PartGeo[];
@@ -293,8 +299,9 @@ export const byPartNumber = (symbol: DeviceSymbol | undefined): boolean => !!sym
 
 // Such a part is drawn the way its legs point at their wires: turned as it was read, unless
 // another way is clearly better, and mirrored if need be. One that the student placed stays
-// turned as it is.
-function deviceGeometry(circuit: Circuit, part: Part, symbol: Exclude<DeviceSymbol, 'display'>, place: { x: number; y: number; rot?: number }, whereIs: (pin: string) => Pt | undefined, drawn: boolean): PartGeo {
+// turned as it is. A speaker's two legs are alike and it looks the same mirrored, so it may be
+// mirrored as well, when `swap` says so (see untangle).
+function deviceGeometry(circuit: Circuit, part: Part, symbol: Exclude<DeviceSymbol, 'display'>, place: { x: number; y: number; rot?: number }, whereIs: (pin: string) => Pt | undefined, drawn: boolean, swap = false): PartGeo {
   const def = DEVICE[symbol];
   const read = place.rot ?? 0;
   const wired = new Set([...circuit.nets.flatMap((n) => n.pins), ...(circuit.terminals ?? []).map((t) => t.pin)]);
@@ -335,18 +342,21 @@ function deviceGeometry(circuit: Circuit, part: Part, symbol: Exclude<DeviceSymb
   };
   let best = { rot: read, mirror: false, c: cost(read, false) };
   for (const turn of drawn ? [0] : [0, 90, 180, 270]) {
-    for (const mirror of [false, true]) {
+    for (const mirror of drawn ? [false] : [false, true]) {
       const c = cost((read + turn) % 360, mirror);
       if (c < best.c - 1e-9) best = { rot: (read + turn) % 360, mirror, c };
     }
   }
 
   const at = (p: Pt) => ({ x: place.x + p.x, y: place.y + p.y });
-  const pins = names.map((name): PinGeo => ({ id: `${part.ref}.${name}`, at: at(point(def.pins[name].at, best.rot, best.mirror)), out: point(def.pins[name].out, best.rot, best.mirror), name }));
+  const end = (name: string) => at(point(def.pins[name].at, best.rot, best.mirror));
+  const swapped = symbol === 'speaker' ? swap : undefined;
+  if (swapped) best = { ...best, mirror: !best.mirror };
+  const pins = names.map((name): PinGeo => ({ id: `${part.ref}.${name}`, at: end(name), out: point(def.pins[name].out, best.rot, best.mirror), name }));
   const b = def.body;
   const corners = [b.minX, b.maxX].flatMap((x) => [b.minY, b.maxY].map((y) => at(point({ x, y }, best.rot, best.mirror))));
   const value = byPartNumber(symbol) ? part.part : symbol === 'potentiometer' ? part.value : undefined;
-  return { key: part.ref, part, name: part.ref, value, x: place.x, y: place.y, rot: best.rot, mirror: best.mirror, pins, box: boxOf(corners), symbol };
+  return { key: part.ref, part, name: part.ref, value, x: place.x, y: place.y, rot: best.rot, mirror: best.mirror, pins, box: boxOf(corners), symbol, swapped };
 }
 
 // What a supply mark covers, as Supply in Schematic.tsx draws it: its stem, its bars and its label.
@@ -470,35 +480,18 @@ function wireHeight(circuit: Circuit, catalog: Catalog): (pin: string) => number
   };
 }
 
-// Resistors, ceramic capacitors and the like work either way round, so each is drawn with its
-// legs towards the wires they belong to.
-function betterTurned(circuit: Circuit, part: Part, rot: number, place: Pt, whereIs: (pin: string) => Pt | undefined): boolean {
-  if (!SAME_ENDS.has(part.kind)) return false;
-  const half = TWO_PIN[part.kind].half;
-  const reach = (turn: number) =>
-    TWO_PIN[part.kind].names.reduce((sum, name, i) => {
-      const leg = rotate({ x: i === 0 ? -half : half, y: 0 }, turn);
-      const at = { x: place.x + leg.x, y: place.y + leg.y };
-      const pin = `${part.ref}.${name}`;
-      const net = circuit.nets.find((n) => n.pins.includes(pin));
-      const supply = circuit.supplies.find((s) => s.net === net?.name);
-      if (supply) return sum + (supply.volts > 0 ? at.y - place.y : place.y - at.y);
-      const others = net?.pins.filter((p) => !p.startsWith(`${part.ref}.`)).flatMap((p) => whereIs(p) ?? []) ?? [];
-      return sum + (others.length ? Math.min(...others.map((o) => Math.abs(o.x - at.x) + Math.abs(o.y - at.y))) : 0);
-    }, 0);
-  return reach(rot + 180) < reach(rot) - 20;
-}
-
-function partGeometry(circuit: Circuit, catalog: Catalog, part: Part, index: number, whereIs: (pin: string) => Pt | undefined, drawn: boolean): PartGeo {
+// `swap`: a part that works either way round is drawn the other way round from how it was placed.
+function partGeometry(circuit: Circuit, catalog: Catalog, part: Part, index: number, whereIs: (pin: string) => Pt | undefined, drawn: boolean, swap = false): PartGeo {
   // Parts the reader gave no position get a spot in a row underneath.
   const place = circuit.layout?.parts[part.ref] ?? { x: 100 + index * 90, y: 420 };
-  const rot = ((place.rot ?? 0) + (betterTurned(circuit, part, place.rot ?? 0, place, whereIs) ? 180 : 0)) % 360;
+  const swapped = SAME_ENDS.has(part.kind) ? swap : undefined;
+  const rot = ((place.rot ?? 0) + (swapped ? 180 : 0)) % 360;
   const at = (p: Pt) => ({ x: place.x + p.x, y: place.y + p.y });
 
   if (part.kind === 'ic') {
     const entry = part.part ? catalog.entry(part.part) : undefined;
     const symbol = circuit.layout?.symbols?.[part.ref] ?? (entry && symbolOf(entry));
-    if (symbol && symbol !== 'display') return deviceGeometry(circuit, part, symbol, place, whereIs, drawn);
+    if (symbol && symbol !== 'display') return deviceGeometry(circuit, part, symbol, place, whereIs, drawn, swap);
     if (symbol === 'display') {
       const used = new Set([...circuit.nets.flatMap((n) => n.pins), ...(circuit.terminals ?? []).map((t) => t.pin)]);
       const all = entry?.pins ?? readPins(circuit, part.ref).map((p, i) => ({ ...p, number: i + 1, type: 'terminal' as const }));
@@ -527,7 +520,7 @@ function partGeometry(circuit: Circuit, catalog: Catalog, part: Part, index: num
     { x: b.minX, y: b.maxY },
     { x: b.maxX, y: b.maxY },
   ].map((p) => at(rotate(p, rot)));
-  return { key: part.ref, part, name: part.ref, value: part.value, x: place.x, y: place.y, rot, pins, box: boxOf(corners) };
+  return { key: part.ref, part, name: part.ref, value: part.value, x: place.x, y: place.y, rot, pins, box: boxOf(corners), ...(swapped !== undefined ? { swapped } : {}) };
 }
 
 // Does an axis-aligned segment pass through the inside of a box?
@@ -580,18 +573,15 @@ function shared([a, b]: Line, [c, d]: Line): number {
   const upright = a.x === b.x;
   if (upright !== (c.x === d.x)) return 0;
   if (upright ? a.x !== c.x : a.y !== c.y) return 0;
-  const [p, q, r, t] = upright ? [a.y, b.y, c.y, d.y] : [a.x, b.x, c.x, d.x];
-  return Math.max(0, Math.min(Math.max(p, q), Math.max(r, t)) - Math.max(Math.min(p, q), Math.min(r, t)));
+  const u = upright ? 'y' : 'x';
+  return Math.max(0, Math.min(Math.max(a[u], b[u]), Math.max(c[u], d[u])) - Math.max(Math.min(a[u], b[u]), Math.min(c[u], d[u])));
 }
 
 // A line drawn along the very edge of a part looks as if it belongs to it.
-const hugs = (line: Line, b: Box): boolean => {
-  const upright = line[0].x === line[1].x;
-  const edges: Line[] = upright
-    ? [b.minX, b.maxX].map((x): Line => [{ x, y: b.minY }, { x, y: b.maxY }])
-    : [b.minY, b.maxY].map((y): Line => [{ x: b.minX, y }, { x: b.maxX, y }]);
-  return edges.some((e) => shared(line, e) > 0);
-};
+const hugs = ([p, q]: Line, b: Box): boolean =>
+  p.x === q.x
+    ? (p.x === b.minX || p.x === b.maxX) && Math.min(Math.max(p.y, q.y), b.maxY) - Math.max(Math.min(p.y, q.y), b.minY) > 0
+    : (p.y === b.minY || p.y === b.maxY) && Math.min(Math.max(p.x, q.x), b.maxX) - Math.max(Math.min(p.x, q.x), b.minX) > 0;
 
 const crossing = (l: Line, m: Line): Pt | undefined => {
   const [up, flat] = l[0].x === l[1].x ? [l, m] : [m, l];
@@ -599,6 +589,31 @@ const crossing = (l: Line, m: Line): Pt | undefined => {
   const p = { x: up[0].x, y: flat[0].y };
   return isOn(p, up) && isOn(p, flat) ? p : undefined;
 };
+
+// Whether crossing() finds a point, without making one.
+const across = ([a, b]: Line, [c, d]: Line): boolean =>
+  a.x === b.x ? c.y === d.y && within(a.x, c.x, d.x) && within(c.y, a.y, b.y) : a.y === b.y && c.x === d.x && within(c.x, a.x, b.x) && within(a.y, c.y, d.y);
+
+// Do two boxes touch or overlap?
+const touches = (a: Box, b: Box): boolean => a.maxX >= b.minX && a.minX <= b.maxX && a.maxY >= b.minY && a.minY <= b.maxY;
+
+// What a wire between two pins is chosen among: the things in or on the edge of the area its ways
+// can reach (nothing outside can touch them), the pins of other nets there, and the lines of its
+// own net and of the others there.
+interface Around {
+  boxes: Box[];
+  parts: PartGeo[];
+  soft: { box: Box; weight: number }[];
+  pins: PinGeo[];
+  mine: Line[];
+  others: Line[];
+}
+
+// Ways chosen before, by the two pins and everything they were chosen among: the same pins among
+// the same things are joined the same way again. A part being dragged changes what is around only
+// some of the wires, so only those are looked for again. The oldest are let go past FOUND_MOST.
+const found = new Map<string, Pt[]>();
+const FOUND_MOST = 2000;
 
 // Picks the tidiest of a handful of ways to join two pins: not through parts, not over a pin
 // or a wire that isn't part of the net, few corners, short.
@@ -612,8 +627,35 @@ function router(parts: PartGeo[], netOf: Map<string, string>) {
   }));
   const take = (net: string, points: Pt[]) => void used.push(...lines(points).map((line) => ({ net, line })));
 
+  const near = (net: string, a: PinGeo, b: PinGeo, area: Box): Around => {
+    const inside = (p: Pt) => p.x >= area.minX && p.x <= area.maxX && p.y >= area.minY && p.y <= area.maxY;
+    const reaches = ([p, q]: Line) => Math.max(p.x, q.x) >= area.minX && Math.min(p.x, q.x) <= area.maxX && Math.max(p.y, q.y) >= area.minY && Math.min(p.y, q.y) <= area.maxY;
+    return {
+      boxes: boxes.filter((box) => touches(box, area)),
+      parts: parts.filter((g) => touches(g.box, area)),
+      soft: soft.filter((s) => touches(s.box, area)),
+      pins: pins.filter((p) => p !== a && p !== b && netOf.get(p.id) !== net && inside(p.at)),
+      mine: used.flatMap((u) => (u.net === net && reaches(u.line) ? [u.line] : [])),
+      others: used.flatMap((u) => (u.net !== net && reaches(u.line) ? [u.line] : [])),
+    };
+  };
+  const keyOf = (a: PinGeo, b: PinGeo, n: Around): string => {
+    const pt = (p: Pt) => `${p.x} ${p.y}`;
+    const box = (x: Box) => `${x.minX} ${x.minY} ${x.maxX} ${x.maxY}`;
+    const line = ([p, q]: Line) => `${pt(p)} ${pt(q)}`;
+    return [
+      `${pt(a.at)} ${pt(a.out)} ${pt(b.at)} ${pt(b.out)}`,
+      n.boxes.map(box).join(','),
+      n.parts.map((g) => `${box(g.box)} ${g.pins.map((p) => pt(p.at)).join(' ')}`).join(','),
+      n.soft.map((s) => `${box(s.box)} ${s.weight}`).join(','),
+      n.pins.map((p) => pt(p.at)).join(','),
+      n.mine.map(line).join(','),
+      n.others.map(line).join(','),
+    ].join('|');
+  };
+
   // Stops as soon as it can't be less than `least` any more.
-  const cost = (net: string, a: PinGeo, b: PinGeo, points: Pt[], least: number) => {
+  const cost = (a: PinGeo, b: PinGeo, points: Pt[], least: number, around: Around) => {
     let c = 0;
     const path = lines(points);
     c += path.length * 4;
@@ -630,24 +672,30 @@ function router(parts: PartGeo[], netOf: Map<string, string>) {
     // Lying on a wire of its own net is the only thing that makes it less.
     let saved = 0;
     for (const line of path) {
-      for (const u of used) if (u.net === net) saved += shared(line, u.line) / 40;
+      for (const u of around.mine) saved += shared(line, u) / 40;
     }
     for (const line of path) {
       if (c - saved >= least) return Infinity;
-      c += boxes.filter((box) => crosses(line[0], line[1], box)).length * 60;
-      c += parts.filter((g) => hugs(line, g.box) && !g.pins.some((p) => isOn(p.at, line))).length * 20;
-      for (const s of soft) if (crosses(line[0], line[1], s.box)) c += s.weight;
-      c += pins.filter((p) => p !== a && p !== b && netOf.get(p.id) !== net && isOn(p.at, line)).length * 60;
-      for (const u of used) {
-        if (u.net === net) continue;
-        const over = shared(line, u.line);
-        c += over > 0 ? 50 + over : crossing(line, u.line) ? 4 : 0;
+      let n = 0;
+      for (const box of around.boxes) if (crosses(line[0], line[1], box)) n++;
+      c += n * 60;
+      n = 0;
+      for (const g of around.parts) if (hugs(line, g.box) && !g.pins.some((p) => isOn(p.at, line))) n++;
+      c += n * 20;
+      for (const s of around.soft) if (crosses(line[0], line[1], s.box)) c += s.weight;
+      n = 0;
+      for (const p of around.pins) if (isOn(p.at, line)) n++;
+      c += n * 60;
+      for (const u of around.others) {
+        const over = shared(line, u);
+        c += over > 0 ? 50 + over : across(line, u) ? 4 : 0;
       }
     }
     return c - saved;
   };
 
-  const between = (net: string, a: PinGeo, b: PinGeo): Pt[] => {
+  // The tidiest of the ways from `a` to `b` that turn at these lines across and up.
+  const tidiest = (a: PinGeo, b: PinGeo, xs: number[], ys: number[], around: Around): Pt[] => {
     const [p, q] = [a.at, b.at];
     const straight = p.x === q.x || p.y === q.y;
     const ways: Pt[][] = straight
@@ -657,27 +705,44 @@ function router(parts: PartGeo[], netOf: Map<string, string>) {
           [p, { x: p.x, y: q.y }, q],
         ];
     if (a.out.x === 0 && !straight) ways.reverse();
-    const mids = (u: 'x' | 'y') => {
-      const near = [a, b].flatMap((pin) => [10, 20, 30, 40, 50, 70, 90].flatMap((k) => (pin.out[u] !== 0 ? [pin.at[u] + pin.out[u] * k] : [pin.at[u] - k, pin.at[u] + k])));
-      return [...new Set([Math.round((p[u] + q[u]) / 20) * 10, ...near])];
-    };
-    for (const x of mids('x')) ways.push([p, { x, y: p.y }, { x, y: q.y }, q]);
-    for (const y of mids('y')) ways.push([p, { x: p.x, y }, { x: q.x, y }, q]);
+    for (const x of xs) ways.push([p, { x, y: p.y }, { x, y: q.y }, q]);
+    for (const y of ys) ways.push([p, { x: p.x, y }, { x: q.x, y }, q]);
     // Out of each pin first, then across.
     const step = (pin: PinGeo, k: number) => ({ x: pin.at.x + pin.out.x * k, y: pin.at.y + pin.out.y * k });
     for (const k of [10, 20, 30]) {
       const [s, t] = [step(a, k), step(b, k)];
-      for (const y of mids('y')) ways.push([p, s, { x: s.x, y }, { x: t.x, y }, t, q]);
-      for (const x of mids('x')) ways.push([p, s, { x, y: s.y }, { x, y: t.y }, t, q]);
+      for (const y of ys) ways.push([p, s, { x: s.x, y }, { x: t.x, y }, t, q]);
+      for (const x of xs) ways.push([p, s, { x, y: s.y }, { x, y: t.y }, t, q]);
     }
     let best = ways[0];
     let least = Infinity;
     for (const way of ways) {
-      const c = cost(net, a, b, way, least);
+      const c = cost(a, b, way, least, around);
       if (c < least - 1e-9) [best, least] = [way, c];
     }
+    return best.map((p) => ({ ...p }));
+  };
+
+  const between = (net: string, a: PinGeo, b: PinGeo): Pt[] => {
+    const [p, q] = [a.at, b.at];
+    const mids = (u: 'x' | 'y') => {
+      const near = [a, b].flatMap((pin) => [10, 20, 30, 40, 50, 70, 90].flatMap((k) => (pin.out[u] !== 0 ? [pin.at[u] + pin.out[u] * k] : [pin.at[u] - k, pin.at[u] + k])));
+      return [...new Set([Math.round((p[u] + q[u]) / 20) * 10, ...near])];
+    };
+    const [xs, ys] = [mids('x'), mids('y')];
+    // Every way tidiest() looks at runs inside this.
+    const area = { minX: Math.min(p.x, q.x, ...xs), maxX: Math.max(p.x, q.x, ...xs), minY: Math.min(p.y, q.y, ...ys), maxY: Math.max(p.y, q.y, ...ys) };
+    const around = near(net, a, b, area);
+    const key = keyOf(a, b, around);
+    let best = found.get(key);
+    if (best) found.delete(key);
+    else {
+      best = tidiest(a, b, xs, ys, around);
+      if (found.size >= FOUND_MOST) found.delete(found.keys().next().value!);
+    }
+    found.set(key, best);
     take(net, best);
-    return tidyPath(best);
+    return tidyPath(best).map((p) => ({ ...p }));
   };
   return { take, between, avoid: (box: Box, weight = 60) => void (weight < 60 ? soft.push({ box, weight }) : boxes.push(box)) };
 }
@@ -691,6 +756,45 @@ const tidyPath = (points: Pt[]): Pt[] =>
       const [a, b] = [all[i - 1], all[i + 1]];
       return !a || !b || !((a.x === p.x && p.x === b.x) || (a.y === p.y && p.y === b.y));
     });
+
+// Of two ways round to draw a part that works either way round, the one whose own wires are
+// tidiest: the way it is now, unless the other way round its two wires cross or touch each other
+// fewer times, or are as often and clearly shorter. So it does not jump back and forth between two
+// ways that are about as good. Each leg's wire goes to the nearest leg of its net, routed in the
+// order the drawing routes them; a supply leg counts how far it is from pointing at its mark (plus
+// up, the others down).
+function untangle(circuit: Circuit, parts: PartGeo[], i: number, now: PartGeo, other: PartGeo, netOf: Map<string, string>): PartGeo {
+  const judge = (g: PartGeo) => {
+    const all = parts.map((x, j) => (j === i ? g : x));
+    const others = all.flatMap((x) => (x.part === g.part ? [] : x.pins));
+    let reach = 0;
+    // Each wired leg and the nearest leg of its net, the one that comes first in the net first.
+    const ends: [string, PinGeo, PinGeo][] = [];
+    for (const pin of g.pins) {
+      const net = netOf.get(pin.id);
+      const supply = circuit.supplies.find((s) => s.net === net);
+      if (supply) {
+        reach += supply.volts > 0 ? pin.at.y - g.y : g.y - pin.at.y;
+        continue;
+      }
+      const far = (p: PinGeo) => Math.abs(p.at.x - pin.at.x) + Math.abs(p.at.y - pin.at.y);
+      const to = others.filter((p) => net !== undefined && netOf.get(p.id) === net).reduce<PinGeo | undefined>((best, p) => (best && far(best) <= far(p) ? best : p), undefined);
+      const order = circuit.nets.find((n) => n.name === net)?.pins ?? [];
+      if (net && to) ends.push(order.indexOf(pin.id) < order.indexOf(to.id) ? [net, pin, to] : [net, to, pin]);
+    }
+    const rank = (net: string) => circuit.nets.findIndex((n) => n.name === net);
+    ends.sort((x, y) => rank(x[0]) - rank(y[0]));
+    const route = router(all, netOf);
+    for (const x of all) for (const box of labelBoxes(x)) route.avoid(box, 10);
+    const [p, q] = ends.map(([net, from, to]) => lines(route.between(net, from, to)));
+    const length = [...(p ?? []), ...(q ?? [])].reduce((n, [s, t]) => n + Math.abs(s.x - t.x) + Math.abs(s.y - t.y), reach);
+    return { crossings: p && q ? p.reduce((n, l) => n + q.filter((m) => across(l, m) || shared(l, m) > 0).length, 0) : 0, length };
+  };
+  const [a, b] = [judge(now), judge(other)];
+  return (a.crossings !== b.crossings ? b.crossings < a.crossings : b.length < a.length - 20) ? other : now;
+}
+
+const UNTANGLE_ROUNDS = 4;
 
 // A dot wherever three or more lines of one net meet.
 function junctions(parts: PartGeo[], netOf: Map<string, string>, wires: { net: string; points: Pt[] }[]): Pt[] {
@@ -712,8 +816,12 @@ function junctions(parts: PartGeo[], netOf: Map<string, string>, wires: { net: s
 
 // `drawn`: the student draws it, so every leg is there to be wired and nothing turns by itself.
 // With `power` false, a chip whose leftover pins are only its supply and ground gets no box for
-// them: a small picture keeps its room for the circuit.
-export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false, { power = true }: { power?: boolean } = {}): Drawing {
+// them: a small picture keeps its room for the circuit. A part that works either way round and
+// looks the same both ways (PartGeo.swapped) is drawn the way its wires are tidiest (untangle),
+// starting from the way it was placed, or the way `was` says it was drawn a moment ago; parts in
+// `held` are drawn the way it says, whatever their wires.
+export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false, { power = true, held, was }: { power?: boolean; held?: Readonly<Record<string, boolean>>; was?: Readonly<Record<string, boolean>> } = {}): Drawing {
+  const swapOf = (ref: string) => held?.[ref] ?? was?.[ref];
   const parts: PartGeo[] = [];
   const inPieces: { part: Part; entry: CatalogEntry }[] = [];
   const meanY = wireHeight(circuit, catalog);
@@ -730,7 +838,7 @@ export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false,
       return;
     }
     if (!units?.length || (entry && !entry.gate)) {
-      fixed.set(part.ref, [partGeometry(circuit, catalog, part, i, centreOf, drawn)]);
+      fixed.set(part.ref, [partGeometry(circuit, catalog, part, i, centreOf, drawn, swapOf(part.ref))]);
       return;
     }
     const pieces = units.map((d) => gateGeometry(circuit, part, entry?.pins ?? readPins(circuit, part.ref), d, meanY));
@@ -740,7 +848,21 @@ export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false,
   });
   const chipPins = new Map([...fixed.values()].flat().flatMap((g) => g.pins.map((p) => [p.id, p.at] as const)));
   const whereIs = (pin: string) => chipPins.get(pin) ?? centreOf(pin);
-  circuit.parts.forEach((part, i) => parts.push(...(fixed.get(part.ref) ?? [partGeometry(circuit, catalog, part, i, whereIs, drawn)])));
+  circuit.parts.forEach((part, i) => parts.push(...(fixed.get(part.ref) ?? [partGeometry(circuit, catalog, part, i, whereIs, drawn, swapOf(part.ref))])));
+  // Parts that work either way round, the way round their own wires are tidiest. Each is looked at
+  // again after one of them turned over, until none does (or UNTANGLE_ROUNDS have gone by): then
+  // drawing the same circuit again from where this one ends turns nothing over.
+  for (const g of parts) if (g.chip) g.labels = chipLabels(g);
+  const netOf = new Map(circuit.nets.flatMap((n) => n.pins.map((p) => [p, n.name] as const)));
+  for (let round = 0, turned = true; turned && round < UNTANGLE_ROUNDS; round++) {
+    turned = false;
+    parts.forEach((g, i) => {
+      if (g.swapped === undefined || held?.[g.part.ref] !== undefined) return;
+      const other = partGeometry(circuit, catalog, g.part, circuit.parts.indexOf(g.part), g.part.kind === 'ic' ? centreOf : whereIs, drawn, !g.swapped);
+      parts[i] = untangle(circuit, parts, i, g, other, netOf);
+      if (parts[i] !== g) turned = true;
+    });
+  }
   // Power pins, and any other pin with a wire, that no gate shows.
   const wiredPins = new Set(circuit.nets.flatMap((n) => n.pins));
   const low = Math.max(0, ...parts.map((g) => g.box.maxY), ...parts.flatMap((g) => g.pins.map((p) => p.at.y)));
@@ -769,7 +891,6 @@ export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false,
 
   const wires: Wire[] = [];
   const supplies: SupplyMark[] = [];
-  const netOf = new Map(circuit.nets.flatMap((n) => n.pins.map((p) => [p, n.name] as const)));
   const route = router(parts, netOf);
   const named: Box[] = [];
   const namesAt = new Map<string, string[]>();
@@ -868,7 +989,7 @@ export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false,
     const wide = 8 + Math.max(...names.map((n) => n.length)) * 7;
     return { minX: e.x + Math.min(0, out.x * wide), maxX: e.x + Math.max(0, out.x * wide), minY: e.y - names.length * 7, maxY: e.y + names.length * 7 };
   })];
-  const margin = 50;
+  const margin = VIEW_MARGIN;
   const view = all.length === 0 ? { minX: 0, maxX: 0, minY: 0, maxY: 0 } : {
     minX: Math.min(...all.map((b) => b.minX)) - margin,
     maxX: Math.max(...all.map((b) => b.maxX)) + margin,

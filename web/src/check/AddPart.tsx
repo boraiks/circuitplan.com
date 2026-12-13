@@ -1,18 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { drawnAs } from '../../../core/src/catalog.ts';
 import type { CatalogEntry } from '../../../core/src/catalog.ts';
 import type { PartKind } from '../../../core/src/circuit.ts';
-import { symbolOf } from '../../../core/src/devices.ts';
+import { legsDiffer, symbolOf } from '../../../core/src/devices.ts';
 import { voltsName } from '../../../core/src/edit.ts';
-import { parseValue } from '../../../core/src/values.ts';
 import { catalog } from '../data.ts';
-import { find } from '../parts/find.ts';
+import { basicFindable, closest, find, libraryFindable, meansWire, supplyFindable } from '../parts/find.ts';
+import type { Findable } from '../parts/find.ts';
 import { ALL, KindIcon } from '../parts/KindIcon.tsx';
-import { BASIC_ALSO } from '../parts/library.ts';
 import { groups } from '../parts/list.ts';
 import { isPhone } from '../phone.ts';
+import { mostUsed } from './mostUsed.ts';
 import { PartIcon } from './PartIcon.tsx';
 import type { IconName } from './PartIcon.tsx';
+import { parseVolts } from './value.ts';
 
 export interface NewPart {
   kind: PartKind;
@@ -28,11 +29,13 @@ interface Item {
   // A few words under the name.
   about?: string;
   icon: IconName;
-  // Other words people look for it with.
-  also?: string;
+  // How it is searched for.
+  find?: Findable;
   part?: NewPart;
   // A supply.
   volts?: number;
+  // What a power button does, said in full.
+  title?: string;
 }
 
 const BASIC: Item[] = (
@@ -52,10 +55,17 @@ const BASIC: Item[] = (
     ['microphone', 'Electret microphone'],
     ['lamp', 'Lamp'],
   ] as const
-).map(([kind, label]) => ({ id: kind, label, icon: kind, also: BASIC_ALSO[kind], part: kind === 'led' ? { kind, value: 'red' } : { kind } }));
+).map(([kind, label]) => ({ id: kind, label, icon: kind, find: basicFindable(kind, label), part: kind === 'led' ? { kind, value: 'red' } : { kind } }));
 
 // A battery is power, so it sits with the supplies; it is found by searching too.
-const BATTERY: Item = { id: 'battery', label: 'Battery', icon: 'battery', also: 'cell power supply AA 9V', part: { kind: 'battery' } };
+const BATTERY: Item = {
+  id: 'battery',
+  label: 'Battery',
+  icon: 'battery',
+  title: 'A battery: a part with a plus and a minus leg',
+  find: { id: 'battery', name: 'Battery', words: 'cell power supply AA 9V', common: true },
+  part: { kind: 'battery' },
+};
 
 const iconOf = (e: CatalogEntry): IconName => symbolOf(e) ?? (e.family && e.family !== 'dipswitch' ? 'three' : e.gate ? drawnAs(e.gate) : 'chip');
 
@@ -67,11 +77,32 @@ const GROUPS: { name: string; items: Item[] }[] = groups
       ...(g.name === 'Basics' ? BASIC : []),
       ...g.items.flatMap((i): Item[] => {
         const entry = i.chip && catalog.entry(i.chip.id);
-        return entry ? [{ id: entry.id, label: i.name, about: g.name === 'Basics' ? undefined : i.short, icon: iconOf(entry), also: i.also, part: { kind: 'ic', entry } }] : [];
+        return entry ? [{ id: entry.id, label: i.name, about: g.name === 'Basics' ? undefined : i.short, icon: iconOf(entry), find: libraryFindable(i), part: { kind: 'ic', entry } }] : [];
       }),
     ],
   }))
   .filter((g) => g.items.length > 0);
+const EVERY = [...GROUPS.flatMap((g) => g.items), BATTERY];
+// Brings a kind's button to the middle of its strip, which scrolls down a wide screen and
+// sideways on a phone, so that the one picked is never left at the strip's edge.
+function intoMiddle(button: HTMLElement, glide = true): void {
+  const strip = button.parentElement;
+  if (!strip) return;
+  const smooth = glide && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const [b, s] = [button.getBoundingClientRect(), strip.getBoundingClientRect()];
+  strip.scrollTo({
+    top: strip.scrollTop + b.top - s.top - (strip.clientHeight - b.height) / 2,
+    left: strip.scrollLeft + b.left - s.left - (strip.clientWidth - b.width) / 2,
+    behavior: smooth ? 'smooth' : 'auto',
+  });
+}
+
+// Those used most, first of all, in tiles of their own. A chip or a transistor has its part number
+// under it, to say which one it is.
+const MOST: Item[] = mostUsed(EVERY).map((i) => {
+  const entry = i.part?.entry;
+  return { ...i, about: entry && (!entry.family || legsDiffer(entry.family)) ? entry.partNumber : undefined };
+});
 
 // Where a long word may break in a narrow tile, with a hyphen: browsers on Windows do not
 // hyphenate by themselves.
@@ -89,30 +120,13 @@ const breakable = (label: string): string => label.replace(/[A-Za-z]{10,}/g, (wo
 // A group with more than this starts with its first few, those used most.
 const LONG = 8;
 const FIRST = 6;
+// A list that has just come back, where a button was pressed, takes no click or tap for so long:
+// a second click meant for that button would add a part.
+const SETTLE_MS = 450;
 // Those that were opened stay open, and the kind that was picked stays picked: the list
 // comes and goes with every part.
 let wasOpened: string[] = [];
 let wasKind = ALL;
-
-// "5", "+5 V", "-12v", "3,3" to volts.
-export function parseVolts(text: string): number | undefined {
-  const m = /^([+-]?\d+(?:[.,]\d+)?)\s*v?$/i.exec(text.trim().replace('\u2212', '-'));
-  const volts = m ? Number(m[1].replace(',', '.')) : NaN;
-  return Number.isFinite(volts) && Math.abs(volts) <= 60 ? volts : undefined;
-}
-
-// What is wrong with a value, if anything.
-export function valueProblem(kind: PartKind, value: string, entry?: CatalogEntry): string | undefined {
-  if (kind === 'battery' || kind === 'lamp') {
-    if (!value.trim()) return kind === 'battery' ? 'Enter the voltage written on your battery.' : undefined;
-    return (parseVolts(value) ?? 0) > 0 ? undefined : 'Try a voltage like 9V, 4.5V or 1.5V.';
-  }
-  if (!value.trim()) return 'Enter a value first.';
-  if (kind === 'led' || kind === 'zener' || (kind === 'ic' && entry?.family !== 'potentiometer')) return undefined;
-  if (parseValue(value) !== undefined) return undefined;
-  if (kind === 'inductor') return 'Try a value like 100u, 1m or 10m.';
-  return kind === 'capacitor' || kind === 'capacitor-polarized' ? 'Try a value like 100n, 10u or 22p.' : 'Try a value like 470, 4k7 or 1M.';
-}
 
 interface Props {
   // The supplies there are already.
@@ -140,6 +154,12 @@ export function AddPart({ volts, onAdd, onSupply, onCancel, onGrab }: Props) {
   const [opened, setOpened] = useState(wasOpened);
   const open = (group: string) => setOpened((wasOpened = [...wasOpened, group]));
   const [kind, setKind] = useState(() => (GROUPS.some((g) => g.name === wasKind) ? wasKind : ALL));
+  // The kind that was picked last time is in sight when the list opens.
+  const kinds = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const picked = kinds.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (picked) intoMiddle(picked, false);
+  }, []);
   const pickKind = (k: string) => {
     setText('');
     setKind((wasKind = k));
@@ -147,31 +167,59 @@ export function AddPart({ volts, onAdd, onSupply, onCancel, onGrab }: Props) {
 
   // Every circuit needs power, so it is always at hand, above the parts.
   const power: Item[] = [
-    ...volts.map((v): Item => ({ id: `v${v}`, label: v === 0 ? 'Ground' : voltsName(v), icon: v === 0 ? 'ground' : v < 0 ? 'minus' : 'plus', volts: v })),
+    ...volts.map(
+      (v): Item => ({
+        id: `v${v}`,
+        label: v === 0 ? 'Ground' : voltsName(v),
+        icon: v === 0 ? 'ground' : v < 0 ? 'minus' : 'plus',
+        volts: v,
+        title: v === 0 ? 'Join a leg to ground' : `Join a leg to ${voltsName(v)}`,
+        find: supplyFindable(v, v === 0 ? 'Ground' : voltsName(v)),
+      }),
+    ),
     BATTERY,
-    { id: 'supply', label: 'Other', icon: 'plus' },
+    { id: 'supply', label: 'Other', icon: 'plus', title: 'A supply of another voltage', find: supplyFindable(undefined, 'Other voltage') },
   ];
-  const results = find([...GROUPS.flatMap((g) => g.items), BATTERY], text, (i) => ({ id: i.id, name: i.label, words: `${i.about ?? ''} ${i.also ?? ''}` }));
+  // Supplies are found too: someone looking for ground finds it.
+  const searchable = [...power.filter((i) => i !== BATTERY), ...EVERY];
+  const findable = (i: Item) => i.find ?? { id: i.id, name: i.label, words: '' };
+  const results = find(searchable, text, findable);
   const searching = text.trim() !== '';
+  const wire = searching && meansWire(text);
+  const near = searching && !results.length && !wire ? closest(searchable, text, findable) : [];
   const shown = kind === ALL ? GROUPS : GROUPS.filter((g) => g.name === kind);
 
+  const shownAt = useRef(performance.now());
   const pick = (i: Item) => {
     if (i.part) onAdd(i.part);
     else if (i.volts !== undefined) onSupply(i.volts);
     else setTyped('');
   };
+  // A click from a key is always meant.
+  const tap = (i: Item) => (e: React.MouseEvent) => (e.detail === 0 || performance.now() - shownAt.current > SETTLE_MS) && pick(i);
   const addSupply = () => {
     const v = parseVolts(typed ?? '');
     if (v === undefined) return setWrong(true);
     onSupply(v);
   };
   const grab = (i: Item) => (e: React.PointerEvent) => onGrab && e.pointerType === 'mouse' && e.button === 0 && (i.part || i.volts !== undefined) && onGrab(i, e);
-  const tiles = (items: Item[]) => (
-    <div className="tiles">
+  // Found by a search, each says what it is: no one has to know part numbers.
+  const tiles = (items: Item[], said = false, className = 'tiles') => (
+    <div className={className}>
       {items.map((i) => (
-        <button key={i.id} className="tile" title={i.about} onClick={() => pick(i)} onPointerDown={grab(i)}>
+        <button
+          key={i.id}
+          className="tile"
+          aria-label={said && (i.about ?? i.title) ? `${i.label}: ${i.about ?? i.title}` : i.label}
+          title={said ? undefined : (i.about ?? i.title)}
+          onClick={tap(i)}
+          onPointerDown={grab(i)}
+        >
           <PartIcon name={i.icon} />
-          <span>{breakable(i.label)}</span>
+          <span>
+            {breakable(i.label)}
+            {said && (i.about ?? i.title) && <small>{i.about ?? i.title}</small>}
+          </span>
         </button>
       ))}
     </div>
@@ -227,7 +275,7 @@ export function AddPart({ volts, onAdd, onSupply, onCancel, onGrab }: Props) {
         <input
           type="search"
           value={text}
-          placeholder="Search, like 555 or op-amp"
+          placeholder="Search, like LED, button or 555"
           aria-label="Search parts"
           autoComplete="off"
           // On a phone the keyboard would cover the list.
@@ -239,16 +287,23 @@ export function AddPart({ volts, onAdd, onSupply, onCancel, onGrab }: Props) {
       <div className="power" role="group" aria-label="Power">
         <span className="power-name">Power</span>
         {power.map((i) => (
-          <button key={i.id} title={i.volts === undefined ? 'A supply of another voltage' : undefined} onClick={() => pick(i)} onPointerDown={grab(i)}>
+          <button key={i.id} title={i.title} aria-label={i.id === 'supply' ? 'Other voltage' : i.volts ? `${i.label} supply` : i.label} onClick={tap(i)} onPointerDown={grab(i)}>
             <PartIcon name={i.icon} />
             {i.label}
           </button>
         ))}
       </div>
       <div className="add-body">
-        <nav className="add-kinds" role="group" aria-label="Kind of part">
+        <nav className="add-kinds" role="group" aria-label="Kind of part" ref={kinds}>
           {[ALL, ...GROUPS.map((g) => g.name)].map((k) => (
-            <button key={k} aria-pressed={!searching && k === kind} onClick={() => pickKind(k)}>
+            <button
+              key={k}
+              aria-pressed={!searching && k === kind}
+              onClick={(e) => {
+                pickKind(k);
+                intoMiddle(e.currentTarget);
+              }}
+            >
               <span className="add-kind-icon">
                 <KindIcon kind={k} />
               </span>
@@ -258,31 +313,46 @@ export function AddPart({ volts, onAdd, onSupply, onCancel, onGrab }: Props) {
         </nav>
         <div className="add-list">
           {searching ? (
-            results.length > 0 ? (
-              tiles(results)
-            ) : (
-              <div className="detail">
-                Nothing found for "{text.trim()}". Try a shorter word. A chip that isn't in our list can't be built yet.
-              </div>
-            )
-          ) : (
-            shown.map((g) => {
-              // All of a kind when it is picked; with all kinds, a long one starts short.
-              const short = kind === ALL && g.name !== 'Basics' && g.items.length > LONG && !opened.includes(g.name);
-              return (
-                <div key={g.name} className="kind-group" role="group" aria-label={g.name}>
-                  <div className="kind-name">
-                    {g.name} <span>{g.items.length}</span>
-                  </div>
-                  {tiles(short ? g.items.slice(0, FIRST) : g.items)}
-                  {short && (
-                    <button className="kind-more" onClick={() => open(g.name)}>
-                      {g.items.length - FIRST} more
-                    </button>
+            <>
+              {wire && <div className="detail add-told">A wire is not in this list. Tap a leg in the drawing, then the leg it goes to: the wire is drawn for you.</div>}
+              {results.length > 0
+                ? tiles(results, true)
+                : !wire && (
+                    <>
+                      <div className="detail add-told">
+                        Nothing found for "{text.trim()}". {near.length ? 'Is it one of these?' : 'Try another word, like resistor, LED or button, or pick a kind of part.'}
+                        {!near.length && ' A chip that is not in our list cannot be built yet.'}
+                      </div>
+                      {near.length > 0 && tiles(near, true)}
+                    </>
                   )}
+            </>
+          ) : (
+            <>
+              {kind === ALL && (
+                <div className="kind-group" role="group" aria-label="Used most">
+                  <div className="kind-name">Used most</div>
+                  {tiles(MOST, true, 'tiles most-used')}
                 </div>
-              );
-            })
+              )}
+              {shown.map((g) => {
+                // All of a kind when it is picked; with all kinds, a long one starts short.
+                const short = kind === ALL && g.name !== 'Basics' && g.items.length > LONG && !opened.includes(g.name);
+                return (
+                  <div key={g.name} className="kind-group" role="group" aria-label={g.name}>
+                    <div className="kind-name">
+                      {g.name} <span>{g.items.length}</span>
+                    </div>
+                    {tiles(short ? g.items.slice(0, FIRST) : g.items)}
+                    {short && (
+                      <button className="kind-more" onClick={() => open(g.name)}>
+                        {g.items.length - FIRST} more
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </>
           )}
         </div>
       </div>

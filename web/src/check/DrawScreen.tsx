@@ -2,14 +2,17 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { electricalChecks } from '../../../core/src/checks.ts';
 import type { Circuit } from '../../../core/src/circuit.ts';
 import { emptyCircuit, stillToDo, withoutIdleSupplies } from '../../../core/src/draw.ts';
-import { addPart, connectSupply, movePart, removePart, splitNet, turnPart } from '../../../core/src/edit.ts';
+import type { ToDo } from '../../../core/src/draw.ts';
+import { addPart, disconnectPin, movePart, nameWire, removePart, splitNet, turnPart } from '../../../core/src/edit.ts';
+import { listed } from '../../../core/src/naming.ts';
 import { NEEDS_VALUE } from '../../../core/src/validate.ts';
 import { catalog } from '../data.ts';
 import { isPhone, useUpright } from '../phone.ts';
 import { AddPart } from './AddPart.tsx';
 import type { Grabbed, NewPart } from './AddPart.tsx';
+import { duplicateParts, placeNext, roomAround } from './arrange.ts';
 import { EditorPanel, farSide } from './EditorPanel.tsx';
-import { freePlace } from './paper.ts';
+import { byNumber, kindInWords } from './PartEditor.tsx';
 import type { Paper } from './paper.ts';
 import { PartIcon, WireIcon } from './PartIcon.tsx';
 import { drawSchematic } from './schematic.ts';
@@ -33,6 +36,15 @@ const TOOL = { width: 16, height: 16, viewBox: '0 0 16 16', 'aria-hidden': true,
 
 const wantsValue =({ kind, entry }: NewPart) => NEEDS_VALUE.has(kind) || kind === 'battery' || kind === 'zener' || kind === 'thermistor' || entry?.family === 'potentiometer';
 const onGrid = (p: Pt): Pt => ({ x: Math.round(p.x / 10) * 10, y: Math.round(p.y / 10) * 10 });
+// Which way each arrow key moves what is selected.
+const ARROWS: Record<string, Pt> = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 } };
+// "R1", "R1 and R2", "R1, R2 and 3 more".
+const listedRefs = (refs: string[]) => listed(refs.length > 4 ? [...refs.slice(0, 3), `${refs.length - 3} more`] : refs);
+// A new part with what it is: "The LED D1", "Q1, the 2N3904,".
+const named = ({ kind, entry }: NewPart, ref: string): string => {
+  if (!entry) return `The ${kindInWords(kind)} ${ref}`;
+  return entry.family && !byNumber(entry.family) ? `The ${kindInWords(entry.family)} ${ref}` : `${ref}, the ${entry.partNumber},`;
+};
 
 // A circuit drawn from nothing: parts from the list, wires from leg to leg. What is drawn is
 // built the same way as a circuit from a photo, with the same checks.
@@ -44,6 +56,8 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
   // What was just done, and the part it was done to.
   const [said, setSaid] = useState('');
   const [ringed, setRinged] = useState<string>();
+  // A thing still to do that was tapped, said in full.
+  const [told, setTold] = useState<string>();
   const newest = useRef<string>(undefined);
   const ed = useEditor({
     circuit,
@@ -55,9 +69,18 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
       setDangerOk(false);
       setSaid('');
       setRinged(undefined);
+      setTold(undefined);
+      setClearing(false);
     },
+    onSaid: setSaid,
   });
   const { drawing, edit, joining, adding } = ed;
+  // The panel that rises over the drawing on a phone.
+  const panel = useRef<HTMLElement>(null);
+  // The view is closer than all of the paper.
+  const [zoomed, setZoomed] = useState(false);
+  // Start over was pressed, and waits to be sure.
+  const [clearing, setClearing] = useState(false);
   const todo = useMemo(() => stillToDo(circuit, catalog), [circuit]);
   // Half of a circuit always looks wrong. What could burn a part is said at once.
   const checks = useMemo(() => electricalChecks(circuit, catalog), [circuit]).filter((x) => x.severity === 'danger' || todo.length === 0);
@@ -69,13 +92,15 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
     ed.setJoining(undefined);
     setBlocked('');
     setRinged(undefined);
+    setClearing(false);
     ed.select(s);
   };
+  // The part added last, where it is now: the next one goes beside it.
+  const last = () => drawing.parts.find((g) => g.part.ref === newest.current);
   const add = (p: NewPart, at?: Pt) => {
     const { circuit: there, ref } = addPart(circuit, p.kind, p.value, p.entry?.id, p.entry?.family, { x: 0, y: 0 });
     const alone = drawSchematic({ ...there, parts: there.parts.slice(-1), nets: [], supplies: [], terminals: [] }, catalog, true).parts[0];
-    const before = drawing.parts.find((g) => g.part.ref === newest.current);
-    const spot = at ? onGrid(at) : freePlace(drawing, alone, paper.current!.shown(), before && { x: before.x, y: before.y });
+    const spot = at ? onGrid(at) : placeNext(drawing, roomAround(alone), paper.current!.shown(), last());
     newest.current = ref;
     const value = wantsValue(p);
     ed.setAdding(false);
@@ -83,9 +108,10 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
     ed.setAdded(value ? ref : undefined);
     ed.setError('');
     ed.setDraft(p.value ?? '');
-    edit(movePart(there, ref, spot), value ? { kind: 'part', ref, key: ref } : undefined);
-    if (value) return;
-    setSaid(`${ref} is in the drawing. Drag it where you want it.`);
+    // Put down on the paper by hand, its legs may land on others.
+    const told = ed.settle(movePart(there, ref, spot), at ? [ref] : [], value ? { kind: 'part', ref, key: ref } : undefined);
+    if (value || told) return;
+    setSaid(`${named(p, ref)} is in the drawing. Drag it where you want it, or ${isPhone() ? 'tap' : 'drag from'} a leg to join it.`);
     setRinged(ref);
   };
 
@@ -126,7 +152,7 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
       if (!at) return;
       if (what.part) return add(what.part, at);
       const leg = paper.current!.legAt(u.clientX, u.clientY);
-      if (leg) edit(connectSupply(circuit, leg, what.volts!));
+      if (leg) ed.supplyTo(leg, what.volts!);
       else ed.join(undefined, what.volts);
     };
     window.addEventListener('pointermove', move);
@@ -134,32 +160,75 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
     window.addEventListener('pointercancel', end);
   };
 
-  // --- the tools: a wire, and turning or taking away what is selected ---
+  // --- the tools: a wire, and turning, copying or taking away what is selected ---
 
   const wiring = !!joining && joining.volts === undefined;
-  const canRemove = !!(ed.part || ed.wire);
-  const remove = () => canRemove && edit(ed.part ? removePart(circuit, ed.part.ref) : splitNet(circuit, ed.wire!.net, farSide(drawing.wires, ed.wire!)));
+  const canRemove = !!(ed.keys.length || ed.wire || ed.supplyPin || ed.namePin);
+  const remove = () => {
+    if (ed.keys.length) return edit([...new Set(ed.keys.map((k) => k.split('/')[0]))].reduce(removePart, circuit));
+    if (ed.wire) return edit(splitNet(circuit, ed.wire.net, farSide(drawing.wires, ed.wire)));
+    if (ed.supplyPin) return edit(disconnectPin(circuit, ed.supplyPin));
+    if (ed.namePin) edit(nameWire(circuit, ed.namePin));
+  };
   const turn = () => ed.turnable && edit(turnPart(circuit, ed.turnable.key, ed.turnable), ed.selection);
+  // One more of each part that is selected, beside them, selected in their place.
+  const duplicate = (keys: string[]) => {
+    const { circuit: next, refs } = duplicateParts(circuit, drawing, keys, paper.current!.shown());
+    if (!refs.length) return;
+    newest.current = refs.at(-1);
+    const one = refs.length === 1 ? next.parts.find((p) => p.ref === refs[0]) : undefined;
+    edit(next, one ? { kind: 'part', ref: one.ref, key: one.ref } : { kind: 'parts', keys: refs });
+    ed.setDraft(one?.value ?? '');
+    setSaid(`${listedRefs(refs)} ${refs.length > 1 ? 'are' : 'is'} in the drawing, without wires.`);
+  };
+  // What Ctrl+C took, for Ctrl+V.
+  const copied = useRef<string[]>([]);
 
-  // Delete takes away what is selected, R turns it, Escape stops a wire.
+  // Delete takes away what is selected, R turns it, the arrows move it, Ctrl+D adds one more like
+  // it. Escape stops a wire or closes what is open (useEditor). Not while typing.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof Element && e.target.closest('input, textarea, select'))) return;
+      if (e.altKey || (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]'))) return;
+      const key = e.key.toLowerCase();
+      if (e.ctrlKey || e.metaKey) {
+        if (key === 'd' && ed.keys.length) {
+          e.preventDefault();
+          duplicate(ed.keys);
+        }
+        if (key === 'c' && ed.keys.length && !window.getSelection()?.toString()) {
+          copied.current = ed.keys;
+          setSaid('Copied. Ctrl+V adds one more of each.');
+        }
+        if (key === 'v' && copied.current.length) {
+          e.preventDefault();
+          duplicate(copied.current);
+        }
+        return;
+      }
       if ((e.key === 'Delete' || e.key === 'Backspace') && canRemove) {
         e.preventDefault();
         remove();
       }
-      if (e.key.toLowerCase() === 'r') turn();
-      if (e.key === 'Escape' && joining) ed.setJoining(undefined);
+      if (key === 'r' && !e.shiftKey) turn();
+      const arrow = ARROWS[e.key];
+      if (arrow && ed.nudge({ x: arrow.x * (e.shiftKey ? 50 : 10), y: arrow.y * (e.shiftKey ? 50 : 10) })) e.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  // A thing still to do that was tapped is said in full, with its part ringed. Tapped again, the
+  // part opens.
+  const tell = (t: ToDo) => {
+    if (t.ref && told === t.text) return select({ kind: 'part', ref: t.ref });
+    setTold(told === t.text ? undefined : t.text);
+    setRinged(told === t.text ? undefined : t.ref);
+  };
+
   const build = () => {
     if (todo.length) {
       setRinged(todo[0].ref);
-      return setBlocked(todo[0].text);
+      return setBlocked(todo.length > 1 ? `${todo[0].text} And ${todo.length - 1} more under Still to do.` : todo[0].text);
     }
     if (checks.some((x) => x.severity === 'danger') && !dangerOk) {
       setDangerOk(true);
@@ -168,10 +237,26 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
     onBuild();
   };
 
+  // Everything goes, until undo brings it back.
+  const startOver = () => {
+    edit(emptyCircuit(circuit.title));
+    setSaid('The drawing is empty. Undo brings it back.');
+  };
+
   const editing = !!(ed.selection || joining || adding);
   const ready = !empty && todo.length === 0;
   const listed = isPhone() ? todo : todo.slice(0, MOST_TODO);
-  const hint = joining ? ed.wiringHint : said || (drawing.wires.length + drawing.supplies.length > 0 ? 'Drag a part to move it. Tap anything to change it.' : 'Drag from one leg to another to join them. Tap a leg for power.');
+  const phone = isPhone();
+  const hint =
+    joining ? ed.wiringHint
+    : said ||
+      (drawing.wires.length + drawing.supplies.length === 0 ? (phone ? 'Tap a leg, then the leg it goes to. For power, tap a leg, then plus or ground.' : 'Drag from one leg to another to join them. Tap a leg for power.')
+      : phone ? 'Drag a part to move it. Tap anything to change it.'
+      : zoomed ? 'Hold Space and drag, or drag with the middle button, to move around. Fit shows all of it.'
+      : 'Drag a part to move it, or a box around several. Tap anything to change it.');
+  // A thing still to do that was tapped, and how to do it.
+  const toldNow = told && todo.find((t) => t.text === told);
+  const toldText = toldNow && `${toldNow.text}${toldNow.ref ? ' Tap it again to open it.' : toldNow.words === 'Ground' ? ' Tap a leg, then Ground.' : toldNow.words === 'Plus' ? ' Tap a leg, then a plus voltage, like +9 V.' : ''}`;
   const list = <AddPart volts={volts} onAdd={add} onSupply={(v) => ed.join(undefined, v)} onCancel={upright ? () => ed.setAdding(false) : undefined} onGrab={upright ? undefined : grab} />;
 
   return (
@@ -179,7 +264,7 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
       <section className="panel sch-panel" aria-label="Your drawing">
         <div className="sch-bar">
           <div className="edit-tools" role="toolbar" aria-label="Drawing tools">
-            <button aria-pressed={wiring} disabled={empty} title="A wire from one leg to another" onClick={() => (wiring ? ed.setJoining(undefined) : ed.join())}>
+            <button aria-pressed={wiring} disabled={empty} title="A wire from one leg to another (Esc stops it)" onClick={() => (wiring ? ed.setJoining(undefined) : ed.join())}>
               <WireIcon />
               <span>Wire</span>
             </button>
@@ -189,18 +274,34 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
               </svg>
               <span>Turn</span>
             </button>
-            <button disabled={!canRemove} title="Delete what is selected (Del)" onClick={remove}>
-              <svg {...TOOL}>
-                <path d="M2.8 4.4h10.4M6.3 4.4V2.8h3.4v1.6M4.4 4.4l.7 8.8h5.8l.7-8.8M6.7 7v3.8M9.3 7v3.8" />
-              </svg>
-              <span>Delete</span>
-            </button>
+            {/* On a phone, what is selected is removed in its panel, away from the tools tapped often. */}
+            {!upright && (
+              <button disabled={!canRemove} title="Delete what is selected (Del)" onClick={remove}>
+                <svg {...TOOL}>
+                  <path d="M2.8 4.4h10.4M6.3 4.4V2.8h3.4v1.6M4.4 4.4l.7 8.8h5.8l.7-8.8M6.7 7v3.8M9.3 7v3.8" />
+                </svg>
+                <span>Delete</span>
+              </button>
+            )}
           </div>
           <UndoRedo ed={ed} />
-          <button className="start-over" disabled={empty} onClick={() => edit(emptyCircuit(circuit.title))}>
+          <button className="start-over" disabled={empty} aria-expanded={clearing} onClick={() => setClearing(!clearing)}>
             Start over
           </button>
         </div>
+        {clearing && !empty && (
+          <div className="start-over-ask" role="group" aria-label="Start over">
+            <span>Take away all {circuit.parts.length === 1 ? 'of it' : `${circuit.parts.length} parts`} and start again? Undo brings it back.</span>
+            <div>
+              <button className="btn small" autoFocus onClick={() => setClearing(false)}>
+                Keep it
+              </button>
+              <button className="btn small danger" onClick={startOver}>
+                Start over
+              </button>
+            </div>
+          </div>
+        )}
         <div className="sheets">
           <Schematic
             drawing={drawing}
@@ -214,6 +315,11 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
             onMove={ed.move}
             paper={paper}
             onWire={wire}
+            onToggle={ed.toggle}
+            onBox={(keys, more) => ed.pickParts(more ? [...new Set([...ed.keys, ...keys])] : keys)}
+            legName={ed.pinLabel}
+            cover={panel}
+            onZoomed={setZoomed}
           />
           {empty && (
             <div className="sheet-empty">
@@ -234,25 +340,37 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
                   {upright ? 'Add parts with the button below.' : 'Pick parts from the list, or drag them here.'}
                 </li>
                 <li>
-                  <span>2</span>Drag from one leg to another to join them.
+                  <span>2</span>
+                  {phone ? 'Tap a leg, then the leg it goes to.' : 'Drag from one leg to another to join them.'}
                 </li>
                 <li>
-                  <span>3</span>Give it power: plus and ground.
+                  <span>3</span>Give it power: a leg to plus, one to ground.
                 </li>
               </ol>
             </div>
           )}
         </div>
         <div className="sch-hint" data-now={joining ? '' : undefined} role="status">
-          {empty ? '' : hint}
+          {empty ? said : hint}
         </div>
       </section>
 
-      <section className="panel step-panel">
+      <section ref={panel} className="panel step-panel">
         <div className="check-head">
           <h1 className="title">Draw your circuit</h1>
         </div>
-        {adding ? list : editing ? <EditorPanel ed={ed} drawn volts={volts} onSave={() => ed.savePart()} /> : upright ? <div className="draw-hint">{empty ? 'Add parts and join their legs. Then build it on a board.' : hint}</div> : list}
+        {adding ? (
+          list
+        ) : editing ? (
+          <EditorPanel ed={ed} drawn volts={volts} onSave={() => ed.savePart()} onMore={duplicate} />
+        ) : upright ? (
+          // What a thing still to do that was tapped means is said here, where there is room.
+          <div className="draw-hint" role="status">
+            {empty ? said || 'Add parts and join their legs. Then build it on a board.' : toldText || hint}
+          </div>
+        ) : (
+          list
+        )}
 
         {!editing && checks.length > 0 && (
           <ul className="checks">
@@ -276,26 +394,27 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
                 </span>
                 <span className="todo-text">
                   <strong>Ready to build</strong>
-                  Every leg is joined and it has power.
+                  Every part has its wires, and it has power.
                 </span>
               </>
             ) : (
               <>
-                <span className="todo-head">
-                  Still to do <b className="todo-n">{todo.length}</b>
-                </span>
-                {listed.map((t) =>
-                  t.ref ? (
-                    <button key={t.text} data-wrong={t.wrong ? '' : undefined} title={t.text} onClick={() => select({ kind: 'part', ref: t.ref! })}>
+                {/* On a phone, one row to swipe. */}
+                <div className="todo-row">
+                  <span className="todo-head">
+                    Still to do <b className="todo-n">{todo.length}</b>
+                  </span>
+                  {listed.map((t) => (
+                    <button key={t.text} data-wrong={t.wrong ? '' : undefined} aria-pressed={told === t.text} title={t.text} onClick={() => tell(t)}>
                       {t.words}
                     </button>
-                  ) : (
-                    <b key={t.text} data-wrong={t.wrong ? '' : undefined} title={t.text}>
-                      {t.words}
-                    </b>
-                  ),
-                )}
-                {todo.length > listed.length && <span>and {todo.length - listed.length} more</span>}
+                  ))}
+                  {todo.length > listed.length && <span>and {todo.length - listed.length} more</span>}
+                </div>
+                {/* Always there, so that the list does not move when it says something. */}
+                <span className="todo-say" role="status" data-told={toldText ? '' : undefined}>
+                  {toldText || 'Tap one to see what is missing.'}
+                </span>
               </>
             )}
           </div>

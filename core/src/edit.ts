@@ -213,7 +213,14 @@ export function removePart(c: Circuit, ref: string): Circuit {
   const without = <T>(of: Record<string, T>) => Object.fromEntries(Object.entries(of).filter(([r]) => r !== ref));
   const l = c.layout;
   const layout = l && { ...l, parts: without(l.parts), ...(l.units ? { units: without(l.units) } : {}), ...(l.symbols ? { symbols: without(l.symbols) } : {}), ...(l.power ? { power: without(l.power) } : {}), ...(l.seen ? { seen: without(l.seen) } : {}) };
-  const terminals = c.terminals?.filter((t) => !mine(t.pin));
+  // A name printed at one of its legs stays with the wire, if the wire stays.
+  const terminals = c.terminals?.flatMap((t) => {
+    if (!mine(t.pin)) return [t];
+    const net = netOf(c, t.pin);
+    const left = net?.pins.filter((p) => !mine(p)) ?? [];
+    const stays = left.length > 1 || (left.length > 0 && isSupply(c, net!.name));
+    return stays && !c.terminals!.some((o) => o.pin === left[0]) ? [{ ...t, pin: left[0] }] : [];
+  });
   return { ...c, parts: c.parts.filter((p) => p.ref !== ref), nets, layout, ...(terminals ? { terminals } : {}), doubts: dropDoubts(c, (d) => d.pins.some(mine)) };
 }
 
@@ -238,6 +245,29 @@ export function addPart(c: Circuit, kind: PartKind, value?: string, partId?: str
   const rot: 0 | 90 = kind === 'ic' ? 0 : 90;
   const layout: SchematicLayout = { ...(c.layout ?? { parts: {} }), parts: { ...(c.layout?.parts ?? {}), [ref]: { x, y, rot } } };
   return { circuit: { ...c, parts: [...c.parts, part], layout }, ref };
+}
+
+// One more like a part: the same kind and value, turned the same way, with the next free
+// reference of its letters (R2 after R1) and no wires, at `at`.
+export function duplicatePart(c: Circuit, ref: string, at: Spot): { circuit: Circuit; ref: string } {
+  const part = c.parts.find((p) => p.ref === ref);
+  if (!part) return { circuit: c, ref };
+  const prefix = /^\D*/.exec(ref)![0];
+  const used = new Set(c.parts.map((p) => p.ref));
+  let n = 1;
+  while (used.has(`${prefix}${n}`)) n++;
+  const copy = `${prefix}${n}`;
+  const layout: SchematicLayout = c.layout ?? { parts: {} };
+  const rot = layout.parts[ref]?.rot;
+  const symbol = layout.symbols?.[ref];
+  return {
+    circuit: {
+      ...c,
+      parts: [...c.parts, { ...part, ref: copy }],
+      layout: { ...layout, parts: { ...layout.parts, [copy]: { ...at, ...(rot === undefined ? {} : { rot }) } }, ...(symbol ? { symbols: { ...layout.symbols, [copy]: symbol } } : {}) },
+    },
+    ref: copy,
+  };
 }
 
 // Doubts about a connection that no longer exists are settled. A doubted wire whose two

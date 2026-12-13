@@ -1,17 +1,23 @@
-import { useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isPhone } from '../phone.ts';
 import type { RefObject } from 'react';
 import type { Gate as GateKind } from '../../../core/src/catalog.ts';
+import { partsIn } from './arrange.ts';
 import { byPartNumber, GATE_REACH, markBoxes } from './schematic.ts';
 import type { Box, Drawing, PartGeo, PinGeo, Pt, SupplyMark, TerminalMark } from './schematic.ts';
-import { distanceTo, usePaper } from './paper.ts';
+import { distanceTo, OVER_LINE, UNDER_BUTTONS, usePaper } from './paper.ts';
 import type { Paper } from './paper.ts';
+import { inPlace, legsNear, liftOver } from './reach.ts';
 
 export type Selection =
   // The piece of it that was tapped, when it is drawn in pieces.
   | { kind: 'part'; ref: string; key?: string }
+  // Several parts, or pieces of them, to move or remove together.
+  | { kind: 'parts'; keys: string[] }
   | { kind: 'wire'; index: number }
   | { kind: 'supply'; pin: string }
+  // A name printed at a wire.
+  | { kind: 'name'; pin: string }
   | undefined;
 
 interface Props {
@@ -32,6 +38,16 @@ interface Props {
   paper?: RefObject<Paper | null>;
   // A wire that was pulled from a leg to another one, or to nothing.
   onWire?: (from: string, to: string | undefined) => void;
+  // With a mouse on the paper: Shift and a click adds a part to what is selected or takes it out,
+  // and a box drawn on empty paper selects the parts in it, with Shift as well as those before.
+  onToggle?: (key: string) => void;
+  onBox?: (keys: string[], add: boolean) => void;
+  // What a leg is called, for the question which leg a finger meant.
+  legName?: (pin: string) => string;
+  // A panel that may rise over the bottom of the paper: what is being changed moves up above it.
+  cover?: RefObject<HTMLElement | null>;
+  // The view is closer than all of the paper, or not any more.
+  onZoomed?: (zoomed: boolean) => void;
 }
 
 const GRID = 10;
@@ -567,13 +583,32 @@ export function labelSide(drawing: Drawing, g: PartGeo): 1 | -1 {
   return busy(1) <= busy(-1) ? 1 : -1;
 }
 
+// Legs with their letter beside them on a drawing of one's own: those of a transistor and the like,
+// which only the letter tells apart, the wiper of a potentiometer and the middle of a switch.
+const lettered = (g: PartGeo): PinGeo[] =>
+  !g.symbol ? [] : byPartNumber(g.symbol) && g.symbol !== 'relay' ? g.pins : g.symbol === 'potentiometer' ? g.pins.filter((p) => p.name === 'W') : g.symbol === 'switch' ? g.pins.filter((p) => p.name === 'COM') : [];
+
+export function LegLetter({ p }: { p: PinGeo }) {
+  const across = p.out.x !== 0;
+  return (
+    <text className="sch-leg-name" x={p.at.x - p.out.x * 9 + (across ? 0 : 4)} y={p.at.y - p.out.y * 9 + (across ? -4 : 3)} textAnchor={across ? 'middle' : 'start'}>
+      {p.name}
+    </text>
+  );
+}
+
 // How big the drawing is on a phone when a part is asked about, in pixels for each of its units: its
 // values are 12 units high.
 const READABLE = 1;
 // And at most this much closer than all of it.
 const CLOSEST = 12;
 
-export function Schematic({ drawing, selection, connecting, connectFrom, asked, badges, onSelect, onPickPin, onMove, paper, onWire }: Props) {
+// Room between what is being changed and the panel over the paper, in pixels.
+const ABOVE_PANEL = 16;
+// Two taps this close in time are one double tap.
+const DOUBLE_TAP_MS = 320;
+
+export function Schematic({ drawing, selection, connecting, connectFrom, asked, badges, onSelect, onPickPin, onMove, paper, onWire, onToggle, onBox, legName, cover, onZoomed }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   // A part that is moved makes the paper bigger when it is dropped.
   const [held, setHeld] = useState<{ x: number; y: number; w: number; h: number }>();
@@ -584,10 +619,32 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
   const drag = useRef<{ x: number; y: number; cx: number; cy: number; moved: boolean } | null>(null);
   const grip = useRef<{ key: string; x: number; y: number; from: Pt; part: Pt; to?: Pt } | null>(null);
   const dropped = useRef(false);
+  // A box drawn on empty paper with the mouse, to select what is in it.
+  const lasso = useRef<{ x: number; y: number; from: Pt; add: boolean; moved: boolean } | null>(null);
+  const [boxed, setBoxed] = useState<{ from: Pt; to: Pt }>();
+  // Space held down: the mouse moves the view, as the middle button does, and the pointer is a hand.
+  const space = useRef(false);
+  const [spaced, setSpaced] = useState(false);
+  useEffect(() => {
+    if (!paper) return;
+    const typing = (e: KeyboardEvent) => e.target instanceof Element && !!e.target.closest('input, textarea, select, button, [contenteditable]');
+    const down = (e: KeyboardEvent) => e.key === ' ' && !typing(e) && setSpaced((space.current = true));
+    const up = (e: KeyboardEvent) => e.key === ' ' && setSpaced((space.current = false));
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+    };
+  }, [paper]);
+  // How far the view is moved up, so that what is being changed is above a panel over the paper.
+  const [lift, setLift] = useState(0);
   const w = held?.w ?? (base.maxX - base.minX) / zoom;
   const h = held?.h ?? (base.maxY - base.minY) / zoom;
   // Fully zoomed out, the view always follows the drawing (so a newly added part shows).
-  const view = held ?? (zoom === 1 ? { x: (base.minX + base.maxX) / 2, y: (base.minY + base.maxY) / 2 } : centre);
+  const sight = zoom === 1 ? { x: (base.minX + base.maxX) / 2, y: (base.minY + base.maxY) / 2 } : centre;
+  const view = held ?? { x: sight.x, y: sight.y + lift };
+  useEffect(() => onZoomed?.(zoom > 1), [zoom > 1]);
 
   // Once the student has zoomed, the zoom is theirs.
   const zoomed = useRef(false);
@@ -613,7 +670,7 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
     const to = next < 1.01 ? 1 : Math.min(Math.max(5, zoom), next);
     const on = { x: view.x + (from.x - sx) / (fitted * zoom), y: view.y + (from.y - sy) / (fitted * zoom) };
     setZoom(to);
-    setCentre(onSheet({ x: on.x - (x - sx) / (fitted * to), y: on.y - (y - sy) / (fitted * to) }));
+    setCentre(onSheet({ x: on.x - (x - sx) / (fitted * to), y: on.y - (y - sy) / (fitted * to) - lift }));
   };
   // The drawing can't be pushed out of sight.
   const onSheet = (p: Pt): Pt => (paper ? { x: Math.min(base.maxX, Math.max(base.minX, p.x)), y: Math.min(base.maxY, Math.max(base.minY, p.y)) } : p);
@@ -648,6 +705,30 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
     return () => watch.disconnect();
   }, [ask?.key, part?.w, part?.h, span.w, span.h, paper]);
 
+  // On a phone the panel for what is being changed rises over the paper: the view moves up so that
+  // the part, or the leg a wire starts from, stays in sight above it, and comes back down after.
+  const kept = drawing.parts.find((g) => g.key === chosen);
+  const keptPin = !kept && connectFrom ? drawing.pins.find((p) => p.id === connectFrom)?.at : undefined;
+  const room = kept && around(kept, 6);
+  const keep: Box | undefined = room ? { minX: room.x, maxX: room.x + room.width, minY: room.y, maxY: room.y + room.height } : keptPin && { minX: keptPin.x - 12, maxX: keptPin.x + 12, minY: keptPin.y - 12, maxY: keptPin.y + 12 };
+  const liftNow = useRef(lift);
+  liftNow.current = lift;
+  useEffect(() => {
+    const svg = svgRef.current;
+    const panel = cover?.current;
+    if (!paper || !svg || !panel || held) return;
+    const place = () => {
+      const [s, c, m] = [svg.getBoundingClientRect(), panel.getBoundingClientRect(), svg.getScreenCTM()];
+      const over = c.left < s.right && c.right > s.left && c.top > s.top + UNDER_BUTTONS;
+      const next = keep && over && m ? liftOver({ lift: liftNow.current, top: m.f + m.d * keep.minY, bottom: m.f + m.d * keep.maxY, low: Math.min(c.top, s.bottom) - ABOVE_PANEL, high: s.top + UNDER_BUTTONS, scale: m.d }) : 0;
+      if (Math.abs(next - liftNow.current) * (m?.d ?? 1) >= 1) setLift(next);
+    };
+    place();
+    const watch = new ResizeObserver(place);
+    watch.observe(panel);
+    return () => watch.disconnect();
+  }, [paper, cover, held, keep?.minX, keep?.minY, keep?.maxX, keep?.maxY, base.minX, base.minY, base.maxX, base.maxY, zoom]);
+
   // Wheel zoom on desktop (not passive, so the page doesn't scroll instead).
   const wheel = useRef<(e: WheelEvent) => void>(undefined);
   wheel.current = (e) => {
@@ -681,12 +762,49 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
     return connecting || not || drawing.parts.every((g) => far(pin) <= distanceTo(g.box, p)) ? pin : undefined;
   };
   const reachOf = (e: React.PointerEvent) => (e.pointerType === 'mouse' ? 12 : connecting || wiring.current ? 30 : 22);
-  // A wire that is being pulled.
-  const wiring = useRef<{ from: string; x: number; y: number; moved: boolean; over?: string } | null>(null);
+  // A wire that is being pulled; with a finger, the legs it may have started from.
+  const wiring = useRef<{ from: string; x: number; y: number; moved: boolean; over?: string; finger: boolean; legs?: string[] } | null>(null);
+  // The legs a finger may have meant, while the student is asked which one, and what is done then.
+  const [which, setWhich] = useState<{ legs: string[]; x: number; y: number; right: boolean; then: (pin: string) => void }>();
+  const netOf = useMemo(() => new Map(drawing.wires.flatMap((x) => x.pins.map((p) => [p, x.net] as const))), [drawing.wires]);
+  const legsAt = (e: { clientX: number; clientY: number }, reach: number, not?: string) =>
+    legsNear(
+      drawing.pins.filter((x) => x.id !== not),
+      onPaper(e),
+      svgRef.current!.getScreenCTM()!.a,
+      reach,
+      (id) => netOf.get(id),
+    );
+  const askWhich = (e: { clientX: number; clientY: number }, legs: string[], then: (pin: string) => void) => {
+    const box = svgRef.current!.parentElement!.getBoundingClientRect();
+    const x = e.clientX - box.left;
+    setWhich({ legs: inPlace(drawing.pins, legs), x, y: e.clientY - box.top, right: x < box.width / 2, then });
+  };
+  useEffect(() => setWhich(undefined), [drawing]);
+  // Beside the finger, as high as the legs, and above a panel over the paper.
+  const card = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = card.current;
+    if (!el || !which) return;
+    const wrap = el.parentElement!.getBoundingClientRect();
+    const low = Math.min(wrap.bottom, cover?.current?.getBoundingClientRect().top ?? Infinity) - wrap.top - 8;
+    el.style.top = `${Math.max(8, Math.min(which.y - el.offsetHeight / 2, low - el.offsetHeight))}px`;
+    const left = Math.max(8, Math.min(el.getBoundingClientRect().left - wrap.left, wrap.width - el.offsetWidth - 8));
+    el.style.left = `${left}px`;
+    el.style.right = 'auto';
+  }, [which]);
+  useEffect(() => {
+    if (!which) return;
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setWhich(undefined);
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [which]);
   const [pulled, setPulled] = useState<{ from: Pt; to: Pt; over?: string }>();
   const [hover, setHover] = useState<string>();
   // What a wire can be joined to besides a leg: another wire, or a supply.
   const wireAt = (e: { clientX: number; clientY: number }) => document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-pin]')?.getAttribute('data-pin') ?? undefined;
+  // The last tap on empty paper, for two in a row.
+  const tapped = useRef<{ at: number; x: number; y: number }>(undefined);
   // Two fingers zoom.
   const fingers = useRef(new Map<number, Pt>());
   const pinch = useRef<{ apart: number; zoom: number; at: Pt } | null>(null);
@@ -707,15 +825,25 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
         const svg = svgRef.current!;
         const px = 1 / svg.getScreenCTM()!.a;
         const [x, y] = [(svg.clientWidth / 2) * px, (svg.clientHeight / 2) * px];
-        return { minX: view.x - x, maxX: view.x + x, minY: view.y - y + 56 * px, maxY: view.y + y - 30 * px };
+        return { minX: view.x - x, maxX: view.x + x, minY: view.y - y + UNDER_BUTTONS * px, maxY: view.y + y - OVER_LINE * px };
       },
     }),
   );
 
-  // Drag a part to move it. Drag on empty paper to move around once zoomed in.
+  // Drag a part to move it. Drag on empty paper to move around once zoomed in; with a mouse on the
+  // paper that is the middle button, or Space, and the left button draws a box to select with.
   const onPointerDown = (e: React.PointerEvent) => {
     dropped.current = false;
-    if (e.button !== 0) return;
+    setWhich(undefined);
+    const panning = !!paper && e.pointerType === 'mouse' && (e.button === 1 || (e.button === 0 && space.current));
+    if (e.button !== 0 && !panning) return;
+    if (panning) {
+      e.preventDefault();
+      if (zoom === 1) return;
+      drag.current = { x: e.clientX, y: e.clientY, cx: centre.x, cy: centre.y, moved: false };
+      svgRef.current!.setPointerCapture(e.pointerId);
+      return;
+    }
     if (paper && e.pointerType === 'touch') {
       fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (fingers.current.size === 2) {
@@ -729,7 +857,9 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
     }
     const leg = paper && legAt(e, reachOf(e));
     if (leg) {
-      wiring.current = { from: leg.id, x: e.clientX, y: e.clientY, moved: false };
+      const finger = e.pointerType !== 'mouse';
+      const legs = finger ? legsAt(e, reachOf(e)) : [];
+      wiring.current = { from: leg.id, x: e.clientX, y: e.clientY, moved: false, finger, legs: legs.length > 1 ? legs : undefined };
       svgRef.current!.setPointerCapture(e.pointerId);
       return;
     }
@@ -739,7 +869,24 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
       grip.current = { key: part.key, x: e.clientX, y: e.clientY, from: onPaper(e), part: { x: part.x, y: part.y } };
       return;
     }
-    if (zoom === 1 || (e.target as Element).closest('.sch-hitable')) return;
+    if ((e.target as Element).closest('.sch-hitable')) return;
+    if (paper && onBox && e.pointerType === 'mouse' && !connecting) {
+      lasso.current = { x: e.clientX, y: e.clientY, from: onPaper(e), add: e.shiftKey, moved: false };
+      svgRef.current!.setPointerCapture(e.pointerId);
+      return;
+    }
+    // Two quick taps on empty paper zoom in there, or back out to all of it.
+    if (paper && e.pointerType === 'touch') {
+      const [last, now] = [tapped.current, performance.now()];
+      tapped.current = { at: now, x: e.clientX, y: e.clientY };
+      if (last && now - last.at < DOUBLE_TAP_MS && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30) {
+        tapped.current = undefined;
+        // The click that comes next is the end of the taps.
+        dropped.current = true;
+        return zoom > 1 ? fit() : zoomAt(e.clientX, e.clientY, 2.5);
+      }
+    }
+    if (zoom === 1) return;
     drag.current = { x: e.clientX, y: e.clientY, cx: centre.x, cy: centre.y, moved: false };
     (e.target as Element).setPointerCapture?.(e.pointerId);
   };
@@ -764,6 +911,13 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
       return;
     }
     if (paper && e.pointerType === 'mouse' && e.buttons === 0) setHover(legAt(e, reachOf(e))?.id);
+    const box = lasso.current;
+    if (box) {
+      if (!box.moved && Math.hypot(e.clientX - box.x, e.clientY - box.y) < 5) return;
+      box.moved = true;
+      setBoxed({ from: box.from, to: onPaper(e) });
+      return;
+    }
     const g = grip.current;
     if (g) {
       if (!g.to) {
@@ -807,11 +961,24 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
     }
     const pulling = wiring.current;
     if (pulling) {
+      // A finger between legs: which one it meant is asked.
+      const legs = pulling.moved ? (pulling.finger && drawing.pins.some((p) => p.id === pulling.over) ? legsAt(e, reachOf(e), pulling.from) : []) : (pulling.legs ?? []);
       stopWire();
       dropped.current = true;
-      if (pulling.moved) onWire?.(pulling.from, pulling.over);
+      if (legs.length > 1) askWhich(e, legs, pulling.moved ? (pin) => onWire?.(pulling.from, pin) : onPickPin);
+      else if (pulling.moved) onWire?.(pulling.from, pulling.over);
       else onPickPin(pulling.from);
       return;
+    }
+    const box = lasso.current;
+    lasso.current = null;
+    if (box) {
+      setBoxed(undefined);
+      if (!box.moved) return !box.add && onSelect(undefined);
+      // The click that comes next is the end of the box.
+      dropped.current = true;
+      const to = onPaper(e);
+      return onBox?.(partsIn(drawing, { minX: Math.min(box.from.x, to.x), maxX: Math.max(box.from.x, to.x), minY: Math.min(box.from.y, to.y), maxY: Math.max(box.from.y, to.y) }), box.add);
     }
     letGo(true);
     const d = drag.current;
@@ -820,12 +987,14 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
   };
 
   const selPart = selection?.kind === 'part' ? selection.ref : undefined;
+  const selKeys = selection?.kind === 'parts' ? selection.keys : [];
+  const selWire = selection?.kind === 'wire' ? drawing.wires[selection.index] : undefined;
   const wired = new Set([...drawing.wires.flatMap((x) => x.pins), ...drawing.supplies.map((s) => s.pin), ...drawing.terminals.map((t) => t.pin)]);
   return (
     <div className="sch-wrap">
       <svg
         ref={svgRef}
-        className={`sch${connecting ? ' sch-connecting' : ''}${held ? ' sch-moving' : ''}${hover || pulled ? ' sch-on-leg' : ''}`}
+        className={`sch${connecting ? ' sch-connecting' : ''}${held ? ' sch-moving' : ''}${hover || pulled ? ' sch-on-leg' : ''}${spaced && paper && zoom > 1 ? ' sch-pan' : ''}`}
         data-zoomed={zoom > 1 ? '' : undefined}
         data-paper={paper ? '' : undefined}
         viewBox={`${view.x - w / 2} ${view.y - h / 2} ${w} ${h}`}
@@ -840,14 +1009,18 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
           letGo(false);
           stopWire();
           drag.current = null;
+          lasso.current = null;
+          setBoxed(undefined);
         }}
         onPointerLeave={() => setHover(undefined)}
+        // The middle button moves the view, and does not scroll the page.
+        onMouseDown={(e) => paper && e.button === 1 && e.preventDefault()}
         onClickCapture={(e) => {
           if (dropped.current) e.stopPropagation();
           dropped.current = false;
         }}
         onClick={(e) => {
-          if (zoom === 1 && e.target === svgRef.current) onSelect(undefined);
+          if (zoom === 1 && e.target === svgRef.current && !e.shiftKey) onSelect(undefined);
         }}
       >
         {paper && (
@@ -865,10 +1038,12 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
           ))}
         {drawing.wires.map((wire, i) => {
           const sel = selection?.kind === 'wire' && selection.index === i;
+          // The rest of what it joins shows too.
+          const joined = !sel && wire.net === selWire?.net;
           const pts = wire.points.map((p) => `${p.x},${p.y}`).join(' ');
           return (
             <g key={i} className="sch-hitable" data-pin={wire.pins[0]} onClick={() => (connecting ? onPickPin(wire.pins[0]) : onSelect({ kind: 'wire', index: i }))}>
-              <polyline points={pts} className={wire.doubt !== undefined ? 'sch-doubt' : sel ? 'sch-wire-sel' : undefined} />
+              <polyline points={pts} className={wire.doubt !== undefined ? 'sch-doubt' : sel ? 'sch-wire-sel' : joined ? 'sch-wire-net' : undefined} />
               <polyline points={pts} className="sch-wire-hit" />
             </g>
           );
@@ -877,7 +1052,10 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
           <circle key={i} cx={d.x} cy={d.y} r={3} className="sch-dot" />
         ))}
         {drawing.terminals.map((t) => (
-          <Terminal key={t.pin} t={t} />
+          <g key={t.pin} className={`sch-hitable${selection?.kind === 'name' && selection.pin === t.pin ? ' sch-selected' : ''}`} data-pin={t.pin} onClick={() => (connecting ? onPickPin(t.pin) : onSelect({ kind: 'name', pin: t.pin }))}>
+            <Terminal t={t} />
+            <path className="sch-wire-hit" d={`M${t.points[0].x} ${t.points[0].y}L${t.points[1].x} ${t.points[1].y}`} />
+          </g>
         ))}
         {drawing.supplies.map((s, i) => {
           const sel = selection?.kind === 'supply' && selection.pin === s.pin;
@@ -893,20 +1071,33 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
           );
         })}
         {drawing.parts.map((g) => {
-          const isSel = selPart === g.part.ref;
+          const isSel = selPart === g.part.ref || selKeys.includes(g.key);
           return (
             <g
               key={g.key}
               data-key={g.key}
               className={`sch-part sch-hitable${isSel ? ' sch-selected' : ''}`}
-              onClick={() => (!connecting || paper) && onSelect({ kind: 'part', ref: g.part.ref, key: g.key })}
+              onClick={(e) => {
+                if (paper && onToggle && e.shiftKey && !connecting) return onToggle(g.key);
+                if (!connecting || paper) onSelect({ kind: 'part', ref: g.part.ref, key: g.key });
+              }}
             >
               <PartSymbol g={g} drawing={drawing} />
+              {paper && lettered(g).map((p) => <LegLetter key={p.id} p={p} />)}
               {/* A generous invisible target, so a finger can hit small symbols. */}
               <rect className="sch-hit" x={g.box.minX - 8} y={g.box.minY - 8} width={g.box.maxX - g.box.minX + 16} height={g.box.maxY - g.box.minY + 16} />
             </g>
           );
         })}
+        {boxed && (
+          <rect
+            className="sch-lasso"
+            x={Math.min(boxed.from.x, boxed.to.x)}
+            y={Math.min(boxed.from.y, boxed.to.y)}
+            width={Math.abs(boxed.to.x - boxed.from.x)}
+            height={Math.abs(boxed.to.y - boxed.from.y)}
+          />
+        )}
         {badges &&
           drawing.pins
             .filter((p) => badges.includes(p.id))
@@ -925,6 +1116,15 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
             if (!from && !over && (badges?.includes(p.id) || (!connecting && wired.has(p.id)))) return null;
             return <circle key={p.id} cx={p.at.x} cy={p.at.y} r={over ? 6.5 : connecting || from ? 5 : 3.6} className={`sch-leg${from || over ? ' sch-pin-from' : ''}`} />;
           })}
+        {/* The leg a wire starts from, so that it can be told from the others. */}
+        {paper &&
+          drawing.pins
+            .filter((p) => p.id === connectFrom)
+            .map((p) => <circle key={p.id} cx={p.at.x} cy={p.at.y} r={11} className="sch-from-ring" />)}
+        {which &&
+          drawing.pins
+            .filter((p) => which.legs.includes(p.id))
+            .map((p) => <circle key={p.id} cx={p.at.x} cy={p.at.y} r={7} className="sch-which" />)}
         {pulled && <path className="sch-pulled" d={`M${pulled.from.x} ${pulled.from.y}L${pulled.to.x} ${pulled.to.y}`} />}
         {connecting &&
           !paper &&
@@ -935,6 +1135,33 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
             </g>
           ))}
       </svg>
+      {which && (
+        <div ref={card} className="which-leg" role="group" aria-label="Which leg?" style={which.right ? { left: which.x + 30 } : { right: `calc(100% - ${which.x - 30}px)` }}>
+          <div className="which-head">
+            <strong>Which leg?</strong>
+            <button className="which-close" aria-label="None of them" onClick={() => setWhich(undefined)}>
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                <path d="M3 3l8 8M11 3l-8 8" />
+              </svg>
+            </button>
+          </div>
+          {which.legs.map((id) => {
+            const number = drawing.pins.find((p) => p.id === id)?.number;
+            return (
+              <button
+                key={id}
+                onClick={() => {
+                  setWhich(undefined);
+                  which.then(id);
+                }}
+              >
+                {number !== undefined && <b>{number}</b>}
+                {legName?.(id) ?? id}
+              </button>
+            );
+          })}
+        </div>
+      )}
       <div className="sch-zoom" role="group" aria-label="Zoom">
         <button onClick={() => zoomBy(1.4)} aria-label="Zoom in">+</button>
         <button onClick={() => zoomBy(1 / 1.4)} disabled={zoom === 1} aria-label="Zoom out">−</button>

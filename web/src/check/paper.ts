@@ -3,7 +3,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
-import type { Box, Drawing, PartGeo, Pt } from './schematic.ts';
+import { VIEW_MARGIN } from './schematic.ts';
+import type { Box, Drawing, Pt } from './schematic.ts';
 
 export interface Paper {
   // The place on the paper that is at this place on the screen, if it is on it.
@@ -17,6 +18,23 @@ export interface Paper {
 export const distanceTo = (b: Box, p: Pt): number => Math.hypot(Math.max(b.minX - p.x, 0, p.x - b.maxX), Math.max(b.minY - p.y, 0, p.y - b.maxY));
 const around = (a: Box, b: Box): Box => ({ minX: Math.min(a.minX, b.minX), maxX: Math.max(a.maxX, b.maxX), minY: Math.min(a.minY, b.minY), maxY: Math.max(a.maxY, b.maxY) });
 const same = (a: Box, b: Box) => a.minX === b.minX && a.maxX === b.maxX && a.minY === b.minY && a.maxY === b.maxY;
+
+// The buttons over the top of the paper (as tall as a finger needs) and the line at its bottom, in
+// pixels.
+export const UNDER_BUTTONS = 64;
+export const OVER_LINE = 30;
+
+// The paper for a drawing: the room there is on the screen, and the drawing with room above and
+// below it for the buttons and the line, so that nothing in it is under them however small it is
+// shown. It is shown at least as big as `scale` (pixels for each unit), so the room in units is at
+// least that many pixels. The drawing already has VIEW_MARGIN around it, but names and supplies are
+// written in most of that.
+export function sheetFor(view: Box, room: Box, size: { w: number; h: number }): Box {
+  const plain = around(room, view);
+  const scale = Math.min(size.w / (plain.maxX - plain.minX), Math.max(1, size.h - UNDER_BUTTONS - OVER_LINE) / (plain.maxY - plain.minY));
+  const free = VIEW_MARGIN - 36;
+  return around(room, { ...view, minY: view.minY - Math.max(0, UNDER_BUTTONS / scale - free), maxY: view.maxY + Math.max(0, OVER_LINE / scale - free) });
+}
 
 const GROW_MS = 240;
 
@@ -35,7 +53,7 @@ export function usePaper(svg: RefObject<SVGSVGElement | null>, drawing: Drawing,
   const [middle] = useState(() => (drawing.parts.length ? { x: Math.round((drawing.view.minX + drawing.view.maxX) / 20) * 10, y: Math.round((drawing.view.minY + drawing.view.maxY) / 20) * 10 } : { x: 0, y: 0 }));
   const [w, h] = size ? [size.w / unit / 2, size.h / unit / 2] : [320, 220];
   const room: Box = { minX: middle.x - w, maxX: middle.x + w, minY: middle.y - h, maxY: middle.y + h };
-  const wanted = drawing.parts.length ? around(room, drawing.view) : room;
+  const wanted = drawing.parts.length ? (size ? sheetFor(drawing.view, room, size) : around(room, drawing.view)) : room;
   // Only the drawing makes it move, not a window that changes.
   const [shown, setShown] = useState(wanted);
   const last = useRef({ size, shown });
@@ -58,35 +76,4 @@ export function usePaper(svg: RefObject<SVGSVGElement | null>, drawing: Drawing,
     return () => cancelAnimationFrame(frame);
   }, [on, still, size, wanted.minX, wanted.maxX, wanted.minY, wanted.maxY]);
   return on ? shown : undefined;
-}
-
-// A part with its legs, the room its wires start in and its name.
-function roomOf(g: PartGeo): Box {
-  const b = g.pins.reduce<Box>((all, p) => around(all, { minX: p.at.x, maxX: p.at.x, minY: p.at.y, maxY: p.at.y }), g.box);
-  const upright = !g.chip && g.rot % 180 === 90;
-  const beside = upright || g.symbol === 'npn' || g.symbol === 'pnp';
-  return { minX: b.minX - 24, maxX: b.maxX + (beside ? 56 : 24), minY: b.minY - (g.chip || upright ? 32 : 44), maxY: b.maxY + 32 };
-}
-
-// Where a new part goes: the nearest free place to the one before it, rather beside it than
-// above or below it, and where the paper needs to grow least. `added` is the part drawn at (0, 0).
-export function freePlace(drawing: Drawing, added: PartGeo, shown: Box, near: Pt | undefined): Pt {
-  const mine = roomOf(added);
-  const taken = drawing.parts.map(roomOf);
-  const [w, h] = [shown.maxX - shown.minX, shown.maxY - shown.minY];
-  const start = near ?? { x: Math.round((shown.minX + w * 0.3) / 10) * 10, y: Math.round((shown.minY + h / 2) / 10) * 10 };
-  let best: { at: Pt; cost: number } | undefined;
-  for (let x = Math.ceil((shown.minX - w) / 10) * 10; x <= shown.maxX + w; x += 10) {
-    for (let y = Math.ceil((shown.minY - h) / 10) * 10; y <= shown.maxY + h; y += 10) {
-      const [dx, dy] = [x - start.x, y - start.y];
-      const here: Box = { minX: x + mine.minX, maxX: x + mine.maxX, minY: y + mine.minY, maxY: y + mine.maxY };
-      const all = around(shown, here);
-      const grown = Math.max((all.maxX - all.minX) / w, (all.maxY - all.minY) / h) - 1;
-      const cost = Math.abs(dx) + Math.abs(dy) * 1.7 + (dx < 0 ? 60 : 0) + grown * 3000;
-      if (best && cost >= best.cost) continue;
-      if (taken.some((t) => t.maxX > here.minX && t.minX < here.maxX && t.maxY > here.minY && t.minY < here.maxY)) continue;
-      best = { at: { x, y }, cost };
-    }
-  }
-  return best?.at ?? start;
 }

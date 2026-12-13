@@ -301,6 +301,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .editor-row input { flex: 1; min-width: 0; font-size: 15px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); }
 .editor-row input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
 .field-error { color: var(--error); font-size: 13px; margin-bottom: 6px; }
+.field-error .field-fix { margin-left: 8px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .issues { margin: 0; padding: 10px 12px 10px 28px; border-radius: 10px; background: var(--error-soft); color: var(--error); font-size: 13px; }
 .values { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 10px; background: var(--error-soft); font-size: 13px; }
 .values-head { color: var(--error); margin-bottom: 2px; }
@@ -331,6 +332,8 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .sch-moving, .sch-moving * { cursor: grabbing !important; }
 .sch .sch-wire-hit { stroke: transparent; stroke-width: 14; }
 .sch .sch-wire-sel { stroke: var(--accent); stroke-width: 2.6; }
+.sch .sch-wire-net { stroke: var(--accent); stroke-width: 1.8; }
+.sch-selected .sch-terminal { fill: var(--accent); }
 .sch-hitable { cursor: pointer; }
 .sch-connecting .sch-part, .sch-connecting polyline { opacity: 0.55; }
 .sch .sch-pin-target { fill: var(--card); stroke: var(--accent); stroke-width: 2; }
@@ -398,10 +401,11 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .sch .sch-badge { pointer-events: none; }
 .sch .sch-badge circle { fill: var(--accent); stroke: var(--card); stroke-width: 1.5; }
 .sch .sch-badge text { fill: var(--on-accent); font-size: 10.5px; font-weight: 700; }
-.editor-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; }
-.editor-more button { border: 0; background: none; padding: 4px; font-size: 14px; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
-.editor-more button:hover { color: var(--text); }
-.editor-more .remove { color: var(--error); }
+.editor-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.editor-more button { border: 1px solid var(--line-2); border-radius: 999px; background: var(--card); padding: 5px 12px; font-size: 13.5px; color: var(--text); }
+.editor-more button:hover { border-color: var(--accent); color: var(--accent-text); }
+.editor-more .remove { border-color: var(--error-line); color: var(--error); }
+.editor-more .remove:hover { border-color: var(--error); color: var(--error); }
 .editor-note { font-size: 13px; color: var(--text-2); }
 .editor-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .editor-head strong { font-size: 18px; }
@@ -418,16 +422,23 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .power button { display: inline-flex; align-items: center; height: 34px; padding: 0 12px 0 0; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--text); font-size: 14px; white-space: nowrap; }
 .power button:hover { border-color: var(--accent); background: var(--accent-soft); }
 .power .sch.part-icon { width: 32px; height: 30px; }
-.add-body { display: grid; grid-template-columns: 66px minmax(0, 1fr); gap: 10px; align-items: start; }
-.add-kinds { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; }
+.add-body { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 10px; align-items: start; }
+/* The kinds stand on a strip of their own, apart from the parts beside them. */
+.add-kinds { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; padding: 6px 4px; border-radius: 12px; background: var(--soft); }
 .add-kinds button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 7px 0 6px; border: 0; border-radius: 10px; background: none; color: var(--text-2); font-size: 11.5px; line-height: 1.2; text-align: center; }
-.add-kinds button:hover { background: var(--soft); color: var(--text); }
+.add-kinds button:hover { background: var(--card); color: var(--text); }
 .add-kinds button[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
 .add-kind-icon { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); }
 .add-kinds [aria-pressed='true'] .add-kind-icon { border-color: transparent; background: var(--accent); color: var(--on-accent); }
 .add-list { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .add-list .kind-group:first-child { margin-top: 0; }
 .add-list .tiles { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+/* The parts used most: small tiles, four in a row, the picture over the name. */
+.add-list .tiles.most-used { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
+.most-used .tile { flex-direction: column; justify-content: center; gap: 2px; min-height: 76px; padding: 6px 4px; overflow: hidden; text-align: center; font-size: 12.5px; line-height: 1.2; }
+.most-used .tile > span { max-width: 100%; overflow-wrap: anywhere; }
+.most-used .tile small { font-size: 11px; }
+.add-told { padding: 2px 0 4px; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
 .tile { display: flex; align-items: center; gap: 8px; min-height: 54px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); text-align: left; font-size: 14px; line-height: 1.25; }
 .tile:hover { border-color: var(--accent); background: var(--accent-soft); }
@@ -435,6 +446,8 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .kind-more:hover { color: var(--accent); }
 /* Just the name, broken with a hyphen where a long one does not fit. What it is shows on hover. */
 .tile > span { min-width: 0; hyphens: auto; overflow-wrap: break-word; }
+/* In search results, what it is goes under the name. */
+.tile small { display: block; margin-top: 1px; font-size: 12px; line-height: 1.25; color: var(--text-2); }
 .tile .sch.part-icon { width: 32px; height: 30px; }
 .sch.part-icon { flex: none; width: 40px; height: 38px; }
 .btn.small { padding: 6px 12px; font-size: 13px; flex: none; }
@@ -476,7 +489,8 @@ html:has(.app[data-page]) { overflow-y: scroll; }
   .ask-body { min-height: 60px; max-height: 28vh; overflow-y: auto; }
   .ask-back { margin: -12px 0; padding: 12px 10px; font-size: 14px; }
   .editor { border-width: 1px 0 0; background: var(--card); max-height: 60vh; max-height: 60svh; overflow-y: auto; }
-  .field input, .field select { font-size: 16px; }
+  /* At 16 px a phone does not zoom in on a field it types into. */
+  .field input, .field select, .editor-row input { font-size: 16px; }
   .editor > .next { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 10px 0 16px var(--card); }
   .editor-more, .editor-note { position: relative; z-index: 1; }
   .main.check:has(.ask, .ask-done, .editor) { padding-bottom: 262px; }
@@ -487,7 +501,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
   .editor.add-part { height: 78vh; max-height: none; }
   /* The kinds in one row to swipe, above their parts. */
   .add-body { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
-  .add-kinds { position: static; flex: none; flex-direction: row; gap: 6px; margin: 0 calc(-1 * var(--side)); padding: 0 var(--side) 2px; overflow-x: auto; scrollbar-width: none; }
+  .add-kinds { position: static; flex: none; flex-direction: row; gap: 6px; margin: 0 calc(-1 * var(--side)); padding: 0 var(--side) 2px; border-radius: 0; background: none; overflow-x: auto; scrollbar-width: none; }
   .add-kinds button { flex: none; flex-direction: row; gap: 6px; padding: 3px 12px 3px 3px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; }
   .add-kinds button[aria-pressed='true'] { border-color: transparent; }
   .add-kind-icon { width: 26px; height: 26px; border: 0; border-radius: 50%; background: var(--soft); }
@@ -1233,7 +1247,24 @@ html:has(.menu[open]) { overflow: hidden; }
 .sch .sch-leg { fill: var(--card); stroke: var(--accent); stroke-width: 1.6; pointer-events: none; }
 .sch .sch-leg.sch-pin-from { fill: var(--accent); }
 .sch .sch-pulled { stroke: var(--accent); stroke-width: 2.2; stroke-dasharray: 6 4; pointer-events: none; }
+.sch .sch-lasso { fill: var(--accent-soft); fill-opacity: 0.5; stroke: var(--accent); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+.sch .sch-leg-name { font-size: 7.5px; font-family: var(--mono); fill: var(--text-2); stroke: none; pointer-events: none; }
 .sch-on-leg, .sch-on-leg * { cursor: crosshair !important; }
+.sch-pan, .sch-pan * { cursor: grab !important; }
+.sch-pan:active, .sch-pan:active * { cursor: grabbing !important; }
+/* The leg a wire starts from has a ring that breathes; the legs a finger may have meant, a disc. */
+.sch .sch-from-ring { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0.55; pointer-events: none; }
+.sch .sch-which { fill: var(--accent-soft); fill-opacity: 0.7; stroke: var(--accent); stroke-width: 2; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .sch .sch-from-ring { transform-box: fill-box; transform-origin: center; animation: from-ring 1.4s ease-in-out infinite; }
+}
+@keyframes from-ring { 50% { opacity: 0.15; transform: scale(1.35); } }
+.which-leg { position: absolute; z-index: 3; display: flex; flex-direction: column; gap: 4px; min-width: 150px; max-width: calc(100% - 16px); padding: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: 0 10px 28px -12px rgba(22, 25, 29, 0.45); }
+.which-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-left: 4px; font-size: 14px; }
+.which-close { display: grid; place-items: center; width: 36px; height: 36px; margin: -4px -4px -4px 0; border: 0; border-radius: 10px; background: none; color: var(--text-2); }
+.which-leg > button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); font-size: 15px; text-align: left; }
+.which-leg > button:hover { border-color: var(--accent); background: var(--accent-soft); }
+.which-leg b { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 6px; background: var(--soft); color: var(--text-2); font-size: 12px; font-family: var(--mono); }
 .sch[data-paper].sch-connecting .sch-part, .sch[data-paper].sch-connecting polyline { opacity: 1; }
 .drawing .sheets { position: relative; }
 .drawing .sch-panel { padding: 0; gap: 0; }
@@ -1256,6 +1287,10 @@ html:has(.menu[open]) { overflow: hidden; }
 .start-over { margin-left: auto; height: 38px; padding: 0 14px; font-size: 14px; color: var(--text-2); }
 .start-over:not(:disabled):hover { border-color: var(--accent); color: var(--text); }
 .start-over:disabled { visibility: hidden; }
+.start-over[aria-expanded='true'] { border-color: var(--accent); color: var(--text); }
+/* Start over asks first, under its button. */
+.start-over-ask { position: absolute; z-index: 4; top: 62px; right: 10px; display: flex; flex-direction: column; gap: 10px; width: min(300px, calc(100% - 20px)); padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: 0 10px 28px -12px rgba(22, 25, 29, 0.45); font-size: 14px; }
+.start-over-ask div { display: flex; justify-content: flex-end; gap: 8px; }
 .drawing .sch-hint { position: absolute; bottom: 12px; left: 50%; max-width: calc(100% - 260px); transform: translateX(-50%); background: var(--card); pointer-events: none; }
 .drawing .sch-hint:empty { display: none; }
 .drawing .sch-hint[data-now] { background: var(--accent-soft); }
@@ -1278,7 +1313,7 @@ html:has(.menu[open]) { overflow: hidden; }
 .ghost .part-icon { width: 74px; height: 70px; }
 .drawing .step-panel { gap: 12px; }
 /* The search and power stay; the kinds and their parts scroll, each on its own. */
-.drawing .add-part { flex: 1; min-height: 0; padding: 0; border: 0; border-radius: 0; overflow: hidden; }
+.drawing .add-part { flex: 1; min-height: 0; padding: 0; border: 0; border-radius: 0; overflow: hidden; overflow: clip; }
 .drawing .add-part .editor-head { display: none; }
 .drawing .add-part .search { padding: 2px; }
 .drawing .add-part .search svg { top: 15px; left: 14px; }
@@ -1293,9 +1328,12 @@ html:has(.menu[open]) { overflow: hidden; }
 .drawing .checks { max-height: 40%; overflow-y: auto; flex: none; }
 /* What is left before it can be built, in a card of its own; green once nothing is. */
 .todo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); font-size: 14px; color: var(--text-2); }
+.todo-row { display: contents; }
 .todo button, .todo b { padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--text); font-size: 13px; font-weight: 400; }
 .todo button:hover { border-color: var(--accent); }
 .todo [data-wrong] { border-color: var(--error-line); color: var(--error); }
+.todo button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); }
+.todo-say { flex-basis: 100%; min-height: 2.8em; font-size: 13px; line-height: 1.4; color: var(--text); }
 .todo-head { display: inline-flex; align-items: center; gap: 6px; margin-right: 4px; font-weight: 600; color: var(--text); }
 .todo .todo-n { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border: 0; background: var(--warn-soft); color: var(--warn-text); font-size: 12px; font-weight: 700; }
 .todo[data-ready] { flex-wrap: nowrap; gap: 10px; border-color: transparent; background: var(--accent-soft); color: var(--accent-text); }
@@ -1326,9 +1364,9 @@ html:has(.menu[open]) { overflow: hidden; }
   .sch-zoom { flex-direction: row-reverse; }
   .sch-zoom button:disabled { display: none; }
 
-  /* What is left to do, in one row to swipe. */
-  .todo { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
-  .todo > * { flex: none; }
+  /* What is left to do, in one row to swipe, and what the one that was tapped means under it. */
+  .todo-row { display: flex; flex: 1 1 100%; align-items: center; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  .todo-row > * { flex: none; }
 
   /* A step is one screen: what to do with a picture of the part, where it goes, then the buttons. */
   .main.build .share { display: none; }
@@ -1378,9 +1416,9 @@ html:has(.menu[open]) { overflow: hidden; }
 @media (max-width: 359px) {
   .app:not([data-page]) .brand { display: none; }
 }
+/* A narrow screen has the name of each tool small, under its picture. */
 @media (max-width: 559px) {
-  .drawing .edit-tools span { display: none; }
-  .drawing .edit-tools button { padding: 0 10px; }
+  .drawing .edit-tools button { flex-direction: column; justify-content: center; gap: 2px; min-width: 50px; padding: 0 6px; font-size: 11px; line-height: 1.1; }
 }
 @media (max-width: 380px) {
   .app .sch-views button { padding-inline: 7px; }
@@ -1416,6 +1454,11 @@ html:has(.menu[open]) { overflow: hidden; }
   .drawing .add-part .editor-head { display: flex; }
   .drawing .todo { margin: 0 calc(-1 * var(--side)); padding: 0 var(--side); border: 0; border-radius: 0; background: none; }
   .drawing .todo[data-ready] { margin: 0; padding: 8px 12px; border-radius: 12px; background: var(--accent-soft); }
+  /* What a thing still to do means is said in the line above it. */
+  .drawing .todo-say { display: none; }
+  /* A wire on its way: the supplies in one row to swipe, so that the drawing stays in sight. */
+  .drawing .joining .kinds { flex-wrap: nowrap; margin: 0 calc(-1 * var(--side)); padding: 0 var(--side); overflow-x: auto; scrollbar-width: none; }
+  .drawing .joining .kinds button { flex: none; }
   .draw-hint { font-size: 15px; color: var(--text-2); }
   .step-card { position: absolute; inset: auto 0 0; min-height: var(--step); max-height: calc(100% - 120px); border-width: 1px 0 0; border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px -12px rgba(22, 25, 29, 0.35); overflow-y: auto; }
   /* Before anything goes on the board, the first step has the screen to itself. */
@@ -1451,6 +1494,12 @@ html:has(.menu[open]) { overflow: hidden; }
   .drawing .step-panel { gap: 8px; }
   .drawing .tiles { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
   .drawing .todo { padding-top: 8px; }
+  /* The list of parts keeps its room: a thing still to do is said only once it is tapped, and the
+     supplies are one row to swipe. */
+  .drawing .todo-say:not([data-told]) { display: none; }
+  .drawing .power { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .drawing .power > * { flex: none; }
+  .drawing .most-used .tile { min-height: 62px; }
   .drawing .kinds button { padding-inline: 11px; }
   .drawing .kinds.usual button { padding-inline: 2px; }
   .ask .btn { padding: 10px 6px; white-space: nowrap; }
@@ -1476,7 +1525,9 @@ html:has(.menu[open]) { overflow: hidden; }
   .sch-views button { padding: 5px 10px; font-size: 13px; }
   .undo { gap: 0; }
   .undo button { width: 38px; height: 44px; }
-  .edit-tools button { height: 40px; }
+  .edit-tools button { height: 44px; }
+  .power button { height: 44px; }
+  .add-kinds button { min-height: 44px; }
   /* The names of the legs are small, but a finger may land beside them. */
   .pin-label::after { content: ''; position: absolute; inset: calc(-1px * var(--reach, 0)) -6px; }
   .stages button { min-height: 44px; }
@@ -1497,7 +1548,7 @@ html:has(.menu[open]) { overflow: hidden; }
   .checklist input { width: 22px; height: 22px; margin: 0; flex: none; }
   .report-kinds label { min-height: 44px; }
   .start-over { height: 46px; }
-  .todo button, .todo b { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; font-size: 14px; }
+  .todo button, .todo b { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; font-size: 14px; }
 }
 
 /* The way back up a long page. */

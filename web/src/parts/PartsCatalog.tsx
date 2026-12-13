@@ -4,7 +4,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { planned } from '../data.ts';
-import { find } from './find.ts';
+import { find, libraryFindable } from './find.ts';
 import { ALL, Icon, KindIcon, NEXT } from './KindIcon.tsx';
 import { groups, library } from './list.ts';
 import type { LibraryItem } from './library.ts';
@@ -106,7 +106,7 @@ export function PartsCatalog({ tab, onTab, onPart }: { tab: string; onTab: (tab:
   const searching = text.trim() !== '';
 
   const shown = useMemo(
-    () => (searching ? find(library, text, (i) => ({ id: i.id, name: i.name, words: `${i.short} ${i.also}` })) : tab === ALL ? library : library.filter((i) => i.group === tab)),
+    () => (searching ? find(library, text, libraryFindable) : tab === ALL ? library : library.filter((i) => i.group === tab)),
     [text, tab, searching],
   );
   // All of them come in their kinds, one after the other; a search or a kind is one list.

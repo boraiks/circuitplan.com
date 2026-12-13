@@ -1,14 +1,15 @@
 // Changing a circuit on its drawing: what is selected, a wire on its way, what is being typed,
 // and undo. The Check screen and the one to draw on both work like this.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Circuit } from '../../../core/src/circuit.ts';
 import { NEEDS_VALUE } from '../../../core/src/validate.ts';
 import { wouldShortSupplies } from '../../../core/src/checks.ts';
 import { pinInFull, pinsInWords } from '../../../core/src/describe.ts';
-import { connectPins, connectSupply, movePart, setSupplyVolts, voltsName } from '../../../core/src/edit.ts';
+import { connectPins, connectSupply, setSupplyVolts, voltsName } from '../../../core/src/edit.ts';
 import { catalog } from '../data.ts';
-import { parseVolts, valueProblem } from './AddPart.tsx';
+import { joinTouching, keepSwaps, moveParts, swapsIn } from './arrange.ts';
+import { parseVolts, valueProblem } from './value.ts';
 import { drawSchematic } from './schematic.ts';
 import type { Pt } from './schematic.ts';
 import type { Selection } from './Schematic.tsx';
@@ -24,21 +25,33 @@ interface Options {
   onShown?: () => void;
   // A wire is about to be drawn.
   onWiring?: () => void;
+  // What a move did besides moving, or why it was not made, for the line under the drawing.
+  onSaid?: (text: string) => void;
 }
 
 export type Editor = ReturnType<typeof useEditor>;
 
-export function useEditor({ circuit, onChange, drawn = false, tidy, onShown, onWiring }: Options) {
-  // A part on its way to a new place.
-  const [moving, setMoving] = useState<{ key: string; to: Pt }>();
-  const drawing = useMemo(() => drawSchematic(moving ? movePart(circuit, moving.key, moving.to) : circuit, catalog, drawn), [circuit, moving, drawn]);
+export function useEditor({ circuit, onChange, drawn = false, tidy, onShown, onWiring, onSaid }: Options) {
+  // Parts on their way to a new place: where each was, and how far they are now.
+  const [moving, setMoving] = useState<{ from: [string, Pt][]; by: Pt }>();
+  // A wire on its way: from a pin, or a supply looking for one. Until it is there, the part it starts
+  // from stays the way round it is drawn (`held`), so that leg stays where it was tapped.
+  const [joining, setJoiningNow] = useState<{ from?: string; volts?: number; held?: Record<string, boolean> }>();
+  // Which parts that work either way round were drawn the other way round a moment ago.
+  const swaps = useRef<Record<string, boolean>>({});
+  // While they move, the drawing is the one they would have if dropped there; a part that works
+  // either way round turns over only when that is clearly tidier than the way it was just drawn.
+  const drawing = useMemo(() => drawSchematic(moving ? moveParts(circuit, moving.from, moving.by) : circuit, catalog, drawn, { held: joining?.held, was: moving ? swaps.current : undefined }), [circuit, moving, drawn, joining?.held]);
+  swaps.current = swapsIn(drawing);
+  const setJoining = (j: { from?: string; volts?: number } | undefined) => {
+    const g = j?.from ? drawing.parts.find((x) => x.pins.some((p) => p.id === j.from)) : undefined;
+    setJoiningNow(j && { ...j, held: g?.swapped !== undefined ? { [g.part.ref]: g.swapped } : undefined });
+  };
   const [adding, setAdding] = useState(false);
   const [connectError, setConnectError] = useState('');
   const [selection, setSelection] = useState<Selection>();
   const [history, setHistory] = useState<Circuit[]>([]);
   const [undone, setUndone] = useState<Circuit[]>([]);
-  // A wire on its way: from a pin, or a supply looking for one.
-  const [joining, setJoining] = useState<{ from?: string; volts?: number }>();
   // The part that turned out different, while it is put right.
   const [fixing, setFixing] = useState<string>();
   // The part that was just added.
@@ -63,9 +76,10 @@ export function useEditor({ circuit, onChange, drawn = false, tidy, onShown, onW
   // What was open stays open, if it is still there.
   const goTo = (c: Circuit) => {
     const still = selection?.kind === 'part' ? c.parts.find((p) => p.ref === selection.ref) : undefined;
+    const all = selection?.kind === 'parts' && selection.keys.every((k) => c.parts.some((p) => p.ref === k.split('/')[0]));
     setDraft(still?.value ?? '');
     setError('');
-    show(c, still ? selection : undefined);
+    show(c, still || all ? selection : undefined);
   };
   const undo = () => {
     const prev = history.at(-1);
@@ -100,16 +114,58 @@ export function useEditor({ circuit, onChange, drawn = false, tidy, onShown, onW
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const move = (key: string, to: Pt | undefined, dropped: boolean) => {
-    if (selection?.kind === 'wire') setSelection(undefined);
-    if (!dropped) return setMoving(to && { key, to });
-    setMoving(undefined);
-    if (to) edit(movePart(circuit, key, to), selection?.kind === 'part' ? selection : undefined);
-  };
-
   const supplyAt = (pin: string) => {
     const net = circuit.nets.find((n) => n.pins.includes(pin))?.name;
     return circuit.supplies.find((s) => s.net === net);
+  };
+  const supplyName = (pin: string) => {
+    const s = supplyAt(pin);
+    return s ? voltsName(s.volts) : '';
+  };
+  const pinLabel = (pin: string) => pinInFull(circuit, catalog, pin);
+
+  // The parts, or pieces of them, that are selected.
+  const keysOf = (s: Selection): string[] =>
+    s?.kind === 'parts' ? s.keys : s?.kind === 'part' ? drawing.parts.filter((g) => g.part.ref === s.ref && (!s.key || g.key === s.key)).map((g) => g.key) : [];
+  const keys = keysOf(selection);
+
+  // Parts that were put somewhere. In a drawing of one's own a leg put down on the end of another
+  // leg is joined to it, as it looks; one that would join two supplies is not put there. Says
+  // whether there was anything to say.
+  const settle = (next: Circuit, moved: string[], after: Selection): boolean => {
+    if (!drawn || !moved.length) {
+      edit(next, after);
+      return false;
+    }
+    const { circuit: joined, joined: pairs, short } = joinTouching(next, moved, catalog);
+    if (short) {
+      const there = moved.every((k) => circuit.parts.some((p) => p.ref === k.split('/')[0]));
+      onSaid?.(`That would join ${supplyName(short[0])} straight to ${supplyName(short[1])}: a short circuit. ${!there ? 'Put it somewhere else.' : moved.length > 1 ? 'They stay where they were.' : `${moved[0].split('/')[0]} stays where it was.`}`);
+      return true;
+    }
+    edit(joined, after);
+    if (pairs.length) onSaid?.(`${pinLabel(pairs[0][0])} is joined to ${pinLabel(pairs[0][1])}${pairs.length > 1 ? `, and ${pairs.length - 1} more` : ''}.`);
+    return pairs.length > 0;
+  };
+
+  // A part dragged to a new place. Selected with others, they all go.
+  const move = (key: string, to: Pt | undefined, dropped: boolean) => {
+    if (selection?.kind === 'wire') setSelection(undefined);
+    const group = selection?.kind === 'parts' && selection.keys.includes(key) ? selection.keys : [key];
+    const from = moving?.from ?? group.flatMap((k): [string, Pt][] => drawing.parts.filter((g) => g.key === k).map((g) => [k, { x: g.x, y: g.y }]));
+    const start = from.find(([k]) => k === key)?.[1];
+    const by = to && start && { x: to.x - start.x, y: to.y - start.y };
+    if (!dropped) return setMoving(by && { from, by });
+    setMoving(undefined);
+    // Put down the way they are drawn now, so that nothing turns over when they are dropped.
+    if (by) settle(keepSwaps(moveParts(circuit, from, by), drawing), from.map(([k]) => k), selection?.kind === 'part' || selection?.kind === 'parts' ? selection : undefined);
+  };
+  // What is selected, one grid step or more along.
+  const nudge = (by: Pt): boolean => {
+    if (!keys.length) return false;
+    const next = moveParts(circuit, keys.flatMap((k): [string, Pt][] => drawing.parts.filter((g) => g.key === k).map((g) => [k, { x: g.x, y: g.y }])), by);
+    settle(keepSwaps(next, drawSchematic(next, catalog, drawn, { was: swapsIn(drawing) })), keys, selection);
+    return true;
   };
 
   const select = (s: Selection) => {
@@ -122,10 +178,19 @@ export function useEditor({ circuit, onChange, drawn = false, tidy, onShown, onW
     if (s?.kind === 'supply') setDraft(String(supplyAt(s.pin)?.volts ?? ''));
   };
 
+  // These parts selected: one is opened, several are a group, none is nothing.
+  const pickParts = (picked: string[]) => {
+    const one = picked.length === 1 ? drawing.parts.find((g) => g.key === picked[0]) : undefined;
+    select(one ? { kind: 'part', ref: one.part.ref, key: one.key } : picked.length ? { kind: 'parts', keys: picked } : undefined);
+  };
+  // A part added to what is selected, or taken out of it.
+  const toggle = (key: string) => pickParts(keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key]);
+
   const part = selection?.kind === 'part' ? circuit.parts.find((p) => p.ref === selection.ref) : undefined;
   const wire = selection?.kind === 'wire' ? drawing.wires[selection.index] : undefined;
   const supplyPin = selection?.kind === 'supply' ? selection.pin : undefined;
   const supply = supplyPin ? supplyAt(supplyPin) : undefined;
+  const namePin = selection?.kind === 'name' ? selection.pin : undefined;
 
   const entry = part?.part ? catalog.entry(part.part) : undefined;
   const family = entry?.family;
@@ -177,11 +242,6 @@ export function useEditor({ circuit, onChange, drawn = false, tidy, onShown, onW
     select(undefined);
   };
 
-  const supplyName = (pin: string) => {
-    const s = supplyAt(pin);
-    return s ? voltsName(s.volts) : '';
-  };
-
   const join = (from?: string, volts?: number) => {
     select(undefined);
     onWiring?.();
@@ -200,11 +260,17 @@ export function useEditor({ circuit, onChange, drawn = false, tidy, onShown, onW
     edit(connectPins(circuit, from, pin));
     return true;
   };
+  // A leg to a supply, said under the drawing.
+  const supplyTo = (pin: string, volts: number) => {
+    const next = connectSupply(circuit, pin, volts);
+    edit(next);
+    if (next !== circuit) onSaid?.(`${pinLabel(pin)} is joined to ${voltsName(volts)}.`);
+  };
   const pickPin = (pin: string) => {
     if (!joining) return;
     setConnectError('');
     const { from, volts } = joining;
-    if (volts !== undefined) return edit(connectSupply(circuit, pin, volts));
+    if (volts !== undefined) return supplyTo(pin, volts);
     if (!from || pin === from) return setJoining({ from: from ? undefined : pin });
     wireTo(from, pin);
   };
@@ -218,9 +284,14 @@ export function useEditor({ circuit, onChange, drawn = false, tidy, onShown, onW
     canUndo: history.length > 0,
     canRedo: undone.length > 0,
     move,
+    nudge,
+    settle,
     selection,
     setSelection,
     select,
+    keys,
+    pickParts,
+    toggle,
     adding,
     setAdding,
     added,
@@ -231,6 +302,7 @@ export function useEditor({ circuit, onChange, drawn = false, tidy, onShown, onW
     setJoining,
     join,
     wireTo,
+    supplyTo,
     pickPin,
     connectError,
     setConnectError,
@@ -244,11 +316,12 @@ export function useEditor({ circuit, onChange, drawn = false, tidy, onShown, onW
     wire,
     supplyPin,
     supply,
+    namePin,
     keepValue,
     savePart,
     keepVolts,
     saveSupply,
-    pinLabel: (pin: string) => pinInFull(circuit, catalog, pin),
+    pinLabel,
     // Every supply there is, and ground, which every circuit needs.
     volts: [...new Set([...circuit.supplies.map((s) => s.volts), 0])].sort((a, b) => b - a),
     // What can be done in the drawing while a wire is on its way.

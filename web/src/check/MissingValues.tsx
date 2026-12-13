@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Circuit } from '../../../core/src/circuit.ts';
 import type { Issue } from '../../../core/src/validate.ts';
 import { catalog } from '../data.ts';
-import { valueProblem } from './AddPart.tsx';
+import { valueProblem } from './value.ts';
 import { EXAMPLE, kindInWords, USUAL } from './PartEditor.tsx';
 
 interface Props {

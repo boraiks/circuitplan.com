@@ -1,11 +1,14 @@
-// What is being changed in the drawing, next to it: a wire on its way, a part, a wire or a supply.
+// What is being changed in the drawing, next to it: a wire on its way, a part or several, a wire,
+// a supply or a name.
 
 import { useState } from 'react';
 import { pinsInWords } from '../../../core/src/describe.ts';
-import { connectSupply, disconnectPin, nameWire, removePart, splitNet, turnPart, voltsName } from '../../../core/src/edit.ts';
+import { supplyNamed } from '../../../core/src/draw.ts';
+import { disconnectPin, nameWire, removePart, splitNet, turnPart, voltsName } from '../../../core/src/edit.ts';
 import { listed } from '../../../core/src/naming.ts';
 import { catalog } from '../data.ts';
-import { parseVolts } from './AddPart.tsx';
+import { isPhone } from '../phone.ts';
+import { parseVolts } from './value.ts';
 import { PartEditor } from './PartEditor.tsx';
 import type { Wire } from './schematic.ts';
 import type { Editor } from './useEditor.ts';
@@ -37,11 +40,59 @@ interface Props {
   // Voltages to choose from when a wire goes to a supply.
   volts: number[];
   onSave: () => void;
+  // One more of each of these parts, beside them.
+  onMore?: (keys: string[]) => void;
 }
 
-export function EditorPanel({ ed, drawn = false, volts, onSave }: Props) {
+// The keys for what is selected, where there is a keyboard.
+const KEYS = 'Keys: arrows move, R turns, Ctrl+D copies, Del removes, Esc closes.';
+
+export function EditorPanel({ ed, drawn = false, volts, onSave, onMore }: Props) {
   const { circuit, drawing, edit, selection, part } = ed;
   if (ed.joining) return <Joining key={ed.joining.from ?? ''} ed={ed} drawn={drawn} volts={volts} />;
+  if (selection?.kind === 'parts') {
+    const refs = [...new Set(selection.keys.map((k) => k.split('/')[0]))];
+    return (
+      <div className="editor">
+        <div className="editor-title">
+          <strong>{refs.length} parts</strong>
+          <span>{listed(refs.length > 6 ? [...refs.slice(0, 5), `${refs.length - 5} more`] : refs)}. Drag one of them to move them all.</span>
+        </div>
+        <button className="btn next" onClick={() => ed.select(undefined)}>
+          Done
+        </button>
+        <div className="editor-more">
+          {onMore && (
+            <button title="Copy them (Ctrl+D)" onClick={() => onMore(selection.keys)}>
+              Copy
+            </button>
+          )}
+          <button className="remove" title="Remove them (Del)" onClick={() => edit(refs.reduce(removePart, circuit))}>
+            Remove
+          </button>
+        </div>
+        {!isPhone() && <div className="editor-note">Keys: arrows move, Ctrl+D copies, Del removes, Esc closes.</div>}
+      </div>
+    );
+  }
+  if (ed.namePin) {
+    const pin = ed.namePin;
+    const name = circuit.terminals?.find((t) => t.pin === pin)?.name;
+    return (
+      <div className="editor">
+        <div className="editor-title">
+          <strong>{name}</strong>
+          <span>A name at the wire of {ed.pinLabel(pin)}, for a signal or a meter.</span>
+        </div>
+        <button className="btn danger" title="Remove the name (Del)" onClick={() => edit(nameWire(circuit, pin))}>
+          Remove the name
+        </button>
+        <button className="btn" onClick={() => ed.select(undefined)}>
+          Keep it
+        </button>
+      </div>
+    );
+  }
   if (part) {
     return (
       <PartEditor
@@ -68,11 +119,11 @@ export function EditorPanel({ ed, drawn = false, volts, onSave }: Props) {
         onValue={
           drawn
             ? (value) => {
+                // The part stays open until Done: the list that would come back has a part
+                // where Done is, for a second click to add.
                 edit({ ...circuit, parts: circuit.parts.map((p) => (p.ref === part.ref ? { ...p, value } : p)) }, selection);
                 ed.setDraft(value);
                 ed.setError('');
-                // A part that is new has all it needs now.
-                if (ed.added === part.ref) ed.select(undefined);
               }
             : undefined
         }
@@ -80,6 +131,8 @@ export function EditorPanel({ ed, drawn = false, volts, onSave }: Props) {
         added={ed.added === part.ref}
         onTurn={ed.turnable && (() => edit(turnPart(circuit, ed.turnable!.key, { x: ed.turnable!.x, y: ed.turnable!.y }), selection))}
         onRemove={() => edit(removePart(circuit, part.ref))}
+        onMore={onMore && (() => onMore(ed.keys))}
+        keys={drawn && !isPhone() ? KEYS : undefined}
       />
     );
   }
@@ -93,7 +146,7 @@ export function EditorPanel({ ed, drawn = false, volts, onSave }: Props) {
             {ed.pinLabel(wire.pins[0])} to {ed.pinLabel(wire.pins[1])}
           </span>
         </div>
-        <button className="btn danger" onClick={() => edit(splitNet(circuit, wire.net, farSide(drawing.wires, wire)))}>
+        <button className="btn danger" title="Remove this wire (Del)" onClick={() => edit(splitNet(circuit, wire.net, farSide(drawing.wires, wire)))}>
           Remove this wire
         </button>
         <button className="btn" onClick={() => ed.select(undefined)}>
@@ -131,7 +184,7 @@ export function EditorPanel({ ed, drawn = false, volts, onSave }: Props) {
             {ed.error && <div className="field-error">{ed.error}</div>}
           </>
         )}
-        <button className="btn danger" onClick={() => edit(disconnectPin(circuit, supplyPin))}>
+        <button className="btn danger" title={drawn ? 'Disconnect it (Del)' : undefined} onClick={() => edit(disconnectPin(circuit, supplyPin))}>
           Disconnect {ed.pinLabel(supplyPin)}
         </button>
         <button className="btn next" onClick={ed.saveSupply}>
@@ -148,7 +201,7 @@ export function EditorPanel({ ed, drawn = false, volts, onSave }: Props) {
 function Joining({ ed, drawn, volts }: { ed: Editor; drawn: boolean; volts: number[] }) {
   const { circuit, edit } = ed;
   const { from, volts: supply } = ed.joining!;
-  const [typing, setTyping] = useState<{ what: 'volts' | 'name'; text: string; wrong?: boolean }>();
+  const [typing, setTyping] = useState<{ what: 'volts' | 'name'; text: string; wrong?: boolean; said?: string }>();
   const to = from ? pinsInWords(circuit, catalog, [from])[0].to : [];
   const net = circuit.nets.find((n) => n.pins.includes(from ?? ''));
   const named = circuit.terminals?.find((t) => t.pin === from || net?.pins.includes(t.pin))?.name;
@@ -157,10 +210,18 @@ function Joining({ ed, drawn, volts }: { ed: Editor; drawn: boolean; volts: numb
     const text = typing.text.trim();
     const v = parseVolts(text);
     if (typing.what === 'volts' ? !v : !/^[\p{L}\p{N} _+/-]{1,12}$/u.test(text)) return setTyping({ ...typing, wrong: true });
-    edit(typing.what === 'volts' ? connectSupply(circuit, from, v!) : nameWire(circuit, from, text));
+    if (typing.what === 'volts') return ed.supplyTo(from, v!);
+    // A name that reads as a supply is that supply: a name alone gives no power. VCC is the plus
+    // there is, if there is one.
+    const power = supplyNamed(text);
+    if (power === undefined) return edit(nameWire(circuit, from, text));
+    const like = circuit.supplies.filter((s) => (power === 'plus' ? s.volts > 0 : s.volts < 0));
+    const volts = typeof power === 'number' ? power : like.length === 1 ? like[0].volts : undefined;
+    if (volts === undefined) return setTyping({ ...typing, wrong: true, said: `${text} is a supply. Pick its voltage above, or with Other voltage.` });
+    ed.supplyTo(from, volts);
   };
   return (
-    <div className="editor">
+    <div className={drawn ? 'editor joining' : 'editor'}>
       <div className="editor-head">
         <strong>{supply !== undefined ? capital(voltsName(supply)) : from ? ed.pinLabel(from) : 'Add a wire'}</strong>
         <button className="btn small" onClick={() => ed.setJoining(undefined)}>
@@ -169,15 +230,23 @@ function Joining({ ed, drawn, volts }: { ed: Editor; drawn: boolean; volts: numb
       </div>
       {!from ? (
         <div className="detail">{ed.wiringHint}</div>
-      ) : (
+      ) : drawn ? (
+        // Short, so that the drawing stays in sight: a line to say what to do, and the supplies.
         <>
-          <div className="detail">
-            {to.length > 0 && `Now joined to ${listed(to)}. `}
-            Now tap the leg it goes to, or pick {drawn ? 'one of these' : 'a supply'}.
-          </div>
+          <div className="detail">Now tap the leg it goes to, or pick one of these:</div>
+          {to.length > 0 && <div className="editor-note">Joined to {listed(to)} already.</div>}
+        </>
+      ) : (
+        <div className="detail">
+          {to.length > 0 && `Now joined to ${listed(to)}. `}
+          Now tap the leg it goes to, or pick a supply.
+        </div>
+      )}
+      {from && (
+        <>
           <div className="kinds" role="group" aria-label="Supplies">
             {volts.map((v) => (
-              <button key={v} onClick={() => edit(connectSupply(circuit, from, v))}>
+              <button key={v} onClick={() => ed.supplyTo(from, v)}>
                 {capital(voltsName(v))}
               </button>
             ))}
@@ -207,21 +276,33 @@ function Joining({ ed, drawn, volts }: { ed: Editor; drawn: boolean; volts: numb
                 placeholder={typing.what === 'volts' ? '12 V' : 'A name, like IN or OUT'}
                 aria-label={typing.what === 'volts' ? 'Voltage' : 'Name'}
                 autoFocus
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="done"
                 onChange={(e) => setTyping({ ...typing, text: e.target.value, wrong: false })}
               />
               <button className="btn">OK</button>
             </form>
           )}
-          {typing?.wrong && <div className="field-error">{typing.what === 'volts' ? 'Enter a voltage like 5, 9 or -12.' : 'Enter a short name, like IN or OUT.'}</div>}
+          {typing?.wrong && <div className="field-error">{typing.said ?? (typing.what === 'volts' ? 'Enter a voltage like 5, 9 or -12.' : 'Enter a short name, like IN or OUT.')}</div>}
         </>
       )}
       {ed.connectError && <div className="field-error">{ed.connectError}</div>}
-      {from && named && drawn && (
-        <button className="btn danger" onClick={() => edit(nameWire(circuit, from))}>
-          Take the name {named} away
-        </button>
+      {from && drawn && (named || net) && (
+        <div className="editor-more">
+          {named && (
+            <button className="remove" onClick={() => edit(nameWire(circuit, from))}>
+              Take the name {named} away
+            </button>
+          )}
+          {net && (
+            <button className="remove" onClick={() => edit(disconnectPin(circuit, from))}>
+              Take {ed.pinLabel(from)} off its wire
+            </button>
+          )}
+        </div>
       )}
-      {from && net && (
+      {from && net && !drawn && (
         <button className="btn danger" onClick={() => edit(disconnectPin(circuit, from))}>
           Take {ed.pinLabel(from)} off its wire
         </button>

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createCatalog } from '../src/catalog.ts';
 import { electricalChecks } from '../src/checks.ts';
-import { emptyCircuit, stillToDo, withoutIdleSupplies } from '../src/draw.ts';
+import { emptyCircuit, stillToDo, supplyNamed, withoutIdleSupplies } from '../src/draw.ts';
 import { addPart, connectPins, connectSupply, disconnectPin, nameWire, setSupplyVolts } from '../src/edit.ts';
 import { placeCircuit } from '../src/place.ts';
 import { buildSteps } from '../src/steps.ts';
@@ -55,6 +55,27 @@ test('every leg of a transistor is needed, but not every pin of a chip', () => {
   const u = addPart(led(), 'ic', undefined, 'NE555P').circuit;
   assert.deepEqual(words(u), ['U1 legs']);
   assert.deepEqual(words(connectSupply(connectSupply(u, 'U1.VCC', 9), 'U1.GND', 0)), []);
+});
+
+test("a chip's supply and ground pins are named until they have wires", () => {
+  const u = addPart(led(), 'ic', undefined, 'NE555P').circuit;
+  assert.deepEqual(words(connectSupply(u, 'U1.VCC', 9)), ['U1 GND']);
+  // Two legs with wires are not enough when one of the power pins has none.
+  const signal = connectPins(connectSupply(u, 'U1.VCC', 9), 'U1.OUT', 'R1.1');
+  assert.deepEqual(stillToDo(signal, catalog).map((t) => t.text), ['U1 GND (pin 1) has no wire: it goes to ground.']);
+  assert.deepEqual(words(connectSupply(u, 'U1.GND', 0)), ['U1 VCC']);
+  // A board gives power from its pins, so they may stay free.
+  const board = addPart(led(), 'ic', undefined, 'ARDUINO-UNO', 'controller').circuit;
+  assert.ok(!words(connectPins(board, 'U1.D13', 'R1.1')).some((w) => /U1 (5V|GND|3V3|VIN)/.test(w)));
+});
+
+test('a name that reads as a supply is not power; a signal coming in at a name may be', () => {
+  for (const [name, is] of [['+5V', 5], ['5 V', 5], ['3V3', 3.3], ['-12V', -12], ['GND', 0], ['0V', 0], ['ground', 0], ['VCC', 'plus'], ['vdd', 'plus'], ['VEE', 'minus'], ['IN', undefined], ['OUT', undefined], ['Vin', undefined], ['LED', undefined]] as const) {
+    assert.equal(supplyNamed(name), is, name);
+  }
+  const loose = withoutIdleSupplies(disconnectPin(led(), 'R1.1'));
+  assert.ok(words(nameWire(loose, 'R1.1', '+5V')).includes('Plus'));
+  assert.ok(!words(nameWire(loose, 'R1.1', 'IN')).includes('Plus'));
 });
 
 test('a part with both legs on one wire is wrong, not unfinished', () => {

@@ -9,7 +9,8 @@ import { changeKind, changePart, moveLeg, swapLegs, voltsName } from '../../../c
 import { listed } from '../../../core/src/naming.ts';
 import { catalog } from '../data.ts';
 import { isPhone } from '../phone.ts';
-import { LED_COLORS, parseVolts } from './AddPart.tsx';
+import { LED_COLORS } from './AddPart.tsx';
+import { meantValue, parseVolts } from './value.ts';
 
 export const KIND_NAME: Record<string, string> = {
   resistor: 'Resistor',
@@ -86,6 +87,10 @@ interface Props {
   added: boolean;
   onTurn?: () => void;
   onRemove: () => void;
+  // One more like it, beside it.
+  onMore?: () => void;
+  // Its keys, said where there is a keyboard.
+  keys?: string;
 }
 
 // Chips and other catalog parts with the same pins, which can be meant instead.
@@ -97,7 +102,7 @@ function alike(entry: CatalogEntry): CatalogEntry[] {
 
 // A part as a form: what it is, its value, and where each of its legs goes. Every choice is
 // made in the drawing at once.
-export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, onEdit, onKeep, onSave, onValue, fixing, added, onTurn, onRemove }: Props) {
+export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, onEdit, onKeep, onSave, onValue, fixing, added, onTurn, onRemove, onMore, keys }: Props) {
   const entry = part.part ? catalog.entry(part.part) : undefined;
   const choices = entry ? alike(entry) : [];
   const unnamed = pins.length === 2 && pins.every((p) => !p.name);
@@ -148,6 +153,8 @@ export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, 
     </Fragment>
   ));
   const usual = onValue && (part.kind !== 'ic' || entry?.family === 'potentiometer') ? USUAL[part.kind] : undefined;
+  // A value that can't be right, and the one most likely meant.
+  const meant = error ? meantValue(part.kind, draft, entry) : undefined;
 
   return (
     <div className="editor">
@@ -200,11 +207,20 @@ export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, 
               value={draft}
               autoFocus={added && !isPhone()}
               placeholder={EXAMPLE[part.kind] ?? '10k'}
+              // Values like 4k7 and 100n: no capital letters or spelling help on a phone.
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="done"
               onChange={(e) => onDraft(e.target.value)}
               onBlur={onKeep}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') onSave();
-                if (e.key === 'Escape') onDraft(part.value ?? '');
+                // Escape puts back what was there; with nothing typed it closes the part.
+                if (e.key === 'Escape' && draft !== (part.value ?? '')) {
+                  e.stopPropagation();
+                  onDraft(part.value ?? '');
+                }
               }}
             />
           </label>
@@ -219,7 +235,16 @@ export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, 
           ))}
         </div>
       )}
-      {error && <div className="field-error">{error}</div>}
+      {error && (
+        <div className="field-error">
+          {error}
+          {meant && (
+            <button className="field-fix" onClick={() => (onValue ? onValue(meant) : onDraft(meant))}>
+              Use {meant}
+            </button>
+          )}
+        </div>
+      )}
 
       {onValue ? (
         // The wires are made in the drawing, so this is only another way to do it.
@@ -241,14 +266,24 @@ export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, 
       </button>
       <div className="editor-more">
         {swaps && (
-          <button onClick={() => onEdit(swapLegs(circuit, pins[0].pin, pins[1].pin))}>Swap the two legs</button>
+          <button onClick={() => onEdit(swapLegs(circuit, pins[0].pin, pins[1].pin))} title="Swap its two legs">Swap legs</button>
         )}
-        {onTurn && !fixing && <button onClick={onTurn}>Turn it</button>}
-        <button className="remove" onClick={onRemove}>
-          {fixing ? `My schematic has no ${part.ref}: remove it` : `Remove ${part.ref}`}
+        {onMore && (
+          <button title="Copy it (Ctrl+D)" onClick={onMore}>
+            Copy
+          </button>
+        )}
+        {onTurn && !fixing && (
+          <button title={keys ? 'Turn it (R)' : undefined} onClick={onTurn}>
+            Turn
+          </button>
+        )}
+        <button className="remove" title={keys ? `Remove ${part.ref} (Del)` : undefined} onClick={onRemove}>
+          {fixing ? `My schematic has no ${part.ref}: remove it` : 'Remove'}
         </button>
       </div>
       {part.kind === 'ic' && entry && checkedBy(entry) === 'ai' && <div className="editor-note">Its pins were compared with the datasheet by AI only so far.</div>}
+      {keys && <div className="editor-note">{keys}</div>}
     </div>
   );
 }
