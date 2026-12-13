@@ -47,6 +47,8 @@ const PLUS = 0xd93b3b;
 const MINUS = 0x2f6fd6;
 // The board's plastic, the off-white of a real one, a little yellow: its top as lit here shows as
 // #faf8f3, apart from a white page. Its sides and the floor of its channel a little darker.
+// Where the board's left end is, in columns.
+const BOARD_LEFT = -0.6;
 const BOARD_FACE = 0xf5f2ec;
 const BOARD_SIDE = 0xe3e0d8;
 const BOARD_CHANNEL = 0xece9e3;
@@ -1028,6 +1030,8 @@ export class BoardScene {
     const width = this.bounds.maxX - this.bounds.minX;
     let halfH = (Math.max(this.seenDepth(), width * (h / w)) / 2) * 1.06;
     let [midX, midY] = [0, 0];
+    // On a wide screen the picture starts at the left end of the board, wherever the circuit is on it.
+    let pinLeft: number | undefined;
     // What the tilted camera sees of some points on the board.
     const turn = new THREE.Matrix4().lookAt(TILTED, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)).invert();
     const [cx, cz] = [(this.bounds.minX + this.bounds.maxX) / 2, (this.bounds.minZ + this.bounds.maxZ) / 2];
@@ -1057,7 +1061,8 @@ export class BoardScene {
         // From above, a phone has room for the whole depth of the board and nothing more.
         if (flat && !this.under) halfH = Math.max((width * (h / w)) / 2, (BOARD_Z.max - BOARD_Z.min) / 2 / free);
         // Part of a long circuit is always seen at the same size, so that the board only slides.
-        if (!this.near) halfH = Math.max(halfH, ((seen.max.x - seen.min.x) / 2 + EDGE) * (h / w));
+        if (!this.near && !this.onPhone()) pinLeft = Math.min(seen.min.x, ...[-4.75, 15.75].map((z) => new THREE.Vector3(BOARD_LEFT - cx, 0, z - cz).applyMatrix4(shown).x));
+        if (!this.near) halfH = Math.max(halfH, ((seen.max.x - (pinLeft ?? seen.min.x)) / 2 + EDGE) * (h / w));
         if (free < 1) halfH = Math.max(halfH, ((seen.max.y - seen.min.y) / 2 + EDGE) / free);
         const halfW = halfH * (w / h);
         if (!this.near) midX = Math.min(Math.max(0, seen.max.x + EDGE - halfW), seen.min.x - EDGE + halfW);
@@ -1086,6 +1091,7 @@ export class BoardScene {
       }
     }
     const halfW = halfH * (w / h);
+    if (pinLeft !== undefined) midX = pinLeft - EDGE + halfW;
     Object.assign(this.camera, { left: midX - halfW, right: midX + halfW, top: midY + halfH, bottom: midY - halfH });
     this.camera.updateProjectionMatrix();
     this.requestRender();
