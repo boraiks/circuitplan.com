@@ -409,6 +409,7 @@ export function App({ saved }: { saved: Work | null }) {
             demo={reading?.demo}
             shared={reading?.shared}
             file={reading?.file}
+            onReading={(change) => setReading((r) => r && { ...r, ...change })}
             onBuild={openBuild}
           />
         ) : screen === 'draw' ? (

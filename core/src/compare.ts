@@ -61,6 +61,13 @@ export const turnNote = (ref: string, leg: string) =>
 // A part only one read saw: the Check screen asks to remove it if it isn't on the schematic.
 const seenOnceNote = (ref: string) => `Only one of the two reads saw ${ref}. Remove it if it isn't on your schematic.`;
 export const seenOnce = (notes: string[]): string[] => notes.flatMap((n) => /^Only one of the two reads saw (\S+)\. Remove it/.exec(n)?.[1] ?? []);
+// The values and supply voltages the two reads saw differently: the part or supply wire, and what
+// each read saw, as their notes say.
+export const readTwoWays = (notes: string[]): { note: string; name: string; seen: [string, string] }[] =>
+  notes.flatMap((note) => {
+    const m = /^(\S+) was read as (.+?) once and (.+?) once; (?!it is shown)(.+) is used\. Check it\.$/.exec(note);
+    return m ? [{ note, name: m[1], seen: [m[2], m[3]] as [string, string] }] : [];
+  });
 
 function sameValue(x: string, y: string): boolean {
   const u = parseValue(x);

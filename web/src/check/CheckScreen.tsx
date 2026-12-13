@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Circuit } from '../../../core/src/circuit.ts';
 import { electricalChecks } from '../../../core/src/checks.ts';
+import { readTwoWays } from '../../../core/src/compare.ts';
 import { pinsInWords } from '../../../core/src/describe.ts';
 import { isUnnamed } from '../../../core/src/devices.ts';
-import { addPart, splitNet, swapLegs } from '../../../core/src/edit.ts';
+import { addPart, setSupplyVolts, splitNet, swapLegs } from '../../../core/src/edit.ts';
 import type { FileKind } from '../../../core/src/import.ts';
 import { listed } from '../../../core/src/naming.ts';
 import { circuitsIn, only } from '../../../core/src/split.ts';
@@ -47,6 +48,8 @@ interface Props {
   shared?: boolean;
   // It was read from an LTspice or KiCad file, or a SPICE netlist, rather than a photo.
   file?: FileKind;
+  // A note answered.
+  onReading?: (change: { notes?: string[] }) => void;
 }
 
 const NUMBER: Record<number, string> = { 2: 'Two', 3: 'Three', 4: 'Four' };
@@ -67,7 +70,7 @@ const VIEWS: { id: Views; label: string }[] = [
   { id: 'photo', label: 'Photo' },
 ];
 
-export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, example, notes, demo, shared, file }: Props) {
+export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, example, notes, demo, shared, file, onReading }: Props) {
   const [views, setViews] = useState<Views>('both');
   const [dangerOk, setDangerOk] = useState(false);
   const [blocked, setBlocked] = useState('');
@@ -91,8 +94,16 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const separate = useMemo(() => circuitsIn(circuit), [circuit]);
   const [both, setBoth] = useState(false);
   const [onAdapter, setOnAdapter] = useState<string[]>([]);
+  // A value or a supply voltage the two reads saw differently, while it is still one of the two.
+  const [answered, setAnswered] = useState<string[]>([]);
+  const twoWays = readTwoWays(notes ?? []).filter((d) => {
+    if (answered.includes(d.note)) return false;
+    const part = circuit.parts.find((p) => p.ref === d.name);
+    const supply = circuit.supplies.find((s) => s.net === d.name);
+    return part ? !!part.value && d.seen.includes(part.value) : !!supply && d.seen.some((s) => parseFloat(s) === supply.volts);
+  });
   // A note about a part that is gone says nothing any more.
-  const shownNotes = (notes ?? []).filter((n) => {
+  const shownNotes = (notes ?? []).filter((n) => !twoWays.some((d) => d.note === n)).filter((n) => {
     const ref = /^([A-Z]+\d+)(?=[ ,])/.exec(n)?.[1];
     return !ref || circuit.parts.some((p) => p.ref === ref);
   });
@@ -117,7 +128,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const pieces = drawing.parts.filter((g) => !g.key.endsWith('/power')).sort(inOrder);
   const open = pieces.filter((g) => same[g.key] !== stateOf(g));
   // A question about what is being built at all comes first.
-  const waiting = doubts.length > 0 || (separate.length > 1 && !both) || missing.length > 0 || adapters.length > 0;
+  const waiting = doubts.length > 0 || twoWays.length > 0 || (separate.length > 1 && !both) || missing.length > 0 || adapters.length > 0;
   const asked = waiting || selection || joining || adding ? undefined : (pieces.find((g) => g.key === againKey) ?? open.find((g) => g.key === askKey) ?? open[0]);
   // A part asked about which way round it goes is shown like one asked about.
   const turning = doubts.find((d) => d.turn);
@@ -223,6 +234,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
 
   const build = () => {
     if (doubts.length) return setBlocked(doubts[0].turn ? 'Decide which way round the highlighted part goes first.' : 'Decide on the highlighted wire first.');
+    if (twoWays.length) return setBlocked('Pick what your schematic shows first.');
     if (issues.length) return setBlocked('Fix the problems listed above first.');
     // Danger means a part could be damaged at power on: ask once more before building.
     if (checks.some((x) => x.severity === 'danger') && !dangerOk) {
@@ -230,6 +242,15 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
       return setBlocked('This could damage a part when the power goes on. Tap again to build anyway.');
     }
     onBuild();
+  };
+
+  // The value or voltage the student picked from what the two reads saw.
+  const pickRead = (d: (typeof twoWays)[number], choice: string) => {
+    const part = circuit.parts.find((p) => p.ref === d.name);
+    if (part && part.value !== choice) setValue(d.name, choice);
+    else if (!part) edit(setSupplyVolts(circuit, d.name, parseFloat(choice)));
+    setAnswered([...answered, d.note]);
+    onReading?.({ notes: (notes ?? []).filter((n) => n !== d.note) });
   };
 
   const addNew = ({ kind, value, entry }: NewPart) => {
@@ -439,6 +460,22 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
               <button className="btn" onClick={() => resolve(i, false)}>
                 {d.turn ? 'Turn it round' : 'Remove'}
               </button>
+            </div>
+          </div>
+        ))}
+
+        {!editing && twoWays.map((d) => (
+          <div key={d.note} className="doubt" role="alert">
+            <div>
+              <strong>{circuit.parts.some((p) => p.ref === d.name) ? `Which value is ${d.name}?` : `Which voltage is ${d.name}?`}</strong>
+              <div>The two reads of your photo saw it differently. Pick the one your schematic shows.</div>
+            </div>
+            <div className="doubt-actions">
+              {d.seen.map((s) => (
+                <button key={s} className="btn" onClick={() => pickRead(d, s)}>
+                  {s}
+                </button>
+              ))}
             </div>
           </div>
         ))}

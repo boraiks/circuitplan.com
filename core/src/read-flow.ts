@@ -148,7 +148,8 @@ const open = (r: ReadingResult) => r.unclear + (r.circuit.doubts?.length ?? 0);
 function agreed(a: ReadingResult, b: ReadingResult, catalog: Catalog): ReadingResult | undefined {
   const both = compareReadings(a, b, catalog);
   if (needsSecondRead(both, catalog) || (a.unclear > 0 && b.unclear > 0)) return undefined;
-  return [a, b].find((r) => !needsSecondRead(r, catalog)) ?? both;
+  // One read alone, if it is clear and has every supply the two saw between them.
+  return [a, b].find((r) => !needsSecondRead(r, catalog) && r.circuit.supplies.length >= both.circuit.supplies.length) ?? both;
 }
 
 // Which way the quick look says the page lies. One that fails or says upright leaves it as it is.

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { createCatalog } from '../src/catalog.ts';
 import { CIRCUIT_FORMAT } from '../src/circuit.ts';
 import type { Circuit, Doubt, Net, Part, Supply } from '../src/circuit.ts';
-import { compareReadings, DOUBT_ONE_READ, needsSecondRead, seenOnce, turnNote } from '../src/compare.ts';
+import { compareReadings, DOUBT_ONE_READ, needsSecondRead, readTwoWays, seenOnce, turnNote } from '../src/compare.ts';
 import { splitNet, swapLegs } from '../src/edit.ts';
 import { onScale, readSchematic, SECOND_READ_NOTE, THIRD_READ_NOTE, TURNED_NOTE } from '../src/read-flow.ts';
 import type { ReadStep } from '../src/read-flow.ts';
@@ -219,6 +219,16 @@ test('values: the main read wins with a note, and a value only one read made out
   const cap = (value: string) => result([{ ref: 'C1', kind: 'capacitor-polarized', value }], []);
   assert.equal(compareReadings(cap('470F'), cap('470u'), catalog).circuit.parts[0].value, '470u');
   assert.equal(compareReadings(cap('470'), cap('470u'), catalog).circuit.parts[0].value, '470');
+  // The Check screen asks which one: values and supply voltages, not a chip's part number.
+  const supplies = compareReadings(result(resistors(1), [{ name: 'VCC', pins: ['R1.1'] }], { supplies: [{ net: 'VCC', volts: 9 }] }), result(resistors(1), [{ name: 'VCC', pins: ['R1.1'] }], { supplies: [{ net: 'VCC', volts: 12 }] }), catalog);
+  const notes = [...differ.notes, ...supplies.notes, 'U1 was read as NE555 once and LM555 once; it is shown as NE555P. Check it.'];
+  assert.deepEqual(
+    readTwoWays(notes).map((d) => [d.name, ...d.seen]),
+    [
+      ['R1', '1k', '10k'],
+      ['VCC', '9 V', '12 V'],
+    ],
+  );
 });
 
 test('a verified chip beats an unverified one, with its pins from the read that knew it', () => {
@@ -305,6 +315,16 @@ test('two reads at once that agree are the result, without a third', async () =>
   const settled = await readSchematic({ first: async () => firstRead(), twin: async () => sure(), second }, catalog);
   assert.equal(settled.reads, 2);
   assert.equal(settled.circuit.doubts, undefined);
+});
+
+test('two reads that agree keep a supply only one of them saw', async () => {
+  const second = async () => assert.fail('no third read was needed');
+  const noSupply = () => ({ ...sure(), supplies: sure().supplies.filter((s) => s.label !== 'VCC') });
+  for (const [first, twin] of [[noSupply, sure], [sure, noSupply]]) {
+    const out = await readSchematic({ first: async () => first(), twin: async () => twin(), second }, catalog);
+    assert.equal(out.reads, 2);
+    assert.deepEqual(out.circuit.supplies.find((s) => s.net === 'VCC'), { net: 'VCC', volts: 9 });
+  }
 });
 
 test('two reads that differ are settled by a third that agrees with either of them', async () => {
