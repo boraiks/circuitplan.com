@@ -5,9 +5,9 @@ import type { BuildStep, KitItem } from '../../core/src/steps.ts';
 import { FinishTick } from './FinishTick.tsx';
 import { PartIcon } from './PartIcon.tsx';
 import { useUpright } from './phone.ts';
-import { edgesOf, RailPicker } from './RailPicker.tsx';
+import { edgesOf, RailPicker, rowsDown } from './RailPicker.tsx';
+import type { BoardLook } from './RailPicker.tsx';
 import { WirePicker } from './WirePicker.tsx';
-import type { RailOrder } from '../../core/src/board.ts';
 import type { WireStyle } from '../../core/src/place.ts';
 import type { FlatChoice } from './WirePicker.tsx';
 
@@ -18,9 +18,10 @@ interface Props {
   onNext: () => void;
   // The steps go by on their own.
   passing?: boolean;
-  // The student's board. Building starts once they have said what it looks like.
-  rails: RailOrder | undefined;
-  onRails: (order: RailOrder) => void;
+  // The student's board, as much as they have said of it. Building starts once they have said
+  // all of what it looks like.
+  board: Partial<BoardLook>;
+  onBoard: (look: BoardLook) => void;
   // And which wires they build with, and whether flat ones fit.
   wires: WireStyle;
   onWires: (wires: WireStyle) => void;
@@ -42,13 +43,15 @@ const kitLabel = (k: KitItem) => (k.kind !== 'wire' ? k.label : `${colourOf(k)} 
 
 // One step, read the way a flat-pack manual is read: the big number, the part you need
 // in your hand, where it goes, and as few words as possible.
-export function StepCard({ steps, index, onBack, onNext, passing = false, rails, onRails, wires, onWires, flat, onPicture, feedback, onNew }: Props) {
+export function StepCard({ steps, index, onBack, onNext, passing = false, board, onBoard, wires, onWires, flat, onPicture, feedback, onNew }: Props) {
   const step = steps[index];
+  const { rails, lettering } = board;
+  const ready = !!rails && !!lettering;
   const groups = groupOrder(steps);
   const currentGroup = groups.indexOf(step.group);
   const last = index === steps.length - 1;
-  // Going on before the edges are picked: the picker comes into view and says what it still needs,
-  // and the keys go to the first colour left to pick.
+  // Going on before the board is told: the picker comes into view and says what it still needs,
+  // and the keys go to the first question left.
   const [nudge, setNudge] = useState(0);
   const showPicker = () => {
     setNudge((n) => n + 1);
@@ -59,7 +62,7 @@ export function StepCard({ steps, index, onBack, onNext, passing = false, rails,
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   // A phone asks about the board on a screen of its own, before the parts.
   const upright = useUpright();
-  const [told, setTold] = useState(!!rails);
+  const [told, setTold] = useState(ready);
   const asking = index === 0 && upright && !told;
   // The card stays, with its bar and its buttons; what it says is new, from the top.
   const card = useRef<HTMLElement>(null);
@@ -124,14 +127,14 @@ export function StepCard({ steps, index, onBack, onNext, passing = false, rails,
 
       {index === 0 && (asking || !upright) && (
         <>
-          <RailPicker chosen={rails} onChoose={onRails} nudge={nudge} />
+          <RailPicker chosen={board} onChoose={onBoard} nudge={nudge} />
           <WirePicker chosen={wires} onChoose={onWires} flat={flat} />
         </>
       )}
-      {index === 0 && upright && !asking && rails && (
+      {index === 0 && upright && !asking && rails && lettering && (
         <button className="board-told" onClick={() => setTold(false)}>
           <span>
-            {edgesOf(rails).top === 'red' ? 'Red' : 'Blue'} at the top edge, {edgesOf(rails).bottom} at the bottom. {wires === 'flat' ? 'Flat' : 'Jumper'} wires.
+            {edgesOf(rails).top === 'red' ? 'Red' : 'Blue'} at the top edge, {edgesOf(rails).bottom} at the bottom, rows {rowsDown(lettering)} from the top. {wires === 'flat' ? 'Flat' : 'Jumper'} wires.
           </span>
           <span className="board-change">Change</span>
         </button>
@@ -189,8 +192,8 @@ export function StepCard({ steps, index, onBack, onNext, passing = false, rails,
         <button className="btn back" onClick={onBack} disabled={index === 0}>
           Back
         </button>
-        <button className="btn next" onClick={!rails ? showPicker : asking ? () => setTold(true) : last ? onNew : onNext}>
-          {last ? 'New schematic' : asking ? 'Next' : !rails ? 'Set up your board' : index === 0 ? 'Start building' : 'Next'}
+        <button className="btn next" onClick={!ready ? showPicker : asking ? () => setTold(true) : last ? onNew : onNext}>
+          {last ? 'New schematic' : asking ? 'Next' : !ready ? 'Set up your board' : index === 0 ? 'Start building' : 'Next'}
         </button>
       </div>
     </section>

@@ -3,8 +3,8 @@
 // by the client's own model and checked here like any other reading, and every circuit goes through
 // the same checks and the same placer as on the site.
 
-import { holeName } from '../core/src/board.ts';
-import type { Point } from '../core/src/board.ts';
+import { printedHole, printedRow } from '../core/src/board.ts';
+import type { Hole, Lettering, Point, RowLetter } from '../core/src/board.ts';
 import { checkedBy, createCatalog } from '../core/src/catalog.ts';
 import type { Catalog, CatalogEntry } from '../core/src/catalog.ts';
 import { electricalChecks } from '../core/src/checks.ts';
@@ -194,13 +194,21 @@ every leg and every wire, the build steps in order (parts list, rails, chips, pa
 that opens the circuit, its check and the 3D build step by step. The circuit must have no issues and no doubts left in check_circuit; it uses the same format.
 Jumper wires unless "wires" is "flat": wires cut to length that lie on the board along its rows and columns, each step giving its length and shape. A circuit too crowded
 for flat wires comes with jumper wires, and "note" says so. On many full-size boards each rail stops in the middle: a rail used on both sides of the middle gets a wire
-from one half to the other, and its "note" in "wires" says so.`,
+from one half to the other, and its "note" in "wires" says so.
+Breadboards are lettered two ways: held so that its numbers grow from left to right, a board has rows a to e above the center channel and f to j below it, or j to f
+above and e to a below. Ask the user whether row a or row j is at the top, and give it as "lettering": every hole is named the way their board prints it, and "rows"
+says which lettering was used.`,
     inputSchema: {
       type: 'object',
       required: ['circuit'],
       properties: {
         circuit: CIRCUIT_SCHEMA,
         wires: { type: 'string', enum: ['jumper', 'flat'], description: 'The wires the user builds with: "jumper" (the default), with a pin at each end, or "flat", cut to length.' },
+        lettering: {
+          type: 'string',
+          enum: ['a-top', 'j-top'],
+          description: 'Which row is at the top of the user\'s breadboard, held so that its numbers grow from left to right: "a-top" or "j-top". Left out, "a-top" is assumed, and "rows" says so.',
+        },
       },
     },
     annotations: HANDS_OFF,
@@ -541,8 +549,16 @@ function railName(rail: string, placement: Placement): string {
 // What a wire from one half of a rail to the other is for.
 const JOIN_NOTE = 'Joins the two halves of a rail: on many full-size boards each rail stops in the middle, where its red or blue line has a gap. On a board whose lines run on without a gap it can be left out.';
 
-const where = (p: Point, placement: Placement): string =>
-  p.kind === 'hole' ? holeName(p) : p.kind === 'rail' ? `${railName(p.rail, placement)} by column ${p.col}` : `${p.ref} socket ${p.mark}`;
+const where = (p: Point, placement: Placement, lettering: Lettering): string =>
+  p.kind === 'hole' ? printedHole(p, lettering) : p.kind === 'rail' ? `${railName(p.rail, placement)} by column ${p.col}` : `${p.ref} socket ${p.mark}`;
+
+// Which lettering the holes are named in, and whether it was asked for or assumed.
+function rowsSaid(lettering: Lettering, given: boolean): string {
+  const row = (r: RowLetter) => printedRow(r, lettering);
+  const said = `Holes are named as on a board with rows ${row('a')} to ${row('e')} above the center channel and ${row('f')} to ${row('j')} below it, held so that its numbers grow from left to right.`;
+  if (given) return said;
+  return `No "lettering" was given, so it is assumed. ${said} Boards are lettered both ways, and on the other kind these names point to the mirror image of the layout: ask the user whether row a or row j is at the top of theirs, and if it is j, plan again with "lettering": "j-top".`;
+}
 
 // The link that opens the circuit on the site, with flat wires if the board has them. The site
 // reads a link carefully and turns away any it can't; then the drawing of the schematic is left
@@ -569,29 +585,38 @@ async function planBreadboard(args: Obj, { library: { catalog }, site }: ToolCon
 
   const asked = args.wires ?? 'jumper';
   if (asked !== 'jumper' && asked !== 'flat') refuse('"wires" must be "jumper" or "flat".');
-  // The board the site builds on, so that the link opens the same holes.
+  // Asked before as "numbering", of a board held with row a at the top: column 1 at its left end
+  // is a board with a at the top, and at its right end one with j at the top, turned round.
+  const given = args.lettering ?? (args.numbering === 'left' ? 'a-top' : args.numbering === 'right' ? 'j-top' : args.numbering);
+  const lettering = given ?? 'a-top';
+  if (lettering !== 'a-top' && lettering !== 'j-top') refuse('"lettering" must be "a-top" or "j-top".');
+  // The board the site builds on, so that the link opens the same holes, whatever the lettering:
+  // only the names below follow it.
   const placement = placeCircuit(circuit, catalog, undefined, { wires: asked });
   const flat = placement.wires === 'flat';
   // The separate check: a board it finds anything wrong with is never given.
   const wrong = verifyPlacement(circuit, catalog, placement);
   if (wrong.length) refuse(`The layout did not pass its second check: ${wrong[0].message}`);
-  const steps = buildSteps(circuit, catalog, placement);
+  const steps = buildSteps(circuit, catalog, placement, undefined, lettering);
+  const hole = (h: Hole) => printedHole(h, lettering);
   const link = await linkTo(circuit, site, catalog, flat);
   return {
     title: circuit.title,
     board: placement.board.name,
     wireStyle: flat ? 'flat' : 'jumper',
+    lettering,
+    rows: rowsSaid(lettering, given !== undefined),
     ...(placement.noFlat ? { note: `${placement.noFlat} This board has jumper wires.` } : {}),
     supplies: placement.supplies.map((s) => ({ net: s.net, volts: s.volts, rail: railName(s.rail, placement), ...(s.by ? { from: `${s.by}, over USB` } : {}) })),
-    chips: placement.ics.map((ic) => ({ ref: ic.ref, part: ic.part, pins: ic.pins.map((p) => ({ number: p.number, name: p.name, hole: holeName(p.hole) })) })),
-    parts: placement.parts.map((p) => ({ ref: p.ref, kind: p.kind, ...(p.value ? { value: p.value } : {}), legs: p.legs.map((l) => ({ pin: l.pin, hole: holeName(l.hole) })) })),
+    chips: placement.ics.map((ic) => ({ ref: ic.ref, part: ic.part, pins: ic.pins.map((p) => ({ number: p.number, name: p.name, hole: hole(p.hole) })) })),
+    parts: placement.parts.map((p) => ({ ref: p.ref, kind: p.kind, ...(p.value ? { value: p.value } : {}), legs: p.legs.map((l) => ({ pin: l.pin, hole: hole(l.hole) })) })),
     ...(placement.beside.length ? { beside: placement.beside.map((b) => ({ ref: b.ref, part: b.part, note: 'Lies on the table beside the breadboard; its wires go onto its header pins.' })) } : {}),
     wires: placement.jumpers.map((j) => ({
       id: j.id,
       net: j.net,
       ...(flat ? { kind: j.path ? 'flat' : 'jumper' } : {}),
-      from: where(j.from, placement),
-      to: where(j.to, placement),
+      from: where(j.from, placement, lettering),
+      to: where(j.to, placement, lettering),
       ...(j.purpose === 'rail-join' ? { note: JOIN_NOTE } : {}),
     })),
     steps: steps.map(stepLine),

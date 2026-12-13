@@ -78,6 +78,8 @@ export type Point = Hole | RailHole | Socket;
 export const hole = (col: number, row: RowLetter): Hole => ({ kind: 'hole', col, row });
 export const railHole = (rail: RailName, col: number): RailHole => ({ kind: 'rail', rail, col });
 
+// A hole by the letter of its row here: the name it is known by in keys and links. What the
+// student reads is printedHole.
 export const holeName = (h: Hole): string => `${h.row}${h.col}`;
 export const pointKey = (p: Point): string => (p.kind === 'hole' ? holeName(p) : p.kind === 'rail' ? `${p.rail}:${p.col}` : `${p.ref}.${p.pin}`);
 export const stripKey = (h: Hole): string => `${halfOf(h.row)}:${h.col}`;
@@ -122,6 +124,21 @@ export function railColumn(board: BoardProfile, col: number): number {
   }
   return col;
 }
+
+// Boards are lettered two ways. Held so that their numbers grow from left to right, some have
+// rows a to e above the channel and f to j below it, as here, and some j to f above and e to a
+// below. The strips are the same on both, so the layout is too, and left, right, top and bottom
+// say the same: only the letter printed by each row differs.
+export type Lettering = 'a-top' | 'j-top';
+export const LETTERINGS: readonly Lettering[] = ['a-top', 'j-top'];
+
+const MIRRORED: Record<RowLetter, RowLetter> = { a: 'j', b: 'i', c: 'h', d: 'g', e: 'f', f: 'e', g: 'd', h: 'c', i: 'b', j: 'a' };
+
+// The letter the student's board prints by a row.
+export const printedRow = (row: RowLetter, lettering: Lettering): RowLetter => (lettering === 'j-top' ? MIRRORED[row] : row);
+
+// A hole by the name the student's board prints for it.
+export const printedHole = (h: Hole, lettering: Lettering): string => `${printedRow(h.row, lettering)}${h.col}`;
 
 // The middle of a rail, where it stops on the boards whose rails do: on the full-size board the room
 // between its fifth and sixth groups of holes, by column 32.

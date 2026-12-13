@@ -247,6 +247,10 @@ function stepOf(s: BuildStep, n: number): string {
   return `        <li>${lines.join('')}</li>`;
 }
 
+// The steps here name the holes of a board with row a at the top; the app asks.
+export const LETTERED =
+  'The holes are named as on a board with rows a to j from the top, held so that its numbers grow from left to right. Boards are lettered both ways: if yours has row j at the top, build it in CircuitPlan, which names the holes as your board does.';
+
 export function examplePage(e: ExamplePage): Page {
   const kit = e.steps[0]?.kit ?? [];
   const see = e.steps.at(-1)?.finish?.see ?? [];
@@ -259,6 +263,7 @@ export function examplePage(e: ExamplePage): Page {
     `      <h2>What you need</h2>`,
     `      <ul>${kit.map((k) => `<li>${esc(kitWords(k))}</li>`).join('')}</ul>`,
     `      <h2>Step by step</h2>`,
+    `      <p>${esc(LETTERED)}</p>`,
     `      <ol class="steps">\n${e.steps.map((s, i) => stepOf(s, i + 1)).join('\n')}\n      </ol>`,
   ].join('\n');
   const data = {

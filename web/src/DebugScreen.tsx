@@ -84,7 +84,7 @@ export function DebugScreen({ onCheck }: { onCheck: (circuit: Circuit) => void }
       <section className="panel scene-panel" aria-label="Board">
         {result?.ok ? (
           <>
-            <SceneView placement={result.placement} steps={result.steps} index={index} view={view} />
+            <SceneView placement={result.placement} steps={result.steps} index={index} view={view} lettering="a-top" />
             <div className="views" role="group" aria-label="View">
               {VIEWS.map((v) => (
                 <button key={v.id} aria-pressed={view === v.id} onClick={() => setView(v.id)}>

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_RAIL_ORDER, FULL_830, HALF_400, isRailHoleColumn, RAILS, RAIL_BREAK, RAIL_ORDERS, railColumn, railColumns, railHalf, railLines, railMiddle, railOrderId, railSide, railY } from '../src/board.ts';
+import { ALL_ROWS, DEFAULT_RAIL_ORDER, FULL_830, HALF_400, hole, holeName, isRailHoleColumn, printedHole, printedRow, RAILS, RAIL_BREAK, RAIL_ORDERS, railColumn, railColumns, railHalf, railLines, railMiddle, railOrderId, railSide, railY, TOP_ROWS } from '../src/board.ts';
 import type { BoardProfile } from '../src/board.ts';
 
 test('every rail order keeps each rail in its own half and no two in one place', () => {
@@ -100,4 +100,17 @@ test('a rail is where its colour is on the board', () => {
   assert.equal(railY('bottom+', mirrored), 14);
   assert.equal(railY('bottom-', mirrored), 13);
   assert.equal(railY('top+', mirrored), railY('top+'));
+});
+
+test('a board with j at the top prints each row\'s letter mirrored, and the same column numbers', () => {
+  assert.deepEqual(ALL_ROWS.map((r) => printedRow(r, 'j-top')), ['j', 'i', 'h', 'g', 'f', 'e', 'd', 'c', 'b', 'a']);
+  assert.deepEqual(ALL_ROWS.map((r) => printedRow(r, 'a-top')), ALL_ROWS);
+  // From the top down, a to e then f to j on one kind, j to f then e to a on the other.
+  assert.deepEqual(TOP_ROWS.map((r) => printedRow(r, 'j-top')), ['j', 'i', 'h', 'g', 'f']);
+  assert.equal(printedHole(hole(7, 'f'), 'j-top'), 'e7');
+  assert.equal(printedHole(hole(7, 'a'), 'j-top'), 'j7');
+  assert.equal(printedHole(hole(63, 'j'), 'j-top'), 'a63');
+  assert.equal(printedHole(hole(7, 'f'), 'a-top'), 'f7');
+  // The key a hole is known by doesn't change with the board's letters.
+  assert.equal(holeName(hole(7, 'f')), 'f7');
 });

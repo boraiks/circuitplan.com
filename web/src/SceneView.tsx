@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
-import type { RailOrder } from '../../core/src/board.ts';
+import type { Lettering, RailOrder } from '../../core/src/board.ts';
 import type { Placement } from '../../core/src/place.ts';
 import type { BuildStep } from '../../core/src/steps.ts';
 import { No3D } from './No3D.tsx';
@@ -12,8 +12,10 @@ interface Props {
   steps: BuildStep[];
   index: number;
   view: ViewMode;
-  // Which rail is which colour on the student's board.
+  // Which rail is which colour on the student's board, and which letters it prints by its rows:
+  // no row letters are printed on the board until that is known.
   rails?: RailOrder;
+  lettering?: Lettering;
   // How much of the bottom of the picture something covers, in pixels.
   under?: number;
   // The steps go by on their own.
@@ -33,7 +35,7 @@ export function SceneView(props: Props) {
   return <No3D>{!props.demo && 'You can still build: every step names its holes.'}</No3D>;
 }
 
-function Scene({ placement, steps, index, view, rails, under = 0, passing = false, demo = false, shot, onFail }: Props & { onFail: () => void }) {
+function Scene({ placement, steps, index, view, rails, lettering, under = 0, passing = false, demo = false, shot, onFail }: Props & { onFail: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<BoardScene | null>(null);
   const [hover, setHover] = useState<{ tip: Tip; x: number; y: number } | null>(null);
@@ -72,11 +74,11 @@ function Scene({ placement, steps, index, view, rails, under = 0, passing = fals
   }, []);
 
   useEffect(() => {
-    scene.current?.setPlacement(placement, rails);
+    scene.current?.setPlacement(placement, rails, lettering);
     scene.current?.showStep(steps, index);
     // index is applied by the next effect; a new placement starts from a full rebuild.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [placement, rails, ready]);
+  }, [placement, rails, lettering, ready]);
 
   useEffect(() => {
     scene.current?.showStep(steps, index);

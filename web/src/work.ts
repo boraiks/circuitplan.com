@@ -2,8 +2,8 @@
 // and neither does a phone that drops the page while the student is in their AI chat. It stays
 // in this browser and is gone when the tab is closed: lab computers are shared.
 
-import { RAIL_ORDERS, railOrderId } from '../../core/src/board.ts';
-import type { RailOrder } from '../../core/src/board.ts';
+import { LETTERINGS, RAIL_ORDERS, railOrderId } from '../../core/src/board.ts';
+import type { Lettering, RailColours, RailOrder } from '../../core/src/board.ts';
 import { CIRCUIT_FORMAT } from '../../core/src/circuit.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
 import type { FileKind } from '../../core/src/import.ts';
@@ -30,6 +30,9 @@ const DRAWING = 'circuitplan:drawing';
 const PHOTO = 'circuitplan:photo';
 const ANSWER = 'circuitplan:answer';
 const RAILS = 'circuitplan:rails';
+const LETTERING = 'circuitplan:lettering';
+// What was kept before the lettering was asked: see fromNumbering.
+const NUMBERING = 'circuitplan:numbering';
 const WIRES = 'circuitplan:wires';
 const GIVEN = 'circuitplan:given';
 
@@ -120,7 +123,36 @@ export const keptGiven = (): string | undefined => (kept(GIVEN) as string | null
 
 // Which colours are where on the student's board: asked once, and kept for the next circuit.
 export const keepRails = (order: RailOrder): void => keep(RAILS, railOrderId(order));
-export const keptRails = (): RailOrder | undefined => RAIL_ORDERS.find((o) => railOrderId(o) === kept(RAILS));
+export function keptRails(): RailOrder | undefined {
+  fromNumbering();
+  return RAIL_ORDERS.find((o) => railOrderId(o) === kept(RAILS));
+}
+
+// And which letters it prints by its rows, asked with the colours and kept the same way. Colours
+// kept before this was asked come without it, so it is asked then on its own.
+export const keepLettering = (lettering: Lettering): void => keep(LETTERING, lettering);
+export function keptLettering(): Lettering | undefined {
+  fromNumbering();
+  return LETTERINGS.find((l) => l === kept(LETTERING));
+}
+
+// Kept before: which end column 1 was at, the board held with row a at the top. At the left end
+// that is a board with a at the top. At the right end it is one with j at the top, now held the
+// other way round: the edge they called the bottom one is at the top, and each pair of lines
+// reads the other way.
+const turned = (o: RailOrder): RailOrder => {
+  const flip = (c: RailColours): RailColours => (c === 'red-blue' ? 'blue-red' : 'red-blue');
+  return { top: flip(o.bottom), bottom: flip(o.top) };
+};
+function fromNumbering(): void {
+  const was = kept(NUMBERING);
+  if (was === null) return;
+  keep(NUMBERING, null);
+  if ((was !== 'left' && was !== 'right') || kept(LETTERING) !== null) return;
+  keep(LETTERING, was === 'left' ? 'a-top' : 'j-top');
+  const rails = RAIL_ORDERS.find((o) => railOrderId(o) === kept(RAILS));
+  if (was === 'right' && rails) keepRails(turned(rails));
+}
 
 // The wires the student builds with: jumper wires unless they said flat ones. Kept like the rails.
 export const keepWires = (wires: WireStyle): void => keep(WIRES, wires);

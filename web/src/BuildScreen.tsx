@@ -1,7 +1,6 @@
 // The Build screen: the board in 3D and the step card beside it. Loaded when a circuit is built.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { RailOrder } from '../../core/src/board.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
 import type { Placement, WireStyle } from '../../core/src/place.ts';
 import { buildSteps } from '../../core/src/steps.ts';
@@ -16,10 +15,11 @@ import type { ViewMode } from './scene/BoardScene.ts';
 import { FINISH_MS } from './scene/finish.ts';
 import { has3D } from './scene/has3d.ts';
 import { SLIDE_MS } from './scene/motion.ts';
+import type { BoardLook } from './RailPicker.tsx';
 import { ShareButton } from './ShareButton.tsx';
 import { StepCard } from './StepCard.tsx';
 import { counted } from './usage.ts';
-import { keepRails, keepWires, keptRails, keptWires } from './work.ts';
+import { keepLettering, keepRails, keepWires, keptLettering, keptRails, keptWires } from './work.ts';
 
 const VIEWS: { id: ViewMode; label: string }[] = [
   { id: 'top', label: 'Top' },
@@ -185,14 +185,17 @@ function BuildBoard({ circuit, shared, placement, steps: laid, wires, onWires, f
   const [index, setIndex] = useRememberedStep(`circuitplan:step:${circuit.title}`, laid.length);
   // Seen from above, a phone shows every hole and its row and column; the tilt hides some of them.
   const [view, setView] = useState<ViewMode>(() => (isPhone() ? 'top' : 'tilted'));
+  // What the student's board looks like: the colours of its rails, and the letters by its rows.
   const [rails, setRails] = useState(keptRails);
-  // How long a flat wire is depends on the order of the rails on the student's board.
-  const steps = useMemo(() => (rails ? buildSteps(circuit, catalog, placement, rails) : laid), [circuit, placement, laid, rails]);
+  const [lettering, setLettering] = useState(keptLettering);
+  // How long a flat wire is depends on the order of the rails on the student's board, and every
+  // hole is named as their board prints it.
+  const steps = useMemo(() => (rails && lettering ? buildSteps(circuit, catalog, placement, rails, lettering) : laid), [circuit, placement, laid, rails, lettering]);
   const shot = useRef<(() => string) | null>(null);
   useScreenAwake();
 
   // No further than the first step until the student has said what their board looks like.
-  const last = rails ? steps.length - 1 : 0;
+  const last = rails && lettering ? steps.length - 1 : 0;
   const shown = Math.min(index, last);
   const under = useUnder(shown);
   const back = useCallback(() => setIndex((i) => Math.max(0, i - 1)), [setIndex]);
@@ -201,9 +204,11 @@ function BuildBoard({ circuit, shared, placement, steps: laid, wires, onWires, f
   // While that runs, any of the buttons only stops it.
   const { running, stop } = fast;
   const [onBack, onNext] = useMemo(() => (running ? [stop, stop] : [back, next]), [running, stop, back, next]);
-  const chooseRails = (order: RailOrder) => {
-    setRails(order);
-    keepRails(order);
+  const chooseBoard = (look: BoardLook) => {
+    setRails(look.rails);
+    setLettering(look.lettering);
+    keepRails(look.rails);
+    keepLettering(look.lettering);
   };
   // A phone gives one short tap as the tick lands: once, not again after a look back.
   const arrival = useRef({ from: shown, felt: false, counted: false });
@@ -241,7 +246,7 @@ function BuildBoard({ circuit, shared, placement, steps: laid, wires, onWires, f
   return (
     <main className="main build">
       <section className="panel scene-panel" aria-label="Breadboard">
-        <SceneView placement={placement} steps={steps} index={shown} view={view} rails={rails} under={under} passing={running} shot={shot} />
+        <SceneView placement={placement} steps={steps} index={shown} view={view} rails={rails} lettering={lettering} under={under} passing={running} shot={shot} />
         <ShareButton circuit={circuit} />
         {has3D && (
           <div className="views" role="group" aria-label="View">
@@ -266,13 +271,13 @@ function BuildBoard({ circuit, shared, placement, steps: laid, wires, onWires, f
         onBack={onBack}
         onNext={onNext}
         passing={running}
-        rails={rails}
-        onRails={chooseRails}
+        board={{ rails, lettering }}
+        onBoard={chooseBoard}
         wires={wires}
         onWires={onWires}
         flat={flat}
         onPicture={has3D ? () => savePicture(shot.current, circuit.title) : undefined}
-        feedback={<BuildFeedback circuit={circuit} shared={shared} />}
+        feedback={<BuildFeedback circuit={circuit} shared={shared} lettering={lettering} />}
         onNew={startOver}
       />
     </main>

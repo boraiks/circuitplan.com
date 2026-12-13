@@ -46,8 +46,9 @@
   --wire-black: #222428;
   --rim: transparent;
   --flash: #ffffff;
-  /* The breadboard in icons: white, like the real one, in both themes. */
-  --board-face: #ffffff;
+  /* The breadboard in icons: off-white, a little yellow, like the real one and the one in 3D, in
+     both themes. */
+  --board-face: #faf8f3;
   --board-edge: #16191d;
   --board-hole: #5c6168;
   /* On a photo of paper, whatever the theme. */
@@ -61,7 +62,7 @@
   /* A browser that darkens light pages by itself leaves this one as the visitor wants it. */
   color-scheme: only light;
 }
-/* The dark theme (theme.ts). The board stays white, like the real one. */
+/* The dark theme (theme.ts). The board stays off-white, like the real one. */
 :root[data-theme='dark'] {
   --bg: #121517;
   --card: #1c2124;
@@ -104,8 +105,8 @@
   --wire-black: #0b0c0d;
   --rim: #a0a8ae;
   --flash: #6a747a;
-  --board-face: #eceeec;
-  --board-edge: #eceeec;
+  --board-face: #f1efe9;
+  --board-edge: #f1efe9;
   --board-hole: #6b7378;
   --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M5 9.2l2.6 2.6L13 6.4' fill='none' stroke='%2306231b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   color-scheme: dark;
@@ -144,7 +145,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 /* In the colours of the board they stand on, which is white in the dark theme too. */
 .row-names { position: absolute; inset: 0 auto 0 0; width: 20px; pointer-events: none; }
 .row-names[hidden] { display: none; }
-.row-names span { position: absolute; left: 3px; width: 17px; height: 17px; margin-top: -8.5px; border-radius: 5px; background: rgba(255, 255, 255, 0.92); color: #5c6168; font-size: 13px; font-weight: 600; line-height: 16px; text-align: center; }
+.row-names span { position: absolute; left: 3px; width: 17px; height: 17px; margin-top: -8.5px; border-radius: 5px; background: rgba(243, 233, 214, 0.92); color: #5c6168; font-size: 13px; font-weight: 600; line-height: 16px; text-align: center; }
 /* Instead of the picture, where 3D can't be shown. */
 .no-3d { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 20px; text-align: center; color: var(--text-2); font-size: 14px; }
 .no-3d strong { color: var(--text); }
@@ -517,6 +518,15 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .rails-board { display: grid; align-items: center; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; }
 .rails-board > svg { display: block; width: 100%; height: auto; max-height: 170px; }
 .edges { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+.rails-pick .ends { margin-top: 12px; }
+.ends-hint { margin-top: -3px; font-size: 13px; line-height: 1.35; color: var(--text-2); }
+/* The two pictures to pick from, as wide as the colour buttons above them. Each keeps the size it
+   is drawn at (RailPicker), no wider than its button, and its board fades out towards the right. */
+.ends .edge-choice { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.ends .edge-choice button { padding: 5px; }
+/* The board stays white behind its picture in both themes, so the picture fades into white. */
+.ends .edge-choice .end-pic { display: block; flex: none; max-width: 100%; overflow: hidden; border-radius: 10px; background: #faf8f3; }
+.ends .edge-choice svg { display: block; max-width: 100%; mask-image: linear-gradient(to right, #000 max(60%, 100px), transparent); }
 .edge { display: flex; flex-direction: column; gap: 5px; }
 .edge-label { font-size: 14px; font-weight: 600; }
 .edge[data-open] .edge-label { color: var(--accent); }

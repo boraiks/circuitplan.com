@@ -2,11 +2,13 @@
 // them one after another, and each picture is kept for the rest of the visit: a live 3D view per
 // card would be far too heavy, and a browser allows only a few at once. Nothing is sent anywhere.
 
+import type { Lettering } from '../../core/src/board.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
 import { prepare } from './data.ts';
 import type { FlatFit, Prepared } from './data.ts';
 import type { BoardScene } from './scene/BoardScene.ts';
 import { has3D } from './scene/has3d.ts';
+import { keptLettering } from './work.ts';
 
 // The picture's size on the page, about a card's, drawn sharp on a fine screen.
 const WIDTH = 360;
@@ -42,7 +44,7 @@ function flatLaid(circuit: Circuit): Promise<Prepared | null> {
   });
 }
 
-async function paint(circuit: Circuit): Promise<string | null> {
+async function paint(circuit: Circuit, lettering: Lettering | undefined): Promise<string | null> {
   if (!has3D) return null;
   let prepared = await flatLaid(circuit);
   try {
@@ -63,7 +65,7 @@ async function paint(circuit: Circuit): Promise<string | null> {
     painter = { scene, host };
   }
   const { scene } = painter;
-  scene.setPlacement(prepared.placement);
+  scene.setPlacement(prepared.placement, undefined, lettering);
   // The last step: everything in, the power connected, the LEDs as the finished circuit has them.
   scene.showStep(prepared.steps, prepared.steps.length - 1);
   // Which also sizes the picture to its box, so nothing waits for the page to be drawn.
@@ -71,13 +73,17 @@ async function paint(circuit: Circuit): Promise<string | null> {
   return scene.still();
 }
 
-// The finished board of a circuit, or null where there is no 3D or no layout for it.
+// The finished board of a circuit, or null where there is no 3D or no layout for it. Its rows
+// have the letters of the viewer's own board once they have said in a build which it has, and
+// none before.
 export function boardPicture(key: string, circuit: Circuit): Promise<string | null> {
-  let made = pictures.get(key);
+  const lettering = keptLettering();
+  const kept = `${key}:${lettering ?? ''}`;
+  let made = pictures.get(kept);
   if (!made) {
-    made = queue.then(() => paint(circuit)).catch(() => null);
+    made = queue.then(() => paint(circuit, lettering)).catch(() => null);
     queue = made;
-    pictures.set(key, made);
+    pictures.set(kept, made);
   }
   return made;
 }

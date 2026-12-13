@@ -194,17 +194,54 @@ test('plan_breadboard gives a hole for every leg, the steps in words, and a link
   assert.deepEqual(await call('plan_breadboard', { circuit: blinker }), plan);
 });
 
+test('plan_breadboard names the holes by the letters of the user\'s board, and says which lettering it used', async () => {
+  const { doubts: _, ...blinker } = circuitOf('ne555-blinker');
+  const assumed = await call('plan_breadboard', { circuit: blinker });
+  const aTop = await call('plan_breadboard', { circuit: blinker, lettering: 'a-top' });
+  const jTop = await call('plan_breadboard', { circuit: blinker, lettering: 'j-top' });
+  assert.equal(assumed.lettering, 'a-top');
+  assert.match(assumed.rows, /^No "lettering" was given, so it is assumed\..*rows a to e above the center channel.*ask the user whether row a or row j is at the top.*"lettering": "j-top"/);
+  assert.equal(aTop.rows, 'Holes are named as on a board with rows a to e above the center channel and f to j below it, held so that its numbers grow from left to right.');
+  assert.equal(jTop.lettering, 'j-top');
+  assert.equal(jTop.rows, 'Holes are named as on a board with rows j to f above the center channel and e to a below it, held so that its numbers grow from left to right.');
+  // The same board and the same link: only the letters differ, a and j, b and i and so on
+  // changing places. The columns are the same.
+  const rest = ({ rows: _r, lettering: _l, ...plan }: any) => plan;
+  assert.deepEqual(rest(aTop), rest(assumed));
+  assert.equal(jTop.link, aTop.link);
+  const flip = (hole: string) => `${'jihgfedcba'['abcdefghij'.indexOf(hole[0])]}${hole.slice(1)}`;
+  const pins = (plan: any) => plan.chips[0].pins.map((p: { hole: string }) => p.hole);
+  assert.deepEqual(pins(jTop), pins(aTop).map(flip));
+  // Pin 1 of the chip, notch to the left, at the bottom left: in row e, below the channel, and
+  // the numbers of its row going up from it.
+  const pin = (n: number) => jTop.chips[0].pins.find((p: { number: number }) => p.number === n).hole;
+  assert.match(pin(1), /^e\d+$/);
+  assert.ok(jTop.steps.some((s: string) => s.includes(`Notch faces left. The dot marks pin 1, at ${pin(1)}.`)));
+  assert.equal(Number(pin(2).slice(1)), Number(pin(1).slice(1)) + 1);
+  assert.ok(aTop.wires.some((w: { from: string; to: string }) => [w.from, w.to].some((end) => / by column \d+$/.test(end))));
+  for (const [a, j] of aTop.wires.map((w: { from: string; to: string }, i: number) => [w, jTop.wires[i]])) {
+    for (const end of ['from', 'to'] as const) assert.equal(j[end], /^[a-j]\d+$/.test(a[end]) ? flip(a[end]) : a[end]);
+  }
+  // Asked the way it was before, by which end column 1 is at with row a at the top.
+  assert.deepEqual(await call('plan_breadboard', { circuit: blinker, numbering: 'left' }), aTop);
+  assert.deepEqual(await call('plan_breadboard', { circuit: blinker, numbering: 'right' }), jTop);
+  assert.match(await refused('plan_breadboard', { circuit: blinker, lettering: 'middle' }), /"lettering" must be "a-top" or "j-top"/);
+  assert.match(await refused('plan_breadboard', { circuit: blinker, numbering: 'middle' }), /"lettering" must be "a-top" or "j-top"/);
+});
+
 test('plan_breadboard joins the two halves of a rail used on both sides of the middle, and says when that wire can be left out', async () => {
   const long = JSON.parse(fixture('stress/clock-module.json'));
-  const plan = await call('plan_breadboard', { circuit: long });
-  const joins = plan.wires.filter((w: { note?: string }) => w.note);
-  assert.equal(joins.length, 4);
-  for (const w of joins) {
-    assert.match(w.from, /^(top|bottom) (red|blue) rail .* by column 29$/);
-    assert.equal(w.to, w.from.replace(/29$/, '34'));
-    assert.match(w.note, /stops in the middle.*can be left out/);
+  for (const lettering of ['a-top', 'j-top']) {
+    const plan = await call('plan_breadboard', { circuit: long, lettering });
+    const joins = plan.wires.filter((w: { note?: string }) => w.note);
+    assert.equal(joins.length, 4);
+    for (const w of joins) {
+      assert.match(w.from, /^(top|bottom) (red|blue) rail .* by column 29$/);
+      assert.equal(w.to, w.from.replace(/29$/, '34'));
+      assert.match(w.note, /stops in the middle.*can be left out/);
+    }
+    assert.ok(plan.steps.some((s: string) => /^\d+\. Join the top red rail in the middle\. .*At column 29, column 34\. .*leave this wire out/.test(s)));
   }
-  assert.ok(plan.steps.some((s: string) => /^\d+\. Join the top red rail in the middle\. .*At column 29, column 34\. .*leave this wire out/.test(s)));
   const { doubts: _, ...blinker } = circuitOf('ne555-blinker');
   assert.ok(!(await call('plan_breadboard', { circuit: blinker })).wires.some((w: { note?: string }) => w.note));
 });

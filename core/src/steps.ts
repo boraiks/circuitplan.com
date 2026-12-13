@@ -11,8 +11,8 @@ import type { Circuit, PartKind } from './circuit.ts';
 import { checkedBy } from './catalog.ts';
 import type { Catalog, CatalogEntry, Family } from './catalog.ts';
 import { isThreeLegged } from './devices.ts';
-import { BOTTOM_ROWS, DEFAULT_RAIL_ORDER, flatLine, halfOf, hole, holeName, pointKey, railHalf, rowY, TOP_ROWS } from './board.ts';
-import type { Hole, Point, RailName, RailOrder } from './board.ts';
+import { BOTTOM_ROWS, DEFAULT_RAIL_ORDER, flatLine, halfOf, hole, pointKey, printedHole, printedRow, railHalf, rowY, TOP_ROWS } from './board.ts';
+import type { Hole, Lettering, Point, RailName, RailOrder, RowLetter } from './board.ts';
 import { resistorBands } from './bands.ts';
 import type { BandColor } from './bands.ts';
 import { lineCrosses, partFootprint } from './bodies.ts';
@@ -88,8 +88,10 @@ const minusOn = (rail: RailName, placement: Placement): number | undefined => {
 const minusWords = (rail: RailName, placement: Placement, volts: number) =>
   `The ${railLabel(rail, placement).split(' (')[0]} carries ${volts} V, the minus supply, not plus. It is not the blue rail next to it, which is ground.`;
 
-const pointLabel = (p: Point, placement: Placement): string =>
-  p.kind === 'hole' ? holeName(p) : p.kind === 'rail' ? railLabel(p.rail, placement) : `${p.ref} ${p.mark}`;
+// A hole by the name `name` gives it, a rail by its colour, a pin of a board beside the breadboard
+// by what is printed by that pin.
+const pointLabel = (p: Point, placement: Placement, name: (h: Hole) => string): string =>
+  p.kind === 'hole' ? name(p) : p.kind === 'rail' ? railLabel(p.rail, placement) : `${p.ref} ${p.mark}`;
 
 // Wire colours by convention: red for the positive supply, black for ground.
 function wireColour(j: PlacedJumper, placement: Placement): string {
@@ -195,10 +197,18 @@ export function wireOrder(jumpers: readonly PlacedJumper[]): PlacedJumper[] {
 }
 
 // Rails: the order of the rails on the student's board, which the length of a flat wire depends on.
-export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placement, rails: RailOrder = DEFAULT_RAIL_ORDER): BuildStep[] {
+// Lettering: which letters it prints by its rows, which the name of every hole depends on. Every
+// left, right, top and bottom said here is the board's own, held with its numbers growing from
+// left to right.
+export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placement, rails: RailOrder = DEFAULT_RAIL_ORDER, lettering: Lettering = 'a-top'): BuildStep[] {
   // A wire joined to a controller board's 5 V or ground pin is a supply, drawn as one or not.
   const circuit = withBoardPower(drawn, catalog);
   const steps: BuildStep[] = [];
+  // Every hole and row by what the student's board prints.
+  const name = (h: Hole) => printedHole(h, lettering);
+  const row = (r: RowLetter) => printedRow(r, lettering);
+  const rows = (...these: RowLetter[]) => these.map(row).sort();
+  const label = (p: Point) => pointLabel(p, placement, name);
   // What a controller board gives comes over its USB cable, and a battery's leads clip onto the
   // rails; the bench supply gives the rest.
   const cells = batteryPower(drawn);
@@ -268,7 +278,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
       group: 'Power',
       title: j.from.kind === 'rail' && j.from.rail.endsWith('+') ? 'Join the red rails' : 'Join the blue rails',
       detail: wireDetail(j, placement, rails),
-      at: [pointLabel(j.from, placement), pointLabel(j.to, placement)],
+      at: [label(j.from), label(j.to)],
       notes: [`This carries the supply from the ${j.from.kind === 'rail' && railHalf(j.from.rail) === 'bottom' ? 'bottom rail to the top one' : 'top rail to the bottom one'}.`, ...notesOf(j)],
       item: { type: 'jumper', id: j.id },
       need: wireItem(j, placement),
@@ -280,7 +290,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
   laid.filter((x) => x.purpose === 'rail-join').forEach((j, i) => {
     steps.push({
       group: 'Power',
-      title: `Join the ${pointLabel(j.from, placement).split(' (')[0]} in the middle`,
+      title: `Join the ${label(j.from).split(' (')[0]} in the middle`,
       detail: wireDetail(j, placement, rails),
       at: [`column ${j.from.col}`, `column ${j.to.col}`],
       notes: [
@@ -318,13 +328,13 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     const pin1 = ic.pins.find((p) => p.number === 1)!;
     // A controller board goes in before the wires too: it covers the middle of the board.
     if (entry.family === 'controller') {
-      const at = (name: string) => holeName(ic.pins.find((p) => p.name === name)!.hole);
+      const at = (pin: string) => name(ic.pins.find((p) => p.name === pin)!.hole);
       const corner = CORNERS[ic.package.type]!;
       steps.push({
         group: 'Chips',
         title: `Place ${ic.ref} (${entry.partNumber})`,
         detail: entry.description,
-        at: footOf(ic.pins.map((p) => p.hole)),
+        at: footOf(ic.pins.map((p) => p.hole), row),
         notes: [
           ic.startCol === 1
             ? 'It straddles the center channel at the left end of the breadboard, its USB socket facing out over the edge, so that the cable stays off the breadboard.'
@@ -334,7 +344,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
           ...(entry.note ? [entry.note] : []),
         ],
         item: { type: 'ic', id: ic.ref },
-        targets: [corner.first.pin, corner.second.pin].map((name) => ic.pins.find((p) => p.name === name)!.hole),
+        targets: [corner.first.pin, corner.second.pin].map((pin) => ic.pins.find((p) => p.name === pin)!.hole),
         need: icItem(entry),
       });
       continue;
@@ -344,8 +354,8 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
         group: 'Parts',
         title: `Place ${ic.ref}${ic.value ? ` (${ic.value})` : BY_NUMBER.has(entry.family) ? ` (${entry.partNumber})` : ''}`,
         detail: entry.description,
-        at: footOf(ic.pins.map((p) => p.hole)),
-        notes: [...wayRound(entry, ic.pins), ...(entry.note ? [entry.note] : [])],
+        at: footOf(ic.pins.map((p) => p.hole), row),
+        notes: [...wayRound(entry, ic.pins, lettering), ...(entry.note ? [entry.note] : [])],
         item: { type: 'ic', id: ic.ref },
         targets: ic.pins.map((p) => p.hole),
         need: icItem(entry, ic.value),
@@ -353,19 +363,24 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
       continue;
     }
     const onAdapter = entry.package.type === 'SOIC';
+    // A row of its legs from end to end: "e5-e8".
+    const span = (r: RowLetter) => `${r}${ic.startCol}-${r}${last}`;
     steps.push({
       group: 'Chips',
       title: `Place ${ic.ref} (${entry.partNumber})`,
       detail: `${entry.description}, ${ic.pins.length}-pin ${onAdapter ? 'chip on an adapter board' : entry.package.wide ? 'wide DIP' : 'DIP'}`,
-      at: entry.package.wide ? [`c${ic.startCol}-c${last}`, `g${ic.startCol}-g${last}`] : [`e${ic.startCol}-e${last}`, `f${ic.startCol}-f${last}`],
+      at: (entry.package.wide ? rows('c', 'g') : rows('e', 'f')).map(span),
       notes: entry.package.wide
-        ? ['It is a wide chip: it straddles the center channel with its legs in rows c and g, over rows d, e and f.', `Notch faces left. The dot marks pin 1, at ${holeName(pin1.hole)}.`]
+        ? [
+            `It is a wide chip: it straddles the center channel with its legs in rows ${listed(rows('c', 'g'))}, over rows ${listed(rows('d', 'e', 'f'))}.`,
+            `Notch faces left. The dot marks pin 1, at ${name(pin1.hole)}.`,
+          ]
         : onAdapter
         ? [
             'The adapter board straddles the center channel.',
-            `Its pin 1 goes in ${holeName(pin1.hole)}, at the bottom left. Look for a 1 or a square pad.`,
+            `Its pin 1 goes in ${name(pin1.hole)}, at the bottom left. Look for a 1 or a square pad.`,
           ]
-        : ['It straddles the center channel.', `Notch faces left. The dot marks pin 1, at ${holeName(pin1.hole)}.`],
+        : ['It straddles the center channel.', `Notch faces left. The dot marks pin 1, at ${name(pin1.hole)}.`],
       item: { type: 'ic', id: ic.ref },
       targets: [pin1.hole],
       need: icItem(entry),
@@ -384,7 +399,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
       group: 'Wires',
       title: rail && rail.kind === 'rail' ? `Wire to the ${railLabel(rail.rail, placement).split(' (')[0]}` : 'Add a link wire',
       detail: wireDetail(j, placement, rails),
-      at: ends.map((p) => pointLabel(p, placement)),
+      at: ends.map(label),
       notes: [
         ...(what.length ? [`Connects ${what.join(' to ')}${rail ? ' to the rail' : ''}.`] : []),
         ...(rail?.kind === 'rail' && minusOn(rail.rail, placement) !== undefined ? [minusWords(rail.rail, placement, minusOn(rail.rail, placement)!)] : []),
@@ -417,12 +432,12 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
       group: flatWires ? 'Jumpers' : 'Wires',
       title: `Wire ${socket.ref} pin ${pin.name}`,
       detail: `${malePins(type) ? 'Female-to-male jumper wire' : 'Jumper wire'}, ${wireColour(j, placement)}`,
-      at: [pointLabel(socket, placement), pointLabel(j.to, placement)],
+      at: [label(socket), label(j.to)],
       notes: [
         !malePins(type)
           ? `One end goes into the socket marked ${socket.mark} on ${socket.ref}, ${where}.`
           : `The female end goes onto the pin marked ${socket.mark} on ${socket.ref}, the ${ordinal(fromUsb(type, pin.number))} from the USB end ${where}.`,
-        `The other end goes into ${j.to.kind === 'rail' ? `the ${railLabel(j.to.rail, placement)}` : `${pointLabel(j.to, placement)}${strip ? `, ${strip.startsWith('the strip') ? strip : `the strip of ${strip}`}` : ''}`}.`,
+        `The other end goes into ${j.to.kind === 'rail' ? `the ${railLabel(j.to.rail, placement)}` : `${label(j.to)}${strip ? `, ${strip.startsWith('the strip') ? strip : `the strip of ${strip}`}` : ''}`}.`,
       ],
       item: { type: 'jumper', id: j.id },
       need: wireItem(j, placement),
@@ -475,27 +490,27 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
       case 'diode':
       case 'zener':
         detail = part.kind === 'zener' ? 'Zener diode' : 'Diode';
-        notes = [`The stripe (cathode) goes in ${holeName(leg('K'))}.`];
+        notes = [`The stripe (cathode) goes in ${name(leg('K'))}.`];
         break;
       case 'led':
         detail = `LED${part.value ? `, ${part.value}` : ''}`;
-        notes = [`Long leg (anode) in ${holeName(leg('A'))}, short leg (cathode) in ${holeName(leg('K'))}.`];
+        notes = [`Long leg (anode) in ${name(leg('A'))}, short leg (cathode) in ${name(leg('K'))}.`];
         break;
       case 'photodiode':
         detail = 'Photodiode';
-        notes = [`Short leg (cathode, on the flat side of the rim) in ${holeName(leg('K'))}, long leg (anode) in ${holeName(leg('A'))}.`];
+        notes = [`Short leg (cathode, on the flat side of the rim) in ${name(leg('K'))}, long leg (anode) in ${name(leg('A'))}.`];
         break;
       case 'phototransistor':
         detail = 'Phototransistor';
-        notes = [`Short leg (collector, on the flat side of the rim) in ${holeName(leg('C'))}, long leg (emitter) in ${holeName(leg('E'))}. Not the way round of an LED.`];
+        notes = [`Short leg (collector, on the flat side of the rim) in ${name(leg('C'))}, long leg (emitter) in ${name(leg('E'))}. Not the way round of an LED.`];
         break;
       case 'microphone':
         detail = 'Electret microphone';
-        notes = [`The minus pin, the one joined to the metal case, in ${holeName(leg('-'))}; the other pin in ${holeName(leg('+'))}.`];
+        notes = [`The minus pin, the one joined to the metal case, in ${name(leg('-'))}; the other pin in ${name(leg('+'))}.`];
         break;
       case 'capacitor-polarized':
         detail = 'Electrolytic capacitor';
-        notes = [`The stripe marks the minus leg: minus in ${holeName(leg('-'))}, plus in ${holeName(leg('+'))}.`];
+        notes = [`The stripe marks the minus leg: minus in ${name(leg('-'))}, plus in ${name(leg('+'))}.`];
         break;
       case 'capacitor':
         detail = 'Ceramic capacitor';
@@ -513,7 +528,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
       group: 'Parts',
       title: `Place ${part.ref}${part.value ? ` (${part.value})` : ''}`,
       detail,
-      at: [...part.legs].sort((a, b) => a.hole.col - b.hole.col).map((l) => holeName(l.hole)),
+      at: [...part.legs].sort((a, b) => a.hole.col - b.hole.col).map((l) => name(l.hole)),
       notes,
       item: { type: 'part', id: part.ref },
       targets: part.legs.map((l) => l.hole),
@@ -530,20 +545,20 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     ...(boards.length ? ['The USB cable is unplugged.'] : []),
   ];
   for (const b of placement.beside) {
-    checklist.push(`${b.ref} ${FACES[b.package.type]}.`);
+    checklist.push(`${b.ref} ${faces(b.package.type, rows)}.`);
     if (fromBoard.length) checklist.push(`Each wire from ${b.ref} is in the socket its step says: count along the header from its end.`);
   }
-  for (const ic of placement.ics) checklist.push(`${ic.ref} ${FACES[catalog.entry(ic.part)!.package.type]}.`);
+  for (const ic of placement.ics) checklist.push(`${ic.ref} ${faces(catalog.entry(ic.part)!.package.type, rows)}.`);
   const onlyAi = [...placement.beside, ...placement.ics].filter((ic) => checkedBy(catalog.entry(ic.part)!) === 'ai').map((ic) => `${ic.ref} (${catalog.entry(ic.part)!.partNumber})`);
   if (onlyAi.length) checklist.push(`You compared ${listed(onlyAi)} with the datasheet: only AI has checked ${onlyAi.length === 1 ? 'its' : 'their'} pins so far.`);
   for (const part of placement.parts) {
-    if (part.kind === 'led' || part.kind === 'photodiode') checklist.push(`${part.ref} short leg is in ${holeName(part.legs.find((l) => l.pin === 'K')!.hole)}.`);
-    if (part.kind === 'phototransistor') checklist.push(`${part.ref} short leg is in ${holeName(part.legs.find((l) => l.pin === 'C')!.hole)}.`);
-    if (part.kind === 'microphone') checklist.push(`${part.ref} pin joined to the case is in ${holeName(part.legs.find((l) => l.pin === '-')!.hole)}.`);
+    if (part.kind === 'led' || part.kind === 'photodiode') checklist.push(`${part.ref} short leg is in ${name(part.legs.find((l) => l.pin === 'K')!.hole)}.`);
+    if (part.kind === 'phototransistor') checklist.push(`${part.ref} short leg is in ${name(part.legs.find((l) => l.pin === 'C')!.hole)}.`);
+    if (part.kind === 'microphone') checklist.push(`${part.ref} pin joined to the case is in ${name(part.legs.find((l) => l.pin === '-')!.hole)}.`);
     if (part.kind === 'capacitor-polarized') {
-      checklist.push(`${part.ref} stripe faces ${holeName(part.legs.find((l) => l.pin === '-')!.hole)}.`);
+      checklist.push(`${part.ref} stripe faces ${name(part.legs.find((l) => l.pin === '-')!.hole)}.`);
     }
-    if (part.kind === 'diode' || part.kind === 'zener') checklist.push(`${part.ref} stripe (cathode) is in ${holeName(part.legs.find((l) => l.pin === 'K')!.hole)}.`);
+    if (part.kind === 'diode' || part.kind === 'zener') checklist.push(`${part.ref} stripe (cathode) is in ${name(part.legs.find((l) => l.pin === 'K')!.hole)}.`);
   }
   // A minus supply on a red rail.
   const minusRails = (Object.keys(placement.rails) as RailName[]).flatMap((rail) => {
@@ -601,7 +616,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
       group: 'Check',
       title: 'Connect your signals',
       detail: 'Switches, signal and meter',
-      at: ends.map((e) => `${e.name}: ${holeName(e.spot)}`),
+      at: ends.map((e) => `${e.name}: ${name(e.spot)}`),
       notes: ['Use the ground rail as the ground of your signal and meter.'],
       targets: ends.map((e) => e.spot),
     });
@@ -649,8 +664,11 @@ const CORNERS: Partial<Record<PackageType, { first: { pin: string; said: string;
 // Parts whose number says which one it is, so it is in the title of their step.
 const BY_NUMBER = new Set<Family>(['transistor', 'mosfet', 'jfet', 'scr', 'triac', 'put', 'ujt', 'regulator', 'sensor', 'dipswitch', 'relay', 'display', 'controller']);
 
-// Which way round it goes, for the check before power on.
-const FACES: Record<PackageType, string> = {
+// Which way round it goes, for the check before power on. Rows: the letters the student's board
+// prints by these rows.
+const faces = (type: PackageType, rows: (...these: RowLetter[]) => RowLetter[]): string =>
+  type === 'SPEAKER' ? `pins are in ${listed(rows('e', 'f'))}, either side of the channel` : FACES[type];
+const FACES: Record<Exclude<PackageType, 'SPEAKER'>, string> = {
   DIP: 'notch faces left',
   SOIC: 'notch faces left',
   'TO-92': 'flat side faces you',
@@ -663,7 +681,6 @@ const FACES: Record<PackageType, string> = {
   DISPLAY: 'decimal point is at the bottom right',
   ROUND: 'longer pin is on the left',
   RELAY: 'end where the pins are further apart, the coil, is on the left',
-  SPEAKER: 'pins are in e and f, either side of the channel',
   DIPSW4: 'side marked ON is away from you',
   DIPSW8: 'side marked ON is away from you',
   NANO: 'USB socket is on the left',
@@ -700,17 +717,21 @@ const BESIDE_NOTES: Record<BesidePackage, string[]> = {
   ],
 };
 
-// Where its feet go: "f4, f5, f6", or the two rows of a part that has more.
-function footOf(holes: Hole[]): string[] {
-  const rows = [...new Set(holes.map((h) => h.row))].sort();
-  return rows.map((row) => {
-    const cols = holes.filter((h) => h.row === row).map((h) => h.col).sort((a, b) => a - b);
-    return cols.length > 3 ? `${row}${cols[0]}-${row}${cols.at(-1)}` : cols.map((c) => `${row}${c}`).join(', ');
+// Where its feet go: "f4, f5, f6", or the two rows of a part that has more, by the letters `row`
+// gives the rows.
+function footOf(holes: Hole[], row: (r: RowLetter) => RowLetter): string[] {
+  const rows = [...new Set(holes.map((h) => h.row))].sort((a, b) => row(a).localeCompare(row(b)));
+  return rows.map((r) => {
+    const cols = holes.filter((h) => h.row === r).map((h) => h.col).sort((a, b) => a - b);
+    const printed = row(r);
+    return cols.length > 3 ? `${printed}${cols[0]}-${printed}${cols.at(-1)}` : cols.map((c) => `${printed}${c}`).join(', ');
   });
 }
 
-function wayRound(entry: CatalogEntry, pins: { name: string; hole: Hole }[]): string[] {
-  const at = (name: string) => holeName(pins.find((p) => p.name === name)!.hole);
+// Lettering: which letters the student's board prints by its rows.
+function wayRound(entry: CatalogEntry, pins: { name: string; hole: Hole }[], lettering: Lettering): string[] {
+  const name = (h: Hole) => printedHole(h, lettering);
+  const at = (pin: string) => name(pins.find((p) => p.name === pin)!.hole);
   switch (entry.family) {
     case 'transistor':
     case 'mosfet':
@@ -721,7 +742,7 @@ function wayRound(entry: CatalogEntry, pins: { name: string; hole: Hole }[]): st
     case 'ujt':
     case 'regulator':
     case 'sensor':
-      return [STANDS[entry.package.type]!, `From left to right: ${pins.map((p) => `${LEG[p.name] ?? p.name} in ${holeName(p.hole)}`).join(', ')}.`];
+      return [stands(entry.package.type, printedRow('j', lettering))!, `From left to right: ${pins.map((p) => `${LEG[p.name] ?? p.name} in ${name(p.hole)}`).join(', ')}.`];
     case 'switch':
       return ['Either way round is the same.', `The middle pin in ${at('COM')} is joined to the one on the side of the lever.`];
     case 'potentiometer':
@@ -741,19 +762,23 @@ function wayRound(entry: CatalogEntry, pins: { name: string; hole: Hole }[]): st
       return ['Its two pins go either side of the channel. Either way round is the same.'];
     case 'dipswitch': {
       const last = pins.length;
-      return [`It sits across the channel like a chip, with the side marked ON away from you (towards row a). Switch 1 is then on the left: slid to ON it joins ${at('1')} and ${at(String(last))}.`, `Each switch joins the two pins across the channel from each other: pin 2 and pin ${last - 1}, and so on.`];
+      return [`It sits across the channel like a chip, with the side marked ON away from you (towards row ${printedRow('a', lettering)}). Switch 1 is then on the left: slid to ON it joins ${at('1')} and ${at(String(last))}.`, `Each switch joins the two pins across the channel from each other: pin 2 and pin ${last - 1}, and so on.`];
     }
     default:
       return [];
   }
 }
 const LEG: Record<string, string> = { A: 'anode', K: 'cathode', B: 'base', C: 'collector', E: 'emitter', G: 'gate', D: 'drain', S: 'source', MT1: 'main terminal 1', MT2: 'main terminal 2', B1: 'base 1', B2: 'base 2', IN: 'input', INPUT: 'input', OUT: 'output', OUTPUT: 'output', VOUT: 'output', '+VS': 'supply', GND: 'ground', ADJUST: 'adjust' };
-const STANDS: Partial<Record<PackageType, string>> = {
-  'TO-92': 'The flat side faces you (towards row j). Spread the legs to three holes.',
-  'TO-220': 'The printed side faces you (towards row j), and the metal tab is at the back.',
-  'TO-225': 'The printed side faces you (towards row j), and the metal is at the back.',
-  'TO-18': 'The small tab on the rim of the can points left. Bend the legs into a line and spread them to three holes.',
-};
+// How it stands. Near: the letter of the row nearest the student.
+function stands(type: PackageType, near: RowLetter): string | undefined {
+  const said: Partial<Record<PackageType, string>> = {
+    'TO-92': `The flat side faces you (towards row ${near}). Spread the legs to three holes.`,
+    'TO-220': `The printed side faces you (towards row ${near}), and the metal tab is at the back.`,
+    'TO-225': `The printed side faces you (towards row ${near}), and the metal is at the back.`,
+    'TO-18': 'The small tab on the rim of the can points left. Bend the legs into a line and spread them to three holes.',
+  };
+  return said[type];
+}
 
 // What one chip, or part with fixed feet, looks like on the parts list.
 function icItem(entry: CatalogEntry, value?: string): KitItem {

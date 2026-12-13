@@ -3,15 +3,18 @@
 // community page. Nothing else is sent from here.
 // "Something was wrong" makes a report the student copies, or opens as a ready-filled issue on
 // GitHub and sends it there. The report carries a link that holds the circuit, so the same build
-// can be made again and looked at.
+// can be made again and looked at, and which letters the student's board prints by its rows,
+// which the holes it names depend on.
 
 import { useEffect, useState } from 'react';
+import type { Lettering } from '../../core/src/board.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
 import { toShareCode } from '../../core/src/share.ts';
 import { SOURCE_URL, TO_GITHUB } from './Footer.tsx';
 import { GitHubStar } from './GitHubStar.tsx';
 import { markCircuit } from './community.ts';
 import { copyText } from './read/clipboard.ts';
+import { rowsDown } from './RailPicker.tsx';
 import { linkTo } from './route.ts';
 
 const KINDS = ['A part goes in the wrong holes', 'A wire is wrong or missing', 'It read my schematic wrong', 'Something else'] as const;
@@ -19,7 +22,9 @@ const MAX = 1000;
 // GitHub turns away addresses much longer than this. A longer report is copied instead.
 const LONGEST_ISSUE = 7000;
 
-export function BuildFeedback({ circuit, shared = false }: { circuit: Circuit; shared?: boolean }) {
+// Lettering: which letters the student's board prints by its rows, which the holes they name
+// depend on.
+export function BuildFeedback({ circuit, shared = false, lettering }: { circuit: Circuit; shared?: boolean; lettering?: Lettering }) {
   const [answer, setAnswer] = useState<'' | 'works' | 'wrong'>('');
   const [code, setCode] = useState('');
   // How many built it, once this one is counted on the community page.
@@ -46,7 +51,14 @@ export function BuildFeedback({ circuit, shared = false }: { circuit: Circuit; s
     };
   }, [circuit]);
 
-  const report = [`Circuit: ${circuit.title}`, `Problem: ${kind}`, ...(link ? [`Link to the circuit: ${link}`] : []), '', text.trim()].join('\n');
+  const report = [
+    `Circuit: ${circuit.title}`,
+    `Problem: ${kind}`,
+    ...(lettering ? [`Board: rows ${rowsDown(lettering)} from the top, its numbers growing from left to right`] : []),
+    ...(link ? [`Link to the circuit: ${link}`] : []),
+    '',
+    text.trim(),
+  ].join('\n');
   const issue = `${SOURCE_URL}/issues/new?${new URLSearchParams({ title: `Wrong build: ${kind.toLowerCase()}`, body: report })}`;
   const ready = text.trim().length > 0;
   const tooLong = issue.length > LONGEST_ISSUE;

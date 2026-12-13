@@ -8,7 +8,7 @@ import { loadCatalogEntries, loadFixture } from '../../core/test/helpers.ts';
 import { collect } from '../build-pages.ts';
 import { EXAMPLES } from '../src/examples.ts';
 import { MAIL } from '../src/repo.ts';
-import { esc, kitWords, otherNames, SITE, slugOf, sponsorRow } from '../src/static-pages.ts';
+import { esc, kitWords, LETTERED, otherNames, SITE, slugOf, sponsorRow } from '../src/static-pages.ts';
 import { inOrder, SPONSOR_PAGE, SPONSORS } from '../src/sponsors.ts';
 import type { LibraryItem } from '../src/parts/library.ts';
 
@@ -74,6 +74,8 @@ test('an example page has every build step, the parts list, and a link that open
     const { doubts: _, ...drawn } = loadFixture(e.file) as Circuit;
     assert.deepEqual(await fromShareCode(code, catalog), await fromShareCode(shown.share, catalog));
     assert.equal((await fromShareCode(code, catalog)).parts.length, drawn.parts.length);
+    // The holes are named for a board with row a at the top, and the page says so.
+    assert.ok(html.includes(`<p>${esc(LETTERED)}</p>`), e.name);
     const howTo = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)![1]);
     assert.equal(howTo['@type'], 'HowTo');
     assert.equal(howTo.step.length, shown.steps.length);

@@ -8,8 +8,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { ALL_ROWS, BOTTOM_ROWS, DEFAULT_RAIL_ORDER, FULL_830, RAILS, TOP_ROWS, flatLine, holeName, isRailHoleColumn, railColumn, railHalf, railLines, railY, rowY } from '../../../core/src/board.ts';
-import type { BoardProfile, Point, RailOrder } from '../../../core/src/board.ts';
+import { ALL_ROWS, BOTTOM_ROWS, DEFAULT_RAIL_ORDER, FULL_830, RAILS, TOP_ROWS, flatLine, isRailHoleColumn, pointKey, printedHole, printedRow, railColumn, railHalf, railLines, railY, rowY } from '../../../core/src/board.ts';
+import type { BoardProfile, Hole, Lettering, Point, RailOrder } from '../../../core/src/board.ts';
 import { BESIDE, malePins, OUTLINE } from '../../../core/src/beside.ts';
 import type { LedBehaviour } from '../../../core/src/expect.ts';
 import { archHeight, lineCrosses, partFootprint, WIRE } from '../../../core/src/bodies.ts';
@@ -45,6 +45,16 @@ const TAG_HEIGHT = 22;
 // The red and the blue of the rails, for plus and minus.
 const PLUS = 0xd93b3b;
 const MINUS = 0x2f6fd6;
+// The board's plastic, the off-white of a real one, a little yellow: its top as lit here shows as
+// #faf8f3, apart from a white page. Its sides and the floor of its channel a little darker.
+const BOARD_FACE = 0xf5f2ec;
+const BOARD_SIDE = 0xe3e0d8;
+const BOARD_CHANNEL = 0xece9e3;
+// The grey of the numbers and letters printed on the board.
+const BOARD_PRINT = '#7b7f85';
+// The + and - printed past the ends of the red and blue lines: how wide, how thick their strokes,
+// and how far their middle is from the line's end, in pitches.
+const SIGN = { size: 0.44, stroke: 0.08, out: 0.5 };
 // A black wire.
 const BLACK = 0x222428;
 // Which leg is plus and which is minus on polarized parts.
@@ -342,6 +352,8 @@ export class BoardScene {
   private litPins: { mesh: THREE.Mesh; rest: THREE.Material | THREE.Material[] }[] = [];
   private lastIndex = -1;
   private rails: RailOrder = DEFAULT_RAIL_ORDER;
+  // Which letters the student's board prints by its rows: nothing until they have said.
+  private lettering: Lettering | undefined;
   private down: { x: number; y: number } | undefined;
 
   // Called with what is under the pointer (null when nothing).
@@ -675,8 +687,14 @@ export class BoardScene {
     return undefined;
   }
 
-  setPlacement(placement: Placement, rails: RailOrder = DEFAULT_RAIL_ORDER): void {
+  // Lettering: which letters the student's board prints by its rows. Until it is known the board
+  // prints no row letters, and holes are not named.
+  setPlacement(placement: Placement, rails: RailOrder = DEFAULT_RAIL_ORDER, lettering?: Lettering): void {
     this.rails = rails;
+    this.lettering = lettering;
+    // The letters beside the rows are made again, with these letters.
+    this.rowNames?.remove();
+    this.rowNames = undefined;
     this.clear();
     this.lastIndex = -1;
     this.partsByRef = new Map(placement.parts.map((p) => [p.ref, p]));
@@ -695,7 +713,7 @@ export class BoardScene {
     this.buildBoard(placement);
     const netColour = this.netColours(placement);
     const end = (p: Point) =>
-      p.kind === 'hole' ? holeName(p) : p.kind === 'socket' ? `${p.ref} ${p.mark}` : `${p.rail.startsWith('top') ? 'top' : 'bottom'} ${p.rail.endsWith('+') ? 'red' : 'blue'} rail`;
+      p.kind === 'hole' ? this.holeText(p) : p.kind === 'socket' ? `${p.ref} ${p.mark}` : `${p.rail.startsWith('top') ? 'top' : 'bottom'} ${p.rail.endsWith('+') ? 'red' : 'blue'} rail`;
     const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
     for (const ic of placement.ics) {
       this.addItem(`ic:${ic.ref}`, { title: ic.ref, sub: ic.part, swatch: '#2b2d30' }, (m) => this.buildIc(ic, m));
@@ -734,8 +752,9 @@ export class BoardScene {
     const shapes = this.wireShapes(placement.jumpers);
     for (const j of placement.jumpers) {
       const colour = netColour(j.net);
+      const ends = [end(j.from), end(j.to)];
       // One that joins the two halves of a rail has both its ends in that rail.
-      const sub = j.purpose === 'rail-join' ? `${end(j.from)}, across the middle` : `${end(j.from)} to ${end(j.to)}`;
+      const sub = ends.includes(undefined) ? '' : j.purpose === 'rail-join' ? `${ends[0]}, across the middle` : ends.join(' to ');
       this.addItem(`jumper:${j.id}`, { title: 'Wire', sub, swatch: hex(colour) }, (m) =>
         this.buildJumper(shapes.get(j.id)!, colour, m),
       );
@@ -1097,7 +1116,7 @@ export class BoardScene {
     // so which way round is clear without reading anything.
     const key = keyOf(step);
     const part = key?.startsWith('part:') ? this.partsByRef.get(key.slice(5)) : undefined;
-    const polarity = new Map((part?.legs ?? []).map((l) => [holeName(l.hole), POLARITY[part!.kind]?.[l.pin]]));
+    const polarity = new Map((part?.legs ?? []).map((l) => [pointKey(l.hole), POLARITY[part!.kind]?.[l.pin]]));
     this.tagHoles(targets.filter((p) => p.kind !== 'rail'), key, polarity);
     // What puts the power on is named in its own step, and when it is picked.
     if (key === POWER) {
@@ -1117,8 +1136,9 @@ export class BoardScene {
     const from = new THREE.Vector3();
     for (const p of body ?? holes) from.add(new THREE.Vector3(...this.xzVec(p)).divideScalar((body ?? holes).length));
     for (const h of named) {
-      const label = h.kind === 'socket' ? `${h.ref} ${h.mark}` : holeName(h);
-      const sign = polarity.get(label);
+      const label = h.kind === 'socket' ? `${h.ref} ${h.mark}` : this.holeText(h);
+      if (!label) continue;
+      const sign = polarity.get(pointKey(h));
       const name = label + (sign === '+' ? ' +' : sign === '-' ? ' −' : '');
       this.addTag(name, sign === '+' ? PLUS : sign === '-' ? MINUS : ACCENT, new THREE.Vector3(...this.xzVec(h)), from);
     }
@@ -1199,15 +1219,17 @@ export class BoardScene {
       return { x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h };
     };
     const apart = on(0, 1).y - on(0, 0).y;
-    const wanted = this.view === 'top' && !this.demo && this.columns > 0 && apart > 14 && on(0.1, 0).x < 4 && on(this.columns + 0.9, 0).x > w - 4;
+    const lettering = this.lettering;
+    const wanted = !!lettering && this.view === 'top' && !this.demo && this.columns > 0 && apart > 14 && on(0.1, 0).x < 4 && on(this.columns + 0.9, 0).x > w - 4;
     if (!wanted && !this.rowNames) return;
-    if (!this.rowNames) {
+    if (!this.rowNames && lettering) {
       this.rowNames = document.createElement('div');
       this.rowNames.className = 'row-names';
       this.rowNames.setAttribute('aria-hidden', 'true');
-      for (const r of ALL_ROWS) this.rowNames.append(Object.assign(document.createElement('span'), { textContent: r }));
+      for (const r of ALL_ROWS) this.rowNames.append(Object.assign(document.createElement('span'), { textContent: printedRow(r, lettering) }));
       this.host.append(this.rowNames);
     }
+    if (!this.rowNames) return;
     this.rowNames.hidden = !wanted;
     if (wanted) ALL_ROWS.forEach((r, i) => ((this.rowNames!.children[i] as HTMLElement).style.top = `${on(0, rowY(r)).y}px`));
   }
@@ -1228,6 +1250,11 @@ export class BoardScene {
 
   private requestRender(): void {
     this.frame ||= requestAnimationFrame(this.run);
+  }
+
+  // A hole by the name the student's board prints for it, once they have said how it is lettered.
+  private holeText(h: Hole): string | undefined {
+    return this.lettering ? printedHole(h, this.lettering) : undefined;
   }
 
   private xz(p: Point): [number, number] {
@@ -1351,7 +1378,7 @@ export class BoardScene {
     // The body up to the channel floor: sides and bottom only. Above that, the side walls
     // are built separately so the channel runs out through both ends of the board.
     const THICK = 2.4;
-    const side = this.mat(0xe4e5e0, { roughness: 0.95 });
+    const side = this.mat(BOARD_SIDE, { roughness: 0.95 });
     const none = this.track(new THREE.MeshBasicMaterial({ visible: false }));
     const lower = THICK - CH.depth;
     const body = new THREE.Mesh(this.track(new THREE.BoxGeometry(cols + 2, lower, 20.5)), [side, side, none, side, side, side]);
@@ -1371,7 +1398,7 @@ export class BoardScene {
     const rimGeo = this.track(new THREE.BufferGeometry());
     rimGeo.setAttribute('position', new THREE.Float32BufferAttribute(rim, 3));
     rimGeo.computeVertexNormals();
-    add(new THREE.Mesh(rimGeo, this.mat(0xe4e5e0, { roughness: 0.95, side: THREE.DoubleSide })));
+    add(new THREE.Mesh(rimGeo, this.mat(BOARD_SIDE, { roughness: 0.95, side: THREE.DoubleSide })));
 
     const railZs = new Set(RAILS.map((r) => railY(r, this.rails)));
     const positions: [number, number][] = [];
@@ -1414,7 +1441,7 @@ export class BoardScene {
     const d = -CH.depth;
     trench.push(xmin, 0, CH.z0, xmin, d, CH.z0, xmax, d, CH.z0, xmin, 0, CH.z0, xmax, d, CH.z0, xmax, 0, CH.z0);
     trench.push(xmin, 0, CH.z1, xmax, 0, CH.z1, xmax, d, CH.z1, xmin, 0, CH.z1, xmax, d, CH.z1, xmin, d, CH.z1);
-    for (const [points, color] of [[pos, 0xfbfbf8], [trench, 0xeeefeb]] as const) {
+    for (const [points, color] of [[pos, BOARD_FACE], [trench, BOARD_CHANNEL]] as const) {
       const geo = this.track(new THREE.BufferGeometry());
       geo.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
       geo.computeVertexNormals();
@@ -1468,21 +1495,27 @@ export class BoardScene {
     add(clips);
 
     // On a long board the lines stop in the middle, as the rails under them do on many of them.
+    // Each piece of line is one box, the same for all four lines, unshaded like the print below,
+    // so that a line and the + or - at its ends are the same colour.
     const spans = railLines(board);
-    const stripe = (z: number, color: number) => {
-      for (const [from, to] of spans) {
-        const mesh = new THREE.Mesh(this.track(new THREE.BoxGeometry(to - from, 0.02, 0.18)), this.mat(color));
-        mesh.position.set((from + to) / 2, 0.006, z);
+    const pieces = spans.map(([from, to]) => ({ x: (from + to) / 2, geo: this.track(new THREE.BoxGeometry(to - from, 0.02, 0.18)) }));
+    // Each line is printed beside its rail, on the side away from the other rail: red by a plus
+    // rail, blue by a minus one.
+    const lines = RAILS.map((rail) => {
+      const z = railY(rail, this.rails);
+      return { z: z + (z === -3 || z === 13 ? -0.7 : 0.7), colour: rail.endsWith('+') ? PLUS : MINUS };
+    });
+    for (const { z, colour } of lines) {
+      const material = this.track(new THREE.MeshBasicMaterial({ color: colour }));
+      for (const { x, geo } of pieces) {
+        const mesh = new THREE.Mesh(geo, material);
+        mesh.position.set(x, 0.006, z);
         add(mesh);
       }
-    };
-    // Each line is printed beside its rail, on the side away from the other rail.
-    for (const rail of RAILS) {
-      const z = railY(rail, this.rails);
-      stripe(z + (z === -3 || z === 13 ? -0.7 : 0.7), rail.endsWith('+') ? 0xd93b3b : 0x2f6fd6);
     }
 
-    // Printed labels, as on a real board: row letters at both ends, column numbers every five.
+    // Printed labels, as on a real board: column numbers every five, and row letters at both ends,
+    // the ones the student's board prints, once they have said which.
     const PX = 48;
     const wUnits = xmax - xmin;
     const hUnits = zmax - zmin;
@@ -1490,7 +1523,7 @@ export class BoardScene {
     canvas.width = Math.round(wUnits * PX);
     canvas.height = Math.round(hUnits * PX);
     const ctx = canvas.getContext('2d')!;
-    ctx.fillStyle = '#8b9096';
+    ctx.fillStyle = BOARD_PRINT;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = `600 ${Math.round(PX * 0.5)}px system-ui, sans-serif`;
@@ -1498,7 +1531,18 @@ export class BoardScene {
     for (let c = 1; c <= cols; c++) {
       if (c === 1 || c % 5 === 0) for (const z of [-0.75, 11.75]) text(String(c), c, z);
     }
-    for (const r of [...TOP_ROWS, ...BOTTOM_ROWS]) for (const x of [0.1, cols + 0.9]) text(r, x, rowY(r));
+    const lettering = this.lettering;
+    if (lettering) for (const r of [...TOP_ROWS, ...BOTTOM_ROWS]) for (const x of [0.1, cols + 0.9]) text(printedRow(r, lettering), x, rowY(r));
+    // A + past both ends of each red line and a - past both ends of each blue one, in the line's
+    // colour; on a long board at the board's ends only, not at the break in the middle.
+    const bar = (x: number, z: number, w: number, h: number) => ctx.fillRect((x - w / 2 - xmin) * PX, (z - h / 2 - zmin) * PX, w * PX, h * PX);
+    for (const { z, colour } of lines) {
+      ctx.fillStyle = `#${colour.toString(16).padStart(6, '0')}`;
+      for (const x of [spans[0][0] - SIGN.out, spans.at(-1)![1] + SIGN.out]) {
+        bar(x, z, SIGN.size, SIGN.stroke);
+        if (colour === PLUS) bar(x, z, SIGN.stroke, SIGN.size);
+      }
+    }
     const tex = this.track(new THREE.CanvasTexture(canvas));
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();

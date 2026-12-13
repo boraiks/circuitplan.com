@@ -18,6 +18,7 @@ const short = (at: string) => at.replace(/(?:top|bottom) (red|blue) rail.*$/, '$
 // one landing on its green rings, with the step card beside it as the guide shows it. The
 // scene starts only when the card comes near the screen, and the build pauses out of view.
 // With reduced motion it stays on one part and its rings; without 3D it is the drawing.
+// It is a board, not the visitor's: rows a to j from the top, as its steps name the holes.
 export function BuildDemo() {
   const { placement, steps } = useMemo(() => prepare(examples[0].circuit, { board: HALF_400, centred: true }), []);
   // The empty board, every step that puts something on it, and the finished board; not the
@@ -61,7 +62,7 @@ export function BuildDemo() {
 
   return (
     <div className="b3" ref={box} role="img" aria-label="The 3D guide builds a circuit one part at a time; green rings show where each part goes">
-      <div className="b3-scene">{near && <SceneView placement={placement} steps={steps} index={index} view="tilted" demo="close" />}</div>
+      <div className="b3-scene">{near && <SceneView placement={placement} steps={steps} index={index} view="tilted" lettering="a-top" demo="close" />}</div>
       <div className="b3-card" aria-hidden="true">
         <div key={index} className="b3-step">
           {finish ? (
