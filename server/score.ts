@@ -9,6 +9,7 @@ import type { Catalog, CatalogEntry, PinType } from '../core/src/catalog.ts';
 import { inUnit, unitsOf } from '../core/src/chip-units.ts';
 import { SAME_LEGS } from '../core/src/devices.ts';
 import { splitNet, swapLegs } from '../core/src/edit.ts';
+import { readTwoWays, seenOnce } from '../core/src/compare.ts';
 import { matchPart } from '../core/src/naming.ts';
 import { DOUBT_CROSSING } from '../core/src/reading.ts';
 import { validateCircuit } from '../core/src/validate.ts';
@@ -96,10 +97,14 @@ function pairUp(read: Part[], answer: Part[], catalog: Catalog): Map<string, Par
 export interface Score {
   parts: string[];
   partsRight: number;
-  // Parts the Check screen asks about (only one read saw them), the extra ones among them, and the
-  // part errors left once each is answered the way the drawing says.
+  // Parts the Check screen asks about (only one read saw them), and values it asks to pick. The part
+  // errors these catch (an extra part, a value with the drawn one among the choices), and the part
+  // errors left once each is answered the way the drawing says.
   partsAsked: number;
+  valuesAsked: number;
   partsCaught: number;
+  // The parts whose value the Check screen asks to pick although it was read right.
+  valuesRight: string[];
   partsAfter: number;
   wires: string[];
   wiresWrong: number;
@@ -112,7 +117,17 @@ export interface Score {
 // A chip's supply pins, which a drawing of gates leaves out.
 const POWER = new Set<PinType>(['supply', 'negative-supply', 'ground']);
 
-export function score(reading: Circuit, key: Answer, catalog: Catalog, askedParts: string[] = []): Score {
+// What the Check screen asks about a read: the parts only one read saw, and the values to pick from,
+// while the part still has one of them.
+export function questionsIn(c: Circuit, notes: string[]): { parts: string[]; values: ReturnType<typeof readTwoWays> } {
+  const values = readTwoWays(notes).filter((d) => {
+    const value = c.parts.find((p) => p.ref === d.name)?.value;
+    return !!value && d.seen.includes(value);
+  });
+  return { parts: seenOnce(notes), values };
+}
+
+export function score(reading: Circuit, key: Answer, catalog: Catalog, askedParts: string[] = [], askedValues: { name: string; seen: string[] }[] = []): Score {
   // A battery and the supplies it gives are the same circuit: where only one side has a battery,
   // it becomes its supplies, as the site turns it before placing.
   const battery = (parts: Part[]) => parts.some(isBattery);
@@ -307,6 +322,7 @@ export function score(reading: Circuit, key: Answer, catalog: Catalog, askedPart
   const parts: string[] = [];
   let partsRight = 0;
   let partsCaught = 0;
+  const valuesRight: string[] = [];
   for (const r of read.parts) {
     const a = pairs.get(r.ref);
     if (!a) {
@@ -320,8 +336,16 @@ export function score(reading: Circuit, key: Answer, catalog: Catalog, askedPart
     if (r.kind !== a.kind) wrong.push(`kind ${r.kind}, is ${a.kind}`);
     else if (r.kind === 'ic' && !samePart(r.part, a.part, catalog)) wrong.push(`part ${r.part ?? 'none'}, is ${a.part ?? 'none'}`);
     if (r.kind !== 'ic' && a.value !== undefined && !sameValue(r.value, a.value)) wrong.push(`value ${r.value ?? 'none'}, is ${a.value}`);
-    if (wrong.length) parts.push(`${a.ref}${r.ref !== a.ref ? ` (read as ${r.ref})` : ''}: ${wrong.join('; ')}`);
-    else partsRight++;
+    else if (askedValues.some((v) => v.name === r.ref)) valuesRight.push(r.ref);
+    if (!wrong.length) {
+      partsRight++;
+      continue;
+    }
+    // A value the Check screen asks to pick, with the drawn one among the choices: right once
+    // answered, where the value was all that was wrong.
+    const picked = r.kind === a.kind && r.kind !== 'ic' && wrong.length === 1 && !!askedValues.find((v) => v.name === r.ref)?.seen.some((s) => sameValue(s, a.value));
+    parts.push(`${a.ref}${r.ref !== a.ref ? ` (read as ${r.ref})` : ''}: ${wrong.join('; ')}${picked ? ' (asked about)' : ''}`);
+    if (picked) partsCaught++;
   }
   for (const a of answer.parts) if (!paired.has(a.ref)) parts.push(`missing part ${describe(a)}`);
 
@@ -391,7 +415,8 @@ export function score(reading: Circuit, key: Answer, catalog: Catalog, askedPart
   }
   const after = wiresOf(left);
   const partsAsked = askedParts.filter((ref) => readParts.has(ref)).length;
-  return { parts, partsRight, partsAsked, partsCaught, partsAfter: parts.length - partsCaught, wires: before.lines, wiresWrong: before.wrong, supplies, asked, wiresWrongAfter: after.wrong, after: after.lines };
+  const valuesAsked = askedValues.filter((v) => readParts.has(v.name)).length;
+  return { parts, partsRight, partsAsked, valuesAsked, partsCaught, valuesRight, partsAfter: parts.length - partsCaught, wires: before.lines, wiresWrong: before.wrong, supplies, asked, wiresWrongAfter: after.wrong, after: after.lines };
 }
 
 // --- First sight -------------------------------------------------------------------------------

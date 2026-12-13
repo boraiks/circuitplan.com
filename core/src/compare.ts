@@ -15,7 +15,7 @@ import { listed } from './naming.ts';
 import { DOUBT_CROSSING, DOUBT_TWO_WIRES, DOUBT_UNSURE } from './reading.ts';
 import type { ReadingResult } from './reading.ts';
 import { validateCircuit } from './validate.ts';
-import { parseValue, plausibleValue } from './values.ts';
+import { parseValue, plausibleValue, usualCapacitance } from './values.ts';
 
 export const DOUBT_ONE_READ = 'Only one of the two reads saw this wire.';
 
@@ -60,14 +60,33 @@ export const turnNote = (ref: string, leg: string) =>
 
 // A part only one read saw: the Check screen asks to remove it if it isn't on the schematic.
 const seenOnceNote = (ref: string) => `Only one of the two reads saw ${ref}. Remove it if it isn't on your schematic.`;
+// A part the closer look didn't see: it is left out, and the student may add it.
+const leftOutNote = (p: Part) => {
+  const marked = p.kind === 'ic' ? p.part : p.value;
+  return `One read saw ${A_KIND[p.kind]}${marked ? ` marked ${marked}` : ''} that the stronger read didn't, so it is left out. Add it if it is on your schematic.`;
+};
 export const seenOnce = (notes: string[]): string[] => notes.flatMap((n) => /^Only one of the two reads saw (\S+)\. Remove it/.exec(n)?.[1] ?? []);
 // The values and supply voltages the two reads saw differently: the part or supply wire, and what
-// each read saw, as their notes say.
-export const readTwoWays = (notes: string[]): { note: string; name: string; seen: [string, string] }[] =>
+// each read saw, as their notes say. Also a capacitor's value that is unusual for it: what was
+// read, the value it more likely has, and what it is unusual for.
+export const readTwoWays = (notes: string[]): { note: string; name: string; seen: [string, string]; unusual?: string }[] =>
   notes.flatMap((note) => {
     const m = /^(\S+) was read as (.+?) once and (.+?) once; (?!it is shown)(.+) is used\. Check it\.$/.exec(note);
-    return m ? [{ note, name: m[1], seen: [m[2], m[3]] as [string, string] }] : [];
+    if (m) return [{ note, name: m[1], seen: [m[2], m[3]] as [string, string] }];
+    const u = /^(\S+) was read as (.+?), which is unusual for (.+?); it may be (.+?)\. Check it\.$/.exec(note);
+    return u ? [{ note, name: u[1], seen: [u[2], u[4]] as [string, string], unusual: u[3] }] : [];
   });
+
+// A capacitor whose value is unusual for it (values.ts) is asked about with the value it more
+// likely has, unless its value is asked about already.
+export function askUnusual<T extends ReadingResult>(result: T): T {
+  const asked = new Set(readTwoWays(result.notes).map((d) => d.name));
+  const notes = result.circuit.parts.flatMap((p) => {
+    const likely = p.value && !asked.has(p.ref) ? usualCapacitance(p.kind, p.value) : undefined;
+    return likely ? [`${p.ref} was read as ${p.value}, which is unusual for ${A_KIND[p.kind]}; it may be ${likely}. Check it.`] : [];
+  });
+  return notes.length ? { ...result, notes: [...result.notes, ...notes] } : result;
+}
 
 function sameValue(x: string, y: string): boolean {
   const u = parseValue(x);
@@ -95,7 +114,9 @@ interface Group {
   b?: number; // net index in the other read
 }
 
-export function compareReadings(main: ReadingResult, other: ReadingResult, catalog: Catalog): ReadingResult {
+// closer: the main read is a closer look by a stronger model. A part only the other read saw is then
+// left out with a note, not added.
+export function compareReadings(main: ReadingResult, other: ReadingResult, catalog: Catalog, closer = false): ReadingResult {
   const a = main.circuit;
   const b = other.circuit;
   const notes: string[] = [];
@@ -115,6 +136,25 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
   };
   const mainOf = new Map<string, Part>(); // other ref -> main part
   const otherOf = new Map<string, Part>(); // main ref -> other part
+  // First, the parts of a kind both reads named alike (R1, R2 and R3 in each) go by their refs
+  // where the spots can't pair them: more of them have no part of the kind near them in the other
+  // read than sit nearest a part of another ref. A read may give some spots in pixels of the photo
+  // and others from 0 to 1000.
+  const sort = (p: Part) => p.kind.replace(/-polarized$/, '');
+  for (const kind of new Set(a.parts.filter((q) => q.kind !== 'ic').map(sort))) {
+    const mine = a.parts.filter((q) => sort(q) === kind);
+    const theirs = b.parts.filter((p) => sort(p) === kind);
+    const refs = (list: Part[]) => list.map((x) => x.ref).sort().join(' ');
+    if (refs(mine) !== refs(theirs)) continue;
+    const nearest = (p: Part) => mine.reduce((m, q) => (apart(p, q) < apart(p, m) ? q : m));
+    const lost = theirs.filter((p) => apart(p, nearest(p)) > NEAR).length;
+    const crossed = theirs.filter((p) => apart(p, nearest(p)) <= NEAR && nearest(p).ref !== p.ref).length;
+    if (lost <= crossed) continue;
+    for (const p of theirs) {
+      mainOf.set(p.ref, mine.find((q) => q.ref === p.ref)!);
+      otherOf.set(p.ref, p);
+    }
+  }
   const pairUp = (ok: (p: Part, q: Part) => boolean, score: (p: Part, q: Part) => number) => {
     const pairs: { p: Part; q: Part; s: number }[] = [];
     for (const p of b.parts) {
@@ -132,9 +172,16 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
   pairUp((p, q) => p.kind === q.kind && apart(p, q) <= NEAR, apart);
   pairUp((p, q) => p.ref === q.ref && family(p.kind) === family(q.kind), () => 0);
   // Last, a part each read has just one of, by what it is, wherever they put it: two reads that
-  // named it differently and placed it apart would otherwise make it two parts.
+  // named it differently and placed it apart would otherwise make it two parts. Without a value on
+  // both, it is the only part of its kind in each read.
+  const single = (c: Circuit, kind: PartKind) => c.parts.filter((x) => x.kind === kind).length === 1;
   const sameAs = (p: Part, q: Part) =>
-    p.kind === q.kind && (p.kind === 'ic' ? !!p.part && p.part === q.part && (!p.value || !q.value || sameValue(p.value, q.value)) : !!p.value && !!q.value && sameValue(p.value, q.value));
+    p.kind === q.kind &&
+    (p.kind === 'ic'
+      ? !!p.part && p.part === q.part && (!p.value || !q.value || sameValue(p.value, q.value))
+      : p.value && q.value
+        ? sameValue(p.value, q.value)
+        : single(a, p.kind) && single(b, p.kind));
   const leftA = () => a.parts.filter((q) => !otherOf.has(q.ref));
   const leftB = () => b.parts.filter((p) => !mainOf.has(p.ref));
   for (const p of leftB()) {
@@ -146,6 +193,7 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
 
   // Parts. Refs in the result are the main read's; a part only the other read saw keeps its
   // own ref unless the main read already uses it.
+  const leftOut = new Set(closer ? b.parts.filter((p) => !mainOf.has(p.ref)).map((p) => p.ref) : []); // other refs
   const refFor = new Map<string, string>(); // other ref -> ref in the result
   const taken = new Set(a.parts.map((q) => q.ref));
   for (const p of b.parts) {
@@ -154,6 +202,7 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
       refFor.set(p.ref, q.ref);
       continue;
     }
+    if (leftOut.has(p.ref)) continue;
     let ref = p.ref;
     if (taken.has(ref)) {
       const prefix = ref.replace(/\d+$/, '') || 'X';
@@ -209,6 +258,10 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
   }
   for (const p of b.parts) {
     if (mainOf.has(p.ref)) continue;
+    if (leftOut.has(p.ref)) {
+      flag(leftOutNote(p));
+      continue;
+    }
     const ref = refFor.get(p.ref)!;
     parts.push({ ...p, ref });
     onlyOther.add(ref);
@@ -244,9 +297,10 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
   }
 
   // The other read's pins in the result's names. A leg of a part the two reads took for
-  // different two-terminal kinds keeps its place (first leg to first leg).
+  // different two-terminal kinds keeps its place (first leg to first leg), unless it is turned.
   const otherPart = new Map(b.parts.map((p) => [p.ref, p]));
   const turned = new Map<string, Map<string, string>>(); // other ref -> its legs the other way round
+  const placed = (p: Part, q: Part, leg: string) => (q.kind === p.kind ? leg : GENERIC_PINS[q.kind]?.[GENERIC_PINS[p.kind]?.indexOf(leg) ?? -1]);
   const mapPin = (pin: string): string | undefined => {
     const from = refOf(pin);
     const ref = refFor.get(from);
@@ -254,8 +308,7 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
     const p = otherPart.get(from)!;
     const q = a.parts.find((x) => x.ref === ref);
     if (q && q.kind !== p.kind) {
-      const i = GENERIC_PINS[p.kind]?.indexOf(legOf(pin)) ?? -1;
-      const leg = GENERIC_PINS[q.kind]?.[i];
+      const leg = placed(p, q, turned.get(from)?.get(legOf(pin)) ?? legOf(pin));
       return leg ? `${ref}.${leg}` : undefined;
     }
     const leg = gatePin.get(pin) ?? legOf(pin);
@@ -264,7 +317,9 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
   // Which leg of a resistor is leg 1 is anyone's guess, and the two reads may guess
   // differently. Each such part is turned the way that agrees best with the main read. A
   // polarized part is turned too, so that its wires compare, but which way round it goes is
-  // then asked about: the two reads saw it differently.
+  // then asked about: the two reads saw it differently. So is a part the two reads took for
+  // different two-terminal kinds where one of them has legs alike, as an electrolytic read once
+  // as a plain capacitor.
   const swaps = (q: Part): { pairs: [string, string][]; polar?: true } | undefined => {
     if (SAME_ENDS.has(q.kind)) return { pairs: [['1', '2']] };
     const family = q.part ? catalog.entry(q.part)?.family : undefined;
@@ -279,7 +334,8 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
     const nets = b.nets.map((n) => n.pins.map((p) => ({ from: p, to: mapPin(p) })));
     for (const p of b.parts) {
       const q = mainOf.get(p.ref);
-      const pairs = q && q.kind === p.kind && q.part === p.part ? swaps(q)?.pairs : undefined;
+      const legs = q && q.kind !== p.kind && (SAME_ENDS.has(p.kind) || SAME_ENDS.has(q.kind)) && GENERIC_PINS[q.kind]?.length === 2 ? GENERIC_PINS[p.kind] : undefined;
+      const pairs = q && q.kind === p.kind && q.part === p.part ? swaps(q)?.pairs : legs?.length === 2 ? [[legs[0], legs[1]] as [string, string]] : undefined;
       if (!q || !pairs) continue;
       // How many other pins would share its wires in both reads.
       const agreement = (turn: boolean) => {
@@ -288,7 +344,7 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
           for (const pin of net.filter((x) => refOf(x.from) === p.ref)) {
             const leg = legOf(pin.from);
             const pair = pairs.find((x) => x.includes(leg));
-            const here = mainNet.get(`${q.ref}.${turn && pair ? pair[1 - pair.indexOf(leg)] : leg}`);
+            const here = mainNet.get(`${q.ref}.${placed(p, q, turn && pair ? pair[1 - pair.indexOf(leg)] : leg)}`);
             n += net.filter((x) => x.to && refOf(x.from) !== p.ref && here !== undefined && mainNet.get(x.to) === here).length;
           }
         }
@@ -542,7 +598,8 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
   const layout: SchematicLayout = { parts: { ...(a.layout?.parts ?? {}) }, ...(a.layout?.sides ? { sides: { ...a.layout.sides } } : {}), ...(a.layout?.units ? { units: { ...a.layout.units } } : {}), ...(a.layout?.symbols ? { symbols: { ...a.layout.symbols } } : {}), seen: { ...a.layout?.seen } };
   const spots = new Set(Object.values(layout.parts).map((s) => `${s.x},${s.y}`));
   for (const p of b.parts) {
-    const ref = refFor.get(p.ref)!;
+    const ref = refFor.get(p.ref);
+    if (!ref) continue;
     const at = b.layout?.parts[p.ref];
     if (at && !layout.parts[ref]) {
       let y = at.y;

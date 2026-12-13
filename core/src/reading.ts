@@ -18,7 +18,7 @@ import { isLogicChip, isObject, labelAgrees, labelNames, listed, matchPart, norm
 import { powerFor } from './power.ts';
 import { groupSymbols, isGateName } from './symbols.ts';
 import type { DrawnUnit } from './symbols.ts';
-import { capacitorValue, DECIMAL_COMMA, parseValue } from './values.ts';
+import { capacitorValue, DECIMAL_COMMA, parseValue, resistorValue, UNIT } from './values.ts';
 
 export const READING_FORMAT = 'circuitplan/reading@0';
 
@@ -123,7 +123,7 @@ const COLLECTOR: Record<string, string> = { C: '+', COLLECTOR: '+', E: '-', EMIT
 // "10uF" -> "10u", "4.7 kΩ" -> "4.7k", "10µ" -> "10u", "1 mH" -> "1m". Anything else is kept as printed so
 // the Check screen shows exactly what was read.
 export function normalizeValue(raw: string): string {
-  const s = raw.trim().replace(/\s+/g, '').replace(DECIMAL_COMMA, '$1.$2').replace(/[µμ]/g, 'u').replace(/(ohms?|Ω|F|H)$/i, '').replace(/^\./, '0.');
+  const s = raw.trim().replace(/\s+/g, '').replace(DECIMAL_COMMA, '$1.$2').replace(/[µμ]/g, 'u').replace(UNIT, '').replace(/^\./, '0.');
   return parseValue(s) === undefined ? raw.trim() : s;
 }
 
@@ -408,7 +408,7 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
       }
       if (part.unsure && part.partNumber) flag(`The part number of ${ref} was hard to read (read as ${part.partNumber}). Check it.`);
     } else if (part.value) {
-      const printed = kind === 'capacitor' || kind === 'capacitor-polarized' ? capacitorValue(part.value) : part.value;
+      const printed = kind === 'capacitor' || kind === 'capacitor-polarized' ? capacitorValue(part.value) : kind === 'resistor' ? resistorValue(part.value) : part.value;
       out.value = kind === 'led' ? printed.toLowerCase() : normalizeValue(printed);
       if (part.unsure) flag(`The value of ${ref} was hard to read (read as ${part.value}). Check it.`);
     }

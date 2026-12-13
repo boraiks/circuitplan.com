@@ -11,6 +11,7 @@ import { electricalChecks } from '../core/src/checks.ts';
 import type { CheckResult } from '../core/src/checks.ts';
 import { CIRCUIT_FORMAT, PART_KINDS } from '../core/src/circuit.ts';
 import type { Circuit, Doubt, PartKind } from '../core/src/circuit.ts';
+import { askUnusual } from '../core/src/compare.ts';
 import { ImportError, importSchematic, LARGEST_FILE } from '../core/src/import.ts';
 import { matchPart } from '../core/src/naming.ts';
 import { isModelFile, isNetlistFile } from '../core/src/spice.ts';
@@ -654,7 +655,7 @@ function importOne(args: Obj, catalog: Catalog) {
         refuse('The reading must be a JSON object.');
       }
     }
-    return imported('photo', checkReading(reading, catalog));
+    return imported('photo', askUnusual(checkReading(reading, catalog)));
   }
   if (typeof args.text !== 'string' || !args.text.trim()) refuse('Give the schematic file in "text" and its name in "name", or a reading of a photo in "reading".');
   const name = typeof args.name === 'string' && args.name.trim() ? args.name.trim() : guessName(args.text as string);

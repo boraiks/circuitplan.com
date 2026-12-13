@@ -1,5 +1,5 @@
 // Reads component values the way they are written on schematics:
-// "470", "4k7", "4.7k", "1M", "2R2", "10u", "10µF", "100n", "22pF", "470Ω", "1mH".
+// "470", "4k7", "4.7k", "1M", "2R2", "10E", "1meg", "10u", "10µF", "100n", "22pF", "470Ω", "1mH".
 // Returns the value in base units (ohms, farads or henries), or undefined if it can't be read.
 
 const MULTIPLIERS: Record<string, number> = {
@@ -11,6 +11,7 @@ const MULTIPLIERS: Record<string, number> = {
   m: 1e-3,
   R: 1,
   r: 1,
+  E: 1,
   k: 1e3,
   K: 1e3,
   M: 1e6,
@@ -46,14 +47,23 @@ const RATED = /^\s*(.*\S)\s*[\s,/]\s*\d+(?:[.,]\d+)?\s*V(?:DC)?\s*$/i;
 const RATED_JOINED = /^\s*(.*[a-zµμ])\d+(?:[.,]\d+)?\s*V(?:DC)?\s*$/i;
 
 // A capacitor written the old American way: MF or MFD for microfarads, MMF or MMFD for picofarads,
-// and a bare M for MF, since no capacitor is megafarads. "22M" is 22u. A small m stays milli.
+// and a bare M for MF, since no capacitor is megafarads. "22M" is 22u. A small m stays milli. PF
+// in capitals is picofarads, and KPF a thousand of them: "1KPF" is 1n.
 // A voltage rating after the value is left out.
 export function capacitorValue(text: string): string {
   const rated = RATED.exec(text) ?? RATED_JOINED.exec(text);
   const value = rated && /\d/.test(rated[1]) ? rated[1] : text;
-  const m = /^\s*(\d+(?:[.,]\d+)?|[.,]\d+)\s*(MMFD|MMF|MFD|MF|M)\s*$/i.exec(value);
+  const m = /^\s*(\d+(?:[.,]\d+)?|[.,]\d+)\s*(MMFD|MMF|MFD|MF|M|KPF|PF)\s*$/i.exec(value);
   if (!m || m[2] === 'm') return value;
-  return `${m[1]}${/^MM/i.test(m[2]) ? 'p' : 'u'}`;
+  return `${m[1]}${/^MM|^PF/i.test(m[2]) ? 'p' : /^KPF/i.test(m[2]) ? 'n' : 'u'}`;
+}
+
+// A resistor's power rating written after its value: "100R 1W", "470Ω 1/4W", "1k/0.5W". The
+// rating is no part of the value.
+const WATTS = /^\s*(.*?\S)\s*[\s,/]\s*(?:\d+\/\d+|\d+(?:[.,]\d+)?)\s*W\s*$/i;
+export function resistorValue(text: string): string {
+  const rated = WATTS.exec(text);
+  return rated && /\d/.test(rated[1]) ? rated[1] : text;
 }
 
 // A value that a part of this kind can have: a 22M capacitor can't be, a 22M resistor can. A
@@ -70,6 +80,16 @@ export function plausibleValue(kind: string, value: string): boolean {
   return !range || v === undefined || (v >= range[0] && v <= range[1]);
 }
 
+// The value a capacitor more likely has where the one read is unusual for it: an electrolytic in
+// nanofarads or picofarads, or any capacitor in millifarads, is taken for microfarads ("470n" ->
+// "470u", "4m7" -> "4u7"), as a handwritten µ is read as n or m. Undefined where the value is usual.
+export function usualCapacitance(kind: string, value: string): string | undefined {
+  const odd = kind === 'capacitor-polarized' ? 'pnm' : kind === 'capacitor' ? 'm' : '';
+  const m = /^(\d+(?:\.\d+)?|\.\d+)([pnm])(\d*)$/.exec(value.trim());
+  if (!m || !odd.includes(m[2]) || parseValue(value) === undefined) return undefined;
+  return `${m[1]}u${m[3]}`;
+}
+
 // A number with no letter for its unit: "0.1", ".01", "100".
 export const withoutUnit = (text: string): boolean => /^(\d+(?:\.\d+)?|\.\d+)$/.test(text.trim().replace(/\s+/g, '').replace(DECIMAL_COMMA, '$1.$2'));
 
@@ -79,8 +99,8 @@ export const capacitance = (value: string | undefined): number | undefined => (!
 
 // A resistor's, capacitor's or inductor's value as a SPICE simulator reads it, where case doesn't
 // matter: M and m are milli and MEG is mega, F is femto, and a unit after the letter is left out
-// (10uF, 1kohm). A value CircuitPlan reads the same way stays as written; any other is written
-// with the letters CircuitPlan reads: 10M as 10m, 1MEG as 1M, 1e-6 as 1u. A number without a
+// (10uF, 1kohm). A value CircuitPlan reads the same way stays as written, but for MEG; any other
+// is written with the letters CircuitPlan reads: 10M as 10m, 1MEG as 1M, 1e-6 as 1u. A number without a
 // letter stays as it is. Undefined for anything that isn't a number.
 const SPICE_SCALE: Record<string, number> = { t: 1e12, g: 1e9, meg: 1e6, k: 1e3, '': 1, m: 1e-3, u: 1e-6, µ: 1e-6, μ: 1e-6, n: 1e-9, p: 1e-12, f: 1e-15 };
 const WRITTEN: [number, string][] = [
@@ -103,7 +123,7 @@ export function spiceValue(text: string): string | undefined {
   if (plain && !scale && !/e/i.test(num)) return num;
   const v = Number(num) * SPICE_SCALE[scale!.toLowerCase()];
   if (!Number.isFinite(v)) return undefined;
-  const ours = parseValue(s);
+  const ours = scale!.toLowerCase() === 'meg' ? undefined : parseValue(s);
   if (ours !== undefined && Math.abs(ours - v) <= 1e-9 * Math.abs(v)) return s;
   if (v === 0) return '0';
   const [size, letter] = WRITTEN.find(([n]) => Math.abs(v) >= n * 0.9999999) ?? WRITTEN.at(-1)!;
@@ -114,20 +134,28 @@ export function spiceValue(text: string): string | undefined {
 // may be a thousand.
 export const DECIMAL_COMMA = /^(\d+),(\d{1,2})(?!\d)/;
 
+// The unit after a value: "Ω" (either sign for it), "kohm", "F", "H".
+export const UNIT = /(ohms?|[Ω\u2126]|F|H)$/i;
+
 export function parseValue(text: string): number | undefined {
   let s = text.trim().replace(/\s+/g, '').replace(DECIMAL_COMMA, '$1.$2');
-  s = s.replace(/(ohms?|Ω|F|H)$/i, '');
+  s = s.replace(UNIT, '');
   if (s === '') return undefined;
 
-  // "4k7" style: the multiplier letter stands where the decimal point would be.
-  const infix = /^(\d+)([pnuµμmRrkKMG])(\d+)$/.exec(s);
+  // "1meg": mega, as SPICE writes it.
+  const meg = /^(\d+(?:\.\d+)?|\.\d+)meg$/i.exec(s);
+  if (meg) return Number(meg[1]) * 1e6;
+
+  // "4k7" style: the multiplier letter stands where the decimal point would be. E stands for ohms
+  // as R does: "10E", "4E7".
+  const infix = /^(\d+)([pnuµμmRrEkKMG])(\d+)$/.exec(s);
   if (infix) {
     const [, whole, letter, frac] = infix;
     return Number(`${whole}.${frac}`) * MULTIPLIERS[letter];
   }
 
   // ".01uF": American schematics leave out the 0 before the point.
-  const plain = /^(\d+(?:\.\d+)?|\.\d+)([pnuµμmRrkKMG])?$/.exec(s);
+  const plain = /^(\d+(?:\.\d+)?|\.\d+)([pnuµμmRrEkKMG])?$/.exec(s);
   if (!plain) return undefined;
   const [, num, letter] = plain;
   return Number(num) * (letter ? MULTIPLIERS[letter] : 1);

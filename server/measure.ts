@@ -1,7 +1,8 @@
 // How well are real photos read? Each photo in a folder is read the way the site reads it (the
 // same prompt, models and steps: server/read.ts and core/src/read-flow.ts), and what came out is
 // compared with an answer written by hand. Reads cost money, so nothing is sent without --yes.
-// What was read is kept beside the photos, so scoring it again costs nothing.
+// What was read is kept beside the photos, so scoring it again costs nothing: npm run replay does
+// that without writing anything (server/replay.ts).
 //
 //   npm run measure -- <folder>                 what would be read, and about what it costs
 //   npm run measure -- <folder> --yes           read the photos not read yet, then score them all
@@ -49,17 +50,17 @@ import { extname, join, resolve } from 'node:path';
 import { parseArgs, parseEnv } from 'node:util';
 import type { Circuit } from '../core/src/circuit.ts';
 import { createCatalog } from '../core/src/catalog.ts';
-import { seenOnce } from '../core/src/compare.ts';
 import { readSchematic } from '../core/src/read-flow.ts';
-import type { ReadOutcome, Readers, Turn } from '../core/src/read-flow.ts';
+import type { ReadOutcome, Turn } from '../core/src/read-flow.ts';
 import { READING_PROMPT } from '../core/src/reading-prompt.ts';
 import type { Look, ReadAnswer } from './protocol.ts';
 import { geminiLook, geminiLooks } from './gemini.ts';
 import type { GeminiEnv, GeminiUsage } from './gemini.ts';
 import { handleRead, looksFrom } from './read.ts';
 import type { ReadEnv } from './read.ts';
-import { awaitsFirstSight, carried, firstSightOf, parseAnswer, score } from './score.ts';
-import type { FirstSight } from './score.ts';
+import { NotRead, PHOTO, readersFor, scoreRead } from './replay.ts';
+import type { Kept, Usage } from './replay.ts';
+import { awaitsFirstSight, carried, firstSightOf, parseAnswer } from './score.ts';
 
 const root = new URL('../', import.meta.url);
 const catalog = createCatalog(
@@ -85,31 +86,6 @@ const PER_MILLION: Record<string, { input: number; cacheRead: number; cacheWrite
 // are kept in the folder.
 const TYPICAL: { input: number; cacheWrite: number; output: Record<Look, number> } = { input: 2550, cacheWrite: 3860, output: { 0: 400, 1: 7000, 2: 7000, 3: 6200 } };
 
-interface Usage {
-  look: Look;
-  // Set for a look at the picture turned this far.
-  turn?: Turn;
-  model: string;
-  input: number;
-  cacheRead: number;
-  cacheWrite: number;
-  output: number;
-}
-
-// What is kept of a photo's reads in <folder>/.reads/<photo>.json.
-interface Kept {
-  prompt: string;
-  photo: { width: number; height: number };
-  looks: Partial<Record<Look, unknown>>;
-  // The looks at the picture turned upright, where the first looks found the page turned.
-  turned?: { turn: Turn; looks: Partial<Record<Look, unknown>> };
-  usage: Usage[];
-  // The code the photo was first read with (codeId), set on its first read only, and its first sight.
-  code?: string;
-  firstSight?: FirstSight;
-}
-
-const PHOTO = /\.(jpe?g|png|webp|bmp|gif|tiff?|heic|heif)$/i;
 const promptId = createHash('sha256').update(READING_PROMPT).digest('hex').slice(0, 12);
 // Everything that turns a picture into a scored circuit: the reading code, the parts list, the
 // scoring and this file.
@@ -122,6 +98,7 @@ const codeId = (() => {
     'server/gemini.ts',
     'server/protocol.ts',
     'server/measure.ts',
+    'server/replay.ts',
     'server/score.ts',
   ].sort();
   for (const f of files) hash.update(f).update('\0').update(readFileSync(new URL(f, root))).update('\0');
@@ -203,11 +180,6 @@ function prepare(file: string, out: string, turn?: Turn): { width: number; heigh
 
 // --- Reading -----------------------------------------------------------------------------------
 
-// A look that isn't kept and may not be bought. Named like a cancel, so readSchematic() stops.
-class NotRead extends Error {
-  name = 'AbortError';
-}
-
 async function lookNow(look: Look, picture: string, env: ReadEnv, usage: Usage[], turn?: Turn): Promise<unknown> {
   const request = new Request('http://localhost/api/read', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ image: picture, look }) });
   const response = await handleRead(request, env, {
@@ -258,31 +230,6 @@ interface Provider {
 function providerFor(gemini: boolean, env: ReadEnv & GeminiEnv): Provider {
   if (gemini) return { looks: geminiLooks(env), key: env.GEMINI_API_KEY, keyName: 'GEMINI_API_KEY', look: (n, p, u, t) => geminiNow(n, p, env, u, t), reads: '.reads-gemini', results: 'results-gemini.md' };
   return { looks: looksFrom(env), key: env.ANTHROPIC_API_KEY, keyName: 'ANTHROPIC_API_KEY', look: (n, p, u, t) => lookNow(n, p, env, u, t), reads: '.reads', results: 'results.md' };
-}
-
-// picture: the picture as sent, turned clockwise this far if a turn is given.
-function readersFor(kept: Kept, buy: boolean, picture: (turn?: Turn) => string, provider: Provider): Readers {
-  const lookFrom = (looks: Partial<Record<Look, unknown>>, turn?: Turn) => (n: Look) => async () => {
-    if (n in looks) return looks[n];
-    if (!buy) throw new NotRead(`look ${n}${turn ? ` at the page turned ${turn}°` : ''} is not kept`);
-    const raw = await provider.look(n, picture(turn), kept.usage, turn);
-    looks[n] = raw;
-    return raw;
-  };
-  const readers = (looks: Partial<Record<Look, unknown>>, photo: Kept['photo'], turn?: Turn): Readers => {
-    const look = lookFrom(looks, turn);
-    return { first: look(1), twin: look(2), second: look(3), photo };
-  };
-  return {
-    ...readers(kept.looks, kept.photo),
-    // Reads kept from before there was a quick look go on without one.
-    orient: buy || 0 in kept.looks ? lookFrom(kept.looks)(0) : undefined,
-    turned: (turn) => {
-      if (kept.turned?.turn !== turn) kept.turned = { turn, looks: {} };
-      const { width, height } = kept.photo;
-      return readers(kept.turned.looks, turn === 180 ? { width, height } : { width: height, height: width }, turn);
-    },
-  };
 }
 
 const circuitText = (c: Circuit) => [
@@ -382,7 +329,7 @@ async function main() {
     try {
       if (fresh) pictureFor();
       const started = Date.now();
-      outcome = await readSchematic(readersFor(record, buy, pictureFor, provider), catalog);
+      outcome = await readSchematic(readersFor(record, buy ? (n, turn) => provider.look(n, pictureFor(turn), record.usage, turn) : undefined), catalog);
       if (fresh) waited = Math.round((Date.now() - started) / 1000);
     } catch (e) {
       const said = String((e as { stderr?: unknown }).stderr ?? '').trim().split(/\r?\n/)[0];
@@ -407,14 +354,14 @@ async function main() {
       row += ' - | - | - | - | - | - |';
     } else {
       const { answer, warnings } = parseAnswer(JSON.parse(readFileSync(answerFile, 'utf8')), catalog);
-      const s = score(outcome.circuit, answer, catalog, seenOnce(outcome.notes));
+      const s = scoreRead(outcome, answer, catalog);
       totals = { photos: totals.photos + 1, parts: totals.parts + s.parts.length, partsAfter: totals.partsAfter + s.partsAfter, wires: totals.wires + s.wiresWrong, wiresAfter: totals.wiresAfter + s.wiresWrongAfter };
       const crossings = s.asked.filter((q) => q.crossing).length;
       const caught = s.asked.filter((q) => q.keep === false).length;
       for (const w of warnings) lines.push(`Warning: ${w}`);
       lines.push(`Parts: ${s.partsRight} of ${answer.parts.length} right${s.parts.length ? '' : '.'}`);
       for (const p of s.parts) lines.push(`- ${p}`);
-      if (s.partsAsked) lines.push(`Parts asked about on the Check screen (only one read saw them): ${s.partsAsked}, ${s.partsCaught} of them not on the drawing. Part errors left: ${s.partsAfter}`);
+      if (s.partsAsked || s.valuesAsked) lines.push(`Asked about on the Check screen: ${s.partsAsked} parts only one read saw, ${s.valuesAsked} values to pick; ${s.partsCaught} of them caught a mistake. Part errors left: ${s.partsAfter}`);
       lines.push(`Wire errors before the questions: ${s.wiresWrong}`);
       for (const w of s.wires) lines.push(`- ${w}`);
       for (const w of s.supplies) lines.push(`- ${w}`);

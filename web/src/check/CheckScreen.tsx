@@ -96,7 +96,8 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const separate = useMemo(() => circuitsIn(circuit), [circuit]);
   const [both, setBoth] = useState(false);
   const [onAdapter, setOnAdapter] = useState<string[]>([]);
-  // A value or a supply voltage the two reads saw differently, while it is still one of the two.
+  // A value or a supply voltage the two reads saw differently, or a value unusual for its part,
+  // while it is still one of the two.
   const [answered, setAnswered] = useState<string[]>([]);
   const twoWays = readTwoWays(notes ?? []).filter((d) => {
     if (answered.includes(d.note)) return false;
@@ -482,7 +483,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           <div key={d.note} className="doubt" role="alert">
             <div>
               <strong>{circuit.parts.some((p) => p.ref === d.name) ? `Which value is ${d.name}?` : `Which voltage is ${d.name}?`}</strong>
-              <div>The two reads of your photo saw it differently. Pick the one your schematic shows.</div>
+              <div>{d.unusual ? `${d.seen[0]} is unusual for ${d.unusual}.` : 'The two reads of your photo saw it differently.'} Pick the one your schematic shows.</div>
             </div>
             <div className="doubt-actions">
               {d.seen.map((s) => (

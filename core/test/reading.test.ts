@@ -228,6 +228,24 @@ test('values are tidied the way the value reader understands them', () => {
   assert.equal(normalizeValue('big'), 'big');
 });
 
+test('values copied from a drawing as a model may write them are read, with a rating left out', () => {
+  assert.deepEqual(['4.7K Ω', '10 kΩ', '1k5Ω', '2.2 µF', '0,1µF', '10Ω', '10E', '4E7', '1meg'].map(normalizeValue), ['4.7K', '10k', '1k5', '2.2u', '0.1u', '10', '10E', '4E7', '1meg']);
+  const read = checkReading(
+    tiny(
+      [{ pins: [{ ref: 'C1' }, { ref: 'R2' }, { ref: 'C2' }, { ref: 'R1' }] }],
+      [
+        { ref: 'C1', kind: 'capacitor', value: '100 nF/50V', x: 0, y: 0 },
+        { ref: 'C2', kind: 'capacitor', value: '20PF', x: 100, y: 0 },
+        { ref: 'R2', kind: 'resistor', value: '100Ω 1W', x: 200, y: 0 },
+      ],
+    ),
+    catalog,
+  );
+  assert.deepEqual(['C1', 'C2', 'R2'].map((ref) => read.circuit.parts.find((p) => p.ref === ref)?.value), ['100n', '20p', '100']);
+  // Not a value, and so kept as read.
+  assert.deepEqual(['2.2k2', 'RL', '10k log', '100K-'].map(normalizeValue), ['2.2k2', 'RL', '10k log', '100K-']);
+});
+
 test('ground counts as 0 V even when no supply was listed for it', () => {
   const reading: Reading = {
     parts: [{ ref: 'R1', kind: 'resistor', value: '1k', x: 0, y: 0 }, { ref: 'R2', kind: 'resistor', value: '1k', x: 100, y: 0 }],

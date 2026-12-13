@@ -4,7 +4,7 @@ import { createCatalog } from '../../core/src/catalog.ts';
 import { CIRCUIT_FORMAT } from '../../core/src/circuit.ts';
 import type { Circuit, Doubt, Part } from '../../core/src/circuit.ts';
 import { loadCatalogEntries } from '../../core/test/helpers.ts';
-import { awaitsFirstSight, carried, firstSightOf, parseAnswer, score } from '../score.ts';
+import { awaitsFirstSight, carried, firstSightOf, parseAnswer, questionsIn, score } from '../score.ts';
 import type { Score } from '../score.ts';
 
 const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
@@ -185,13 +185,31 @@ test('an extra part the Check screen asks about is gone once answered; one nobod
   assert.match(s.parts.join('\n'), /extra part R2 .*\(asked about\)/);
 });
 
+test('a value the Check screen asks to pick is right once answered where the drawn one is a choice', () => {
+  const caps = (c1: string): Part[] => [{ ref: 'C1', kind: 'capacitor-polarized', value: c1 }, { ref: 'C2', kind: 'capacitor-polarized', value: '10u' }, r('R1')];
+  const nets = { A: ['R1.1', 'C1.+', 'C2.+'], B: ['R1.2', 'C1.-', 'C2.-'] };
+  const drawn = answer(caps('470u'), nets);
+  const read = reading(caps('470n'), nets);
+  const s = score(read, drawn, catalog, [], [{ name: 'C1', seen: ['470n', '470u'] }, { name: 'C2', seen: ['10u', '10m'] }]);
+  assert.deepEqual([s.parts.length, s.valuesAsked, s.partsCaught, s.partsAfter, s.valuesRight], [1, 2, 1, 0, ['C2']]);
+  assert.match(s.parts[0], /C1: value 470n, is 470u \(asked about\)/);
+  // Neither choice is the drawn value: still wrong after.
+  assert.equal(score(read, drawn, catalog, [], [{ name: 'C1', seen: ['470n', '470m'] }]).partsAfter, 1);
+  // The questions in a read's notes, while the part still has one of the values.
+  const notes = ['C1 was read as 470n, which is unusual for an electrolytic capacitor; it may be 470u. Check it.', 'C2 was read as 1u once and 2u once; 1u is used. Check it.', 'Only one of the two reads saw R1. Remove it if it isn\'t on your schematic.'];
+  const asked = questionsIn(read, notes);
+  assert.deepEqual([asked.parts, asked.values.map((v) => [v.name, ...v.seen])], [['R1'], [['C1', '470n', '470u']]]);
+});
+
 test('a first sight is taken once, from the first read, with the code it was read with', () => {
   const doubt = { pins: ['U1.1A', 'U1.1B'] } as unknown as Doubt;
   const scored = (wires: number, caught = 0): Score => ({
     parts: [],
     partsRight: 0,
     partsAsked: 0,
+    valuesAsked: 0,
     partsCaught: 0,
+    valuesRight: [],
     partsAfter: 0,
     wires: [],
     wiresWrong: wires,

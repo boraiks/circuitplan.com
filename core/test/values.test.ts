@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { capacitance, capacitorValue, parseValue, plausibleValue, spiceValue, withoutUnit } from '../src/values.ts';
+import { capacitance, capacitorValue, parseValue, plausibleValue, resistorValue, spiceValue, usualCapacitance, withoutUnit } from '../src/values.ts';
 
 const close = (actual: number | undefined, expected: number) => {
   assert.ok(actual !== undefined, `expected ${expected}, got undefined`);
@@ -50,10 +50,40 @@ test('rejects what it cannot read', () => {
   assert.equal(parseValue('k1'), undefined);
   assert.equal(parseValue('.'), undefined);
   assert.equal(parseValue('1.'), undefined);
+  for (const junk of ['2.2k2', 'E', 'RE', '1e-6', 'meg', '1megk', '100K-', '-Ω', '10k log']) assert.equal(parseValue(junk), undefined, junk);
+});
+
+test('reads values written with a space, a unit or another mark for ohms', () => {
+  close(parseValue('4.7K Ω'), 4700);
+  close(parseValue('10 kΩ'), 10000);
+  close(parseValue('1k5Ω'), 1500);
+  close(parseValue('10Ω'), 10);
+  close(parseValue('2.2 µF'), 2.2e-6);
+  close(parseValue('0,1µF'), 0.1e-6);
+  // E for ohms, as R: 10E, 4E7. Mega as SPICE writes it: 1meg.
+  close(parseValue('10E'), 10);
+  close(parseValue('4E7'), 4.7);
+  close(parseValue('1meg'), 1e6);
+  close(parseValue('2.2MEG'), 2.2e6);
+});
+
+test("a resistor's power rating is no part of its value", () => {
+  assert.deepEqual(['100R 1W', '100Ω 1W', '470 1/4W', '1k/0.5W', '4k7 0,25W', '10k', '2W'].map(resistorValue), ['100R', '100Ω', '470', '1k', '4k7', '10k', '2W']);
+});
+
+test('an electrolytic read in nanofarads or picofarads, or any capacitor in millifarads, more likely is microfarads', () => {
+  assert.deepEqual(['470n', '4n7', '100p', '470m', '0.47n'].map((v) => usualCapacitance('capacitor-polarized', v)), ['470u', '4u7', '100u', '470u', '0.47u']);
+  assert.deepEqual(['470m', '4m7'].map((v) => usualCapacitance('capacitor', v)), ['470u', '4u7']);
+  // Usual values, a value without its unit, and what isn't a value ask nothing.
+  for (const [kind, value] of [['capacitor', '470n'], ['capacitor', '22p'], ['capacitor-polarized', '470u'], ['capacitor-polarized', '470'], ['capacitor-polarized', '1.037'], ['capacitor-polarized', 'big'], ['resistor', '470m'], ['inductor', '1m']]) {
+    assert.equal(usualCapacitance(kind, value), undefined, `${kind} ${value}`);
+  }
 });
 
 test('a capacitor written the old way: MF and MFD are microfarads, MMF picofarads, and M alone is MF', () => {
   assert.deepEqual(['22M', '10MFD', '.01 mfd', '4,7MF', '100MMF', '22m', '22uF', '470'].map(capacitorValue), ['22u', '10u', '.01u', '4,7u', '100p', '22m', '22uF', '470']);
+  // PF in capitals is picofarads, and KPF a thousand of them.
+  assert.deepEqual(['20PF', '470 PF', '1KPF', '22pF'].map(capacitorValue), ['20p', '470p', '1n', '22p']);
   // A voltage rating after the value is no part of it.
   assert.deepEqual(['10uF 16V', '100u/25V', '470µF,35V', '10uF16V', '22MFD 50 VDC', '16V', '4V7'].map(capacitorValue), ['10uF', '100u', '470µF', '10uF', '22u', '16V', '4V7']);
   assert.equal(plausibleValue('capacitor-polarized', '22M'), false);
