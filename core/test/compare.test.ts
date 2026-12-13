@@ -215,6 +215,10 @@ test('values: the main read wins with a note, and a value only one read made out
   const differ = compareReadings(main, result([{ ref: 'R1', kind: 'resistor', value: '10k' }, { ref: 'R2', kind: 'resistor' }], nets), catalog);
   assert.equal(differ.circuit.parts[0].value, '1k');
   assert.ok(differ.notes.some((n) => n.includes('R1 was read as 1k once and 10k once')));
+  // A value the part can't have loses to one it can; one without its unit is not known to be wrong.
+  const cap = (value: string) => result([{ ref: 'C1', kind: 'capacitor-polarized', value }], []);
+  assert.equal(compareReadings(cap('470F'), cap('470u'), catalog).circuit.parts[0].value, '470u');
+  assert.equal(compareReadings(cap('470'), cap('470u'), catalog).circuit.parts[0].value, '470');
 });
 
 test('a verified chip beats an unverified one, with its pins from the read that knew it', () => {

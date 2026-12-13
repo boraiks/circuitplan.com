@@ -66,3 +66,11 @@ test('catches missing and unreadable values, and a supply without a net', () => 
   assert.ok(found.includes('BAD_VALUE:C2'));
   assert.ok(found.includes('UNKNOWN_SUPPLY_NET'));
 });
+
+test('a capacitor value without its unit is no issue: it stays as written', () => {
+  const circuit = loadFixture('ne555-blinker');
+  for (const value of ['0.1', '.01', '100']) {
+    const c = { ...circuit, parts: circuit.parts.map((p) => (p.ref === 'C2' ? { ...p, value } : p)) };
+    assert.deepEqual(codes(c, production), [], value);
+  }
+});

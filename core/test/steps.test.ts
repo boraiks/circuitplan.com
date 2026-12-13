@@ -102,6 +102,15 @@ test('the guide opens with a counted parts list, like a flat-pack manual', () =>
   assert.ok(kit.some((k) => k.kind === 'supply' && k.label.includes('+9 V')));
 });
 
+test('a capacitor value without its unit is listed as written, not as farads', () => {
+  const blinker = loadFixture('ne555-blinker');
+  const circuit = { ...blinker, parts: blinker.parts.map((p) => (p.ref === 'C2' ? { ...p, value: '0.1' } : p)) };
+  const all = buildSteps(circuit, catalog, placeCircuit(circuit, catalog));
+  const kit = all[0].kit!.filter((k) => k.kind === 'capacitor' || k.kind === 'capacitor-polarized').map((k) => k.label);
+  assert.deepEqual(kit.sort(), ['0.1', '10 µF']);
+  assert.ok(all.some((s) => s.title === 'Place C2 (0.1)'));
+});
+
 test('every step that puts something in says what it needs', () => {
   const all = steps();
   for (const s of all.filter((x) => x.item)) assert.ok(s.need, s.title);

@@ -25,7 +25,7 @@ import { listed } from './naming.ts';
 import { bodyOf } from './packages.ts';
 import type { BesidePackage, PackageType } from './packages.ts';
 import type { Placement, PlacedJumper } from './place.ts';
-import { formatFarads, formatHenries, formatOhms, parseValue } from './values.ts';
+import { capacitance, formatFarads, formatHenries, formatOhms, parseValue } from './values.ts';
 
 // Jumpers: with flat wires, the jumper wires from a board beside the breadboard, after the parts.
 export type StepGroup = 'Kit' | 'Power' | 'Chips' | 'Wires' | 'Parts' | 'Jumpers' | 'Check';
@@ -96,8 +96,11 @@ function partItem(kind: string, value: string | undefined): KitItem {
     case 'resistor':
       return { kind, label: v !== undefined ? formatOhms(v) : (value ?? ''), count: 1, bands: v !== undefined ? resistorBands(v) : undefined };
     case 'capacitor':
-    case 'capacitor-polarized':
-      return { kind, label: v !== undefined ? formatFarads(v) : (value ?? ''), count: 1 };
+    case 'capacitor-polarized': {
+      // A value without its unit is listed as written.
+      const f = capacitance(value);
+      return { kind, label: f !== undefined ? formatFarads(f) : (value ?? ''), count: 1 };
+    }
     case 'inductor':
       return { kind, label: v !== undefined ? formatHenries(v) : (value ?? ''), count: 1 };
     case 'photoresistor':

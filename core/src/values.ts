@@ -56,7 +56,8 @@ export function capacitorValue(text: string): string {
   return `${m[1]}${/^MM/i.test(m[2]) ? 'p' : 'u'}`;
 }
 
-// A value that a part of this kind can have: a 22M capacitor can't be, a 22M resistor can.
+// A value that a part of this kind can have: a 22M capacitor can't be, a 22M resistor can. A
+// capacitor's value without its unit says nothing either way.
 const PLAUSIBLE: Partial<Record<string, [number, number]>> = {
   resistor: [0.01, 1e9],
   capacitor: [1e-13, 100],
@@ -65,9 +66,16 @@ const PLAUSIBLE: Partial<Record<string, [number, number]>> = {
 };
 export function plausibleValue(kind: string, value: string): boolean {
   const range = PLAUSIBLE[kind];
-  const v = parseValue(value);
+  const v = kind === 'capacitor' || kind === 'capacitor-polarized' ? capacitance(value) : parseValue(value);
   return !range || v === undefined || (v >= range[0] && v <= range[1]);
 }
+
+// A number with no letter for its unit: "0.1", ".01", "100".
+export const withoutUnit = (text: string): boolean => /^(\d+(?:\.\d+)?|\.\d+)$/.test(text.trim().replace(/\s+/g, '').replace(DECIMAL_COMMA, '$1.$2'));
+
+// A capacitor's value in farads. A number without its unit ("0.1", "100") is µF on one schematic
+// and pF on another, so it is not taken for farads: undefined, as for a value that can't be read.
+export const capacitance = (value: string | undefined): number | undefined => (!value || withoutUnit(value) ? undefined : parseValue(value));
 
 // "4,7k": a comma for the decimal point, as much of Europe writes it. "1,000" is left alone: it
 // may be a thousand.

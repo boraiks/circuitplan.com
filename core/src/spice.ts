@@ -11,7 +11,7 @@
 
 import type { ReadNet, ReadPart, ReadPin, ReadSupply } from './reading.ts';
 import { MODEL_FILES, NETLIST_FILES } from './files.ts';
-import { parseValue } from './values.ts';
+import { capacitance } from './values.ts';
 import { dcVolts, ImportError, supplyName, voltagesFrom } from './wires.ts';
 import type { DcSource, FileReading } from './wires.ts';
 
@@ -343,7 +343,7 @@ export function readSpice(files: SpiceFile[], stem: string): FileReading {
         const { value, param } = valueOf(args.slice(2).find((w) => !/^(tc|temp|m|ic|rser|rpar|cpar|lser)\w*=/i.test(w)) ?? args[2], params);
         if (param) valueParams.push(`${ref} (${param})`);
         const kind: ReadPart['kind'] = letter === 'R' ? 'resistor' : letter === 'C' ? 'capacitor' : 'inductor';
-        if (kind === 'capacitor' && value && (parseValue(value) ?? 0) >= 1e-6) big.push(ref);
+        if (kind === 'capacitor' && (capacitance(value) ?? 0) >= 1e-6) big.push(ref);
         add({ ref, kind, ...(value ? { value } : {}) }, [
           [plain[0], undefined],
           [plain[1], undefined],

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { capacitorValue, parseValue, plausibleValue } from '../src/values.ts';
+import { capacitance, capacitorValue, parseValue, plausibleValue, withoutUnit } from '../src/values.ts';
 
 const close = (actual: number | undefined, expected: number) => {
   assert.ok(actual !== undefined, `expected ${expected}, got undefined`);
@@ -60,4 +60,16 @@ test('a capacitor written the old way: MF and MFD are microfarads, MMF picofarad
   assert.equal(plausibleValue('capacitor-polarized', '22u'), true);
   assert.equal(plausibleValue('resistor', '22M'), true);
   assert.equal(plausibleValue('led', 'red'), true);
+});
+
+test('a capacitor value without its unit is not taken for farads', () => {
+  assert.deepEqual(['0.1', '.01', '100', '4,7'].map(withoutUnit), [true, true, true, true]);
+  assert.deepEqual(['100n', '0.1u', '10uF', '1F', '4k7', ''].map(withoutUnit), [false, false, false, false, false, false]);
+  assert.deepEqual(['0.1', '.01', '100', '', undefined].map(capacitance), [undefined, undefined, undefined, undefined, undefined]);
+  close(capacitance('100n'), 100e-9);
+  close(capacitance('0.1uF'), 0.1e-6);
+  close(capacitance('1F'), 1);
+  // Nor is it too big for a capacitor, as 470 F is.
+  assert.equal(plausibleValue('capacitor-polarized', '470'), true);
+  assert.equal(plausibleValue('capacitor-polarized', '470F'), false);
 });

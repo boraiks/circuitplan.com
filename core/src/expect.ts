@@ -5,7 +5,7 @@
 import type { Circuit } from './circuit.ts';
 import { compareRefs } from './mounting.ts';
 import { listed } from './naming.ts';
-import { parseValue } from './values.ts';
+import { capacitance, parseValue } from './values.ts';
 
 export type LedBehaviour =
   | { kind: 'on' }
@@ -65,7 +65,8 @@ export function expected(c: Circuit): Expected {
     // The control pin may only have its small capacitor to ground.
     if (cont && rest(cont, [`${ref}.CONT`]).some((p) => partOf(p)?.kind !== 'capacitor' || voltsOf(netOf(other(p))) !== 0)) return undefined;
 
-    const [ra, rb, farads] = [partOf(raEnd)!, partOf(rbEnd)!, c1].map((p) => parseValue(p.value ?? ''));
+    const [ra, rb] = [partOf(raEnd)!, partOf(rbEnd)!].map((p) => parseValue(p.value ?? ''));
+    const farads = capacitance(c1.value);
     if (!ra || !rb || !farads) return undefined;
     return { high: 0.693 * (ra + rb) * farads, low: 0.693 * rb * farads, volts };
   }

@@ -6,7 +6,7 @@ import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.j
 import { resistorBands } from '../../../core/src/bands.ts';
 import type { BandColor } from '../../../core/src/bands.ts';
 import type { PartKind } from '../../../core/src/circuit.ts';
-import { parseValue } from '../../../core/src/values.ts';
+import { capacitance, parseValue } from '../../../core/src/values.ts';
 import { BEAD, DISC, dippedBody } from './ceramic.ts';
 import type { ModelKit } from './kit.ts';
 import type { LegMaterial } from './legs.ts';
@@ -35,9 +35,10 @@ const COIL_HEX = 0x4fa89c;
 export const LED_HEX: Record<string, number> = { red: 0xe0302a, green: 0x2fa84a, yellow: 0xf0c419, blue: 0x2f63c9, white: 0xf0f0ea };
 
 // How a capacitance is printed on a part: "10µF" on an electrolytic,
-// the three-digit picofarad code ("103" = 10 x 10^3 pF) on a ceramic disc.
+// the three-digit picofarad code ("103" = 10 x 10^3 pF) on a ceramic disc. A value without its
+// unit is printed as written.
 export function capacitanceText(value: string | undefined): string {
-  const f = parseValue(value ?? '');
+  const f = capacitance(value);
   if (f === undefined) return value ?? '';
   const trim = (n: number) => String(Number(n.toPrecision(3)));
   if (f >= 1e-6) return `${trim(f * 1e6)}µF`;
@@ -46,7 +47,7 @@ export function capacitanceText(value: string | undefined): string {
 }
 
 function ceramicCode(value: string | undefined): string {
-  const f = parseValue(value ?? '');
+  const f = capacitance(value);
   if (f === undefined) return value ?? '';
   const pf = f * 1e12;
   if (pf < 100) return String(Math.round(pf));

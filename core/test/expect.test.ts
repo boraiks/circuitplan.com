@@ -49,6 +49,8 @@ test('nothing is said when it is not certain', () => {
   silent({ ...base, supplies: [{ net: 'VCC', volts: 4.6 }, { net: 'GND', volts: 0 }] });
   // The LED the wrong way round.
   silent(nets((n, p) => p.map((x) => (x === 'D1.A' ? 'D1.K' : x === 'D1.K' ? 'D1.A' : x))));
+  // A timing capacitor whose value has no unit, which may be µF or pF.
+  silent(change(base, 'C1', '10'));
   // A reversed timing capacitor.
   silent(nets((n, p) => p.map((x) => (x === 'C1.+' ? 'C1.-' : x === 'C1.-' ? 'C1.+' : x))));
 });
