@@ -51,6 +51,11 @@ export function importSchematic(files: OpenedFile[], catalog: Catalog): ReadingR
     if (e instanceof ReadingError) throw new ImportError([...read.flags, ...left, e.message].join(' '));
     throw e;
   }
+  // A file is no photo: its parts are drawn as any circuit's are, not after where they sat in it.
+  if (result.circuit.layout?.scale) {
+    const { scale: _, ...layout } = result.circuit.layout;
+    result = { ...result, circuit: { ...result.circuit, layout } };
+  }
   return {
     ...result,
     notes: [...read.flags, ...read.notes, ...result.notes],

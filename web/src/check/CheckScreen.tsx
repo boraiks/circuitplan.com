@@ -24,7 +24,7 @@ import { PartSteps, PhotoSheet } from './PhotoSheet.tsx';
 import type { Look, Photo } from './PhotoSheet.tsx';
 import type { PartGeo } from './schematic.ts';
 import { Schematic } from './Schematic.tsx';
-import { inPhotoOrder, seenAll, seenAt, seenNear } from './seen.ts';
+import { inPhotoOrder, seenAll, seenAt, seenNear, stackedBetter } from './seen.ts';
 import type { Spot } from './seen.ts';
 import { UndoRedo } from './UndoRedo.tsx';
 import { useEditor } from './useEditor.ts';
@@ -273,7 +273,22 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     if (selection && isUpright()) window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [selection]);
 
-  const stacked = !!photo && photo.width > photo.height * 1.45;
+  // The photo and the drawing one above the other, or side by side: whichever shows the smaller of
+  // the two bigger, by their shapes and the room there is. The drawing's shape is taken as it was
+  // first drawn, so that moving a part doesn't rearrange the screen.
+  const sheets = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState<{ w: number; h: number }>();
+  useLayoutEffect(() => {
+    const el = sheets.current;
+    if (!el) return;
+    const measure = () => el.clientWidth && el.clientHeight && setRoom((was) => (was?.w === el.clientWidth && was.h === el.clientHeight ? was : { w: el.clientWidth, h: el.clientHeight }));
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  const [drawnShape] = useState(() => (drawing.ink.maxX - drawing.ink.minX + 24) / Math.max(1, drawing.ink.maxY - drawing.ink.minY + 24));
+  const stacked = !!photo && (room ? stackedBetter(photo.width / photo.height, drawnShape, room) : photo.width > photo.height * 1.45);
 
   const savePart = () => {
     const fixed = ed.fixing ? drawing.parts.find((g) => g.key === ed.fixing) : undefined;
@@ -419,7 +434,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
             </div>
           )}
         </div>
-        <div className="sheets" data-views={shownViews} data-stacked={stacked ? '' : undefined}>
+        <div ref={sheets} className="sheets" data-views={shownViews} data-stacked={stacked ? '' : undefined}>
           {photo && shownViews !== 'drawing' && (
             <PhotoSheet photo={photo} look={look} onTap={joining ? undefined : tapPhoto}>
               {/* Only where something was seen in the photo. */}

@@ -60,3 +60,15 @@ export function seenNear(pieces: { key: string; at: Spot; reach: number }[], tap
   }
   return best?.key;
 }
+
+// Whether the photo and the drawing are shown bigger one above the other than side by side, in a
+// place `room` big: the smaller of the two as big as can be. Shapes are width over height.
+export function stackedBetter(photo: number, drawing: number, room: { w: number; h: number }): boolean {
+  // How much of a w by h place a picture of that shape covers.
+  const area = (shape: number, w: number, h: number) => {
+    const high = Math.min(h, w / shape);
+    return high * high * shape;
+  };
+  const both = (w: number, h: number) => Math.min(area(photo, w, h), area(drawing, w, h));
+  return both(room.w, room.h / 2) > both(room.w / 2, room.h);
+}

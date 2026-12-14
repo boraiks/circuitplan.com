@@ -98,6 +98,11 @@ test('a wide picture stays wide, and symbols drawn close together get room', () 
   const wide = at({ width: 1600, height: 800 });
   const tall = (p: typeof square) => (p.R21.y - p.R11.y) / (p.R13.x - p.R11.x);
   assert.ok(Math.abs(tall(wide) - tall(square) / 2) < 0.06);
+  // Two drawn close together are moved apart, as far as their symbols need; one such pair doesn't
+  // spread out the whole drawing.
   near.parts[1].x = 440;
-  assert.ok(at().U1 && checkReading(near, catalog).circuit.layout!.parts.R13.x > square.R13.x);
+  const close = checkReading(near, catalog).circuit.layout!;
+  const [r, u] = [close.parts.R11, close.units!.U1[0]];
+  assert.ok(Math.abs(r.x - u.x) >= 80 || Math.abs(r.y - u.y) >= 60, JSON.stringify([r, u]));
+  assert.deepEqual(close.parts.R13, square.R13);
 });

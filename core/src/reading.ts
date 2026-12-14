@@ -16,6 +16,8 @@ import { isPower } from './chip-units.ts';
 import { isUnnamed, resolveDevices, symbolOf } from './devices.ts';
 import type { DeviceSymbol, Drawn } from './devices.ts';
 import { isLogicChip, isObject, labelAgrees, labelNames, listed, matchPart, nearNote, nearPart, normCode, normNet, normRef, otherName, sameName, shortFor, text, usualChip } from './naming.ts';
+import { firstPlaces, onGrid, scaleFor, sideCounts } from './places.ts';
+import type { Piece, Room } from './places.ts';
 import { powerFor } from './power.ts';
 import { groupSymbols, isGateName } from './symbols.ts';
 import type { DrawnUnit } from './symbols.ts';
@@ -912,59 +914,15 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
   };
 }
 
-// The least room a symbol needs around its middle.
-const ROOM = { flat: { w: 70, h: 36 }, upright: { w: 50, h: 44 }, gate: { w: 90, h: 84 }, chip: { w: 160, h: 110 } };
-
-// Pictures drawn small put symbols closer together than ours are big. How much wider the
-// drawing must be so that no two are on top of each other (at most 2.2 times).
-function spread(symbols: { x: number; y: number; w: number; h: number }[], tall: number): number {
-  let most = 1;
-  symbols.forEach((a, i) => {
-    for (const b of symbols.slice(0, i)) {
-      const dx = Math.abs(a.x - b.x) * 0.6;
-      const dy = Math.abs(a.y - b.y) * 0.6 * tall;
-      // Apart in one direction is enough; two in the same place can't be helped by more room.
-      const across = dx > 12 ? (a.w + b.w) / 2 / dx : Infinity;
-      const down = dy > 12 ? (a.h + b.h) / 2 / dy : Infinity;
-      const need = Math.min(across, down);
-      if (Number.isFinite(need)) most = Math.max(most, need);
-    }
-  });
-  return Math.min(2.2, most);
-}
-
 // Image positions (0 to 1000) to schematic units on a 10-unit grid, keeping the student's
-// arrangement. Two parts never land on the same spot.
+// arrangement. No two symbols land on top of each other (places.ts).
 function layoutFrom(parts: WholePart[], entries: Map<string, CatalogEntry>, units: Map<string, DrawnUnit[]>, symbols: Map<string, DeviceSymbol>, tall: number): SchematicLayout {
   const seen: NonNullable<SchematicLayout['seen']> = {};
   const layout: SchematicLayout = { parts: {}, seen };
-  const taken = new Set<string>();
-  const drawnSizes = parts.flatMap((p) => units.get(p.ref)?.map((u) => ({ x: u.x, y: u.y, ...(u.gate ? ROOM.gate : ROOM.chip) })) ?? [{ x: p.x, y: p.y, ...(symbols.has(p.ref) && symbols.get(p.ref) !== 'display' ? ROOM.gate : p.kind === 'ic' ? ROOM.chip : p.rotation === 90 || p.rotation === 270 ? ROOM.upright : ROOM.flat) }]);
-  const size = 0.6 * spread(drawnSizes, tall);
-  const onGrid = (at: { x: number; y: number }) => ({ x: Math.round((at.x * size) / 10) * 10 + 100, y: Math.round((at.y * size * tall) / 10) * 10 + 100 });
-  const spot = (at: { x: number; y: number }, step: number) => {
-    let { x, y } = onGrid(at);
-    while (taken.has(`${x},${y}`)) y += step;
-    taken.add(`${x},${y}`);
-    return { x, y };
-  };
-  for (const part of parts) {
-    const drawn = units.get(part.ref);
-    // The middle of the photo is what a part without a position was given.
-    const spots = drawn ?? [part];
-    if (spots.every((p) => p.x !== 500 || p.y !== 500)) seen[part.ref] = spots.map(({ x, y }) => ({ x, y }));
-    if (drawn) {
-      // Drawn piece by piece; the chip itself is in the middle of them.
-      (layout.units ??= {})[part.ref] = drawn.map((d) => ({ unit: d.unit, ...(d.gate ? { gate: d.gate } : {}), ...spot(d, d.gate ? 60 : 90), ...(d.rotation ? { rot: d.rotation } : {}) }));
-      layout.parts[part.ref] = onGrid(part);
-      continue;
-    }
-    layout.parts[part.ref] = { ...spot(part, 30), ...(part.rotation ? { rot: part.rotation } : {}) };
-    const symbol = symbols.get(part.ref);
-    if (symbol) (layout.symbols ??= {})[part.ref] = symbol;
-
+  // Which pins of a chip the reading saw drawn on which side of it.
+  const readSides = (part: WholePart): Partial<Record<Side, string[]>> | undefined => {
     const entry = entries.get(part.ref);
-    if (!entry || !part.sides) continue;
+    if (!entry || !part.sides) return undefined;
     const sides: Partial<Record<Side, string[]>> = {};
     for (const side of ['left', 'right', 'top', 'bottom'] as const) {
       const list = part.sides[side];
@@ -977,7 +935,36 @@ function layoutFrom(parts: WholePart[], entries: Map<string, CatalogEntry>, unit
         .filter((n): n is string => !!n);
       if (names.length) sides[side] = names;
     }
-    if (Object.keys(sides).length) (layout.sides ??= {})[part.ref] = sides;
+    return Object.keys(sides).length ? sides : undefined;
+  };
+  const room = (p: WholePart): Room => (symbols.has(p.ref) && symbols.get(p.ref) !== 'display' ? 'gate' : p.kind === 'ic' ? 'chip' : p.rotation === 90 || p.rotation === 270 ? 'upright' : 'flat');
+  const box = (p: WholePart) => {
+    const entry = entries.get(p.ref);
+    return entry && room(p) === 'chip' ? { sides: sideCounts(entry.pins, readSides(p), entry.family === 'controller') } : {};
+  };
+  const pieces = parts.map((p): Piece[] => units.get(p.ref)?.map((u) => ({ x: u.x, y: u.y, room: u.gate ? 'gate' : 'chip' })) ?? [{ x: p.x, y: p.y, room: room(p), ...box(p) }]);
+  const scale = scaleFor(pieces.flat(), tall);
+  layout.scale = scale;
+  // Each symbol where it was, then moved apart from the others.
+  const { places } = firstPlaces(pieces.flat(), scale);
+  const placed = new Map(parts.map((p, i) => [p, places.splice(0, pieces[i].length)]));
+  const spot = (part: WholePart, i = 0) => placed.get(part)![i];
+  for (const part of parts) {
+    const drawn = units.get(part.ref);
+    // The middle of the photo is what a part without a position was given.
+    const spots = drawn ?? [part];
+    if (spots.every((p) => p.x !== 500 || p.y !== 500)) seen[part.ref] = spots.map(({ x, y }) => ({ x, y }));
+    if (drawn) {
+      // Drawn piece by piece; the chip itself is in the middle of them.
+      (layout.units ??= {})[part.ref] = drawn.map((d, i) => ({ unit: d.unit, ...(d.gate ? { gate: d.gate } : {}), ...spot(part, i), ...(d.rotation ? { rot: d.rotation } : {}) }));
+      layout.parts[part.ref] = onGrid(part, scale);
+      continue;
+    }
+    layout.parts[part.ref] = { ...spot(part), ...(part.rotation ? { rot: part.rotation } : {}) };
+    const symbol = symbols.get(part.ref);
+    if (symbol) (layout.symbols ??= {})[part.ref] = symbol;
+    const sides = readSides(part);
+    if (sides) (layout.sides ??= {})[part.ref] = sides;
   }
   return layout;
 }

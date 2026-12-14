@@ -10,6 +10,9 @@ import { inUnit, roleOf } from '../../../core/src/chip-units.ts';
 import { symbolOf } from '../../../core/src/devices.ts';
 import type { DeviceSymbol } from '../../../core/src/devices.ts';
 import type { Catalog, CatalogEntry, Gate } from '../../../core/src/catalog.ts';
+import { firstPlaces, onGrid, sideCounts } from '../../../core/src/places.ts';
+import type { Piece } from '../../../core/src/places.ts';
+import { seenAll, seenAt } from './seen.ts';
 
 export interface Pt {
   x: number;
@@ -69,7 +72,20 @@ const NUMBER_LETTER = 4.6; // .sch-num, 8px
 const NAME_LETTER = 6.6; // .sch-ref, 11px
 const VALUE_LETTER = 7.3; // .sch-value, 12px mono
 
-// Names printed at a wire, at the end of a short stub.
+// A long name printed at a wire goes on lines of at most NAME_LINE letters, word by word, so that it
+// doesn't make the drawing much wider than the circuit.
+const NAME_LINE = 16;
+const nameLines = (name: string): string[] =>
+  name.length <= NAME_LINE
+    ? [name]
+    : name.split(' ').reduce<string[]>((all, word) => {
+        const last = all.at(-1);
+        if (last !== undefined && last.length + 1 + word.length <= NAME_LINE) all[all.length - 1] = `${last} ${word}`;
+        else all.push(word);
+        return all;
+      }, []);
+
+// Names printed at a wire, at the end of a short stub, a long one on more than one line.
 export interface TerminalMark {
   pin: string;
   names: string[];
@@ -104,6 +120,9 @@ export interface Drawing {
   supplies: SupplyMark[];
   terminals: TerminalMark[];
   view: Box;
+  // All that is drawn, roughly, with no room around it: the parts, their legs and labels, the wires,
+  // the marks and the names. What shape the drawing is.
+  ink: Box;
 }
 
 // Pin layout of two-legged symbols, drawn along +x before rotation.
@@ -145,8 +164,51 @@ const boxOf = (pts: Pt[]): Box => ({
   maxY: Math.max(...pts.map((p) => p.y)),
 });
 
-// A chip, or what is left of it, as a box with its pins around it.
-function chipGeometry(part: Part, entry: CatalogEntry | undefined, place: Pt, given: Partial<Record<Side, string[]>>, show: (pin: string) => boolean, min: { w: number; h: number }): PartGeo {
+// Where pins go along one side of a chip, in order and `gap` apart: each as near as it can be to
+// the stretch it aims at, and the rest near the middle. Offsets from the middle, on the grid, at
+// most `reach` out unless there are too many pins for that.
+export function spaced(aims: (readonly [number, number] | undefined)[], gap: number, [from, to]: readonly [number, number]): number[] {
+  const n = aims.length;
+  if (!n) return [];
+  // Room for them all, whatever is in the way.
+  const short = Math.max(0, (n - 1) * gap - (to - from));
+  const [lo, hi] = [from - Math.ceil(short / 20) * 10, to + Math.ceil(short / 20) * 10];
+  const spots: number[] = [];
+  for (let c = Math.ceil(lo / 10) * 10; c <= hi; c += 10) spots.push(c);
+  const cost = (i: number, c: number) => {
+    const a = aims[i];
+    // Near the middle, evenly about it where nothing says otherwise.
+    return (a ? Math.max(0, a[0] - c, c - a[1]) : 0) + 1e-4 * c * c;
+  };
+  const step = gap / 10;
+  let best = spots.map((c) => cost(0, c));
+  // For each pin after the first, the best spot of the one before it at or before each spot.
+  const back: number[][] = [];
+  for (let i = 1; i < n; i++) {
+    const at: number[] = [];
+    best.forEach((v, k) => (at[k] = k > 0 && best[at[k - 1]] <= v ? at[k - 1] : k));
+    back.push(at);
+    best = spots.map((c, k) => (k >= step ? best[at[k - step]] + cost(i, c) : Infinity));
+  }
+  let k = best.indexOf(Math.min(...best));
+  const out = [spots[k]];
+  for (let i = n - 1; i > 0; i--) {
+    k = back[i - 1][k - step];
+    out.unshift(spots[k]);
+  }
+  return out;
+}
+
+// Where the pins of a chip drawn as in a photo aim (photoChip): for each pin, a stretch along its
+// side, and what was around the chip there, both from its middle.
+interface Aims {
+  at: Readonly<Record<string, readonly [number, number]>>;
+  around: Box[];
+}
+
+// A chip, or what is left of it, as a box with its pins around it. With `aims`, each pin goes as near
+// as it can to where it aims, and the box grows to hold them, but not into what was around it.
+function chipGeometry(part: Part, entry: CatalogEntry | undefined, place: Pt, given: Partial<Record<Side, string[]>>, show: (pin: string) => boolean, min: { w: number; h: number }, aims?: Aims): PartGeo {
   const names = entry?.pins.filter((p) => p.type !== 'nc' && show(p.name)).map((p) => p.name) ?? [];
   const numberOf = (n: string) => entry?.pins.find((p) => p.name === n)?.number;
   // Pins the layout doesn't place go by type: supplies up, ground down, inputs left, outputs right.
@@ -186,15 +248,67 @@ function chipGeometry(part: Part, entry: CatalogEntry | undefined, place: Pt, gi
         return a < to && b > from;
       });
     });
-  if (meetsRow('top') || meetsRow('bottom')) h += 20;
+  // Offsets of the pins along each side, and the edges of the box, from `place`.
+  const offsets = {} as Record<Side, number[]>;
+  const edge = { left: 0, right: 0, top: 0, bottom: 0 };
+  if (!aims) {
+    if (meetsRow('top') || meetsRow('bottom')) h += 20;
+    for (const side of ['left', 'right', 'top', 'bottom'] as const) offsets[side] = sides[side].map((_, i) => (i - (sides[side].length - 1) / 2) * (side === 'top' || side === 'bottom' ? 40 : 20));
+    Object.assign(edge, { left: -w / 2, right: w / 2, top: -h / 2, bottom: h / 2 });
+  } else {
+    // How far each edge may go: a leg's length and a step short of what was beside it, above or below
+    // it, and never past CHIP_REACH; never in from the box it would have anyway.
+    const free = (side: Side, band: readonly [number, number]) => {
+      const out = SIDE_OUT[side];
+      const most = Math.min(
+        CHIP_REACH,
+        ...aims.around.flatMap((b) => {
+          const [lo, hi] = out.x !== 0 ? [b.minY, b.maxY] : [b.minX, b.maxX];
+          const near = out.x < 0 ? -b.maxX : out.x > 0 ? b.minX : out.y < 0 ? -b.maxY : b.minY;
+          return lo < band[1] && hi > band[0] && near > 0 ? [Math.floor((near - 30) / 10) * 10] : [];
+        }),
+      );
+      const least = out.x !== 0 ? w / 2 : h / 2;
+      return Math.max(least, most);
+    };
+    const top = free('top', [-w / 2 - 20, w / 2 + 20]);
+    const bottom = free('bottom', [-w / 2 - 20, w / 2 + 20]);
+    const left = free('left', [-top - 20, bottom + 20]);
+    const right = free('right', [-top - 20, bottom + 20]);
+    for (const side of ['left', 'right'] as const) offsets[side] = spaced(sides[side].map((n) => aims.at[n]), 20, [-top + 20, bottom - 20]);
+    for (const side of ['top', 'bottom'] as const) offsets[side] = spaced(sides[side].map((n) => aims.at[n]), apart, [-left + apart / 2 + 10, right - apart / 2 - 10]);
+    const upright = [...offsets.left, ...offsets.right];
+    const flat = [...offsets.top, ...offsets.bottom];
+    Object.assign(edge, {
+      left: Math.min(-w / 2, ...flat.map((x) => x - apart / 2 - 10)),
+      right: Math.max(w / 2, ...flat.map((x) => x + apart / 2 + 10)),
+      top: Math.min(-h / 2, ...upright.map((y) => y - 20)),
+      bottom: Math.max(h / 2, ...upright.map((y) => y + 20)),
+    });
+    // A name at the top or bottom keeps clear of the side names in the row nearest it, or that edge
+    // moves out a row.
+    for (const band of ['top', 'bottom'] as const) {
+      const clash = sides[band].some((n, i) => {
+        const [from, to] = [offsets[band][i] - (n.length * PIN_LETTER) / 2 - 4, offsets[band][i] + (n.length * PIN_LETTER) / 2 + 4];
+        return (['left', 'right'] as const).some((side) => {
+          const ys = offsets[side];
+          const k = band === 'top' ? 0 : ys.length - 1;
+          if (!ys.length || Math.abs(ys[k] - edge[band]) >= 24) return false;
+          const row = sides[side][k];
+          const [a, b] = side === 'left' ? [edge.left + 6, edge.left + 6 + row.length * PIN_LETTER] : [edge.right - 6 - row.length * PIN_LETTER, edge.right - 6];
+          return a < to && b > from;
+        });
+      });
+      // Not into what was around the chip, though.
+      if (clash && Math.abs(edge[band]) + 20 <= (band === 'top' ? top : bottom)) edge[band] += band === 'top' ? -20 : 20;
+    }
+  }
   const chipSides: Partial<Record<Side, PinGeo[]>> = {};
   const pins: PinGeo[] = [];
   for (const side of ['left', 'right', 'top', 'bottom'] as const) {
-    const list = sides[side];
-    chipSides[side] = list.map((name, i) => {
-      const offset = (i - (list.length - 1) / 2) * (side === 'top' || side === 'bottom' ? 40 : 20);
-      const local =
-        side === 'left' ? { x: -w / 2 - 20, y: offset } : side === 'right' ? { x: w / 2 + 20, y: offset } : side === 'top' ? { x: offset, y: -h / 2 - 20 } : { x: offset, y: h / 2 + 20 };
+    chipSides[side] = sides[side].map((name, i) => {
+      const offset = offsets[side][i];
+      const local = side === 'left' || side === 'right' ? { x: edge[side] + SIDE_OUT[side].x * 20, y: offset } : { x: offset, y: edge[side] + SIDE_OUT[side].y * 20 };
       const pin: PinGeo = { id: `${part.ref}.${name}`, at: { x: place.x + local.x, y: place.y + local.y }, out: SIDE_OUT[side], name, number: numberOf(name) };
       pins.push(pin);
       return pin;
@@ -209,10 +323,16 @@ function chipGeometry(part: Part, entry: CatalogEntry | undefined, place: Pt, gi
     y: place.y,
     rot: 0,
     pins,
-    box: { minX: place.x - w / 2, maxX: place.x + w / 2, minY: place.y - h / 2, maxY: place.y + h / 2 },
-    chip: { w, h, sides: chipSides },
+    box: { minX: place.x + edge.left, maxX: place.x + edge.right, minY: place.y + edge.top, maxY: place.y + edge.bottom },
+    chip: { w: edge.right - edge.left, h: edge.bottom - edge.top, sides: chipSides },
   };
 }
+
+// How far from its middle a pin of a chip drawn as in a photo may go to meet its wire.
+const CHIP_REACH = 150;
+// How near the middle of a chip a part must have been in the photo for a pin wired to it to go on
+// the side facing it.
+const BESIDE_CHIP = 200;
 
 // A chip's name above its box and its value below, at the left corner as on most schematics. Where a
 // pin and its number are in the way it moves to the right corner, or to the other side, or a line
@@ -300,8 +420,10 @@ export const byPartNumber = (symbol: DeviceSymbol | undefined): boolean => !!sym
 // Such a part is drawn the way its legs point at their wires: turned as it was read, unless
 // another way is clearly better, and mirrored if need be. One that the student placed stays
 // turned as it is. A speaker's two legs are alike and it looks the same mirrored, so it may be
-// mirrored as well, when `swap` says so (see untangle).
-function deviceGeometry(circuit: Circuit, part: Part, symbol: Exclude<DeviceSymbol, 'display'>, place: { x: number; y: number; rot?: number }, whereIs: (pin: string) => Pt | undefined, drawn: boolean, swap = false): PartGeo {
+// mirrored as well, when `swap` says so (see untangle). A transistor read from a photo (`photo`)
+// turned right round still lies the way it was read, flat or upright, and the reading doesn't say
+// which side its base was drawn on: its wires decide that more freely.
+function deviceGeometry(circuit: Circuit, part: Part, symbol: Exclude<DeviceSymbol, 'display'>, place: { x: number; y: number; rot?: number }, whereIs: (pin: string) => Pt | undefined, drawn: boolean, swap = false, photo = false): PartGeo {
   const def = DEVICE[symbol];
   const read = place.rot ?? 0;
   const wired = new Set([...circuit.nets.flatMap((n) => n.pins), ...(circuit.terminals ?? []).map((t) => t.pin)]);
@@ -315,7 +437,7 @@ function deviceGeometry(circuit: Circuit, part: Part, symbol: Exclude<DeviceSymb
   const point = (p: Pt, rot: number, mirror: boolean) => rotate({ x: p.x, y: mirror ? -p.y : p.y }, rot);
 
   const cost = (rot: number, mirror: boolean) => {
-    let c = rot === read ? 0 : (rot - read + 360) % 360 === 180 ? 50 : 110;
+    let c = rot === read ? 0 : (rot - read + 360) % 360 === 180 ? (photo && /^(npn|pnp|[np]mos|[np]jf)$/.test(symbol) ? 10 : 50) : 110;
     if (mirror) c += 4;
     for (const name of names) {
       const pin = `${part.ref}.${name}`;
@@ -480,8 +602,178 @@ function wireHeight(circuit: Circuit, catalog: Catalog): (pin: string) => number
   };
 }
 
+// What is known of a circuit read from a photo: where each piece of it sat there, in schematic units
+// as the layout first put it, whichever part has been moved since.
+export interface Photo {
+  // A ref, or "U1/2" for a piece of a chip drawn piece by piece.
+  at: (key: string) => Pt | undefined;
+  // About where the end of a leg was: the end of its part's symbol, turned as it was read, or for a
+  // chip, whose legs aren't known yet, the middle of it (`end` false).
+  leg: (pin: string) => { at: Pt; end: boolean } | undefined;
+  // About what each part took up there, but for the part named.
+  around: (ref: string) => Box[];
+}
+
+export function photoOf(circuit: Circuit, catalog: Catalog): Photo | undefined {
+  const layout = circuit.layout;
+  const scale = layout?.scale;
+  if (!layout?.seen || !scale || !Number.isFinite(scale.x) || !Number.isFinite(scale.y)) return undefined;
+  // Where each piece was first put, as the reading laid it out (places.ts), from where it was seen.
+  const first = new Map<string, Pt>();
+  const pieces: (Piece & { key: string })[] = [];
+  for (const part of circuit.parts) {
+    const spots = seenAll(layout, part.ref);
+    const units = layout.units?.[part.ref];
+    if (units?.length) units.forEach((u, i) => spots[i] && pieces.push({ key: `${part.ref}/${u.unit}`, ...spots[i], room: u.gate ? 'gate' : 'chip' }));
+    else if (spots.length) {
+      const symbol = layout.symbols?.[part.ref];
+      const rot = layout.parts[part.ref]?.rot;
+      const room = symbol && symbol !== 'display' ? 'gate' : part.kind === 'ic' ? 'chip' : rot === 90 || rot === 270 ? 'upright' : 'flat';
+      const entry = part.part ? catalog.entry(part.part) : undefined;
+      pieces.push({ key: part.ref, ...spots[0], room, ...(entry && room === 'chip' ? { sides: sideCounts(entry.pins, layout.sides?.[part.ref], entry.family === 'controller') } : {}) });
+    }
+  }
+  firstPlaces(pieces, scale).places.forEach((p, i) => first.set(pieces[i].key, p));
+  const at = (key: string) => {
+    const placed = first.get(key);
+    if (placed) return placed;
+    const s = seenAt(layout, key);
+    return s && onGrid(s, scale);
+  };
+  const supplyOf = (pin: string) => {
+    const net = circuit.nets.find((n) => n.pins.includes(pin));
+    return circuit.supplies.find((s) => s.net === net?.name);
+  };
+  const symbolFor = (part: Part) => {
+    const entry = part.part ? catalog.entry(part.part) : undefined;
+    const symbol = layout.symbols?.[part.ref] ?? (entry && symbolOf(entry));
+    return { entry, symbol: symbol === 'display' ? undefined : symbol };
+  };
+  const leg = (pin: string): { at: Pt; end: boolean } | undefined => {
+    const dot = pin.indexOf('.');
+    const [ref, name] = [pin.slice(0, dot), pin.slice(dot + 1)];
+    const part = circuit.parts.find((p) => p.ref === ref);
+    const centre = at(ref);
+    if (!part || !centre) return undefined;
+    const rot = layout.parts[ref]?.rot ?? 0;
+    const end = (p: Pt) => ({ at: { x: centre.x + p.x, y: centre.y + p.y }, end: true });
+    if (part.kind !== 'ic') {
+      const def = TWO_PIN[part.kind];
+      let i = def?.names.indexOf(name) ?? -1;
+      if (!def || i < 0) return { at: centre, end: false };
+      const ends = [rotate({ x: -def.half, y: 0 }, rot), rotate({ x: def.half, y: 0 }, rot)];
+      // A part that works either way round is drawn with its leg on a supply towards it: plus up, the
+      // others down (untangle), so this leg is at the other end.
+      const other = SAME_ENDS.has(part.kind) && ends[0].y !== ends[1].y ? supplyOf(`${ref}.${def.names[1 - i]}`) : undefined;
+      if (other) {
+        const upper = ends[0].y < ends[1].y ? 0 : 1;
+        i = other.volts > 0 ? 1 - upper : upper;
+      }
+      return end(ends[i]);
+    }
+    const { entry, symbol } = symbolFor(part);
+    if (symbol) {
+      const def = DEVICE[symbol].pins[name];
+      return def ? end(rotate(def.at, rot)) : { at: centre, end: false };
+    }
+    const unit = entry?.pins.find((p) => p.name === name)?.unit;
+    return { at: (unit !== undefined && layout.units?.[ref]?.length ? at(`${ref}/${unit}`) : undefined) ?? centre, end: false };
+  };
+  // What each part took up in the photo, roughly: its symbol where it sat, turned as it was read.
+  let taken: { ref: string; box: Box }[] | undefined;
+  const around = (ref: string) => {
+    taken ??= circuit.parts.flatMap((part) => {
+      const rot = layout.parts[part.ref]?.rot ?? 0;
+      const near = (c: Pt | undefined, b: Box) => (c ? [{ ref: part.ref, box: boxOf([rotate({ x: b.minX, y: b.minY }, rot), rotate({ x: b.maxX, y: b.maxY }, rot)].map((p) => ({ x: c.x + p.x, y: c.y + p.y }))) }] : []);
+      if (part.kind !== 'ic') {
+        const def = TWO_PIN[part.kind];
+        return def ? near(at(part.ref), { minX: -def.half, maxX: def.half, minY: def.body.minY, maxY: def.body.maxY }) : [];
+      }
+      const { symbol } = symbolFor(part);
+      // Such a part may be drawn turned or mirrored any way (deviceGeometry): as far as it reaches
+      // any way round.
+      if (symbol) {
+        const def = DEVICE[symbol];
+        const reach = Math.max(...[...Object.values(def.pins).map((p) => p.at), { x: def.body.minX, y: def.body.minY }, { x: def.body.maxX, y: def.body.maxY }].map((p) => Math.max(Math.abs(p.x), Math.abs(p.y))));
+        return near(at(part.ref), { minX: -reach, maxX: reach, minY: -reach, maxY: reach });
+      }
+      const units = layout.units?.[part.ref];
+      if (units?.length) return units.flatMap((u) => near(at(`${part.ref}/${u.unit}`), { minX: -GATE_REACH, maxX: GATE_REACH, minY: -26, maxY: 26 }));
+      return near(at(part.ref), { minX: -70, maxX: 70, minY: -40, maxY: 40 });
+    });
+    return taken.filter((t) => t.ref !== ref).map((t) => t.box);
+  };
+  return { at, leg, around };
+}
+
+// How a chip read from a photo is drawn: each pin on the side of the box that faces, in the photo,
+// the nearest part its wire goes to, unless the reading said which side it was drawn on; a pin on
+// a supply goes up, and on ground down, towards the line or mark it hangs from. The pins on a side go
+// in the order of those parts, each aiming at where they are (offsets from the chip's middle), so
+// that its wire can run straight. Pins with no wire go by type, as on any chip.
+function photoChip(circuit: Circuit, part: Part, entry: CatalogEntry, given: Partial<Record<Side, string[]>>, photo: Photo): { sides: Partial<Record<Side, string[]>>; aims?: Aims } | undefined {
+  const centre = photo.at(part.ref);
+  if (!centre) return undefined;
+  const found: Record<Side, { name: string; key: number }[]> = { left: [], right: [], top: [], bottom: [] };
+  const aims: Record<string, [number, number]> = {};
+  for (const p of entry.pins) {
+    if (p.type === 'nc') continue;
+    const net = circuit.nets.find((n) => n.pins.includes(`${part.ref}.${p.name}`));
+    if (!net) continue;
+    const supply = circuit.supplies.find((s) => s.net === net.name);
+    const legs = supply ? [] : net.pins.filter((q) => !q.startsWith(`${part.ref}.`)).flatMap((q) => photo.leg(q) ?? []);
+    const others = legs.map((l) => l.at);
+    const far = (q: Pt) => Math.hypot(q.x - centre.x, q.y - centre.y);
+    // A part far away says little about the side: its wire may come round from anywhere.
+    const near = others.filter((q) => far(q) <= BESIDE_CHIP).reduce<Pt | undefined>((m, q) => (m && far(m) <= far(q) ? m : q), undefined);
+    const told = (Object.keys(given) as Side[]).find((s) => given[s]?.includes(p.name));
+    const side: Side | undefined =
+      told ??
+      (supply
+        ? supply.volts > 0
+          ? 'top'
+          : 'bottom'
+        : near
+          ? Math.abs(near.x - centre.x) >= Math.abs(near.y - centre.y)
+            ? near.x < centre.x
+              ? 'left'
+              : 'right'
+            : near.y < centre.y
+              ? 'top'
+              : 'bottom'
+          : // As any chip has it (chipGeometry).
+            p.type === 'supply'
+            ? 'top'
+            : p.type === 'ground' || p.type === 'negative-supply'
+              ? 'bottom'
+              : p.type === 'output'
+                ? 'right'
+                : 'left');
+    // The ends of the legs its wire goes to, on that side of the chip; the middle of a chip whose legs
+    // aren't placed yet only says which side.
+    const u = side === 'left' || side === 'right' ? 'y' : 'x';
+    const out = SIDE_OUT[side];
+    const facing = legs.filter((l) => (l.at.x - centre.x) * out.x + (l.at.y - centre.y) * out.y > 0);
+    const spots = (facing.length ? facing : legs).map((l) => l.at[u] - centre[u]);
+    const ends = (facing.length ? facing : legs).filter((l) => l.end).map((l) => l.at[u] - centre[u]);
+    // Pins the reading placed are drawn evenly, in its order, as drawn on the box in the photo.
+    if (ends.length && !told) aims[p.name] = [Math.min(...ends), Math.max(...ends)];
+    if (!told) found[side].push({ name: p.name, key: spots.length ? (Math.min(...spots) + Math.max(...spots)) / 2 : 0 });
+  }
+  const sides: Partial<Record<Side, string[]>> = {};
+  for (const side of ['left', 'right', 'top', 'bottom'] as const) {
+    const list = [...(given[side] ?? []), ...found[side].sort((a, b) => a.key - b.key).map((f) => f.name)];
+    if (list.length) sides[side] = list;
+  }
+  // With nothing to aim at, the pins go evenly, as on any chip.
+  if (!Object.keys(aims).length) return { sides };
+  const around = photo.around(part.ref).map((b) => ({ minX: b.minX - centre.x, maxX: b.maxX - centre.x, minY: b.minY - centre.y, maxY: b.maxY - centre.y }));
+  return { sides, aims: { at: aims, around } };
+}
+
 // `swap`: a part that works either way round is drawn the other way round from how it was placed.
-function partGeometry(circuit: Circuit, catalog: Catalog, part: Part, index: number, whereIs: (pin: string) => Pt | undefined, drawn: boolean, swap = false): PartGeo {
+// `photo`: the circuit was read from a photo, and its chips are drawn the way they were there.
+function partGeometry(circuit: Circuit, catalog: Catalog, part: Part, index: number, whereIs: (pin: string) => Pt | undefined, drawn: boolean, swap = false, photo?: Photo): PartGeo {
   // Parts the reader gave no position get a spot in a row underneath.
   const place = circuit.layout?.parts[part.ref] ?? { x: 100 + index * 90, y: 420 };
   const swapped = SAME_ENDS.has(part.kind) ? swap : undefined;
@@ -491,7 +783,7 @@ function partGeometry(circuit: Circuit, catalog: Catalog, part: Part, index: num
   if (part.kind === 'ic') {
     const entry = part.part ? catalog.entry(part.part) : undefined;
     const symbol = circuit.layout?.symbols?.[part.ref] ?? (entry && symbolOf(entry));
-    if (symbol && symbol !== 'display') return deviceGeometry(circuit, part, symbol, place, whereIs, drawn, swap);
+    if (symbol && symbol !== 'display') return deviceGeometry(circuit, part, symbol, place, whereIs, drawn, swap, !!photo);
     if (symbol === 'display') {
       const used = new Set([...circuit.nets.flatMap((n) => n.pins), ...(circuit.terminals ?? []).map((t) => t.pin)]);
       const all = entry?.pins ?? readPins(circuit, part.ref).map((p, i) => ({ ...p, number: i + 1, type: 'terminal' as const }));
@@ -501,10 +793,13 @@ function partGeometry(circuit: Circuit, catalog: Catalog, part: Part, index: num
       if (!entry) for (const p of box.pins) delete p.number;
       return box;
     }
-    const given = circuit.layout?.sides?.[part.ref] ?? {};
+    const read = circuit.layout?.sides?.[part.ref] ?? {};
     // A regulator passes the current on from left to right.
-    if (entry?.family === 'regulator') return chipGeometry(part, entry, place, { left: ['IN', 'INPUT'], right: ['OUT', 'OUTPUT'], bottom: ['GND', 'ADJUST'], ...given }, () => true, { w: 140, h: 60 });
-    return chipGeometry(part, entry, place, given, () => true, entry?.family ? { w: 120, h: 60 } : { w: 140, h: 80 });
+    const regulator = entry?.family === 'regulator';
+    const given = regulator ? { left: ['IN', 'INPUT'], right: ['OUT', 'OUTPUT'], bottom: ['GND', 'ADJUST'], ...read } : read;
+    const plan = photo && entry && (!entry.family || regulator) ? photoChip(circuit, part, entry, given, photo) : undefined;
+    if (regulator) return chipGeometry(part, entry, place, plan?.sides ?? given, () => true, { w: 140, h: 60 }, plan?.aims);
+    return chipGeometry(part, entry, place, plan?.sides ?? given, () => true, entry?.family ? { w: 120, h: 60 } : { w: 140, h: 80 }, plan?.aims);
   }
 
   const def = TWO_PIN[part.kind];
@@ -655,7 +950,8 @@ function router(parts: PartGeo[], netOf: Map<string, string>) {
   };
 
   // Stops as soon as it can't be less than `least` any more.
-  const cost = (a: PinGeo, b: PinGeo, points: Pt[], least: number, around: Around) => {
+  // `hard`: what going through a part, over the end of another wire's leg or along another wire costs.
+  const cost = (a: PinGeo, b: PinGeo, points: Pt[], least: number, around: Around, hard = 60) => {
     let c = 0;
     const path = lines(points);
     c += path.length * 4;
@@ -678,24 +974,24 @@ function router(parts: PartGeo[], netOf: Map<string, string>) {
       if (c - saved >= least) return Infinity;
       let n = 0;
       for (const box of around.boxes) if (crosses(line[0], line[1], box)) n++;
-      c += n * 60;
+      c += n * hard;
       n = 0;
       for (const g of around.parts) if (hugs(line, g.box) && !g.pins.some((p) => isOn(p.at, line))) n++;
       c += n * 20;
       for (const s of around.soft) if (crosses(line[0], line[1], s.box)) c += s.weight;
       n = 0;
       for (const p of around.pins) if (isOn(p.at, line)) n++;
-      c += n * 60;
+      c += n * hard;
       for (const u of around.others) {
         const over = shared(line, u);
-        c += over > 0 ? 50 + over : across(line, u) ? 4 : 0;
+        c += over > 0 ? hard - 10 + over : across(line, u) ? 4 : 0;
       }
     }
     return c - saved;
   };
 
   // The tidiest of the ways from `a` to `b` that turn at these lines across and up.
-  const tidiest = (a: PinGeo, b: PinGeo, xs: number[], ys: number[], around: Around): Pt[] => {
+  const tidiest = (a: PinGeo, b: PinGeo, xs: number[], ys: number[], around: Around, hard = 60): Pt[] => {
     const [p, q] = [a.at, b.at];
     const straight = p.x === q.x || p.y === q.y;
     const ways: Pt[][] = straight
@@ -717,7 +1013,7 @@ function router(parts: PartGeo[], netOf: Map<string, string>) {
     let best = ways[0];
     let least = Infinity;
     for (const way of ways) {
-      const c = cost(a, b, way, least, around);
+      const c = cost(a, b, way, least, around, hard);
       if (c < least - 1e-9) [best, least] = [way, c];
     }
     return best.map((p) => ({ ...p }));
@@ -738,9 +1034,26 @@ function router(parts: PartGeo[], netOf: Map<string, string>) {
     if (best) found.delete(key);
     else {
       best = tidiest(a, b, xs, ys, around);
+      // None of those ways clears a part, a big chip say, or the end of a leg of another wire: then
+      // the ways round them are looked at too.
+      const path = lines(best);
+      const hit = [
+        ...around.boxes.filter((box) => path.some(([s, t]) => crosses(s, t, box))),
+        ...around.pins.filter((pin) => path.some((l) => isOn(pin.at, l))).map(legBox),
+      ];
+      if (hit.length) {
+        const [xs2, ys2] = [
+          [...xs, ...hit.flatMap((box) => [20, 40].flatMap((k) => [Math.floor(box.minX / 10) * 10 - k, Math.ceil(box.maxX / 10) * 10 + k]))],
+          [...ys, ...hit.flatMap((box) => [20, 40].flatMap((k) => [Math.floor(box.minY / 10) * 10 - k, Math.ceil(box.maxY / 10) * 10 + k]))],
+        ];
+        const wider = { minX: Math.min(area.minX, ...xs2), maxX: Math.max(area.maxX, ...xs2), minY: Math.min(area.minY, ...ys2), maxY: Math.max(area.maxY, ...ys2) };
+        // A long way round is better than one through a part or over another wire's leg.
+        best = tidiest(a, b, xs2, ys2, near(net, a, b, wider), 400);
+      }
       if (found.size >= FOUND_MOST) found.delete(found.keys().next().value!);
     }
-    found.set(key, best);
+    // A way that runs outside what the key covers is looked for again each time.
+    if (best.every((pt) => pt.x >= area.minX && pt.x <= area.maxX && pt.y >= area.minY && pt.y <= area.maxY)) found.set(key, best);
     take(net, best);
     return tidyPath(best).map((p) => ({ ...p }));
   };
@@ -796,6 +1109,65 @@ function untangle(circuit: Circuit, parts: PartGeo[], i: number, now: PartGeo, o
 
 const UNTANGLE_ROUNDS = 4;
 
+// A supply drawn as most schematics draw one: a line across the top of the drawing (ground and below,
+// across the bottom), with its legs hanging from it. Only where the photo plainly had one, as far as
+// the drawing can tell: three or more legs of it from two parts or more, or two at its far ends, wide
+// apart, in the half of the drawing nearest the line, each with nothing between it and the line, and
+// none pointing away from it. The legs that don't qualify keep marks of their own. `taken`: what
+// is drawn already, parts and their names among it.
+const RAIL_GAP = 20;
+// How far apart in height, as a share of the drawing's, the ends of the legs on one line may be, and
+// how far from the top of the drawing (the bottom, for ground) each may be.
+const RAIL_BAND = 0.25;
+const RAIL_NEAR = 0.5;
+// A leg at an end of the line is left off it when that keeps the line this much nearer the others.
+const RAIL_LIFT = 40;
+export function railOf(supply: { volts: number }, pins: PinGeo[], parts: PartGeo[], taken: Box[]): { y: number; pins: PinGeo[] } | undefined {
+  if (pins.length < 2) return undefined;
+  const up = supply.volts > 0;
+  const all = boxOf(parts.flatMap((g) => [{ x: g.box.minX, y: g.box.minY }, { x: g.box.maxX, y: g.box.maxY }, ...g.pins.map((p) => p.at)]));
+  const [width, height] = [all.maxX - all.minX, all.maxY - all.minY];
+  const others = parts.flatMap((g) => g.pins);
+  const clear = (p: PinGeo) => {
+    if (p.out.y === (up ? 1 : -1) || (up ? p.at.y - all.minY : all.maxY - p.at.y) > height * RAIL_NEAR) return false;
+    const inWay = (b: Box) => b.minX < p.at.x && b.maxX > p.at.x && (up ? b.minY < p.at.y : b.maxY > p.at.y);
+    return !taken.some(inWay) && !others.some((q) => q !== p && inWay(legBox(q)));
+  };
+  // A line has its legs end at about the same height; marks hang wherever their parts are. The most
+  // legs whose ends are that close, nearest the line if there are two such groups.
+  const free = pins.filter(clear);
+  const band = height * RAIL_BAND;
+  const groups = free.map((p) => ({ from: p.at.y, legs: free.filter((q) => q.at.y >= p.at.y && q.at.y <= p.at.y + band) }));
+  const aligned = groups
+    .reduce((best, g) => (g.legs.length > best.legs.length || (g.legs.length === best.legs.length && (up ? g.from < best.from : g.from > best.from)) ? g : best), { from: NaN, legs: [] as PinGeo[] })
+    .legs.sort((a, b) => a.at.x - b.at.x);
+  if (aligned.length < 2 || new Set(aligned.map((p) => p.id.slice(0, p.id.indexOf('.')))).size < 2) return undefined;
+  const reach = aligned.at(-1)!.at.x - aligned[0].at.x;
+  // Two legs only make a line at the very edge of the drawing, where nothing else is.
+  const edge = (p: PinGeo) => (up ? p.at.y - all.minY : all.maxY - p.at.y) <= height * RAIL_BAND * 0.5;
+  if (aligned.length < 3 ? reach < width * (aligned.every(edge) ? 0.25 : 0.6) : reach < width * 0.4) return undefined;
+  // Once there is a line, every leg that reaches it straight hangs from it. It runs clear of
+  // everything it passes over.
+  const blocks = [...taken, ...others.map(legBox)];
+  const lineFor = (legs: PinGeo[]) => {
+    const over = blocks.filter((b) => b.maxX >= legs[0].at.x && b.minX <= legs.at(-1)!.at.x);
+    return up
+      ? Math.floor((Math.min(...over.map((b) => b.minY), ...legs.map((p) => p.at.y)) - RAIL_GAP) / 10) * 10
+      : Math.ceil((Math.max(...over.map((b) => b.maxY), ...legs.map((p) => p.at.y)) + RAIL_GAP) / 10) * 10;
+  };
+  // A leg at an end that takes the line over parts standing out past the others stays a mark.
+  let legs = free.sort((a, b) => a.at.x - b.at.x);
+  while (legs.length > 2) {
+    const y = lineFor(legs);
+    const [shorter, gain] = [legs.slice(1), legs.slice(0, -1)].map((l) => [l, Math.abs(lineFor(l) - y)] as const).reduce((a, b) => (b[1] > a[1] ? b : a));
+    if (gain <= RAIL_LIFT) break;
+    legs = shorter;
+  }
+  const kept = legs;
+  if (new Set(kept.map((p) => p.id.slice(0, p.id.indexOf('.')))).size < 2 || kept.at(-1)!.at.x - kept[0].at.x < width * 0.4) return undefined;
+  return { y: lineFor(legs), pins: legs };
+}
+
 // A dot wherever three or more lines of one net meet.
 function junctions(parts: PartGeo[], netOf: Map<string, string>, wires: { net: string; points: Pt[] }[]): Pt[] {
   const dots = new Map<string, Pt>();
@@ -822,6 +1194,7 @@ function junctions(parts: PartGeo[], netOf: Map<string, string>, wires: { net: s
 // `held` are drawn the way it says, whatever their wires.
 export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false, { power = true, held, was }: { power?: boolean; held?: Readonly<Record<string, boolean>>; was?: Readonly<Record<string, boolean>> } = {}): Drawing {
   const swapOf = (ref: string) => held?.[ref] ?? was?.[ref];
+  const photo = drawn ? undefined : photoOf(circuit, catalog);
   const parts: PartGeo[] = [];
   const inPieces: { part: Part; entry: CatalogEntry }[] = [];
   const meanY = wireHeight(circuit, catalog);
@@ -838,7 +1211,7 @@ export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false,
       return;
     }
     if (!units?.length || (entry && !entry.gate)) {
-      fixed.set(part.ref, [partGeometry(circuit, catalog, part, i, centreOf, drawn, swapOf(part.ref))]);
+      fixed.set(part.ref, [partGeometry(circuit, catalog, part, i, centreOf, drawn, swapOf(part.ref), photo)]);
       return;
     }
     const pieces = units.map((d) => gateGeometry(circuit, part, entry?.pins ?? readPins(circuit, part.ref), d, meanY));
@@ -858,7 +1231,7 @@ export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false,
     turned = false;
     parts.forEach((g, i) => {
       if (g.swapped === undefined || held?.[g.part.ref] !== undefined) return;
-      const other = partGeometry(circuit, catalog, g.part, circuit.parts.indexOf(g.part), g.part.kind === 'ic' ? centreOf : whereIs, drawn, !g.swapped);
+      const other = partGeometry(circuit, catalog, g.part, circuit.parts.indexOf(g.part), g.part.kind === 'ic' ? centreOf : whereIs, drawn, !g.swapped, photo);
       parts[i] = untangle(circuit, parts, i, g, other, netOf);
       if (parts[i] !== g) turned = true;
     });
@@ -894,7 +1267,7 @@ export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false,
   const route = router(parts, netOf);
   const named: Box[] = [];
   const namesAt = new Map<string, string[]>();
-  for (const { name, pin } of circuit.terminals ?? []) namesAt.set(pin, [...(namesAt.get(pin) ?? []), name]);
+  for (const { name, pin } of circuit.terminals ?? []) namesAt.set(pin, [...(namesAt.get(pin) ?? []), ...nameLines(name)]);
   const terminals = [...namesAt].flatMap(([pin, names]) => {
     const at = pinAt.get(pin);
     if (!at) return [];
@@ -914,12 +1287,45 @@ export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false,
   // the others down, unless that would run back into the part. A mark never lies over a part, a leg,
   // a name or another mark: then it goes straight on from its pin, or the other way.
   const taken: Box[] = [...parts.flatMap((g) => [g.box, ...labelBoxes(g)]), ...named];
+  // In a circuit read from a photo, a supply the photo drew as a line is drawn as one (railOf), with
+  // one mark at its left end.
+  const railed = new Set<string>();
+  const rails: { wires: Wire[]; mark: SupplyMark }[] = [];
+  for (const supply of photo ? circuit.supplies : []) {
+    const net = circuit.nets.find((n) => n.name === supply.net);
+    const rail = net && railOf(supply, net.pins.flatMap((id) => pinAt.get(id) ?? []), parts, taken);
+    if (!rail) continue;
+    const kind = supply.volts > 0 ? 'pos' : supply.volts < 0 ? 'neg' : 'gnd';
+    const label = kind === 'gnd' ? '' : `${supply.volts > 0 ? '+' : ''}${supply.volts}V`;
+    const along: Wire[] = rail.pins.slice(1).map((b, i) => {
+      const a = rail.pins[i];
+      return { net: supply.net, pins: [a.id, b.id], points: tidyPath([a.at, { x: a.at.x, y: rail.y }, { x: b.at.x, y: rail.y }, b.at]) };
+    });
+    for (const w of along) route.take(supply.net, w.points);
+    // The mark at the left end of the line, clear of everything but the line itself.
+    const first = rail.pins[0];
+    const at = { x: first.at.x, y: rail.y };
+    const near = [...taken, ...[...pinAt.values()].map(legBox)];
+    const hits = (m: SupplyMark) => markBoxes(m).reduce((n, b) => n + near.filter((o) => meets(b, o)).length, 0);
+    const ways: Pick<SupplyMark, 'dir' | 'side'>[] = kind === 'gnd' ? [{ dir: 1 }, { dir: 1, side: -1 }, { dir: -1, side: -1 }] : [{ dir: kind === 'pos' ? -1 : 1, side: -1 }, { dir: kind === 'pos' ? -1 : 1 }];
+    const mark = ways.map((w): SupplyMark => ({ pin: first.id, at, kind, label, ...w })).reduce((best, m) => (hits(best) === 0 || hits(m) >= hits(best) ? best : m));
+    for (const [a, b] of along.flatMap((w) => lines(w.points))) {
+      const box = boxOf([a, b]);
+      taken.push({ minX: box.minX - 1.5, maxX: box.maxX + 1.5, minY: box.minY - 1.5, maxY: box.maxY + 1.5 });
+    }
+    taken.push(...markBoxes(mark));
+    for (const b of markBoxes(mark)) route.avoid(b);
+    for (const p of rail.pins) railed.add(p.id);
+    rails.push({ wires: along, mark });
+    wires.push(...along);
+    supplies.push(mark);
+  }
   for (const net of circuit.nets) {
     const supply = supplyOf.get(net.name);
     if (!supply) continue;
     const kind = supply.volts > 0 ? 'pos' : supply.volts < 0 ? 'neg' : 'gnd';
     const label = kind === 'gnd' ? '' : `${supply.volts > 0 ? '+' : ''}${supply.volts}V`;
-    for (const p of net.pins.flatMap((id) => pinAt.get(id) ?? [])) {
+    for (const p of net.pins.flatMap((id) => (railed.has(id) ? [] : (pinAt.get(id) ?? [])))) {
       const dir = p.out.y !== 0 ? (p.out.y > 0 ? 1 : -1) : kind === 'pos' ? -1 : 1;
       const on = p.out.x > 0 ? 1 : -1;
       // Where the next pin of a chip would be in the way, the mark goes straight on.
@@ -988,7 +1394,7 @@ export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false,
   const all = [...parts.flatMap((g) => [g.box, ...g.pins.map((p) => ({ minX: p.at.x, maxX: p.at.x, minY: p.at.y, maxY: p.at.y }))]), ...terminals.map(({ points: [, e], out, names }) => {
     const wide = 8 + Math.max(...names.map((n) => n.length)) * 7;
     return { minX: e.x + Math.min(0, out.x * wide), maxX: e.x + Math.max(0, out.x * wide), minY: e.y - names.length * 7, maxY: e.y + names.length * 7 };
-  })];
+  }), ...rails.flatMap((r) => [...markBoxes(r.mark), ...r.wires.flatMap((w) => w.points.map((p) => ({ minX: p.x, maxX: p.x, minY: p.y, maxY: p.y })))])];
   const margin = VIEW_MARGIN;
   const view = all.length === 0 ? { minX: 0, maxX: 0, minY: 0, maxY: 0 } : {
     minX: Math.min(...all.map((b) => b.minX)) - margin,
@@ -996,5 +1402,7 @@ export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false,
     minY: Math.min(...all.map((b) => b.minY)) - margin,
     maxY: Math.max(...all.map((b) => b.maxY)) + margin,
   };
-  return { parts, pins: parts.flatMap((g) => g.pins), wires, dots, supplies, terminals, view };
+  const inked = [...all, ...parts.flatMap(labelBoxes), ...supplies.flatMap(markBoxes), ...wires.flatMap((w) => w.points.map((p) => ({ minX: p.x, maxX: p.x, minY: p.y, maxY: p.y })))];
+  const ink = inked.length === 0 ? view : boxOf(inked.flatMap((b) => [{ x: b.minX, y: b.minY }, { x: b.maxX, y: b.maxY }]));
+  return { parts, pins: parts.flatMap((g) => g.pins), wires, dots, supplies, terminals, view, ink };
 }

@@ -79,7 +79,7 @@ test('the sure read settles the unsure wire, and the wire only one read saw is d
   assert.equal(netWith(removed, 'U1.DISCH'), undefined);
   assert.deepEqual(netWith(removed, 'R1.2')!.pins.sort(), ['R1.2', 'R2.1']);
   assert.equal(removed.doubts, undefined);
-  assert.deepEqual(merged.circuit.layout?.parts.U1, { x: 360, y: 230 });
+  assert.deepEqual(merged.circuit.layout?.parts.U1, { x: 400, y: 250 });
 });
 
 test('removing a doubted join takes away exactly what the one read added', () => {

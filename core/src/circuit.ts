@@ -49,6 +49,10 @@ export interface SchematicLayout {
   // piece, in the order of `units`. Says where to look, and which part of one read is which
   // part of another.
   seen?: Record<string, { x: number; y: number }[]>;
+  // How a place in the photo, as in `seen`, was turned into schematic units: x * scale.x + 100
+  // across and y * scale.y + 100 down, before parts were moved apart. Tells the drawing where each
+  // part sat in the photo whichever part has been moved since.
+  scale?: { x: number; y: number };
 }
 
 // A connection the reader was not sure about (for example, two reads disagreed).

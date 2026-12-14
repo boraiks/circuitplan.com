@@ -51,7 +51,7 @@ test('the sample reading becomes the same circuit as the checked fixture', () =>
   assert.deepEqual(described(circuit), described(fixture));
   assert.deepEqual(circuit.supplies, [{ net: 'VCC', volts: 9 }, { net: 'GND', volts: 0 }]);
   assert.ok(notes.some((n) => n.includes('NE555') && n.includes('NE555P')));
-  assert.deepEqual(circuit.layout?.parts.U1, { x: 360, y: 230 });
+  assert.deepEqual(circuit.layout?.parts.U1, { x: 400, y: 250 });
   assert.deepEqual(circuit.layout?.sides?.U1, { left: ['DISCH', 'THRES', 'TRIG'], top: ['VCC', 'RESET'], bottom: ['GND'], right: ['OUT', 'CONT'] });
 });
 

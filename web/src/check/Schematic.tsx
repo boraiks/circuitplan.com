@@ -187,15 +187,16 @@ export function Symbol({ g }: { g: PartGeo }) {
 }
 
 export function Chip({ g }: { g: PartGeo }) {
-  const { w, h, sides } = g.chip!;
-  const edge = (p: Pt) => ({ x: p.x === 0 ? 0 : (Math.sign(p.x) * w) / 2, y: p.y === 0 ? 0 : (Math.sign(p.y) * h) / 2 });
+  const { sides } = g.chip!;
+  const { box } = g;
+  // Where a pin's leg leaves the box: the edge it points out of.
+  const edge = (p: PinGeo) => ({ x: p.out.x < 0 ? box.minX : p.out.x > 0 ? box.maxX : p.at.x, y: p.out.y < 0 ? box.minY : p.out.y > 0 ? box.maxY : p.at.y });
   return (
     <g>
-      <rect x={g.x - w / 2} y={g.y - h / 2} width={w} height={h} className="sch-fill" />
+      <rect x={box.minX} y={box.minY} width={box.maxX - box.minX} height={box.maxY - box.minY} className="sch-fill" />
       {Object.entries(sides).flatMap(([side, pins]) =>
         (pins ?? []).map((p) => {
-          const e = edge(p.out);
-          const start = { x: p.out.x !== 0 ? g.x + e.x : p.at.x, y: p.out.y !== 0 ? g.y + e.y : p.at.y };
+          const start = edge(p);
           const inside = { x: start.x - p.out.x * 6, y: start.y - p.out.y * 6 };
           const anchor = side === 'left' ? 'start' : side === 'right' ? 'end' : 'middle';
           return (
@@ -474,7 +475,7 @@ export function Terminal({ t }: { t: TerminalMark }) {
         // Several names are stacked, beside the end or away from it.
         const line = t.out.y === 0 ? 4 + (i - (t.names.length - 1) / 2) * 14 : t.out.y < 0 ? -8 - (t.names.length - 1 - i) * 14 : 16 + i * 14;
         return (
-          <text key={name} className="sch-terminal" x={b.x + t.out.x * 8} y={b.y + line} textAnchor={anchor}>
+          <text key={i} className="sch-terminal" x={b.x + t.out.x * 8} y={b.y + line} textAnchor={anchor}>
             {name}
           </text>
         );
@@ -606,6 +607,9 @@ const READABLE = 1;
 // And at most this much closer than all of it.
 const CLOSEST = 12;
 
+// Room around all that is drawn, in the drawing's units, when it is shown whole.
+const INK_ROOM = 12;
+
 // Room between what is being changed and the panel over the paper, in pixels.
 const ABOVE_PANEL = 16;
 // Two taps this close in time are one double tap.
@@ -616,7 +620,27 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
   // A part that is moved makes the paper bigger when it is dropped.
   const [held, setHeld] = useState<{ x: number; y: number; w: number; h: number }>();
   const sheet = usePaper(svgRef, drawing, !!paper, !!held);
-  const base = sheet ?? drawing.view;
+  // What is drawn, as it is on the screen, labels and all, in the drawing's units: shown whole, the
+  // drawing fills its place as far as its shape lets it, with INK_ROOM around it. Not measured while
+  // a part is held, nor on paper, which has a sheet of its own.
+  const [inked, setInked] = useState<Box>();
+  useLayoutEffect(() => {
+    const svg = svgRef.current;
+    const m = svg?.getScreenCTM();
+    if (paper || held || !svg || !m?.a || !m.d) return;
+    let box: Box | undefined;
+    for (const el of svg.querySelectorAll<SVGGraphicsElement>('[data-ink] :is(path, polyline, text, rect, circle):not(.sch-hit, .sch-wire-hit), circle[data-ink]')) {
+      const r = el.getBoundingClientRect();
+      if (!r.width && !r.height) continue;
+      const [x0, x1] = [(r.left - m.e) / m.a, (r.right - m.e) / m.a];
+      const [y0, y1] = [(r.top - m.f) / m.d, (r.bottom - m.f) / m.d];
+      box = box ? { minX: Math.min(box.minX, x0), maxX: Math.max(box.maxX, x1), minY: Math.min(box.minY, y0), maxY: Math.max(box.maxY, y1) } : { minX: x0, maxX: x1, minY: y0, maxY: y1 };
+    }
+    if (!box) return;
+    const next = { minX: Math.floor(box.minX - INK_ROOM), maxX: Math.ceil(box.maxX + INK_ROOM), minY: Math.floor(box.minY - INK_ROOM), maxY: Math.ceil(box.maxY + INK_ROOM) };
+    setInked((was) => (was && was.minX === next.minX && was.maxX === next.maxX && was.minY === next.minY && was.maxY === next.maxY ? was : next));
+  }, [drawing, paper, held]);
+  const base = sheet ?? inked ?? drawing.view;
   const [zoom, setZoom] = useState(1);
   const [centre, setCentre] = useState({ x: (base.minX + base.maxX) / 2, y: (base.minY + base.maxY) / 2 });
   const drag = useRef<{ x: number; y: number; cx: number; cy: number; moved: boolean } | null>(null);
@@ -1049,17 +1073,17 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
           const joined = !sel && wire.net === selWire?.net;
           const pts = wire.points.map((p) => `${p.x},${p.y}`).join(' ');
           return (
-            <g key={i} className="sch-hitable" data-pin={wire.pins[0]} onClick={() => (connecting ? onPickPin(wire.pins[0]) : onSelect({ kind: 'wire', index: i }))}>
+            <g key={i} className="sch-hitable" data-ink="" data-pin={wire.pins[0]} onClick={() => (connecting ? onPickPin(wire.pins[0]) : onSelect({ kind: 'wire', index: i }))}>
               <polyline points={pts} className={wire.doubt !== undefined ? 'sch-doubt' : sel ? 'sch-wire-sel' : joined ? 'sch-wire-net' : undefined} />
               <polyline points={pts} className="sch-wire-hit" />
             </g>
           );
         })}
         {drawing.dots.map((d, i) => (
-          <circle key={i} cx={d.x} cy={d.y} r={3} className="sch-dot" />
+          <circle key={i} cx={d.x} cy={d.y} r={3} className="sch-dot" data-ink="" />
         ))}
         {drawing.terminals.map((t) => (
-          <g key={t.pin} className={`sch-hitable${selection?.kind === 'name' && selection.pin === t.pin ? ' sch-selected' : ''}`} data-pin={t.pin} onClick={() => (connecting ? onPickPin(t.pin) : onSelect({ kind: 'name', pin: t.pin }))}>
+          <g key={t.pin} className={`sch-hitable${selection?.kind === 'name' && selection.pin === t.pin ? ' sch-selected' : ''}`} data-ink="" data-pin={t.pin} onClick={() => (connecting ? onPickPin(t.pin) : onSelect({ kind: 'name', pin: t.pin }))}>
             <Terminal t={t} />
             <path className="sch-wire-hit" d={`M${t.points[0].x} ${t.points[0].y}L${t.points[1].x} ${t.points[1].y}`} />
           </g>
@@ -1067,7 +1091,7 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
         {drawing.supplies.map((s, i) => {
           const sel = selection?.kind === 'supply' && selection.pin === s.pin;
           return (
-            <g key={i} className={`sch-hitable${sel ? ' sch-selected' : ''}`} data-pin={s.pin} onClick={() => (connecting ? onPickPin(s.pin) : onSelect({ kind: 'supply', pin: s.pin }))}>
+            <g key={i} className={`sch-hitable${sel ? ' sch-selected' : ''}`} data-ink="" data-pin={s.pin} onClick={() => (connecting ? onPickPin(s.pin) : onSelect({ kind: 'supply', pin: s.pin }))}>
               <Supply s={s} />
               {s.side ? (
                 <rect className="sch-hit" x={s.at.x + (s.side < 0 ? -40 : 2)} y={s.at.y - 10} width={38} height={20} />
@@ -1083,6 +1107,7 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
             <g
               key={g.key}
               data-key={g.key}
+              data-ink=""
               className={`sch-part sch-hitable${isSel ? ' sch-selected' : ''}`}
               onClick={(e) => {
                 if (paper && onToggle && e.shiftKey && !connecting) return onToggle(g.key);
