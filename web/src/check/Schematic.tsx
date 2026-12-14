@@ -28,6 +28,9 @@ interface Props {
   connectFrom?: string;
   // The part being asked about.
   asked?: string;
+  // A part picked outside the drawing, in the photo or one by one: zoomed in, the view goes to it.
+  // `n` counts the picks, so that the same part picked again is gone to again.
+  bring?: { key: string; n: number };
   // Legs that are called 1 and 2, because nothing else tells them apart.
   badges?: string[];
   onSelect: (s: Selection) => void;
@@ -608,7 +611,7 @@ const ABOVE_PANEL = 16;
 // Two taps this close in time are one double tap.
 const DOUBLE_TAP_MS = 320;
 
-export function Schematic({ drawing, selection, connecting, connectFrom, asked, badges, onSelect, onPickPin, onMove, paper, onWire, onToggle, onBox, legName, cover, onZoomed }: Props) {
+export function Schematic({ drawing, selection, connecting, connectFrom, asked, bring, badges, onSelect, onPickPin, onMove, paper, onWire, onToggle, onBox, legName, cover, onZoomed }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   // A part that is moved makes the paper bigger when it is dropped.
   const [held, setHeld] = useState<{ x: number; y: number; w: number; h: number }>();
@@ -682,6 +685,10 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
   useEffect(() => {
     if (askX !== undefined && askY !== undefined) setCentre({ x: askX, y: askY });
   }, [ask?.key, askX, askY]);
+  const brought = drawing.parts.find((g) => g.key === bring?.key);
+  useEffect(() => {
+    if (brought) setCentre({ x: brought.x, y: brought.y });
+  }, [bring?.n]);
 
   // A big drawing is too small to read on a phone: the part asked about or being changed is shown
   // close up there, with what is around it. The whole drawing comes back when all are done.

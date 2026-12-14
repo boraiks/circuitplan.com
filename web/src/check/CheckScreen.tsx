@@ -20,10 +20,12 @@ import { EditorPanel, farSide } from './EditorPanel.tsx';
 import { MissingValues } from './MissingValues.tsx';
 import { byNumber, kindInWords } from './PartEditor.tsx';
 import { WireIcon } from './PartIcon.tsx';
-import { PhotoSheet } from './PhotoSheet.tsx';
-import type { Photo } from './PhotoSheet.tsx';
+import { PartSteps, PhotoSheet } from './PhotoSheet.tsx';
+import type { Look, Photo } from './PhotoSheet.tsx';
 import type { PartGeo } from './schematic.ts';
 import { Schematic } from './Schematic.tsx';
+import { inPhotoOrder, seenAll, seenAt, seenNear } from './seen.ts';
+import type { Spot } from './seen.ts';
 import { UndoRedo } from './UndoRedo.tsx';
 import { useEditor } from './useEditor.ts';
 
@@ -64,6 +66,12 @@ function named(refs: string[]): string {
 
 // The order a schematic is read in: left to right, and down where parts are above each other.
 const inOrder = (a: PartGeo, b: PartGeo) => Math.round(a.x / 120) - Math.round(b.x / 120) || a.y - b.y;
+
+// How wide the ring around a part in the photo is, at least and at most, of the photo's size: a chip
+// is big, a gate less so.
+const ringOf = (g?: PartGeo): [number, number] => (g?.chip ? [0.1, 0.17] : g?.gate ? [0.08, 0.13] : [0.05, 0.1]);
+// A fingertip, in pixels on the screen.
+const FINGER_PX = 22;
 
 type Views = 'both' | 'drawing' | 'photo';
 const VIEWS: { id: Views; label: string }[] = [
@@ -195,38 +203,77 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     const what = g.part.kind === 'led' ? `${g.part.value ?? ''} LED`.trim() : family && !byNumber(family) ? `${g.part.value ?? ''} ${kind}`.trim() : (g.part.value ?? g.part.part ?? kind);
     return `${g.name}, ${what}`;
   };
-  // Where in the photo to look: at the part asked about, the one that was tapped or the one
-  // being wired.
-  const lookAt =
-    typed ??
-    asked ??
-    drawing.parts.find((g) => (selection?.kind === 'part' ? g.part.ref === selection.ref && (!selection.key || g.key === selection.key) : g.pins.some((p) => p.id === joining?.from)));
-  const spots = lookAt && circuit.layout?.seen?.[lookAt.part.ref];
-  const piece = lookAt ? (circuit.layout?.units?.[lookAt.part.ref]?.findIndex((u) => lookAt.key === `${lookAt.part.ref}/${u.unit}`) ?? -1) : -1;
-  const spot = spots && (spots[piece] ?? (spots.length === 1 ? spots[0] : undefined));
+  // Where in the photo to look: at the part whose value is being typed, the one asked about, the one
+  // picked (in the drawing, in the photo or one by one), the one being wired, or the one asked which
+  // way round it goes. Picking a part puts the question away until the part is closed again, so
+  // only one of them is ever ringed.
+  const picked = selection?.kind === 'part' ? drawing.parts.find((g) => g.part.ref === selection.ref && (!selection.key || g.key === selection.key)) : undefined;
+  const lookAt = typed ?? asked ?? picked ?? drawing.parts.find((g) => g.pins.some((p) => p.id === joining?.from)) ?? pieces.find((g) => g.key === turningKey);
+  const spot = lookAt && seenAt(circuit.layout, lookAt.key);
+  // A part picked is ringed wherever it was seen: a chip drawn in pieces at each of them, the piece
+  // that was picked in full and the others lightly.
+  const also = lookAt && lookAt === picked ? seenAll(circuit.layout, lookAt.part.ref) : [];
+  const ringed = spot ?? also[0];
   // Wide, but not so wide that the part next to it is inside as well.
-  const next = spot ? Math.min(...Object.values(circuit.layout?.seen ?? {}).flat().filter((s) => s !== spot).map((s) => Math.hypot(s.x - spot.x, s.y - spot.y))) : Infinity;
-  const [least, most] = lookAt?.chip ? [0.1, 0.17] : lookAt?.gate ? [0.08, 0.13] : [0.05, 0.1];
-  const look = spot && { ...spot, wide: Math.min(most, Math.max(least, (next / 1000) * 0.7)) };
+  const others = Object.keys(circuit.layout?.seen ?? {}).flatMap((ref) => seenAll(circuit.layout, ref));
+  const next = ringed ? Math.min(...others.filter((s) => s !== ringed).map((s) => Math.hypot(s.x - ringed.x, s.y - ringed.y))) : Infinity;
+  const [least, most] = ringOf(lookAt);
+  const look: Look | undefined = ringed && { x: ringed.x, y: ringed.y, wide: Math.min(most, Math.max(least, (next / 1000) * 0.7)), more: also.filter((s) => s !== ringed) };
+
+  // --- the photo and the drawing, one beside the other ---
+
+  // The parts in the order they are in the photo, to go through one by one: piece by piece, as they
+  // are asked about.
+  const inPhoto = inPhotoOrder(pieces.map((g) => ({ key: g.key, ref: g.part.ref, at: seenAt(circuit.layout, g.key) })));
+  const stepAt = picked ? inPhoto.findIndex((p) => p.key === picked.key) : -1;
+  // A part picked in the photo or one by one is picked in the drawing too, and shown there.
+  const [bring, setBring] = useState<{ key: string; n: number }>();
+  const pick = (ref: string, key: string) => {
+    if (joining) return;
+    select({ kind: 'part', ref, key });
+    toDrawing();
+    setBring((b) => ({ key, n: (b?.n ?? 0) + 1 }));
+  };
+  // A tap on the photo picks the piece seen nearest to it: inside the widest ring it could have, or
+  // under the fingertip on a photo shown small.
+  const tapPhoto = (tap: Spot, px: number) => {
+    if (!photo) return;
+    const size = Math.min(photo.width, photo.height * 1.4);
+    const near = seenNear(
+      pieces.flatMap((g) => {
+        const at = seenAt(circuit.layout, g.key);
+        return at ? [{ key: g.key, at, reach: Math.max(FINGER_PX * px, size * ringOf(g)[1]) }] : [];
+      }),
+      tap,
+      photo.width,
+      photo.height,
+    );
+    const g = pieces.find((x) => x.key === near);
+    if (g) pick(g.part.ref, g.key);
+  };
 
   // On a phone the pictures fill what the question or the editor at the bottom leaves free
   // (styles.css).
   const main = useRef<HTMLElement>(null);
   const below = asked ? 'question' : selection ? selection.kind : joining ? 'wire' : undefined;
+  // A part, or a wire's start, picked after another is a new card: the old one, gone, would measure 0.
+  const card = below && `${below} ${ed.part?.ref ?? ''} ${joining?.from ?? ''}`;
   useLayoutEffect(() => {
-    const card = below && main.current?.querySelector<HTMLElement>('.ask, .editor');
-    if (!card) return;
-    const measure = () => main.current?.style.setProperty('--ask', `${card.offsetHeight}px`);
+    const el = card && main.current?.querySelector<HTMLElement>('.ask, .editor');
+    if (!el) return;
+    const measure = () => el.isConnected && main.current?.style.setProperty('--ask', `${el.offsetHeight}px`);
     measure();
     const watch = new ResizeObserver(measure);
-    watch.observe(card);
+    watch.observe(el);
     return () => watch.disconnect();
-  }, [below]);
+  }, [card]);
 
   // They are at the top of the page.
   useEffect(() => {
     if (selection && isUpright()) window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [selection]);
+
+  const stacked = !!photo && photo.width > photo.height * 1.45;
 
   const savePart = () => {
     const fixed = ed.fixing ? drawing.parts.find((g) => g.key === ed.fixing) : undefined;
@@ -372,9 +419,13 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
             </div>
           )}
         </div>
-        {/* Wide pictures are bigger one above the other. */}
-        <div className="sheets" data-views={shownViews} data-stacked={photo && photo.width > photo.height * 1.45 ? '' : undefined}>
-          {photo && shownViews !== 'drawing' && <PhotoSheet photo={photo} look={look} />}
+        <div className="sheets" data-views={shownViews} data-stacked={stacked ? '' : undefined}>
+          {photo && shownViews !== 'drawing' && (
+            <PhotoSheet photo={photo} look={look} onTap={joining ? undefined : tapPhoto}>
+              {/* Only where something was seen in the photo. */}
+              {inPhoto.some((p) => p.at) && <PartSteps at={stepAt < 0 ? undefined : stepAt} total={inPhoto.length} off={!!joining} onStep={(i) => pick(inPhoto[i].ref, inPhoto[i].key)} />}
+            </PhotoSheet>
+          )}
           {shownViews !== 'photo' && (
             <Schematic
               drawing={drawing}
@@ -382,6 +433,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
               connecting={!!joining}
               connectFrom={joining?.from}
               asked={typed?.key ?? asked?.key ?? turningKey}
+              bring={bring}
               badges={partPins.length === 2 && partPins.every((p) => !p.name) ? partPins.map((p) => p.pin) : undefined}
               onSelect={select}
               onPickPin={ed.pickPin}

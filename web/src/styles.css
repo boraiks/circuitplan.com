@@ -266,6 +266,23 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .look, .look-edge { fill: none; vector-effect: non-scaling-stroke; transition: cx 0.25s, cy 0.25s, r 0.25s; }
 .look { stroke: var(--on-photo); stroke-width: 3; }
 .look-edge { stroke: #fff; stroke-width: 7; opacity: 0.8; }
+/* The other pieces of a chip drawn in pieces. */
+.look.look-more { stroke-width: 2; stroke-dasharray: 6 5; }
+.look-edge.look-more { stroke-width: 5; opacity: 0.6; }
+/* A tap on the photo picks the part there. */
+.photo-view svg[data-tap]:not([data-close]) { cursor: pointer; }
+/* The parts one by one, at the photo, away from the questions and the build button. */
+.photo-steps { position: absolute; left: 10px; bottom: 10px; display: flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); box-shadow: 0 6px 16px -10px rgba(22, 25, 29, 0.28); }
+.photo-steps button { display: grid; place-items: center; min-width: 30px; height: 28px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--text); }
+.photo-steps button:not(:disabled):hover { background: var(--bg); }
+.photo-steps button:disabled { color: var(--off); cursor: default; }
+.photo-steps span { min-width: 4.5em; padding: 0 2px; font-size: 13px; color: var(--text-2); text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Tall enough for a finger, and narrow, as the photo is low on a phone. */
+@media (pointer: coarse) {
+  .photo-steps { left: 8px; bottom: 8px; padding: 1px; gap: 0; }
+  .photo-steps button { min-width: 38px; height: 44px; }
+  .photo-steps span { min-width: 3.4em; padding: 0; }
+}
 .sch .sch-ask { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2.5; vector-effect: non-scaling-stroke; transition: x 0.25s, y 0.25s, width 0.25s, height 0.25s; }
 .sch-moving .sch-ask { transition: none; }
 @media (prefers-reduced-motion: reduce) { .look, .look-edge, .sch .sch-ask { transition: none; } }
