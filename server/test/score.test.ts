@@ -341,6 +341,22 @@ test('a value the Check screen asks to pick is right once answered where the dra
   assert.deepEqual([asked.parts, asked.values.map((v) => [v.name, ...v.seen])], [['R1'], [['C1', '470n', '470u']]]);
 });
 
+test('a part number the Check screen proposes for one that is no part is right once answered where it is the drawn part', () => {
+  const parts = (q: string): Part[] => [chip('Q1', q), chip('Q2', q), r('R1')];
+  const nets = { C: ['R1.2', 'Q1.C', 'Q2.B'], E: ['Q1.E', 'Q2.E', 'R1.1'] };
+  const drawn = answer(parts('BC547'), nets);
+  const read = reading(parts('BC 5467'), nets);
+  const notes = ["Q1 and Q2 are marked BC 5467, which isn't a part we know; it may be BC547. Check it."];
+  const asked = questionsIn(read, notes);
+  assert.deepEqual(asked.numbers.map((n) => [n.refs, n.near]), [[['Q1', 'Q2'], 'BC547']]);
+  const s = score(read, drawn, catalog, [], [], { numbers: asked.numbers });
+  assert.deepEqual([s.parts, s.numbersAsked, s.partsCaught, s.partsAfter], [['Q1: part BC 5467, is BC547 (asked about)', 'Q2: part BC 5467, is BC547 (asked about)'], 2, 2, 0]);
+  assert.equal(score(read, drawn, catalog).partsAfter, 2);
+  // Another part proposed than the drawn one catches nothing; a part no longer marked so isn't asked.
+  assert.equal(score(read, drawn, catalog, [], [], { numbers: [{ refs: ['Q1', 'Q2'], near: 'BC548' }] }).partsAfter, 2);
+  assert.deepEqual(questionsIn(reading(parts('BC547'), nets), notes).numbers, []);
+});
+
 test('a first sight is taken once, from the first read, with the code it was read with', () => {
   const doubt = { pins: ['U1.1A', 'U1.1B'] } as unknown as Doubt;
   const scored = (wires: number, caught = 0): Score => ({
@@ -349,6 +365,7 @@ test('a first sight is taken once, from the first read, with the code it was rea
     partsAsked: 0,
     valuesAsked: 0,
     kindsAsked: 0,
+    numbersAsked: 0,
     partsCaught: 0,
     valuesRight: [],
     partsAfter: 0,

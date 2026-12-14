@@ -369,7 +369,8 @@ async function main() {
       for (const w of warnings) lines.push(`Warning: ${w}`);
       lines.push(`Parts: ${s.partsRight} of ${answer.parts.length} right${s.parts.length ? '' : '.'}`);
       for (const p of s.parts) lines.push(`- ${p}`);
-      if (s.partsAsked || s.valuesAsked || s.kindsAsked) lines.push(`Asked about on the Check screen: ${s.partsAsked} parts only one read saw, ${s.valuesAsked} values and ${s.kindsAsked} kinds to pick; ${s.partsCaught} of them caught a mistake. Part errors left: ${s.partsAfter}`);
+      if (s.partsAsked || s.valuesAsked || s.kindsAsked || s.numbersAsked)
+        lines.push(`Asked about on the Check screen: ${s.partsAsked} parts only one read saw, ${s.valuesAsked} values, ${s.kindsAsked} kinds and ${s.numbersAsked} part numbers to pick; ${s.partsCaught} of them caught a mistake. Part errors left: ${s.partsAfter}`);
       lines.push(`Wire errors before the questions: ${s.wiresWrong}`);
       for (const w of s.wires) lines.push(`- ${w}`);
       for (const w of s.supplies) lines.push(`- ${w}`);

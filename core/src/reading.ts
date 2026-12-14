@@ -10,12 +10,12 @@
 import { bandsValue } from './bands.ts';
 import { CIRCUIT_FORMAT, GENERIC_PINS, PART_KINDS } from './circuit.ts';
 import type { Circuit, Doubt, Net, Part, PartKind, SchematicLayout, Supply } from './circuit.ts';
-import { GATES } from './catalog.ts';
+import { drawnAs, GATES } from './catalog.ts';
 import type { Catalog, CatalogEntry, CatalogPin, Gate, PinType } from './catalog.ts';
 import { isPower } from './chip-units.ts';
-import { isUnnamed, resolveDevices } from './devices.ts';
+import { isUnnamed, resolveDevices, symbolOf } from './devices.ts';
 import type { DeviceSymbol, Drawn } from './devices.ts';
-import { isLogicChip, isObject, labelAgrees, labelNames, listed, matchPart, normCode, normNet, normRef, otherName, sameName, shortFor, text, usualChip } from './naming.ts';
+import { isLogicChip, isObject, labelAgrees, labelNames, listed, matchPart, nearNote, nearPart, normCode, normNet, normRef, otherName, sameName, shortFor, text, usualChip } from './naming.ts';
 import { powerFor } from './power.ts';
 import { groupSymbols, isGateName } from './symbols.ts';
 import type { DrawnUnit } from './symbols.ts';
@@ -124,11 +124,12 @@ const POLARITY: Record<string, string> = {
 // A phototransistor's legs: the collector comes first, as a diode's anode does.
 const COLLECTOR: Record<string, string> = { C: '+', COLLECTOR: '+', E: '-', EMITTER: '-' };
 
-// "10uF" -> "10u", "4.7 kΩ" -> "4.7k", "10µ" -> "10u", "1 mH" -> "1m". Anything else is kept as printed so
-// the Check screen shows exactly what was read.
+// "10uF" -> "10u", "4.7 kΩ" -> "4.7k", "10µ" -> "10u", "1 mH" -> "1m", "22U" -> "22u". Anything else is
+// kept as printed so the Check screen shows exactly what was read.
 export function normalizeValue(raw: string): string {
   const s = raw.trim().replace(/\s+/g, '').replace(DECIMAL_COMMA, '$1.$2').replace(/[µμ]/g, 'u').replace(UNIT, '').replace(/^\./, '0.');
-  return parseValue(s) === undefined ? raw.trim() : s;
+  if (parseValue(s) === undefined) return raw.trim();
+  return s.replace(/^(\d+(?:\.\d+)?)([UP])(\d?)$/, (_, n: string, unit: string, d: string) => `${n}${unit.toLowerCase()}${d}`);
 }
 
 interface PinPlan {
@@ -138,13 +139,16 @@ interface PinPlan {
 }
 
 // Which catalog pin a printed number and/or label means. A printed number wins over a
-// label; when both are printed and disagree, the connection is kept but doubted.
+// label; when the label names another pin of the chip, the connection is kept but doubted. A
+// label that names no pin of it at all (another maker's I1 or O1 for 1B and 1C) says nothing
+// against the number.
 function chipPin(ref: string, entry: CatalogEntry, number: number | undefined, label: string): PinPlan {
   if (number !== undefined) {
     const pin = entry.pins.find((p) => p.number === number);
     if (!pin) return { problem: `${ref} has no pin ${number}; a wire to it was left out.` };
     if (pin.type === 'nc') return { problem: `Pin ${number} of ${ref} is not connected inside the chip; a wire to it was left out.` };
-    if (label && !labelAgrees(label, pin)) {
+    const another = (p: CatalogPin) => p !== pin && p.type !== 'nc' && (labelAgrees(label, p) || shortFor(label, p.name));
+    if (label && !labelAgrees(label, pin) && entry.pins.some(another)) {
       return { pin: pin.name, doubt: `Pin ${number} is labelled ${label} on the schematic, but pin ${number} of the ${entry.id} is ${pin.name}.` };
     }
     return { pin: pin.name };
@@ -222,14 +226,22 @@ function checkShape(raw: unknown): { parts: unknown[]; nets: unknown[]; supplies
 // number, or a label such as Q): a gate's "in" takes the next free input each time, so the second
 // copy would use up a gate's other input. Two wires between unlabelled legs are kept, as two
 // resistors side by side have.
+//
+// So is a wire whose ends all lie on another wire of the same read, where one of them names one pin:
+// the reading gave a node twice, the second time under the name printed at the end of its wire
+// (cw1-09: the collector, R1 and R2, then again "out" with the collector and R2). Kept, it would put
+// R2's second leg on the node and leave the wire its second leg is on without it. Its name and marks
+// go to the wire it is part of, unless both are named differently.
 function onceEach(nets: unknown[]): unknown[] {
   const seen = new Map<string, Record<string, unknown>>();
-  return nets.flatMap((n) => {
+  const endKey = (p: Record<string, unknown>) => `${normRef(p.ref)}|${text(p.label).toUpperCase()}|${typeof p.number === 'number' ? p.number : ''}`;
+  const namesOne = (p: Record<string, unknown>) => typeof p.number === 'number' || !['', 'IN'].includes(text(p.label).toUpperCase());
+  const once = nets.flatMap((n) => {
     if (!isObject(n) || !Array.isArray(n.pins)) return [n];
     const ends = n.pins.filter(isObject);
-    const one = ends.some((p) => typeof p.number === 'number' || !['', 'IN'].includes(text(p.label).toUpperCase()));
-    if (!one) return [n];
-    const key = ends.map((p) => `${normRef(p.ref)}|${text(p.label).toUpperCase()}|${typeof p.number === 'number' ? p.number : ''}`).sort().join(' ');
+    // A copy: a name may be given to it below.
+    if (!ends.some(namesOne)) return [{ ...n }];
+    const key = ends.map(endKey).sort().join(' ');
     const first = seen.get(key);
     if (!first) {
       const copy = { ...n };
@@ -239,6 +251,35 @@ function onceEach(nets: unknown[]): unknown[] {
     if (!text(first.label) && text(n.label)) first.label = n.label;
     return [];
   });
+  const folded = new Set<unknown>();
+  // Every end of the smaller wire matches an end of the larger, one for one.
+  const within = (small: Record<string, unknown>[], large: Record<string, unknown>[]) => {
+    const left = large.map(endKey);
+    return small.every((p) => {
+      const i = left.indexOf(endKey(p));
+      if (i < 0) return false;
+      left.splice(i, 1);
+      return true;
+    });
+  };
+  for (const n of once) {
+    if (!isObject(n) || !Array.isArray(n.pins)) continue;
+    const ends = n.pins.filter(isObject);
+    if (!ends.some(namesOne)) continue;
+    const size = n.pins.length;
+    const into = once.find((m): m is Record<string, unknown> & { pins: unknown[] } => {
+      if (m === n || folded.has(m) || !isObject(m) || !Array.isArray(m.pins) || m.pins.length <= size) return false;
+      const [a, b] = [normNet(text(n.label)), normNet(text(m.label))];
+      return (!a || !b || a === b) && within(ends, m.pins.filter(isObject));
+    });
+    if (!into) continue;
+    folded.add(n);
+    if (!text(into.label) && text(n.label)) into.label = n.label;
+    for (const key of ['marks', 'crossings']) {
+      if (Array.isArray(n[key])) into[key] = [...new Set([...(Array.isArray(into[key]) ? (into[key] as unknown[]) : []), ...(n[key] as unknown[])])];
+    }
+  }
+  return once.filter((n) => !folded.has(n));
 }
 
 // Jacks, sockets and headers (J1, CN2) are where wires leave the board, and a breadboard has no
@@ -470,7 +511,14 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
       const one = refs.length === 1;
       flag(`${listed(refs)} ${one ? `${/^[aeiou]/i.test(name) ? 'is an' : 'is a'} ${name}` : `are ${name}s`} with no part number on the schematic. Pick the chip you have to build ${one ? 'it' : 'them'}.`);
     }
-    else flag(`${listed(refs)} (${name}) ${refs.length === 1 ? 'is' : 'are'} not in our parts list yet, so ${refs.length === 1 ? 'it' : 'they'} can't be built.`);
+    else {
+      // A number one off a part of the kind drawn (a transistor, a gate) is proposed and asked about.
+      const symbol = devices.symbols.get(refs[0]);
+      const gate = shape.units.get(refs[0])?.[0]?.gate;
+      const near = symbol || gate ? nearPart(name, catalog, (e) => (symbol ? symbolOf(e) === symbol : !!e.gate && drawnAs(e.gate) === gate)) : undefined;
+      if (near) flag(nearNote(refs, name, near.id));
+      else flag(`${listed(refs)} (${name}) ${refs.length === 1 ? 'is' : 'are'} not in our parts list yet, so ${refs.length === 1 ? 'it' : 'they'} can't be built.`);
+    }
   }
   if (skipped) flag(`${skipped} part${skipped === 1 ? ' was' : 's were'} described too poorly to use and left out.`);
   if (parts.length === 0) throw new ReadingError('None of the parts could be used.');

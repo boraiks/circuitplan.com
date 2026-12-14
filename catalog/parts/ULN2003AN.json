@@ -9,22 +9,22 @@
   "openOutput": true,
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
-    { "number": 1, "name": "1B", "type": "input", "unit": 1 },
-    { "number": 2, "name": "2B", "type": "input", "unit": 2 },
-    { "number": 3, "name": "3B", "type": "input", "unit": 3 },
-    { "number": 4, "name": "4B", "type": "input", "unit": 4 },
-    { "number": 5, "name": "5B", "type": "input", "unit": 5 },
-    { "number": 6, "name": "6B", "type": "input", "unit": 6 },
-    { "number": 7, "name": "7B", "type": "input", "unit": 7 },
-    { "number": 8, "name": "E", "type": "ground" },
-    { "number": 9, "name": "COM", "type": "terminal", "optional": true },
-    { "number": 10, "name": "7C", "type": "output", "unit": 7 },
-    { "number": 11, "name": "6C", "type": "output", "unit": 6 },
-    { "number": 12, "name": "5C", "type": "output", "unit": 5 },
-    { "number": 13, "name": "4C", "type": "output", "unit": 4 },
-    { "number": 14, "name": "3C", "type": "output", "unit": 3 },
-    { "number": 15, "name": "2C", "type": "output", "unit": 2 },
-    { "number": 16, "name": "1C", "type": "output", "unit": 1 }
+    { "number": 1, "name": "1B", "type": "input", "unit": 1, "also": ["IN1"] },
+    { "number": 2, "name": "2B", "type": "input", "unit": 2, "also": ["IN2"] },
+    { "number": 3, "name": "3B", "type": "input", "unit": 3, "also": ["IN3"] },
+    { "number": 4, "name": "4B", "type": "input", "unit": 4, "also": ["IN4"] },
+    { "number": 5, "name": "5B", "type": "input", "unit": 5, "also": ["IN5"] },
+    { "number": 6, "name": "6B", "type": "input", "unit": 6, "also": ["IN6"] },
+    { "number": 7, "name": "7B", "type": "input", "unit": 7, "also": ["IN7"] },
+    { "number": 8, "name": "E", "type": "ground", "also": ["GND"] },
+    { "number": 9, "name": "COM", "type": "terminal", "optional": true, "also": ["COMMON"] },
+    { "number": 10, "name": "7C", "type": "output", "unit": 7, "also": ["OUT7"] },
+    { "number": 11, "name": "6C", "type": "output", "unit": 6, "also": ["OUT6"] },
+    { "number": 12, "name": "5C", "type": "output", "unit": 5, "also": ["OUT5"] },
+    { "number": 13, "name": "4C", "type": "output", "unit": 4, "also": ["OUT4"] },
+    { "number": 14, "name": "3C", "type": "output", "unit": 3, "also": ["OUT3"] },
+    { "number": 15, "name": "2C", "type": "output", "unit": 2, "also": ["OUT2"] },
+    { "number": 16, "name": "1C", "type": "output", "unit": 1, "also": ["OUT1"] }
   ],
   "source": {
     "title": "ULN200x, ULQ200x High-Voltage, High-Current Darlington Transistor Arrays",
@@ -34,6 +34,7 @@
     "pinoutPage": 3,
     "pinoutView": "TOP_VIEW",
     "pinoutReference": "Figure 4-1, D, N, NS and PW packages, 16-pin, top view, and the pin functions table",
+    "alsoReference": "STMicroelectronics ULN2001, ULN2002, ULN2003, ULN2004, DocID5279 Rev 14, November 2021 (https://www.st.com/resource/en/datasheet/uln2001.pdf), page 4, Figure 2 (pin connections, top view, DIP-16): IN 1 to IN 7 on pins 1 to 7, GND on pin 8, COMMON FREE WHEELING DIODES on pin 9 and OUT 1 to OUT 7 on pins 16 to 10, the same pinout as this part.",
     "openPinsReference": "Section 7.4.1 (page 15): for resistive loads the COM pin can be left floating",
     "limitsPage": 4,
     "limitsReference": "Absolute Maximum Ratings: collector-emitter voltage 50 V, input voltage 30 V, 500 mA per output; no supply pin",
@@ -50,6 +51,11 @@
       "by": "claude",
       "date": "2026-12-06",
       "method": "Read again by another AI model from the same pages, without seeing this file: the same 16 pins, open-collector outputs, and COM free for resistive loads."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-14",
+      "method": "Read the other pin names in Figure 2 on page 4 of the ST datasheet named in alsoReference, from the page image (the figure has no text layer). Its pinout is the same as this part's."
     }
   ]
 }

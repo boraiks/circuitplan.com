@@ -16,6 +16,11 @@ const MULTIPLIERS: Record<string, number> = {
   K: 1e3,
   M: 1e6,
   G: 1e9,
+  // Written in capitals, as some drawings print every value: "22U", "20P". M stays mega. A capital
+  // N is not read: where it was seen, it was a µ read wrong ("100NF" for 100µF), and 1N4148 and
+  // 2N2222 are part numbers.
+  U: 1e-6,
+  P: 1e-12,
 };
 
 const trim3 = (n: number) => String(Number(n.toPrecision(3)));
@@ -134,7 +139,7 @@ export function spiceValue(text: string): string | undefined {
   if (plain && !scale && !/e/i.test(num)) return num;
   const v = Number(num) * SPICE_SCALE[scale!.toLowerCase()];
   if (!Number.isFinite(v)) return undefined;
-  const ours = scale!.toLowerCase() === 'meg' ? undefined : parseValue(s);
+  const ours = scale!.toLowerCase() === 'meg' || /^[UP]$/.test(scale!) ? undefined : parseValue(s);
   if (ours !== undefined && Math.abs(ours - v) <= 1e-9 * Math.abs(v)) return s;
   if (v === 0) return '0';
   const [size, letter] = WRITTEN.find(([n]) => Math.abs(v) >= n * 0.9999999) ?? WRITTEN.at(-1)!;
@@ -158,15 +163,15 @@ export function parseValue(text: string): number | undefined {
   if (meg) return Number(meg[1]) * 1e6;
 
   // "4k7" style: the multiplier letter stands where the decimal point would be. E stands for ohms
-  // as R does: "10E", "4E7".
-  const infix = /^(\d+)([pnuµμmRrEkKMG])(\d+)$/.exec(s);
+  // as R does: "10E", "4E7". A capital U or P only with one digit after it ("2U2", "4P7").
+  const infix = /^(\d+)([pnuµμmRrEkKMG])(\d+)$/.exec(s) ?? /^(\d+)([UP])(\d)$/.exec(s);
   if (infix) {
     const [, whole, letter, frac] = infix;
     return Number(`${whole}.${frac}`) * MULTIPLIERS[letter];
   }
 
   // ".01uF": American schematics leave out the 0 before the point.
-  const plain = /^(\d+(?:\.\d+)?|\.\d+)([pnuµμmRrEkKMG])?$/.exec(s);
+  const plain = /^(\d+(?:\.\d+)?|\.\d+)([pnuµμmRrEkKMGUP])?$/.exec(s);
   if (!plain) return undefined;
   const [, num, letter] = plain;
   return Number(num) * (letter ? MULTIPLIERS[letter] : 1);

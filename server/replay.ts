@@ -86,7 +86,7 @@ export function readersFor(kept: Kept, look?: (n: Look, turn?: Turn) => Promise<
 // A read scored against its answer, with the questions the Check screen asks about it.
 export const scoreRead = (outcome: ReadOutcome, answer: Answer, catalog: Catalog, options: ScoreOptions = {}): Score => {
   const asked = questionsIn(outcome.circuit, outcome.notes);
-  return score(outcome.circuit, answer, catalog, asked.parts, asked.values, { kinds: asked.kinds, ...options });
+  return score(outcome.circuit, answer, catalog, asked.parts, asked.values, { kinds: asked.kinds, numbers: asked.numbers, ...options });
 };
 
 // --- The run -----------------------------------------------------------------------------------
@@ -124,7 +124,7 @@ function tally(t: Totals, s: Score, answer: Answer, read: number): void {
   t.wiresAfter += s.wiresWrongAfter;
   t.turns += s.turns.length;
   t.turnsAfter += s.turnsAfter.length;
-  t.questions += s.asked.length + s.partsAsked + s.valuesAsked + s.kindsAsked;
+  t.questions += s.asked.length + s.partsAsked + s.valuesAsked + s.kindsAsked + s.numbersAsked;
   t.caught += s.asked.filter((q) => q.keep === false).length + s.partsCaught;
 }
 

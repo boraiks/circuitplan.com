@@ -11,7 +11,7 @@ import { inUnit, unitsOf } from '../core/src/chip-units.ts';
 import { isThreeLegged, isUnnamed, legsDiffer, SAME_LEGS } from '../core/src/devices.ts';
 import { moveLegs, splitNet, swapLegs } from '../core/src/edit.ts';
 import { readKinds, readTwoWays, seenOnce } from '../core/src/compare.ts';
-import { listed, matchPart, normCode } from '../core/src/naming.ts';
+import { listed, matchPart, normCode, readNear } from '../core/src/naming.ts';
 import { DOUBT_CROSSING } from '../core/src/reading.ts';
 import { validateCircuit } from '../core/src/validate.ts';
 import { parseValue } from '../core/src/values.ts';
@@ -31,6 +31,8 @@ export interface ScoreOptions {
   before?: boolean;
   // The parts whose kind the Check screen asks to pick, and the kinds it offers.
   kinds?: { name: string; kinds: PartKind[] }[];
+  // The parts marked with a number that is no part, and the part the Check screen proposes instead.
+  numbers?: { refs: string[]; near: string }[];
 }
 
 const refOf = (pin: string) => pin.slice(0, pin.indexOf('.'));
@@ -122,6 +124,8 @@ export interface Score {
   partsAsked: number;
   valuesAsked: number;
   kindsAsked: number;
+  // Parts asked about whether they are the part one character off their printed number.
+  numbersAsked: number;
   partsCaught: number;
   // The parts whose value the Check screen asks to pick although it was read right.
   valuesRight: string[];
@@ -153,8 +157,12 @@ const roleOf = (pin: CatalogPin) => normCode(pin.name).replace(pin.unit === unde
 const LEG_WORDS: Record<string, string> = { C: 'collector', E: 'emitter', B: 'base', D: 'drain', S: 'source', G: 'gate' };
 
 // What the Check screen asks about a read: the parts only one read saw, the values to pick from,
-// while the part still has one of them, and the kinds to pick from, while it is one of them.
-export function questionsIn(c: Circuit, notes: string[]): { parts: string[]; values: ReturnType<typeof readTwoWays>; kinds: ReturnType<typeof readKinds> } {
+// while the part still has one of them, the kinds to pick from, while it is one of them, and the part
+// proposed for a number that is no part, while the parts are still marked so.
+export function questionsIn(
+  c: Circuit,
+  notes: string[],
+): { parts: string[]; values: ReturnType<typeof readTwoWays>; kinds: ReturnType<typeof readKinds>; numbers: ReturnType<typeof readNear> } {
   const values = readTwoWays(notes).filter((d) => {
     const value = c.parts.find((p) => p.ref === d.name)?.value;
     return !!value && d.seen.includes(value);
@@ -163,7 +171,10 @@ export function questionsIn(c: Circuit, notes: string[]): { parts: string[]; val
     const kind = c.parts.find((p) => p.ref === d.name)?.kind;
     return !!kind && d.kinds.includes(kind);
   });
-  return { parts: seenOnce(notes), values, kinds };
+  const numbers = readNear(notes)
+    .map((d) => ({ ...d, refs: d.refs.filter((ref) => c.parts.find((p) => p.ref === ref)?.part === d.printed) }))
+    .filter((d) => d.refs.length > 0);
+  return { parts: seenOnce(notes), values, kinds, numbers };
 }
 
 export function score(
@@ -172,7 +183,7 @@ export function score(
   catalog: Catalog,
   askedParts: string[] = [],
   askedValues: { name: string; seen: string[] }[] = [],
-  { before: asBefore = false, kinds: askedKinds = [] }: ScoreOptions = {},
+  { before: asBefore = false, kinds: askedKinds = [], numbers: askedNumbers = [] }: ScoreOptions = {},
 ): Score {
   // A battery and the supplies it gives are the same circuit: where only one side has a battery,
   // it becomes its supplies, as the site turns it before placing.
@@ -530,7 +541,8 @@ export function score(
     // once answered, where it was all that was wrong.
     const value = r.kind === a.kind && r.kind !== 'ic' && wrong.length === 1 && !!askedValues.find((v) => v.name === r.ref)?.seen.some((s) => same(s, a.value));
     const kind = r.kind !== a.kind && wrong.length === 1 && !!askedKinds.find((k) => k.name === r.ref)?.kinds.includes(a.kind);
-    const picked = value || kind;
+    const number = r.kind === 'ic' && r.kind === a.kind && wrong.length === 1 && askedNumbers.some((n) => n.refs.includes(r.ref) && samePart(n.near, a.part, catalog));
+    const picked = value || kind || number;
     parts.push(`${a.ref}${r.ref !== a.ref ? ` (read as ${r.ref})` : ''}: ${wrong.join('; ')}${picked ? ' (asked about)' : ''}`);
     if (picked) partsCaught++;
   }
@@ -654,12 +666,14 @@ export function score(
   const partsAsked = askedParts.filter((ref) => readParts.has(ref)).length;
   const valuesAsked = askedValues.filter((v) => readParts.has(v.name)).length;
   const kindsAsked = askedKinds.filter((k) => readParts.has(k.name)).length;
+  const numbersAsked = askedNumbers.flatMap((n) => n.refs).filter((ref) => readParts.has(ref)).length;
   return {
     parts,
     partsRight,
     partsAsked,
     valuesAsked,
     kindsAsked,
+    numbersAsked,
     partsCaught,
     valuesRight,
     partsAfter: parts.length - partsCaught,

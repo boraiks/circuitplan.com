@@ -245,6 +245,88 @@ test('four op-amps whose pin numbers only a quad has are one LM324N, with a note
   assert.equal(part(checkReading(half, catalog).circuit, 'U1'), 'LM358P');
 });
 
+test('two "1/4 TL074" op-amps printed with a single op-amp\'s pin numbers are one TL074, wired by what the symbols show', () => {
+  // As cw1-14 draws them: 2 (-), 3 (+) and 6 (out) on each, though pin 6 of a TL074 is 2IN-.
+  const pin = (ref: string, label: string, number: number): ReadPin => ({ ref, label, number });
+  const filter = (printed: string): Reading => ({
+    parts: [gate('U1', 'opamp', 290, 300, printed), gate('U2', 'opamp', 610, 480, printed), ...[1, 2, 3].map((k) => ({ ref: `R${k}`, kind: 'resistor' as const, value: '10k', x: 200 * k, y: 700 }))],
+    nets: [
+      { pins: [pin('U1', '-', 2), { ref: 'R1' }] },
+      { pins: [pin('U1', 'out', 6), { ref: 'R1' }, { ref: 'R2' }] },
+      { label: 'GND', pins: [pin('U1', '+', 3), pin('U2', '+', 3), { ref: 'R3' }] },
+      { pins: [pin('U2', '-', 2), { ref: 'R2' }, { ref: 'R3' }] },
+      { label: 'OUT', pins: [pin('U2', 'out', 6)] },
+    ],
+    supplies: [{ label: 'GND', volts: 0 }],
+  });
+  const { circuit, notes } = checkReading(filter('1/4 TL074'), catalog);
+  assert.deepEqual(circuit.parts.filter((p) => p.kind === 'ic').map((p) => [p.ref, p.part]), [['U1', 'TL074CN']]);
+  const net = (pin: string) => circuit.nets.find((n) => n.pins.includes(pin))?.pins.sort();
+  assert.deepEqual(net('U1.1OUT'), ['R1.2', 'R2.1', 'U1.1OUT']);
+  assert.deepEqual(net('U1.1IN-'), ['R1.1', 'U1.1IN-']);
+  assert.deepEqual(net('U1.2IN-'), ['R2.2', 'R3.2', 'U1.2IN-']);
+  assert.ok(net('U1.1IN+')?.includes('U1.2IN+'));
+  assert.ok(circuit.terminals?.some((t) => t.name === 'OUT' && t.pin === 'U1.2OUT'));
+  assert.deepEqual(circuit.layout?.units?.U1.map((u) => u.unit), [1, 2]);
+  assert.ok(notes.includes("The pin numbers on U1 and U2 don't fit the TL074CN, so their pins are taken by what the symbol shows (+, - and out). Check them."), notes.join(' | '));
+  assert.ok(notes.includes('U1 and U2 are parts of one chip, U1 (TL074CN).'), notes.join(' | '));
+  assert.ok(!notes.some((n) => n.includes("can't be built")));
+  // Printed as whole chips, U1 and U2 stay two, each wired by its symbol.
+  const whole = checkReading(filter('TL074'), catalog).circuit;
+  assert.deepEqual(whole.parts.filter((p) => p.kind === 'ic').map((p) => p.ref), ['U1', 'U2']);
+  assert.ok(whole.nets.some((n) => n.pins.includes('U2.1OUT') && n.name === 'OUT') || whole.terminals?.some((t) => t.pin === 'U2.1OUT'));
+});
+
+test('pin numbers on one op-amp of the chip that disagree with its signs stay, and are flagged', () => {
+  // The second op-amp of a TL082 read with "-" on 7 and "out" on 6: the numbers are its own.
+  const { circuit, notes } = checkReading(
+    {
+      parts: [gate('U1B', 'opamp', 300, 600, 'TL082'), { ref: 'C1', kind: 'capacitor', value: '1n', x: 500, y: 600 }, { ref: 'R1', kind: 'resistor', value: '1k', x: 500, y: 700 }],
+      nets: [
+        { label: 'B', pins: [{ ref: 'U1B', number: 7, label: '-' }, { ref: 'C1' }] },
+        { label: 'D', pins: [{ ref: 'U1B', number: 6, label: 'out' }, { ref: 'C1' }, { ref: 'R1' }] },
+        { label: 'GND', pins: [{ ref: 'U1B', number: 5, label: '+' }, { ref: 'R1' }] },
+      ],
+      supplies: [{ label: 'GND', volts: 0 }],
+    },
+    catalog,
+  );
+  assert.ok(circuit.nets.find((n) => n.name === 'B')?.pins.includes('U1.2OUT'));
+  assert.ok(notes.some((n) => n.includes('Pin 6 is drawn as an output')));
+  assert.ok(!notes.some((n) => n.includes("don't fit")));
+});
+
+test('op-amps whose supply pins no read gave share a V+ and a V- wire, with no voltage made up', () => {
+  // Two 741s with their supply pins on named flags the reads left out (cw1-11).
+  const pair = (more: Reading['nets'], supplies: Reading['supplies']): Reading => ({
+    parts: [gate('U1', 'opamp', 260, 500, 'uA741'), gate('U2', 'opamp', 720, 500, 'uA741'), { ref: 'R1', kind: 'resistor', value: '1k', x: 540, y: 500 }],
+    nets: [
+      { label: 'GND', pins: [{ ref: 'U1', number: 2, label: '-' }, { ref: 'U2', number: 3, label: '+' }] },
+      { pins: [{ ref: 'U1', number: 6, label: 'out' }, { ref: 'R1' }, { ref: 'U1', number: 3, label: '+' }] },
+      { pins: [{ ref: 'R1' }, { ref: 'U2', number: 2, label: '-' }, { ref: 'U2', number: 6, label: 'out' }] },
+      ...more,
+    ],
+    supplies,
+  });
+  const { circuit, notes, unclear } = checkReading(pair([], [{ label: 'GND', volts: 0 }]), catalog);
+  assert.equal(unclear, 0);
+  const net = (name: string) => circuit.nets.find((n) => n.name === name)?.pins.sort();
+  assert.deepEqual(net('V+'), ['U1.VCC+', 'U2.VCC+']);
+  assert.deepEqual(net('V-'), ['U1.VCC-', 'U2.VCC-']);
+  assert.deepEqual(circuit.supplies, [{ net: 'GND', volts: 0 }]);
+  assert.ok(notes.includes('No supply was read for U1 and U2, so their supply pins are put on V+ and V-. Connect V+ and V- to the supply your schematic shows.'), notes.join(' | '));
+  assert.ok(electricalChecks(circuit, catalog).some((c) => c.code === 'CHIP_UNPOWERED'));
+  // Rails the drawing names without a voltage are used.
+  const named = checkReading(pair([{ label: 'VCC', pins: [{ ref: 'R1' }] }, { label: 'VEE', pins: [] }], [{ label: 'GND', volts: 0 }]), catalog).circuit;
+  assert.ok(named.nets.find((n) => n.name === 'VCC')?.pins.includes('U2.VCC+'));
+  assert.deepEqual(named.nets.find((n) => n.name === 'VEE')?.pins.sort(), ['U1.VCC-', 'U2.VCC-']);
+  // A drawn supply is used as before, and then nothing is said about rails.
+  const fed = checkReading(pair([], [{ label: 'V+', volts: 12 }, { label: 'V-', volts: -12 }]), catalog);
+  assert.ok(!fed.notes.some((n) => n.startsWith('No supply was read')));
+  assert.deepEqual(fed.circuit.nets.find((n) => n.name === 'V+')?.pins.sort(), ['U1.VCC+', 'U2.VCC+']);
+  assert.deepEqual(fed.circuit.supplies.find((s) => s.net === 'V+')?.volts, 12);
+});
+
 test('a power piece drawn on its own belongs to the chip', () => {
   const { circuit, unclear } = checkReading(
     {

@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import { createCatalog } from '../src/catalog.ts';
 import { CIRCUIT_FORMAT } from '../src/circuit.ts';
 import type { Circuit, Doubt, Net, Part, Supply } from '../src/circuit.ts';
-import { askReversed, askUnusual, compareReadings, DOUBT_ONE_READ, DOUBT_STRONG_ONLY, DOUBT_TWO_OF_THREE, legsNote, needsSecondRead, readKinds, readTwoWays, seenOnce, turnNote } from '../src/compare.ts';
+import { askReversed, askUnusual, compareReadings, DOUBT_ONE_READ, DOUBT_STRONG_ONLY, DOUBT_TWO_OF_THREE, ledNote, legsNote, needsSecondRead, readKinds, readTwoWays, seenOnce, turnNote } from '../src/compare.ts';
+import { unlitLeds } from '../src/checks.ts';
 import { moveLegs, splitNet, swapLegs } from '../src/edit.ts';
 import { onScale, readSchematic, SECOND_READ_NOTE, THIRD_READ_NOTE, TURNED_NOTE } from '../src/read-flow.ts';
 import type { ReadStep } from '../src/read-flow.ts';
@@ -450,6 +451,40 @@ test('an electrolytic from an NPN collector, minus leg there, to a base, plus le
   assert.equal(askReversed(result(pnp, [{ name: 'A', pins: ['T1.B', 'C1.+'] }, { name: 'B', pins: ['C1.-', 'T2.C'] }]), catalog).circuit.doubts, undefined);
   const asked = { pins: ['C1.+', 'C1.-'] as [string, string], note: turnNote('C1', '+'), turn: true as const };
   assert.deepEqual(askReversed(result(parts, [{ name: 'A', pins: ['T1.B', 'C1.+'] }, { name: 'B', pins: ['C1.-', 'T2.C'] }], { doubts: [asked] }), catalog).circuit.doubts, [asked]);
+});
+
+test('an LED that can never light as read, and could turned round, is asked about; a diode across a coil is not', () => {
+  // cw1-13: a ULN2003 drives a relay coil from +12 V on O2; the LED and a resistor go from O2 to O1.
+  // Read with its anode on the resistor, the LED's anode leads only to O1, which only pulls down, and
+  // its cathode to the coil on +12 V.
+  const parts: Part[] = [
+    { ref: 'IC1', kind: 'ic', part: 'ULN2003AN' },
+    { ref: 'K1', kind: 'ic', part: 'G5V-2' },
+    { ref: 'R2', kind: 'resistor', value: '1k' },
+    { ref: 'R3', kind: 'resistor', value: '1k' },
+    { ref: 'D2', kind: 'led' },
+  ];
+  const supplies = [{ net: '+12V', volts: 12 }, { net: 'GND', volts: 0 }];
+  const nets = (anodeOnResistor: boolean): Net[] => [
+    { name: '+12V', pins: ['K1.COIL2', 'IC1.COM'] },
+    { name: 'GND', pins: ['IC1.E'] },
+    { name: 'O1', pins: ['IC1.1C', 'R2.1', 'R3.1'] },
+    { name: 'LED', pins: ['R2.2', anodeOnResistor ? 'D2.A' : 'D2.K'] },
+    { name: 'O2', pins: [anodeOnResistor ? 'D2.K' : 'D2.A', 'R3.2', 'IC1.2C', 'K1.COIL1'] },
+  ];
+  const turned = askReversed(result(parts, nets(true), { supplies }), catalog);
+  assert.deepEqual(turned.circuit.doubts, [{ pins: ['D2.A', 'D2.K'], note: ledNote('D2'), turn: true }]);
+  assert.deepEqual(unlitLeds(result(parts, nets(true), { supplies }).circuit, catalog).map((u) => u.ref), ['D2']);
+  // The right way round, nothing is asked.
+  assert.equal(askReversed(result(parts, nets(false), { supplies }), catalog).circuit.doubts, undefined);
+  // Nor about a diode across the coil, which stands the other way on purpose.
+  const diode = parts.map((p) => (p.ref === 'D2' ? { ...p, kind: 'diode' as const } : p));
+  assert.equal(askReversed(result(diode, nets(true), { supplies }), catalog).circuit.doubts, undefined);
+  // Asked about already: not again.
+  const asked = { pins: ['D2.A', 'D2.K'] as [string, string], note: turnNote('D2', 'A'), turn: true as const };
+  assert.deepEqual(askReversed(result(parts, nets(true), { supplies, doubts: [asked] }), catalog).circuit.doubts, [asked]);
+  // Without a supply it can't be told: nothing is asked.
+  assert.equal(askReversed(result(parts, nets(true)), catalog).circuit.doubts, undefined);
 });
 
 test('a capacitor value unusual for its kind is asked about, offering the value it more likely has', async () => {

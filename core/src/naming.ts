@@ -22,10 +22,13 @@ export const normNet = (v: string) =>
     .replace(/(\d)\.(\d)/g, '$1_$2')
     .replace(/[^A-Z0-9_+-]/g, '');
 
+// A pin label as printed, with the point of a name written short left off: "TH." is TH.
+const pinCode = (label: string) => normCode(label).replace(/(?<=[A-Z0-9'])\.+$/, '');
+
 // A chip label matches a catalog pin name when they are the same ignoring case, or when one
 // is the other cut short ("THR" for "THRES", "DIS" for "DISCH").
 export function labelMatches(label: string, name: string): boolean {
-  const a = normCode(label);
+  const a = pinCode(label);
   const b = normCode(name);
   if (a === b) return true;
   return Math.min(a.length, b.length) >= 3 && (a.startsWith(b) || b.startsWith(a));
@@ -107,7 +110,7 @@ const SHORT_NAMES: Record<string, readonly string[]> = {
   SRCLR: ['MR', 'SCLR', 'RST'],
   C0: ['CI', 'CIN'],
   C4: ['CO', 'COUT'],
-  CONT: ['CV', 'CTRL', 'CTL', 'CTRLV'],
+  CONT: ['CV', 'CO', 'CTRL', 'CTL', 'CTRLV'],
   TRIG: ['TR', 'TRG'],
   THRES: ['TH', 'THR', 'THRS'],
   DISCH: ['DC', 'DIS'],
@@ -144,8 +147,8 @@ function split(code: string, pin: CatalogPin): { unit: string; name: string } {
 // The label is another name for this pin.
 export function otherName(label: string, pin: CatalogPin): boolean {
   // Whole names first: "5V" is a name, not piece 5 of a chip.
-  if (SHORT_NAMES[normCode(pin.name)]?.includes(bare(normCode(label)))) return true;
-  const said = split(bare(normCode(label)), pin);
+  if (SHORT_NAMES[normCode(pin.name)]?.includes(bare(pinCode(label)))) return true;
+  const said = split(bare(pinCode(label)), pin);
   const mine = split(bare(normCode(pin.name)), pin);
   if (said.unit !== mine.unit) return false;
   return said.name === mine.name || !!SHORT_NAMES[mine.name]?.includes(said.name);
@@ -156,7 +159,7 @@ export const labelAgrees = (label: string, pin: CatalogPin) => labelNames(label,
 // A name written short by leaving letters out: THRS for THRES, DSCH for DISCH. The first letter
 // stays, and the rest come in order.
 export function shortFor(label: string, name: string): boolean {
-  const a = bare(normCode(label));
+  const a = bare(pinCode(label));
   const b = bare(normCode(name));
   if (a.length < 2 || a.length >= b.length || a[0] !== b[0]) return false;
   let i = 0;
@@ -165,13 +168,13 @@ export function shortFor(label: string, name: string): boolean {
 }
 
 // Same name, whichever way the line over it is printed.
-export const sameName = (label: string, pin: CatalogPin): boolean => barred(normCode(label)) === barred(normCode(pin.name));
+export const sameName = (label: string, pin: CatalogPin): boolean => barred(pinCode(label)) === barred(normCode(pin.name));
 
 // A bare "+" or "-" inside an op-amp symbol marks its inputs, never its supply pins.
 export function labelNames(label: string, pin: CatalogPin): boolean {
   const sign = normCode(label);
   if (sign === '+' || sign === '-') return pin.type === 'input' && pin.name.endsWith(sign);
-  return labelMatches(label, pin.name) || !!pin.also?.some((n) => bare(normCode(n)) === bare(normCode(label)));
+  return labelMatches(label, pin.name) || !!pin.also?.some((n) => bare(normCode(n)) === bare(pinCode(label)));
 }
 
 // The printed part number to a catalog entry: exact, one of the names it is also printed
@@ -197,6 +200,34 @@ export function matchPart(printed: string, catalog: Catalog): { entry?: CatalogE
   const same = stem ? entries.filter((e) => !LEGS_DIFFER.has(e.family ?? '') && [e.partNumber, ...(e.printedAs ?? [])].some((n) => stemOf(normCode(n)) === stem)) : [];
   return same.length === 1 ? { entry: same[0], widened: true } : { widened: false };
 }
+
+// One letter or digit more, less or other: "BC5467" and "BC547".
+function oneOff(a: string, b: string): boolean {
+  if (a === b || Math.abs(a.length - b.length) > 1) return false;
+  const [s, t] = a.length <= b.length ? [a, b] : [b, a];
+  let i = 0;
+  while (i < s.length && s[i] === t[i]) i++;
+  return s.length === t.length ? s.slice(i + 1) === t.slice(i + 1) : s.slice(i) === t.slice(i + 1);
+}
+
+// A printed part number that is no part, but one letter or digit off exactly one part of the
+// catalog that fits what is drawn ("BC 5467" for the BC547, which is also printed BC546): a slip
+// of the drawing or of the reading. It is only proposed, and asked about.
+export function nearPart(printed: string, catalog: Catalog, fits: (e: CatalogEntry) => boolean): CatalogEntry | undefined {
+  const p = normCode(printed);
+  if (p.length < 4 || !/\d/.test(p) || matchPart(printed, catalog).entry) return undefined;
+  const close = catalog.entries().filter((e) => fits(e) && [e.id, e.partNumber, ...(e.printedAs ?? [])].some((n) => oneOff(normCode(n), p)));
+  return close.length === 1 ? close[0] : undefined;
+}
+
+// The note that proposes such a part, which the Check screen asks about, and the proposals in notes.
+export const nearNote = (refs: string[], printed: string, id: string): string =>
+  `${listed(refs)} ${refs.length === 1 ? 'is' : 'are'} marked ${printed}, which isn't a part we know; it may be ${id}. Check it.`;
+export const readNear = (notes: string[]): { note: string; refs: string[]; printed: string; near: string }[] =>
+  notes.flatMap((note) => {
+    const m = /^([A-Z]+\d+[A-Z]?(?:(?:, | and )[A-Z]+\d+[A-Z]?)*) (?:is|are) marked (.+), which isn't a part we know; it may be (\S+)\. Check it\.$/.exec(note);
+    return m ? [{ note, refs: m[1].split(/, | and /), printed: m[2], near: m[3] }] : [];
+  });
 
 // A chip drawn by what it does instead of its number ("8:1 MUX"): the one labs use for that. Only
 // where one chip is what nearly everyone means.

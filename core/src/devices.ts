@@ -83,6 +83,11 @@ const LEG_NAMES: Partial<Record<Drawn, Record<string, string>>> = {
 // The fourth leg of a MOSFET's symbol. In a part with three legs it is joined to the source inside.
 const BODY = new Set(['B', 'BODY', 'BULK', 'SUB', 'SUBSTRATE']);
 
+// What a drawing program prints where the part number goes when it has none: the type of the part
+// ("NPN", "PNP", "N-channel", "MOSFET"). It says which way the arrow points, not which part it is.
+const TYPE_WORD = /^(?:NPN|PNP|BJT|TRANSISTOR|[NP]?(?:CH|CHANNEL|MOS|MOSFET|FET|JFET|JF)|SCR|TRIAC|PUT|UJT|THYRISTOR)$/;
+export const isTypeWord = (printed: string): boolean => TYPE_WORD.test(normCode(printed));
+
 // "npn", "n", "nmos", "n-channel": the letter in front is all that counts.
 const polarityOf = (family: Drawn, said: unknown): string | undefined => {
   const p = /^[np]/i.exec(text(said))?.[0].toLowerCase();
@@ -107,7 +112,9 @@ export function resolveDevices(raw: Raw, catalog: Catalog, tell: Tell): Raw & { 
         : [],
     );
     const value = text(item.value);
-    const printed = text(item.partNumber) || ((legsDiffer(item.kind) || item.kind === 'relay') && matchPart(value, catalog).entry ? value : '');
+    // A type printed as the part number ("NPN") leaves it without one, drawn the way the type says.
+    const typed = legsDiffer(item.kind) && isTypeWord(text(item.partNumber)) ? text(item.partNumber) : '';
+    const printed = (typed ? '' : text(item.partNumber)) || ((legsDiffer(item.kind) || item.kind === 'relay') && matchPart(value, catalog).entry ? value : '');
     const inside = isThreeLegged(item.kind) && printed ? matchPart(printed, catalog).entry : undefined;
     if (inside && !inside.family && joinChip(item, ref, inside, ends)) return [];
 
@@ -115,7 +122,7 @@ export function resolveDevices(raw: Raw, catalog: Catalog, tell: Tell): Raw & { 
     // Read as one kind of transistor, but its part number says another.
     const family = isThreeLegged(item.kind) && isThreeLegged(entry?.family) ? entry.family : item.kind;
     if (family !== item.kind) tell.flag(`${ref} is drawn as a ${NAMES[item.kind]}, but the ${entry!.id} is a ${NAMES[family]}. Check it.`);
-    const drawn = polarityOf(family, item.polarity);
+    const drawn = polarityOf(family, item.polarity) ?? (isThreeLegged(family) ? polarityOf(family, typed) : undefined);
     if (entry && printed !== entry.partNumber && !named(printed, entry)) built.set(entry, [...(built.get(entry) ?? []), ref]);
     if (entry?.polarity && drawn && drawn !== entry.polarity) tell.flag(`${ref} is drawn as ${sayPolarity(drawn)}, but the ${entry.id} is ${sayPolarity(entry.polarity)}. Check it.`);
     symbols.set(ref, isThreeLegged(family) ? legged(family, entry?.polarity ?? drawn) : family);

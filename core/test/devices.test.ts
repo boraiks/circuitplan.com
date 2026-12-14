@@ -8,6 +8,7 @@ import { checkedBy, createCatalog } from '../src/catalog.ts';
 import { electricalChecks } from '../src/checks.ts';
 import type { Circuit } from '../src/circuit.ts';
 import { compareReadings } from '../src/compare.ts';
+import { nearPart, readNear } from '../src/naming.ts';
 import { columnsOf, coveredHoles, isBeside, PACKAGES, pinHole, pinNumbers } from '../src/packages.ts';
 import type { PackageType } from '../src/packages.ts';
 import { placeCircuit } from '../src/place.ts';
@@ -125,6 +126,52 @@ test('a transistor without a part number is not guessed', () => {
   const pnp = transistorSwitch();
   pnp.parts[0].polarity = 'pnp';
   assert.ok(checkReading(pnp, catalog).notes.some((n) => n.includes('drawn as PNP')));
+});
+
+test('a type printed where the part number goes ("NPN") is no part number: the student picks the transistor', () => {
+  // KiCad's generic symbol prints NPN there (cw1-10).
+  for (const [printed, polarity, symbol] of [['NPN', 'npn', 'npn'], ['PNP', undefined, 'pnp'], ['npn', undefined, 'npn']] as const) {
+    const r = transistorSwitch();
+    r.parts[0].partNumber = printed;
+    if (polarity) r.parts[0].polarity = polarity;
+    else delete r.parts[0].polarity;
+    const { circuit, notes } = checkReading(r, catalog);
+    assert.equal(circuit.parts.find((p) => p.ref === 'Q1')?.part, 'transistor', printed);
+    assert.equal(circuit.layout?.symbols?.Q1, symbol, printed);
+    assert.ok(notes.includes('Q1 has no part number on the schematic. Each type of transistor has its own leg order, so pick the one you have.'), notes.join(' | '));
+    assert.ok(!notes.some((n) => n.includes("can't be built")));
+    assert.deepEqual(missingChips(circuit, catalog).map((m) => [m.part, m.symbol]), [['transistor', symbol]]);
+  }
+});
+
+test('a part number one character off a transistor of the kind drawn is asked about, not changed', () => {
+  // "BC 5467" printed under both transistors (cw1-05): the BC547, also printed BC546.
+  const r = transistorSwitch();
+  r.parts[0].partNumber = 'BC 5467';
+  r.parts.push(part('Q2', 'transistor', { partNumber: 'BC 5467', polarity: 'npn', x: 800, y: 600 }));
+  r.nets.push({ pins: [{ ref: 'Q2', label: 'E' }, { ref: 'Q1', label: 'E' }] });
+  const { circuit, notes, unclear } = checkReading(r, catalog);
+  assert.ok(unclear > 0);
+  assert.deepEqual(circuit.parts.filter((p) => p.ref.startsWith('Q')).map((p) => p.part), ['BC 5467', 'BC 5467']);
+  assert.ok(notes.includes("Q1 and Q2 are marked BC 5467, which isn't a part we know; it may be BC547. Check it."), notes.join(' | '));
+  assert.ok(!notes.some((n) => n.includes("can't be built")));
+  assert.deepEqual(readNear(notes), [{ note: notes.find((n) => n.startsWith('Q1 and Q2 are marked'))!, refs: ['Q1', 'Q2'], printed: 'BC 5467', near: 'BC547' }]);
+  // Drawn as a PNP, the BC547 isn't one: no proposal.
+  const pnp = transistorSwitch();
+  pnp.parts[0].partNumber = 'BC 5467';
+  pnp.parts[0].polarity = 'pnp';
+  assert.ok(checkReading(pnp, catalog).notes.some((n) => n.includes("not in our parts list yet, so it can't be built")));
+});
+
+test('only a number one character off exactly one part of the kind drawn is proposed', () => {
+  const npn = (e: { family?: string; polarity?: string }) => e.family === 'transistor' && e.polarity === 'npn';
+  assert.equal(nearPart('BC 5467', catalog, npn)?.id, 'BC547');
+  assert.equal(nearPart('BC547X', catalog, npn)?.id, 'BC547');
+  // Known parts, type words and short ones are left alone.
+  assert.equal(nearPart('BC547', catalog, npn), undefined);
+  assert.equal(nearPart('NPN', catalog, npn), undefined);
+  // 2N3905 is one off both the 2N3904 and the 2N3906: no proposal.
+  assert.equal(nearPart('2N3905', catalog, () => true), undefined);
 });
 
 test('the two makers of the same job have their own leg order', () => {

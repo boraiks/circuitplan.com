@@ -51,6 +51,8 @@ interface Symbol {
   letter: number; // 1 for A, 0 for none
   gate?: Gate;
   printed: string;
+  // Printed as a part of a chip ("1/4 TL074"): it shares a chip with the others printed so.
+  piece: boolean;
   x: number;
   y: number;
   rotation?: DrawnUnit['rotation'];
@@ -76,6 +78,9 @@ const POWER_LABELS = new Set(['V+', 'V-', 'VCC', 'VCC+', 'VCC-', 'VDD', 'VEE', '
 const OUT = new Set(['OUT', 'OUTPUT', 'Y', 'Q', 'F', 'O']);
 // References that name a whole chip; any other one (G1, A1) names a single gate.
 const CHIP_REF = /^(U|IC)\d+$/;
+// "1/4 TL074", "1/2 LM358": the part of the chip that one symbol is, printed before its number.
+const FRACTION = /^\d\s*\/\s*\d{1,2}\s*(?=\S)/;
+const asPrinted = (v: unknown) => text(v).replace(FRACTION, '');
 
 const GATE_NAME: Record<Inside, string> = {
   and: 'AND gate',
@@ -105,7 +110,7 @@ export function groupSymbols(raw: { parts: unknown[]; nets: unknown[]; supplies:
   for (const p of raw.parts) {
     if (!isObject(p) || (p.kind !== 'gate' && p.kind !== 'ic')) continue;
     const base = UNIT_REF.exec(normRef(p.ref))?.[1];
-    if (base) pieced.set(base, (pieced.get(base) ?? new Set<string>()).add(matchPart(text(p.partNumber), catalog).entry?.id ?? ''));
+    if (base) pieced.set(base, (pieced.get(base) ?? new Set<string>()).add(matchPart(asPrinted(p.partNumber), catalog).entry?.id ?? ''));
   }
   // The chip a box of nothing but power pins gives power to: the one drawn in pieces it is named as
   // (IC1 or IC1P beside IC1A), else the only one drawn in pieces that its part number fits.
@@ -158,8 +163,10 @@ export function groupSymbols(raw: { parts: unknown[]; nets: unknown[]; supplies:
         units.set(chip.ref, [...(units.get(chip.ref) ?? []), drawn]);
       }
     }
-    // Boxes named on the drawing (FFA, FFB) that became pieces of one chip.
-    const named = chip.members.filter((m) => !m.symbol.gate && !m.symbol.base && m.symbol.ref !== chip.ref).map((m) => m.symbol.ref);
+    // Boxes named on the drawing (FFA, FFB), and symbols printed as parts of a chip (U1 and U2, each
+    // "1/4 TL074"), that became pieces of one chip.
+    const pieces = chip.members.filter((m) => m.symbol.piece && !m.symbol.base);
+    const named = pieces.length > 1 ? pieces.map((m) => m.symbol.ref) : chip.members.filter((m) => !m.symbol.gate && !m.symbol.base && m.symbol.ref !== chip.ref).map((m) => m.symbol.ref);
     if (named.length) tell.note(`${listed(named)} ${named.length === 1 ? 'is one part' : 'are parts'} of one chip, ${chip.ref} (${chip.entry.id}).`);
   }
   // A symbol no chip was found for stays as it is: shown, but not buildable.
@@ -187,7 +194,49 @@ export function groupSymbols(raw: { parts: unknown[]; nets: unknown[]; supplies:
     if (how) powered.set(how, [...(powered.get(how) ?? []), chip.ref]);
   }
   for (const [how, refs] of powered) tell.note(`The power pins of ${listed(refs)} aren't drawn: ${how}.`);
+  const railed = chips.flatMap((chip) => {
+    const rails = chip.entry.gate === 'opamp' ? toRails(chip, nets) : undefined;
+    return rails ? [{ ref: chip.ref, rails }] : [];
+  });
+  if (railed.length) {
+    const one = railed.length === 1;
+    const rails = [...new Set(railed.flatMap((r) => r.rails))];
+    tell.note(`No supply was read for ${listed(railed.map((r) => r.ref))}, so ${one ? 'its' : 'their'} supply pins are put on ${listed(rails)}. Connect ${listed(rails)} to the supply your schematic shows.`);
+  }
   return { parts, nets, supplies, units };
+}
+
+// Rails the drawing names without a voltage: VCC and VEE, +V and -V.
+const PLUS_RAIL = /^(?:V\+|VCC\+?|VDD|VS\+?|\+VS|\+VCC|\+V|U\+)$/;
+const MINUS_RAIL = /^(?:V-|VEE|VCC-|VS-|-VS|-VCC|-V|U-)$/;
+
+// An op-amp whose supply pins no read gave, and whose supply no voltage drawn tells (cw1-11: two
+// 741s with their supply pins on named flags that weren't read): its plus pin goes on a rail named
+// V+, and its minus pin on V-, shared with every op-amp so, or on the rails the drawing names. No
+// voltage is made up: the student is told to connect them.
+function toRails(chip: Chip, nets: unknown[]): [string, string] | undefined {
+  type RawNet = { label?: unknown; pins: unknown[] };
+  const list = nets.filter((n): n is RawNet => isObject(n) && Array.isArray(n.pins));
+  const plus = chip.entry.pins.find((p) => p.type === 'supply');
+  const minus = chip.entry.pins.find((p) => p.type === 'negative-supply');
+  const wired = (pin: CatalogPin) => list.some((n) => n.pins.some((p) => isObject(p) && normRef(p.ref) === chip.ref && p.number === pin.number));
+  if (!plus || !minus || wired(plus) || wired(minus)) return undefined;
+  const named = (rail: RegExp, or: string) => {
+    const found = [...new Set(list.map((n) => normNet(text(n.label))).filter((l) => rail.test(l)))];
+    return found.length === 1 ? found[0] : or;
+  };
+  const rails: [string, string] = [named(PLUS_RAIL, 'V+'), named(MINUS_RAIL, 'V-')];
+  for (const [pin, rail] of [[plus, rails[0]], [minus, rails[1]]] as const) {
+    const at = { ref: chip.ref, number: pin.number };
+    const there = list.find((n) => normNet(text(n.label)) === rail);
+    if (there) there.pins.push(at);
+    else {
+      const fresh = { label: rail, pins: [at] };
+      nets.push(fresh);
+      list.push(fresh);
+    }
+  }
+  return rails;
 }
 
 // How many inputs the symbol has. Only an inverter or a buffer has just one; the others are
@@ -202,7 +251,7 @@ function asSymbol(item: unknown, catalog: Catalog, bases: Set<string>, labels: M
   const ref = normRef(item.ref);
   if (!ref) return undefined;
   let unit: [string, string, string] | null = UNIT_REF.exec(ref) as [string, string, string] | null;
-  const printed = text(item.partNumber);
+  const printed = asPrinted(item.partNumber);
   const gate = item.kind === 'gate' && GATES.includes(item.gate as Gate) ? (item.gate as Gate) : undefined;
   // A box with nothing but power pins beside a chip drawn piece by piece is that chip's power piece.
   const names = labels.get(ref) ?? [];
@@ -236,6 +285,7 @@ function asSymbol(item: unknown, catalog: Catalog, bases: Set<string>, labels: M
     letter: power ? POWER_PIECE : unit ? unit[2].charCodeAt(0) - 64 : 0,
     gate,
     printed,
+    piece: !!printed && FRACTION.test(text(item.partNumber)),
     x: at(item.x),
     y: at(item.y),
     rotation: [0, 90, 180, 270].includes(item.rotation as number) ? (item.rotation as DrawnUnit['rotation']) : undefined,
@@ -309,11 +359,22 @@ function formChips(symbols: Symbol[], rest: unknown[], catalog: Catalog, tell: T
 
   const chips: Chip[] = [];
   const shared = new Set<Chip>(); // chips that symbols without a chip reference fill up
+  // The references of symbols drawn as chips of their own, which a chip of pieces doesn't take.
+  const own = new Set(symbols.filter((s) => !s.base && !s.piece && s.printed && CHIP_REF.test(s.ref)).map((s) => s.ref));
+  // Symbols whose printed pin numbers are another chip's, by the chip they were taken for.
+  const foreign = new Map<CatalogEntry, string[]>();
   // Top to bottom, left to right: the same drawing always gives the same chips.
   const order = [...symbols].sort((a, b) => a.letter - b.letter || a.y - b.y || a.x - b.x);
   for (const s of order) {
     const entry = entryFor(s) ?? (s.letter === POWER_PIECE ? chips.find((c) => c.ref === s.base)?.entry : undefined);
     if (!entry) continue;
+    if (s.gate && numbersOfAnother(s, entry)) {
+      for (const e of s.ends) {
+        e.number = undefined;
+        delete e.pin.number;
+      }
+      foreign.set(entry, [...(foreign.get(entry) ?? []), s.ref]);
+    }
     const units = unitsOf(entry);
     // A piece with nothing but power pins belongs to the chip and to none of its gates.
     const power = !s.gate && (s.letter > units.size || (s.ends.length > 0 && s.ends.every((e) => entry.pins.some((p) => isPower(p) && (p.number === e.number || (e.number === undefined && labelAgrees(e.label, p)))))));
@@ -340,22 +401,30 @@ function formChips(symbols: Symbol[], rest: unknown[], catalog: Catalog, tell: T
         chip = { ref: free(), entry, printed: s.printed, members: [] };
         chips.push(chip);
       }
-    } else if (s.printed && CHIP_REF.test(s.ref)) {
+    } else if (s.printed && CHIP_REF.test(s.ref) && !s.piece) {
       // Drawn as a chip of its own.
-      const own = taken.has(s.ref) ? free() : s.ref;
-      taken.add(own);
-      chip = { ref: own, entry, printed: s.printed, members: [] };
+      const ref = taken.has(s.ref) ? free() : s.ref;
+      taken.add(ref);
+      chip = { ref, entry, printed: s.printed, members: [] };
       chips.push(chip);
     } else {
       chip = chips.find((c) => c.entry === entry && shared.has(c) && room(c) !== undefined);
       if (!chip) {
-        chip = { ref: free(), entry, printed: '', members: [] };
+        // A piece printed as one ("1/4 TL074" on U1) keeps its own reference for the chip, where it is free.
+        const mine = s.piece && CHIP_REF.test(s.ref) && !taken.has(s.ref) && !own.has(s.ref);
+        if (mine) taken.add(s.ref);
+        chip = { ref: mine ? s.ref : free(), entry, printed: '', members: [] };
         chips.push(chip);
         shared.add(chip);
       }
     }
     chip.printed ||= s.printed;
     chip.members.push({ symbol: s, unit: room(chip) ?? wanted ?? 1 });
+  }
+  for (const [entry, refs] of foreign) {
+    const one = refs.length === 1;
+    const ends = entry.gate === 'opamp' ? ' (+, - and out)' : '';
+    tell.flag(`The pin numbers on ${listed(refs)} don't fit the ${entry.id}, so ${one ? 'its' : 'their'} pins are taken by what the symbol shows${ends}. Check them.`);
   }
 
   // One sentence for the chips that nothing printed asked for, and one for each taken by its pin numbers.
@@ -376,6 +445,24 @@ function formChips(symbols: Symbol[], rest: unknown[], catalog: Catalog, tell: T
 // The usual chip of its size among those that pin numbers drawn on op-amps fit, where no usual
 // chip has those numbers: the LM324N for four op-amps, as the LM358P is the usual pair.
 const USUAL_BY_SIZE: Record<number, string> = { 14: 'LM324N' };
+
+// Pin numbers printed for another chip: a single op-amp's 2, 3 and 6 on each "1/4 TL074". They fall
+// on more than one piece of the chip, and one of them is not what the symbol shows at that end (its
+// output on pin 6, an input of the TL074). Numbers that stay on one piece only disagree with the
+// symbol, which is asked about as before.
+function numbersOfAnother(s: Symbol, entry: CatalogEntry): boolean {
+  const numbered = s.ends.flatMap((e) => (e.number === undefined ? [] : [{ e, pin: entry.pins.find((p) => p.number === e.number) }]));
+  const pieces = new Set(numbered.flatMap(({ pin }) => (pin && !isPower(pin) ? [pin.unit ?? 1] : [])));
+  const fits = (e: End, pin: CatalogPin | undefined) => {
+    if (!pin || pin.type === 'nc') return false;
+    const sign = s.gate === 'opamp' ? SIGN.exec(e.label)?.[1] : undefined;
+    if (sign) return pin.type === 'input' && pin.name.endsWith(sign);
+    if (OUT.has(e.label)) return pin.type === 'output';
+    if (POWER_LABELS.has(e.label)) return isPower(pin);
+    return e.label !== 'IN' || pin.type === 'input';
+  };
+  return pieces.size > 1 && numbered.some(({ e, pin }) => !fits(e, pin));
+}
 
 // Which piece of the chip the numbered ends of a symbol are on, if any are.
 function pieceOf(s: Symbol, entry: CatalogEntry): number | undefined {

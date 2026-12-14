@@ -44,6 +44,20 @@ test('keeps mega and milli apart', () => {
   close(parseValue('1m'), 1e-3);
 });
 
+test('reads U and P in capitals as their small forms; a capital N, M and part numbers stay as they are', () => {
+  // cw1-13 prints "22U".
+  close(parseValue('22U'), 22e-6);
+  close(parseValue('22UF'), 22e-6);
+  close(parseValue('20P'), 20e-12);
+  close(parseValue('.1U'), 0.1e-6);
+  close(parseValue('2U2'), 2.2e-6);
+  close(parseValue('4P7'), 4.7e-12);
+  close(parseValue('22M'), 22e6);
+  close(parseValue('4K7'), 4700);
+  // A capital N was a µ read wrong where it was seen ("100NF" for 100µF), and 1N4148 is a diode.
+  for (const text of ['100NF', '100N', '4N7', '1N4148', '2N2222', '4N25', '22UU', '2U22']) assert.equal(parseValue(text), undefined, text);
+});
+
 test('rejects what it cannot read', () => {
   assert.equal(parseValue(''), undefined);
   assert.equal(parseValue('red'), undefined);

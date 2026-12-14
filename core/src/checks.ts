@@ -71,6 +71,69 @@ export function zenerVolts(value: string | undefined): number | undefined {
 // The two legs a switching transistor passes current between.
 const SWITCHED: Partial<Record<Family, Record<string, string>>> = { transistor: { C: 'E', E: 'C' }, mosfet: { D: 'S', S: 'D' } };
 
+type NetOf = (pin: string) => Circuit['nets'][number] | undefined;
+
+// The supply voltages a leg reaches through resistors, switches and pots, or undefined when
+// anything else is on the way (a chip, a transistor, a board pin). `besides`: one leg of a part
+// whose other leg is followed, for asking which way round the part goes. Then a relay's coil passes
+// current too, an output that only pulls down (an open collector) leads to its chip's ground pin,
+// and the wire of that leg is not followed: what reaches it there is the part's own other side.
+function reachFrom(c: Circuit, catalog: Catalog, netOf: NetOf, voltsOf: (pin: string) => number | undefined, start: string, besides?: string): number[] | undefined {
+  const seen = new Set<string>();
+  const volts = new Set<number>();
+  const other = besides ? netOf(besides) : undefined;
+  if (other) seen.add(other.name);
+  const walk = (from: string): boolean => {
+    const net = netOf(from);
+    if (!net || seen.has(net.name)) return true;
+    seen.add(net.name);
+    const v = voltsOf(from);
+    if (v !== undefined) {
+      volts.add(v);
+      return true;
+    }
+    return net.pins.every((p) => {
+      if (p === from) return true;
+      const part = c.parts.find((x) => x.ref === p.slice(0, p.indexOf('.')));
+      // A capacitor passes no steady current.
+      if (part?.kind === 'capacitor' || part?.kind === 'capacitor-polarized') return true;
+      const entry = part?.part ? catalog.entry(part.part) : undefined;
+      const leg = p.slice(p.indexOf('.') + 1);
+      if (besides && entry) {
+        const pin = entry.pins.find((x) => x.name === leg);
+        const ground = entry.pins.find((x) => x.type === 'ground');
+        if (entry.openOutput && pin?.type === 'output') return !!ground && walk(`${part!.ref}.${ground.name}`);
+        if (entry.family === 'relay' && /^COIL[12]$/.test(leg)) return walk(`${part!.ref}.${leg === 'COIL1' ? 'COIL2' : 'COIL1'}`);
+      }
+      const legs = part && PASSES.has(part.kind) ? GENERIC_PINS[part.kind]! : entry?.family && THROUGH.has(entry.family) ? entry.pins.map((x) => x.name) : undefined;
+      return !!legs && legs.every((l) => `${part!.ref}.${l}` === p || walk(`${part!.ref}.${l}`));
+    });
+  };
+  return walk(start) && volts.size ? [...volts] : undefined;
+}
+
+// LEDs that can never light as they are drawn and could turned round: whatever their anode leads to
+// is never higher than what their cathode leads to, and the other way round it can be (cw1-13: an
+// LED whose anode goes through a resistor to an open-collector output, and its cathode to a relay
+// coil on +12 V, read the wrong way round). A plain diode is left alone: one across a relay coil is
+// meant to stand the other way.
+export function unlitLeds(drawn: Circuit, catalog: Catalog): { ref: string; anode: number; cathode: number }[] {
+  const c = withBoardPower(drawn, catalog);
+  const netOf: NetOf = (pin) => c.nets.find((n) => n.pins.includes(pin));
+  const voltsOf = (pin: string) => {
+    const net = netOf(pin);
+    return net ? c.supplies.find((s) => s.net === net.name)?.volts : undefined;
+  };
+  return c.parts.flatMap((p) => {
+    if (p.kind !== 'led') return [];
+    const [a, k] = [`${p.ref}.A`, `${p.ref}.K`];
+    const up = reachFrom(c, catalog, netOf, voltsOf, a, k);
+    const down = reachFrom(c, catalog, netOf, voltsOf, k, a);
+    if (!up || !down || Math.max(...up) > Math.min(...down) || Math.max(...down) <= Math.min(...up)) return [];
+    return [{ ref: p.ref, anode: Math.max(...up), cathode: Math.min(...down) }];
+  });
+}
+
 export function electricalChecks(drawn: Circuit, catalog: Catalog): CheckResult[] {
   // A wire joined to a controller board's 5 V or ground pin is a supply, drawn as one or not.
   const c = withBoardPower(drawn, catalog);
@@ -157,30 +220,7 @@ export function electricalChecks(drawn: Circuit, catalog: Catalog): CheckResult[
 
   // The supply voltages a leg reaches through resistors, switches and pots, or undefined when
   // anything else is on the way (a chip, a transistor, a board pin): then it can't be told.
-  const reach = (start: string): number[] | undefined => {
-    const seen = new Set<string>();
-    const volts = new Set<number>();
-    const walk = (from: string): boolean => {
-      const net = netOf(from);
-      if (!net || seen.has(net.name)) return true;
-      seen.add(net.name);
-      const v = voltsOf(from);
-      if (v !== undefined) {
-        volts.add(v);
-        return true;
-      }
-      return net.pins.every((p) => {
-        if (p === from) return true;
-        const part = c.parts.find((x) => x.ref === p.slice(0, p.indexOf('.')));
-        // A capacitor passes no steady current.
-        if (part?.kind === 'capacitor' || part?.kind === 'capacitor-polarized') return true;
-        const entry = part?.part ? catalog.entry(part.part) : undefined;
-        const legs = part && PASSES.has(part.kind) ? GENERIC_PINS[part.kind]! : entry?.family && THROUGH.has(entry.family) ? entry.pins.map((x) => x.name) : undefined;
-        return !!legs && legs.every((leg) => `${part!.ref}.${leg}` === p || walk(`${part!.ref}.${leg}`));
-      });
-    };
-    return walk(start) && volts.size ? [...volts] : undefined;
-  };
+  const reach = (start: string): number[] | undefined => reachFrom(c, catalog, netOf, voltsOf, start);
 
   // A transistor leg with no wire can't be meant: on a read schematic it is a wire the read
   // missed. An open end that is named, for a switch or a meter, is wired.

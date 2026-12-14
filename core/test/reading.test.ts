@@ -84,6 +84,51 @@ test('a short pin name agrees with the printed number, but alone only proposes a
   assert.deepEqual([shortFor('THRS', 'THRES'), shortFor('RST', 'RESET'), shortFor('TRS', 'TRIG'), shortFor('S', 'SET'), shortFor('ST', 'RESET')], [true, true, false, false, false]);
 });
 
+test('a printed number with a name that is no pin of the chip, or a name written short with a point, is not asked about', () => {
+  const wire = (pin: object) => checkReading(tiny([{ pins: [{ ref: 'R1' }, { ref: 'U1', ...pin }] }]), catalog).circuit;
+  // cw1-04 prints TH., TR. and CO. by the pins of its 555.
+  for (const [number, label, name] of [[6, 'TH.', 'THRES'], [2, 'TR.', 'TRIG'], [5, 'CO.', 'CONT'], [5, 'CO', 'CONT'], [7, 'X9', 'DISCH']] as const) {
+    const c = wire({ number, label });
+    assert.deepEqual(connectivity(c), [`R1.1 U1.${name}`], label);
+    assert.equal(c.doubts, undefined, label);
+  }
+  // A name of another pin of the chip still is a doubt, with or without its point.
+  assert.equal(wire({ number: 6, label: 'TR.' }).doubts?.length, 1);
+  // Alone, a name written short with a point is taken as without one: asked about, as THRS is.
+  assert.deepEqual(connectivity(wire({ label: 'THRS.' })), ['R1.1 U1.THRES']);
+
+  // cw1-13 names the pins of its ULN2003 I1, O1, GND and V+, where the catalog has 1B, 1C, E and
+  // COM: the numbers stand, and nothing is asked.
+  const uln = checkReading(
+    {
+      parts: [{ ref: 'IC1', kind: 'ic', partNumber: 'ULN2003', x: 500, y: 500 }, { ref: 'R1', kind: 'resistor', value: '2k', x: 200, y: 500 }, { ref: 'R2', kind: 'resistor', value: '1k', x: 800, y: 500 }],
+      nets: [
+        { pins: [{ ref: 'R1' }, { ref: 'IC1', number: 1, label: 'I1' }] },
+        { pins: [{ ref: 'R2' }, { ref: 'IC1', number: 16, label: 'O1' }] },
+        { label: '+12V', pins: [{ ref: 'R2' }, { ref: 'IC1', number: 9, label: 'V+' }] },
+        { label: 'GND', pins: [{ ref: 'R1' }, { ref: 'IC1', number: 8, label: 'GND' }] },
+      ],
+      supplies: [{ label: '+12V', volts: 12 }, { label: 'GND', volts: 0 }],
+    },
+    catalog,
+  );
+  assert.equal(uln.circuit.doubts, undefined);
+  assert.deepEqual(connectivity(uln.circuit), ['IC1.1B R1.1', 'IC1.1C R2.1', 'IC1.COM R2.2', 'IC1.E R1.2']);
+  // ST's names for its pins (IN1, OUT1, GND, COMMON) name them without a number too.
+  const st = checkReading(
+    {
+      parts: [{ ref: 'IC1', kind: 'ic', partNumber: 'ULN2003', x: 500, y: 500 }, { ref: 'R1', kind: 'resistor', value: '2k', x: 200, y: 500 }],
+      nets: [
+        { pins: [{ ref: 'R1' }, { ref: 'IC1', label: 'IN 1' }] },
+        { pins: [{ ref: 'R1' }, { ref: 'IC1', label: 'OUT7' }] },
+      ],
+      supplies: [],
+    },
+    catalog,
+  );
+  assert.deepEqual(connectivity(st.circuit), ['IC1.1B R1.1', 'IC1.7C R1.2']);
+});
+
 test("a regulator's leg written another way is clear: Vadj is ADJUST", () => {
   const reading: Reading = {
     parts: [{ ref: 'U1', kind: 'ic', partNumber: 'LM317', x: 500, y: 500 }, { ref: 'R1', kind: 'resistor', value: '240', x: 200, y: 500 }],
@@ -275,6 +320,12 @@ test('values are tidied the way the value reader understands them', () => {
   const old = checkReading(tiny([{ pins: [{ ref: 'C1' }, { ref: 'R1' }] }], [{ ref: 'C1', kind: 'capacitor-polarized', value: '22M', x: 0, y: 0 }]), catalog);
   assert.equal(old.circuit.parts.find((p) => p.ref === 'C1')?.value, '22u');
   assert.equal(normalizeValue('big'), 'big');
+  // Capital U and P are written small; M stays mega, and a capital N and a diode's type stay as printed.
+  assert.deepEqual(['22U', '22UF', '20P', '2U2', '.1U', '1M', '4K7', '100NF', '1N4148'].map(normalizeValue), ['22u', '22u', '20p', '2u2', '0.1u', '1M', '4K7', '100NF', '1N4148']);
+  // cw1-13's "22U" is a value that can be built, not one to type again.
+  const big = checkReading(tiny([{ pins: [{ ref: 'C1', label: '+' }, { ref: 'R1' }] }, { pins: [{ ref: 'C1', label: '-' }, { ref: 'R1' }] }], [{ ref: 'C1', kind: 'capacitor-polarized', value: '22U', x: 0, y: 0 }]), catalog).circuit;
+  assert.equal(big.parts.find((p) => p.ref === 'C1')?.value, '22u');
+  assert.ok(!validateCircuit(big, catalog).some((i) => i.code === 'BAD_VALUE'));
 });
 
 test('values copied from a drawing as a model may write them are read, with a rating left out', () => {
@@ -621,6 +672,37 @@ test('a wire read twice is one wire, but two wires between unlabelled legs stay 
     catalog,
   );
   assert.equal(side.circuit.nets.length, 2);
+});
+
+test('a node read twice, the second time under its name, is one wire, and the leg it repeats stays where it was', () => {
+  // cw1-09: R1, the collector and R2 on one wire, then "out" with the collector and R2 again.
+  const hartley = (twice: boolean, label = 'out'): Reading => ({
+    parts: [
+      { ref: 'R1', kind: 'resistor', value: '100', x: 300, y: 100 },
+      { ref: 'R2', kind: 'resistor', value: '1k', x: 500, y: 200 },
+      { ref: 'Q1', kind: 'transistor', polarity: 'npn', x: 300, y: 400 },
+      { ref: 'C1', kind: 'capacitor', value: '633n', x: 600, y: 500 },
+    ],
+    nets: [
+      { label: '+5V', pins: [{ ref: 'R1' }] },
+      { pins: [{ ref: 'R1' }, { ref: 'Q1', label: 'C' }, { ref: 'R2' }] },
+      ...(twice ? [{ label, pins: [{ ref: 'Q1', label: 'C' }, { ref: 'R2' }] }] : []),
+      { pins: [{ ref: 'C1' }, { ref: 'R2' }] },
+      { label: 'GND', pins: [{ ref: 'Q1', label: 'E' }, { ref: 'C1' }, { ref: 'Q1', label: 'B' }] },
+    ],
+    supplies: [{ label: '+5V', volts: 5 }, { label: 'GND', volts: 0 }],
+  });
+  const once = checkReading(hartley(false), catalog).circuit;
+  const twice = checkReading(hartley(true), catalog);
+  assert.deepEqual(connectivity(twice.circuit), connectivity(once));
+  assert.equal(twice.circuit.doubts, undefined);
+  assert.ok(!twice.notes.some((n) => n.includes('more than two places')));
+  assert.ok(twice.circuit.nets.some((n) => n.name === 'OUT' && n.pins.includes('Q1.C')));
+  // Two different names are two wires the reading meant apart: they are joined at the pin on both, and asked about, as before.
+  const apart = hartley(true, 'TANK');
+  apart.nets[1] = { ...apart.nets[1], label: 'OUT' };
+  const named = checkReading(apart, catalog);
+  assert.ok(named.notes.some((n) => n.includes('R2 was read as connected in more than two places')));
 });
 
 test('a resistor marked only with its colour bands has the value they spell', () => {

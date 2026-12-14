@@ -17,6 +17,7 @@
 import { CIRCUIT_FORMAT, GENERIC_PINS, SAME_ENDS } from './circuit.ts';
 import type { Circuit, Doubt, Net, Part, PartKind, SchematicLayout, Supply } from './circuit.ts';
 import type { Catalog } from './catalog.ts';
+import { unlitLeds } from './checks.ts';
 import { isThreeLegged, isUnnamed, SAME_LEGS } from './devices.ts';
 import { listed } from './naming.ts';
 import { DOUBT_CROSSING, DOUBT_TWO_WIRES, DOUBT_UNSURE } from './reading.ts';
@@ -154,8 +155,15 @@ export function askReversed<T extends ReadingResult>(result: T, catalog: Catalog
     const note = `${p.ref} looks the wrong way round: its plus leg is on the base of ${refOf(base)} and its minus leg on the collector of ${refOf(collector)}, which is the higher side. Keep it if your schematic shows it so; otherwise turn it round.`;
     return [{ pins: [plus, minus], note, turn: true }];
   });
+  // An LED that can never light as read, and could turned round (checks.ts).
+  for (const { ref } of unlitLeds(c, catalog)) {
+    const [a, k] = [`${ref}.A`, `${ref}.K`];
+    if (c.doubts?.some((d) => d.turn && d.pins.includes(a))) continue;
+    doubts.push({ pins: [a, k], note: ledNote(ref), turn: true });
+  }
   return doubts.length ? { ...result, circuit: { ...c, doubts: [...(c.doubts ?? []), ...doubts] } } : result;
 }
+export const ledNote = (ref: string) => `${ref} looks the wrong way round: as shown, its anode is never higher than its cathode, so it can't light. Keep it if your schematic shows it so; otherwise turn it round.`;
 
 function sameValue(x: string, y: string): boolean {
   const u = parseValue(x);
