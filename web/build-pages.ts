@@ -47,7 +47,7 @@ export async function collect(): Promise<{ pages: Page[]; sitemap: string; examp
     ...library.map((item) => partPage(item, examples.filter((e) => e.parts.includes(item.id)))),
     ...examples.map(examplePage),
   ];
-  return { pages, sitemap: sitemap(['', 'about', ...pages.map((p) => p.path)]), examples };
+  return { pages, sitemap: sitemap(['', 'about', 'sponsor', ...pages.map((p) => p.path)]), examples };
 }
 
 async function main() {

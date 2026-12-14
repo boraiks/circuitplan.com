@@ -102,14 +102,14 @@ test('text from the catalog cannot break out of the page', () => {
 test('every link from one page to another lands on a page, and the sitemap lists them all', () => {
   const paths = new Set([...SERVED, ...pages.map((p) => p.path)]);
   const own = (href: string) => href.startsWith('/') && !href.startsWith('//');
-  for (const html of [...pages.map((p) => p.html), repoFile('web/index.html'), repoFile('web/public/about.html')]) {
+  for (const html of [...pages.map((p) => p.html), repoFile('web/index.html'), repoFile('web/public/about.html'), repoFile('web/public/sponsor.html')]) {
     for (const href of linksIn(html).filter(own)) assert.ok(paths.has(href.slice(1).split('#')[0]), href);
   }
   for (const href of [...repoFile('web/public/llms.txt').matchAll(/\(https:\/\/circuitplan\.com\/([^)]*)\)/g)].map((m) => m[1])) {
     assert.ok(paths.has(href), `llms.txt: ${href}`);
   }
   const listed = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-  assert.deepEqual(listed, [`${SITE}/`, `${SITE}/about`, ...pages.map((p) => `${SITE}/${p.path}`)]);
+  assert.deepEqual(listed, [`${SITE}/`, `${SITE}/about`, `${SITE}/sponsor`, ...pages.map((p) => `${SITE}/${p.path}`)]);
   for (const p of pages) assert.ok(p.html.includes(`<link rel="canonical" href="${SITE}/${p.path}" />`), p.path);
 });
 
@@ -142,4 +142,18 @@ test('every footer links to the sponsor page and our address, and sponsors show 
   assert.ok(row.includes('alt="Small &amp; Co"'));
   assert.equal(row.match(/rel="sponsored noopener noreferrer" referrerpolicy="no-referrer"/g)?.length, 2);
   assert.deepEqual([...row.matchAll(/src="([^"]+)"/g)].map((m) => m[1]), ['/sponsors/big.png', '/sponsors/small.svg']);
+});
+
+test('the sponsor page says what docs/sponsors.md says', () => {
+  const page = plain(repoFile('web/public/sponsor.html'));
+  // The same file as markdown: its links and bold marks taken off, each paragraph or list item on one line.
+  const said = repoFile('docs/sponsors.md')
+    .replace(/\r/g, '')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/\*\*/g, '')
+    .split(/\n\s*\n|\n(?=- )/)
+    .map((s) => s.replace(/^[#-]+ /, '').replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+  assert.ok(said.length >= 14, String(said.length));
+  for (const s of said) assert.ok(page.includes(s), `sponsor.html doesn't say: ${s}`);
 });
