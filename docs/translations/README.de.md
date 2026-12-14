@@ -73,26 +73,27 @@ auf.
 
 ## Wie zuverlässig werden Fotos gelesen?
 
-**Rund 96 % Genauigkeit bei handgezeichneten Schaltplänen, rund 98 % bei am Computer gezeichneten.** Gemessen
-im Dezember 2026 mit Schaltplänen, die die KI noch nie gesehen hatte.
+**Rund 97 % Genauigkeit, bei handgezeichneten wie bei am Computer gezeichneten Schaltplänen.** Gemessen im
+Dezember 2026 mit 33 Schaltplänen, die die KI noch nie gesehen hatte.
 
 <details>
 <summary>Details</summary>
 
 | | Von Hand gezeichnet | Am Computer gezeichnet |
 | --- | --- | --- |
-| Richtig erkannte Bauteile (F1) | 93,6 % | 98,3 % |
-| Richtig erkannte Verbindungen (F1) | 99,0 % | 98,8 % |
+| Richtig erkannte Bauteile (F1) | 95,5 % | 97,0 % |
+| Richtig erkannte Verbindungen (F1) | 98,1 % | 96,6 % |
 
-- Die Prozentwerte oben sind der Durchschnitt der beiden F1-Werte. Bei F1 zählt beides als Fehler: was
-  übersehen und was dazugedichtet wurde.
-- Die Handzeichnungen stammen aus [CGHD](https://huggingface.co/datasets/lowercaseonly/cghd) (DFKI, CC BY),
-  die Computerzeichnungen sind zufällig ausgewählte Schaltpläne von Wikimedia Commons. Schaltpläne mit
-  Bauteilen, die sich mit CircuitPlan nicht aufbauen lassen, zum Beispiel Messgeräte oder reine
-  Simulator-Anzeigen, sind nicht dabei.
-- Typische Fehler bei Handzeichnungen: Ein handschriftliches µ wird als n gelesen oder ein Pfeil für ein
-  Bauteil gehalten. Jedes Foto wird zweimal gelesen. Taucht ein Bauteil nur einmal auf, fragt die App beim
-  Prüfen nach.
+- Der Prozentwert oben ist der Durchschnitt der beiden F1-Werte. Bei F1 zählt beides als Fehler: was
+  übersehen und was dazugedichtet wurde. Die richtigen Antworten wurden vor dem ersten Lesen von Hand
+  aufgeschrieben. Chips, deren Name nicht erkannt wurde, werden anhand der Namen an ihren Pins verglichen.
+- Die 16 Handzeichnungen stammen aus [CGHD](https://huggingface.co/datasets/lowercaseonly/cghd) (DFKI, CC BY). Die 17
+  Computerzeichnungen entstanden in Programmen wie Proteus, KiCad, EasyEDA und Tinkercad und kommen von
+  Wikimedia Commons, GitHub und OSHWLab.
+- Typische Fehler: Ein handschriftliches µ wird als n gelesen, der bewegliche Kontakt eines Schalters mit einem
+  anderen Anschluss verwechselt, oder Leitungen, die sich ohne Punkt kreuzen, gelten als verbunden. Sind sich
+  die Durchgänge bei einem Wert, einer Bauteilart oder einem Anschluss uneinig, fragt die App beim Prüfen
+  eventuell nach.
 - Die Testsammlung wächst noch. Die Zahlen sind ein Anhaltspunkt, keine Garantie.
 
 </details>

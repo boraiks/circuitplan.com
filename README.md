@@ -63,7 +63,7 @@ boards or tools to them, your logo can be on every page of the site and here.
 
 ## How well photos are read
 
-**About 96% accurate on hand-drawn schematics, about 98% on computer-drawn ones.** Measured in December 2026 on
+**About 97% accurate, on hand-drawn and on computer-drawn schematics alike.** Measured in December 2026 on 33
 schematics the reader had never seen.
 
 <details>
@@ -71,16 +71,18 @@ schematics the reader had never seen.
 
 | | Hand-drawn | Computer-drawn |
 | --- | --- | --- |
-| Parts read right (F1) | 93.6% | 98.3% |
-| Connections read right (F1) | 99.0% | 98.8% |
+| Parts read right (F1) | 95.5% | 97.0% |
+| Connections read right (F1) | 98.1% | 96.6% |
 
 - The accuracy above is the average of the two F1 scores, against answers written by hand before the first
   read. F1 counts both sides: every part or connection that is there is found, and nothing is added that isn't.
-- The hand-drawn photos are from [CGHD](https://huggingface.co/datasets/lowercaseonly/cghd) (DFKI, CC BY),
-  the computer-drawn ones picked at random from Wikimedia Commons' circuit diagrams. Schematics with parts
-  CircuitPlan can't build, such as a meter or a simulator-only display, were left out.
-- The usual mistakes on hand drawings are a handwritten µ read as n and an arrow read as an extra part. The
-  Check screen asks about a part when only one of the two reads saw it.
+  A chip the reader couldn't name is compared by the names printed at its legs.
+- The 16 hand-drawn photos are from [CGHD](https://huggingface.co/datasets/lowercaseonly/cghd) (DFKI, CC BY).
+  The 17 computer-drawn schematics were made in programs such as Proteus, KiCad, EasyEDA and Tinkercad, and
+  come from Wikimedia Commons, GitHub and OSHWLab.
+- The usual mistakes are a handwritten µ read as n, the moving contact of a switch taken for another of its
+  legs, and lines that cross without a dot read as joined. Where the reads of a photo disagree on a value, a
+  kind of part or a leg, the Check screen may ask you.
 - The test sets are still growing: take the numbers as a guide, not a promise.
 
 </details>

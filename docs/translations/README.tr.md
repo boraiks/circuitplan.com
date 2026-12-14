@@ -73,25 +73,26 @@ yeterli. Datasheet'ini iki kez kontrol edip eklerim.
 
 ## Fotoğraflar ne kadar doğru okunuyor?
 
-**Elle çizilmiş şemalarda yaklaşık %96, bilgisayarda çizilmiş şemalarda yaklaşık %98 doğruluk.** Aralık
-2026'da, yapay zekânın daha önce hiç görmediği şemalarla ölçüldü.
+**Elle çizilmiş şemalarda da bilgisayarda çizilmiş şemalarda da yaklaşık %97 doğruluk.** Aralık 2026'da, yapay
+zekânın daha önce hiç görmediği 33 şemayla ölçüldü.
 
 <details>
 <summary>Ayrıntılar</summary>
 
 | | Elle çizilmiş | Bilgisayarda çizilmiş |
 | --- | --- | --- |
-| Doğru okunan parçalar (F1) | %93,6 | %98,3 |
-| Doğru okunan bağlantılar (F1) | %99,0 | %98,8 |
+| Doğru okunan parçalar (F1) | %95,5 | %97,0 |
+| Doğru okunan bağlantılar (F1) | %98,1 | %96,6 |
 
-- Yukarıdaki oranlar iki F1 değerinin ortalaması. F1, hem gözden kaçan hem de fazladan eklenen parça ve
-  bağlantıları hata sayar.
-- Elle çizilmiş şemalar [CGHD](https://huggingface.co/datasets/lowercaseonly/cghd) veri setinden (DFKI, CC
-  BY), bilgisayarda çizilmiş olanlar Wikimedia Commons'tan rastgele seçildi. Ölçü aleti ya da yalnızca
-  simülatörde bulunan bir gösterge gibi, CircuitPlan ile kurulamayan parçalar içeren şemalar teste alınmadı.
-- Elle çizilmiş şemalarda en sık iki hata çıkıyor: el yazısıyla yazılmış µ'nün n diye okunması ve bir okun
-  parça sanılması. Her fotoğraf iki kez okunur; yalnızca bir okumada görülen parçalar kontrol adımında size
-  sorulur.
+- Yukarıdaki oran iki F1 değerinin ortalaması. F1, hem gözden kaçan hem de fazladan eklenen parça ve
+  bağlantıları hata sayar. Doğru cevaplar ilk okumadan önce elle yazıldı. Adı tanınmayan çipler, bacaklarında
+  yazan adlara göre karşılaştırıldı.
+- Elle çizilmiş 16 şema [CGHD](https://huggingface.co/datasets/lowercaseonly/cghd) veri setinden (DFKI, CC BY).
+  Bilgisayarda çizilmiş 17 şema Proteus, KiCad, EasyEDA ve Tinkercad gibi programlarla hazırlanmış; Wikimedia
+  Commons, GitHub ve OSHWLab'dan alındı.
+- En sık çıkan hatalar: el yazısıyla yazılmış µ'nün n diye okunması, anahtarın hareketli ucunun başka bir
+  bacakla karıştırılması ve noktasız kesişen tellerin bağlı sanılması. Okumalar bir değerde, parça türünde ya
+  da bacakta uyuşmazsa kontrol adımında size sorulabilir.
 - Test setleri büyümeye devam ediyor. Bu sayıları garanti olarak değil, fikir vermesi için paylaşıyorum.
 
 </details>

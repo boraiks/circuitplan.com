@@ -73,26 +73,26 @@ español sin problema. Reviso dos veces la hoja de datos y lo agrego.
 
 ## Qué tan bien se leen las fotos
 
-**Cerca del 96 % de acierto en esquemas dibujados a mano y del 98 % en los hechos en computadora.** Medido en
-diciembre de 2026 con esquemas que la IA nunca había visto.
+**Cerca del 97 % de acierto, tanto en esquemas dibujados a mano como en los hechos en computadora.** Medido en
+diciembre de 2026 con 33 esquemas que la IA nunca había visto.
 
 <details>
 <summary>Detalles</summary>
 
 | | A mano | En computadora |
 | --- | --- | --- |
-| Componentes bien leídos (F1) | 93,6 % | 98,3 % |
-| Conexiones bien leídas (F1) | 99,0 % | 98,8 % |
+| Componentes bien leídos (F1) | 95,5 % | 97,0 % |
+| Conexiones bien leídas (F1) | 98,1 % | 96,6 % |
 
-- Los porcentajes de arriba son el promedio de los dos valores F1. El F1 penaliza tanto lo que se pasa por
-  alto como lo que se agrega de más.
-- Los esquemas a mano son de [CGHD](https://huggingface.co/datasets/lowercaseonly/cghd) (DFKI, CC BY); los
-  hechos en computadora se eligieron al azar en Wikimedia Commons. Quedaron fuera los que tienen componentes
-  que no se pueden armar con CircuitPlan, como un instrumento de medición o una pantalla que solo existe en el
-  simulador.
-- Los errores más comunes en los dibujos a mano son leer una µ manuscrita como n y confundir una flecha con un
-  componente. Cada foto se lee dos veces; si un componente aparece en una sola lectura, la app te pregunta por
-  él al revisar.
+- El porcentaje de arriba es el promedio de los dos valores F1. El F1 penaliza tanto lo que se pasa por alto
+  como lo que se agrega de más. Las respuestas correctas se escribieron a mano antes de la primera lectura. Los
+  chips cuyo nombre no se reconoció se comparan por los nombres impresos en sus patas.
+- Los 16 esquemas a mano son de [CGHD](https://huggingface.co/datasets/lowercaseonly/cghd) (DFKI, CC BY). Los 17
+  hechos en computadora se crearon con programas como Proteus, KiCad, EasyEDA y Tinkercad, y vienen de Wikimedia
+  Commons, GitHub y OSHWLab.
+- Los errores más comunes son leer una µ manuscrita como n, confundir el contacto móvil de un interruptor con
+  otra de sus patas y tomar por unidas dos líneas que se cruzan sin punto. Si las lecturas no coinciden en un
+  valor, un tipo de componente o una pata, la app puede preguntarte al revisar.
 - Los esquemas de prueba siguen aumentando: toma estas cifras como orientación, no como garantía.
 
 </details>

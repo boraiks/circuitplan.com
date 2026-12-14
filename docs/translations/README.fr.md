@@ -72,26 +72,27 @@ vérifie deux fois la datasheet avant d'ajouter le composant.
 
 ## Les photos sont-elles bien lues ?
 
-**Environ 96 % de précision sur les schémas dessinés à la main, environ 98 % sur ceux faits à l'ordinateur.**
-Mesuré en décembre 2026 sur des schémas que l'IA n'avait jamais vus.
+**Environ 97 % de précision, sur les schémas dessinés à la main comme sur ceux faits à l'ordinateur.** Mesuré en
+décembre 2026 sur 33 schémas que l'IA n'avait jamais vus.
 
 <details>
 <summary>Détails</summary>
 
 | | À la main | À l'ordinateur |
 | --- | --- | --- |
-| Composants bien lus (F1) | 93,6 % | 98,3 % |
-| Connexions bien lues (F1) | 99,0 % | 98,8 % |
+| Composants bien lus (F1) | 95,5 % | 97,0 % |
+| Connexions bien lues (F1) | 98,1 % | 96,6 % |
 
-- Les pourcentages ci-dessus sont la moyenne des deux scores F1. Le F1 pénalise aussi bien les oublis que les
-  ajouts.
-- Les schémas à la main viennent de [CGHD](https://huggingface.co/datasets/lowercaseonly/cghd) (DFKI, CC BY) ;
-  ceux faits à l'ordinateur ont été tirés au hasard sur Wikimedia Commons. Les schémas comportant un élément
-  impossible à monter avec CircuitPlan, comme un appareil de mesure ou un afficheur propre à un simulateur,
-  ont été écartés.
-- Sur les dessins à la main, les erreurs les plus courantes sont un µ manuscrit lu comme un n et une flèche
-  prise pour un composant. Chaque photo est lue deux fois ; si un composant n'apparaît que dans une seule
-  lecture, l'appli vous pose la question au moment de vérifier.
+- Le pourcentage ci-dessus est la moyenne des deux scores F1. Le F1 pénalise aussi bien les oublis que les
+  ajouts. Les bonnes réponses ont été écrites à la main avant la première lecture. Une puce dont le nom n'a pas
+  été reconnu est comparée d'après les noms imprimés à ses broches.
+- Les 16 schémas à la main viennent de [CGHD](https://huggingface.co/datasets/lowercaseonly/cghd) (DFKI, CC BY). Les
+  17 schémas faits à l'ordinateur ont été créés avec des logiciels comme Proteus, KiCad, EasyEDA et Tinkercad,
+  et viennent de Wikimedia Commons, GitHub et OSHWLab.
+- Les erreurs les plus courantes sont un µ manuscrit lu comme un n, le contact mobile d'un interrupteur pris
+  pour une autre de ses broches, et des fils qui se croisent sans point lus comme reliés. Quand les lectures ne
+  s'accordent pas sur une valeur, un type de composant ou une broche, l'appli peut vous poser la question au
+  moment de vérifier.
 - Les jeux de test continuent de grossir : ces chiffres donnent un ordre de grandeur, pas une garantie.
 
 </details>

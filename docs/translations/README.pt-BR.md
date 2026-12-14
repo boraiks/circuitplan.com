@@ -72,25 +72,26 @@ materiais do roteiro do jeito que está, em português mesmo. Eu confiro o datas
 
 ## As fotos são lidas direito?
 
-**Cerca de 96% de acerto em esquemas desenhados à mão e cerca de 98% nos feitos no computador.** Medido em
-dezembro de 2026 com esquemas que a IA nunca tinha visto.
+**Cerca de 97% de acerto, tanto em esquemas desenhados à mão quanto nos feitos no computador.** Medido em
+dezembro de 2026 com 33 esquemas que a IA nunca tinha visto.
 
 <details>
 <summary>Detalhes</summary>
 
 | | À mão | No computador |
 | --- | --- | --- |
-| Componentes lidos corretamente (F1) | 93,6% | 98,3% |
-| Ligações lidas corretamente (F1) | 99,0% | 98,8% |
+| Componentes lidos corretamente (F1) | 95,5% | 97,0% |
+| Ligações lidas corretamente (F1) | 98,1% | 96,6% |
 
-- Os percentuais acima são a média dos dois valores de F1. O F1 penaliza tanto o que passou despercebido
-  quanto o que foi acrescentado a mais.
-- Os esquemas à mão são do [CGHD](https://huggingface.co/datasets/lowercaseonly/cghd) (DFKI, CC BY); os feitos
-  no computador foram sorteados no Wikimedia Commons. Ficaram de fora os que têm algo que não dá para montar
-  com o CircuitPlan, como um instrumento de medição ou um display que só existe no simulador.
-- Nos desenhos à mão, os erros mais comuns são ler um µ manuscrito como n e confundir uma seta com um
-  componente. Cada foto é lida duas vezes; se um componente aparecer em só uma das leituras, o app pergunta
-  sobre ele na hora de conferir.
+- O percentual acima é a média dos dois valores de F1. O F1 penaliza tanto o que passou despercebido quanto o
+  que foi acrescentado a mais. As respostas certas foram escritas à mão antes da primeira leitura. Um chip cujo
+  nome não foi reconhecido é comparado pelos nomes impressos nos seus terminais.
+- Os 16 esquemas à mão são do [CGHD](https://huggingface.co/datasets/lowercaseonly/cghd) (DFKI, CC BY). Os 17 feitos no
+  computador foram criados em programas como Proteus, KiCad, EasyEDA e Tinkercad e vêm do Wikimedia Commons, do
+  GitHub e do OSHWLab.
+- Os erros mais comuns são ler um µ manuscrito como n, confundir o contato móvel de uma chave com outro dos seus
+  terminais e tomar como ligados fios que se cruzam sem ponto. Quando as leituras não concordam sobre um valor,
+  um tipo de componente ou um terminal, o app pode perguntar na hora de conferir.
 - Os conjuntos de teste continuam crescendo: use os números como referência, não como garantia.
 
 </details>
