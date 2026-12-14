@@ -13,6 +13,12 @@ export interface PowerPlan {
   how: string;
 }
 
+// A chip that runs on nothing but 5 V, as 74LS logic does.
+export const fiveVoltOnly = (entry: CatalogEntry): boolean => {
+  const range = entry.limits?.supplyVolts;
+  return !!range && range.min >= 4.5 && range.max <= 5.5;
+};
+
 export function powerFor(entry: CatalogEntry, wired: (pin: CatalogPin) => boolean, supplies: Supply[], ground: string): PowerPlan {
   const known = [...supplies];
   const range = entry.limits?.supplyVolts;
@@ -27,7 +33,7 @@ export function powerFor(entry: CatalogEntry, wired: (pin: CatalogPin) => boolea
     const above = known.filter((s) => s.volts > 0);
     const fit = above.length === 1 ? above : above.filter((s) => range && s.volts >= range.min && s.volts <= range.max);
     let use = fit.length === 1 ? fit[0] : undefined;
-    if (!use && above.length === 0 && range && range.min >= 4.5 && range.max <= 5.5) {
+    if (!use && above.length === 0 && fiveVoltOnly(entry)) {
       use = { net: 'VCC', volts: 5 };
       plan.added = use;
       known.push(use);

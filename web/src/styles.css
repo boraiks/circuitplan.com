@@ -311,7 +311,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .choice > div { margin-bottom: 4px; }
 .choice .btn { padding: 10px; font-size: 15px; }
 .choice .btn span { font-weight: 400; color: var(--text-2); }
-.doubt-actions { display: flex; gap: 8px; }
+.doubt-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .doubt .btn { flex: 1; padding: 8px; font-size: 14px; }
 .editor { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
 .editor-row { display: flex; gap: 8px; }

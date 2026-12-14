@@ -400,3 +400,25 @@ test('a first sight is taken once, from the first read, with the code it was rea
   // A read kept from before first sights were kept.
   assert.equal(firstSightOf({}, 'aaa', scored(0), '2026-12-08'), undefined);
 });
+
+test('a part read the wrong way round beside a resistor is one turn, and the question about it catches it', () => {
+  const diode: Part = { ref: 'D1', kind: 'diode' };
+  const parts = [diode, r('R1'), chip('Q1', '2N3904')];
+  const drawn = answer(parts, { V: ['D1.A', 'R1.1'], C: ['D1.K', 'R1.2', 'Q1.C'] });
+  const read = reading([diode, r('R1'), chip('Q1', '2N3904')], { V: ['D1.K', 'R1.1'], C: ['D1.A', 'R1.2', 'Q1.C'] });
+  const turn = { pins: ['D1.A', 'D1.K'] as [string, string], note: 'Which way round?', turn: true as const };
+  const s = score({ ...read, doubts: [turn] }, drawn, catalog);
+  assert.deepEqual([s.turns, s.wiresWrong, s.asked.map((q) => q.keep), s.turnsAfter, s.wiresWrongAfter], [['D1 is the wrong way round'], 0, [false], [], 0]);
+});
+
+test('supplies the read has on a wire the drawing gives no voltage are counted apart', () => {
+  const parts = [r('R1'), r('R2'), { ref: 'R3', kind: 'resistor', value: '2k' } as Part];
+  const wires = { VCC: ['R1.1', 'R2.1'], MID: ['R1.2', 'R3.1'], LOW: ['R2.2', 'R3.2'] };
+  const read = { ...reading(parts, wires), supplies: [{ net: 'VCC', volts: 5 }, { net: 'LOW', volts: 0 }] };
+  const bare = score(read, answer(parts, wires), catalog);
+  assert.deepEqual([bare.supplies, bare.suppliesAdded], [[], ['VCC (5 V) on R1.1 R2.1', 'LOW (0 V) on R2.2 R3.2']]);
+  // A wire named for its voltage gives it, and so does a supply of the answer; another voltage there is said as before.
+  const named = { ...answer(parts, { VCC: wires.VCC, MID: wires.MID, GND: wires.LOW }), supplies: [{ net: 'VCC', volts: 9 }] };
+  const s = score(read, named, catalog);
+  assert.deepEqual([s.supplies, s.suppliesAdded], [['VCC read as 5 V, is 9 V'], []]);
+});

@@ -15,7 +15,7 @@ import type { Catalog, CatalogEntry, CatalogPin, Gate, PinType } from './catalog
 import { isPower } from './chip-units.ts';
 import { isUnnamed, resolveDevices, symbolOf } from './devices.ts';
 import type { DeviceSymbol, Drawn } from './devices.ts';
-import { isLogicChip, isObject, labelAgrees, labelNames, listed, matchPart, nearNote, nearPart, normCode, normNet, normRef, otherName, sameName, shortFor, text, usualChip } from './naming.ts';
+import { isLogicChip, isObject, isVoltRange, labelAgrees, labelNames, listed, matchPart, nearNote, nearPart, normCode, normNet, normRef, otherName, sameName, shortFor, text, usualChip } from './naming.ts';
 import { firstPlaces, onGrid, scaleFor, sideCounts } from './places.ts';
 import type { Piece, Room } from './places.ts';
 import { powerFor } from './power.ts';
@@ -96,6 +96,8 @@ export interface ReadingResult {
   // How many of those notes are about something the reader couldn't make out cleanly
   // (left out, hard to read, not in the catalog). A second read may do better there.
   unclear: number;
+  // Diodes, LEDs and zeners the reading named no leg of: which way round they go is a guess.
+  unmarked?: string[];
 }
 
 export class ReadingError extends Error {}
@@ -644,6 +646,7 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
 
   // Hand out the legs of two-terminal parts.
   const twoLegged = new Map<string, End[]>();
+  const unmarkedRefs: string[] = [];
   for (const e of ends) {
     if (read.get(e.ref)!.kind === 'ic') continue;
     twoLegged.set(e.ref, [...(twoLegged.get(e.ref) ?? []), e]);
@@ -670,6 +673,7 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
     }
     const unmarked = unique.filter((e) => !e.pin);
     if (POLARIZED.has(kind) && unmarked.length === 2) {
+      if (kind === 'diode' || kind === 'led' || kind === 'zener') unmarkedRefs.push(ref);
       flag(`The ${kind === 'capacitor-polarized' || kind === 'microphone' || kind === 'battery' ? '+' : kind === 'phototransistor' ? 'collector' : 'anode'} leg of ${ref} wasn't marked on the schematic. Check which way round it goes.`);
     }
     for (const e of unmarked) {
@@ -796,6 +800,10 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
       flag(`${label} has no voltage on the schematic, so it isn't taken for a supply.`);
       continue;
     }
+    if (isVoltRange(text(item.label))) {
+      notes.push(`${text(item.label)} is a range, not one voltage, so it isn't taken for a supply.`);
+      continue;
+    }
     if (!nets.some((n) => n.name === label)) {
       flag(`The supply ${label} isn't joined to any wire that was read.`);
       continue;
@@ -911,6 +919,7 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
     },
     notes,
     unclear,
+    ...(unmarkedRefs.length ? { unmarked: unmarkedRefs } : {}),
   };
 }
 

@@ -10,7 +10,7 @@
 // once every question on it is answered the way the drawing says, the parts read the wrong way
 // round, the questions and how many caught a mistake, the values asked about as unusual for their
 // part and how many of them were read right, how many of the parts were read right (precision,
-// recall, F1), the same counts as scored before 13 December 2026 (server/score.ts), and each error.
+// recall, F1), the supplies the read has that the drawing doesn't give, the same counts as scored before 13 December 2026 (server/score.ts), and each error.
 // With --before, everything is scored as before.
 //
 // A photo whose reading now wants a look that isn't kept (a third look where two once agreed) is
@@ -107,10 +107,12 @@ interface Totals {
   // Values asked about as unusual for their part, and how many of them were read right.
   unusual: number;
   unusualRight: number;
+  // Supplies the read has that the drawing doesn't give.
+  suppliesAdded: number;
 }
 
 const percent = (n: number, of: number) => (of ? `${((100 * n) / of).toFixed(1)} %` : '-');
-const totals = (): Totals => ({ scored: 0, keyParts: 0, readParts: 0, partsRight: 0, parts: 0, partsAfter: 0, wires: 0, wiresAfter: 0, turns: 0, turnsAfter: 0, questions: 0, caught: 0, unusual: 0, unusualRight: 0 });
+const totals = (): Totals => ({ scored: 0, keyParts: 0, readParts: 0, partsRight: 0, parts: 0, partsAfter: 0, wires: 0, wiresAfter: 0, turns: 0, turnsAfter: 0, questions: 0, caught: 0, unusual: 0, unusualRight: 0, suppliesAdded: 0 });
 
 // One photo's score added to a folder's.
 function tally(t: Totals, s: Score, answer: Answer, read: number): void {
@@ -125,6 +127,7 @@ function tally(t: Totals, s: Score, answer: Answer, read: number): void {
   t.turns += s.turns.length;
   t.turnsAfter += s.turnsAfter.length;
   t.questions += s.asked.length + s.partsAsked + s.valuesAsked + s.kindsAsked + s.numbersAsked;
+  t.suppliesAdded += s.suppliesAdded.length;
   t.caught += s.asked.filter((q) => q.keep === false).length + s.partsCaught;
 }
 
@@ -166,6 +169,7 @@ async function replay(folder: string, catalog: Catalog, asBefore: boolean): Prom
     for (const w of s.wires) lines.push(`  ${name}  wire: ${w}`);
     for (const w of s.after) lines.push(`  ${name}  wire left after the questions: ${w}`);
     for (const w of s.supplies) lines.push(`  ${name}  supply: ${w}`);
+    for (const w of s.suppliesAdded) lines.push(`  ${name}  supply the drawing doesn't give: ${w}`);
   }
   const f1 = (x: Totals) => percent(2 * x.partsRight, x.keyParts + x.readParts);
   console.log(`\n${folder}`);
@@ -176,6 +180,7 @@ async function replay(folder: string, catalog: Catalog, asBefore: boolean): Prom
   console.log(`  Questions: ${t.questions}, ${t.caught} caught a mistake`);
   console.log(`  Values asked about as unusual for the part: ${t.unusual}, ${t.unusualRight} of them read right`);
   console.log(`  Parts: precision ${percent(t.partsRight, t.readParts)}, recall ${percent(t.partsRight, t.keyParts)}, F1 ${f1(t)} (${t.partsRight} right of ${t.keyParts}, ${t.readParts} read)`);
+  if (!asBefore) console.log(`  Supplies the drawing doesn't give: ${t.suppliesAdded}`);
   if (!asBefore) {
     console.log(`  As scored before: part errors ${old.parts} shown, ${old.partsAfter} after; wire errors ${old.wires} shown, ${old.wiresAfter} after; parts F1 ${f1(old)}`);
   }

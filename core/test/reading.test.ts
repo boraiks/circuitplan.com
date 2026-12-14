@@ -189,6 +189,21 @@ test("a diode's printed type is its value, and tells a diode from a zener", () =
   assert.deepEqual(checkReading(diodes('zener', 'value', '5V1'), catalog).circuit.parts[0], { ref: 'D1', kind: 'zener', value: '5V1' });
 });
 
+test('a voltage printed as a range is no supply, and its wire keeps its name', () => {
+  const range = (label: string): Reading => ({
+    parts: [{ ref: 'R1', kind: 'resistor', value: '1k', x: 0, y: 0 }, { ref: 'R2', kind: 'resistor', value: '1k', x: 100, y: 0 }],
+    nets: [{ label, pins: [{ ref: 'R1' }, { ref: 'R2' }] }, { label: 'GND', pins: [{ ref: 'R1' }, { ref: 'R2' }] }],
+    supplies: [{ label, volts: 12 }, { label: 'GND', volts: 0 }],
+  });
+  for (const label of ['+6V...+12V', '5-12V', '+9 to 12V', '5V to 15V', '9V..12V']) {
+    const { circuit, notes } = checkReading(range(label), catalog);
+    assert.deepEqual(circuit.supplies, [{ net: 'GND', volts: 0 }], label);
+    assert.deepEqual(circuit.terminals, [{ name: label, pin: 'R1.1' }]);
+    assert.ok(notes.includes(`${label} is a range, not one voltage, so it isn't taken for a supply.`), notes.join(' | '));
+  }
+  for (const label of ['+12V', 'POWER +12V', 'VCC', '12V_2']) assert.equal(checkReading(range(label), catalog).circuit.supplies.length, 2, label);
+});
+
 test('a rail named above ground but read as 0 V is no supply, and is not joined to ground', () => {
   const reading: Reading = {
     parts: [{ ref: 'R1', kind: 'resistor', value: '1k', x: 0, y: 0 }, { ref: 'R2', kind: 'resistor', value: '1k', x: 100, y: 0 }, { ref: 'R3', kind: 'resistor', value: '1k', x: 200, y: 0 }],

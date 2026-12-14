@@ -215,6 +215,30 @@ test('an op-amp with no part number: the pin numbers drawn choose the chip', () 
   assert.equal(part(checkReading(bare, catalog).circuit, 'U1'), 'op-amp');
 });
 
+test("an op-amp's output read again on a wire of its own is the one output, so its pin numbers still choose the chip", () => {
+  const read = (again: Reading['nets']): Reading => ({
+    parts: [gate('U1', 'opamp', 500, 400), { ref: 'R1', kind: 'resistor', value: '10k', x: 250, y: 380 }, { ref: 'R2', kind: 'resistor', value: '100k', x: 500, y: 200 }],
+    nets: [
+      { pins: [{ ref: 'R1' }, { ref: 'R2' }, { ref: 'U1', label: '-', number: 2 }] },
+      { label: 'IN', pins: [{ ref: 'U1', label: '+', number: 3 }, { ref: 'R1' }] },
+      { label: 'OUT', pins: [{ ref: 'R2' }, { ref: 'U1', label: 'out' }] },
+      ...again,
+      { label: 'V+', pins: [{ ref: 'U1', label: 'V+', number: 7 }] },
+      { label: 'V-', pins: [{ ref: 'U1', label: 'V-', number: 4 }] },
+    ],
+    supplies: [],
+  });
+  const once = checkReading(read([]), catalog);
+  const twice = checkReading(read([{ label: 'C', pins: [{ ref: 'U1', label: 'out' }] }]), catalog);
+  assert.equal(part(once.circuit, 'U1'), 'LM741CN');
+  assert.equal(part(twice.circuit, 'U1'), 'LM741CN');
+  assert.deepEqual(wires(twice.circuit), wires(once.circuit));
+  // A wire of its own at an input is that input.
+  const inputs = checkReading({ parts: [gate('U1', 'nand', 500, 400), { ref: 'R1', kind: 'resistor', value: '10k', x: 250, y: 380 }], nets: [{ label: 'A', pins: [i('U1')] }, { label: 'B', pins: [i('U1'), { ref: 'R1' }] }, { pins: [o('U1'), { ref: 'R1' }] }], supplies: [] }, catalog);
+  assert.deepEqual(wires(inputs.circuit).filter((w) => /U1\.1[AB]/.test(w)).length, 1);
+  assert.equal(inputs.circuit.terminals?.length, 2);
+});
+
 test('four op-amps whose pin numbers only a quad has are one LM324N, with a note, however they are named', () => {
   const pin = (ref: string, label: string, number: number): ReadPin => ({ ref, label, number });
   // The pins of op-amps 1 to 4 of a quad, and its supply on 4 and 11.

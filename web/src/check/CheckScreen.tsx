@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Circuit, PartKind } from '../../../core/src/circuit.ts';
 import { electricalChecks } from '../../../core/src/checks.ts';
-import { readKinds, readTwoWays } from '../../../core/src/compare.ts';
+import { bareSupplies, readKinds, readTwoWays, wireNamed } from '../../../core/src/compare.ts';
 import { pinsInWords } from '../../../core/src/describe.ts';
 import { isUnnamed } from '../../../core/src/devices.ts';
-import { addPart, changeKind, moveLegs, setSupplyVolts, splitNet, swapLegs } from '../../../core/src/edit.ts';
+import { addPart, changeKind, connectSupply, moveLegs, nameWire, setSupplyVolts, splitNet, swapLegs } from '../../../core/src/edit.ts';
 import type { FileKind } from '../../../core/src/import.ts';
 import { listed, readNear } from '../../../core/src/naming.ts';
 import { circuitsIn, only } from '../../../core/src/split.ts';
@@ -16,6 +16,7 @@ import { isUpright } from '../phone.ts';
 import { AddPart } from './AddPart.tsx';
 import type { NewPart } from './AddPart.tsx';
 import { AskCard, BackButton } from './AskCard.tsx';
+import { AskVolts } from './AskVolts.tsx';
 import { EditorPanel, farSide } from './EditorPanel.tsx';
 import { MissingValues } from './MissingValues.tsx';
 import { byNumber, kindInWords } from './PartEditor.tsx';
@@ -119,13 +120,18 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const nears = readNear(notes ?? [])
     .map((d) => ({ ...d, refs: d.refs.filter((r) => circuit.parts.find((p) => p.ref === r)?.part === d.printed) }))
     .filter((d) => !answered.includes(d.note) && d.refs.length > 0);
+  // Supplies the schematic gives no voltage, while their wire is there and has none.
+  const bare = bareSupplies(notes ?? []).filter((d) => {
+    const net = wireNamed(circuit, d.name);
+    return !answered.includes(d.note) && !!net && !circuit.supplies.some((s) => s.net === net.name);
+  });
   // Parts of the file that were left out, and the parts there were when the screen opened.
   const [leftDone, setLeftDone] = useState<string[]>([]);
   const leftOut = (left ?? []).filter((t) => !leftDone.includes(t));
   const [atStart] = useState(() => circuit.parts.map((p) => p.ref));
   const added = circuit.parts.some((p) => !atStart.includes(p.ref));
   // A note about a part that is gone says nothing any more.
-  const shownNotes = (notes ?? []).filter((n) => !twoWays.some((d) => d.note === n) && !kinds.some((d) => d.note === n) && !nears.some((d) => d.note === n)).filter((n) => {
+  const shownNotes = (notes ?? []).filter((n) => !twoWays.some((d) => d.note === n) && !kinds.some((d) => d.note === n) && !nears.some((d) => d.note === n) && !bareSupplies([n]).length).filter((n) => {
     const ref = /^([A-Z]+\d+)(?=[ ,])/.exec(n)?.[1];
     return !ref || circuit.parts.some((p) => p.ref === ref);
   });
@@ -152,7 +158,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const pieces = drawing.parts.filter((g) => !g.key.endsWith('/power')).sort(inOrder);
   const open = pieces.filter((g) => same[g.key] !== stateOf(g));
   // A question about what is being built at all comes first.
-  const waiting = doubts.length > 0 || twoWays.length > 0 || kinds.length > 0 || nears.length > 0 || leftOut.length > 0 || (separate.length > 1 && !both) || missing.length > 0 || adapters.length > 0;
+  const waiting = doubts.length > 0 || twoWays.length > 0 || kinds.length > 0 || nears.length > 0 || bare.length > 0 || leftOut.length > 0 || (separate.length > 1 && !both) || missing.length > 0 || adapters.length > 0;
   const asked = waiting || selection || joining || adding ? undefined : (pieces.find((g) => g.key === againKey) ?? open.find((g) => g.key === askKey) ?? open[0]);
   // A part asked about which way round it goes, or where its legs go, is shown like one asked about.
   const turning = doubts.find((d) => d.turn || d.legs);
@@ -315,6 +321,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const build = () => {
     if (doubts.length) return setBlocked(doubts[0].legs ? 'Pick where the legs of the highlighted part go first.' : doubts[0].turn ? 'Decide which way round the highlighted part goes first.' : 'Decide on the highlighted wire first.');
     if (twoWays.length || kinds.length || nears.length) return setBlocked('Pick what your schematic shows first.');
+    if (bare.length) return setBlocked(`Give ${bare[0].name} its voltage first, or pick None.`);
     if (leftOut.length) return setBlocked('Add what was left out first, or choose to build without it.');
     if (issues.length) return setBlocked('Fix the problems listed above first.');
     // Danger means a part could be damaged at power on: ask once more before building.
@@ -345,6 +352,14 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
       const m = allMissing.find((x) => x.refs.some((r) => d.refs.includes(r)));
       edit(m ? buildWith(circuit, catalog, m, d.near) : swapChip(circuit, d.refs, d.near));
     }
+    setAnswered([...answered, d.note]);
+    onReading?.({ notes: (notes ?? []).filter((n) => n !== d.note) });
+  };
+  // The voltage the student gives a supply that has none on the schematic. Its name said it was one,
+  // so that goes; without a voltage it stays an open wire with its name.
+  const giveVolts = (d: (typeof bare)[number], volts?: number) => {
+    const pin = wireNamed(circuit, d.name)?.pins[0];
+    if (pin && volts !== undefined) edit(connectSupply(nameWire(circuit, pin), pin, volts));
     setAnswered([...answered, d.note]);
     onReading?.({ notes: (notes ?? []).filter((n) => n !== d.note) });
   };
@@ -635,6 +650,8 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
             </div>
           </div>
         ))}
+
+        {!editing && bare.map((d) => <AskVolts key={d.note} name={d.name} onVolts={(v) => giveVolts(d, v)} onLeave={() => giveVolts(d)} />)}
 
         {!editing && leftOut.map((text) => (
           <div key={text} className="doubt" role="alert">

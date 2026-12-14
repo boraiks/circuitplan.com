@@ -19,13 +19,13 @@
 //
 // A battery whose minus was read apart from the ground symbol is joined to it at the end, with
 // a question (battery.ts). A capacitor whose value is unusual for it is asked about at the end
-// too, and so is an electrolytic that looks the wrong way round between two transistors
-// (compare.ts).
+// too, and so is an electrolytic that looks the wrong way round between two transistors, and
+// the voltage of a supply the drawing gives none (compare.ts).
 //
 // The readers are plain functions here, so any provider (or the demo) fits.
 
 import { groundToMinus } from './battery.ts';
-import { askReversed, askUnusual, compareReadings, needsSecondRead } from './compare.ts';
+import { askReversed, askUnusual, askVolts, compareReadings, needsSecondRead } from './compare.ts';
 import type { Catalog } from './catalog.ts';
 import { checkReading, NotSchematicError, ReadingError } from './reading.ts';
 import type { ReadingResult, Turn } from './reading.ts';
@@ -152,8 +152,8 @@ const open = (r: ReadingResult) => r.unclear + (r.circuit.doubts?.length ?? 0);
 function agreed(a: ReadingResult, b: ReadingResult, catalog: Catalog): ReadingResult | undefined {
   const both = compareReadings(a, b, catalog);
   if (needsSecondRead(both, catalog) || (a.unclear > 0 && b.unclear > 0)) return undefined;
-  // One read alone, if it is clear and has every supply the two saw between them.
-  return [a, b].find((r) => !needsSecondRead(r, catalog) && r.circuit.supplies.length >= both.circuit.supplies.length) ?? both;
+  // One read alone, if it is clear and has every supply the two saw between them, and no other.
+  return [a, b].find((r) => !needsSecondRead(r, catalog) && r.circuit.supplies.length === both.circuit.supplies.length) ?? both;
 }
 
 // Which way the quick look says the page lies. One that fails or says upright leaves it as it is.
@@ -187,7 +187,7 @@ async function readTurned(readers: Readers, turn: Turn, catalog: Catalog, onStep
 
 export async function readSchematic(readers: Readers, catalog: Catalog, onStep: (step: ReadStep) => void = () => {}): Promise<ReadOutcome> {
   const outcome = await readPage(readers, catalog, onStep);
-  return askReversed(askUnusual({ ...outcome, circuit: groundToMinus(outcome.circuit) }), catalog);
+  return askVolts(askReversed(askUnusual({ ...outcome, circuit: groundToMinus(outcome.circuit) }), catalog), catalog);
 }
 
 async function readPage(readers: Readers, catalog: Catalog, onStep: (step: ReadStep) => void): Promise<ReadOutcome> {

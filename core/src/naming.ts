@@ -22,6 +22,12 @@ export const normNet = (v: string) =>
     .replace(/(\d)\.(\d)/g, '$1_$2')
     .replace(/[^A-Z0-9_+-]/g, '');
 
+// A voltage printed as a range ("+6V...+12V", "5-12V", "+9 to 12V"): none of the two is the voltage.
+export const isVoltRange = (label: string): boolean => /(?<![A-Z\d.,_])\d+(?:[.,_]\d+)?\s*V?\s*(?:\.{2,}|[\u2026~\u2012-\u2015-]|to)\s*\+?\s*\d+(?:[.,_]\d+)?\s*V/i.test(label);
+// A label that has this voltage printed in it: "+9V", "9 V", "POWER +9V", "3V3"; "VCC" has none.
+export const saysVolts = (label: string, volts: number): boolean =>
+  !isVoltRange(label) && [...label.matchAll(/(\d+)(?:[.,_](\d+))?\s*V(\d+)?/gi)].some((m) => Number(`${m[1]}.${m[2] ?? m[3] ?? '0'}`) === Math.abs(volts));
+
 // A pin label as printed, with the point of a name written short left off: "TH." is TH.
 const pinCode = (label: string) => normCode(label).replace(/(?<=[A-Z0-9'])\.+$/, '');
 

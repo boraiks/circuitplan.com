@@ -52,8 +52,8 @@ const powerWords = (type: string) => (type === 'ground' ? 'it goes to ground' : 
 export function supplyNamed(name: string): number | 'plus' | 'minus' | undefined {
   const n = name.trim().toUpperCase().replace(/\s+/g, '').replace('\u2212', '-');
   if (/^(GND|AGND|DGND|GROUND|0V?|VSS)$/.test(n)) return 0;
-  if (/^(VCC|VDD|V\+|\+V|VS\+|\+VS|VBAT|PLUS)$/.test(n)) return 'plus';
-  if (/^(VEE|V-|-V|-VS|VS-|MINUS)$/.test(n)) return 'minus';
+  if (/^(\+?VCC|\+?VDD|VCC\+|VDD\+|V\+|\+V|VS\+|\+VS|VBAT|PLUS)$/.test(n)) return 'plus';
+  if (/^(-?VEE|-VCC|VCC-|-VDD|V-|-V|-VS|VS-|MINUS)$/.test(n)) return 'minus';
   const m = /^(?:V(?:CC|DD)?)?([+-]?)(\d+)(?:[.,](\d+))?V(\d+)?$/.exec(n);
   if (!m) return undefined;
   const volts = Number(`${m[2]}.${m[3] ?? m[4] ?? '0'}`) * (m[1] === '-' ? -1 : 1);

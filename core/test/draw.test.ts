@@ -70,7 +70,7 @@ test("a chip's supply and ground pins are named until they have wires", () => {
 });
 
 test('a name that reads as a supply is not power; a signal coming in at a name may be', () => {
-  for (const [name, is] of [['+5V', 5], ['5 V', 5], ['3V3', 3.3], ['-12V', -12], ['GND', 0], ['0V', 0], ['ground', 0], ['VCC', 'plus'], ['vdd', 'plus'], ['VEE', 'minus'], ['IN', undefined], ['OUT', undefined], ['Vin', undefined], ['LED', undefined]] as const) {
+  for (const [name, is] of [['+5V', 5], ['5 V', 5], ['3V3', 3.3], ['-12V', -12], ['GND', 0], ['0V', 0], ['ground', 0], ['VCC', 'plus'], ['vdd', 'plus'], ['VEE', 'minus'], ['+Vcc', 'plus'], ['-Vcc', 'minus'], ['IN', undefined], ['OUT', undefined], ['Vin', undefined], ['LED', undefined]] as const) {
     assert.equal(supplyNamed(name), is, name);
   }
   const loose = withoutIdleSupplies(disconnectPin(led(), 'R1.1'));

@@ -138,6 +138,7 @@ export function groupSymbols(raw: { parts: unknown[]; nets: unknown[]; supplies:
 
   // The nets are copied: the ends of symbols are rewritten in place below.
   const nets = raw.nets.map((n) => (isObject(n) && Array.isArray(n.pins) ? { ...n, pins: n.pins.map((p) => (isObject(p) ? { ...p } : p)) } : n));
+  foldRepeats(nets, new Set([...symbols.values()].filter((s) => s.gate).map((s) => s.ref)));
   nets.forEach((net, i) => {
     if (!isObject(net) || !Array.isArray(net.pins)) return;
     for (const pin of net.pins) {
@@ -244,6 +245,33 @@ function toRails(chip: Chip, nets: unknown[]): [string, string] | undefined {
 function gateInputs(s: Symbol): number {
   const n = s.ends.filter((e) => !OUT.has(e.label) && !POWER_LABELS.has(e.label)).length;
   return s.gate === 'not' || s.gate === 'buffer' ? Math.max(1, n) : Math.max(2, n);
+}
+
+// A terminal with two names at a symbol's output ("OUT" and "C") is now and then read as two wires,
+// the second with nothing on it but that same output. Two wires on one pin fit no chip, so the
+// second goes; its name stays where the first wire has none.
+function foldRepeats(nets: unknown[], gates: Set<string>): void {
+  type RawNet = Record<string, unknown> & { pins: unknown[] };
+  const list = nets.filter((n): n is RawNet => isObject(n) && Array.isArray(n.pins));
+  const endOf = (pin: unknown) => {
+    if (!isObject(pin) || !gates.has(normRef(pin.ref))) return undefined;
+    const label = normCode(text(pin.label));
+    return { ref: normRef(pin.ref), number: typeof pin.number === 'number' ? pin.number : undefined, label: OUT.has(label) ? 'OUT' : SIGN.exec(label)?.[1] ?? (POWER_LABELS.has(label) ? label : '') };
+  };
+  for (const net of list) {
+    const end = net.pins.length === 1 ? endOf(net.pins[0]) : undefined;
+    if (!end || (Array.isArray(net.crossings) && net.crossings.length)) continue;
+    // The same pin: by its number where both have one, else by what it is (an input of a gate may be any).
+    const same = (pin: unknown) => {
+      const e = endOf(pin);
+      return !!e && e.ref === end.ref && (e.number !== undefined && end.number !== undefined ? e.number === end.number : !!e.label && e.label === end.label);
+    };
+    const other = list.find((n) => n !== net && n.pins.some(same));
+    if (!other) continue;
+    net.pins = [];
+    if (!text(other.label) && text(net.label)) other.label = net.label;
+    if (Array.isArray(net.marks)) other.marks = [...(Array.isArray(other.marks) ? other.marks : []), ...net.marks];
+  }
 }
 
 function asSymbol(item: unknown, catalog: Catalog, bases: Set<string>, labels: Map<string, string[]>, powerOf: (ref: string, printed: string) => string | undefined): Symbol | undefined {

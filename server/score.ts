@@ -8,11 +8,13 @@ import { CIRCUIT_FORMAT, GENERIC_PINS, SAME_ENDS } from '../core/src/circuit.ts'
 import type { Circuit, Doubt, Part, PartKind } from '../core/src/circuit.ts';
 import type { Catalog, CatalogEntry, CatalogPin, PinType } from '../core/src/catalog.ts';
 import { inUnit, unitsOf } from '../core/src/chip-units.ts';
+import { supplyNamed } from '../core/src/draw.ts';
 import { isThreeLegged, isUnnamed, legsDiffer, SAME_LEGS } from '../core/src/devices.ts';
 import { moveLegs, splitNet, swapLegs } from '../core/src/edit.ts';
 import { readKinds, readTwoWays, seenOnce } from '../core/src/compare.ts';
 import { listed, matchPart, normCode, readNear } from '../core/src/naming.ts';
 import { DOUBT_CROSSING } from '../core/src/reading.ts';
+import { fiveVoltOnly } from '../core/src/power.ts';
 import { validateCircuit } from '../core/src/validate.ts';
 import { parseValue } from '../core/src/values.ts';
 
@@ -133,6 +135,9 @@ export interface Score {
   wires: string[];
   wiresWrong: number;
   supplies: string[];
+  // Supplies the read has on a wire the drawing gives no voltage: a made-up 5 V on a bare VCC, a
+  // ground that isn't drawn. Counted in nothing else.
+  suppliesAdded: string[];
   asked: { doubt: Doubt; crossing: boolean; keep: boolean | undefined }[];
   wiresWrongAfter: number;
   after: string[];
@@ -578,7 +583,15 @@ export function score(
   // A part read the wrong way round, or a transistor read with two legs swapped or all three moved
   // round, is one mistake, not every wire it puts wrong: where moving its legs puts right at least
   // two wires, it is counted once, as a turn, and its wires as moved. Parts whose legs may go
-  // either way are left alone.
+  // either way are left alone, but one side by side with the part (a resistor across a diode) was
+  // turned above to agree with it as it was read, so it is tried both ways.
+  const beside = (c: Circuit, ref: string): string[] => {
+    const on = c.nets.filter((n) => n.pins.some((p) => refOf(p) === ref));
+    return c.parts.flatMap((x) => {
+      const a = pairs.get(x.ref);
+      return x.ref !== ref && a && swaps(a, x) && on.filter((n) => n.pins.some((p) => refOf(p) === x.ref)).length >= 2 ? [a.ref] : [];
+    });
+  };
   const turnsIn = (start: Circuit) => {
     let c = start;
     let wires = wiresOf(c);
@@ -588,13 +601,20 @@ export function score(
     for (const r of c.parts) {
       const a = pairs.get(r.ref);
       if (!a) continue;
-      let best: { c: Circuit; wires: ReturnType<typeof wiresOf>; move: Record<string, string> } | undefined;
+      let best: { c: Circuit; wires: ReturnType<typeof wiresOf>; move: Record<string, string>; with: string[] } | undefined;
+      const near = beside(c, r.ref).slice(0, 3);
       for (const move of legMoves(r, a, c)) {
         const t = moveLegs(c, r.ref, move);
-        const w = wiresOf(t);
-        if (w.wrong <= (best ? best.wires.wrong - 1 : wires.wrong - 2)) best = { c: t, wires: w, move };
+        for (let mask = 0; mask < 1 << near.length; mask++) {
+          const others = near.filter((_, i) => mask & (1 << i));
+          others.forEach(flip);
+          const w = wiresOf(t);
+          others.forEach(flip);
+          if (w.wrong <= (best ? best.wires.wrong - 1 : wires.wrong - 2)) best = { c: t, wires: w, move, with: others };
+        }
       }
       if (!best) continue;
+      best.with.forEach(flip);
       [c, wires] = [best.c, best.wires];
       legs.set(r.ref, best.move);
       const name = `${a.ref}${r.ref !== a.ref ? ` (read as ${r.ref})` : ''}`;
@@ -616,6 +636,31 @@ export function score(
     if (volts === undefined) supplies.push(`no supply read on ${s.net} (${s.volts} V)`);
     else if (volts !== s.volts) supplies.push(`${s.net} read as ${volts} V, is ${s.volts} V`);
   }
+
+  // Supplies the drawing doesn't give, on the wire most of their pins are on there. A battery of the
+  // answer gives the supplies it stands for, its minus ground where it has no voltage; a wire named
+  // for its voltage (+6V, GND) gives that, and so do the ground pin of a chip and the supply pin of
+  // one that runs on nothing but 5 V. The power pins of a chip the drawing leaves out don't count.
+  const pinGives = (pin: string): number | undefined => {
+    const a = answer.parts.find((p) => p.ref === refOf(pin));
+    if (a && isBattery(a)) return legOf(pin) === '-' ? 0 : undefined;
+    const entry = a && entryOf(a, catalog);
+    const type = entry?.pins.find((x) => x.name.toUpperCase() === legOf(pin))?.type;
+    return type === 'ground' ? 0 : type === 'supply' && fiveVoltOnly(entry!) ? 5 : undefined;
+  };
+  const given = [answer, batteryPower({ format: CIRCUIT_FORMAT, title: 'answer', ...answer }).circuit].flatMap((c) =>
+    c.nets.flatMap((n) => {
+      const volts = [...c.supplies.filter((s) => s.net === n.name).map((s) => s.volts), supplyNamed(n.name), ...n.pins.map(pinGives)].find((v) => typeof v === 'number');
+      return typeof volts === 'number' ? [{ pins: new Set(n.pins), volts }] : [];
+    }),
+  );
+  const suppliesAdded = read.supplies.flatMap((s) => {
+    const pins = (read.nets.find((n) => n.name === s.net)?.pins ?? []).map(toAnswer).filter((p): p is string => !!p && !unsaid.has(p));
+    const on = (g: (typeof given)[number]) => 2 * pins.filter((p) => g.pins.has(p)).length >= pins.length;
+    // Another voltage on a supply of the answer is said above.
+    const known = (s.volts === 5 && read.nets.some((n) => n.name === s.net && n.pins.some((p) => pinGives(toAnswer(p) ?? '') === 5))) || given.some((g) => on(g) && (g.volts === s.volts || answer.supplies.some((x) => x.volts === g.volts)));
+    return !pins.length || known ? [] : [`${s.net} (${s.volts} V) on ${pins.slice(0, 4).join(' ')}${pins.length > 4 ? ` and ${pins.length - 4} more` : ''}`];
+  });
 
   // The questions, answered the way the drawing says: keep a doubted wire if its two pins are on
   // one wire of the answer. Removing one takes its pins away, as on the Check screen. A part asked
@@ -680,6 +725,7 @@ export function score(
     wires: before.lines,
     wiresWrong: before.wrong,
     supplies,
+    suppliesAdded,
     asked,
     wiresWrongAfter: after.wrong,
     after: after.lines,
