@@ -15,7 +15,7 @@ import type { Catalog, CatalogEntry, CatalogPin, Gate, PinType } from './catalog
 import { isPower } from './chip-units.ts';
 import { isUnnamed, resolveDevices, symbolOf } from './devices.ts';
 import type { DeviceSymbol, Drawn } from './devices.ts';
-import { isLogicChip, isObject, isVoltRange, labelAgrees, labelNames, listed, matchPart, nearNote, nearPart, normCode, normNet, normRef, otherName, sameName, shortFor, text, usualChip } from './naming.ts';
+import { isLogicChip, isObject, isVoltRange, labelAgrees, labelNames, listed, matchPart, nearNote, nearPart, normCode, normNet, normRef, otherFamily, otherName, sameName, shortFor, text, usualChip } from './naming.ts';
 import { firstPlaces, onGrid, scaleFor, sideCounts } from './places.ts';
 import type { Piece, Room } from './places.ts';
 import { powerFor } from './power.ts';
@@ -516,12 +516,18 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
       flag(`${listed(refs)} ${one ? `${/^[aeiou]/i.test(name) ? 'is an' : 'is a'} ${name}` : `are ${name}s`} with no part number on the schematic. Pick the chip you have to build ${one ? 'it' : 'them'}.`);
     }
     else {
-      // A number one off a part of the kind drawn (a transistor, a gate) is proposed and asked about.
-      const symbol = devices.symbols.get(refs[0]);
-      const gate = shape.units.get(refs[0])?.[0]?.gate;
-      const near = symbol || gate ? nearPart(name, catalog, (e) => (symbol ? symbolOf(e) === symbol : !!e.gate && drawnAs(e.gate) === gate)) : undefined;
-      if (near) flag(nearNote(refs, name, near.id));
-      else flag(`${listed(refs)} (${name}) ${refs.length === 1 ? 'is' : 'are'} not in our parts list yet, so ${refs.length === 1 ? 'it' : 'they'} can't be built.`);
+      // Another family of a 74 series chip we have: the same pins, but not the same chip, so the student decides.
+      const same = otherFamily(name, catalog);
+      if (same) {
+        flag(`${listed(refs)} (${name}) ${refs.length === 1 ? 'is' : 'are'} not in our parts list yet, so ${refs.length === 1 ? 'it' : 'they'} can't be built. The ${same.id} has the same pins in another logic family: if you build with one, change the part number to it.`);
+      } else {
+        // A number one off a part of the kind drawn (a transistor, a gate) is proposed and asked about.
+        const symbol = devices.symbols.get(refs[0]);
+        const gate = shape.units.get(refs[0])?.[0]?.gate;
+        const near = symbol || gate ? nearPart(name, catalog, (e) => (symbol ? symbolOf(e) === symbol : !!e.gate && drawnAs(e.gate) === gate)) : undefined;
+        if (near) flag(nearNote(refs, name, near.id));
+        else flag(`${listed(refs)} (${name}) ${refs.length === 1 ? 'is' : 'are'} not in our parts list yet, so ${refs.length === 1 ? 'it' : 'they'} can't be built.`);
+      }
     }
   }
   if (skipped) flag(`${skipped} part${skipped === 1 ? ' was' : 's were'} described too poorly to use and left out.`);

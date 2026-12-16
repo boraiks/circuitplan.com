@@ -1,0 +1,57 @@
+{
+  "id": "SN7407N",
+  "kind": "ic",
+  "description": "Six buffers, open collector, high voltage",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN7407N",
+  "printedAs": ["7407"],
+  "gate": "buffer",
+  "openOutput": true,
+  "note": "The outputs only pull down, to at most 30 V: each one needs a resistor up to the supply it drives.",
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "1A", "type": "input", "unit": 1 },
+    { "number": 2, "name": "1Y", "type": "output", "unit": 1 },
+    { "number": 3, "name": "2A", "type": "input", "unit": 2 },
+    { "number": 4, "name": "2Y", "type": "output", "unit": 2 },
+    { "number": 5, "name": "3A", "type": "input", "unit": 3 },
+    { "number": 6, "name": "3Y", "type": "output", "unit": 3 },
+    { "number": 7, "name": "GND", "type": "ground" },
+    { "number": 8, "name": "4Y", "type": "output", "unit": 4 },
+    { "number": 9, "name": "4A", "type": "input", "unit": 4 },
+    { "number": 10, "name": "5Y", "type": "output", "unit": 5 },
+    { "number": 11, "name": "5A", "type": "input", "unit": 5 },
+    { "number": 12, "name": "6Y", "type": "output", "unit": 6 },
+    { "number": 13, "name": "6A", "type": "input", "unit": 6 },
+    { "number": 14, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "SNx407 and SNx417 Hex Buffers and Drivers With Open-Collector High-Voltage Outputs",
+    "document": "SDLS032H",
+    "revision": "H, revised September 2016",
+    "url": "https://www.ti.com/lit/ds/symlink/sn7407.pdf",
+    "pinoutPage": 3,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Section 5: D, N, NS, J, or W package top view, and the Pin Functions table",
+    "limitsPage": 4,
+    "limitsReference": "Sections 6.1 Absolute Maximum Ratings and 6.3 Recommended Operating Conditions (SN7407 rows); outputs up to 30 V when off",
+    "packagePage": 13,
+    "packageReference": "Package option addendum: SN7407N is PDIP (N), 14 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-13",
+      "method": "Read the pins on page 3 (drawing and Pin Functions table), the limits on page 4, and the package on page 13 of the PDF."
+    },
+    {
+      "by": "cemmgrgn",
+      "date": "2026-12-13",
+      "method": "Checked every pin number and name, the supply range and the PDIP (N) package against pages 3, 4 and 13 of the datasheet. All the same."
+    }
+  ]
+}

@@ -9,7 +9,7 @@ import type { Circuit, Net, Part } from '../src/circuit.ts';
 import { pinsInWords } from '../src/describe.ts';
 import { stillToDo } from '../src/draw.ts';
 import { addPart } from '../src/edit.ts';
-import { matchPart } from '../src/naming.ts';
+import { matchPart, otherFamily } from '../src/naming.ts';
 import { placeCircuit } from '../src/place.ts';
 import { checkReading } from '../src/reading.ts';
 import type { ReadPart, Reading } from '../src/reading.ts';
@@ -324,4 +324,27 @@ test('names as lab sheets print them find their part, and a near name does not',
   })) assert.equal(id(name), want, name);
   // A smaller LM337, another family of gates, a transistor nobody read.
   for (const name of ['LM337LZ', '74ALS00', 'BC177']) assert.equal(id(name), undefined, name);
+});
+
+test('a 74 series chip of another family is not swapped in, but the note names the one with the same pins', () => {
+  const id = (name: string) => otherFamily(name, catalog)?.id;
+  for (const [name, want] of Object.entries({
+    '74F74': 'SN74LS74AN', '74ALS00': 'SN74LS00N', DM74ALS08N: 'SN74LS08N', '74S86': 'SN74LS86AN',
+    '74HCT04': 'SN74HC04N', SN74HCT32N: 'SN74HC32N', '74AC08': 'SN74HC08N', '74HCT4017': 'CD74HC4017E',
+    // A TTL-input CMOS chip stands in for an LS: with no HC of that number, the LS.
+    '74HCT47': 'SN74LS47N',
+  })) assert.equal(id(name), want, name);
+  // Families the catalog has go through matchPart; pins that differ between families; no such number.
+  for (const name of ['74LS00', '74HC00', '7400', '74S51', '74F54', '74F999', 'LM741', '74ALS']) assert.equal(id(name), undefined, name);
+
+  const { circuit, notes } = checkReading(
+    {
+      parts: [{ ref: 'U1', kind: 'ic', partNumber: '74F74', x: 500, y: 500 }, { ref: 'R1', kind: 'resistor', value: '1k', x: 200, y: 500 }],
+      nets: [{ pins: [{ ref: 'R1' }, { ref: 'U1', number: 2 }] }],
+      supplies: [],
+    },
+    catalog,
+  );
+  assert.equal(circuit.parts.find((p) => p.ref === 'U1')!.part, '74F74');
+  assert.ok(notes.some((n) => n.includes("U1 (74F74) is not in our parts list yet") && n.includes('The SN74LS74AN has the same pins in another logic family')), notes.join(' | '));
 });
