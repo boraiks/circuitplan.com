@@ -474,7 +474,7 @@ export function readLtspice(text: string, title: string, symbolFiles: Record<str
   }
   if (parts.length === 0) throw new ImportError(flagsOut.length + left.length ? [...flagsOut, ...left].join(' ') : 'None of the parts in this schematic can be built.');
 
-  return { reading: { title, parts, nets, supplies }, flags: flagsOut, notes, left, size: spread.size };
+  return { reading: { title, parts, nets, supplies }, flags: flagsOut, notes, left, size: spread.size, grounded: ground.length > 0 };
 }
 
 // Which side of a box each pin is drawn on, top to bottom and left to right.

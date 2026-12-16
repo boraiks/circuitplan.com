@@ -178,6 +178,8 @@ export interface FileReading {
   left?: string[];
   // The drawing's proportions, for the layout.
   size: { width: number; height: number };
+  // The file has a ground (a ground symbol, a 0 flag, node 0), whether or not a part is on it.
+  grounded?: boolean;
 }
 
 // The message is written for the student to read.

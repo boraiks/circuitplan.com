@@ -525,7 +525,7 @@ export function readSpice(files: SpiceFile[], stem: string): FileReading {
   );
   // A program's own title says nothing a student wrote.
   const title = main.title && !/[\\/]|^kicad schematic$|netlist/i.test(main.title) ? main.title : stem;
-  return { reading: { title, parts: parts.map((p) => p.part), nets: readNets, supplies }, flags, notes, left, size: { width: 1000, height: 1000 } };
+  return { reading: { title, parts: parts.map((p) => p.part), nets: readNets, supplies }, flags, notes, left, size: { width: 1000, height: 1000 }, grounded: hasGround };
 }
 
 // Where each part is drawn. A netlist has no drawing, so parts that share a wire go next to each

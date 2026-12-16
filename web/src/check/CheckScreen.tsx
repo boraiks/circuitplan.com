@@ -481,7 +481,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
         <div className="check-head">
           <h1 className="title">{example ? 'Check the circuit' : shared ? 'Check what you were sent' : file ? `Check what we read from your ${file === 'SPICE' ? 'netlist' : `${file} file`}` : 'Check what we read'}</h1>
           <div className="detail">
-            {circuit.parts.length} parts, {circuit.nets.length} connections
+            {circuit.parts.length} parts, {circuit.nets.filter((n) => n.pins.length > 0).length} connections
           </div>
         </div>
 

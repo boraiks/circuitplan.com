@@ -51,6 +51,12 @@ export function importSchematic(files: OpenedFile[], catalog: Catalog): ReadingR
     if (e instanceof ReadingError) throw new ImportError([...read.flags, ...left, e.message].join(' '));
     throw e;
   }
+  // Ground that only the file's sources touched, such as the middle of a plus and minus supply, is
+  // still the board's ground: the supply's ground lead and a signal's ground go to it.
+  if (read.grounded && !result.circuit.supplies.some((s) => s.volts === 0)) {
+    const name = result.circuit.nets.some((n) => n.name === 'GND') ? 'GND0' : 'GND';
+    result = { ...result, circuit: { ...result.circuit, nets: [...result.circuit.nets, { name, pins: [] }], supplies: [...result.circuit.supplies, { net: name, volts: 0 }] } };
+  }
   // A file is no photo: its parts are drawn as any circuit's are, not after where they sat in it.
   if (result.circuit.layout?.scale) {
     const { scale: _, ...layout } = result.circuit.layout;

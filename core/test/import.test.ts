@@ -8,8 +8,10 @@ import { libraryId, parseSexpr, partOf, readKicad, spiceValue, voltsInName } fro
 import { readLtspice } from '../src/ltspice.ts';
 import { readSpice } from '../src/spice.ts';
 import { placeCircuit } from '../src/place.ts';
+import { fromShareCode, toShareCode } from '../src/share.ts';
 import type { Reading } from '../src/reading.ts';
-import { validateCircuit } from '../src/validate.ts';
+import { supplyIssues, validateCircuit } from '../src/validate.ts';
+import { verifyPlacement } from '../src/verify.ts';
 import { dcVolts } from '../src/wires.ts';
 import { loadCatalogEntries } from './helpers.ts';
 
@@ -261,10 +263,29 @@ test('a KiCad 555 blinker: power symbols, junctions, a turned resistor and a mir
 test('a KiCad op-amp drawn with a generic symbol is matched by what its pins do', () => {
   const { circuit } = open('opamp-buffer.kicad_sch');
   assert.equal(circuit.parts.find((p) => p.ref === 'U1')?.part, 'TL071CP');
-  assert.deepEqual(connectivity(circuit), ['R1 U1.IN+', 'U1.IN- U1.OUT', 'U1.VCC+', 'U1.VCC-'].sort());
-  // V1 is 10 in its Value, V2 dc=10 in its simulation parameters, upside down.
-  assert.deepEqual(circuit.supplies, [{ net: 'VDD', volts: 10 }, { net: 'VSS', volts: -10 }]);
+  assert.deepEqual(connectivity(circuit), ['', 'R1 U1.IN+', 'U1.IN- U1.OUT', 'U1.VCC+', 'U1.VCC-'].sort());
+  // V1 is 10 in its Value, V2 dc=10 in its simulation parameters, upside down. Only the sources
+  // touch ground, and it is the board's ground all the same: the middle of the two supplies.
+  assert.deepEqual(circuit.supplies, [{ net: 'VDD', volts: 10 }, { net: 'VSS', volts: -10 }, { net: 'GND', volts: 0 }]);
+  assert.deepEqual(supplyIssues(circuit, catalog), []);
   assert.ok(circuit.terminals?.some((t) => t.name === 'V3 sine source' && t.pin === 'R1.2'));
+  const placed = placeCircuit(circuit, catalog);
+  assert.deepEqual(verifyPlacement(circuit, catalog, placed), []);
+});
+
+test('a ground only sources touch stays ground, in every kind of file, and none is made up', async () => {
+  const netlist = (text: string) => importSchematic([{ name: 'g.cir', text }], catalog).circuit;
+  // A plus and minus supply around ground, and nothing of the circuit on ground.
+  const split = netlist('* split\nV1 vp 0 12\nV2 0 vn 12\nR1 vp mid 10k\nR2 mid vn 10k\n.end\n');
+  assert.deepEqual(split.supplies.find((s) => s.volts === 0), { net: 'GND', volts: 0 });
+  assert.deepEqual(split.nets.find((n) => n.name === 'GND')?.pins, []);
+  assert.deepEqual(supplyIssues(split, catalog), []);
+  // It survives a share link.
+  assert.deepEqual((await fromShareCode(await toShareCode(split), catalog)).supplies, split.supplies);
+  // A circuit with a part on ground keeps its own ground, and only one.
+  const own = netlist('* own\nV1 vp 0 5\nR1 vp 0 1k\n.end\n');
+  assert.equal(own.supplies.filter((s) => s.volts === 0).length, 1);
+  assert.ok(own.nets.find((n) => n.name === own.supplies.find((s) => s.volts === 0)!.net)!.pins.length > 0);
 });
 
 // A small KiCad file built in the test.

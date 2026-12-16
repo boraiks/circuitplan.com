@@ -733,5 +733,5 @@ export function readKicad(text: string, title: string, catalog: Catalog = NO_CAT
     nets.push(net);
   }
   if (parts.size === 0) throw new ImportError(flags.length + left.length ? [...flags, ...left].join(' ') : 'None of the parts in this schematic can be built.');
-  return { reading: { title, parts: [...parts.values()], nets, supplies }, flags, notes, left, size: spread.size };
+  return { reading: { title, parts: [...parts.values()], nets, supplies }, flags, notes, left, size: spread.size, grounded: grounds.length > 0 };
 }
