@@ -3,16 +3,16 @@
 // once the board is up. Returns a function that stops it.
 
 import type { Circuit } from '../../core/src/circuit.ts';
-import { flatFit } from './data.ts';
+import { boardFor, flatFit } from './data.ts';
 import type { FlatFit } from './data.ts';
 
-export function checkFlatFit(circuit: Circuit, done: (fit: FlatFit) => void): () => void {
+export function checkFlatFit(circuit: Circuit, board: string, done: (fit: FlatFit) => void): () => void {
   let worker: Worker | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const here = () => {
     worker?.terminate();
     worker = undefined;
-    timer = setTimeout(() => done(flatFit(circuit)), 0);
+    timer = setTimeout(() => done(flatFit(circuit, boardFor(board))), 0);
   };
   try {
     worker = new Worker(new URL('./flatFit.worker.ts', import.meta.url), { type: 'module' });
@@ -21,7 +21,7 @@ export function checkFlatFit(circuit: Circuit, done: (fit: FlatFit) => void): ()
       e.preventDefault();
       here();
     };
-    worker.postMessage(circuit);
+    worker.postMessage({ circuit, board });
   } catch {
     here();
   }

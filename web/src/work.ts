@@ -34,6 +34,7 @@ const LETTERING = 'circuitplan:lettering';
 // What was kept before the lettering was asked: see fromNumbering.
 const NUMBERING = 'circuitplan:numbering';
 const WIRES = 'circuitplan:wires';
+const BOARD = 'circuitplan:board';
 const GIVEN = 'circuitplan:given';
 
 // Storage can be blocked or full. Then the work just isn't kept.
@@ -157,6 +158,11 @@ function fromNumbering(): void {
 // The wires the student builds with: jumper wires unless they said flat ones. Kept like the rails.
 export const keepWires = (wires: WireStyle): void => keep(WIRES, wires);
 export const keptWires = (): WireStyle => (kept(WIRES) === 'flat' ? 'flat' : 'jumper');
+
+// The size of the student's breadboard: full size unless they said half. Kept like the rails.
+export type BoardSize = 'full-830' | 'half-400';
+export const keepBoard = (size: BoardSize): void => keep(BOARD, size);
+export const keptBoard = (): BoardSize => (kept(BOARD) === 'half-400' ? 'half-400' : 'full-830');
 
 export function forgetWork(): void {
   for (const key of [WORK, DRAWING, PHOTO, ANSWER, GIVEN]) keep(key, null);

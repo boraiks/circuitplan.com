@@ -55,7 +55,7 @@ sitenin her sayfasında ve burada yer alabilir.
 
 ## Neler var?
 
-- **466 parça.** Pin bilgilerinin tamamı üreticinin datasheet'inden alındı ve en az iki kez kontrol edildi.
+- **477 parça.** Pin bilgilerinin tamamı üreticinin datasheet'inden alındı ve en az iki kez kontrol edildi.
   Liste [`catalog/`](../../catalog/) klasöründe.
 - **Mikrodenetleyici kartları:** Arduino Uno ve Nano, Raspberry Pi Pico ve iki ESP32 kartı.
 - **Jumper kablo ya da tek damarlı tel.** Tek damarlı tel kullanırsanız her adımda telin kaç mm kesileceği
@@ -100,7 +100,7 @@ zekânın daha önce hiç görmediği 33 şemayla ölçüldü.
 ## Sınırlar
 
 - Simülatör değil; devrenin istediğiniz gibi çalışıp çalışmayacağını söylemez.
-- Şimdilik yalnızca tam boy (830 delikli) breadboard destekleniyor.
+- Tam boy (830 delikli) ve yarım boy (400 delikli) breadboard destekleniyor. Yarım boya sığmayan devre tam boy breadboard'a yerleştiriliyor.
 - Fotoğraflar, özellikle de elle çizilmiş şemalar yanlış okunabilir. Güç vermeden önce her adımı şemanızla
   karşılaştırın.
 

@@ -55,7 +55,7 @@ Votre logo peut figurer sur toutes les pages du site, et ici.
 
 ## Ce que propose CircuitPlan
 
-- **466 composants.** Tous les brochages viennent de la datasheet du fabricant et ont été vérifiés au moins
+- **477 composants.** Tous les brochages viennent de la datasheet du fabricant et ont été vérifiés au moins
   deux fois. La liste est dans [`catalog/`](../../catalog/).
 - **Cartes à microcontrôleur :** Arduino Uno et Nano, Raspberry Pi Pico et deux cartes ESP32.
 - **Câbles jumper ou fils rigides.** Avec des fils rigides, chaque étape indique la longueur à couper, en mm.
@@ -100,7 +100,7 @@ décembre 2026 sur 33 schémas que l'IA n'avait jamais vus.
 ## Limites
 
 - CircuitPlan n'est pas un simulateur et ne vous dira pas si le circuit fait ce que vous attendez.
-- Pour l'instant, seules les plaques d'essai pleine taille (830 points) sont prises en charge.
+- Les plaques d'essai pleine taille (830 points) et demi-taille (400 points) sont prises en charge. Un circuit trop grand pour une demi-plaque est monté sur une plaque pleine taille.
 - Une photo peut être mal lue, surtout si le schéma est dessiné à la main. Comparez chaque étape à votre
   schéma avant de mettre sous tension.
 

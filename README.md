@@ -53,7 +53,7 @@ boards or tools to them, your logo can be on every page of the site and here.
 
 ## What it knows
 
-- **466 parts**, every pin from the maker's datasheet and read at least twice. The list is in
+- **477 parts**, every pin from the maker's datasheet and read at least twice. The list is in
   [`catalog/`](catalog/).
 - **Microcontroller boards:** Arduino Uno and Nano, Raspberry Pi Pico and two ESP32 boards.
 - **Jumper or flat wires.** For a flat wire, each step says how long to cut it, in mm.
@@ -120,7 +120,7 @@ its own model; the catalog decides which pin each number is.
 ## Limits
 
 - Not a simulator: it can't tell whether the circuit does what you want.
-- Full-size (830-hole) breadboards only for now.
+- Full-size (830-hole) and half-size (400-hole) breadboards. A circuit too big for a half-size board is laid out on a full-size one.
 - A photo can be read wrong, most often a hand drawing. Compare each step with your schematic before you power
   on.
 

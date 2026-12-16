@@ -1,11 +1,15 @@
 // The Build screen: the board in 3D and the step card beside it. Loaded when a circuit is built.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { FULL_830, HALF_400 } from '../../core/src/board.ts';
+import type { BoardProfile } from '../../core/src/board.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
 import type { Placement, WireStyle } from '../../core/src/place.ts';
 import { buildSteps } from '../../core/src/steps.ts';
 import type { BuildStep } from '../../core/src/steps.ts';
 import { BuildFeedback } from './BuildFeedback.tsx';
+import { FinishDialog } from './FinishDialog.tsx';
+import { PrintSheet } from './PrintSheet.tsx';
 import { catalog, flatFit, prepare } from './data.ts';
 import type { FlatFit, Prepared } from './data.ts';
 import { checkFlatFit } from './flatCheck.ts';
@@ -19,7 +23,8 @@ import type { BoardLook } from './RailPicker.tsx';
 import { ShareButton } from './ShareButton.tsx';
 import { StepCard } from './StepCard.tsx';
 import { counted } from './usage.ts';
-import { keepLettering, keepRails, keepWires, keptLettering, keptRails, keptWires } from './work.ts';
+import { keepBoard, keepLettering, keepRails, keepWires, keptBoard, keptLettering, keptRails, keptWires } from './work.ts';
+import type { BoardSize } from './work.ts';
 
 const VIEWS: { id: ViewMode; label: string }[] = [
   { id: 'top', label: 'Top' },
@@ -141,26 +146,37 @@ export function BuildScreen({ circuit, from, shared, onBack, onNew }: { circuit:
     setWires(w);
     keepWires(w);
   };
+  // The size of their board. A circuit too big for a half-size one is laid out on a full-size one.
+  const [size, setSize] = useState<BoardSize>(keptBoard);
+  const chooseSize = (s: BoardSize) => {
+    setSize(s);
+    keepBoard(s);
+  };
+  // Laid out for jumper wires, once for each size of board, when that board is shown.
+  const lay = useMemo(() => {
+    const laid = new Map<string, Prepared | { error: string }>();
+    return (board: BoardProfile) => {
+      if (!laid.has(board.id)) {
+        try {
+          laid.set(board.id, prepare(circuit, { board, centred: false }));
+        } catch (e) {
+          laid.set(board.id, { error: e instanceof Error ? e.message : String(e) });
+        }
+      }
+      return laid.get(board.id)!;
+    };
+  }, [circuit]);
+  const halfNo = size === 'half-400' && 'error' in lay(HALF_400) && !('error' in lay(FULL_830)) ? "This circuit doesn't fit on a half-size board, so it is laid out on a full-size one." : undefined;
+  const board = size === 'half-400' && !halfNo ? HALF_400 : FULL_830;
   // Whether flat wires fit this circuit: worked out at once for a student who builds with them,
   // otherwise in the background, so that the choice is ready, or shut, before they make it.
-  const [checked, setChecked] = useState<{ circuit: Circuit; fit: FlatFit } | undefined>(() => (keptWires() === 'flat' ? { circuit, fit: flatFit(circuit) } : undefined));
-  const fit: FlatFit = checked?.circuit === circuit ? checked.fit : { kind: 'checking' };
+  const [checked, setChecked] = useState<{ circuit: Circuit; board: string; fit: FlatFit } | undefined>(() => (keptWires() === 'flat' ? { circuit, board: board.id, fit: flatFit(circuit, board) } : undefined));
+  const fit: FlatFit = checked?.circuit === circuit && checked.board === board.id ? checked.fit : { kind: 'checking' };
   useEffect(() => {
-    if (checked?.circuit === circuit) return;
-    return checkFlatFit(circuit, (found) => setChecked({ circuit, fit: found }));
-  }, [circuit, checked]);
-  // Laid out for jumper wires only when that board is shown.
-  const jumper = useMemo(() => {
-    let laid: Prepared | { error: string } | undefined;
-    return () =>
-      (laid ??= (() => {
-        try {
-          return prepare(circuit);
-        } catch (e) {
-          return { error: e instanceof Error ? e.message : String(e) };
-        }
-      })());
-  }, [circuit]);
+    if (checked?.circuit === circuit && checked.board === board.id) return;
+    return checkFlatFit(circuit, board.id, (found) => setChecked({ circuit, board: board.id, fit: found }));
+  }, [circuit, checked, board]);
+  const jumper = () => lay(board);
   const shown: WireStyle = wires === 'flat' && fit.kind === 'fits' ? 'flat' : 'jumper';
   const prepared = fit.kind === 'fits' && shown === 'flat' ? fit.prepared : jumper();
   if ('error' in prepared) {
@@ -178,10 +194,25 @@ export function BuildScreen({ circuit, from, shared, onBack, onNew }: { circuit:
       </main>
     );
   }
-  return <BuildBoard circuit={circuit} shared={shared} placement={prepared.placement} steps={prepared.steps} wires={shown} onWires={chooseWires} flat={fit} onNew={onNew} />;
+  return <BuildBoard circuit={circuit} shared={shared} placement={prepared.placement} steps={prepared.steps} wires={shown} onWires={chooseWires} flat={fit} size={size} onSize={chooseSize} sizeNote={halfNo} board={board} onNew={onNew} />;
 }
 
-function BuildBoard({ circuit, shared, placement, steps: laid, wires, onWires, flat, onNew }: { circuit: Circuit; shared: boolean; placement: Placement; steps: BuildStep[]; wires: WireStyle; onWires: (w: WireStyle) => void; flat: FlatFit; onNew: () => void }) {
+interface BoardProps {
+  circuit: Circuit;
+  shared: boolean;
+  placement: Placement;
+  steps: BuildStep[];
+  wires: WireStyle;
+  onWires: (w: WireStyle) => void;
+  flat: FlatFit;
+  size: BoardSize;
+  onSize: (s: BoardSize) => void;
+  sizeNote?: string;
+  board: BoardProfile;
+  onNew: () => void;
+}
+
+function BuildBoard({ circuit, shared, placement, steps: laid, wires, onWires, flat, size, onSize, sizeNote, board, onNew }: BoardProps) {
   const [index, setIndex] = useRememberedStep(`circuitplan:step:${circuit.title}`, laid.length);
   // Seen from above, a phone shows every hole and its row and column; the tilt hides some of them.
   const [view, setView] = useState<ViewMode>(() => (isPhone() ? 'top' : 'tilted'));
@@ -200,6 +231,7 @@ function BuildBoard({ circuit, shared, placement, steps: laid, wires, onWires, f
   const under = useUnder(shown);
   const back = useCallback(() => setIndex((i) => Math.max(0, i - 1)), [setIndex]);
   const next = useCallback(() => setIndex((i) => Math.min(last, i + 1)), [setIndex, last]);
+  const jump = useCallback((to: number) => setIndex(Math.max(0, Math.min(last, to))), [setIndex, last]);
   const fast = useFastForward(shown, steps, next);
   // While that runs, any of the buttons only stops it.
   const { running, stop } = fast;
@@ -229,19 +261,30 @@ function BuildBoard({ circuit, shared, placement, steps: laid, wires, onWires, f
     return () => clearTimeout(timer);
   }, [shown, steps]);
   // A finished build starts at its first step the next time it is opened.
+  const [finishing, setFinishing] = useState(false);
   const startOver = () => {
+    setFinishing(false);
     setIndex(0);
     setTimeout(onNew);
   };
+  // On paper: with a picture of the finished board when that is what is on screen.
+  const [picture, setPicture] = useState<string>();
+  const print = () => {
+    setFinishing(false);
+    setPicture(has3D && shown === steps.length - 1 && shot.current ? shot.current() : undefined);
+    setTimeout(() => window.print(), 50);
+  };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || finishing) return;
       if (e.key === 'ArrowRight') onNext();
       if (e.key === 'ArrowLeft') onBack();
+      if (e.key === 'Home') jump(0);
+      if (e.key === 'End') jump(last);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onBack, onNext]);
+  }, [onBack, onNext, jump, last, finishing]);
 
   return (
     <main className="main build">
@@ -270,16 +313,27 @@ function BuildBoard({ circuit, shared, placement, steps: laid, wires, onWires, f
         index={shown}
         onBack={onBack}
         onNext={onNext}
+        onJump={(to) => {
+          stop();
+          jump(to);
+        }}
+        reach={last}
         passing={running}
         board={{ rails, lettering }}
         onBoard={chooseBoard}
         wires={wires}
         onWires={onWires}
         flat={flat}
+        size={size}
+        onSize={onSize}
+        sizeNote={sizeNote}
+        onPrint={print}
         onPicture={has3D ? () => savePicture(shot.current, circuit.title) : undefined}
         feedback={<BuildFeedback circuit={circuit} shared={shared} lettering={lettering} />}
-        onNew={startOver}
+        onFinish={() => setFinishing(true)}
       />
+      <FinishDialog circuit={circuit} open={finishing} onClose={() => setFinishing(false)} onPrint={print} onPicture={has3D ? () => savePicture(shot.current, circuit.title) : undefined} onNew={startOver} />
+      <PrintSheet title={circuit.title} steps={steps} board={board.name} rails={rails} lettering={lettering} wires={wires} picture={picture} />
     </main>
   );
 }

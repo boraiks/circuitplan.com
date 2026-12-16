@@ -1,6 +1,7 @@
 // The verified catalog, the example circuit behind "Try the example", and the step from a
 // checked circuit to a placement and build steps.
 
+import { FULL_830, HALF_400 } from '../../core/src/board.ts';
 import type { BoardProfile, Point } from '../../core/src/board.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
 import { checkedBy, createCatalog } from '../../core/src/catalog.ts';
@@ -43,9 +44,10 @@ export type Prepared = ReturnType<typeof prepare>;
 // Whether flat wires fit a circuit, and its board laid out for them if they do. Working it out can
 // take a second on a crowded board, so the build screen does it in a worker (flatFit.worker.ts).
 export type FlatFit = { kind: 'checking' } | { kind: 'fits'; prepared: Prepared } | { kind: 'no'; reason: string };
-export function flatFit(circuit: Circuit): FlatFit {
+export const boardFor = (id: string): BoardProfile => (id === HALF_400.id ? HALF_400 : FULL_830);
+export function flatFit(circuit: Circuit, board: BoardProfile = FULL_830): FlatFit {
   try {
-    const prepared = prepare(circuit, undefined, 'flat');
+    const prepared = prepare(circuit, { board, centred: false }, 'flat');
     return prepared.placement.noFlat ? { kind: 'no', reason: prepared.placement.noFlat } : { kind: 'fits', prepared };
   } catch (e) {
     return { kind: 'no', reason: e instanceof Error ? e.message : String(e) };

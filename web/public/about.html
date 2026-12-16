@@ -34,9 +34,9 @@
           { "@type": "Question", "name": "Is CircuitPlan free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. There is no account and nothing to pay, and the source code is open under the AGPL-3.0 license." } },
           { "@type": "Question", "name": "What can CircuitPlan read?", "acceptedAnswer": { "@type": "Answer", "text": "A photo or screenshot of a schematic, an LTspice .asc file, a KiCad .kicad_sch file or a SPICE netlist (.cir, .net, .sp) from Multisim, PSpice, ngspice or a lab sheet. A chip in a netlist needs its model (.subckt) in the file or opened with it, since only the model says which leg is which. You can also draw the circuit in the app." } },
           { "@type": "Question", "name": "How is a photo read?", "acceptedAnswer": { "@type": "Answer", "text": "Photos are read with Claude, an AI by Anthropic. You then check each part against your photo and fix anything read wrong before you build. Files are read in your browser without AI." } },
-          { "@type": "Question", "name": "Which parts does it know?", "acceptedAnswer": { "@type": "Answer", "text": "466 parts, from resistors and 555 timers to logic chips, op-amps and MOSFETs, with every pin taken from the maker's datasheet and read at least twice. It also places the Arduino Uno, two ESP32 boards, the Arduino Nano and the Raspberry Pi Pico." } },
+          { "@type": "Question", "name": "Which parts does it know?", "acceptedAnswer": { "@type": "Answer", "text": "477 parts, from resistors and 555 timers to logic chips, op-amps and MOSFETs, with every pin taken from the maker's datasheet and read at least twice. It also places the Arduino Uno, two ESP32 boards, the Arduino Nano and the Raspberry Pi Pico." } },
           { "@type": "Question", "name": "Is it a simulator?", "acceptedAnswer": { "@type": "Answer", "text": "No. It makes the breadboard match the schematic and catches common wiring mistakes, but it can't tell whether the circuit does what you want." } },
-          { "@type": "Question", "name": "Which breadboards does it use?", "acceptedAnswer": { "@type": "Answer", "text": "Full-size breadboards with 830 holes, for now." } },
+          { "@type": "Question", "name": "Which breadboards does it use?", "acceptedAnswer": { "@type": "Answer", "text": "Full-size breadboards with 830 holes and half-size ones with 400. A circuit too big for a half-size board is laid out on a full-size one." } },
           { "@type": "Question", "name": "What does it check before the power goes on?", "acceptedAnswer": { "@type": "Answer", "text": "The mistakes that burn parts or leave a lab circuit dead: an LED the wrong way round or without a resistor, a reversed electrolytic capacitor, a chip with no power." } },
           { "@type": "Question", "name": "Can I share a circuit?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Share gives a short link that opens the whole circuit, so a lab partner can open it. The circuit is kept on our server under that link, not the photo, with nothing that says who shared it. You can also post it to the Community page, where anyone can find it, build it and say it works." } }
         ]
@@ -61,7 +61,7 @@
 
       <h2>What it knows</h2>
       <ul>
-        <li><strong>466 parts</strong>, from resistors and 555s to logic chips, op-amps and MOSFETs. Every pin comes from the maker's datasheet, read at least twice. Each has <a href="/parts">a page with its pins</a>, and the files are in the <a href="https://github.com/boraiks/circuitplan.com/tree/main/catalog">parts catalog</a>.</li>
+        <li><strong>477 parts</strong>, from resistors and 555s to logic chips, op-amps and MOSFETs. Every pin comes from the maker's datasheet, read at least twice. Each has <a href="/parts">a page with its pins</a>, and the files are in the <a href="https://github.com/boraiks/circuitplan.com/tree/main/catalog">parts catalog</a>.</li>
         <li><strong>Microcontroller boards.</strong> The Arduino Uno and two ESP32 boards lie beside the breadboard; the Arduino Nano and the Raspberry Pi Pico sit on it.</li>
         <li><strong>Jumper or flat wires.</strong> Jumper wires arch over the board; flat wires are cut to length and lie along its rows.</li>
         <li><strong>Checks before power.</strong> It warns about the mistakes that burn parts or leave a lab circuit dead: an LED the wrong way round or without a resistor, a reversed electrolytic, a chip with no power.</li>
@@ -71,7 +71,7 @@
       <h2>Limits</h2>
       <ul>
         <li>Not a simulator. It makes the breadboard match the schematic and catches common wiring mistakes, but it can't tell whether the circuit does what you want.</li>
-        <li>Full-size (830-hole) breadboards only for now.</li>
+        <li>Full-size (830-hole) and half-size (400-hole) breadboards.</li>
         <li>Hand-drawn and printed schematics have had little testing. Check those carefully.</li>
         <li>Early version. Compare each step with your schematic before you power on.</li>
       </ul>
@@ -87,11 +87,11 @@
       <h3>How is a photo read?</h3>
       <p>Photos are read with Claude, an AI by Anthropic. You then check each part against your photo and fix anything read wrong before you build. Files are read in your browser without AI.</p>
       <h3>Which parts does it know?</h3>
-      <p>466 parts, from resistors and 555 timers to logic chips, op-amps and MOSFETs, with every pin taken from the maker's datasheet and read at least twice. It also places the Arduino Uno, two ESP32 boards, the Arduino Nano and the Raspberry Pi Pico.</p>
+      <p>477 parts, from resistors and 555 timers to logic chips, op-amps and MOSFETs, with every pin taken from the maker's datasheet and read at least twice. It also places the Arduino Uno, two ESP32 boards, the Arduino Nano and the Raspberry Pi Pico.</p>
       <h3>Is it a simulator?</h3>
       <p>No. It makes the breadboard match the schematic and catches common wiring mistakes, but it can't tell whether the circuit does what you want.</p>
       <h3>Which breadboards does it use?</h3>
-      <p>Full-size breadboards with 830 holes, for now.</p>
+      <p>Full-size breadboards with 830 holes and half-size ones with 400. A circuit too big for a half-size board is laid out on a full-size one.</p>
       <h3>What does it check before the power goes on?</h3>
       <p>The mistakes that burn parts or leave a lab circuit dead: an LED the wrong way round or without a resistor, a reversed electrolytic capacitor, a chip with no power.</p>
       <h3>Can I share a circuit?</h3>
