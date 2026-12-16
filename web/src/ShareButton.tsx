@@ -18,7 +18,7 @@ type Sent = 'copied' | 'shared' | 'by-hand';
 
 // A link that opens this circuit. The circuit is in the long link itself; the short one is kept on
 // the site's server, only once the student shares it. Then it can be posted to the community too.
-function useShare(circuit: Circuit) {
+export function useShare(circuit: Circuit) {
   // The long link is made ahead, because a browser only copies right on the click. The short one is
   // asked for on the click, and copied when it comes.
   const [code, setCode] = useState('');

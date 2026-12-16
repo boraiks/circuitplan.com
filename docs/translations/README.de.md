@@ -55,7 +55,7 @@ genau diese Leute? Dann kann euer Logo auf jeder Seite der Website und hier steh
 
 ## Was drin ist
 
-- **466 Bauteile.** Jede Pinbelegung stammt aus dem Datenblatt des Herstellers und ist mindestens zweimal
+- **477 Bauteile.** Jede Pinbelegung stammt aus dem Datenblatt des Herstellers und ist mindestens zweimal
   geprüft. Die Liste liegt in [`catalog/`](../../catalog/).
 - **Mikrocontroller-Boards:** Arduino Uno und Nano, Raspberry Pi Pico und zwei ESP32-Boards.
 - **Jumperkabel oder Drahtbrücken.** Bei Drahtbrücken steht in jedem Schritt, auf wie viele Millimeter du den
@@ -101,7 +101,7 @@ Dezember 2026 mit 33 Schaltplänen, die die KI noch nie gesehen hatte.
 ## Grenzen
 
 - CircuitPlan ist kein Simulator und sagt dir nicht, ob die Schaltung tut, was sie soll.
-- Bisher werden nur große Steckbretter mit 830 Kontakten unterstützt.
+- Unterstützt werden große (830 Kontakte) und halbe (400 Kontakte) Steckbretter. Was nicht auf ein halbes passt, wird auf einem großen aufgebaut.
 - Beim Lesen von Fotos passieren Fehler, vor allem bei Handzeichnungen. Vergleiche jeden Schritt mit deinem
   Schaltplan, bevor du einschaltest.
 

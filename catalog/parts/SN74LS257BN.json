@@ -1,0 +1,56 @@
+{
+  "id": "SN74LS257BN",
+  "kind": "ic",
+  "description": "Four 2 to 1 data selectors with 3-state outputs",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74LS257BN",
+  "printedAs": ["74257", "74LS257", "74LS257B"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "A'/B", "type": "input" },
+    { "number": 2, "name": "1A", "type": "input", "unit": 1 },
+    { "number": 3, "name": "1B", "type": "input", "unit": 1 },
+    { "number": 4, "name": "1Y", "type": "output", "unit": 1 },
+    { "number": 5, "name": "2A", "type": "input", "unit": 2 },
+    { "number": 6, "name": "2B", "type": "input", "unit": 2 },
+    { "number": 7, "name": "2Y", "type": "output", "unit": 2 },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "3Y", "type": "output", "unit": 3 },
+    { "number": 10, "name": "3B", "type": "input", "unit": 3 },
+    { "number": 11, "name": "3A", "type": "input", "unit": 3 },
+    { "number": 12, "name": "4Y", "type": "output", "unit": 4 },
+    { "number": 13, "name": "4B", "type": "input", "unit": 4 },
+    { "number": 14, "name": "4A", "type": "input", "unit": 4 },
+    { "number": 15, "name": "G'", "type": "input" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "Quadruple 2-Line to 1-Line Data Selectors/Multiplexers",
+    "document": "SDLS148",
+    "revision": "revised March 1988",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74ls257b.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The top-view drawing for the SN74LS257B (D or N package); pin 1 is printed A/B with the bar over A, as on the 74LS157",
+    "limitsPage": 4,
+    "limitsReference": "Absolute maximum ratings on page 3 and recommended operating conditions on page 4 (SN74LS' column)",
+    "packagePage": 9,
+    "packageReference": "Package option addendum: SN74LS257BN is PDIP (N), 16 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-13",
+      "method": "Read the pins on page 1, the limits on pages 3 and 4, and the package on page 9 of the PDF, as page images. The logic symbols on page 2 give the same pin numbers."
+    },
+    {
+      "by": "cemmgrgn",
+      "date": "2026-12-13",
+      "method": "Checked every pin number and name, the supply range and the PDIP (N) package against pages 1, 4 and 9 of the datasheet. All the same."
+    }
+  ]
+}

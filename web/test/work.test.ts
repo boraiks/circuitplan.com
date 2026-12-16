@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { RAIL_ORDERS } from '../../core/src/board.ts';
-import { keepLettering, keepRails, keptLettering, keptRails } from '../src/work.ts';
+import { keepBoard, keepLettering, keepRails, keptBoard, keptLettering, keptRails } from '../src/work.ts';
 
 // The tab's storage, as a browser has it.
 const stored = new Map<string, string>();
@@ -78,4 +78,17 @@ test('an answer kept when the question was which end column 1 is at comes back a
   stored.set('circuitplan:numbering', JSON.stringify('middle'));
   assert.equal(keptLettering(), 'a-top');
   assert.equal(stored.has('circuitplan:numbering'), false);
+});
+
+test('the breadboard size stays in the tab and defaults to full size', () => {
+  stored.clear();
+  assert.equal(keptBoard(), 'full-830');
+  keepBoard('half-400');
+  assert.equal(keptBoard(), 'half-400');
+  keepBoard('full-830');
+  assert.equal(keptBoard(), 'full-830');
+  for (const odd of ['"tiny"', '1', 'not json']) {
+    stored.set('circuitplan:board', odd);
+    assert.equal(keptBoard(), 'full-830', odd);
+  }
 });

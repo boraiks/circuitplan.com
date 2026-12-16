@@ -1,0 +1,56 @@
+{
+  "id": "SN74LS122N",
+  "kind": "ic",
+  "description": "Retriggerable monostable with clear",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74LS122N",
+  "printedAs": ["74122", "74LS122"],
+  "note": "Join Rint to VCC to use the 10 kΩ resistor inside, or leave it open and put your own resistor from Rext/Cext to VCC. The timing capacitor goes between Cext and Rext/Cext.",
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "A1", "type": "input" },
+    { "number": 2, "name": "A2", "type": "input" },
+    { "number": 3, "name": "B1", "type": "input" },
+    { "number": 4, "name": "B2", "type": "input" },
+    { "number": 5, "name": "CLR'", "type": "input" },
+    { "number": 6, "name": "Q'", "type": "output" },
+    { "number": 7, "name": "GND", "type": "ground" },
+    { "number": 8, "name": "Q", "type": "output" },
+    { "number": 9, "name": "Rint", "type": "terminal", "optional": true },
+    { "number": 10, "name": "NC", "type": "nc" },
+    { "number": 11, "name": "Cext", "type": "terminal" },
+    { "number": 12, "name": "NC", "type": "nc" },
+    { "number": 13, "name": "Rext/Cext", "type": "terminal" },
+    { "number": 14, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "Retriggerable Monostable Multivibrators",
+    "document": "SDLS043",
+    "revision": "revised March 1988",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74ls122.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The top-view drawing for the SN74LS122 (D or N package); the drawing prints A1 and A2 without a bar, though they trigger on a falling edge",
+    "openPinsReference": "Page 1, notes 2 and 3: Rint goes to VCC to use the internal resistor, and is left open with an external one",
+    "limitsPage": 6,
+    "limitsReference": "Absolute maximum ratings on page 4 and recommended operating conditions on page 6 (SN74LS' column)",
+    "packagePage": 11,
+    "packageReference": "Package option addendum: SN74LS122N is PDIP (N), 14 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-13",
+      "method": "Read the pins on page 1, the limits on pages 4 and 6, and the package on page 11 of the PDF, as page images."
+    },
+    {
+      "by": "cemmgrgn",
+      "date": "2026-12-13",
+      "method": "Checked every pin number and name, the supply range and the PDIP (N) package against pages 1, 6 and 11 of the datasheet. All the same."
+    }
+  ]
+}

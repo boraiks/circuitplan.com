@@ -125,17 +125,20 @@ export function App({ saved }: { saved: Work | null }) {
     if (route.screen === 'draw' && !drawn) void takeDrawing();
   }, [route, drawn]);
 
-  // A link someone sent: the circuit in it goes to Check, like any other. From there on it is
-  // kept in the tab, and the address is the Check screen's. A link made for flat wires builds
+  // A link someone sent: the circuit in it goes to Build when there is nothing to decide, otherwise
+  // to Check, like any other. From there on it is kept in the tab. A link made for flat wires builds
   // with them, until the student picks jumper wires again.
   useEffect(() => {
     if (route.screen !== 'shared') return;
     let gone = false;
-    Promise.all([import('../../core/src/share.ts'), import('./data.ts')]).then(
-      ([{ fromShareCode, ShareError }, { catalog }]) =>
-        fromShareCode(route.code ?? '', catalog).catch((e: unknown) => {
+    let ready: (c: Circuit) => boolean = () => false;
+    Promise.all([import('../../core/src/share.ts'), import('./data.ts'), import('./readyToBuild.ts')]).then(
+      ([{ fromShareCode, ShareError }, { catalog }, { readyToBuild }]) => {
+        ready = (c) => readyToBuild(c, catalog);
+        return fromShareCode(route.code ?? '', catalog).catch((e: unknown) => {
           throw new Error(e instanceof ShareError ? e.message : "This link couldn't be opened.");
-        }),
+        });
+      },
       () => {
         throw new Error("This link couldn't be opened.");
       },
@@ -146,7 +149,13 @@ export function App({ saved }: { saved: Work | null }) {
         forgetStep(sent);
         openCircuit(sent, { notes: [], demo: false, shared: true });
         setImageError('');
-        go({ screen: 'check' }, true);
+        // Someone else's circuit was checked when it was made: with nothing to decide, it opens
+        // straight on its build, and Check is one tap back. Anything to decide opens Check.
+        if (ready(sent)) {
+          setPassed(true);
+          counted('build', 'link');
+          go({ screen: 'build' }, true);
+        } else go({ screen: 'check' }, true);
       },
       (e) => {
         if (gone) return;
@@ -208,7 +217,9 @@ export function App({ saved }: { saved: Work | null }) {
 
   const openExample = (example: Circuit) => {
     forgetStep(example);
-    openCircuit(example, null);
+    // Our own circuits are checked already: a question left over from reading them would only
+    // make a first visitor doubt a right circuit.
+    openCircuit({ ...example, doubts: undefined }, null);
     counted('example');
     go({ screen: 'check' });
   };

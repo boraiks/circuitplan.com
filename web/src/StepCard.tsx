@@ -8,6 +8,8 @@ import { useUpright } from './phone.ts';
 import { edgesOf, RailPicker, rowsDown } from './RailPicker.tsx';
 import type { BoardLook } from './RailPicker.tsx';
 import { WirePicker } from './WirePicker.tsx';
+import { BoardPicker } from './BoardPicker.tsx';
+import type { BoardSize } from './work.ts';
 import type { WireStyle } from '../../core/src/place.ts';
 import type { FlatChoice } from './WirePicker.tsx';
 
@@ -16,6 +18,10 @@ interface Props {
   index: number;
   onBack: () => void;
   onNext: () => void;
+  // Straight to a step: the first, the last, or the first of a group.
+  onJump: (index: number) => void;
+  // How far the student can go: only the first step until they have said what their board is like.
+  reach: number;
   // The steps go by on their own.
   passing?: boolean;
   // The student's board, as much as they have said of it. Building starts once they have said
@@ -26,12 +32,25 @@ interface Props {
   wires: WireStyle;
   onWires: (wires: WireStyle) => void;
   flat: FlatChoice;
+  // And how big it is; a circuit too big for a half-size board says so.
+  size: BoardSize;
+  onSize: (size: BoardSize) => void;
+  sizeNote?: string;
+  // Every step on paper.
+  onPrint: () => void;
   // Not there when the board can't be shown.
   onPicture?: () => void;
   // Asked on the last step: did it work?
   feedback?: ReactNode;
-  onNew: () => void;
+  // The last step's button asks what to do with the build before leaving it.
+  onFinish: () => void;
 }
+
+const Arrow = ({ to }: { to: 'first' | 'last' }) => (
+  <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+    <path d={to === 'first' ? 'M4 4v10M14 4 8 9l6 5' : 'M14 4v10M4 4l6 5-6 5'} />
+  </svg>
+);
 
 // A name that would not fit in a narrow box, or only cut in two.
 // A wire by its colour; one with a female end, for a board's pin, says so, and so does a flat one.
@@ -43,7 +62,7 @@ const kitLabel = (k: KitItem) => (k.kind !== 'wire' ? k.label : `${colourOf(k)} 
 
 // One step, read the way a flat-pack manual is read: the big number, the part you need
 // in your hand, where it goes, and as few words as possible.
-export function StepCard({ steps, index, onBack, onNext, passing = false, board, onBoard, wires, onWires, flat, onPicture, feedback, onNew }: Props) {
+export function StepCard({ steps, index, onBack, onNext, onJump, reach, passing = false, board, onBoard, wires, onWires, flat, size, onSize, sizeNote, onPrint, onPicture, feedback, onFinish }: Props) {
   const step = steps[index];
   const { rails, lettering } = board;
   const ready = !!rails && !!lettering;
@@ -73,11 +92,23 @@ export function StepCard({ steps, index, onBack, onNext, passing = false, board,
   return (
     <section ref={card} className="panel step-panel step-card" aria-live={passing ? 'off' : 'polite'} data-first={index === 0 ? '' : undefined}>
       <div className="groups">
-        {groups.map((g, i) => (
-          <span key={g} className={`group${i === currentGroup ? ' current' : i < currentGroup ? ' done' : ''}`}>
-            {g}
-          </span>
-        ))}
+        {/* Each group is a way into the steps: tap one to go to its first step. */}
+        {groups.map((g, i) => {
+          const at = steps.findIndex((s) => s.group === g);
+          return (
+            <button
+              key={g}
+              type="button"
+              className={`group${i === currentGroup ? ' current' : i < currentGroup ? ' done' : ''}`}
+              aria-current={i === currentGroup ? 'step' : undefined}
+              disabled={at > reach}
+              title={at > reach ? 'Set up your board first' : `Go to ${g}`}
+              onClick={() => onJump(at)}
+            >
+              {g}
+            </button>
+          );
+        })}
       </div>
       <div className="progress" aria-hidden="true">
         <div style={{ width: `${((index + 1) / steps.length) * 100}%` }} />
@@ -127,6 +158,7 @@ export function StepCard({ steps, index, onBack, onNext, passing = false, board,
 
       {index === 0 && (asking || !upright) && (
         <>
+          <BoardPicker chosen={size} onChoose={onSize} note={sizeNote} />
           <RailPicker chosen={board} onChoose={onBoard} nudge={nudge} />
           <WirePicker chosen={wires} onChoose={onWires} flat={flat} />
         </>
@@ -134,9 +166,17 @@ export function StepCard({ steps, index, onBack, onNext, passing = false, board,
       {index === 0 && upright && !asking && rails && lettering && (
         <button className="board-told" onClick={() => setTold(false)}>
           <span>
-            {edgesOf(rails).top === 'red' ? 'Red' : 'Blue'} at the top edge, {edgesOf(rails).bottom} at the bottom, rows {rowsDown(lettering)} from the top. {wires === 'flat' ? 'Flat' : 'Jumper'} wires.
+            {size === 'half-400' && !sizeNote ? 'Half-size board' : 'Full-size board'}, {edgesOf(rails).top === 'red' ? 'red' : 'blue'} at the top edge, {edgesOf(rails).bottom} at the bottom, rows {rowsDown(lettering)} from the top. {wires === 'flat' ? 'Flat' : 'Jumper'} wires.
           </span>
           <span className="board-change">Change</span>
+        </button>
+      )}
+      {index === 0 && !asking && (
+        <button className="print-steps" onClick={onPrint}>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
+            <path d="M4 6V2h8v4M4 12H2.5V6.5h11V12H12M4 9.5h8V14H4z" />
+          </svg>
+          Print every step for the lab
         </button>
       )}
       {step.kit && !asking && (
@@ -189,11 +229,17 @@ export function StepCard({ steps, index, onBack, onNext, passing = false, board,
       )}
       </Fragment>
       <div className="actions">
+        <button className="btn jump" onClick={() => onJump(0)} disabled={index === 0} aria-label="First step" title="First step (Home)">
+          <Arrow to="first" />
+        </button>
         <button className="btn back" onClick={onBack} disabled={index === 0}>
           Back
         </button>
-        <button className="btn next" onClick={!ready ? showPicker : asking ? () => setTold(true) : last ? onNew : onNext}>
-          {last ? 'New schematic' : asking ? 'Next' : !ready ? 'Set up your board' : index === 0 ? 'Start building' : 'Next'}
+        <button className="btn next" onClick={!ready ? showPicker : asking ? () => setTold(true) : last ? onFinish : onNext}>
+          {last ? 'Finish' : asking ? 'Next' : !ready ? 'Set up your board' : index === 0 ? 'Start building' : 'Next'}
+        </button>
+        <button className="btn jump" onClick={() => onJump(reach)} disabled={index >= reach} aria-label="Last step" title="Last step (End)">
+          <Arrow to="last" />
         </button>
       </div>
     </section>

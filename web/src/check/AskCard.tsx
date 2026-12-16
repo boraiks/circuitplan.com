@@ -18,6 +18,11 @@ interface Props {
   onFix: () => void;
   // To the one before it, if there is one.
   onBack?: () => void;
+  // Every part, to go straight to any of them, and on to the next without answering.
+  parts?: { key: string; label: string; done: boolean }[];
+  current?: string;
+  onPick?: (key: string) => void;
+  onSkip?: () => void;
 }
 
 export const BackButton = ({ onBack }: { onBack: () => void }) => (
@@ -69,21 +74,22 @@ const PinTag = ({ p }: { p: PinWords }) => (
 );
 
 // One part at a time, ringed in both pictures: is it the same on the student's schematic?
-export function AskCard({ name, pins, at, done, total, compare, board, onSame, onFix, onBack }: Props) {
-  // On a keyboard: Enter when it is the same, F to fix it. Not while typing; on a button, Enter
-  // presses that button instead.
+export function AskCard({ name, pins, at, done, total, compare, board, onSame, onFix, onBack, parts, current, onPick, onSkip }: Props) {
+  // On a keyboard: Enter when it is the same, F to fix it, S to leave it for later. Not while
+  // typing; on a button, Enter presses that button instead.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const on = e.target instanceof Element ? e.target : null;
       if (e.ctrlKey || e.metaKey || e.altKey || on?.closest('input, textarea, select, [contenteditable]')) return;
       if (e.key === 'Enter' && !on?.closest('button, a, summary')) onSame();
       else if (e.key.toLowerCase() === 'f') onFix();
+      else if (e.key.toLowerCase() === 's' && onSkip) onSkip();
       else return;
       e.preventDefault();
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [onSame, onFix]);
+  }, [onSame, onFix, onSkip]);
   return (
     <div className="ask" role="group" aria-label="One part at a time">
       <div className="ask-head">
@@ -93,7 +99,15 @@ export function AskCard({ name, pins, at, done, total, compare, board, onSame, o
           {at + 1} of {total}
         </span>
       </div>
-      <progress className="ask-bar" value={done} max={total} aria-label="Parts checked" />
+      {parts && onPick && parts.length > 1 && parts.length <= 40 ? (
+        <div className="ask-parts" role="group" aria-label={`${done} of ${total} parts checked. Go to a part`}>
+          {parts.map((p) => (
+            <button key={p.key} type="button" title={p.label} aria-label={`${p.label}${p.done ? ', checked' : ''}`} aria-current={p.key === current ? 'true' : undefined} data-done={p.done ? '' : undefined} onClick={() => onPick(p.key)} />
+          ))}
+        </div>
+      ) : (
+        <progress className="ask-bar" value={done} max={total} aria-label="Parts checked" />
+      )}
       <div className="ask-body" aria-live="polite">
         <strong>{name}</strong>
         <PinList pins={pins} board={board} />
@@ -111,6 +125,11 @@ export function AskCard({ name, pins, at, done, total, compare, board, onSame, o
           </svg>
           Fix it
         </button>
+        {onSkip && (
+          <button className="btn ask-skip" title="S" onClick={onSkip}>
+            Later
+          </button>
+        )}
       </div>
     </div>
   );

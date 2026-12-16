@@ -1,0 +1,56 @@
+{
+  "id": "SN74LS251N",
+  "kind": "ic",
+  "description": "8 to 1 data selector with 3-state outputs",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74LS251N",
+  "printedAs": ["74251", "74LS251"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "D3", "type": "input" },
+    { "number": 2, "name": "D2", "type": "input" },
+    { "number": 3, "name": "D1", "type": "input" },
+    { "number": 4, "name": "D0", "type": "input" },
+    { "number": 5, "name": "Y", "type": "output" },
+    { "number": 6, "name": "W", "type": "output" },
+    { "number": 7, "name": "G'", "type": "input" },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "C", "type": "input" },
+    { "number": 10, "name": "B", "type": "input" },
+    { "number": 11, "name": "A", "type": "input" },
+    { "number": 12, "name": "D7", "type": "input" },
+    { "number": 13, "name": "D6", "type": "input" },
+    { "number": 14, "name": "D5", "type": "input" },
+    { "number": 15, "name": "D4", "type": "input" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "Data Selectors/Multiplexers With 3-State Outputs",
+    "document": "SDLS085",
+    "revision": "revised March 1988",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74ls251.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The top-view drawing for the SN74LS251 (D or N package)",
+    "limitsPage": 5,
+    "limitsReference": "Absolute maximum ratings and recommended operating conditions on page 5 (SN74LS251 column)",
+    "packagePage": 9,
+    "packageReference": "Package option addendum: SN74LS251N is PDIP (N), 16 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-13",
+      "method": "Read the pins on page 1, the limits on page 5, and the package on page 9 of the PDF, as page images. The logic symbol on page 2 gives the same pin numbers."
+    },
+    {
+      "by": "cemmgrgn",
+      "date": "2026-12-13",
+      "method": "Checked every pin number and name, the supply range and the PDIP (N) package against pages 1, 5 and 9 of the datasheet. All the same."
+    }
+  ]
+}

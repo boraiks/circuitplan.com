@@ -157,7 +157,7 @@ export function groupSymbols(raw: { parts: unknown[]; nets: unknown[]; supplies:
     parts.push({ ref: chip.ref, kind: 'ic', partNumber: chip.printed || chip.entry.id, x: at((s) => s.x), y: at((s) => s.y), unsure: chip.members.some((m) => m.symbol.unsure) });
     for (const { symbol, unit } of chip.members) {
       grouped.add(symbol);
-      connect(symbol, unit, chip, tell);
+      connect(symbol, unit, chip, tell, nets);
       // A piece with nothing but power pins is drawn with none of the chip's pieces.
       if (unit > 0) {
         const drawn = { unit, ...(symbol.gate ? { gate: symbol.gate } : {}), x: symbol.x, y: symbol.y, rotation: symbol.rotation };
@@ -387,8 +387,9 @@ function formChips(symbols: Symbol[], rest: unknown[], catalog: Catalog, tell: T
 
   const chips: Chip[] = [];
   const shared = new Set<Chip>(); // chips that symbols without a chip reference fill up
+  const pooled = new Set<Chip>(); // chips that logic gates drawn with a reference of their own (U1, U2) fill up
   // The references of symbols drawn as chips of their own, which a chip of pieces doesn't take.
-  const own = new Set(symbols.filter((s) => !s.base && !s.piece && s.printed && CHIP_REF.test(s.ref)).map((s) => s.ref));
+  const own = new Set(symbols.filter((s) => !s.base && !s.piece && s.printed && CHIP_REF.test(s.ref) && (!s.gate || s.gate === 'opamp')).map((s) => s.ref));
   // Symbols whose printed pin numbers are another chip's, by the chip they were taken for.
   const foreign = new Map<CatalogEntry, string[]>();
   // Top to bottom, left to right: the same drawing always gives the same chips.
@@ -429,6 +430,17 @@ function formChips(symbols: Symbol[], rest: unknown[], catalog: Catalog, tell: T
         chip = { ref: free(), entry, printed: s.printed, members: [] };
         chips.push(chip);
       }
+    } else if (s.printed && CHIP_REF.test(s.ref) && !s.piece && s.gate && s.gate !== 'opamp') {
+      // One logic gate drawn with a reference of its own (U1, U2, U3), as some programs and students
+      // draw them: a logic gate is never a whole chip, so the gates of one part fill up a chip before the next.
+      chip = chips.find((c) => c.entry === entry && pooled.has(c) && room(c) !== undefined);
+      if (!chip) {
+        const ref = taken.has(s.ref) ? free() : s.ref;
+        taken.add(ref);
+        chip = { ref, entry, printed: s.printed, members: [] };
+        chips.push(chip);
+        pooled.add(chip);
+      }
     } else if (s.printed && CHIP_REF.test(s.ref) && !s.piece) {
       // Drawn as a chip of its own.
       const ref = taken.has(s.ref) ? free() : s.ref;
@@ -453,6 +465,31 @@ function formChips(symbols: Symbol[], rest: unknown[], catalog: Catalog, tell: T
     const one = refs.length === 1;
     const ends = entry.gate === 'opamp' ? ' (+, - and out)' : '';
     tell.flag(`The pin numbers on ${listed(refs)} don't fit the ${entry.id}, so ${one ? 'its' : 'their'} pins are taken by what the symbol shows${ends}. Check them.`);
+  }
+
+  for (const c of pooled) {
+    if (c.members.length < 2) continue;
+    tell.note(`${listed(c.members.map((m) => m.symbol.ref))} are each one gate of the ${c.entry.id}, so they share one chip, ${c.ref}.`);
+  }
+
+  // An inverter with nothing printed goes on a spare NAND or NOR gate, its inputs joined, when that
+  // saves a whole chip. Pin numbers drawn on it would be for an inverter chip, so then it stays.
+  for (const inv of chips.filter((c) => shared.has(c) && !c.printed && c.entry.gate === 'not')) {
+    if (inv.members.some((m) => m.symbol.ends.some((e) => e.number !== undefined))) continue;
+    const spare = chips
+      .filter((c) => c !== inv && (c.entry.gate === 'nand' || c.entry.gate === 'nor') && !c.entry.openOutput)
+      .flatMap((c) => {
+        const used = new Set(c.members.map((m) => m.unit));
+        return [...unitsOf(c.entry).keys()].sort((a, b) => a - b).filter((u) => !used.has(u)).map((unit) => ({ c, unit }));
+      });
+    if (spare.length < inv.members.length) continue;
+    for (const { symbol } of inv.members) {
+      const { c, unit } = spare.shift()!;
+      c.members.push({ symbol, unit });
+      const all = inputsOf(c.entry) > 2 ? 'all its inputs' : 'both inputs';
+      tell.note(`${symbol.ref} is an inverter: it is built with a spare ${GATE_NAME[c.entry.gate!]} of ${c.ref}, ${all} joined, so it needs no chip of its own.`);
+    }
+    chips.splice(chips.indexOf(inv), 1);
   }
 
   // One sentence for the chips that nothing printed asked for, and one for each taken by its pin numbers.
@@ -536,7 +573,7 @@ function drawnPins(s: Symbol, entry: CatalogEntry): string | undefined {
 }
 
 // Turns the ends of one symbol into pin numbers of its chip.
-function connect(s: Symbol, unit: number, chip: Chip, tell: Tell): void {
+function connect(s: Symbol, unit: number, chip: Chip, tell: Tell, nets: unknown[]): void {
   const pins = unitsOf(chip.entry).get(unit) ?? [];
   const used = new Set(s.ends.map((e) => e.number).filter((n) => n !== undefined));
   const inputs = pins.filter((p) => p.type === 'input' && !used.has(p.number));
@@ -563,6 +600,12 @@ function connect(s: Symbol, unit: number, chip: Chip, tell: Tell): void {
       continue;
     }
     e.pin.number = pin.number;
+  }
+  // An inverter on a NAND or NOR gate: its other inputs go on the same wire as the one drawn.
+  if (s.gate === 'not' && chip.entry.gate !== 'not' && inputs.length) {
+    const into = s.ends.find((e) => e.pin.ref === chip.ref && chip.entry.pins.find((p) => p.number === e.pin.number)?.type === 'input');
+    const net = into ? nets[into.net] : undefined;
+    if (isObject(net) && Array.isArray(net.pins)) for (const p of inputs.splice(0)) net.pins.push({ ref: chip.ref, number: p.number });
   }
 
   function find(e: End): CatalogPin | undefined {

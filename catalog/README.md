@@ -114,5 +114,9 @@ Asked for but missing:
   PLL, with other pins.
 - **LM13700 and LM3080:** TI sells the LM13700 only for soldering (SOIC), and has no datasheet for
   the LM3080 any more.
+- **LM101A and LM108:** TI has no datasheet for them, nor for the LM301A and LM308 that were their
+  versions for plastic DIPs. They are in older electronics books; the LM741CN or TL081CP does the job
+  of most of their circuits, with other pins for compensation.
+- **2N6306:** a power transistor in a TO-3 metal case, which doesn't go on a breadboard.
 - **LF351:** TI has no datasheet for it any more. The TL081CP stands in for it: the same pins.
 - **Others in one or two sheets:** not yet.

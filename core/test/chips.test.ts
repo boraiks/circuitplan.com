@@ -65,6 +65,8 @@ test('LM741CN pins match the second reading of its datasheet', () => {
 // all: as their datasheets have them.
 const OTHER_POWER: Record<string, [number, number]> = {
   ADC0804LCN: [1, 2],
+  // Pins 3, 4, 5, 10, 11 and 12 are the heat sink, and pin 7 the ground of the inputs.
+  LM380N: [1, 7],
   DAC0808LCN: [1, 2],
   '4N35': [0, 0],
   PC817XNNSZ1B: [0, 0],

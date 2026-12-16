@@ -1,0 +1,58 @@
+{
+  "id": "SN74LS145N",
+  "kind": "ic",
+  "description": "BCD to decimal decoder and driver, open collector",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74LS145N",
+  "printedAs": ["74145", "74LS145"],
+  "openOutput": true,
+  "note": "The outputs only pull down, to at most 15 V, and sink up to 80 mA: enough for a lamp, an LED or a relay coil from the supply.",
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "Y0", "type": "output" },
+    { "number": 2, "name": "Y1", "type": "output" },
+    { "number": 3, "name": "Y2", "type": "output" },
+    { "number": 4, "name": "Y3", "type": "output" },
+    { "number": 5, "name": "Y4", "type": "output" },
+    { "number": 6, "name": "Y5", "type": "output" },
+    { "number": 7, "name": "Y6", "type": "output" },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "Y7", "type": "output" },
+    { "number": 10, "name": "Y8", "type": "output" },
+    { "number": 11, "name": "Y9", "type": "output" },
+    { "number": 12, "name": "D", "type": "input" },
+    { "number": 13, "name": "C", "type": "input" },
+    { "number": 14, "name": "B", "type": "input" },
+    { "number": 15, "name": "A", "type": "input" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "BCD-to-Decimal Decoders/Drivers",
+    "document": "SDLS051",
+    "revision": "revised March 1988",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74ls145.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The top-view drawing for the SN74LS145 (D or N package); its outputs 0 to 9 are Y0 to Y9 here, as on the 74LS42",
+    "limitsPage": 3,
+    "limitsReference": "Absolute maximum ratings and recommended operating conditions on page 3 (SN74LS145 column), whose header misprints SN54145, SN74145; off-state output up to 15 V",
+    "packagePage": 4,
+    "packageReference": "Package option addendum: SN74LS145N is PDIP (N), 16 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-13",
+      "method": "Read the pins on page 1, the limits on page 3, and the package on page 4 of the PDF, as page images. The logic diagram on page 1 gives the same pin numbers for inputs A to D and outputs 0 to 9."
+    },
+    {
+      "by": "cemmgrgn",
+      "date": "2026-12-13",
+      "method": "Checked every pin number and name, the supply range and the PDIP (N) package against pages 1, 3 and 4 of the datasheet. All the same."
+    }
+  ]
+}

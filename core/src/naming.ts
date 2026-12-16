@@ -246,6 +246,36 @@ export function usualChip(printed: string, catalog: Catalog): CatalogEntry | und
   return task ? matchPart(task.chip, catalog).entry : undefined;
 }
 
+// The same 74 series chip in another family: a 74F74 or 74ALS74 has the pins of the 74LS74, a 74HCT74
+// or 74AC74 those of the 74HC74. Lab sheets and old books print these, and they go in the same holes.
+// Only for a family the catalog doesn't have, and never on its own: the student is told.
+const BIPOLAR = ['L', 'H', 'S', 'F', 'AS', 'ALS'];
+const CMOS = ['HCT', 'AC', 'ACT', 'AHC', 'AHCT', 'VHC', 'VHCT', 'FCT', 'LV', 'LVC'];
+// What each looks for first: the LS for bipolar chips, the HC for CMOS ones. A TTL-input CMOS chip
+// (HCT, ACT) is made to stand in for an LS, so the LS comes next.
+const FIRST: Record<string, string[]> = { bipolar: ['LS', ''], cmos: ['HC', 'LS', ''] };
+// Numbers whose pins differ between families: the 7451 and the 74LS51, the 7454 and the 74LS54.
+const OWN_PINS = new Set(['51', '54', '64', '65']);
+
+function familyOf(p: string): { family: string; number: string } | undefined {
+  const m = /^(?:SN|DM|HD|MC|MM|CD|GD|IN|TC|M|N|T|U)?74([A-Z]{0,4}?)(\d{2,4})A?[A-Z]{0,3}$/.exec(p);
+  return m ? { family: m[1], number: m[2] } : undefined;
+}
+
+export function otherFamily(printed: string, catalog: Catalog): CatalogEntry | undefined {
+  const p = familyOf(normCode(printed));
+  if (!p || OWN_PINS.has(p.number)) return undefined;
+  const order = BIPOLAR.includes(p.family) ? FIRST.bipolar : CMOS.includes(p.family) ? FIRST.cmos : undefined;
+  if (!order) return undefined;
+  const fits = catalog.entries().flatMap((e) => {
+    if (e.package.type !== 'DIP') return [];
+    const names = [e.partNumber, ...(e.printedAs ?? [])].map((n) => familyOf(normCode(n))).filter((n) => n?.number === p.number);
+    const rank = Math.min(...names.map((n) => order.indexOf(n!.family)).filter((i) => i >= 0));
+    return Number.isFinite(rank) ? [{ e, rank: rank * 2 + (e.usual ? 0 : 1) }] : [];
+  });
+  return fits.sort((a, b) => a.rank - b.rank)[0]?.e;
+}
+
 const LEGS_DIFFER = new Set(['transistor', 'mosfet', 'jfet', 'scr', 'triac', 'put', 'ujt']);
 
 // What a chip is called whoever makes it: "DM74LS00N" and "SN74LS00D" are 74LS00, "TC74HC00AP"

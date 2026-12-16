@@ -476,6 +476,11 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .btn.skip { background: var(--card); border-color: var(--line-2); color: var(--text); font-weight: 600; }
 .btn.skip:not(:disabled):hover { border-color: var(--accent); color: var(--accent-text); }
 .btn.skip:disabled { border-color: var(--line); color: var(--off); }
+.btn.skip[aria-disabled='true'] { border-style: dashed; border-color: var(--line); color: var(--text-2); font-weight: 500; cursor: help; }
+.btn.skip[aria-disabled='true']:hover { border-color: var(--line-2); color: var(--text); }
+.doubt[data-flash] { animation: doubt-flash 0.9s ease-out; }
+@keyframes doubt-flash { 0%, 60% { box-shadow: 0 0 0 4px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .doubt[data-flash] { animation: none; outline: 3px solid var(--accent); } }
 .btn.danger { color: var(--error); border-color: var(--error-line); }
 @media (max-width: 559px), (max-width: 820px) and (min-height: 501px) {
   .main.check .sch-wrap { height: auto; }
@@ -1613,3 +1618,70 @@ html:has(.menu[open]) { overflow: hidden; }
   .logo-lit .led-spec { stroke-opacity: 0.92; }
   .logo-lit .led-ray { stroke-dashoffset: -18.5; opacity: 1; }
 }
+
+/* --- Getting about the build: first and last step, groups to jump to --- */
+.btn.jump { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; padding: 10px; color: var(--text-2); }
+.btn.jump:not(:disabled):hover { border-color: var(--accent); color: var(--accent-text); }
+.btn.jump:disabled { color: var(--off); }
+button.group { background: none; font: inherit; font-size: 12px; cursor: pointer; }
+button.group:not(:disabled):not(.current):hover { border-color: var(--accent); color: var(--accent-text); }
+button.group:disabled { cursor: default; opacity: 0.55; }
+
+/* --- The size of the student's board --- */
+.size-pick { margin-bottom: 14px; }
+.size-pick .edge-choice button { flex-direction: column; gap: 2px; padding: 8px 4px 4px; }
+.size-art { display: block; }
+.size-board { fill: var(--card); stroke: var(--line-2); stroke-width: 1.5; }
+.size-hole { fill: var(--text-2); opacity: 0.55; }
+.size-pick button[aria-pressed='true'] .size-board { stroke: var(--accent); }
+
+.print-steps { display: inline-flex; align-items: center; gap: 7px; align-self: flex-start; border: 0; background: none; padding: 4px 0; color: var(--text-2); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.print-steps:hover { color: var(--accent-text); }
+
+/* --- Before leaving a finished build --- */
+.finish-dialog { width: min(420px, calc(100vw - 32px)); padding: 22px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--text); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25); }
+.finish-dialog::backdrop { background: rgba(22, 25, 29, 0.42); }
+.finish-dialog h2 { margin: 0 0 4px; font-size: 20px; }
+.finish-dialog > p { margin: 0 0 16px; color: var(--text-2); font-size: 15px; }
+.finish-choices { display: grid; gap: 8px; }
+.finish-choices .btn { display: flex; align-items: center; gap: 10px; min-height: 48px; text-align: left; font-weight: 600; }
+.finish-choices .btn:not(:disabled):hover { border-color: var(--accent); color: var(--accent-text); }
+.finish-dialog .share-panel { position: static; margin-top: 10px; width: auto; box-shadow: none; }
+.finish-leave { display: flex; gap: 8px; margin-top: 18px; }
+.finish-leave .btn { min-height: 46px; }
+
+/* --- The build on paper --- */
+.print-sheet { display: none; }
+@media print {
+  @page { margin: 14mm; }
+  body { background: #fff !important; }
+  .app > *:not(.main.build), .main.build > *:not(.print-sheet), .finish-dialog, .finish-dialog::backdrop { display: none !important; }
+  .app, .main.build { display: block !important; height: auto !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; overflow: visible !important; }
+  .print-sheet { display: block; color: #000; font: 11pt/1.4 system-ui, sans-serif; }
+  .print-sheet header { border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 10px; }
+  .print-sheet h1 { margin: 0; font-size: 20pt; }
+  .print-sheet header p { margin: 2px 0 0; color: #444; }
+  .print-sheet h2 { margin: 14px 0 6px; font-size: 13pt; }
+  .print-board { display: block; max-width: 100%; max-height: 90mm; margin: 0 auto 6px; border: 1px solid #ccc; border-radius: 4px; }
+  .print-kit { columns: 2; margin: 0; padding: 0; list-style: none; }
+  .print-kit li { break-inside: avoid; padding: 2px 0; display: flex; align-items: center; gap: 6px; }
+  .print-list { margin: 0; padding: 0; list-style: none; }
+  .print-list li { display: flex; gap: 8px; padding: 5px 0; border-bottom: 1px solid #ddd; break-inside: avoid; }
+  .print-box { flex: 0 0 auto; display: inline-block; width: 11pt; height: 11pt; margin-top: 2pt; border: 1.5px solid #000; border-radius: 2px; }
+  .print-box.small { width: 9pt; height: 9pt; margin: 0 4px -1pt 0; }
+  .print-detail { color: #444; }
+  .print-at { font-family: ui-monospace, monospace; font-weight: 600; }
+  .print-note { color: #444; font-size: 10pt; }
+  .print-sheet footer { margin-top: 12px; color: #888; font-size: 9pt; text-align: right; }
+}
+
+/* --- Every part of the Check screen, to go straight to one --- */
+.ask-parts { display: flex; gap: 3px; margin: 6px 0 10px; }
+.ask-parts button { flex: 1; min-width: 4px; height: 8px; padding: 0; border: 0; border-radius: 4px; background: color-mix(in srgb, var(--text) 16%, transparent); cursor: pointer; position: relative; }
+.ask-parts button::after { content: ''; position: absolute; inset: -10px 0; }
+.ask-parts button[data-done] { background: var(--accent); opacity: 0.7; }
+.ask-parts button[aria-current='true'] { background: var(--text); opacity: 1; height: 8px; outline: 2px solid var(--accent); outline-offset: 1px; }
+.ask-parts button:hover { opacity: 1; background: var(--accent-text); }
+.doubt-actions .btn.ask-skip { flex: 0 0 auto; border-color: transparent; background: none; padding-inline: 8px; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; font-weight: 500; }
+.doubt-actions .btn.ask-skip:hover { color: var(--accent-text); }
+.ask .doubt-actions .btn { white-space: nowrap; }

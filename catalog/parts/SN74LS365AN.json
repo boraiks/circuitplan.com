@@ -1,0 +1,56 @@
+{
+  "id": "SN74LS365AN",
+  "kind": "ic",
+  "description": "Six buffers with 3-state outputs and two shared enables",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "SN74LS365AN",
+  "printedAs": ["74365", "74LS365", "74LS365A"],
+  "package": { "type": "DIP", "pins": 16 },
+  "pins": [
+    { "number": 1, "name": "G1'", "type": "input" },
+    { "number": 2, "name": "A1", "type": "input" },
+    { "number": 3, "name": "Y1", "type": "output" },
+    { "number": 4, "name": "A2", "type": "input" },
+    { "number": 5, "name": "Y2", "type": "output" },
+    { "number": 6, "name": "A3", "type": "input" },
+    { "number": 7, "name": "Y3", "type": "output" },
+    { "number": 8, "name": "GND", "type": "ground" },
+    { "number": 9, "name": "Y4", "type": "output" },
+    { "number": 10, "name": "A4", "type": "input" },
+    { "number": 11, "name": "Y5", "type": "output" },
+    { "number": 12, "name": "A5", "type": "input" },
+    { "number": 13, "name": "Y6", "type": "output" },
+    { "number": 14, "name": "A6", "type": "input" },
+    { "number": 15, "name": "G2'", "type": "input" },
+    { "number": 16, "name": "VCC", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 4.75, "max": 5.25 },
+    "absoluteMaxSupplyVolts": 7
+  },
+  "source": {
+    "title": "Hex Bus Drivers With 3-State Outputs",
+    "document": "SDLS102",
+    "revision": "revised March 1988",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74ls365a.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "The top-view drawing for the SN74LS365A and SN74LS366A (D or N package)",
+    "limitsPage": 6,
+    "limitsReference": "Absolute maximum ratings on page 3 and recommended operating conditions on page 6 (SN74LS365A column)",
+    "packagePage": 12,
+    "packageReference": "Package option addendum: SN74LS365AN is PDIP (N), 16 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-13",
+      "method": "Read the pins on page 1, the limits on pages 3 and 6, and the package on page 12 of the PDF, as page images. The '365A logic symbol on page 3 gives the same pin numbers."
+    },
+    {
+      "by": "cemmgrgn",
+      "date": "2026-12-13",
+      "method": "Checked every pin number and name, the supply range and the PDIP (N) package against pages 1, 6 and 12 of the datasheet. All the same."
+    }
+  ]
+}

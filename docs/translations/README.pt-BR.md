@@ -55,7 +55,7 @@ pode aparecer em todas as páginas do site e aqui também.
 
 ## O que ele oferece
 
-- **466 componentes.** A pinagem de todos vem do datasheet do fabricante e foi conferida pelo menos duas
+- **477 componentes.** A pinagem de todos vem do datasheet do fabricante e foi conferida pelo menos duas
   vezes. A lista está em [`catalog/`](../../catalog/).
 - **Placas com microcontrolador:** Arduino Uno e Nano, Raspberry Pi Pico e duas placas ESP32.
 - **Jumpers ou fios rígidos.** Com fios rígidos, cada passo mostra em quantos milímetros cortar.
@@ -99,7 +99,7 @@ dezembro de 2026 com 33 esquemas que a IA nunca tinha visto.
 ## Limitações
 
 - Não é um simulador: não diz se o circuito vai fazer o que você espera.
-- Por enquanto, só funciona com protoboards de tamanho completo (830 furos).
+- Funciona com protoboards de tamanho completo (830 furos) e de meio tamanho (400 furos). Um circuito que não cabe na menor é montado na completa.
 - A leitura de uma foto pode ter erros, principalmente se o esquema foi desenhado à mão. Compare cada passo
   com o seu esquema antes de ligar a alimentação.
 

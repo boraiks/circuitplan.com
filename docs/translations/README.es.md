@@ -55,7 +55,7 @@ placas o herramientas, tu logo puede aparecer en todas las páginas del sitio y 
 
 ## Qué ofrece
 
-- **466 componentes.** Los pines de cada uno salen de la hoja de datos del fabricante y se revisaron al menos
+- **477 componentes.** Los pines de cada uno salen de la hoja de datos del fabricante y se revisaron al menos
   dos veces. La lista está en [`catalog/`](../../catalog/).
 - **Placas con microcontrolador:** Arduino Uno y Nano, Raspberry Pi Pico y dos placas ESP32.
 - **Cables jumper o puentes rígidos.** Si usas puentes rígidos, cada paso indica a cuántos milímetros
@@ -100,7 +100,7 @@ diciembre de 2026 con 33 esquemas que la IA nunca había visto.
 ## Límites
 
 - No es un simulador: no te dirá si el circuito hace lo que esperas.
-- Por ahora solo admite protoboards de tamaño completo (830 puntos).
+- Admite protoboards de tamaño completo (830 puntos) y de media medida (400 puntos). Un circuito que no cabe en la media se monta en la completa.
 - Puede haber errores al leer una foto, sobre todo si el esquema está dibujado a mano. Compara cada paso con
   tu esquema antes de conectar la alimentación.
 

@@ -173,6 +173,15 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     setAgainKey(undefined);
     setBlocked('');
   };
+  // On to the next part not yet answered, leaving this one for later.
+  const skip = () => {
+    if (!asked) return;
+    const after = pieces.slice(pieces.indexOf(asked) + 1).find((g) => open.includes(g));
+    const nextOpen = after ?? open.find((g) => g !== asked);
+    if (!nextOpen) return;
+    setAskKey(nextOpen.key);
+    setAgainKey(undefined);
+  };
   // A value typed into the list of missing ones: it was missing, not wrong, so a part already
   // checked stays checked.
   const [typing, setTyping] = useState<string>();
@@ -318,11 +327,30 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     edit(away && net ? splitNet(settled, net.name, away) : settled);
   };
 
+  // While a question about the reading or the file is open nothing can be skipped: the button says
+  // what comes first, and pressing it shows the question.
+  const stuck = doubts.length
+    ? doubts[0].legs
+      ? 'Pick where the legs of the highlighted part go first'
+      : doubts[0].turn
+        ? 'Decide which way round the highlighted part goes first'
+        : 'Decide on the highlighted wire first'
+    : twoWays.length || kinds.length || nears.length
+      ? 'Pick what your schematic shows first'
+      : bare.length
+        ? `Give ${bare[0].name} its voltage first, or pick None`
+        : leftOut.length
+          ? 'Add what was left out first, or choose to build without it'
+          : '';
+  const showDoubt = () => {
+    const card = document.querySelector<HTMLElement>('.main.check .doubt');
+    if (!card) return;
+    card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    card.dataset.flash = '';
+    setTimeout(() => delete card.dataset.flash, 900);
+  };
   const build = () => {
-    if (doubts.length) return setBlocked(doubts[0].legs ? 'Pick where the legs of the highlighted part go first.' : doubts[0].turn ? 'Decide which way round the highlighted part goes first.' : 'Decide on the highlighted wire first.');
-    if (twoWays.length || kinds.length || nears.length) return setBlocked('Pick what your schematic shows first.');
-    if (bare.length) return setBlocked(`Give ${bare[0].name} its voltage first, or pick None.`);
-    if (leftOut.length) return setBlocked('Add what was left out first, or choose to build without it.');
+    if (stuck) return showDoubt();
     if (issues.length) return setBlocked('Fix the problems listed above first.');
     // Danger means a part could be damaged at power on: ask once more before building.
     if (checks.some((x) => x.severity === 'danger') && !dangerOk) {
@@ -384,8 +412,8 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const buildButton = (
     <div style={{ flex: 1 }}>
       {blocked && <div className="field-error">{blocked}</div>}
-      <button className={armed ? 'btn sure' : allSame && !asked ? 'btn next' : 'btn skip'} style={{ width: '100%' }} onClick={build}>
-        {armed ? 'Yes, build it anyway' : allSame ? 'Build it' : 'Skip and build'}
+      <button className={armed ? 'btn sure' : allSame && !asked && !stuck ? 'btn next' : 'btn skip'} style={{ width: '100%' }} aria-disabled={stuck ? true : undefined} onClick={build}>
+        {stuck || (armed ? 'Yes, build it anyway' : allSame ? 'Build it' : 'Skip and build')}
       </button>
     </div>
   );
@@ -428,7 +456,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           <UndoRedo ed={ed} />
           {/* On a phone, while a part is asked about, instead of the tools: what stops the build is
               told further down the page. */}
-          {asked && (
+          {asked && !stuck && (
             <button
               className="sch-skip"
               onClick={() => {
@@ -551,7 +579,22 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
         ))}
 
         {asked ? (
-          <AskCard name={nameOf(asked)} pins={textOf(asked)} at={pieces.indexOf(asked)} done={pieces.length - open.length} total={pieces.length} compare={!example} board={!!asked.part.part && catalog.entry(asked.part.part)?.family === 'controller'} onSame={() => markSame(asked)} onFix={() => fix(asked)} onBack={goBack} />
+          <AskCard
+            name={nameOf(asked)}
+            pins={textOf(asked)}
+            at={pieces.indexOf(asked)}
+            done={pieces.length - open.length}
+            total={pieces.length}
+            compare={!example}
+            board={!!asked.part.part && catalog.entry(asked.part.part)?.family === 'controller'}
+            onSame={() => markSame(asked)}
+            onFix={() => fix(asked)}
+            onBack={goBack}
+            parts={pieces.map((g) => ({ key: g.key, label: nameOf(g), done: !open.includes(g) }))}
+            current={asked.key}
+            onPick={(key) => setAgainKey(key)}
+            onSkip={open.length > 1 || !open.includes(asked) ? skip : undefined}
+          />
         ) : (
           allSame &&
           !editing && (

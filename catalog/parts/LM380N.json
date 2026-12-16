@@ -1,0 +1,57 @@
+{
+  "id": "LM380N",
+  "kind": "ic",
+  "description": "Audio power amplifier, 2.5 W, gain fixed at 50",
+  "manufacturer": "Texas Instruments",
+  "partNumber": "LM380N",
+  "printedAs": ["LM380", "LM380N/NOPB"],
+  "gate": "amplifier",
+  "note": "Pins 3, 4, 5, 10, 11 and 12 are its heat sink: join them all to ground, with pin 7.",
+  "package": { "type": "DIP", "pins": 14 },
+  "pins": [
+    { "number": 1, "name": "BYPASS", "type": "terminal", "optional": true },
+    { "number": 2, "name": "IN+", "type": "input" },
+    { "number": 3, "name": "GND", "type": "ground" },
+    { "number": 4, "name": "GND2", "type": "ground" },
+    { "number": 5, "name": "GND3", "type": "ground" },
+    { "number": 6, "name": "IN-", "type": "input" },
+    { "number": 7, "name": "GND4", "type": "ground" },
+    { "number": 8, "name": "VOUT", "type": "output" },
+    { "number": 9, "name": "NC", "type": "nc" },
+    { "number": 10, "name": "GND5", "type": "ground" },
+    { "number": 11, "name": "GND6", "type": "ground" },
+    { "number": 12, "name": "GND7", "type": "ground" },
+    { "number": 13, "name": "NC", "type": "nc" },
+    { "number": 14, "name": "VS", "type": "supply" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 10, "max": 22 },
+    "absoluteMaxSupplyVolts": 22
+  },
+  "source": {
+    "title": "LM380 2.5W Audio Power Amplifier",
+    "document": "SNAS546C",
+    "revision": "C, revised April 2013",
+    "url": "https://www.ti.com/lit/ds/symlink/lm380.pdf",
+    "pinoutPage": 1,
+    "pinoutView": "TOP_VIEW",
+    "pinoutReference": "Figure 1, 14-pin PDIP connection diagram (top view); the ground pins are GND to GND7 here in the order of their numbers, and Figures 3 and 5 on page 2 give the same pin numbers",
+    "openPinsReference": "Page 3, notes 3 and 5 of the electrical characteristics: the capacitor on pin 1 is given only as a test condition, 0.47 µF for distortion and 5 µF for ripple rejection",
+    "limitsPage": 3,
+    "limitsReference": "Absolute Maximum Ratings (supply 22 V) and the supply voltage row of the electrical characteristics (10 V to 22 V)",
+    "packagePage": 10,
+    "packageReference": "Package option addendum: LM380N/NOPB is PDIP (N), 14 pins, Active"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-13",
+      "method": "Read the pins on page 1 (Figure 1) and page 2 (Figures 3 and 5), the limits on page 3, and the package on page 10 of the PDF, as text and as page images."
+    },
+    {
+      "by": "cemmgrgn",
+      "date": "2026-12-13",
+      "method": "Checked every pin number and name, the supply range and the PDIP (N) package against pages 1, 3 and 10 of the datasheet. All the same."
+    }
+  ]
+}
