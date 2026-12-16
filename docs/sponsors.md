@@ -10,11 +10,11 @@ CircuitPlan turns a schematic into a breadboard build, step by step. It is free 
 
 ## Where it has been
 
-- **7,500+ visitors** since it went public, up to 14 December 2026.
-- **109 countries** they came from.
-- **625 builds** started since 10 December, and 390 finished.
-- **105 points** on the front page of [Hacker News](https://news.ycombinator.com/item?id=50818495).
-- **290 stars** on [GitHub](https://github.com/boraiks/circuitplan.com).
+- **8,500+ visitors** since it went public.
+- **111 countries** they came from.
+- **783 builds** started since 10 December, and 494 finished.
+- **108 points** on the front page of [Hacker News](https://news.ycombinator.com/item?id=50818495).
+- **310+ stars** on [GitHub](https://github.com/boraiks/circuitplan.com).
 - **[FabScene](https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/)** wrote about it.
 
 The site counts how many photos are read and builds are started and finished, for each day and country, never who did it. Ask for the latest numbers.
