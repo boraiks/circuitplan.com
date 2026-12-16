@@ -105,6 +105,55 @@ test('gates each marked 7400 without a chip reference share a chip', () => {
   assert.deepEqual(circuit.parts.map((p) => p.part), ['SN74LS00N']);
 });
 
+test('gates each drawn as a chip of their own (U1, U2, U3) but printed 7400 share one chip', () => {
+  const { circuit, notes } = checkReading(
+    {
+      parts: [gate('U1', 'nand', 200, 300, '7400'), gate('U2', 'nand', 400, 300, '7400'), gate('U3', 'nand', 600, 300, '7400')],
+      nets: [{ label: 'A', pins: [i('U1'), i('U1')] }, { pins: [o('U1'), i('U2'), i('U3')] }, { label: 'B', pins: [i('U2'), i('U3')] }, { label: 'X', pins: [o('U2')] }, { label: 'Y', pins: [o('U3')] }],
+      supplies: [],
+    },
+    catalog,
+  );
+  assert.deepEqual(circuit.parts.map((p) => `${p.ref} ${p.part}`), ['U1 SN74LS00N']);
+  assert.ok(notes.some((n) => n.includes('U1, U2 and U3') && n.includes('one chip')), notes.join('\n'));
+  assert.deepEqual(validateCircuit(circuit, catalog).filter((x) => x.severity === 'error'), []);
+});
+
+test('gates drawn as chips of their own that print the same pins stay apart', () => {
+  const { circuit } = checkReading(
+    { parts: [gate('U1', 'nand', 200, 300, '7400'), gate('U2', 'nand', 400, 300, '7400')], nets: [{ label: 'A', pins: [i('U1', 1), i('U1', 2)] }, { pins: [o('U1', 3), i('U2', 1), i('U2', 2)] }, { label: 'Y', pins: [o('U2', 3)] }], supplies: [] },
+    catalog,
+  );
+  assert.deepEqual(circuit.parts.map((p) => p.part), ['SN74LS00N', 'SN74LS00N']);
+});
+
+test('an inverter with nothing printed uses a spare NAND gate instead of a chip of its own', () => {
+  const { circuit, notes } = checkReading(
+    {
+      parts: [gate('G1', 'nand', 200, 300), gate('G2', 'nand', 200, 600), gate('G3', 'not', 500, 300)],
+      nets: [{ label: 'A', pins: [i('G1'), i('G2')] }, { label: 'B', pins: [i('G1')] }, { label: 'C', pins: [i('G2')] }, { pins: [o('G1'), i('G3')] }, { label: 'Y', pins: [o('G3')] }, { label: 'Z', pins: [o('G2')] }],
+      supplies: [],
+    },
+    catalog,
+  );
+  assert.deepEqual(circuit.parts.map((p) => p.part), ['SN74LS00N']);
+  assert.ok(notes.some((n) => /G3.*NAND gate.*both inputs/.test(n)), notes.join('\n'));
+  // Both inputs of the spare gate are on the wire that went into the inverter.
+  const into = circuit.nets.find((n) => n.pins.includes('U1.1Y') || n.pins.includes('U1.3A'));
+  assert.ok(into, wires(circuit).join('\n'));
+  const spare = circuit.nets.find((n) => n.name !== 'A' && n.pins.filter((p) => /^U1\.\d[AB]$/.test(p)).length === 2);
+  assert.ok(spare, wires(circuit).join('\n'));
+  assert.deepEqual(electricalChecks(circuit, catalog).filter((x) => x.code === 'PIN_OPEN' || x.severity === 'error'), []);
+  assert.deepEqual(verifyPlacement(circuit, catalog, placeCircuit(circuit, catalog)), []);
+});
+
+test('an inverter keeps its own chip when no NAND or NOR gate is spare', () => {
+  const parts = [...Array.from({ length: 4 }, (_, n) => gate(`G${n + 1}`, 'nand', 200, 200 + n * 100)), gate('G5', 'not', 500, 300)];
+  const nets = [{ label: 'A', pins: parts.slice(0, 4).flatMap((p) => [i(p.ref), i(p.ref)]) }, { pins: [o('G1'), i('G5')] }, ...['G2', 'G3', 'G4', 'G5'].map((r) => ({ label: `O${r}`, pins: [o(r)] }))];
+  const { circuit } = checkReading({ parts, nets, supplies: [] }, catalog);
+  assert.deepEqual(circuit.parts.map((p) => p.part), ['SN74LS00N', 'SN74LS04N']);
+});
+
 test('a gate no verified chip has is shown but not built', () => {
   const { circuit, notes, unclear } = checkReading(
     { parts: [gate('G1', 'xnor', 500, 300)], nets: [{ label: 'A', pins: [i('G1')] }, { label: 'B', pins: [i('G1')] }, { label: 'C', pins: [i('G1')] }], supplies: [] },
