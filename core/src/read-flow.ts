@@ -19,13 +19,14 @@
 //
 // A battery whose minus was read apart from the ground symbol is joined to it at the end, with
 // a question (battery.ts). A capacitor whose value is unusual for it is asked about at the end
-// too, and so is an electrolytic that looks the wrong way round between two transistors, and
-// the voltage of a supply the drawing gives none (compare.ts).
+// too, and so is an electrolytic that looks the wrong way round between two transistors, the
+// middle leg of a switch the read didn't mark, and the voltage of a supply the drawing gives none
+// (compare.ts).
 //
 // The readers are plain functions here, so any provider (or the demo) fits.
 
 import { groundToMinus } from './battery.ts';
-import { askReversed, askUnusual, askVolts, compareReadings, needsSecondRead } from './compare.ts';
+import { askCommon, askReversed, askUnusual, askVolts, compareReadings, needsSecondRead } from './compare.ts';
 import type { Catalog } from './catalog.ts';
 import { checkReading, NotSchematicError, ReadingError } from './reading.ts';
 import type { ReadingResult, Turn } from './reading.ts';
@@ -187,7 +188,7 @@ async function readTurned(readers: Readers, turn: Turn, catalog: Catalog, onStep
 
 export async function readSchematic(readers: Readers, catalog: Catalog, onStep: (step: ReadStep) => void = () => {}): Promise<ReadOutcome> {
   const outcome = await readPage(readers, catalog, onStep);
-  return askVolts(askReversed(askUnusual({ ...outcome, circuit: groundToMinus(outcome.circuit) }), catalog), catalog);
+  return askVolts(askCommon(askReversed(askUnusual({ ...outcome, circuit: groundToMinus(outcome.circuit) }), catalog), catalog), catalog);
 }
 
 async function readPage(readers: Readers, catalog: Catalog, onStep: (step: ReadStep) => void): Promise<ReadOutcome> {

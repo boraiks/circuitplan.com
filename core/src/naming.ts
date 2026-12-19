@@ -83,6 +83,7 @@ const SHORT_NAMES: Record<string, readonly string[]> = {
   'V+': ['VCC', 'VCC+', 'VDD', 'VS', 'VS+', '+VS', '+VCC', 'U+'],
   'V-': ['VEE', 'VCC-', 'VSS', 'GND', 'VS-', '-VS', '-VCC', 'U-'],
   'VCC+': ['V+', 'VCC', 'VDD', 'VS', 'VS+', '+VS', '+VCC', 'U+'],
+  '+VCC': ['V+', 'VCC', 'VCC+', 'VDD', 'VS', 'VS+', '+VS', 'U+'],
   'VCC-': ['V-', 'VEE', 'VSS', 'GND', 'VS-', '-VS', '-VCC', 'U-'],
   IN: ['VIN', 'VI', 'I', 'INPUT', 'VREG', 'LINEVREG'],
   INPUT: ['VIN', 'VI', 'IN', 'I'],
@@ -205,6 +206,21 @@ export function matchPart(printed: string, catalog: Catalog): { entry?: CatalogE
   const stem = stemOf(p);
   const same = stem ? entries.filter((e) => !LEGS_DIFFER.has(e.family ?? '') && [e.partNumber, ...(e.printedAs ?? [])].some((n) => stemOf(normCode(n)) === stem)) : [];
   return same.length === 1 ? { entry: same[0], widened: true } : { widened: false };
+}
+
+// A part number printed with more after it, past a "/", a comma or a space: "LM833/MC SUB5" (the
+// model a simulator uses for it), "NE555 DIP8". Where the whole names no part, the first piece that
+// does is the part, as matchPart() finds it from a wider name. A piece needs a digit and three
+// characters: "5 volt LDO" names nothing.
+export function markedPart(printed: string, catalog: Catalog): { entry?: CatalogEntry; widened: boolean } {
+  const whole = matchPart(printed, catalog);
+  if (whole.entry || !/[/,\s]/.test(printed.trim())) return whole;
+  for (const piece of printed.split(/[/,\s]+/)) {
+    if (piece.length < 3 || !/\d/.test(piece)) continue;
+    const { entry } = matchPart(piece, catalog);
+    if (entry) return { entry, widened: true };
+  }
+  return whole;
 }
 
 // One letter or digit more, less or other: "BC5467" and "BC547".

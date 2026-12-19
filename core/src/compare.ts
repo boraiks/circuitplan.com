@@ -3,7 +3,8 @@
 // Where both reads put pins on the same wire, the wire is kept as read. Where only one read
 // joined two groups of pins, the join is kept but doubted: the student keeps or removes it
 // on the Check screen, and removing it takes away exactly the pins that read added. A wire
-// one read was unsure of is settled when the other read saw it clearly. What a doubt can't
+// one read was unsure of is settled when the other read saw it clearly; an end the main read
+// was unsure of that no other read put on any wire is asked about. What a doubt can't
 // express (which part it is, a value, a pin read on two different supplies) follows the
 // main read, with a note asking the student to check it.
 //
@@ -26,6 +27,7 @@ import { isVoltRange, listed, saysVolts } from './naming.ts';
 import { fiveVoltOnly } from './power.ts';
 import { DOUBT_CROSSING, DOUBT_TWO_WIRES, DOUBT_UNSURE } from './reading.ts';
 import type { ReadingResult } from './reading.ts';
+import { twinPins } from './twins.ts';
 import { validateCircuit } from './validate.ts';
 import { onSeries, parseValue, plausibleValue, usualCapacitance } from './values.ts';
 
@@ -203,6 +205,35 @@ export function askReversed<T extends ReadingResult>(result: T, catalog: Catalog
   }
   return doubts.length ? { ...result, circuit: { ...c, doubts: [...(c.doubts ?? []), ...doubts] } } : result;
 }
+
+// A switch between two ways whose middle leg the read didn't mark, wired at all three legs: devices.ts
+// put the middle leg on the first wire one of its legs was read on and said so. Nothing read tells
+// which leg the arm starts at, so it is asked, with each of its three wires to pick from, in place
+// of that note. Not where its legs are asked about already.
+const UNMARKED_MIDDLE = /^The middle contact of (\S+) \(the one that moves\) wasn't marked\. Check its wires\.$/;
+export const commonNote = (ref: string) => `The middle leg of ${ref}, the one its arm starts at, isn't marked on the schematic. Pick the one your schematic shows.`;
+export function askCommon<T extends ReadingResult>(result: T, catalog: Catalog): T {
+  const c = result.circuit;
+  const doubts: Doubt[] = [];
+  const asked = new Set<string>();
+  for (const note of result.notes) {
+    const ref = UNMARKED_MIDDLE.exec(note)?.[1];
+    const q = ref ? c.parts.find((p) => p.ref === ref) : undefined;
+    const entry = q?.part ? catalog.entry(q.part) : undefined;
+    if (!ref || entry?.family !== 'switch' || !entry.pins.some((p) => p.name === 'COM') || c.doubts?.some((d) => d.legs && refOf(d.pins[0]) === ref)) continue;
+    const legs = entry.pins.map((p) => p.name);
+    const wires = new Set(legs.map((l) => c.nets.findIndex((n) => n.pins.includes(`${ref}.${l}`))));
+    if (legs.length !== 3 || wires.has(-1) || wires.size !== 3) continue;
+    const takes = [new Map<string, string>(), ...legs.filter((l) => l !== 'COM').map((l) => new Map([['COM', l], [l, 'COM']]))];
+    const choices = legChoices(c, ref, legs, takes, true);
+    if (choices.length < 3) continue;
+    doubts.push({ pins: [`${ref}.${legs[0]}`, `${ref}.${legs[2]}`], note: commonNote(ref), legs: choices });
+    asked.add(note);
+  }
+  if (!doubts.length) return result;
+  return { ...result, circuit: { ...c, doubts: [...(c.doubts ?? []), ...doubts] }, notes: result.notes.filter((n) => !asked.has(n)) };
+}
+
 export const ledNote = (ref: string) => `${ref} looks the wrong way round: as shown, its anode is never higher than its cathode, so it can't light. Keep it if your schematic shows it so; otherwise turn it round.`;
 
 function sameValue(x: string, y: string): boolean {
@@ -408,12 +439,8 @@ function align(a: Circuit, b: Circuit, catalog: Catalog, closer: boolean, unmark
     const matched = new Map<number, number>();
     for (const { f, t } of pairs) if (!matched.has(f.unit) && ![...matched.values()].includes(t.unit)) matched.set(f.unit, t.unit);
     if (matched.size !== from.length) continue;
-    const bare = (name: string, unit: number) => name.replace(String(unit), '');
     for (const [f, t] of matched) {
-      for (const x of entry.pins.filter((pin) => pin.unit === f)) {
-        const twin = entry.pins.find((pin) => pin.unit === t && bare(pin.name, t) === bare(x.name, f));
-        if (twin) gatePin.set(`${p.ref}.${x.name}`, twin.name);
-      }
+      for (const [name, twin] of twinPins(entry, f, t) ?? []) gatePin.set(`${p.ref}.${name}`, twin.name);
     }
   }
 
@@ -532,6 +559,36 @@ function align(a: Circuit, b: Circuit, catalog: Catalog, closer: boolean, unmark
     else if (q.kind !== 'ic' && !SAME_ENDS.has(q.kind) && GENERIC_PINS[q.kind]?.length === 2 && !unmarked.includes(ref)) turns.set(ref, 'polar');
   }
   return { mainOf, otherOf, leftOut, refFor, onlyMain, onlyOther, turned, turns, mapPin };
+}
+
+type Choice = { label: string; take: Record<string, string> };
+
+// The choices of a question about where the legs of a part with three legs go: each a way its legs
+// may be taken (the leg shown -> the leg it becomes), the part as shown first. Each says where its
+// legs go: a supply by its name, else the first part on its wire, plain parts first, or the first
+// few where one of them doesn't tell the choices apart. Choices that say the same are one.
+function legChoices(c: Pick<Circuit, 'nets' | 'parts' | 'supplies'>, ref: string, legs: string[], takes: Map<string, string>[], toggle: boolean): Choice[] {
+  const wireOf = (pin: string, few: number) => {
+    const net = c.nets.find((n) => n.pins.includes(pin));
+    if (!net) return 'nothing';
+    if (c.supplies.some((s) => s.net === net.name)) return net.name;
+    const chip = (x: string) => Number(c.parts.find((z) => z.ref === refOf(x))?.kind === 'ic');
+    const near = net.pins.filter((x) => refOf(x) !== ref).sort((x, y) => chip(x) - chip(y) || x.localeCompare(y));
+    return near.length ? listed([...new Set(near.map(refOf))].slice(0, few)) : 'nothing';
+  };
+  const label = (take: Map<string, string>, few: number) => {
+    const on = (l: string) => wireOf(`${ref}.${[...take].find(([, to]) => to === l)?.[0] ?? l}`, few);
+    // The two ways a switch goes are alike: its middle leg says it.
+    return toggle ? `middle to ${on('COM')}` : legs.map((l) => `${LEG_WORDS[l] ?? l} to ${on(l)}`).join(', ');
+  };
+  const few = new Set(takes.map((t) => label(t, 1))).size < new Set(takes.map((t) => label(t, 3))).size ? 3 : 1;
+  const choices: Choice[] = [];
+  for (const take of takes) {
+    const text = label(take, few);
+    if (choices.some((x) => x.label === text)) continue;
+    choices.push({ label: text, take: Object.fromEntries([...take].filter(([x, y]) => x !== y)) });
+  }
+  return choices;
 }
 
 // closer: the main read is a closer look by a stronger model. A part only the other read saw is then
@@ -901,6 +958,15 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
   // read, only the main read's own doubts are asked.
   const touches = (list: Doubt[], pin: string) => list.some((d) => d.pins.includes(pin));
   const pairKey = (d: Doubt) => [...d.pins].sort().join(' ');
+  // An end the main read wasn't sure of, at a part every read saw, that no other read put on any
+  // wire (cw2-09: pin 4 of a 555 whose wire crosses the chip's body, read on the trigger's wire):
+  // nothing settles it, and the join stands with the main read, so it is asked about.
+  const unsureAlone = (d: Doubt) =>
+    d.note === DOUBT_UNSURE &&
+    !!d.away?.length &&
+    d.away.every((x) => !oneSided(x) && !netB.has(x) && !netW.has(x) && (!witness || knows(x))) &&
+    nets.some((n) => d.pins.every((x) => n.pins.includes(x))) &&
+    !doubts.some((k) => k.away?.some((x) => d.away!.includes(x)));
   const seen = new Set(doubts.map(pairKey));
   for (const [list, others] of [
     [doubtsA, doubtsB],
@@ -909,6 +975,11 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
     for (const d of list) {
       const [p, q] = d.pins;
       const g = groupOf.get(p);
+      if (g !== undefined && g !== groupOf.get(q) && list === doubtsA && unsureAlone(d) && !seen.has(pairKey(d))) {
+        seen.add(pairKey(d));
+        doubts.push({ pins: d.pins, note: d.note, away: d.away! });
+        continue;
+      }
       if (g === undefined || g !== groupOf.get(q) || seen.has(pairKey(d))) continue;
       const checkedByBoth = !oneSided(p) && !oneSided(q);
       const settled = checkedByBoth && (d.note === DOUBT_UNSURE || d.note === DOUBT_TWO_WIRES) && !touches(others, p) && !touches(others, q);
@@ -1006,27 +1077,7 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
     if (!legs || !found.length) continue;
     if (toggle && witness && (found.length < 2 || found[0].get('COM') !== found[1].get('COM'))) continue;
     const takes = [new Map<string, string>(), ...found.map((way) => new Map(legs.map((l) => [way.get(l) ?? l, l])))];
-    // Where each leg goes: a supply by its name, else the first part on its wire, plain parts first,
-    // or the first few where one of them doesn't tell the choices apart.
-    const wireOf = (pin: string, few: number) => {
-      const net = shownNets.find((n) => n.pins.includes(pin));
-      if (!net) return 'nothing';
-      if (supplies.some((s) => s.net === net.name)) return net.name;
-      const near = net.pins.filter((x) => refOf(x) !== q.ref).sort((x, y) => Number(parts.find((z) => z.ref === refOf(x))?.kind === 'ic') - Number(parts.find((z) => z.ref === refOf(y))?.kind === 'ic') || x.localeCompare(y));
-      return near.length ? listed([...new Set(near.map(refOf))].slice(0, few)) : 'nothing';
-    };
-    const label = (take: Map<string, string>, few: number) => {
-      const on = (l: string) => wireOf(`${q.ref}.${[...take].find(([, to]) => to === l)?.[0] ?? l}`, few);
-      // The two ways a switch goes are alike: its middle leg says it.
-      return toggle ? `middle to ${on('COM')}` : legs.map((l) => `${LEG_WORDS[l] ?? l} to ${on(l)}`).join(', ');
-    };
-    const few = new Set(takes.map((t) => label(t, 1))).size < new Set(takes.map((t) => label(t, 3))).size ? 3 : 1;
-    const choices: { label: string; take: Record<string, string> }[] = [];
-    for (const take of takes) {
-      const text = label(take, few);
-      if (choices.some((c) => c.label === text)) continue;
-      choices.push({ label: text, take: Object.fromEntries([...take].filter(([x, y]) => x !== y)) });
-    }
+    const choices = legChoices({ nets: shownNets, parts, supplies }, q.ref, legs, takes, toggle);
     if (choices.length < 2) continue;
     doubts.push({ pins: [`${q.ref}.${legs[0]}`, `${q.ref}.${legs[2]}`], note: toggle ? middleNote(q.ref) : legsNote(q.ref), legs: choices });
   }

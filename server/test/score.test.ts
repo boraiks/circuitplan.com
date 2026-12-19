@@ -422,3 +422,85 @@ test('supplies the read has on a wire the drawing gives no voltage are counted a
   const s = score(read, named, catalog);
   assert.deepEqual([s.supplies, s.suppliesAdded], [['VCC read as 5 V, is 9 V'], []]);
 });
+
+test("a regulator box read without a part number is scored by the names at its legs: VI and VO are the answer's IN and OUT", () => {
+  const rs = [r('R1'), { ref: 'R2', kind: 'resistor', value: '2k' }] as Part[];
+  const drawn = answer([chip('U1', 'LM7805'), ...rs], { IN: ['R1.2', 'U1.1'], G: ['U1.2', 'R2.2'], OUT: ['U1.3', 'R2.1'] });
+  const read = reading([{ ref: 'U1', kind: 'ic' }, ...rs], { IN: ['R1.2', 'U1.VI'], G: ['U1.GND', 'R2.2'], OUT: ['U1.VO', 'R2.1'] });
+  const s = score(read, drawn, catalog);
+  assert.deepEqual([s.parts, s.wiresWrong], [['U1: part none, is LM7805'], 0]);
+  // A name on the wrong wire is still wrong, and as scored before the names count for nothing.
+  assert.equal(score(reading(read.parts, { IN: ['R1.2', 'U1.VO'], G: ['U1.GND', 'R2.2'], OUT: ['U1.VI', 'R2.1'] }), drawn, catalog).wiresWrong, 4);
+  assert.equal(score(read, drawn, catalog, [], [], { before: true }).wiresWrong, 4);
+});
+
+test("a push button's legs are joined in pairs inside it: a read with one leg of each pair is the drawing's four", () => {
+  const rs = [r('R1'), { ref: 'R2', kind: 'resistor', value: '2k' }] as Part[];
+  const drawn = answer([chip('S1', 'B3F-1000'), ...rs], { A: ['R1.2', 'S1.1', 'S1.2'], B: ['S1.3', 'S1.4', 'R2.1'] });
+  assert.equal(score(reading([chip('S1', 'B3F-1000'), ...rs], { A: ['R1.2', 'S1.1'], B: ['S1.3', 'R2.1'] }), drawn, catalog).wiresWrong, 0);
+  assert.equal(score(reading([chip('S1', 'B3F-1000'), ...rs], { A: ['R1.2', 'S1.2'], B: ['S1.4', 'R2.1'] }), drawn, catalog).wiresWrong, 0);
+  // The two sides on one wire is still wrong.
+  assert.ok(score(reading([chip('S1', 'B3F-1000'), ...rs], { A: ['R1.2', 'S1.1', 'S1.3', 'R2.1'] }), drawn, catalog).wiresWrong > 0);
+});
+
+test('a potentiometer whose wiper is joined to an end is the same variable resistor, whichever end that is', () => {
+  const rs = [r('R1'), { ref: 'R2', kind: 'resistor', value: '2k' }] as Part[];
+  const drawn = answer([chip('RV1', '3296W'), ...rs], { A: ['R1.2', 'RV1.3', 'RV1.W'], B: ['RV1.1', 'R2.1'] });
+  assert.equal(score(reading([chip('RV1', '3296W'), ...rs], { A: ['R1.2', 'RV1.1'], B: ['RV1.W', 'RV1.3', 'R2.1'] }), drawn, catalog).wiresWrong, 0);
+  // Its wiper on a wire of its own is another circuit.
+  assert.ok(score(reading([chip('RV1', '3296W'), ...rs], { A: ['R1.2', 'RV1.3'], B: ['RV1.1', 'R2.1'], C: ['RV1.W'] }), drawn, catalog).wiresWrong > 0);
+});
+
+// cw2-03: two slide switches, two transistors and two 1k resistors, all named as on the drawing,
+// each switch read with its legs 1 and 3 the other way round. The transistors are of two types here,
+// which keeps the test quick: two alike transistors without a type are tried every way round.
+const gate = (): { drawn: ReturnType<typeof answer>; parts: Part[] } => {
+  const parts: Part[] = [
+    { ref: 'BAT2', kind: 'battery', value: '9V' },
+    chip('U2', 'LM7805'),
+    { ref: 'R6', kind: 'resistor', value: '220' },
+    { ref: 'D1', kind: 'led' },
+    chip('T4', 'BC547'),
+    chip('S4', 'EG1218'),
+    chip('T1', '2N3904'),
+    chip('S1', 'EG1218'),
+    r('R2'),
+    r('R1'),
+  ];
+  const drawn = answer(parts, {
+    P: ['BAT2.+', 'U2.IN'], VO: ['U2.OUT', 'R6.1', 'R2.2', 'R1.1'], LA: ['R6.2', 'D1.A'], LK: ['D1.K', 'T4.E'], MID: ['T4.C', 'T1.E'],
+    B4: ['T4.B', 'S4.COM'], S4UP: ['S4.1', 'R2.1'], B1: ['T1.B', 'S1.COM'], S1UP: ['S1.1', 'R1.2'], M: ['BAT2.-', 'U2.GND', 'S4.3', 'T1.C', 'S1.3'],
+  });
+  return { drawn, parts };
+};
+
+test('alike parts the read names as the drawing does keep those names where that leaves fewer mistakes', () => {
+  const { drawn, parts } = gate();
+  const read = reading(parts, {
+    P: ['BAT2.+', 'U2.IN'], VO: ['U2.OUT', 'R6.1', 'R2.1', 'R1.1'], LA: ['R6.2', 'D1.A'], LK: ['D1.K', 'T4.E'], MID: ['T4.C', 'T1.E'],
+    B4: ['T4.B', 'S4.COM'], N6: ['S4.3', 'R2.2'], B1: ['T1.B', 'S1.COM'], N7: ['S1.3', 'R1.2'], M: ['BAT2.-', 'U2.GND', 'S4.1', 'S1.1', 'T1.C'],
+  });
+  const s = score(read, drawn, catalog);
+  assert.deepEqual([s.parts, s.wiresWrong, s.turns], [[], 0, []]);
+});
+
+test("each switch's middle leg asked about takes the wire the drawing has, and the parts are taken anew once answered", () => {
+  const { drawn, parts } = gate();
+  // Both middle legs read on the minus wire.
+  const read = reading(parts, {
+    P: ['BAT2.+', 'U2.IN'], VO: ['U2.OUT', 'R6.1', 'R2.1', 'R1.1'], LA: ['R6.2', 'D1.A'], LK: ['D1.K', 'T4.E'], MID: ['T4.C', 'T1.E'],
+    B4: ['T4.B', 'S4.1'], N6: ['S4.3', 'R2.2'], B1: ['T1.B', 'S1.1'], N7: ['S1.3', 'R1.2'], M: ['BAT2.-', 'U2.GND', 'S4.COM', 'S1.COM', 'T1.C'],
+  });
+  const middle = (ref: string): Doubt => ({
+    pins: [`${ref}.1`, `${ref}.3`],
+    note: `The middle leg of ${ref}?`,
+    legs: [
+      { label: 'as shown', take: {} },
+      { label: 'leg 1', take: { 1: 'COM', COM: '1' } },
+      { label: 'leg 3', take: { 3: 'COM', COM: '3' } },
+    ],
+  });
+  const s = score({ ...read, doubts: [middle('S4'), middle('S1')] }, drawn, catalog);
+  assert.ok(s.wiresWrong > 0);
+  assert.deepEqual([s.asked.map((q) => q.keep), s.wiresWrongAfter, s.turnsAfter], [[false, false], 0, []]);
+});

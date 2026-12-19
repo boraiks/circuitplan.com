@@ -4,13 +4,14 @@ import { test } from 'node:test';
 import { createCatalog } from '../src/catalog.ts';
 import { CIRCUIT_FORMAT } from '../src/circuit.ts';
 import type { Circuit, Doubt, Net, Part, Supply } from '../src/circuit.ts';
-import { askReversed, askUnusual, askVolts, bareSupplies, compareReadings, DOUBT_ONE_READ, DOUBT_STRONG_ONLY, DOUBT_TWO_OF_THREE, ledNote, legsNote, middleNote, needsSecondRead, readKinds, readTwoWays, seenOnce, turnNote, wireNamed } from '../src/compare.ts';
+import { askCommon, askReversed, askUnusual, askVolts, bareSupplies, commonNote, compareReadings, DOUBT_ONE_READ, DOUBT_STRONG_ONLY, DOUBT_TWO_OF_THREE, ledNote, legsNote, middleNote, needsSecondRead, readKinds, readTwoWays, seenOnce, turnNote, wireNamed } from '../src/compare.ts';
 import { unlitLeds } from '../src/checks.ts';
 import { moveLegs, splitNet, swapLegs } from '../src/edit.ts';
 import { onScale, readSchematic, SECOND_READ_NOTE, THIRD_READ_NOTE, TURNED_NOTE } from '../src/read-flow.ts';
 import type { ReadStep } from '../src/read-flow.ts';
-import { checkReading, DOUBT_CROSSING, NotSchematicError, ReadingError } from '../src/reading.ts';
+import { checkReading, DOUBT_CROSSING, DOUBT_UNSURE, NotSchematicError, ReadingError } from '../src/reading.ts';
 import type { Reading, ReadingResult } from '../src/reading.ts';
+import { twinPins } from '../src/twins.ts';
 import { validateCircuit } from '../src/validate.ts';
 import { loadCatalogEntries, loadFixture } from './helpers.ts';
 
@@ -1058,4 +1059,46 @@ test('a JFET or a MOSFET without a part number goes by two reads of three, with 
   assert.ok(merged.notes.includes('Q1 was read as JFET twice and MOSFET once; it is shown as JFET. Check it.'), merged.notes.join(' | '));
   assert.equal(merged.circuit.doubts, undefined);
   assert.equal(compareReadings(fet('MOSFET'), fet('JFET'), catalog, true, fet('MOSFET')).circuit.parts[0].part, 'MOSFET');
+});
+
+test("a switch between two ways whose middle leg the read didn't mark is asked about, each of its three wires a choice", () => {
+  const parts: Part[] = [{ ref: 'S1', kind: 'ic', part: 'EG1218' }, ...resistors(3)];
+  const unmarked = "The middle contact of S1 (the one that moves) wasn't marked. Check its wires.";
+  const read = (wires: Record<string, string[]>, notes: string[]): ReadingResult => ({ ...result(parts, nets(wires)), notes });
+  const three = { A: ['R1.1', 'S1.COM'], B: ['R2.1', 'S1.1'], C: ['R3.1', 'S1.3'] };
+  const asked = askCommon(read(three, [unmarked]), catalog);
+  assert.deepEqual(asked.notes, []);
+  assert.equal(asked.circuit.doubts?.length, 1);
+  assert.equal(asked.circuit.doubts![0].note, commonNote('S1'));
+  assert.deepEqual(asked.circuit.doubts![0].legs?.map((c) => c.label), ['middle to R1', 'middle to R2', 'middle to R3']);
+  // The second choice puts the middle leg on R2's wire, and the leg that was there on R1's.
+  const moved = moveLegs(asked.circuit, 'S1', asked.circuit.doubts![0].legs![1].take);
+  assert.deepEqual(connectivity(moved), connectivity(read({ A: ['R1.1', 'S1.1'], B: ['R2.1', 'S1.COM'], C: ['R3.1', 'S1.3'] }, []).circuit));
+  // Marked, or wired at two legs only: no question.
+  assert.equal(askCommon(read(three, []), catalog).circuit.doubts, undefined);
+  assert.equal(askCommon(read({ A: ['R1.1', 'S1.COM'], B: ['R2.1', 'S1.1'] }, [unmarked]), catalog).circuit.doubts, undefined);
+});
+
+test("an end the stronger read wasn't sure of, which no cheap read put on any wire, is asked about", () => {
+  const parts = resistors(4);
+  // The stronger read joined R3 to R1 and R2, unsure; the cheap reads have R3's leg on no wire.
+  const strong = result(parts, nets({ A: ['R1.2', 'R2.1', 'R3.1'], B: ['R3.2', 'R4.1'] }), { doubts: [{ pins: ['R1.2', 'R3.1'], note: DOUBT_UNSURE, away: ['R3.1'] }] });
+  const cheap = result(parts, nets({ A: ['R1.2', 'R2.1'], B: ['R3.2', 'R4.1'] }));
+  const merged = compareReadings(strong, cheap, catalog, true, cheap).circuit;
+  assert.deepEqual(merged.doubts, [{ pins: ['R1.2', 'R3.1'], note: DOUBT_UNSURE, away: ['R3.1'] }]);
+  // A cheap read that put it on another wire settles nothing alone: the reads' own questions stand, not this one.
+  const elsewhere = result(parts, nets({ A: ['R1.2', 'R2.1'], B: ['R3.2', 'R4.1'], C: ['R3.1', 'R4.2'] }));
+  assert.ok(!compareReadings(strong, elsewhere, catalog, true, elsewhere).circuit.doubts?.some((d) => d.note === DOUBT_UNSURE));
+});
+
+test("the same pin on another piece of a chip, however the chip marks its pieces in the names", () => {
+  const twins = (id: string, from: number, to: number) => Object.fromEntries([...(twinPins(catalog.entry(id)!, from, to) ?? [])].map(([name, pin]) => [name, pin.name]));
+  assert.deepEqual(twins('LM833N', 1, 2), { 'OUT A': 'OUT B', 'IN A-': 'IN B-', 'IN A+': 'IN B+' });
+  assert.deepEqual(twins('LM358P', 2, 1), { 'IN2+': 'IN1+', 'IN2-': 'IN1-', OUT2: 'OUT1' });
+  assert.deepEqual(twins('MCP6002-I-P', 1, 2), { VOUTA: 'VOUTB', 'VINA-': 'VINB-', 'VINA+': 'VINB+' });
+  assert.deepEqual(twins('CD4518BE', 1, 2)['Q3A'], 'Q3B');
+  // Gates named pin by pin: the inputs of one gate are the inputs of the other, and the output its output.
+  const nand = twins('CD4011BE', 1, 2);
+  assert.equal(nand.J, 'K');
+  assert.deepEqual([nand.A, nand.B].sort(), ['C', 'D']);
 });

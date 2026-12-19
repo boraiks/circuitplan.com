@@ -11,7 +11,7 @@
 import { drawnAs, GATES } from './catalog.ts';
 import type { Catalog, CatalogEntry, CatalogPin, Gate, Inside } from './catalog.ts';
 import { inputsOf, isFlipFlop, isPower, pieceNamed, unitsOf } from './chip-units.ts';
-import { isObject, labelAgrees, listed, matchPart, normCode, normNet, normRef, sameName, text } from './naming.ts';
+import { isObject, labelAgrees, listed, markedPart, normCode, normNet, normRef, sameName, text } from './naming.ts';
 import { powerFor } from './power.ts';
 
 // Where each drawn piece of a chip sat in the image (0 to 1000). A piece drawn as a box, such as
@@ -110,7 +110,7 @@ export function groupSymbols(raw: { parts: unknown[]; nets: unknown[]; supplies:
   for (const p of raw.parts) {
     if (!isObject(p) || (p.kind !== 'gate' && p.kind !== 'ic')) continue;
     const base = UNIT_REF.exec(normRef(p.ref))?.[1];
-    if (base) pieced.set(base, (pieced.get(base) ?? new Set<string>()).add(matchPart(asPrinted(p.partNumber), catalog).entry?.id ?? ''));
+    if (base) pieced.set(base, (pieced.get(base) ?? new Set<string>()).add(markedPart(asPrinted(p.partNumber), catalog).entry?.id ?? ''));
   }
   // The chip a box of nothing but power pins gives power to: the one drawn in pieces it is named as
   // (IC1 or IC1P beside IC1A), else the only one drawn in pieces that its part number fits.
@@ -118,7 +118,7 @@ export function groupSymbols(raw: { parts: unknown[]; nets: unknown[]; supplies:
     const named = POWER_BOX.exec(ref)?.[1];
     if (named && pieced.has(named)) return named;
     if (!CHIP_REF.test(ref)) return undefined;
-    const id = matchPart(printed, catalog).entry?.id;
+    const id = markedPart(printed, catalog).entry?.id;
     const fits = [...pieced].filter(([, ids]) => !id || ids.has(id) || ids.has(''));
     return fits.length === 1 ? fits[0][0] : undefined;
   };
@@ -290,7 +290,7 @@ function asSymbol(item: unknown, catalog: Catalog, bases: Set<string>, labels: M
     // A box such as half of a 7474 is a piece too, when its reference says so, or when it is drawn
     // as one flip-flop: its pins named as on any one of them (J, CLK, Q), none as on just one (1J).
     if (item.kind !== 'ic') return undefined;
-    const entry = matchPart(printed, catalog).entry;
+    const entry = markedPart(printed, catalog).entry;
     const pieces = entry ? unitsOf(entry) : new Map<number, CatalogPin[]>();
     if (unit) {
       if (!bases.has(unit[1]) && pieces.size < 2) return undefined;
@@ -338,7 +338,7 @@ function formChips(symbols: Symbol[], rest: unknown[], catalog: Catalog, tell: T
   const entryFor = (s: Symbol): CatalogEntry | undefined => {
     const printed = s.printed || symbols.find((o) => s.base && o.base === s.base && o.printed)?.printed || '';
     if (printed) {
-      const { entry } = matchPart(printed, catalog);
+      const { entry } = markedPart(printed, catalog);
       if (!entry || !s.gate) return entry;
       const inside = entry.gate && drawnAs(entry.gate);
       if (inside === s.gate) return entry;

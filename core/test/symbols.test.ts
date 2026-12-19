@@ -484,3 +484,47 @@ test('every piece of a chip keeps its own place in the photo', () => {
   assert.deepEqual(circuit.layout?.units?.U1.map((u) => u.unit), [1, 2]);
   assert.deepEqual(circuit.layout?.seen?.U1, [{ x: 300, y: 300 }, { x: 600, y: 350 }]);
 });
+
+// cw2-17: three op-amps, each marked "LM833/MC SUB5", the LM833 and the simulator's model for it.
+const lm833 = (first: [number, number], second: [number, number]): Reading => ({
+  parts: [
+    gate('OP1', 'opamp', ...first, 'LM833/MC SUB5'),
+    gate('OP2', 'opamp', ...second, 'LM833/MC SUB5'),
+    gate('OP3', 'opamp', 600, 700, 'LM833/MC SUB5'),
+    { ref: 'R1', kind: 'resistor', value: '300k', x: 500, y: 280 },
+    { ref: 'R2', kind: 'resistor', value: '100k', x: 500, y: 80 },
+    { ref: 'R3', kind: 'resistor', value: '4.7k', x: 300, y: 600 },
+  ],
+  nets: [
+    { label: 'V+', pins: [{ ref: 'OP1', label: 'V+' }, { ref: 'OP2', label: 'V+' }, { ref: 'OP3', label: 'V+' }] },
+    { label: 'V-', pins: [{ ref: 'OP1', label: 'V-' }, { ref: 'OP2', label: 'V-' }, { ref: 'OP3', label: 'V-' }] },
+    { label: 'GND', pins: [{ ref: 'OP1', label: '-' }, { ref: 'OP2', label: '+' }] },
+    { pins: [{ ref: 'OP1', label: '+' }, { ref: 'R2' }] },
+    { pins: [{ ref: 'OP1', label: 'out' }, { ref: 'R1' }] },
+    { pins: [{ ref: 'R1' }, { ref: 'OP2', label: '-' }] },
+    { pins: [{ ref: 'OP2', label: 'out' }, { ref: 'R2' }, { ref: 'R3' }] },
+    { pins: [{ ref: 'R3' }, { ref: 'OP3', label: '+' }] },
+    { label: 'SINUS', pins: [{ ref: 'OP3', label: 'out' }, { ref: 'OP3', label: '-' }] },
+  ],
+  supplies: [{ label: 'V+', volts: 3 }, { label: 'V-', volts: -3 }, { label: 'GND', volts: 0 }],
+});
+
+test('op-amps marked with a part number and more after it are that part, two to each dual chip, with a note', () => {
+  const { circuit, notes, unclear } = checkReading(lm833([300, 280], [700, 280]), catalog);
+  assert.deepEqual(circuit.parts.filter((p) => p.kind === 'ic').map((p) => `${p.ref} ${p.part}`), ['U1 LM833N', 'U2 LM833N']);
+  assert.ok(notes.includes('U1 and U2 were read as LM833/MC SUB5; they are shown as the LM833N (DIP-8) from our parts list.'), notes.join(' | '));
+  // V+ and V- on the symbols are the chips' +VCC and -VEE: no end is left out.
+  assert.equal(unclear, 0);
+  assert.deepEqual(circuit.nets.find((n) => n.name === 'V+')?.pins.sort(), ['U1.+VCC', 'U2.+VCC']);
+  assert.deepEqual(validateCircuit(circuit, catalog), []);
+});
+
+test('two reads that take the op-amps of a dual chip in a different order still agree, whatever its pins are called', () => {
+  // OP2 is seen a little higher in the second read, so it is taken first there.
+  const a = checkReading(lm833([300, 280], [700, 285]), catalog);
+  const b = checkReading(lm833([300, 285], [700, 280]), catalog);
+  assert.notDeepEqual(a.circuit.layout?.units?.U1, b.circuit.layout?.units?.U1);
+  const both = compareReadings(a, b, catalog);
+  assert.deepEqual(both.circuit.doubts ?? [], []);
+  assert.deepEqual(wires(both.circuit), wires(a.circuit));
+});

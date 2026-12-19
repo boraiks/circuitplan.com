@@ -728,3 +728,44 @@ test('a resistor marked only with its colour bands has the value they spell', ()
   const led = checkReading(tiny([{ pins: [{ ref: 'R1', label: '1' }, { ref: 'D1', label: 'A' }] }], [{ ref: 'D1', kind: 'led', value: 'red', x: 300, y: 500 }]), catalog);
   assert.equal(led.circuit.parts.find((p) => p.ref === 'D1')?.value, 'red');
 });
+
+test('a motor or pump drawn in the circuit stays off the breadboard like a connector, its wire ending at its name', () => {
+  const { circuit, notes } = checkReading(
+    {
+      parts: [
+        { ref: 'R1', kind: 'resistor', value: '1k', x: 300, y: 500 },
+        { ref: 'R2', kind: 'resistor', value: '2k', x: 500, y: 500 },
+        { ref: 'M1', kind: 'ic', value: 'irrigation pump', x: 700, y: 500 },
+      ],
+      nets: [
+        { pins: [{ ref: 'R1' }, { ref: 'R2' }, { ref: 'M1' }] },
+        { label: 'GND', pins: [{ ref: 'R1' }, { ref: 'M1' }] },
+        { pins: [{ ref: 'R2' }] },
+      ],
+      supplies: [{ label: 'GND', volts: 0 }],
+    },
+    catalog,
+  );
+  assert.deepEqual(circuit.parts.map((p) => p.ref), ['R1', 'R2']);
+  assert.ok(notes.includes('M1 (irrigation pump) is a motor or pump, so it stays off the breadboard. "Connect your signals" shows where M1 goes.'), notes.join(' | '));
+  assert.ok(circuit.terminals?.some((t) => t.name === 'M1'));
+});
+
+test('a display whose wires all go to ends no 7-segment display has is an instrument drawn on the circuit, and left out', () => {
+  const counter = (labels: string[]) =>
+    checkReading(
+      tiny(
+        [
+          { pins: [{ ref: 'U1', number: 3 }, { ref: 'R1' }, ...labels.slice(0, 1).map((label) => ({ ref: 'U2', label }))] },
+          { label: 'GND', pins: [{ ref: 'U1', number: 1 }, { ref: 'R1' }, ...labels.slice(1).map((label) => ({ ref: 'U2', label }))] },
+        ],
+        [{ ref: 'U2', kind: 'display', x: 800, y: 500 }],
+      ),
+      catalog,
+    );
+  const { circuit, notes } = counter(['CLK', 'RST']);
+  assert.ok(!circuit.parts.some((p) => p.ref === 'U2'));
+  assert.ok(notes.includes('U2 is drawn as a display, but its wires go to CLK and RST, which no 7-segment display has. It looks like a counter or meter drawn on the circuit, so it was left out. Add it if it is a part you build.'), notes.join(' | '));
+  // One wire to a segment, and it is a display.
+  assert.ok(counter(['a', 'COM']).circuit.parts.some((p) => p.ref === 'U2'));
+});

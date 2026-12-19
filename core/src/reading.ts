@@ -15,7 +15,7 @@ import type { Catalog, CatalogEntry, CatalogPin, Gate, PinType } from './catalog
 import { isPower } from './chip-units.ts';
 import { isUnnamed, resolveDevices, symbolOf } from './devices.ts';
 import type { DeviceSymbol, Drawn } from './devices.ts';
-import { isLogicChip, isObject, isVoltRange, labelAgrees, labelNames, listed, matchPart, nearNote, nearPart, normCode, normNet, normRef, otherName, sameName, shortFor, text, usualChip } from './naming.ts';
+import { isLogicChip, isObject, isVoltRange, labelAgrees, labelNames, listed, markedPart, matchPart, nearNote, nearPart, normCode, normNet, normRef, otherName, sameName, shortFor, text, usualChip } from './naming.ts';
 import { firstPlaces, onGrid, scaleFor, sideCounts } from './places.ts';
 import type { Piece, Room } from './places.ts';
 import { powerFor } from './power.ts';
@@ -292,7 +292,35 @@ function onceEach(nets: unknown[]): unknown[] {
 // hole it goes to. So is a box with a name but no part number and no wires (a music player drawn
 // beside the circuit): there is nothing to build.
 const CONNECTOR_REF = /^(J|JK|CN)\d+[A-Z]?$/;
+// A motor, a pump or a fan drawn in the circuit (cw2-10: the irrigation pump on the relay's
+// contact) has no place on a breadboard either, and no part of ours is one. It is wired off the
+// board as a connector is, and its wire ends at its name.
+const LOAD = /\b(?:MOTOR|PUMP|FAN)\b/i;
+// The ends of a 7-segment display: its segments, its dot and its common pins.
+const DISPLAY_END = /^(?:[A-G]|DP|H|\.|COM\d*|COMMON|CA|CC)$/;
 function offBoard<T extends { parts: unknown[]; nets: unknown[]; supplies: unknown[] }>(raw: T, catalog: Catalog, note: (text: string) => void): T {
+  // A display whose every wire goes to an end no 7-segment display has (cw2-01: CLK, CE and RST
+  // of a simulator's counter drawn on the output) is an instrument drawn on the circuit, not a
+  // part: it is left out, with its wires.
+  const ends = new Map<string, Record<string, unknown>[]>();
+  for (const n of raw.nets) if (isObject(n) && Array.isArray(n.pins)) for (const p of n.pins) if (isObject(p)) ends.set(normRef(p.ref), [...(ends.get(normRef(p.ref)) ?? []), p]);
+  const meters = raw.parts.flatMap((p) => {
+    if (!isObject(p) || p.kind !== 'display' || matchPart(text(p.partNumber), catalog).entry) return [];
+    const mine = ends.get(normRef(p.ref)) ?? [];
+    const labels = [...new Set(mine.map((e) => text(e.label)))];
+    return mine.length && mine.every((e) => typeof e.number !== 'number') && labels.every((l) => l && !DISPLAY_END.test(normCode(l))) ? [{ ref: normRef(p.ref), labels }] : [];
+  });
+  for (const { ref, labels } of meters) {
+    note(`${ref} is drawn as a display, but its wires go to ${listed(labels)}, which no 7-segment display has. It looks like a counter or meter drawn on the circuit, so it was left out. Add it if it is a part you build.`);
+  }
+  if (meters.length) {
+    const gone = new Set(meters.map((m) => m.ref));
+    raw = {
+      ...raw,
+      parts: raw.parts.filter((p) => !isObject(p) || !gone.has(normRef(p.ref))),
+      nets: raw.nets.map((n) => (isObject(n) && Array.isArray(n.pins) ? { ...n, pins: n.pins.filter((p) => !isObject(p) || !gone.has(normRef(p.ref))) } : n)),
+    };
+  }
   const wired = new Set(raw.nets.flatMap((n) => (isObject(n) && Array.isArray(n.pins) ? n.pins.map((p) => (isObject(p) ? normRef(p.ref) : '')) : [])));
   const named = raw.parts.flatMap((p) => {
     if (!isObject(p) || p.kind !== 'ic') return [];
@@ -307,12 +335,15 @@ function offBoard<T extends { parts: unknown[]; nets: unknown[]; supplies: unkno
     const gone = new Set(named.map((d) => d.ref));
     raw = { ...raw, parts: raw.parts.filter((p) => !isObject(p) || !gone.has(normRef(p.ref))) };
   }
+  const loads = new Map<string, string>(); // ref -> the name printed by it
   const refs = new Set(
     raw.parts.flatMap((p) => {
       if (!isObject(p)) return [];
       const ref = normRef(p.ref);
       const box = p.kind === 'ic' && !matchPart(text(p.partNumber), catalog).entry;
-      return p.kind === 'connector' || (CONNECTOR_REF.test(ref) && (p.kind === 'switch' || box)) ? [ref] : [];
+      const load = box || p.kind === 'connector' ? [text(p.partNumber), text(p.value)].find((w) => LOAD.test(w)) : undefined;
+      if (load && p.kind !== 'connector') loads.set(ref, load);
+      return p.kind === 'connector' || load || (CONNECTOR_REF.test(ref) && (p.kind === 'switch' || box)) ? [ref] : [];
     }),
   );
   if (!refs.size) return raw;
@@ -334,9 +365,14 @@ function offBoard<T extends { parts: unknown[]; nets: unknown[]; supplies: unkno
     names.push(label);
     return { ...n, label, pins };
   });
-  const list = [...refs];
-  const one = list.length === 1;
-  note(`${listed(list)} ${one ? 'is a jack or connector, so it stays' : 'are jacks or connectors, so they stay'} off the breadboard.${names.length ? ` "Connect your signals" shows where ${listed(names)} go${names.length === 1 ? 'es' : ''}.` : ''}`);
+  const jacks = [...refs].filter((r) => !loads.has(r));
+  const motors = [...loads].map(([ref, name]) => `${ref} (${name})`);
+  const what = [
+    ...(jacks.length ? [`${listed(jacks)} ${jacks.length === 1 ? 'is a jack or connector' : 'are jacks or connectors'}`] : []),
+    ...(motors.length ? [`${listed(motors)} ${motors.length === 1 ? 'is a motor or pump' : 'are motors or pumps'}`] : []),
+  ];
+  const one = refs.size === 1;
+  note(`${what.join(', and ')}, so ${one ? 'it stays' : 'they stay'} off the breadboard.${names.length ? ` "Connect your signals" shows where ${listed(names)} go${names.length === 1 ? 'es' : ''}.` : ''}`);
   return { ...raw, parts: raw.parts.filter((p) => !away(p)), nets };
 }
 
@@ -387,7 +423,7 @@ function logicHigh<T extends { parts: unknown[]; supplies: unknown[] }>(raw: T, 
   const chips = new Set<CatalogEntry>();
   for (const p of raw.parts) {
     const printed = isObject(p) ? text(p.partNumber) : '';
-    const entry = printed ? (matchPart(printed, catalog).entry ?? usualChip(printed, catalog)) : undefined;
+    const entry = printed ? (markedPart(printed, catalog).entry ?? usualChip(printed, catalog)) : undefined;
     if (entry?.limits?.supplyVolts) chips.add(entry);
   }
   const runOn5 = (e: CatalogEntry) => e.limits!.supplyVolts!.min > 1 && e.limits!.supplyVolts!.min <= 5 && e.limits!.supplyVolts!.max >= 5;
@@ -467,7 +503,8 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
 
     const out: Part = { ref, kind };
     if (kind === 'ic') {
-      const found = matchPart(part.partNumber ?? '', catalog);
+      // A transistor or the like is named by devices.ts already: "CD4007 MOSFET" is one MOSFET of a CD4007, not the chip.
+      const found = (devices.symbols.has(ref) ? matchPart : markedPart)(part.partNumber ?? '', catalog);
       const usual = found.entry || !part.partNumber ? undefined : usualChip(part.partNumber, catalog);
       const byPins = found.entry || part.partNumber ? undefined : chipFromPins(ends, catalog);
       const entry = found.entry ?? usual ?? byPins;
