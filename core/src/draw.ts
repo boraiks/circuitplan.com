@@ -65,7 +65,9 @@ export function stillToDo(drawn: Circuit, catalog: Catalog): ToDo[] {
   // A wire joined to a controller board's 5 V or ground pin is a supply, drawn as one or not.
   const c = withBoardPower(drawn, catalog);
   const out: ToDo[] = [];
-  const done = new Set([...c.nets.flatMap((n) => n.pins), ...(c.terminals ?? []).map((t) => t.pin)]);
+  // A leg with a name needs no wire, but a battery's does: it gives its voltage between two wires.
+  const batteryLeg = (pin: string) => c.parts.some((p) => p.kind === 'battery' && pin.startsWith(`${p.ref}.`));
+  const done = new Set([...c.nets.flatMap((n) => n.pins), ...(c.terminals ?? []).map((t) => t.pin).filter((pin) => !batteryLeg(pin))]);
   const issues = validateCircuit(c, catalog);
 
   for (const part of c.parts) {

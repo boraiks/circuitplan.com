@@ -144,13 +144,19 @@ export function validateCircuit(circuit: Circuit, catalog: PinCatalog): Issue[] 
 
   // A two-terminal part with a free leg is almost always a reading mistake, unless the
   // schematic has a name there (VIN).
-  const named = new Set(circuit.terminals?.map((t) => t.pin));
+  const named = new Map(circuit.terminals?.map((t) => [t.pin, t.name]));
   // Unused IC pins are allowed here; the electrical checks decide which ones matter.
   for (const part of parts.values()) {
     const generic = GENERIC_PINS[part.kind];
     if (!generic) continue;
     for (const pin of generic) {
-      if (!pinToNet.has(`${part.ref}.${pin}`) && !named.has(`${part.ref}.${pin}`)) {
+      const name = named.get(`${part.ref}.${pin}`);
+      if (pinToNet.has(`${part.ref}.${pin}`)) continue;
+      // A battery gives its voltage only between two wires: a name at its leg (a meter drawn in
+      // its lead, say) is not one.
+      if (name !== undefined && part.kind === 'battery') {
+        issues.push({ code: 'UNCONNECTED_PIN', ref: part.ref, pin, message: `${part.ref} ${pin === '+' ? 'plus' : 'minus'} has no wire, only the name "${name}". Join it to the wire it goes on to.` });
+      } else if (name === undefined) {
         issues.push({ code: 'UNCONNECTED_PIN', ref: part.ref, pin, message: `${part.ref} pin ${pin} is not connected.` });
       }
     }

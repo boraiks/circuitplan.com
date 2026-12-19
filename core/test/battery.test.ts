@@ -5,7 +5,7 @@ import { createCatalog } from '../src/catalog.ts';
 import type { Circuit } from '../src/circuit.ts';
 import { electricalChecks } from '../src/checks.ts';
 import { emptyCircuit, stillToDo } from '../src/draw.ts';
-import { addPart, connectPins, connectSupply, splitNet } from '../src/edit.ts';
+import { addPart, connectPins, connectSupply, disconnectPin, nameWire, splitNet } from '../src/edit.ts';
 import { placeCircuit } from '../src/place.ts';
 import { checkReading } from '../src/reading.ts';
 import type { Reading } from '../src/reading.ts';
@@ -124,6 +124,9 @@ test('a battery read from a photo is a part, and asks for its voltage when none 
 test('a battery voltage is read however it is written: 9V, 9v, 9 V, 9VDC and 9 V DC', () => {
   assert.deepEqual(['9V', '9v', '9 V', '9', '9VDC', '9 V DC', '9V DC', '9vdc', '+9V', '1,5 V'].map(batteryVolts), [9, 9, 9, 9, 9, 9, 9, 9, 9, 1.5]);
   assert.deepEqual(['DC', 'nine volts', '9VAC', ''].map(batteryVolts), [undefined, undefined, undefined, undefined]);
+  // The V where the point would be, as on many European drawings, and the word written out.
+  assert.deepEqual(['1V5', '4V5', '3v3', '9 Volt', '1.5 volts', '9 Volts DC'].map(batteryVolts), [1.5, 4.5, 3.3, 9, 1.5, 9]);
+  assert.deepEqual(['V5', '1V5V', '9 voltage'].map(batteryVolts), [undefined, undefined, undefined]);
   // Written so, it passes the check that every battery has its voltage.
   assert.deepEqual(validateCircuit(value(torch(), 'BT1', '9VDC'), catalog), []);
   assert.equal(validateCircuit(value(torch(), 'BT1', 'nine volts'), catalog)[0]?.code, 'BAD_VALUE');
@@ -156,4 +159,31 @@ test('a battery whose minus was read apart from the ground symbol is joined to i
   assert.equal(groundToMinus(two), two);
   const split = connectSupply(c, 'R1.2', -9);
   assert.equal(groundToMinus(split), split);
+});
+
+test('a battery leg with only a name at it has no wire, and that is said before the build', () => {
+  // An ammeter drawn in the battery's lead: the minus leg ends at its name and goes nowhere.
+  let c = emptyCircuit('Ammeter');
+  c = addPart(c, 'battery', '9V').circuit;
+  c = addPart(c, 'lamp', '9V').circuit;
+  c = addPart(c, 'resistor', '10').circuit;
+  c = connectPins(c, 'BT1.+', 'LA1.1');
+  c = connectPins(c, 'LA1.2', 'R1.1');
+  c = nameWire(c, 'R1.2', 'A');
+  assert.deepEqual(
+    validateCircuit(c, catalog).map((i) => [i.code, i.ref, i.pin]),
+    [['UNCONNECTED_PIN', 'BT1', '-']],
+  );
+  c = nameWire(c, 'BT1.-', 'ammeter');
+  // Any other part's leg may end at a name, where a signal or a meter goes: R1's does. A
+  // battery's can't.
+  assert.deepEqual(
+    validateCircuit(c, catalog).map((i) => [i.code, i.ref, i.pin, i.message]),
+    [['UNCONNECTED_PIN', 'BT1', '-', 'BT1 minus has no wire, only the name "ammeter". Join it to the wire it goes on to.']],
+  );
+  assert.ok(stillToDo(c, catalog).some((t) => t.ref === 'BT1'), JSON.stringify(stillToDo(c, catalog)));
+  // Joined to the wire the meter goes on to, it is built.
+  const joined = connectPins(c, 'BT1.-', 'R1.2');
+  assert.deepEqual(validateCircuit(joined, catalog), []);
+  assert.deepEqual(verifyPlacement(joined, catalog, placeCircuit(joined, catalog)), []);
 });
