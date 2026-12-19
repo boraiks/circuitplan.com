@@ -43,6 +43,16 @@ const CROSS = 4;
 const UNDER = 2;
 // Half a wire's thickness and a little room, for keeping off bodies.
 const MARGIN = 0.2;
+// Between two grid nodes a wire is looked at as the second check looks at it (verify.ts): every
+// tenth of a pitch along it, with a little room round a body. An end in a hole may be under the
+// rim of a standing part, but half a pitch from that hole the wire is out from under it.
+const ALONG = { step: 0.1, margin: 0.05 + 1e-6, end: 0.5 - 1e-6 };
+// A stretch between two nodes that lies under a body: anywhere along it, further than that from
+// its first node, from its second, or from both.
+const UNDER_ANY = 1;
+const UNDER_PAST_FIRST = 2;
+const UNDER_PAST_SECOND = 4;
+const UNDER_PAST_BOTH = 8;
 
 export interface FlatRoute {
   // The bends between the two ends, in order from `from`.
@@ -143,6 +153,9 @@ export class FlatRouter {
   private readonly cols: number;
   // Grid nodes under a body, which no wire can lie under.
   private readonly underBody: Uint8Array;
+  // For each node, the stretch from it to the next column (even) and to the next lane (odd): where
+  // it lies under a body, as UNDER_ANY and the rest say.
+  private readonly stretchUnder: Uint8Array;
   // How a laid wire goes through a node: 'h' along it, 'v' across it, 'x' where it ends, bends or
   // is crossed already: nothing more can go through there.
   private readonly used: Uint8Array;
@@ -170,6 +183,7 @@ export class FlatRouter {
     this.board = board;
     this.cols = board.columns;
     this.underBody = new Uint8Array(LANES.length * (this.cols + 1));
+    this.stretchUnder = new Uint8Array(LANES.length * (this.cols + 1) * 2);
     this.overHole = new Float64Array(LANES.length * (this.cols + 1)).fill(NaN);
     this.used = new Uint8Array(LANES.length * (this.cols + 1));
     this.underPart = new Uint8Array(LANES.length * (this.cols + 1));
@@ -181,6 +195,21 @@ export class FlatRouter {
     for (let lane = 0; lane < LANES.length; lane++) {
       for (let col = 1; col <= this.cols; col++) {
         if (bodies.some((fp) => lineCrosses(fp, col, LANES[lane], col, LANES[lane], MARGIN))) this.underBody[this.node(col, lane)] = 1;
+        for (const down of [0, 1]) {
+          if (down ? lane + 1 >= LANES.length : col + 1 > this.cols) continue;
+          const length = down ? LANES[lane + 1] - LANES[lane] : 1;
+          let under = 0;
+          for (let i = 0; i * ALONG.step <= length + 1e-9; i++) {
+            const t = i * ALONG.step;
+            const x = col + (down ? 0 : t);
+            const y = LANES[lane] + (down ? t : 0);
+            if (!bodies.some((fp) => lineCrosses(fp, x, y, x, y, ALONG.margin))) continue;
+            const pastFirst = t >= ALONG.end;
+            const pastSecond = length - t >= ALONG.end;
+            under |= UNDER_ANY | (pastFirst ? UNDER_PAST_FIRST : 0) | (pastSecond ? UNDER_PAST_SECOND : 0) | (pastFirst && pastSecond ? UNDER_PAST_BOTH : 0);
+          }
+          this.stretchUnder[this.node(col, lane) * 2 + down] = under;
+        }
       }
     }
     for (const [p, q] of lying) {
@@ -238,6 +267,8 @@ export class FlatRouter {
     const a = this.endOf(from);
     const b = this.endOf(to);
     if (!a || !b || a.node === b.node) return undefined;
+    // Out of a rail there is no hole of its own in the lane: nothing of it lies under a body.
+    if (from.kind !== 'hole' && this.underBody[a.node]) return undefined;
     // A rail's wire passes over the other rail's hole in its column: it has to be empty.
     for (const p of [from, to]) if (p.kind === 'rail' && this.over(railHole(otherRail(p.rail), p.col)) === undefined) return undefined;
     // An end in a hole is the wire's own. One in the lane next to a rail lies across that lane,
@@ -319,6 +350,15 @@ export class FlatRouter {
         const lane = this.laneOf(n) + STEP[d][1];
         if (col < minCol || col > this.cols || lane < 0 || lane >= LANES.length) continue;
         const m = this.node(col, lane);
+        // Not on under a body between the two nodes, but for the half pitch next to its own end.
+        const forward = d === 0 || d === 2;
+        const stretch = this.stretchUnder[(forward ? n : m) * 2 + (d < 2 ? 0 : 1)];
+        if (stretch) {
+          const ownN = n === a.node && from.kind === 'hole';
+          const ownM = m === b.node && to.kind === 'hole';
+          const [first, second] = forward ? [ownN, ownM] : [ownM, ownN];
+          if (stretch & (first && second ? UNDER_PAST_BOTH : first ? UNDER_PAST_FIRST : second ? UNDER_PAST_SECOND : UNDER_ANY)) continue;
+        }
         let cost = g + Math.abs(LANES[lane] - LANES[this.laneOf(n)]) + Math.abs(STEP[d][0]) + (turning ? BEND : 0);
         // Its own end in a hole is free, even under the rim of a standing part; nothing else is.
         if (!(m === b.node && to.kind === 'hole')) {

@@ -208,6 +208,73 @@ test('the router passes straight under a lying part, but never along it or bendi
   assert.ok(!along || !along.under.some((p) => pointKey(p) === 'd6'));
 });
 
+test('a flat wire that ends at the rim of a standing part leaves from under it at once', () => {
+  // A lamp over d18 and d20 stands over c19 as well. A wire from c19 can't run on along row c
+  // under its rim: it leaves up the column.
+  const lamp = { shape: 'circle', x: 19, z: 3, r: 1.1 } as const;
+  const legs = new Set(['d18', 'd20']);
+  const router = new FlatRouter(FULL_830, (p: Point) => (legs.has(pointKey(p)) ? undefined : 0.15), [lamp]);
+  const route = router.route(hole(19, 'c'), hole(22, 'c'))!;
+  assert.deepEqual(route.corners.slice(0, 1), [{ col: 19, y: 1 }], JSON.stringify(route.corners));
+
+  // On a board: a lamp, and a microphone, whose body covers the holes round its legs.
+  const boards: [Circuit, typeof FULL_830][] = [
+    [
+      {
+        format: 'circuitplan/circuit@0',
+        title: 'A lamp beside a chip',
+        supplies: [
+          { net: 'VCC', volts: 9 },
+          { net: 'GND', volts: 0 },
+        ],
+        parts: [
+          { ref: 'U1', kind: 'ic', part: 'LF353N' },
+          { ref: 'LA1', kind: 'lamp' },
+          { ref: 'TH1', kind: 'thermistor' },
+        ],
+        nets: [
+          { name: 'VCC', pins: [] },
+          { name: 'GND', pins: ['U1.OUT B', 'LA1.2'] },
+          { name: 'N1', pins: ['LA1.1', 'TH1.2'] },
+          { name: 'N2', pins: ['U1.IN B+', 'U1.V+', 'TH1.1'] },
+        ],
+      },
+      FULL_830,
+    ],
+    [
+      {
+        format: 'circuitplan/circuit@0',
+        title: 'Two microphones',
+        supplies: [
+          { net: 'VCC', volts: 3.3 },
+          { net: 'GND', volts: 0 },
+        ],
+        parts: [
+          { ref: 'TH1', kind: 'thermistor' },
+          { ref: 'R1', kind: 'resistor', value: '220' },
+          { ref: 'MK1', kind: 'microphone' },
+          { ref: 'C1', kind: 'capacitor', value: '10n' },
+          { ref: 'MK2', kind: 'microphone' },
+          { ref: 'TH2', kind: 'thermistor' },
+        ],
+        nets: [
+          { name: 'VCC', pins: ['R1.2', 'C1.1', 'TH2.1'] },
+          { name: 'GND', pins: ['TH1.1', 'MK2.-'] },
+          { name: 'N1', pins: ['C1.2', 'MK2.+'] },
+          { name: 'N2', pins: ['TH1.2', 'MK1.-', 'TH2.2'] },
+          { name: 'N3', pins: ['R1.1', 'MK1.+'] },
+        ],
+      },
+      HALF_400,
+    ],
+  ];
+  for (const [circuit, board] of boards) {
+    const placement = placeCircuit(circuit, catalog, board, { wires: 'flat' });
+    assert.equal(placement.noFlat, undefined, circuit.title);
+    assert.deepEqual(verifyPlacement(circuit, catalog, placement), [], circuit.title);
+  }
+});
+
 test('a part lying over a flat wire says so, and the second check lets a wire pass straight under it only', () => {
   // A resistor lying along a row with a flat wire passing straight under it, up or down a column
   // and on for more than a row past it, on any of the test boards.
