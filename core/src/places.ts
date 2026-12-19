@@ -112,6 +112,26 @@ export function firstPlaces(pieces: Piece[], scale: { x: number; y: number }): {
   return { places, clear: false };
 }
 
+// How much smaller a schematic file may be drawn than its sheet, the same both ways, so that its
+// symbols still have `room` past their own between them, but for the few closest pairs (`spare` of
+// the symbols), which apart() then moves apart by as little as will do. At least `least`.
+export function tighter(pieces: Piece[], scale: { x: number; y: number }, room: { x: number; y: number }, spare: number, least: number): number {
+  const size = pieces.map((p) => roomOf(p));
+  const needs: number[] = [];
+  pieces.forEach((a, i) => {
+    pieces.slice(0, i).forEach((b, j) => {
+      const dx = Math.abs(a.x - b.x) * scale.x;
+      const dy = Math.abs(a.y - b.y) * scale.y;
+      const across = dx > 0 ? ((size[i].w + size[j].w) / 2 + room.x) / dx : Infinity;
+      const down = dy > 0 ? ((size[i].h + size[j].h) / 2 + room.y) / dy : Infinity;
+      needs.push(Math.min(across, down));
+    });
+  });
+  needs.sort((m, n) => n - m);
+  const k = Math.floor(pieces.length * spare);
+  return Math.min(1, Math.max(least, needs[k] ?? least));
+}
+
 // How far a photo is spread out (spread()), and more where the pieces drawn closest together can't
 // all be moved clear of each other at that, up to MOST_SPREAD.
 export function scaleFor(pieces: Piece[], tall: number): { x: number; y: number } {

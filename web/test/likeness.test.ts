@@ -181,7 +181,7 @@ test('while a part of a circuit read from a photo is dragged, the drawing stays 
   }
 });
 
-test('a schematic file is no photo: its parts are drawn as any circuit is', () => {
+test('a netlist has no layout of its own: its parts are drawn as any circuit is', () => {
   const file = 'ne555-astable.cir';
   const c = importSchematic([{ name: file, text: readFileSync(new URL(`fixtures/files/${file}`, root), 'utf8') }], catalog).circuit;
   assert.equal(c.layout?.scale, undefined);

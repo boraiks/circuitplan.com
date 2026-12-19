@@ -72,6 +72,27 @@ const NUMBER_LETTER = 4.6; // .sch-num, 8px
 const NAME_LETTER = 6.6; // .sch-ref, 11px
 const VALUE_LETTER = 7.3; // .sch-value, 12px mono
 
+// Each kind of text: how wide a letter is, how high the letters stand above the line they are
+// written on, and how far below it they go (a value is underlined, 3px under its line), as a browser
+// draws them: a little wider than the letters alone.
+const TEXT = {
+  name: { letter: 6.9, up: 8, down: 1.5 },
+  value: { letter: 7.4, up: 8.6, down: 4 },
+  pin: { letter: 5.5, up: 6.2, down: 1.5 },
+  num: { letter: 5, up: 5.8, down: 1 },
+  terminal: { letter: 7.4, up: 8.6, down: 2.5 }, // .sch-terminal, 12px mono, bold
+  supply: { letter: 6.1, up: 7.2, down: 1.5 }, // .sch-supply, 10px mono
+} as const;
+export type TextKind = keyof typeof TEXT;
+
+// What a piece of text written at `l` takes up.
+export function textBox(text: string, l: Label, kind: TextKind): Box {
+  const { letter, up, down } = TEXT[kind];
+  const wide = text.length * letter;
+  const from = l.anchor === 'start' ? l.x : l.anchor === 'end' ? l.x - wide : l.x - wide / 2;
+  return { minX: from, maxX: from + wide, minY: l.y - up, maxY: l.y + down };
+}
+
 // A long name printed at a wire goes on lines of at most NAME_LINE letters, word by word, so that it
 // doesn't make the drawing much wider than the circuit.
 const NAME_LINE = 16;
@@ -91,6 +112,9 @@ export interface TerminalMark {
   names: string[];
   points: [Pt, Pt];
   out: Pt;
+  // At the end of a stub going up or down, the names are written beside the end, to the right (1)
+  // or the left (-1), instead of past it.
+  beside?: 1 | -1;
 }
 
 export interface Wire {
@@ -826,8 +850,14 @@ function crosses(a: Pt, b: Pt, box: Box): boolean {
   return a.x > box.minX && a.x < box.maxX && Math.max(a.y, b.y) > box.minY && Math.min(a.y, b.y) < box.maxY;
 }
 
-// Where a symbol's name and value are written (as in Schematic.tsx), roughly.
-function labelBoxes(g: PartGeo): Box[] {
+// What a part's name and value take up where they are written (placeLabels).
+export function labelBoxes(g: PartGeo): Box[] {
+  return g.labels ? [textBox(g.name, g.labels.name, 'name'), ...(g.value && g.labels.value ? [textBox(g.value, g.labels.value, 'value')] : [])] : [];
+}
+
+// Where a symbol's name and value usually go, roughly: wires and marks keep clear of there, before
+// they are placed for good (placeLabels).
+function labelSpots(g: PartGeo): Box[] {
   const wide = Math.max(g.name.length, (g.value ?? '').length) * 7;
   if (g.chip) {
     const box = (l: Label, length: number): Box => {
@@ -843,19 +873,36 @@ function labelBoxes(g: PartGeo): Box[] {
   return [{ minX: g.x - wide / 2, maxX: g.x + wide / 2, minY: g.y - 40, maxY: g.y - 14 }];
 }
 
-// Which way a name leaves its pin: straight on, unless it would be written over another part.
-function freeSide(pin: PinGeo, names: string[], parts: PartGeo[]): Pt {
+// Which way a name leaves its pin: straight on, unless it would be written over something there.
+// It is not written over a part, its name or value, a leg, or another such name, nor where the
+// wire from the pin goes on to the nearest other leg of its wire (`towards`). Where every way is
+// taken, the stub is longer.
+// `crowded`: another pin with a name beside this one, too close for names one above the other.
+function freeSide(pin: PinGeo, given: string[], parts: PartGeo[], named: Box[], towards: Pt | undefined, crowded: boolean): { out: Pt; length: number; beside?: 1 | -1; names: string[] } {
   const { at, out } = pin;
-  const wide = 8 + Math.max(...names.map((n) => n.length)) * 7;
-  const hits = (d: Pt) => {
-    const end = { x: at.x + d.x * (50 + wide), y: at.y + d.y * (54 + names.length * 14) };
-    const side = { x: d.x === 0 ? wide / 2 : 0, y: d.y === 0 ? 7 * names.length : 0 };
-    const box = { minX: Math.min(at.x, end.x) - side.x, maxX: Math.max(at.x, end.x) + side.x, minY: Math.min(at.y, end.y) - side.y, maxY: Math.max(at.y, end.y) + side.y };
-    const over = (b: Box) => b.maxX > box.minX && b.minX < box.maxX && b.maxY > box.minY && b.minY < box.maxY;
-    return parts.filter((g) => !g.pins.includes(pin) && [g.box, ...labelBoxes(g)].some(over)).length;
+  const others = parts.flatMap((g) => g.pins.filter((p) => p !== pin));
+  const legs = others.map(legBox);
+  const cost = (names: string[], d: Pt, length: number, beside?: 1 | -1) => {
+    const points: [Pt, Pt] = [at, { x: at.x + d.x * length, y: at.y + d.y * length }];
+    const zone = [...terminalBoxes({ pin: pin.id, names, points, out: d, beside }).map((b) => grow(b, 1.5)), grow(boxOf(points), 2)];
+    const over = (b: Box) => zone.some((z) => b.maxX > z.minX && b.minX < z.maxX && b.maxY > z.minY && b.minY < z.maxY);
+    let c = 10 * parts.filter((g) => [g.box, ...labelSpots(g)].some(over)).length + 6 * legs.filter(over).length + 6 * named.filter(over).length;
+    // Over the end of another leg, it would look joined to it.
+    c += 40 * others.filter((p) => isOn(p.at, points)).length;
+    if (towards && (towards.x - at.x) * d.x + (towards.y - at.y) * d.y > 0) c += 4;
+    return c + (d === out ? 0 : 1) + (length === 50 ? 0 : 2) + (beside ? 2 : 0) + (names === given ? (crowded && names.length > 1 ? 6 : 0) : 2);
   };
-  const ways = [out, { x: out.y, y: -out.x }, { x: -out.y, y: out.x }];
-  return ways.reduce((best, d) => (hits(d) < hits(best) ? d : best));
+  // Two or three short names at one wire may go on one line, where there is no room for them one
+  // above the other.
+  const line = given.join(', ');
+  const forms = given.length > 1 && line.length <= 2 * NAME_LINE ? [given, [line]] : [given];
+  const ways = forms.flatMap((names) =>
+    [out, { x: out.y, y: -out.x }, { x: -out.y, y: out.x }].flatMap((d) =>
+      [50, 30, 80].flatMap((length) => (d.x === 0 ? [undefined, 1, -1] : [undefined]).map((beside) => ({ names, out: d, length, ...(beside ? { beside: beside as 1 | -1 } : {}), cost: cost(names, d, length, beside as 1 | -1 | undefined) }))),
+    ),
+  );
+  const { cost: _, ...best } = ways.reduce((a, b) => (b.cost < a.cost ? b : a));
+  return best;
 }
 
 type Line = [Pt, Pt];
@@ -1098,7 +1145,7 @@ function untangle(circuit: Circuit, parts: PartGeo[], i: number, now: PartGeo, o
     const rank = (net: string) => circuit.nets.findIndex((n) => n.name === net);
     ends.sort((x, y) => rank(x[0]) - rank(y[0]));
     const route = router(all, netOf);
-    for (const x of all) for (const box of labelBoxes(x)) route.avoid(box, 10);
+    for (const x of all) for (const box of labelSpots(x)) route.avoid(box, 10);
     const [p, q] = ends.map(([net, from, to]) => lines(route.between(net, from, to)));
     const length = [...(p ?? []), ...(q ?? [])].reduce((n, [s, t]) => n + Math.abs(s.x - t.x) + Math.abs(s.y - t.y), reach);
     return { crossings: p && q ? p.reduce((n, l) => n + q.filter((m) => across(l, m) || shared(l, m) > 0).length, 0) : 0, length };
@@ -1186,6 +1233,282 @@ function junctions(parts: PartGeo[], netOf: Map<string, string>, wires: { net: s
   return [...dots.values()];
 }
 
+// What the symbol of a part takes up beyond the box wires keep out of: the arrows of an LED and the
+// plus of a polarized capacitor (Symbol in Schematic.tsx), before it is turned.
+const MARKED: Partial<Record<string, Box>> = { led: { minX: -9, maxX: 13, minY: -19, maxY: 10 }, 'capacitor-polarized': { minX: -18, maxX: 5, minY: -19, maxY: 12 } };
+function inkOf(g: PartGeo): Box {
+  const b = g.chip || g.gate || g.symbol ? undefined : MARKED[g.part.kind];
+  if (!b) return g.box;
+  const c = boxOf([rotate({ x: b.minX, y: b.minY }, g.rot), rotate({ x: b.maxX, y: b.maxY }, g.rot)]);
+  return { minX: g.x + c.minX, maxX: g.x + c.maxX, minY: g.y + c.minY, maxY: g.y + c.maxY };
+}
+
+// A pin's leg, from its end to the part's box.
+function legLine(g: PartGeo, p: PinGeo): Line {
+  const { at, out } = p;
+  const reach = out.x > 0 ? at.x - g.box.maxX : out.x < 0 ? g.box.minX - at.x : out.y > 0 ? at.y - g.box.maxY : g.box.minY - at.y;
+  const k = reach > 0 ? Math.min(reach, 40) : 10;
+  return [at, { x: at.x - out.x * k, y: at.y - out.y * k }];
+}
+
+const grow = (b: Box, d: number): Box => ({ minX: b.minX - d, maxX: b.maxX + d, minY: b.minY - d, maxY: b.maxY + d });
+const lineBox = ([a, b]: Line, d: number): Box => grow(boxOf([a, b]), d);
+// How far apart two boxes are, 0 if they touch.
+const apartBy = (a: Box, b: Box) => Math.hypot(Math.max(0, a.minX - b.maxX, b.minX - a.maxX), Math.max(0, a.minY - b.maxY, b.minY - a.maxY));
+
+// Everything drawn that a name or value must not be written over, sorted into squares so that only
+// what is near a spot is looked at. `owner`: the part a box belongs to; `body`: it is the part itself.
+class Ink {
+  private cells = new Map<number, number[]>();
+  private boxes: { box: Box; owner: string; body: boolean }[] = [];
+  private seen: number[] = [];
+  private round = 0;
+  private static SIZE = 40;
+  private static key = (i: number, j: number) => (i + 5000) * 10000 + (j + 5000);
+  add(box: Box, owner = '', body = false): void {
+    const n = this.boxes.push({ box, owner, body }) - 1;
+    this.seen.push(0);
+    const S = Ink.SIZE;
+    for (let i = Math.floor(box.minX / S); i <= Math.floor(box.maxX / S); i++) {
+      for (let j = Math.floor(box.minY / S); j <= Math.floor(box.maxY / S); j++) {
+        const k = Ink.key(i, j);
+        const list = this.cells.get(k);
+        if (list) list.push(n);
+        else this.cells.set(k, [n]);
+      }
+    }
+  }
+  // How many things the box is written over; the body of `own` doesn't count when `inside`.
+  over(box: Box, own: string, inside: boolean): number {
+    const S = Ink.SIZE;
+    this.round++;
+    let n = 0;
+    for (let i = Math.floor(box.minX / S); i <= Math.floor(box.maxX / S); i++) {
+      for (let j = Math.floor(box.minY / S); j <= Math.floor(box.maxY / S); j++) {
+        for (const k of this.cells.get(Ink.key(i, j)) ?? []) {
+          if (this.seen[k] === this.round) continue;
+          this.seen[k] = this.round;
+          const o = this.boxes[k];
+          if (inside && o.body && o.owner === own) continue;
+          const b = o.box;
+          if (b.maxX > box.minX && b.minX < box.maxX && b.maxY > box.minY && b.minY < box.maxY) n++;
+        }
+      }
+    }
+    return n;
+  }
+}
+
+// Room kept between a name or value and anything else.
+const LABEL_ROOM = 1.5;
+// How far apart the lines of a name and the value under it are.
+const LABEL_LINE = 13;
+
+type Written = { label: Label; kind: 'name' | 'value' };
+interface Choice {
+  rank: number;
+  texts: Written[];
+  // Written inside the part's own box, as in the empty corners of an op-amp or the middle of a chip.
+  inside?: boolean;
+}
+
+// The places a part's name and value may go, the usual ones first: above a part lying flat, beside
+// one standing up, beside a transistor's body, and further out after that. A chip's name and value
+// go each at a corner of its box (chipChoices).
+function labelChoices(g: PartGeo, ink: Box): Choice[] {
+  const two = !!g.value;
+  const out: Choice[] = [];
+  const block = (x: number, y: number, anchor: Label['anchor']): Written[] => [{ label: { x, y, anchor }, kind: 'name' }, ...(two ? [{ label: { x, y: y + LABEL_LINE, anchor }, kind: 'value' as const }] : [])];
+  // The line the name is written on, for a block whose bottom (or top) is at y.
+  const ending = (y: number) => (two ? y - TEXT.value.down - LABEL_LINE : y - TEXT.name.down);
+  const starting = (y: number) => y + TEXT.name.up;
+  const middle = g.y + (two ? -3 : 3);
+  const above = (gap: number, dx = 0, anchor: Label['anchor'] = 'middle') => block(g.x + dx, ending(ink.minY - gap), anchor);
+  const below = (gap: number, dx = 0, anchor: Label['anchor'] = 'middle') => block(g.x + dx, starting(ink.maxY + gap), anchor);
+  const beside = (side: 1 | -1, gap: number, dy = 0) => block(side > 0 ? ink.maxX + gap : ink.minX - gap, middle + dy, side > 0 ? 'start' : 'end');
+  const add = (texts: Written[], inside = false) => out.push({ rank: out.length, texts, ...(inside ? { inside } : {}) });
+  const split = (x: number, y: number, anchor: Label['anchor'], vx: number, vy: number, vanchor: Label['anchor']): Written[] => [
+    { label: { x, y, anchor }, kind: 'name' },
+    { label: { x: vx, y: vy, anchor: vanchor }, kind: 'value' },
+  ];
+  const upright = g.rot === 90 || g.rot === 270;
+  const legs = boxOf(g.pins.map((p) => p.at).concat([{ x: ink.minX, y: ink.minY }, { x: ink.maxX, y: ink.maxY }]));
+  // Beside a part lying flat but clear of its legs and their wires: above or below the line they are on.
+  const besideFlat = (side: 1 | -1, gap: number, up: boolean) => {
+    const x = side > 0 ? legs.maxX + gap : legs.minX - gap;
+    return block(x, up ? ending(g.y - 5) : starting(g.y + 5), side > 0 ? 'start' : 'end');
+  };
+  if (g.gate === 'opamp' && !upright) {
+    // In the empty corners of the triangle, as before, then around it.
+    const half = (g.box.maxY - g.box.minY) / 2;
+    add([{ label: { x: g.x + 10, y: g.y - half + 2, anchor: 'start' }, kind: 'name' }, ...(two ? [{ label: { x: g.x + 10, y: g.y + half + 4, anchor: 'start' as const }, kind: 'value' as const }] : [])], true);
+  } else if (g.gate && !upright) {
+    // A gate's name above it and its part number below.
+    add([{ label: { x: g.x, y: g.box.minY - 5, anchor: 'middle' }, kind: 'name' }, ...(two ? [{ label: { x: g.x, y: g.box.maxY + 13, anchor: 'middle' as const }, kind: 'value' as const }] : [])]);
+  }
+  if (g.symbol && !g.gate) {
+    // A transistor and the like: beside its body, where its wires are fewest.
+    for (const gap of [6, 14, 24, 36]) {
+      for (const dy of [0, -5, 23, -18, 36]) for (const side of [1, -1] as const) add(beside(side, gap, dy));
+      for (const dx of [0, -6, 6]) {
+        add(below(gap, dx, dx < 0 ? 'start' : dx > 0 ? 'end' : 'middle'));
+        add(above(gap, dx, dx < 0 ? 'start' : dx > 0 ? 'end' : 'middle'));
+      }
+    }
+  } else if (upright) {
+    for (const gap of [9, 17, 27, 40, 56]) {
+      for (const dy of [0, -13, 13, -26, 26, -40, 40]) {
+        for (const side of [1, -1] as const) add(beside(side, gap, dy));
+        // Between parts close together, the name on one side and the value on the other, each
+        // nearer its own part.
+        if (two && dy === 0 && gap < 20) for (const side of [1, -1] as const) add(split(side > 0 ? ink.maxX + gap : ink.minX - gap, g.y + 3, side > 0 ? 'start' : 'end', side > 0 ? ink.minX - gap : ink.maxX + gap, g.y + 3, side > 0 ? 'end' : 'start'));
+      }
+    }
+    for (const gap of [6, 16]) {
+      for (const side of [1, -1] as const) {
+        add(block(g.x + side * 6, ending(legs.minY - gap), side > 0 ? 'start' : 'end'));
+        add(block(g.x + side * 6, starting(legs.maxY + gap), side > 0 ? 'start' : 'end'));
+      }
+    }
+  } else {
+    for (const gap of [6, 14, 24, 36, 50]) {
+      for (const dx of [0, -10, 10, -20, 20, -32, 32]) {
+        add(above(gap, dx));
+        add(below(gap - 2, dx));
+        // Between parts close together, the name above and the value below, as KiCad has them.
+        if (two && dx === 0 && gap < 20) add(split(g.x, ink.minY - gap - TEXT.name.down, 'middle', g.x, ink.maxY + gap - 2 + TEXT.value.up, 'middle'));
+      }
+      for (const side of [1, -1] as const) for (const up of [true, false]) add(besideFlat(side, gap, up));
+    }
+  }
+  return out;
+}
+
+// The places for a chip's name (`value` false) or value: at a corner of its box, above or below it,
+// further out row by row; at last in the middle of the box.
+function chipChoices(g: PartGeo, value: boolean): Choice[] {
+  const { box } = g;
+  const kind = value ? 'value' : 'name';
+  const out: Choice[] = [];
+  const rows = [0, 1].flatMap((k) => (value ? [{ y: box.maxY + 14 + 14 * k, side: 'bottom' as const }, { y: box.minY - 5 - 14 * k, side: 'top' as const }] : [{ y: box.minY - 5 - 14 * k, side: 'top' as const }, { y: box.maxY + 14 + 14 * k, side: 'bottom' as const }]));
+  const length = (value ? g.value!.length : g.name.length) * TEXT[kind].letter;
+  // Never in line with a leg on that side, however far out: it would seem to be written on its wire.
+  const legs = (side: 'top' | 'bottom') => (g.chip!.sides[side] ?? []).map((p) => [p.at.x - 10, p.at.x + Math.max(10, 6 + String(p.number ?? '').length * TEXT.num.letter)] as const);
+  for (const r of rows) {
+    for (const anchor of ['start', 'end'] as const) {
+      const [from, to] = anchor === 'start' ? [box.minX, box.minX + length] : [box.maxX - length, box.maxX];
+      if (legs(r.side).some(([a, b]) => a < to && b > from)) continue;
+      out.push({ rank: out.length, texts: [{ label: { x: anchor === 'start' ? box.minX : box.maxX, y: r.y, anchor }, kind }] });
+    }
+  }
+  // Inside, between the names on the left and on the right and those at the top and bottom.
+  const sides = g.chip!.sides;
+  const names = (side: Side) => Math.max(0, ...(sides[side] ?? []).map((p) => p.name.length)) * PIN_LETTER;
+  const x = (box.minX + 12 + names('left') + box.maxX - 12 - names('right')) / 2;
+  const y = (box.minY + (sides.top?.length ? 16 : 0) + box.maxY - (sides.bottom?.length ? 16 : 0)) / 2;
+  for (const dy of [0, -14, 14, -28, 28]) out.push({ rank: out.length + 40, texts: [{ label: { x, y: y + (value ? 10 : -4) + dy, anchor: 'middle' }, kind }], inside: true });
+  return out;
+}
+
+// Writes every part's name and value where nothing else is: not over another name or value, a part,
+// a leg, a wire, a mark or a name at a wire, and nearer its own part than any other. Each goes to the
+// first such place among its choices (labelChoices); where there is none, to the one over the fewest
+// things.
+function placeLabels(parts: PartGeo[], wires: Wire[], supplies: SupplyMark[], terminals: TerminalMark[], dots: Pt[]): void {
+  const ink = new Ink();
+  const inks = new Map(parts.map((g) => [g, inkOf(g)] as const));
+  for (const g of parts) {
+    ink.add(inks.get(g)!, g.key, true);
+    for (const p of g.pins) ink.add(lineBox(legLine(g, p), 1), g.key);
+    for (const b of pinTexts(g)) ink.add(b, g.key);
+  }
+  for (const w of wires) for (const l of lines(w.points)) ink.add(lineBox(l, 1));
+  for (const t of terminals) {
+    ink.add(lineBox(t.points, 1));
+    const end = t.points[1];
+    ink.add({ minX: end.x - 4, maxX: end.x + 4, minY: end.y - 4, maxY: end.y + 4 });
+    for (const b of terminalBoxes(t)) ink.add(b);
+  }
+  for (const s of supplies) for (const b of markBoxes(s)) ink.add(b);
+  for (const d of dots) ink.add({ minX: d.x - 4, maxX: d.x + 4, minY: d.y - 4, maxY: d.y + 4 });
+
+  const place = (g: PartGeo, choices: Choice[]): Label[] => {
+    const own = inks.get(g)!;
+    const mine = boxOf(g.pins.map((p) => p.at).concat([{ x: own.minX, y: own.minY }, { x: own.maxX, y: own.maxY }]));
+    let best: { cost: number; choice: Choice } | undefined;
+    for (const choice of choices) {
+      if (best && choice.rank >= best.cost) break;
+      const boxes = choice.texts.map((t) => textBox(t.kind === 'name' ? g.name : g.value!, t.label, t.kind));
+      let cost = choice.rank;
+      for (const b of boxes) cost += 1000 * ink.over(grow(b, LABEL_ROOM), g.key, !!choice.inside);
+      // Nearer another part than its own, it would be read as that one's.
+      if (!choice.inside) {
+        for (const b of boxes) {
+          const near = Math.min(apartBy(b, own), apartBy(b, mine) + 4);
+          if (parts.some((o) => o !== g && o.part !== g.part && apartBy(b, inks.get(o)!) < near - 1)) cost += 300;
+        }
+      }
+      if (!best || cost < best.cost) best = { cost, choice };
+    }
+    const chosen = best!.choice;
+    chosen.texts.forEach((t) => ink.add(textBox(t.kind === 'name' ? g.name : g.value!, t.label, t.kind), g.key));
+    return chosen.texts.map((t) => t.label);
+  };
+  // Chips first, whose names have few places, then the others from the top left.
+  const order = [...parts].sort((a, b) => Number(!a.chip) - Number(!b.chip) || Number(!a.symbol && !a.gate) - Number(!b.symbol && !b.gate) || a.y - b.y || a.x - b.x);
+  for (const g of order) {
+    if (g.chip) {
+      const [name] = place(g, chipChoices(g, false));
+      g.labels = { name, ...(g.value ? { value: place(g, chipChoices(g, true))[0] } : {}) };
+      continue;
+    }
+    const choices = labelChoices(g, inks.get(g)!);
+    const labels = place(g, choices);
+    g.labels = { name: labels[0], ...(labels[1] ? { value: labels[1] } : {}) };
+  }
+}
+
+// What the names and numbers of a chip's pins take up, inside its box and beside its legs (Chip
+// and GateSymbol in Schematic.tsx).
+function pinTexts(g: PartGeo): Box[] {
+  const out: Box[] = [];
+  if (g.chip) {
+    const { box } = g;
+    for (const [side, pins] of Object.entries(g.chip.sides) as [Side, PinGeo[]][]) {
+      for (const p of pins) {
+        const start = { x: p.out.x < 0 ? box.minX : p.out.x > 0 ? box.maxX : p.at.x, y: p.out.y < 0 ? box.minY : p.out.y > 0 ? box.maxY : p.at.y };
+        const inside = { x: start.x - p.out.x * 6, y: start.y - p.out.y * 6 };
+        out.push(textBox(p.name, { x: inside.x, y: inside.y + (side === 'top' ? 9 : side === 'bottom' ? -3 : 3.5), anchor: side === 'left' ? 'start' : side === 'right' ? 'end' : 'middle' }, 'pin'));
+        if (p.number !== undefined) out.push(textBox(String(p.number), { x: (start.x + p.at.x) / 2 + (p.out.y !== 0 ? 5 : 0), y: (start.y + p.at.y) / 2 + (p.out.x !== 0 ? -4 : 3), anchor: p.out.y !== 0 ? 'start' : 'middle' }, 'num'));
+      }
+    }
+  } else if (g.gate) {
+    for (const p of g.pins) {
+      if (p.number === undefined) continue;
+      const at = { x: p.at.x - p.out.x * 8, y: p.at.y - p.out.y * 8 };
+      out.push(textBox(String(p.number), { x: at.x + (p.out.y !== 0 ? 4 : 0), y: at.y + (p.out.x !== 0 ? -4 : 3), anchor: p.out.y !== 0 ? 'start' : 'middle' }, 'num'));
+    }
+  }
+  return out;
+}
+
+// What a name printed at a wire takes up (Terminal in Schematic.tsx).
+export function terminalBoxes(t: TerminalMark): Box[] {
+  return terminalNames(t).map(({ name, at }) => textBox(name, at, 'terminal'));
+}
+
+// Where each name at a wire is written: past the end of its stub, or beside it.
+export function terminalNames(t: TerminalMark): { name: string; at: Label }[] {
+  const b = t.points[1];
+  const across = (i: number) => 4 + (i - (t.names.length - 1) / 2) * 14;
+  if (t.beside) return t.names.map((name, i) => ({ name, at: { x: b.x + t.beside! * 7, y: b.y + across(i), anchor: t.beside! > 0 ? 'start' : 'end' } }));
+  const anchor = t.out.x < 0 ? 'end' : t.out.x > 0 ? 'start' : 'middle';
+  return t.names.map((name, i) => {
+    const line = t.out.y === 0 ? across(i) : t.out.y < 0 ? -8 - (t.names.length - 1 - i) * 14 : 16 + i * 14;
+    return { name, at: { x: b.x + t.out.x * 8, y: b.y + line, anchor } };
+  });
+}
+
 // `drawn`: the student draws it, so every leg is there to be wired and nothing turns by itself.
 // With `power` false, a chip whose leftover pins are only its supply and ground gets no box for
 // them: a small picture keeps its room for the circuit. A part that works either way round and
@@ -1268,25 +1591,44 @@ export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false,
   const named: Box[] = [];
   const namesAt = new Map<string, string[]>();
   for (const { name, pin } of circuit.terminals ?? []) namesAt.set(pin, [...(namesAt.get(pin) ?? []), ...nameLines(name)]);
+  // Where the supply marks will most likely go (below), for the names at wires to keep clear of.
+  const marked = namesAt.size
+    ? circuit.supplies.flatMap((supply) => {
+        const kind = supply.volts > 0 ? 'pos' : supply.volts < 0 ? 'neg' : 'gnd';
+        const label = kind === 'gnd' ? '' : `${supply.volts > 0 ? '+' : ''}${supply.volts}V`;
+        const pins = circuit.nets.find((n) => n.name === supply.net)?.pins.flatMap((id) => pinAt.get(id) ?? []) ?? [];
+        return pins.flatMap((p) => markBoxes({ pin: p.id, at: p.at, kind, label, dir: p.out.y !== 0 ? (p.out.y > 0 ? 1 : -1) : kind === 'pos' ? -1 : 1 }));
+      })
+    : [];
   const terminals = [...namesAt].flatMap(([pin, names]) => {
     const at = pinAt.get(pin);
     if (!at) return [];
-    const out = freeSide(at, names, parts);
-    const end = { x: at.at.x + out.x * 50, y: at.at.y + out.y * 50 };
+    const far = (p: PinGeo) => Math.abs(p.at.x - at.at.x) + Math.abs(p.at.y - at.at.y);
+    const net = netOf.get(pin);
+    const towards = circuit.nets
+      .find((n) => n.name === net)
+      ?.pins.flatMap((id) => (id === pin ? [] : (pinAt.get(id) ?? [])))
+      .reduce<PinGeo | undefined>((best, p) => (best && far(best) <= far(p) ? best : p), undefined);
+    const crowded = [...namesAt.keys()].some((other) => {
+      const p = other !== pin && pinAt.get(other);
+      return !!p && p.out.x === at.out.x && p.out.y === at.out.y && (at.out.x !== 0 ? p.at.x === at.at.x && Math.abs(p.at.y - at.at.y) < 14 * names.length : p.at.y === at.at.y && Math.abs(p.at.x - at.at.x) < 60);
+    });
+    const { out, length, beside, names: written } = freeSide(at, names, parts, [...named, ...marked], towards?.at, crowded);
+    const end = { x: at.at.x + out.x * length, y: at.at.y + out.y * length };
     const points: [Pt, Pt] = [at.at, end];
-    route.take(netOf.get(pin) ?? `~${pin}`, points);
+    const mark: TerminalMark = { pin, names: written, points, out, ...(beside ? { beside } : {}) };
+    route.take(net ?? `~${pin}`, points);
     // Other wires keep clear of the name.
-    const far = { x: end.x + out.x * 32, y: end.y + out.y * 24 };
-    const name = { minX: Math.min(end.x, far.x) - (out.x === 0 ? 14 : 0), maxX: Math.max(end.x, far.x) + (out.x === 0 ? 14 : 0), minY: Math.min(end.y, far.y) - 8 * names.length, maxY: Math.max(end.y, far.y) + 8 * names.length };
+    const name = boxOf(terminalBoxes(mark).flatMap((b) => [{ x: b.minX - 4, y: b.minY - 2 }, { x: b.maxX + 4, y: b.maxY + 2 }]));
     route.avoid(name);
-    named.push(name, legBox({ ...at, at: end, out: { x: -out.x, y: -out.y } }));
-    return [{ pin, names, points, out }];
+    named.push(name, legBox({ ...at, at: end, out: { x: -out.x, y: -out.y } }), lineBox(points, 2));
+    return [mark];
   });
 
   // Supply marks first, so that wires keep clear of them, and of names and values. Plus goes up and
   // the others down, unless that would run back into the part. A mark never lies over a part, a leg,
   // a name or another mark: then it goes straight on from its pin, or the other way.
-  const taken: Box[] = [...parts.flatMap((g) => [g.box, ...labelBoxes(g)]), ...named];
+  const taken: Box[] = [...parts.flatMap((g) => [g.box, ...labelSpots(g)]), ...named];
   // In a circuit read from a photo, a supply the photo drew as a line is drawn as one (railOf), with
   // one mark at its left end.
   const railed = new Set<string>();
@@ -1346,7 +1688,9 @@ export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false,
       route.avoid({ minX: p.at.x - 14, maxX: p.at.x + 14, minY: Math.min(p.at.y, end) + 1, maxY: Math.max(p.at.y, end) - 1 });
     }
   }
-  for (const g of parts) for (const box of labelBoxes(g)) route.avoid(box, 10);
+  for (const g of parts) for (const box of labelSpots(g)) route.avoid(box, 10);
+  // Wires keep clear of the numbers beside the legs of chips, too.
+  for (const g of parts) if (g.chip || g.gate) for (const box of pinTexts(g)) if (!meets(box, g.box, 0)) route.avoid(box, 10);
 
   for (const net of circuit.nets) {
     const pins = net.pins.flatMap((id) => pinAt.get(id) ?? []);
@@ -1390,11 +1734,9 @@ export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false,
     ...wires,
     ...terminals.map((t) => ({ net: netOf.get(t.pin) ?? '', points: t.points })),
   ]);
+  placeLabels(parts, wires, supplies, terminals, dots);
 
-  const all = [...parts.flatMap((g) => [g.box, ...g.pins.map((p) => ({ minX: p.at.x, maxX: p.at.x, minY: p.at.y, maxY: p.at.y }))]), ...terminals.map(({ points: [, e], out, names }) => {
-    const wide = 8 + Math.max(...names.map((n) => n.length)) * 7;
-    return { minX: e.x + Math.min(0, out.x * wide), maxX: e.x + Math.max(0, out.x * wide), minY: e.y - names.length * 7, maxY: e.y + names.length * 7 };
-  }), ...rails.flatMap((r) => [...markBoxes(r.mark), ...r.wires.flatMap((w) => w.points.map((p) => ({ minX: p.x, maxX: p.x, minY: p.y, maxY: p.y })))])];
+  const all = [...parts.flatMap((g) => [g.box, ...g.pins.map((p) => ({ minX: p.at.x, maxX: p.at.x, minY: p.at.y, maxY: p.at.y }))]), ...terminals.flatMap(terminalBoxes), ...rails.flatMap((r) => [...markBoxes(r.mark), ...r.wires.flatMap((w) => w.points.map((p) => ({ minX: p.x, maxX: p.x, minY: p.y, maxY: p.y })))])];
   const margin = VIEW_MARGIN;
   const view = all.length === 0 ? { minX: 0, maxX: 0, minY: 0, maxY: 0 } : {
     minX: Math.min(...all.map((b) => b.minX)) - margin,

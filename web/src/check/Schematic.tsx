@@ -3,7 +3,7 @@ import { isPhone } from '../phone.ts';
 import type { RefObject } from 'react';
 import type { Gate as GateKind } from '../../../core/src/catalog.ts';
 import { partsIn } from './arrange.ts';
-import { byPartNumber, GATE_REACH, markBoxes } from './schematic.ts';
+import { byPartNumber, GATE_REACH, labelBoxes, terminalNames } from './schematic.ts';
 import type { Box, Drawing, PartGeo, PinGeo, Pt, SupplyMark, TerminalMark } from './schematic.ts';
 import { distanceTo, OVER_LINE, UNDER_BUTTONS, usePaper } from './paper.ts';
 import type { Paper } from './paper.ts';
@@ -51,15 +51,20 @@ interface Props {
   cover?: RefObject<HTMLElement | null>;
   // The view is closer than all of the paper, or not any more.
   onZoomed?: (zoomed: boolean) => void;
+  // The photo is shown beside the drawing: there the two are compared whole, so on a bigger screen
+  // the drawing does not start closer, however small its names.
+  beside?: boolean;
 }
 
 const GRID = 10;
 const snap = (v: number) => Math.round(v / GRID) * GRID;
 
-// A part with its legs, and a little room around it.
+// A part with its legs, its name and its value, and a little room around it: a ring drawn there
+// goes round its name, never through it.
 function around(g: PartGeo, room: number): { x: number; y: number; width: number; height: number } {
-  const xs = [g.box.minX, g.box.maxX, ...g.pins.map((p) => p.at.x)];
-  const ys = [g.box.minY, g.box.maxY, ...g.pins.map((p) => p.at.y)];
+  const texts = labelBoxes(g);
+  const xs = [g.box.minX, g.box.maxX, ...g.pins.map((p) => p.at.x), ...texts.flatMap((b) => [b.minX, b.maxX])];
+  const ys = [g.box.minY, g.box.maxY, ...g.pins.map((p) => p.at.y), ...texts.flatMap((b) => [b.minY, b.maxY])];
   const [x, y] = [Math.min(...xs) - room, Math.min(...ys) - room];
   return { x, y, width: Math.max(...xs) + room - x, height: Math.max(...ys) + room - y };
 }
@@ -466,72 +471,25 @@ export function DeviceDrawing({ g }: { g: PartGeo }) {
 
 export function Terminal({ t }: { t: TerminalMark }) {
   const [a, b] = t.points;
-  const anchor = t.out.x < 0 ? 'end' : t.out.x > 0 ? 'start' : 'middle';
   return (
     <g>
       <path d={`M${a.x} ${a.y}L${b.x} ${b.y}`} />
       <circle cx={b.x} cy={b.y} r={3} className="sch-fill" />
-      {t.names.map((name, i) => {
-        // Several names are stacked, beside the end or away from it.
-        const line = t.out.y === 0 ? 4 + (i - (t.names.length - 1) / 2) * 14 : t.out.y < 0 ? -8 - (t.names.length - 1 - i) * 14 : 16 + i * 14;
-        return (
-          <text key={i} className="sch-terminal" x={b.x + t.out.x * 8} y={b.y + line} textAnchor={anchor}>
-            {name}
-          </text>
-        );
-      })}
+      {/* Several names are stacked, beside the end or away from it (terminalNames). */}
+      {terminalNames(t).map(({ name, at }, i) => (
+        <text key={i} className="sch-terminal" x={at.x} y={at.y} textAnchor={at.anchor}>
+          {name}
+        </text>
+      ))}
     </g>
   );
 }
 
-// A transistor's name goes where the fewest wires, marks and other parts are.
-function transistorName(drawing: Drawing, g: PartGeo): { x: number; y: number; anchor: 'start' | 'end' | 'middle' } {
-  const wide = Math.max(g.name.length, (g.value ?? '').length) * 8;
-  const { minX, maxX, minY, maxY } = g.box;
-  const spots = [
-    ...[g.y - 3, g.y - 8, g.y + 20].map((y) => ({ x: maxX + 6, y, anchor: 'start' as const })),
-    ...[g.y - 3, g.y - 8, g.y + 20].map((y) => ({ x: minX - 6, y, anchor: 'end' as const })),
-    ...[maxY + 14, minY - 18].flatMap((y) => [
-      { x: g.x, y, anchor: 'middle' as const },
-      { x: g.x - 6, y, anchor: 'start' as const },
-      { x: g.x + 6, y, anchor: 'end' as const },
-    ]),
-  ];
-  const busy = (s: (typeof spots)[number]) => {
-    const x0 = s.anchor === 'start' ? s.x : s.anchor === 'end' ? s.x - wide : s.x - wide / 2;
-    const [x1, y0, y1] = [x0 + wide, s.y - 11, s.y + 17];
-    const over = (a: Pt, b: Pt) => Math.max(a.x, b.x) > x0 && Math.min(a.x, b.x) < x1 && Math.max(a.y, b.y) > y0 && Math.min(a.y, b.y) < y1;
-    let n = 0;
-    for (const line of [...drawing.wires, ...drawing.terminals]) line.points.slice(1).forEach((p, i) => (n += over(line.points[i], p) ? 2 : 0));
-    for (const o of drawing.parts) if (o !== g && over({ x: o.box.minX, y: o.box.minY - 3 }, { x: o.box.maxX, y: o.box.maxY })) n += 2;
-    for (const p of g.pins) if (over(p.at, { x: p.at.x - p.out.x * 10, y: p.at.y - p.out.y * 10 })) n += 2;
-    for (const b of drawing.supplies.flatMap(markBoxes)) if (over({ x: b.minX, y: b.minY }, { x: b.maxX, y: b.maxY })) n += 2;
-    return n;
-  };
-  return spots.reduce((best, s) => (busy(s) < busy(best) ? s : best));
-}
-
-// Then its name goes underneath.
-const wiperUp = (g: PartGeo) => g.symbol === 'potentiometer' && g.pins.some((p) => p.name === 'W' && p.out.y < 0);
-
-// One part, or one piece of a chip, with its name and value.
-export function PartSymbol({ g, drawing }: { g: PartGeo; drawing: Drawing }) {
-  const vertical = g.rot === 90 || g.rot === 270;
-  const side = vertical && !g.chip ? labelSide(drawing, g) : 1;
-  const half = { x: (g.box.maxX - g.box.minX) / 2, y: (g.box.maxY - g.box.minY) / 2 };
-  const beside = { x: g.x + side * (g.gate ? half.x + 6 : ['resistor', 'inductor', 'thermistor'].includes(g.part.kind) ? 20 : g.part.kind === 'photoresistor' ? 28 : 25), y: g.y - 3, anchor: side > 0 ? ('start' as const) : ('end' as const) };
-  const name = g.chip
-    ? (g.labels?.name ?? { x: g.box.minX, y: g.box.minY - 5, anchor: 'start' as const })
-    : byPartNumber(g.symbol)
-    ? transistorName(drawing, g)
-    : vertical
-      ? beside
-      : g.gate === 'opamp'
-        ? { x: g.x + 10, y: g.y - half.y + 2, anchor: 'start' as const }
-        : { x: g.x, y: g.gate ? g.y - half.y - 5 : wiperUp(g) ? g.y + 22 : g.y - 31, anchor: 'middle' as const };
-  const valueY = g.gate && !vertical ? g.y + half.y + (g.gate === 'opamp' ? 4 : 13) : name.y + 13;
-  // A chip's value has a place of its own, below the box.
-  const value = (g.chip && g.labels?.value) || { x: name.x, y: valueY, anchor: name.anchor };
+// One part, or one piece of a chip, with its name and value where the drawing put them, clear of
+// everything else (placeLabels in schematic.ts).
+export function PartSymbol({ g }: { g: PartGeo; drawing?: Drawing }) {
+  const name = g.labels?.name ?? { x: g.x, y: g.box.minY - 5, anchor: 'middle' as const };
+  const value = g.labels?.value ?? { x: name.x, y: name.y + 13, anchor: name.anchor };
   return (
     <>
       {g.chip ? (
@@ -561,32 +519,6 @@ export function PartSymbol({ g, drawing }: { g: PartGeo; drawing: Drawing }) {
   );
 }
 
-// For an upright part, put its label on whichever side has fewer wires and parts in the way.
-export function labelSide(drawing: Drawing, g: PartGeo): 1 | -1 {
-  const busy = (dir: 1 | -1) => {
-    const x0 = dir > 0 ? g.x + 8 : g.x - 58;
-    const x1 = x0 + 50;
-    const y0 = g.y - 16;
-    const y1 = g.y + 16;
-    const inBox = (p: Pt) => p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1;
-    let n = 0;
-    for (const w of drawing.wires) {
-      for (let i = 1; i < w.points.length; i++) {
-        const a = w.points[i - 1];
-        const b = w.points[i];
-        const steps = 8;
-        for (let k = 0; k <= steps; k++) if (inBox({ x: a.x + ((b.x - a.x) * k) / steps, y: a.y + ((b.y - a.y) * k) / steps })) n++;
-      }
-    }
-    for (const o of drawing.parts) if (o !== g && o.box.maxX > x0 && o.box.minX < x1 && o.box.maxY > y0 && o.box.minY < y1) n += 10;
-    // Where the label of an upright part on the left usually is.
-    if (dir < 0) for (const o of drawing.parts) if (o !== g && !o.chip && o.rot % 180 === 90 && o.x < g.x && o.x + 58 > x0 && Math.abs(o.y - g.y) < 28) n += 10;
-    for (const b of drawing.supplies.flatMap(markBoxes)) if (b.maxX > x0 && b.minX < x1 && b.maxY > y0 && b.minY < y1) n += 10;
-    return n;
-  };
-  return busy(1) <= busy(-1) ? 1 : -1;
-}
-
 // Legs with their letter beside them on a drawing of one's own: those of a transistor and the like,
 // which only the letter tells apart, the wiper of a potentiometer and the middle of a switch.
 const lettered = (g: PartGeo): PinGeo[] =>
@@ -604,6 +536,11 @@ export function LegLetter({ p }: { p: PinGeo }) {
 // How big the drawing is on a phone when a part is asked about, in pixels for each of its units: its
 // values are 12 units high.
 const READABLE = 1;
+// On a bigger screen, a drawing whose names (11 units high) would be smaller than SMALL_NAME pixels
+// with all of it shown, as a long schematic file's are, starts closer, its names READABLE_NAME pixels.
+const NAME_SIZE = 11;
+const SMALL_NAME = 8;
+const READABLE_NAME = 9.5;
 // And at most this much closer than all of it.
 const CLOSEST = 12;
 
@@ -615,7 +552,7 @@ const ABOVE_PANEL = 16;
 // Two taps this close in time are one double tap.
 const DOUBLE_TAP_MS = 320;
 
-export function Schematic({ drawing, selection, connecting, connectFrom, asked, bring, badges, onSelect, onPickPin, onMove, paper, onWire, onToggle, onBox, legName, cover, onZoomed }: Props) {
+export function Schematic({ drawing, selection, connecting, connectFrom, asked, bring, badges, onSelect, onPickPin, onMove, paper, onWire, onToggle, onBox, legName, cover, onZoomed, beside }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   // A part that is moved makes the paper bigger when it is dropped.
   const [held, setHeld] = useState<{ x: number; y: number; w: number; h: number }>();
@@ -666,10 +603,26 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
   }, [paper]);
   // How far the view is moved up, so that what is being changed is above a panel over the paper.
   const [lift, setLift] = useState(0);
-  const w = held?.w ?? (base.maxX - base.minX) / zoom;
-  const h = held?.h ?? (base.maxY - base.minY) / zoom;
+  // How big the drawing's place is on the screen. Closer than all of it, the view fills that place,
+  // not only the drawing's own shape: a long drawing shows what is above and below the part too.
+  const [place, setPlace] = useState<{ w: number; h: number }>();
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!el || paper) return;
+    const measure = () => setPlace((was) => (was && was.w === el.clientWidth && was.h === el.clientHeight ? was : { w: el.clientWidth, h: el.clientHeight }));
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [paper]);
+  const scaled = !paper && zoom > 1 && place && place.w > 0 && place.h > 0 ? zoom * Math.min(place.w / (base.maxX - base.minX), place.h / (base.maxY - base.minY)) : 0;
+  const w = held?.w ?? (scaled ? place!.w / scaled : (base.maxX - base.minX) / zoom);
+  const h = held?.h ?? (scaled ? place!.h / scaled : (base.maxY - base.minY) / zoom);
   // Fully zoomed out, the view always follows the drawing (so a newly added part shows).
-  const sight = zoom === 1 ? { x: (base.minX + base.maxX) / 2, y: (base.minY + base.maxY) / 2 } : centre;
+  // Closer than all of it, the view keeps to the drawing: a part near its edge, asked about, is not
+  // shown with empty paper beside it. On paper the view goes anywhere on the sheet.
+  const within = (v: number, lo: number, hi: number, half: number) => (hi - lo <= 2 * half ? (lo + hi) / 2 : Math.min(hi - half, Math.max(lo + half, v)));
+  const sight = zoom === 1 ? { x: (base.minX + base.maxX) / 2, y: (base.minY + base.maxY) / 2 } : paper ? centre : { x: within(centre.x, base.minX, base.maxX, w / 2), y: within(centre.y, base.minY, base.maxY, h / 2) };
   const view = held ?? { x: sight.x, y: sight.y + lift };
   useEffect(() => onZoomed?.(zoom > 1), [zoom > 1]);
 
@@ -704,7 +657,9 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
 
   // Zoomed in, the view goes along with the questions.
   const chosen = selection?.kind === 'part' ? (selection.key ?? selection.ref) : undefined;
-  const ask = drawing.parts.find((g) => g.key === asked) ?? (!paper && isPhone() ? drawing.parts.find((g) => g.key === chosen) : undefined);
+  // So does it with the part being changed, on a phone, or where the names are too small to read.
+  const small = !!place && place.w > 0 && place.h > 0 && NAME_SIZE * Math.min(place.w / (base.maxX - base.minX), place.h / (base.maxY - base.minY)) < SMALL_NAME;
+  const ask = drawing.parts.find((g) => g.key === asked) ?? (!paper && (isPhone() || (small && !beside)) ? drawing.parts.find((g) => g.key === chosen) : undefined);
   const [askX, askY] = [ask?.x, ask?.y];
   useEffect(() => {
     if (askX !== undefined && askY !== undefined) setCentre({ x: askX, y: askY });
@@ -714,27 +669,31 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
     if (brought) setCentre({ x: brought.x, y: brought.y });
   }, [bring?.n]);
 
-  // A big drawing is too small to read on a phone: the part asked about or being changed is shown
-  // close up there, with what is around it. The whole drawing comes back when all are done.
+  // A big drawing is too small to read on a phone, and a long one even on a bigger screen: the part
+  // asked about or being changed is shown close up there, with what is around it, and the view goes
+  // along with the questions. The whole drawing comes back when all are done, or with Fit; once the
+  // student has zoomed, the zoom is theirs.
   const span = { w: base.maxX - base.minX, h: base.maxY - base.minY };
   const part = ask && { w: ask.box.maxX - ask.box.minX, h: ask.box.maxY - ask.box.minY };
   useEffect(() => {
     const el = svgRef.current;
-    if (!el || paper || zoomed.current || !isPhone()) return;
+    if (!el || paper || zoomed.current) return;
     if (!part) return setZoom(1);
+    const phone = isPhone();
     const closer = () => {
       if (zoomed.current || !el.clientHeight) return;
       const fitted = Math.min(el.clientWidth / span.w, el.clientHeight / span.h);
       const whole = Math.min(el.clientWidth / (part.w + 90), el.clientHeight / (part.h + 50));
-      const to = Math.min(READABLE, whole) / fitted;
+      if (!phone && (beside || fitted * NAME_SIZE >= SMALL_NAME)) return setZoom(1);
+      const to = Math.min(phone ? READABLE : READABLE_NAME / NAME_SIZE, whole) / fitted;
       // All of it, when it is only a little smaller than that.
-      setZoom(to < 1.45 ? 1 : Math.min(CLOSEST, to));
+      setZoom(to < (phone ? 1.45 : 1.15) ? 1 : Math.min(CLOSEST, to));
     };
     closer();
     const watch = new ResizeObserver(closer);
     watch.observe(el);
     return () => watch.disconnect();
-  }, [ask?.key, part?.w, part?.h, span.w, span.h, paper]);
+  }, [ask?.key, part?.w, part?.h, span.w, span.h, paper, beside]);
 
   // On a phone the panel for what is being changed rises over the paper: the view moves up so that
   // the part, or the leg a wire starts from, stays in sight above it, and comes back down after.
@@ -871,7 +830,7 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
     if (panning) {
       e.preventDefault();
       if (zoom === 1) return;
-      drag.current = { x: e.clientX, y: e.clientY, cx: centre.x, cy: centre.y, moved: false };
+      drag.current = { x: e.clientX, y: e.clientY, cx: sight.x, cy: sight.y, moved: false };
       svgRef.current!.setPointerCapture(e.pointerId);
       return;
     }
@@ -918,7 +877,7 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
       }
     }
     if (zoom === 1) return;
-    drag.current = { x: e.clientX, y: e.clientY, cx: centre.x, cy: centre.y, moved: false };
+    drag.current = { x: e.clientX, y: e.clientY, cx: sight.x, cy: sight.y, moved: false };
     (e.target as Element).setPointerCapture?.(e.pointerId);
   };
   const onPointerMove = (e: React.PointerEvent) => {

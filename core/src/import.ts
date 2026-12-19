@@ -7,7 +7,7 @@
 import type { Catalog } from './catalog.ts';
 import { KICAD5, readKicad } from './kicad.ts';
 import { readLtspice } from './ltspice.ts';
-import { checkReading, ReadingError } from './reading.ts';
+import { checkReading, fileLayout, ReadingError } from './reading.ts';
 import type { ReadingResult } from './reading.ts';
 import { isModelFile, isNetlistFile, readSpice } from './spice.ts';
 import { mainsNote } from './files.ts';
@@ -26,6 +26,11 @@ export { decodeText, isSchematicFile, LARGEST_FILE, SCHEMATIC_FILES } from './fi
 const stem = (name: string) => name.replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '');
 
 export type FileKind = 'LTspice' | 'KiCad' | 'SPICE';
+
+// Schematic units to one of a sheet's own. A KiCad resistor is 7.62 mm from leg to leg, as ours is 60:
+// its 1.27 mm grid is our 10. LTspice draws op-amps and transistors closer together than ours need,
+// so its 16-step grid is two of our steps, 20.
+const SHEET_UNIT = { KiCad: 10 / 1.27, LTspice: 1.25 };
 
 // Left: parts of the file that were left out because their legs aren't known. The circuit can't be
 // built as drawn until the student adds them.
@@ -63,8 +68,11 @@ export function importSchematic(files: OpenedFile[], catalog: Catalog): ReadingR
     const name = result.circuit.nets.some((n) => n.name === 'GND') ? 'GND0' : 'GND';
     result = { ...result, circuit: { ...result.circuit, nets: [...result.circuit.nets, { name, pins: [] }], supplies: [...result.circuit.supplies, { net: name, volts: 0 }] } };
   }
-  // A file is no photo: its parts are drawn as any circuit's are, not after where they sat in it.
-  if (result.circuit.layout?.scale) {
+  // A schematic keeps its own layout: its parts where they are on its sheet, as big as there
+  // (fileLayout). A netlist has none: its parts are drawn as any circuit's are.
+  if (from !== 'SPICE' && result.circuit.layout) {
+    result = { ...result, circuit: { ...result.circuit, layout: fileLayout(result.circuit.layout, result.circuit.parts, catalog, read.size, SHEET_UNIT[from]) } };
+  } else if (result.circuit.layout?.scale) {
     const { scale: _, ...layout } = result.circuit.layout;
     result = { ...result, circuit: { ...result.circuit, layout } };
   }

@@ -469,6 +469,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
               connectFrom={joining?.from}
               asked={typed?.key ?? asked?.key ?? turningKey}
               bring={bring}
+              beside={!!photo && shownViews === 'both'}
               badges={partPins.length === 2 && partPins.every((p) => !p.name) ? partPins.map((p) => p.pin) : undefined}
               onSelect={select}
               onPickPin={ed.pickPin}

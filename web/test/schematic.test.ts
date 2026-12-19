@@ -69,7 +69,8 @@ test('a supply mark is never drawn over a part, a leg or another mark', () => {
       .filter((f) => /\.(asc|kicad_sch|cir|net)$/.test(f))
       .map((f): [string, Circuit] => [f, importSchematic([{ name: f, text: readFileSync(new URL(`fixtures/files/${f}`, root), 'utf8') }], catalog).circuit]),
   ];
-  assert.ok(circuits.reduce((n, [, c]) => n + drawSchematic(c, catalog).supplies.length, 0) > 40);
+  // Enough marks to go by, though a file that draws a supply as a line has it drawn as one, with one mark.
+  assert.ok(circuits.reduce((n, [, c]) => n + drawSchematic(c, catalog).supplies.length, 0) >= 35);
   for (const [name, circuit] of circuits) assert.deepEqual(clashes(drawSchematic(circuit, catalog)), [], name);
 });
 

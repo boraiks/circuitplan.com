@@ -16,7 +16,7 @@ import { isPower } from './chip-units.ts';
 import { isUnnamed, resolveDevices, symbolOf } from './devices.ts';
 import type { DeviceSymbol, Drawn } from './devices.ts';
 import { isLogicChip, isObject, isVoltRange, labelAgrees, labelNames, listed, markedPart, matchPart, nearNote, nearPart, normCode, normNet, normRef, otherName, sameName, shortFor, text, usualChip } from './naming.ts';
-import { firstPlaces, onGrid, scaleFor, sideCounts } from './places.ts';
+import { firstPlaces, onGrid, scaleFor, sideCounts, tighter } from './places.ts';
 import type { Piece, Room } from './places.ts';
 import { powerFor } from './power.ts';
 import { groupSymbols, isGateName } from './symbols.ts';
@@ -1013,4 +1013,84 @@ function layoutFrom(parts: WholePart[], entries: Map<string, CatalogEntry>, unit
     if (sides) (layout.sides ??= {})[part.ref] = sides;
   }
   return layout;
+}
+
+// How much room a sheet drawn smaller than it is (tighter) keeps between its symbols past their own,
+// for their names, values and wires; and how much smaller it may be drawn at most.
+const SHEET_ROOM = { x: 30, y: 20 };
+const SHEET_LEAST = 0.5;
+
+// A schematic file's own layout, which a file reader gives as a photo's: each part where it is on
+// the sheet, `unit` schematic units to a unit of the file (KiCad's millimetres, LTspice's steps), the
+// same both ways, so that its symbols are about as big as on the sheet; smaller where the sheet leaves
+// more room between them than ours need, so that it is easier to read. Symbols that would still be on
+// top of each other are moved apart by as little as will do (firstPlaces). `size`: how much of the
+// sheet 0 to 1000 across and down is (spreadOver in wires.ts). The drawing finds the places again from
+// `seen` and `scale` (photoOf in web/src/check/schematic.ts), which is how it knows to draw a supply
+// the file draws as a line as one, and to keep each part where it was whichever other part is moved.
+export function fileLayout(layout: SchematicLayout, parts: Part[], catalog: Catalog, size: { width: number; height: number }, unit: number): SchematicLayout {
+  const scale = { x: (size.width / 1000) * unit, y: (size.height / 1000) * unit };
+  if (!(scale.x > 0) || !(scale.y > 0) || !layout.seen) return layout;
+  // Parts on the sheet's grid are a whole number of grid steps apart: once the part of a step they
+  // all share is taken off, each is on ours (the reader rounds places to whole thousandths, which
+  // is less than a step off).
+  const seen = Object.entries(layout.seen).flatMap(([, spots]) => spots);
+  const share = (u: 'x' | 'y') => {
+    let [c, s] = [0, 0];
+    for (const p of seen) {
+      const turn = ((p[u] * scale[u]) / 10) * 2 * Math.PI;
+      c += Math.cos(turn);
+      s += Math.sin(turn);
+    }
+    return c || s ? (Math.atan2(s, c) / (2 * Math.PI)) * 10 : 0;
+  };
+  const [dx, dy] = [share('x') / scale.x, share('y') / scale.y];
+  const moved: NonNullable<SchematicLayout['seen']> = Object.fromEntries(Object.entries(layout.seen).map(([ref, spots]) => [ref, spots.map((p) => ({ x: p.x - dx, y: p.y - dy }))]));
+  // The pieces as the drawing makes them out (photoOf), so that it finds the same places.
+  const pieces: (Piece & { ref: string; unit?: number })[] = [];
+  for (const part of parts) {
+    const spots = moved[part.ref] ?? [];
+    const units = layout.units?.[part.ref];
+    if (units?.length) units.forEach((u, i) => spots[i] && pieces.push({ ref: part.ref, unit: u.unit, ...spots[i], room: u.gate ? 'gate' : 'chip' }));
+    else if (spots.length) {
+      const symbol = layout.symbols?.[part.ref];
+      const rot = layout.parts[part.ref]?.rot;
+      const room: Room = symbol && symbol !== 'display' ? 'gate' : part.kind === 'ic' ? 'chip' : rot === 90 || rot === 270 ? 'upright' : 'flat';
+      const entry = part.part ? catalog.entry(part.part) : undefined;
+      pieces.push({ ref: part.ref, ...spots[0], room, ...(entry && room === 'chip' ? { sides: sideCounts(entry.pins, layout.sides?.[part.ref], entry.family === 'controller') } : {}) });
+    }
+  }
+  // A sheet that leaves more room between its parts than ours need is drawn smaller, the same both
+  // ways, so that it is bigger on the screen and all its parts are where they were to each other. The
+  // few that then come too close are moved apart.
+  const f = tighter(pieces, scale, SHEET_ROOM, 0.1, SHEET_LEAST);
+  [scale.x, scale.y] = [scale.x * f, scale.y * f];
+  // Where a few can't all be moved clear of each other (our chips take more room than some sheets
+  // give them), the whole sheet is drawn a little bigger, as little as will do.
+  const first = firstPlaces(pieces, scale);
+  let places = first.places;
+  for (const more of first.clear ? [] : [1.15, 1.3, 1.5, 1.75, 2]) {
+    const bigger = { x: scale.x * more, y: scale.y * more };
+    const tried = firstPlaces(pieces, bigger);
+    if (!tried.clear) continue;
+    [places, scale.x, scale.y] = [tried.places, bigger.x, bigger.y];
+    break;
+  }
+  const out: SchematicLayout = { ...layout, parts: { ...layout.parts }, seen: moved, scale };
+  if (layout.units) out.units = { ...layout.units };
+  pieces.forEach((p, i) => {
+    const at = places[i];
+    if (p.unit === undefined) {
+      out.parts[p.ref] = { ...out.parts[p.ref], ...at };
+      return;
+    }
+    out.units![p.ref] = out.units![p.ref].map((u) => (u.unit === p.unit ? { ...u, ...at } : u));
+  });
+  // A chip drawn piece by piece is in the middle of its pieces.
+  for (const [ref, units] of Object.entries(out.units ?? {})) {
+    if (!units.length) continue;
+    const mid = { x: units.reduce((s, u) => s + u.x, 0) / units.length, y: units.reduce((s, u) => s + u.y, 0) / units.length };
+    out.parts[ref] = { ...out.parts[ref], x: Math.round(mid.x / 10) * 10, y: Math.round(mid.y / 10) * 10 };
+  }
+  return out;
 }
