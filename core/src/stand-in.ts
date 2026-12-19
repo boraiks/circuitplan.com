@@ -1,5 +1,5 @@
-// A gate, an op-amp, a transistor or an SCR drawn with a part the catalog doesn't have (or with none) can
-// be built with a verified one of the same kind. The student chooses: it is a different part, and
+// A gate, an op-amp, a transistor, an SCR or a regulator drawn with a part the catalog doesn't have (or
+// with none) can be built with a verified one of the same kind. The student chooses: it is a different part, and
 // the circuit may behave a little differently.
 
 import type { Catalog, CatalogEntry, Gate } from './catalog.ts';
@@ -14,9 +14,11 @@ import { powerFor } from './power.ts';
 export interface Missing {
   // As printed: "TL072".
   part: string;
-  // One of the two: a gate or op-amp, or a transistor of some kind or an SCR.
+  // One of the three: a gate or op-amp, a transistor of some kind or an SCR, or a box with the
+  // legs of a regulator.
   gate?: Gate;
   symbol?: DeviceSymbol;
+  regulator?: true;
   refs: string[];
   // Units drawn with nothing but the supply pins of the same chip (U1C beside U1A and U1B): they go
   // with the chip that takes the place of the others.
@@ -36,9 +38,11 @@ export function missingChips(c: Circuit, catalog: Catalog): Missing[] {
     if (p.kind !== 'ic' || (p.part && catalog.entry(p.part))) continue;
     const gate = c.layout?.units?.[p.ref]?.[0].gate;
     const symbol = c.layout?.symbols?.[p.ref];
-    if (!gate && !(symbol && THREE_LEGS.has(symbol))) continue;
-    const key = `${p.part ?? ''}|${gate ?? symbol}`;
-    const group = groups.get(key) ?? { part: p.part ?? '', ...(gate ? { gate } : { symbol }), refs: [], choices: [] };
+    const regulator = !gate && !symbol && !!regulatorBox(pinsOf(c, p.ref));
+    if (!gate && !(symbol && THREE_LEGS.has(symbol)) && !regulator) continue;
+    // Each regulator by itself: its legs have the names its own box gives them.
+    const key = regulator ? `|regulator|${p.ref}` : `${p.part ?? ''}|${gate ?? symbol}`;
+    const group = groups.get(key) ?? { part: p.part ?? '', ...(gate ? { gate } : regulator ? { regulator } : { symbol }), refs: [], choices: [] };
     group.refs.push(p.ref);
     groups.set(key, group);
   }
@@ -52,6 +56,7 @@ export function missingChips(c: Circuit, catalog: Catalog): Missing[] {
   }
   return [...groups.values()]
     .map((g) => {
+      if (g.regulator) return { ...g, choices: regulatorsFor(c, catalog, g.refs[0], g.part) };
       const some = catalog.entries().filter((e) => fits(c, g, e));
       const rank = (e: CatalogEntry) => (g.gate && g.gate !== 'opamp' ? inputsOf(e) * 2 : 0) + (e.usual ? 0 : 1);
       return { ...g, refs: g.refs.sort(compareRefs), choices: some.sort((x, y) => rank(x) - rank(y)).slice(0, MOST_CHOICES) };
@@ -60,7 +65,72 @@ export function missingChips(c: Circuit, catalog: Catalog): Missing[] {
 }
 
 // The circuit with the chosen part in place of the missing one.
-export const buildWith = (c: Circuit, catalog: Catalog, m: Missing, id: string): Circuit => (m.gate ? standIn(c, catalog, m.refs, id, m.power).circuit : swapChip(c, m.refs, id));
+export const buildWith = (c: Circuit, catalog: Catalog, m: Missing, id: string): Circuit =>
+  m.gate ? standIn(c, catalog, m.refs, id, m.power).circuit : m.regulator ? asRegulator(c, catalog, m.refs[0], id) : swapChip(c, m.refs, id);
+
+// What the legs of a box say it is, where there are three and they are a regulator's: where the
+// voltage comes in, where it goes out, and its ground or, on one that can be set, the leg it is set from.
+type Leg = 'in' | 'out' | 'ground' | 'adjust';
+const LEG: Record<Leg, RegExp> = { in: /^(VI|VIN|UIN|IN|INPUT|I)$/, out: /^(VO|VOUT|UOUT|OUT|OUTPUT|O)$/, ground: /^(GND|GROUND|COM|COMMON|G|0V)$/, adjust: /^(ADJ|ADJUST|A)$/ };
+
+export function regulatorBox(names: string[]): Map<string, Leg> | undefined {
+  if (names.length !== 3) return undefined;
+  const legs = new Map<string, Leg>();
+  for (const name of names) {
+    const leg = (Object.keys(LEG) as Leg[]).find((l) => LEG[l].test(name.toUpperCase().replace(/[^A-Z0-9]/g, '')));
+    if (leg) legs.set(name, leg);
+  }
+  const drawn = new Set(legs.values());
+  return drawn.size === 3 && drawn.has('in') && drawn.has('out') ? legs : undefined;
+}
+
+const legPin = (e: CatalogEntry, leg: Leg) =>
+  e.pins.find((p) => (leg === 'in' ? p.type === 'supply' || p.type === 'negative-supply' : leg === 'out' ? p.type === 'output' : leg === 'ground' ? p.type === 'ground' : p.type === 'terminal'));
+
+// More of these, as they differ in what they put out.
+const MOST_REGULATORS = 6;
+
+// The 78xx and 79xx first, the big ones before the small: they are what a kit has.
+const common = (e: CatalogEntry) => (/7[89]\d\d/.test(e.id) ? 0 : /7[89]L\d\d/.test(e.id) ? 1 : 2);
+
+// The regulators with those three legs that can stand where this one is drawn: made for the side of
+// ground its input is on and for the voltage that comes in. A voltage printed at the box or on its
+// output wire leaves only those that make it; with none, one for each voltage, the lowest first.
+function regulatorsFor(c: Circuit, catalog: Catalog, ref: string, printed: string): CatalogEntry[] {
+  const legs = regulatorBox(pinsOf(c, ref))!;
+  const netAt = (leg: Leg) => c.nets.find((n) => n.pins.some((p) => p.startsWith(`${ref}.`) && legs.get(p.slice(ref.length + 1)) === leg));
+  const vin = c.supplies.find((s) => s.net === netAt('in')?.name)?.volts;
+  const said = [printed, netAt('out')?.name ?? ''].map((t) => /^\+?(\d+(?:\.\d+)?)\s*V\b/i.exec(t.trim())?.[1]).find(Boolean);
+  const third: Leg = [...legs.values()].includes('adjust') ? 'adjust' : 'ground';
+  const some = catalog.entries().filter((e) => {
+    if (e.family !== 'regulator' || e.pins.length !== 3 || !legPin(e, 'in') || !legPin(e, 'out') || !legPin(e, third)) return false;
+    if ((legPin(e, 'in')!.type === 'negative-supply') !== (vin !== undefined && vin < 0)) return false;
+    if (vin === undefined || vin === 0) return true;
+    const range = e.limits?.supplyVolts;
+    return (e.outputVolts === undefined || Math.abs(e.outputVolts) < Math.abs(vin)) && (!range || (Math.abs(vin) >= range.min && Math.abs(vin) <= range.max));
+  }).sort((x, y) => common(x) - common(y));
+  const made = said ? some.filter((e) => Math.abs(e.outputVolts ?? 0) === Number(said)) : [];
+  if (made.length) return made.slice(0, MOST_CHOICES);
+  const each = some.filter((e, i) => some.findIndex((x) => x.outputVolts === e.outputVolts) === i);
+  return each.sort((x, y) => Math.abs(x.outputVolts ?? 0) - Math.abs(y.outputVolts ?? 0)).slice(0, MOST_REGULATORS);
+}
+
+// The drawn box as the chosen regulator: every leg under the name that part gives it.
+function asRegulator(c: Circuit, catalog: Catalog, ref: string, id: string): Circuit {
+  const entry = catalog.entry(id)!;
+  const legs = regulatorBox(pinsOf(c, ref))!;
+  const move = (pin: string) => {
+    const leg = pin.startsWith(`${ref}.`) ? legs.get(pin.slice(ref.length + 1)) : undefined;
+    return leg ? `${ref}.${legPin(entry, leg)!.name}` : pin;
+  };
+  return {
+    ...c,
+    parts: c.parts.map((p) => (p.ref === ref ? { ...p, part: id } : p)),
+    nets: c.nets.map((n) => ({ ...n, pins: n.pins.map(move) })),
+    ...(c.terminals ? { terminals: c.terminals.map((t) => ({ ...t, pin: move(t.pin) })) } : {}),
+    ...(c.doubts ? { doubts: c.doubts.map((d) => ({ ...d, pins: [move(d.pins[0]), move(d.pins[1])] as [string, string], ...(d.away ? { away: d.away.map(move) } : {}) })) } : {}),
+  };
+}
 
 // The names a drawn unit gives the supply pins of its chip.
 const SUPPLY_PIN = /^(V[+-]|VCC|VDD|VSS|VEE|GND)$/i;

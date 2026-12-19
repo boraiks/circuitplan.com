@@ -32,6 +32,9 @@ import type { Spot } from './seen.ts';
 import { UndoRedo } from './UndoRedo.tsx';
 import { useEditor } from './useEditor.ts';
 
+// Drawn with no part number: "transistor", or a regulator's box left blank or marked only "5V".
+const noNumber = (m: { part: string; regulator?: true }) => isUnnamed(m.part) || (!!m.regulator && !/\d{3}|[A-Z]\d{2}/i.test(m.part));
+
 // Problems the student fixes by typing a value, in the list of missing values.
 const VALUE_ISSUES = new Set(['MISSING_VALUE', 'BAD_VALUE']);
 
@@ -517,13 +520,13 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
         )}
 
         {!editing && missing.map((m) => (
-          <div key={m.refs.join()} className="choice" role="group" aria-label={`Instead of ${m.part}`}>
+          <div key={m.refs.join()} className="choice" role="group" aria-label={`Instead of ${m.part || 'the regulator'}`}>
             <div>
-              <strong>{isUnnamed(m.part) ? `Which ${m.part} is ${listed(m.refs)}?` : `${m.part} isn't in our parts list`}</strong>
+              <strong>{noNumber(m) ? `Which ${m.regulator ? 'regulator' : m.part} is ${listed(m.refs)}?` : `${m.part} isn't in our parts list`}</strong>
               <div>
-                {isUnnamed(m.part)
+                {noNumber(m)
                   ? 'Your schematic has no part number. Pick the one you have: each type has its own leg order.'
-                  : m.symbol
+                  : m.symbol || m.regulator
                     ? 'You can build it with one of the same kind. It is a different part, so it may behave differently.'
                     : 'You can build it with a chip that does the same job. It is a different chip, so it may behave differently.'}
               </div>

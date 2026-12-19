@@ -19,6 +19,7 @@ import { isLogicChip, isObject, isVoltRange, labelAgrees, labelNames, listed, ma
 import { firstPlaces, onGrid, scaleFor, sideCounts, tighter } from './places.ts';
 import type { Piece, Room } from './places.ts';
 import { powerFor } from './power.ts';
+import { regulatorBox } from './stand-in.ts';
 import { groupSymbols, isGateName } from './symbols.ts';
 import type { DrawnUnit } from './symbols.ts';
 import { capacitorValue, DECIMAL_COMMA, parseValue, resistorValue, UNIT } from './values.ts';
@@ -519,6 +520,7 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
       } else {
         if (part.partNumber) out.part = part.partNumber;
         if (part.partNumber) unknown.set(part.partNumber, [...(unknown.get(part.partNumber) ?? []), ref]);
+        else if (regulatorBox([...new Set(ends.map((e) => e.label))])) flag(`No part number was read for ${ref}. Its legs are those of a voltage regulator, and each type has its own leg order, so pick the one you have.`);
         else flag(`No part number was read for ${ref}, so it can't be built until you add one.`);
       }
       if (part.unsure && part.partNumber) flag(`The part number of ${ref} was hard to read (read as ${part.partNumber}). Check it.`);
