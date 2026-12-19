@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createCatalog } from '../src/catalog.ts';
 import type { Circuit } from '../src/circuit.ts';
+import { isMainsNote } from '../src/files.ts';
 import { decodeText, importSchematic, ImportError } from '../src/import.ts';
 import { libraryId, parseSexpr, partOf, readKicad, spiceValue, voltsInName } from '../src/kicad.ts';
 import { readLtspice } from '../src/ltspice.ts';
@@ -229,6 +230,7 @@ test('files that are not one schematic are turned away with a reason', () => {
   fails([{ name: 'a.asc', text: TIMER_ASC }, { name: 'b.asc', text: TIMER_ASC }], /one schematic at a time/);
   fails([{ name: 'a.asc', text: 'hello' }], /doesn't look like an LTspice schematic/);
   fails([{ name: 'a.kicad_sch', text: 'EESchema Schematic File Version 4' }], /KiCad 5 or older/);
+  fails([{ name: 'a.sch', text: 'EESchema Schematic File Version 4' }], /KiCad 5 or older/);
   fails([{ name: 'a.kicad_sch', text: '(kicad_sch (version 1)' }], /couldn't be read/);
   fails([{ name: 'a.kicad_sch', text: '(kicad_sch (version 20231120) (lib_symbols))' }], /no parts/);
 });
@@ -607,6 +609,124 @@ test('names KiCad and SPICE write: rescued libraries, SPICE values, model names'
   assert.equal(libraryId('Regulator_Linear:LM317_TO-220'), 'Regulator_Linear:LM317_TO-220');
   assert.deepEqual(['1UF', '10NF', '100pF', '1MEG', '1Meg', '1g', '1M', '4k7', '2.2u'].map(spiceValue), ['1u', '10n', '100p', '1M', '1M', '1G', '1M', '4k7', '2.2u']);
   assert.deepEqual(['Q2N2222', 'QBC547', 'LM317_TO-220', 'LM7805_TO220', 'QUAD', 'BC547', '2N3904'].map(partOf), ['2N2222', 'BC547', 'LM317', 'LM7805', 'QUAD', 'BC547', '2N3904']);
+  // KiCad 5 rescued symbols of any library, someone's own too.
+  assert.equal(libraryId('GluecksraD-rescue:R-!Goody'), '!Goody:R');
+  assert.equal(libraryId('GluecksraD-rescue:SW_Push_Dual-!Goody'), '!Goody:SW_Push_Dual');
+  assert.equal(libraryId('GluecksraD-rescue:Conn_01x01_Female-Connector'), 'Connector:Conn_01x01_Female');
+});
+
+// --- what more real files taught (GitHub hobby projects, KiCad 6 to 10) ---
+
+test('a KiCad relay whose pins carry only numbers is read from its drawing', () => {
+  // As KiCad's G5LE-1 and SANYOU_SRD: the coil on the left, the contact that moves (1) at the
+  // bottom, the one it rests on drawn filled (4), the one it is pulled to (3). Pin 6 is on the same
+  // place as pin 1, as in the G5V-1.
+  const relay = klib('Relay:G5LE-1', [
+    [
+      kpin('passive', 5.08, -7.62, 90, '', '1'),
+      kpin('passive', 5.08, -7.62, 90, '', '6'),
+      kpin('passive', -5.08, -7.62, 90, '', '2'),
+      kpin('passive', 7.62, 7.62, 270, '', '3'),
+      kpin('passive', 2.54, 7.62, 270, '', '4'),
+      kpin('passive', -5.08, 7.62, 270, '', '5'),
+      '(polyline (pts (xy 2.54 5.08) (xy 2.54 2.54) (xy 3.175 3.175) (xy 2.54 3.81)) (stroke (width 0) (type default)) (fill (type outline)))',
+      '(polyline (pts (xy 5.08 -2.54) (xy 3.175 3.81)) (stroke (width 0.508) (type default)) (fill (type none)))',
+    ],
+  ]);
+  const loads = ([['R1', 'DRIVE', 30], ['R2', 'LAMP', 50], ['R3', 'IDLE', 70]] as const).flatMap(([ref, net, x]) => [ksym('demo:R', ref, '1k', x, 53.81), klabel(net, x, 50), klabel('GND', x, 57.62)]);
+  const sch = ksch([relay, RES], [ksym('Relay:G5LE-1', 'K1', 'G5LE-1', 100, 100), klabel('+5V', 94.92, 92.38), klabel('DRIVE', 94.92, 107.62), klabel('+5V', 105.08, 107.62), klabel('LAMP', 107.62, 92.38), klabel('IDLE', 102.54, 92.38), ...loads]);
+  const { reading } = readKicad(sch, 'relay', catalog);
+  assert.deepEqual(netNamed(reading, '+5V'), ['K1.COIL', 'K1.COM1']);
+  assert.deepEqual(netNamed(reading, 'DRIVE'), ['K1.COIL', 'R1']);
+  assert.deepEqual(netNamed(reading, 'LAMP'), ['K1.NO1', 'R2']);
+  assert.deepEqual(netNamed(reading, 'IDLE'), ['K1.NC1', 'R3']);
+  // Built with the relay from the parts list, every wire is there.
+  const { circuit, notes } = importSchematic([{ name: 'relay.kicad_sch', text: sch }], catalog);
+  const net = (name: string) => circuit.nets.find((n) => n.name === name)?.pins.filter((p) => p.startsWith('K1')).sort();
+  assert.deepEqual(net('+5V'), ['K1.COIL1', 'K1.COM1']);
+  assert.deepEqual(net('DRIVE'), ['K1.COIL2']);
+  assert.deepEqual(net('LAMP'), ['K1.NO1']);
+  assert.deepEqual(net('IDLE'), ['K1.NC1']);
+  assert.ok(!notes.some((n) => /end of the relay|two COM/.test(n)), notes.join(' | '));
+});
+
+test("KiCad symbols from someone's own library, and a chip drawn as an op-amp that the parts list doesn't have", () => {
+  const sch = ksch(
+    [two('GluecksraD-rescue:R-!Goody', '(property "Reference" "R")'), two('!Goody:ELKO', '(property "Reference" "C")'), two('own:T491C226K006AT', '(property "Reference" "C")'), klib('Amplifier_Audio:TDA2030', [[kpin('input', -7.62, 2.54, 0, '+', '1'), kpin('input', -7.62, -2.54, 0, '-', '2'), kpin('power_in', -2.54, -7.62, 90, 'V-', '3'), kpin('output', 7.62, 0, 180, '~', '4'), kpin('power_in', -2.54, 7.62, 270, 'V+', '5')]])],
+    [ksym('GluecksraD-rescue:R-!Goody', 'R1', '1,2k', 0, 0), ksym('!Goody:ELKO', 'C1', '47uF', 20, 0), ksym('own:T491C226K006AT', 'C2', 'T491C226K006AT', 40, 0), ksym('Amplifier_Audio:TDA2030', 'U1', 'TDA2030', 80, 0), kwire(0, 3.81, 80, 3.81)],
+  );
+  const read = readKicad(sch, 'own', catalog);
+  const part = (ref: string) => read.reading.parts.find((p) => p.ref === ref);
+  // The references' letters say what the plain ones are; ELKO is German for an electrolytic.
+  assert.deepEqual([part('R1')?.kind, part('C1')?.kind, part('C1')?.value], ['resistor', 'capacitor-polarized', '47u']);
+  // A symbol named for one part is that part, whatever its letter.
+  assert.deepEqual([part('C2')?.kind, part('C2')?.partNumber], ['ic', 'T491C226K006AT']);
+  assert.deepEqual([part('U1')?.gate, part('U1')?.partNumber], ['opamp', 'TDA2030']);
+  const { notes } = importSchematic([{ name: 'own.kicad_sch', text: sch }], catalog);
+  assert.ok(notes.some((n) => n.includes('(TDA2030) is not in our parts list')));
+  assert.ok(!notes.some((n) => n.includes('U1 is an op-amp with no part number')));
+});
+
+test('KiCad: a chip whose value is a word, a tactile switch, and a wire named with a line over it', () => {
+  // Ben Eater's clock module, as drawn by someone: the OR chip's value is "OR", its symbol the part.
+  const or = klib('4x_or:CD74AC32E', [[kpin('input', 0, 0, 180, '1A', '1'), kpin('input', 0, -2.54, 180, '1B', '2'), kpin('output', 0, -5.08, 180, '1Y', '3')]]);
+  const tact = klib('8BitCPU:TactileSwitch', [[kpin('passive', -5.08, 0, 0, '~', '1'), kpin('passive', 5.08, 0, 180, '~', '4')]], '(property "Reference" "S")');
+  const sch = ksch(
+    [or, tact, RES],
+    [
+      ksym('4x_or:CD74AC32E', 'U3', 'OR', 50, 50), klabel('A', 50, 50), klabel('B', 50, 52.54),
+      ksym('8BitCPU:TactileSwitch', 'S1', 'TactileSwitch', 80, 50), klabel('A', 74.92, 50), klabel('clk', 85.08, 50),
+      // KiCad's ~{clk} is clk with a line over it: another wire.
+      ksym('demo:R', 'R1', '1k', 20, 53.81), klabel('clk', 20, 50), klabel('~{clk}', 20, 57.62),
+      ksym('demo:R', 'R2', '1k', 30, 53.81), klabel('~{clk}', 30, 50), klabel('B', 30, 57.62),
+    ],
+  );
+  const read = readKicad(sch, 'clock', catalog);
+  const part = (ref: string) => read.reading.parts.find((p) => p.ref === ref);
+  assert.equal(part('U3')?.partNumber, 'CD74AC32E');
+  assert.equal(part('S1')?.kind, 'button');
+  assert.deepEqual(netNamed(read.reading, 'clk'), ['R1', 'S1.4']);
+  assert.deepEqual(netNamed(read.reading, 'clk_BAR'), ['R1', 'R2']);
+});
+
+test("KiCad's SW_SPDT: the contact that moves is B, drawn alone, not C", () => {
+  const spdt = klib('Switch:SW_SPDT', [[kpin('passive', 5.08, 2.54, 180, 'A', '1'), kpin('passive', -5.08, 0, 0, 'B', '2'), kpin('passive', 5.08, -2.54, 180, 'C', '3')]]);
+  // Turned, as the debouncing switch of a clock module: its common goes to ground.
+  const sch = ksch([spdt, RES, power('GND')], [ksym('Switch:SW_SPDT', 'SW1', 'SW_SPDT', 50, 50, 90), ksym('power:GND', '#PWR1', 'GND', 50, 55.08), klabel('TRIG', 47.46, 44.92), klabel('RESET', 52.54, 44.92), ksym('demo:R', 'R1', '1k', 20, 53.81), klabel('TRIG', 20, 50), klabel('RESET', 20, 57.62)]);
+  const { reading } = readKicad(sch, 'spdt', catalog);
+  assert.deepEqual(netNamed(reading, 'GND'), ['SW1.COM']);
+  assert.deepEqual(netNamed(reading, 'TRIG'), ['R1', 'SW1.1']);
+  assert.deepEqual(netNamed(reading, 'RESET'), ['R1', 'SW1.3']);
+  const { circuit } = importSchematic([{ name: 'spdt.kicad_sch', text: sch }], catalog);
+  assert.ok(circuit.nets.find((n) => n.name === 'GND')?.pins.includes('SW1.COM'));
+  // A DIP switch of one only opens and closes.
+  const dip = klib('Switch:SW_DIP_x01', [[kpin('passive', -7.62, 0, 0, '~', '1'), kpin('passive', 7.62, 0, 180, '~', '2')]]);
+  assert.equal(readKicad(ksch([dip], [ksym('Switch:SW_DIP_x01', 'SW1', 'SW_DIP_x01', 0, 0)]), 'dip', catalog).reading.parts[0].kind, 'switch');
+});
+
+test('KiCad values as people type them, and a part with both legs on one wire', () => {
+  const bt = klib('Device:Battery_Cell', [[kpin('passive', 0, 5.08, 270, '+', '1'), kpin('passive', 0, -5.08, 90, '-', '2')]]);
+  const pot = klib('Device:R_Potentiometer_US', [[kpin('passive', 0, 3.81, 270, '1', '1'), kpin('passive', 2.54, 0, 180, '2', '2'), kpin('passive', 0, -3.81, 90, '3', '3')]]);
+  // A button of four legs, two of them wired to nothing.
+  const sw = klib('Switch:SW_Push_Dual', [[kpin('passive', -5.08, 0, 0, '1', '1'), kpin('passive', 5.08, 0, 180, '2', '2'), kpin('passive', -5.08, -5.08, 0, '3', '3'), kpin('passive', 5.08, -5.08, 180, '4', '4')]]);
+  const sch = ksch(
+    [bt, pot, sw, two('Device:C'), power('GND')],
+    [
+      ksym('Device:Battery_Cell', 'BT1', '5V DC', 0, 0), klabel('TOP', 0, -5.08), ksym('power:GND', '#PWR1', 'GND', 0, 5.08),
+      ksym('Device:R_Potentiometer_US', 'RV1', 'R_Pot', 30, 0), klabel('TOP', 30, -3.81), klabel('MID', 32.54, 0), ksym('power:GND', '#PWR2', 'GND', 30, 3.81),
+      ksym('Device:C', 'C1', '225k/2.2uF', 50, 0), klabel('MID', 50, -3.81), ksym('power:GND', '#PWR3', 'GND', 50, 3.81),
+      // A capacitor from ground to ground, as drawn in a real amplifier.
+      ksym('Device:C', 'C2', '100n', 70, 0), ksym('power:GND', '#PWR4', 'GND', 70, -3.81), ksym('power:GND', '#PWR5', 'GND', 70, 3.81),
+      ksym('Switch:SW_Push_Dual', 'SW1', 'SW_Push_Dual', 100, 0), klabel('TOP', 94.92, 0), klabel('MID', 105.08, 0),
+    ],
+  );
+  const { circuit, notes } = importSchematic([{ name: 'values.kicad_sch', text: sch }], catalog);
+  const value = (ref: string) => circuit.parts.find((p) => p.ref === ref)?.value;
+  assert.deepEqual([value('BT1'), value('RV1'), value('C1')], ['5V', undefined, '2.2u']);
+  assert.ok(!circuit.parts.some((p) => p.ref === 'C2'));
+  assert.ok(notes.some((n) => n.includes('Both legs of C2 are on the same wire, so it does nothing. It was left out.')));
+  assert.ok(!notes.some((n) => n.includes('one leg too many')), notes.join(' | '));
+  assert.ok(!validateCircuit(circuit, catalog).some((i) => i.code === 'UNCONNECTED_PIN' || (i.code === 'MISSING_VALUE' && i.ref === 'BT1')));
 });
 
 test('LTspice: odd part names, simulation elements and blocks are told apart', () => {
@@ -628,6 +748,8 @@ test('LTspice: odd part names, simulation elements and blocks are told apart', (
   assert.ok(read.flags.some((f) => f.startsWith('The simulation elements bv (B1), sw (S1) have no part')));
   assert.ok(read.flags.some((f) => f.startsWith('The block myblock (X1) is a schematic of its own')));
   assert.ok(!read.flags.some((f) => f.includes('bv.asy') || f.includes('sw.asy')), 'no symbol file is asked for');
+  // A switch a source works is often a button.
+  assert.ok(read.flags.some((f) => f.endsWith('If S1 stands for a button or a switch, add one on the next screen.')));
 });
 
 test("LTspice's NE555 is read pin by pin, and a VSS with no source is an open end", () => {
@@ -879,4 +1001,244 @@ test('a netlist: M is milli and MEG is mega, as the simulator reads them, and it
   const values = Object.fromEntries(read.reading.parts.map((p) => [p.ref, p.value]));
   assert.deepEqual(values, { R1: '10m', R2: '1M', R3: '4.7k', C1: '100nF', C2: '1u', C3: '.1' });
   assert.deepEqual(read.flags, []);
+});
+
+test('a file that runs from mains, or switches it, is said to, and one that only carries a relay that could is not', () => {
+  const said = (name: string, text: string) => importSchematic([{ name, text }], catalog).notes.find(isMainsNote);
+  const relay = klib('Relay:G5Q-1', [[kpin('passive', 0, 3.81, 270, '~', '1'), kpin('passive', 0, -3.81, 90, '~', '2')]], '(property "Description" "Relay, 250VAC 10A")');
+  const sheet = (body: string[]) => ksch([RES, relay], [ksym('demo:R', 'R1', '1k', 0, 0), ksym('demo:R', 'R2', '2k', 0, 20), ...body]);
+  assert.equal(said('relay.kicad_sch', sheet([])), undefined, 'a library description is not the sheet');
+  assert.match(said('lamp.kicad_sch', sheet(['(text "230V AC" (at 0 40 0))'])) ?? '', /"230V AC".*Mains can kill/);
+  assert.ok(said('psu.cir', '* Transfomerless power supply\nV1 a 0 5\nR1 a b 1k\nR2 b 0 1k\n.end\n'));
+  assert.equal(said('plain.cir', '* divider\nV1 a 0 12\nR1 a b 1k\nR2 b 0 1k\n.end\n'), undefined);
+});
+
+// --- real LTspice files and netlists (circuitplan-tests/ltspice) ---
+
+// A symbol of one's own for one op-amp of an LM358, as libraries for LTspice draw it: no value,
+// the part in its SpiceModel, and the inputs the other way up from LTspice's opamp2.
+const LM358_ASY = ['Version 4', 'SymbolType CELL', 'SYMATTR Prefix X', 'SYMATTR SpiceModel LM358', 'PIN -32 80 NONE 0', 'PINATTR PinName In-', 'PIN -32 48 NONE 0', 'PINATTR PinName In+', 'PIN 32 64 NONE 0', 'PINATTR PinName OUT', 'PIN 0 32 NONE 0', 'PINATTR PinName V+', 'PIN 0 96 NONE 0', 'PINATTR PinName V-'].join('\n');
+
+test("an LTspice op-amp drawn with a symbol of one's own is read by the names of its pins", () => {
+  // A follower: the output is tied back to In-, the input comes in on In+ across R1.
+  const asc = ['Version 4.1', 'SHEET 1 880 680', 'SYMBOL MyLib\\\\OpAmp\\\\LM358 0 0 R0', 'SYMATTR InstName U1', 'FLAG -32 80 OUT', 'FLAG 32 64 OUT', 'FLAG -32 48 IN', 'FLAG 0 32 VCC', 'FLAG 0 96 0', 'SYMBOL voltage 200 0 R0', 'SYMATTR InstName V1', 'SYMATTR Value 9', 'FLAG 200 16 VCC', 'FLAG 200 96 0', 'SYMBOL res 284 -16 R0', 'SYMATTR InstName R1', 'SYMATTR Value 10k', 'FLAG 300 0 IN', 'FLAG 300 80 0'].join('\n');
+  const { circuit, notes } = importSchematic([{ name: 'follower.asc', text: asc }, { name: 'LM358.asy', text: LM358_ASY }], catalog);
+  assert.equal(circuit.parts.find((p) => p.ref === 'U1')?.part, 'LM358P');
+  assert.ok(!notes.some((n) => n.includes("Couldn't tell which pin")), notes.join('\n'));
+  assert.deepEqual(connectivity(circuit), ['R1 U1.IN1+', 'U1.IN1- U1.OUT1', 'R1 U1.V-', 'U1.V+'].sort());
+  assert.deepEqual(validateCircuit(circuit, catalog), []);
+
+  // LTspice's older universal op-amp has the pins of the newer one.
+  const universal = ['Version 4', 'SHEET 1 880 680', 'SYMBOL OpAmps\\\\UniversalOpAmp 0 0 R0', 'SYMATTR InstName U2', 'FLAG -32 16 P', 'FLAG -32 -16 N', 'FLAG 32 0 O', 'FLAG 0 -32 VP', 'FLAG 0 32 VN'].join('\n');
+  const { reading } = readLtspice(universal, 'universal');
+  assert.deepEqual(['P', 'N', 'O', 'VP', 'VN'].map((l) => netNamed(reading, l)), [['U2.+'], ['U2.-'], ['U2.out'], ['U2.V+'], ['U2.V-']]);
+});
+
+test('an LTspice source with an AC amplitude in its second value is a signal, not a wire', () => {
+  // V3 is 0 V with "AC 1 0" for a frequency sweep, as LTspice writes the input of a filter.
+  const asc = ['Version 4', 'SHEET 1 880 680', 'SYMBOL voltage 0 -64 R0', 'SYMATTR InstName V3', 'SYMATTR Value 0', 'SYMATTR Value2 AC 1 0', 'FLAG 0 -48 VI', 'FLAG 0 32 0', res('R1', 200, 0), 'FLAG 200 0 VI', 'FLAG 200 80 0'].join('\n');
+  const read = readLtspice(asc, 'filter');
+  assert.ok(!read.notes.some((n) => n.includes('0 V source')), read.notes.join('\n'));
+  assert.deepEqual(read.reading.nets.find((n) => n.label === 'VI')?.marks, ['V3 signal source']);
+  assert.deepEqual(netNamed(read.reading, 'GND'), ['R1']);
+});
+
+test('LTspice: .param on the sheet gives a value, a swept one does not, and an emptied value is no voltage', () => {
+  const asc = [
+    'Version 4',
+    'SHEET 1 880 680',
+    res('R1', 0, 0),
+    'SYMATTR Value {res}',
+    'SYMBOL cap 184 0 R0',
+    'SYMATTR InstName C1',
+    'SYMATTR Value {cap}',
+    'SYMBOL voltage 400 0 R0',
+    'SYMATTR InstName V1',
+    'SYMATTR Value {vcc}',
+    'FLAG 400 16 VCC',
+    'FLAG 400 96 0',
+    'SYMBOL voltage 600 0 R0',
+    'SYMATTR InstName V2',
+    'SYMATTR Value ""',
+    'TEXT 0 300 Left 2 !.param res=4.7k cap=1n\\n.param vcc=5V',
+    'TEXT 0 340 Left 2 !.step dec param cap 1p 10u 1',
+    'TEXT 0 380 Left 2 ;.param res=1k is a comment',
+  ].join('\n');
+  const read = readLtspice(asc, 'params');
+  assert.equal(read.reading.parts.find((p) => p.ref === 'R1')?.value, '4.7k');
+  assert.equal(read.reading.parts.find((p) => p.ref === 'C1')?.value, undefined);
+  assert.ok(read.flags.some((f) => f.startsWith('The value of C1 ({cap}) is a parameter')));
+  assert.deepEqual(read.reading.supplies, [{ label: 'VCC', volts: 5 }]);
+  assert.ok(read.flags.some((f) => f.startsWith('The source V2 has no voltage in the file')));
+});
+
+test('LTspice: a symbol whose folder has spaces is named with them; a big plain capacitor may be electrolytic; _Q is Q with a line over it', () => {
+  const spaced = ['Version 4.1', 'SHEET 1 880 680', 'SYMBOL My\\ parts\\ \\ lib\\\\timer 0 0 R0', 'SYMATTR InstName X1', res('R1', 200, 0), 'FLAG 200 0 A', 'FLAG 200 80 0'].join('\n');
+  const { left } = importSchematic([{ name: 'spaced.asc', text: spaced }], catalog);
+  assert.ok(left.some((n) => n.includes('symbol My parts  lib\\timer (X1)') && n.includes('lib\\sym\\My parts  lib ')), left.join('\n'));
+
+  const caps = ['Version 4', 'SHEET 1 880 680', 'SYMBOL cap 0 0 R0', 'SYMATTR InstName C1', 'SYMATTR Value 470µ', 'SYMBOL cap 100 0 R0', 'SYMATTR InstName C2', 'SYMATTR Value 100n', 'SYMBOL polcap 200 0 R0', 'SYMATTR InstName C3', 'SYMATTR Value 10µ'].join('\n');
+  const read = readLtspice(caps, 'caps');
+  assert.deepEqual(read.notes.filter((n) => n.includes('electrolytic')), ['C1 is drawn as a plain capacitor. Capacitors this big are usually electrolytic: if it is, make it one on the next screen and check which leg is +.']);
+
+  // A D flip-flop of a CD4013B wired to divide by two: D to _Q.
+  const FLOP = ['Version 4', 'SymbolType CELL', 'SYMATTR Value CD4013B', 'SYMATTR Prefix X', 'SYMATTR Description D-type flip-flop with set and reset', 'PIN 0 0 TOP 34', 'PINATTR PinName PRE', 'PIN -96 112 NONE 50', 'PINATTR PinName CP', 'PIN -96 80 LEFT 40', 'PINATTR PinName D', 'PIN 0 224 BOTTOM 32', 'PINATTR PinName CLR', 'PIN 96 80 RIGHT 38', 'PINATTR PinName Q', 'PIN 96 144 RIGHT 38', 'PINATTR PinName _Q'].join('\n');
+  const flop = ['Version 4', 'SHEET 1 880 680', 'SYMBOL CD4013B 0 0 R0', 'SYMATTR InstName U1', 'FLAG 0 0 0', 'FLAG 0 224 0', 'FLAG -96 80 FB', 'FLAG 96 144 FB', 'FLAG 96 80 OUT', 'FLAG -96 112 CLK', res('R1', 300, 0), 'FLAG 300 0 CLK', 'FLAG 300 80 0', res('R2', 400, 0), 'FLAG 400 0 OUT', 'FLAG 400 80 0'].join('\n');
+  const { circuit } = importSchematic([{ name: 'divider.asc', text: flop }, { name: 'CD4013B.asy', text: FLOP }], catalog);
+  assert.equal(circuit.parts.find((p) => p.ref === 'U1')?.part, 'CD4013BE');
+  assert.deepEqual(circuit.nets.find((n) => n.pins.includes('U1.D1'))?.pins.sort(), ['U1.D1', "U1.Q1'"]);
+  assert.ok(!circuit.doubts?.length, JSON.stringify(circuit.doubts));
+});
+
+test('a source at the voltage of the wall socket is mains, once, in an LTspice file and in a netlist', () => {
+  const said = (name: string, text: string) => importSchematic([{ name, text }], catalog).notes.filter(isMainsNote);
+  // An indicator light on the 220 V line, drawn as LTspice draws mains: a 310 V sine at 50 Hz.
+  const lamp = (value: string, text = '') => ['Version 4.1', 'SHEET 1 880 680', 'SYMBOL voltage 0 0 R0', 'SYMATTR InstName V1', `SYMATTR Value ${value}`, 'FLAG 0 16 L1', 'FLAG 0 96 0', res('R1', 200, 0), 'FLAG 200 0 L1', 'FLAG 200 80 A', res('R2', 300, 0), 'FLAG 300 0 A', 'FLAG 300 80 0', text].join('\n');
+  assert.match(said('lamp.asc', lamp('SINE(0 310 50)'))[0] ?? '', /"SINE\(0 310 50\)"\)\. Mains can kill/);
+  assert.equal(said('lamp.asc', lamp('SINE(0 310 50)', 'TEXT 0 300 Left 2 ;230V AC')).length, 1);
+  assert.deepEqual(said('signal.asc', lamp('SINE(0 1 1k)')), []);
+  assert.deepEqual(said('ripple.asc', lamp('SINE(9 1.5 100)')), []);
+  // A transformer on 120 V, as a textbook netlist sweeps it, and a parameter for the peak.
+  assert.equal(said('trafo.cir', 'transformer\nv1 1 0 ac 120 sin\nr1 1 2 1k\nr2 2 0 1k\n.end\n').length, 1);
+  assert.equal(said('psu.cir', '* supply\n.param peak=325\nV1 a 0 SIN(0 {peak} 50)\nR1 a b 1k\nR2 b 0 1k\n.end\n').length, 1);
+});
+
+test('a netlist from LTspice 24 and newer: X§U1 is U1, and the names it writes after the line give the legs', () => {
+  const read = netlist(
+    [
+      '* C:\\Users\\student\\amp.asc',
+      '* Generated by LTspice 26.1.1 for Windows.',
+      'V1 +V 0 15',
+      'V2 -V 0 -15',
+      'V3 IN 0 SINE(0 1 1k)',
+      'R1 N001 0 10K',
+      'R2 OUT N001 10K',
+      'X§U1 IN N001 +V -V OUT AD820 ;§pnba In+)In-)V+)V-)OUT',
+      'D§LED1 OUT N002 QTLP690C',
+      'R3 N002 0 1k',
+      '.include ad820.lib',
+      '.backanno',
+      '.end',
+    ].join('\n'),
+    'amp.net',
+  );
+  assert.deepEqual(read.left, []);
+  assert.deepEqual(read.flags, []);
+  const u1 = read.reading.parts.find((p) => p.ref === 'U1');
+  assert.deepEqual([u1?.kind, u1?.gate, u1?.partNumber], ['gate', 'opamp', 'AD820']);
+  assert.ok(read.reading.parts.some((p) => p.ref === 'LED1'));
+  assert.deepEqual(rawNets(read.reading).find((n) => n.ends.includes('U1.out'))?.ends, ['LED1.A', 'R2', 'U1.out']);
+});
+
+test("netlist models: a plain .model is no part number, ngspice's thermal MOSFETs, and leg names in a comment by the .subckt", () => {
+  const read = netlist(
+    [
+      'Amplifier',
+      'Vcc vcc 0 12V',
+      'Rsense emit 0 R47',
+      'S1 a 0 vcc 0 swmod',
+      'Q1 coll base emit generic',
+      'J1 d g 0 mod1',
+      'D1 a 0 rect',
+      'D2 a 0 1N4148',
+      'M1 vcc g2 s Tj Tc IRFP240 thermal',
+      'XOP 1 2 3 vcc 0 OPAMP1',
+      '.model generic npn',
+      '.model mod1 njf',
+      '.model rect d',
+      '.model 1N4148 D(Is=2.52n Rs=.568 N=1.752)',
+      '* OPAMP MACRO MODEL, SINGLE-POLE',
+      '*                IN+ IN- OUT VCC VEE',
+      '.SUBCKT OPAMP1   1   2   6   101 102',
+      'RIN 1 2 10MEG',
+      '.ENDS',
+      '.end',
+    ].join('\n'),
+  );
+  const part = (ref: string) => read.reading.parts.find((p) => p.ref === ref);
+  assert.deepEqual([part('Q1')?.polarity, part('Q1')?.partNumber], ['npn', undefined]);
+  assert.deepEqual([part('J1')?.polarity, part('J1')?.partNumber], ['n', undefined]);
+  assert.deepEqual([part('D1')?.value, part('D2')?.value], [undefined, '1N4148']);
+  assert.equal(part('M1')?.partNumber, 'IRFP240');
+  assert.equal(part('Rsense')?.value, '0.47');
+  assert.ok(read.flags.some((f) => f.startsWith('The switch model S1 has no part') && f.endsWith('If S1 stands for a button or a switch, add one on the next screen.')), read.flags.join('\n'));
+  assert.ok(!read.notes.some((n) => n.includes('body')), read.notes.join('\n'));
+  assert.deepEqual([part('OP')?.kind, part('OP')?.gate], ['gate', 'opamp']);
+  assert.deepEqual(netNamed(read.reading, 'GND').filter((e) => e.startsWith('OP')), ['OP.V-']);
+
+  // National's models name their legs on a PINOUT ORDER line.
+  const lib = { name: 'LMV981.MOD', text: '* PINOUT ORDER +IN -IN +V -V OUT NSD\n* PINOUT ORDER  1   3   6  2  4   5\n.SUBCKT LMV981 1 3 6 2 4 5\nR1 1 3 1MEG\n.ENDS\n' };
+  const national = netlist('* test\nV1 vcc 0 5\nXU1 in out vcc 0 out vcc LMV981\nR1 in 0 1k\n.end\n', 'lab.cir', [lib]);
+  assert.deepEqual(national.left, []);
+  assert.deepEqual(rawNets(national.reading).find((n) => n.ends.includes('U1.+IN'))?.ends, ['R1', 'U1.+IN']);
+});
+
+test('a netlist file that holds only models says so', () => {
+  assert.throws(() => netlist('* AD820 model\n.subckt AD820 1 2 3 4 5\nR1 1 2 1MEG\n.ends AD820\n', 'ad820.net'), (e: Error) => e instanceof ImportError && e.message.startsWith('This file holds only models'));
+});
+
+test('a source whose AC amplitude is a parameter is a signal, even at 0 V DC', () => {
+  const read = netlist(['* Param-example', '.param amplitude= 1 phase=0 dcvoltage=0', 'V1 input 0 DC {dcvoltage} AC {amplitude} {phase}', 'R1 input out 1k', 'C1 out 0 1n', '.end'].join('\n'));
+  assert.ok(!read.notes.some((n) => n.includes('0 V source')), read.notes.join('\n'));
+  assert.deepEqual(read.reading.nets.find((n) => n.pins.some((p) => p.ref === 'R1') && n.marks)?.marks, ['V1 signal source']);
+});
+
+test("LTspice: one gate of a logic chip drawn with a symbol of one's own is that chip's gate", () => {
+  // As libraries for LTspice draw one NAND of a CD4093B, and one inverter of a CD40106B.
+  const NAND = ['Version 4', 'SymbolType CELL', 'SYMATTR SpiceModel CD4093B', 'SYMATTR Prefix X', 'SYMATTR Description 2-input NAND SCHMITT trigger', 'PIN -32 48 NONE 0', 'PINATTR PinName A', 'PIN -32 80 NONE 0', 'PINATTR PinName B', 'PIN 32 80 NONE 0', 'PINATTR PinName Y', 'PIN -16 32 NONE 0', 'PINATTR PinName VDD', 'PIN -16 96 NONE 0', 'PINATTR PinName GND'].join('\n');
+  const NOT = ['Version 4', 'SymbolType CELL', 'SYMATTR SpiceModel CD40106B', 'SYMATTR Prefix X', 'SYMATTR Description Inverting buffer with Schmitt trigger input', 'PIN 0 32 NONE 0', 'PINATTR PinName in', 'PIN 64 32 NONE 0', 'PINATTR PinName out', 'PIN 0 16 NONE 0', 'PINATTR PinName VDD', 'PIN 0 48 NONE 0', 'PINATTR PinName GND'].join('\n');
+  // U1's output drives U2's input; R1 pulls U1's inputs up, R2 loads U2's output.
+  const asc = [
+    'Version 4.1',
+    'SHEET 1 880 680',
+    'SYMBOL MyLib\\\\Digital\\\\CD4093B 0 0 R0',
+    'SYMATTR InstName U1',
+    'FLAG -32 48 IN',
+    'FLAG -32 80 IN',
+    'FLAG 32 80 MID',
+    'FLAG -16 32 VDD',
+    'FLAG -16 96 0',
+    'SYMBOL MyLib\\\\Digital\\\\CD40106B 200 0 R0',
+    'SYMATTR InstName U2',
+    'FLAG 200 32 MID',
+    'FLAG 264 32 OUT',
+    'FLAG 200 16 VDD',
+    'FLAG 200 48 0',
+    'SYMBOL voltage 400 0 R0',
+    'SYMATTR InstName V1',
+    'SYMATTR Value 5',
+    'FLAG 400 16 VDD',
+    'FLAG 400 96 0',
+    res('R1', 500, 0),
+    'SYMATTR Value 10k',
+    'FLAG 500 0 VDD',
+    'FLAG 500 80 IN',
+    res('R2', 600, 0),
+    'SYMATTR Value 10k',
+    'FLAG 600 0 OUT',
+    'FLAG 600 80 0',
+  ].join('\n');
+  const { circuit, notes } = importSchematic([{ name: 'gates.asc', text: asc }, { name: 'CD4093B.asy', text: NAND }, { name: 'CD40106B.asy', text: NOT }], catalog);
+  assert.deepEqual([circuit.parts.find((p) => p.ref === 'U1')?.part, circuit.parts.find((p) => p.ref === 'U2')?.part], ['CD4093BE', 'CD40106BE']);
+  assert.ok(!notes.some((n) => n.includes("Couldn't tell which pin")), notes.join('\n'));
+  // Pin 3 (J) is the CD4093B's first output, pin 2 (G) the CD40106B's.
+  assert.deepEqual(connectivity(circuit), ['R1 U1.A U1.B', 'R1 U1.VDD U2.VDD', 'U1.J U2.A', 'R2 U2.G', 'R2 U1.VSS U2.VSS'].sort());
+  assert.deepEqual(validateCircuit(circuit, catalog), []);
+});
+
+test('a KiCad potentiometer of ones own library, named Poti, has its wiper where it is drawn, whatever its number', () => {
+  // As in a soldering course's library: pin 3 is the wiper, drawn from the side.
+  const poti = klib('Kurs:Mini-Poti', [[kpin('passive', 0, 3.81, 270, '1', '1'), kpin('passive', 0, -3.81, 90, '2', '2'), kpin('passive', -3.81, 0, 0, '3', '3')]], '(property "Reference" "P")');
+  const sheet = ksch(
+    [RES, poti],
+    [ksym('Kurs:Mini-Poti', 'P1', '10k', 0, 0), ksym('demo:R', 'R1', '1k', 20, 0), ksym('demo:R', 'R2', '2k', 40, 0), klabel('TOP', 0, -3.81), klabel('TOP', 20, -3.81), klabel('MID', -3.81, 0), klabel('MID', 40, -3.81), klabel('LOW', 20, 3.81), klabel('LOW', 40, 3.81)],
+  );
+  const read = readKicad(sheet, 'poti', catalog);
+  const pot = read.reading.parts.find((p) => p.ref === 'P1');
+  assert.equal(pot?.kind, 'potentiometer');
+  assert.equal(pot?.value, '10k');
+  const withPin = (label: string) => read.reading.nets.find((n) => n.pins.some((x) => x.ref === 'P1' && x.label === label))?.pins.map((x) => `${x.ref}.${x.label ?? ''}`) ?? [];
+  assert.ok(withPin('W').includes('R2.'), `wiper: ${withPin('W')}`);
+  assert.ok(withPin('1').includes('R1.'), `end: ${withPin('1')}`);
+  assert.deepEqual(withPin('3'), ['P1.3'], 'the other end is free');
 });

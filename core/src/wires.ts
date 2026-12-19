@@ -126,6 +126,66 @@ export function dcVolts(value: string): number | undefined {
   return Number.isFinite(v) ? v : undefined;
 }
 
+// The end of an op-amp that a leg or pin name stands for, as a reading names them: "+", "-",
+// "out", "V+" and "V-". Models and symbols name them in many ways: In+, NONINVIN, +IN, INP, VCC.
+export function opampEnd(name: string): string | undefined {
+  const n = name.toUpperCase().replace(/[\s_]+/g, ' ').trim();
+  if (/NON.?INV|^IN ?\+$|^\+ ?IN$|^INP$|^\+$/.test(n)) return '+';
+  if (/INV|^IN ?-$|^- ?IN$|^INN$|^-$/.test(n)) return '-';
+  if (/^OUT|OUTPUT/.test(n)) return 'out';
+  if (/POS.*(SUPPLY|POWER)|^V ?\+$|^\+ ?V$|^VCC$|^VDD$|^VPOS$|^VS ?\+$/.test(n)) return 'V+';
+  if (/NEG.*(SUPPLY|POWER)|^V ?-$|^- ?V$|^VEE$|^VSS$|^VNEG$|^VS ?-$/.test(n)) return 'V-';
+  return undefined;
+}
+
+// A model or symbol that is a whole op-amp: every leg named once, the inputs and the output among
+// them. Its ends in the order given.
+export function opampEnds(pins: string[]): string[] | undefined {
+  const ends = pins.map(opampEnd);
+  if (ends.some((e) => !e) || new Set(ends).size !== ends.length) return undefined;
+  return ['+', '-', 'out'].every((e) => ends.includes(e)) ? (ends as string[]) : undefined;
+}
+
+// A source at the voltage of the wall socket: a sine of 100 V or more at 50 or 60 Hz, as files
+// draw the mains (SINE(0 325 50)), or 100 V or more for an AC sweep. Gives the source's words to
+// quote. `params` are the file's .param values by name in lower case.
+export function mainsSource(spec: string, params: Map<string, string> = new Map()): string | undefined {
+  const sine = /\bsine?\s*\(([^)]*)\)/i.exec(spec);
+  if (sine) {
+    const [, amplitude, hertz] = sine[1].trim().split(/[\s,]+/);
+    const a = amount(amplitude, params);
+    const f = amount(hertz, params);
+    if (a !== undefined && Math.abs(a) >= 100 && (f === undefined || (f >= 40 && f <= 70))) return sine[0];
+  }
+  const ac = /\bac\s*=?\s*(\S+)/i.exec(spec);
+  const a = amount(ac?.[1], params);
+  return ac && a !== undefined && Math.abs(a) >= 100 ? ac[0] : undefined;
+}
+
+// The amplitude a source has for an AC sweep ("AC 1", "ac=0.5", "AC {amp}"): 0 when "AC 0", as
+// Multisim writes for every source, NaN for a formula, and undefined when there is none.
+export function acAmplitude(spec: string, params: Map<string, string> = new Map()): number | undefined {
+  const word = /\bac\s*=?\s*(\S+)/i.exec(spec)?.[1];
+  return word === undefined ? undefined : (amount(word, params) ?? NaN);
+}
+
+// A number as SPICE writes it, with its scale (10k, 4.7u, 1meg; 10M is milli), or the .param
+// ({name} or 'name') that holds one.
+function amount(word: string | undefined, params: Map<string, string>): number | undefined {
+  const name = /^[{'](\w+)[}']$/.exec(word ?? '');
+  const m = /^([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)(meg|[tgkmuµnpf])?/i.exec((name ? params.get(name[1].toLowerCase()) : word) ?? '');
+  return m ? Number(m[1]) * SCALE[(m[2] ?? '').toLowerCase()] : undefined;
+}
+
+// The file's own words for mains, which import.ts finds and warns about itself: then a source at
+// mains voltage needs no second warning.
+// Words that say a schematic runs from mains or switches it: the first one in the text, if any.
+const MAINS_WORDS = /\b(mains|trans?fo?r?merless|(?:110|115|117|120|220|230|240)\s?v(?:\s?ac)?)(?![\w.])/i;
+export const mainsWord = (text: string): string | undefined => MAINS_WORDS.exec(text)?.[1];
+export const saysMains = (text: string): boolean => mainsWord(text) !== undefined;
+
+const SCALE: Record<string, number> = { '': 1, t: 1e12, g: 1e9, meg: 1e6, k: 1e3, m: 1e-3, u: 1e-6, µ: 1e-6, n: 1e-9, p: 1e-12, f: 1e-15 };
+
 // A name for a supply net nobody named: "+5V", "-12V", "+3.3V".
 export function supplyName(volts: number): string {
   return `${volts > 0 ? '+' : ''}${volts}V`;

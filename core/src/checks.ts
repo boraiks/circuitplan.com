@@ -42,7 +42,9 @@ export interface CheckResult {
     | 'RELAY_NO_DIODE'
     | 'TRANSISTOR_ACROSS_SUPPLY'
     | 'INDUCTOR_ACROSS_SUPPLY'
-    | 'LED_TOO_LITTLE_VOLTAGE';
+    | 'LED_TOO_LITTLE_VOLTAGE'
+    // Said by the Check screen of a file that runs from mains (import.ts), not by the checks here.
+    | 'MAINS';
   message: string;
   refs: string[];
 }

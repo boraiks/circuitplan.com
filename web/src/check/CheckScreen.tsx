@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Circuit, PartKind } from '../../../core/src/circuit.ts';
 import { electricalChecks } from '../../../core/src/checks.ts';
+import type { CheckResult } from '../../../core/src/checks.ts';
 import { bareSupplies, readKinds, readTwoWays, wireNamed } from '../../../core/src/compare.ts';
 import { pinsInWords } from '../../../core/src/describe.ts';
 import { isUnnamed } from '../../../core/src/devices.ts';
 import { addPart, changeKind, connectSupply, moveLegs, nameWire, setSupplyVolts, splitNet, swapLegs } from '../../../core/src/edit.ts';
+import { isMainsNote } from '../../../core/src/files.ts';
 import type { FileKind } from '../../../core/src/import.ts';
 import { listed, readNear } from '../../../core/src/naming.ts';
 import { circuitsIn, only } from '../../../core/src/split.ts';
@@ -131,7 +133,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const [atStart] = useState(() => circuit.parts.map((p) => p.ref));
   const added = circuit.parts.some((p) => !atStart.includes(p.ref));
   // A note about a part that is gone says nothing any more.
-  const shownNotes = (notes ?? []).filter((n) => !twoWays.some((d) => d.note === n) && !kinds.some((d) => d.note === n) && !nears.some((d) => d.note === n) && !bareSupplies([n]).length).filter((n) => {
+  const shownNotes = (notes ?? []).filter((n) => !isMainsNote(n) && !twoWays.some((d) => d.note === n) && !kinds.some((d) => d.note === n) && !nears.some((d) => d.note === n) && !bareSupplies([n]).length).filter((n) => {
     const ref = /^([A-Z]+\d+)(?=[ ,])/.exec(n)?.[1];
     return !ref || circuit.parts.some((p) => p.ref === ref);
   });
@@ -140,7 +142,10 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const missing = allMissing.filter((m) => !nears.some((d) => d.refs.some((r) => m.refs.includes(r))));
   const adapters = useMemo(() => needsAdapter(circuit, catalog), [circuit]).filter((a) => !onAdapter.includes(a.chip.id));
   const issues = useMemo(() => [...validateCircuit(circuit, catalog), ...supplyIssues(circuit, catalog)], [circuit]);
-  const checks = useMemo(() => electricalChecks(circuit, catalog), [circuit]);
+  // A schematic that runs from mains is a danger whatever its parts are: said first, and the build
+  // waits for a second press.
+  const mains = (notes ?? []).find(isMainsNote);
+  const checks = useMemo((): CheckResult[] => [...(mains ? [{ severity: 'danger' as const, code: 'MAINS' as const, message: mains, refs: [] }] : []), ...electricalChecks(circuit, catalog)], [circuit, mains]);
   const [askKey, setAskKey] = useState<string>();
   // A part that is looked at again.
   const [againKey, setAgainKey] = useState<string>();
@@ -327,7 +332,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     // Danger means a part could be damaged at power on: ask once more before building.
     if (checks.some((x) => x.severity === 'danger') && !dangerOk) {
       setDangerOk(true);
-      return setBlocked('This could damage a part when the power goes on.');
+      return setBlocked(mains && !checks.some((x) => x.severity === 'danger' && x.code !== 'MAINS') ? 'Mains can kill. Build only the low-voltage part.' : 'This could damage a part when the power goes on.');
     }
     onBuild();
   };
@@ -700,7 +705,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           <ul className="checks">
             {shownChecks.map((x) => (
               <li key={x.message} className={x.severity}>
-                <button onClick={() => select({ kind: 'part', ref: x.refs[0] })}>
+                <button onClick={() => x.refs[0] && select({ kind: 'part', ref: x.refs[0] })}>
                   <strong>{x.severity === 'danger' ? 'Danger' : 'Check'}</strong> {x.message}
                 </button>
               </li>

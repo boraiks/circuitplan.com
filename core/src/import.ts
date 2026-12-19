@@ -5,12 +5,13 @@
 // and the same Check screen shows what is unsure.
 
 import type { Catalog } from './catalog.ts';
-import { readKicad } from './kicad.ts';
+import { KICAD5, readKicad } from './kicad.ts';
 import { readLtspice } from './ltspice.ts';
 import { checkReading, ReadingError } from './reading.ts';
 import type { ReadingResult } from './reading.ts';
 import { isModelFile, isNetlistFile, readSpice } from './spice.ts';
-import { ImportError } from './wires.ts';
+import { mainsNote } from './files.ts';
+import { ImportError, mainsWord } from './wires.ts';
 import type { FileReading } from './wires.ts';
 
 export { ImportError };
@@ -32,6 +33,8 @@ export function importSchematic(files: OpenedFile[], catalog: Catalog): ReadingR
   const main = files.filter((f) => /\.(asc|kicad_sch)$/i.test(f.name));
   // A netlist only when the schematic it came from isn't there too: that says more.
   const spice = main.length ? [] : files.filter((f) => isNetlistFile(f.name) || isModelFile(f.name));
+  // KiCad 5 and older saved .sch files, which a newer KiCad turns into .kicad_sch.
+  if (main.length === 0 && files.some((f) => /\.sch$/i.test(f.name) && /^\uFEFF?\s*EESchema/.test(f.text))) throw new ImportError(KICAD5);
   if (main.length === 0 && spice.length === 0) {
     throw new ImportError(files.some((f) => /\.asy$/i.test(f.name)) ? 'An .asy file is only a symbol. Open it together with the .asc schematic that uses it.' : 'Open an LTspice .asc, a KiCad .kicad_sch or a SPICE netlist (.cir, .net or .sp).');
   }
@@ -43,6 +46,9 @@ export function importSchematic(files: OpenedFile[], catalog: Catalog): ReadingR
   else if (from === 'KiCad') read = readKicad(file.text, stem(file.name), catalog);
   else read = readLtspice(file.text, stem(file.name), Object.fromEntries(files.filter((f) => /\.asy$/i.test(f.name)).map((f) => [f.name, f.text])));
 
+  read = withoutIdleParts(read);
+  const mains = mainsIn(from === 'SPICE' ? spice.filter((f) => isNetlistFile(f.name)).map((f) => f.text).join('\n') : file.text);
+  if (mains) read = { ...read, flags: [mainsNote(mains), ...read.flags] };
   const left = read.left ?? [];
   let result: ReadingResult;
   try {
@@ -68,5 +74,53 @@ export function importSchematic(files: OpenedFile[], catalog: Catalog): ReadingR
     unclear: result.unclear + read.flags.length + left.length,
     from,
     left,
+  };
+}
+
+// Mains: a schematic that says it runs from the wall socket, or switches a load on it. The app can't
+// tell which part of it carries mains, so it says so plainly, and the build waits for a second press.
+
+// The words a file shows on its sheet: in KiCad, not those of the symbol libraries it carries a copy
+// of, where a relay's description says what it can switch.
+function mainsIn(text: string): string | undefined {
+  let shown = text;
+  const lib = text.indexOf('(lib_symbols');
+  if (lib >= 0) {
+    let depth = 0;
+    let end = lib;
+    for (; end < text.length; end++) {
+      if (text[end] === '(') depth++;
+      else if (text[end] === ')' && --depth === 0) break;
+    }
+    shown = text.slice(0, lib) + text.slice(end + 1);
+  }
+  return mainsWord(shown);
+}
+
+// Two-legged parts that do nothing when both legs are on one wire, as a capacitor drawn from
+// ground to ground. A photo's reading that gives one leg twice has misread it, and checkReading()
+// keeps one; a file means it, so the part is left out and the student is told. A battery or a
+// source that way is a short, and stays for the checks to find.
+const IDLE_WHEN_SHORTED = new Set(['resistor', 'capacitor', 'capacitor-polarized', 'inductor', 'led', 'diode', 'zener', 'photodiode', 'photoresistor', 'thermistor', 'diac', 'lamp', 'speaker', 'microphone']);
+
+function withoutIdleParts(read: FileReading): FileReading {
+  const { parts, nets } = read.reading;
+  const idle = new Set(
+    parts
+      .filter((p) => {
+        if (!IDLE_WHEN_SHORTED.has(p.kind)) return false;
+        const on = nets.flatMap((n, i) => n.pins.filter((x) => x.ref === p.ref).map(() => i));
+        return on.length === 2 && on[0] === on[1];
+      })
+      .map((p) => p.ref),
+  );
+  if (idle.size === 0) return read;
+  const refs = [...idle];
+  const list = refs.length === 1 ? refs[0] : `${refs.slice(0, -1).join(', ')} and ${refs.at(-1)}`;
+  const one = refs.length === 1;
+  return {
+    ...read,
+    reading: { ...read.reading, parts: parts.filter((p) => !idle.has(p.ref)), nets: nets.map((n) => ({ ...n, pins: n.pins.filter((x) => !idle.has(x.ref)) })).filter((n) => n.pins.length > 0 || n.label || n.marks?.length) },
+    flags: [...read.flags, `Both legs of ${list} are on the same wire, so ${one ? 'it does' : 'they do'} nothing. ${one ? 'It was' : 'They were'} left out.`],
   };
 }

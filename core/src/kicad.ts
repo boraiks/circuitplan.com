@@ -7,6 +7,7 @@
 // schematics: a library pin at (x, y) is at (x, -y) on the sheet (libraries count y upwards),
 // then turned by the symbol's angle, then mirrored, then moved to the symbol's position.
 
+import { batteryVolts } from './battery.ts';
 import type { Catalog } from './catalog.ts';
 import { labelAgrees, matchPart } from './naming.ts';
 import type { ReadNet, ReadPart, ReadPin, ReadSupply } from './reading.ts';
@@ -19,6 +20,7 @@ import type { DcSource, FileReading, Point, Segment } from './wires.ts';
 type Sx = string | Sx[];
 
 const UNREADABLE = "This .kicad_sch file couldn't be read.";
+export const KICAD5 = 'This is a schematic from KiCad 5 or older. Open it in a newer KiCad, save it, and open the .kicad_sch it makes.';
 
 export function parseSexpr(text: string): Sx {
   const stack: Sx[][] = [[]];
@@ -94,6 +96,10 @@ interface LibSymbol {
   units: number;
   // The letters its references start with: "R" for a resistor.
   prefix: string;
+  // Lines of its drawing that say which way a relay's contacts rest (relayRoles()): the filled
+  // ones, and the thick ones.
+  filled: Point[][];
+  thick: Point[][];
 }
 
 function readLibSymbols(root: Sx[]): Map<string, LibSymbol> {
@@ -107,11 +113,18 @@ function readLibSymbols(root: Sx[]): Map<string, LibSymbol> {
     if (!sym || seen.has(name)) return undefined;
     seen.add(name);
     const pins: LibPin[] = [];
+    const filled: Point[][] = [];
+    const thick: Point[][] = [];
     const take = (node: Sx[], unit: number, style: number) => {
       for (const pin of lists(node, 'pin')) {
         const at = atOf(pin);
         if (!at) continue;
         pins.push({ type: str(pin[1]), x: at.x, y: at.y, name: str(list(pin, 'name')?.[1]), number: str(list(pin, 'number')?.[1]), hidden: hidden(pin), unit, style });
+      }
+      for (const line of lists(node, 'polyline')) {
+        const pts = lists(list(line, 'pts') ?? [], 'xy').map((p) => ({ x: num(p[1]), y: num(p[2]) }));
+        if (str(list(list(line, 'fill') ?? [], 'type')?.[1]) === 'outline') filled.push(pts);
+        if (num(list(list(line, 'stroke') ?? [], 'width')?.[1]) >= 0.5) thick.push(pts);
       }
     };
     take(sym, 0, 0);
@@ -124,10 +137,13 @@ function readLibSymbols(root: Sx[]): Map<string, LibSymbol> {
     const parent = str(list(sym, 'extends')?.[1]);
     if (parent && pins.length === 0) {
       const lib = name.includes(':') ? `${name.slice(0, name.indexOf(':'))}:` : '';
-      pins.push(...((build(lib + parent, seen) ?? build(parent, seen))?.pins ?? []));
+      const from = build(lib + parent, seen) ?? build(parent, seen);
+      pins.push(...(from?.pins ?? []));
+      filled.push(...(from?.filled ?? []));
+      thick.push(...(from?.thick ?? []));
     }
     const prefix = str(lists(sym, 'property').find((p) => p[1] === 'Reference')?.[2]).replace(/[?\d]+$/, '');
-    const symbol = { name, power: !!list(sym, 'power'), pins, units: Math.max(1, ...pins.map((p) => p.unit)), prefix };
+    const symbol = { name, power: !!list(sym, 'power'), pins, units: Math.max(1, ...pins.map((p) => p.unit)), prefix, filled, thick };
     out.set(name, symbol);
     return symbol;
   };
@@ -142,7 +158,12 @@ function cleanName(name: string): string {
   if (whole) return `~${whole[1]}`;
   return name.replace(/~\{([^}]*)\}/g, '$1').replace(/\{slash\}/g, '/');
 }
-const cleanLabel = (name: string) => cleanName(name).replace(/^~/, '');
+// A wire named with a line over all of it (~{CLK}) is another wire than CLK, as in KiCad: the
+// one written CLK_BAR.
+const cleanLabel = (name: string) => {
+  const whole = /^~\{(.+)\}$/.exec(name);
+  return whole ? `${cleanName(whole[1])}_BAR` : cleanName(name).replace(/^~/, '');
+};
 
 // --- what a symbol is ---
 
@@ -163,10 +184,13 @@ const NO_CATALOG = { entries: () => [] } as unknown as Catalog;
 // library it came from says what it is: "v_i_sources:R-Device" is "Device:R".
 const LIBRARIES =
   /^(Device|power|pspice|Simulation_SPICE|SPICE_\w+|XSPICE_\w+|Transistor_\w+|Diode\w*|LED|Connector\w*|Switch|Amplifier_\w+|Timer\w*|Regulator_\w+|Sensor\w*|Display_\w+|Logic_\w+|74xx\w*|4xxx\w*|Relay\w*|Triac_Thyristor|Buzzer_Beeper|Battery\w*|Mechanical|Graphic|Analog\w*|Comparator\w*|MCU_\w+|Interface\w*|Driver_\w+|Isolator\w*|Oscillator\w*|Reference_\w+|Potentiometer\w*)$/;
+// KiCad 5 put the symbols it rescued into "<project>-rescue" under the same kind of name, from any
+// library, the user's own too: "GluecksraD-rescue:R-!Goody" is the R of the library "!Goody".
 export function libraryId(libId: string): string {
   const colon = libId.indexOf(':');
-  const m = /^(.+)-([A-Za-z]\w*)$/.exec(colon >= 0 ? libId.slice(colon + 1) : libId);
-  return m && LIBRARIES.test(m[2]) ? `${m[2]}:${m[1]}` : libId;
+  const rescued = /-rescue$/i.test(libId.slice(0, Math.max(colon, 0)));
+  const m = (rescued ? /^(.+)-([^-]+)$/ : /^(.+)-([A-Za-z]\w*)$/).exec(colon >= 0 ? libId.slice(colon + 1) : libId);
+  return m && (rescued || LIBRARIES.test(m[2])) ? `${m[2]}:${m[1]}` : libId;
 }
 
 // A field shown in another one: KiCad 7 and newer can show the simulation parameters as the
@@ -174,14 +198,15 @@ export function libraryId(libId: string): string {
 const fieldOf = (props: Record<string, string>, name: string): string | undefined => props[Object.keys(props).find((k) => k.toUpperCase() === name.toUpperCase()) ?? ''];
 const expand = (text: string, props: Record<string, string>) => text.replace(/\$\{([^}]+)\}/g, (_, name: string) => fieldOf(props, name) ?? '');
 
-// The value field of a symbol nobody typed a value into: its own name, or a simulator's default.
-const DEFAULT_VALUE = /^(~|R|C|L|D|LED|CP|CAP|INDUCTOR|DIODE|NPN|PNP|NMOS|PMOS|NJFET|PJFET|QNPN|QPNP|MNMOS|MPMOS|OPAMP|VSIN|VDC|VSOURCE|ISOURCE)$/i;
+// The value field of a symbol nobody typed a value into: its own name, a simulator's default, or
+// the R_Pot that KiCad's potentiometers come with.
+const DEFAULT_VALUE = /^(~|R|C|L|D|LED|CP|CAP|INDUCTOR|DIODE|NPN|PNP|NMOS|PMOS|NJFET|PJFET|QNPN|QPNP|MNMOS|MPMOS|OPAMP|VSIN|VDC|VSOURCE|ISOURCE|R_POT\w*)$/i;
 // Simulation parameters (POLE=30 GAIN=100k) are no part number and no value.
 const isParams = (v: string) => /=/.test(v);
 
 // A symbol named after one part (Diode:1N4001, Transistor_FET:IRF540N) has the part number as its
 // name; KiCad's general ones (Q_NPN_BCE, D_Small, LED) don't.
-const namesAPart = (name: string) => /\d/.test(name) && !DEFAULT_VALUE.test(name) && !/^(Q_|D_|LED|R_|C_|L_|CP_|SW_|CONN|BATTERY|BUZZER)/i.test(name);
+const namesAPart = (name: string) => /\d/.test(name) && !DEFAULT_VALUE.test(name) && !/^(Q_|D_|LED|R_|C_|L_|CP_|SW_|CONN|BATTERY|BUZZER|TRANSFORMER)/i.test(name);
 
 // The part a name stands for: SPICE models put a Q before a transistor's number (Q2N2222), and
 // KiCad adds the package to some symbol names (LM317_TO-220). Its DIP switches are named SW_DIP_x04,
@@ -205,12 +230,16 @@ function passiveValue(value: string, props: Record<string, string>, kind: Kind):
       // A number; an expression ('TIME*10') is for the simulator only.
       const m = new RegExp(`(?:^|\\s)${key}\\s*=\\s*(\\d\\S*)`, 'i').exec(text);
       if (m) return spiceValue(m[1]);
-    } else if (text && text === value && !DEFAULT_VALUE.test(text)) return spiceValue(text.split(/\s+/)[0]);
+    } else if (text && text === value && !DEFAULT_VALUE.test(text)) {
+      // "225k/2.2uF", a capacitor's printed code and then its value: the part in farads.
+      const farads = key === 'c' ? text.split(/[\s/]+/).find((t) => /^\d+(?:[.,]\d+)?\s*[pnuµm]?F$/i.test(t)) : undefined;
+      return spiceValue(farads ?? text.split(/\s+/)[0]);
+    }
   }
   return undefined;
 }
 
-function roleOf(libId: string, value: string, pinCount: number, catalog: Catalog): Role {
+function roleOf(libId: string, value: string, pinCount: number, catalog: Catalog, prefix = ''): Role {
   const colon = libId.indexOf(':');
   const lib = colon >= 0 ? libId.slice(0, colon) : '';
   const name = colon >= 0 ? libId.slice(colon + 1) : libId;
@@ -232,7 +261,8 @@ function roleOf(libId: string, value: string, pinCount: number, catalog: Catalog
   if (entry) return { is: 'part', kind: 'ic', partNumber: printed };
 
   const two = pinCount === 2;
-  if (/^R_(POT|POTENTIOMETER)|^POT|POTENTIOMETER/.test(n)) return { is: 'part', kind: 'potentiometer' };
+  // KiCad's R_Pot and R_Potentiometer, and names people give theirs: Poti (German), Trimmer, Trimpot.
+  if (/^R_(POT|POTENTIOMETER)|^POT|POTENTIOMETER|(^|[^A-Z])POTI([^A-Z]|$)|TRIMMER|TRIMPOT/.test(n)) return { is: 'part', kind: 'potentiometer' };
   if (two && /^(R_PHOTO|LDR|PHOTORESISTOR)/.test(n)) return { is: 'part', kind: 'photoresistor' };
   if (two && /THERMISTOR|^R_NTC|^R_PTC/.test(n)) return { is: 'part', kind: 'thermistor' };
   // KiCad's Device library, then the simulation libraries' plainer names (pspice:CAP, Simulation_SPICE:NPN).
@@ -256,8 +286,9 @@ function roleOf(libId: string, value: string, pinCount: number, catalog: Catalog
   }
   if (lib === 'Transistor_BJT') return { is: 'part', kind: 'transistor' };
   if (lib === 'Transistor_FET') return { is: 'part', kind: /JFET/.test(n) ? 'jfet' : 'mosfet' };
-  if (/^(SW_PUSH|PUSHBUTTON|BUTTON)/.test(n)) return { is: 'part', kind: 'button' };
-  if (/^SW_(SPST|SPDT|SLIDE|TOGGLE)/.test(n)) return { is: 'part', kind: 'switch' };
+  if (/^(SW_PUSH|PUSHBUTTON|BUTTON)|TACTILE/.test(n)) return { is: 'part', kind: 'button' };
+  // A DIP switch of one is a switch that only opens and closes.
+  if (/^SW_(SPST|SPDT|SLIDE|TOGGLE|DIP_X01$)/.test(n)) return { is: 'part', kind: 'switch' };
   if (/^BUZZER/.test(n)) return { is: 'part', kind: 'buzzer' };
   if (two && /^(SPEAKER|LOUDSPEAKER)(_|$)/.test(n)) return { is: 'part', kind: 'speaker' };
   if (two && /^LAMP(_|$)/.test(n)) return { is: 'part', kind: 'lamp' };
@@ -267,6 +298,10 @@ function roleOf(libId: string, value: string, pinCount: number, catalog: Catalog
   if (/^(Q_)?SCR(_|$)|THYRISTOR/.test(n)) return { is: 'part', kind: 'scr' };
   if (lib === 'Relay' || /^RELAY(_|$)/.test(n)) return { is: 'part', kind: 'relay' };
   if (lib === 'Display_Character') return { is: 'part', kind: 'display' };
+  // A symbol from someone's own library ("!Goody:ELKO", German for an electrolytic): the letters
+  // its references start with say what a two-legged one is, unless it is named for one part.
+  const byLetter: Record<string, Kind> = { R: 'resistor', C: /ELKO|ELYT|POLAR/.test(n) ? 'capacitor-polarized' : 'capacitor', L: 'inductor', BT: 'battery' };
+  if (two && !namesAPart(name) && byLetter[prefix.toUpperCase()]) return { is: 'part', kind: byLetter[prefix.toUpperCase()] };
   return { is: 'part', kind: 'ic' };
 }
 
@@ -291,6 +326,41 @@ function opampEnds(pins: PlacedPin[], connected: (x: PlacedPin) => boolean): [Pl
   const kept = new Set(ends.map(([x]) => x));
   if (pins.some((x) => !kept.has(x) && x.pin.type !== 'no_connect' && connected(x))) return undefined;
   return ends;
+}
+
+// What each end of a relay is, when its pins carry only the maker's numbers (KiCad's G5LE-1,
+// SANYOU_SRD): from its drawing, which KiCad's relays all share. The coil is on the left, top and
+// bottom. Each pole has the contact that moves (COM) at the bottom and, on top, the one it rests on
+// (NC, drawn filled, where the thick arm points) and the one the coil pulls it to (NO). Pins drawn
+// on one place are one end. Undefined when the pins say it themselves (A1, 11, 14), and when the
+// drawing is not that one.
+function relayRoles(pins: PlacedPin[], lib: LibSymbol): Map<PlacedPin, string> | undefined {
+  const says = (x: PlacedPin) => /^(A[12]|[1-9][124]|COIL\d?|COM\d?|NC\d?|NO\d?|[+-])$/i.test(cleanName(x.pin.name) || x.pin.number);
+  if (pins.every(says)) return undefined;
+  const places = new Map<string, PlacedPin>();
+  for (const x of pins) if (!places.has(`${x.pin.x},${x.pin.y}`)) places.set(`${x.pin.x},${x.pin.y}`, x);
+  const ends = [...places.values()];
+  const left = Math.min(...ends.map((x) => x.pin.x));
+  const coil = ends.filter((x) => x.pin.x === left);
+  const coms = ends.filter((x) => x.pin.x !== left && x.pin.y < 0).sort((a, b) => a.pin.x - b.pin.x);
+  const contacts = ends.filter((x) => x.pin.x !== left && x.pin.y > 0);
+  if (coil.length !== 2 || coms.length < 1 || coms.length > 2 || ends.some((x) => x.pin.y === 0)) return undefined;
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.01;
+  const roles = new Map<PlacedPin, string>(coil.map((x) => [x, 'COIL']));
+  for (const [i, com] of coms.entries()) {
+    const pole = contacts.filter((x) => coms.every((c) => Math.abs(com.pin.x - x.pin.x) <= Math.abs(c.pin.x - x.pin.x)));
+    if (pole.length === 0 || pole.length > 2) return undefined;
+    // The contact it rests on: drawn filled, or where its arm, a thick line from above it, ends.
+    const marked = pole.filter((x) => lib.filled.some((line) => line.some((p) => near(p.x, x.pin.x) && p.y > 0 && p.y < x.pin.y)));
+    const arm = lib.thick.find((line) => line.length === 2 && line.some((p) => near(p.x, com.pin.x) && p.y < 0) && line.some((p) => p.y > 0));
+    const tip = arm?.find((p) => p.y > 0);
+    const rest = marked.length === 1 ? marked[0] : marked.length === 0 && pole.length === 2 && tip ? [...pole].sort((a, b) => Math.abs(a.pin.x - tip.x) - Math.abs(b.pin.x - tip.x))[0] : undefined;
+    if (marked.length > 1 || (pole.length === 2 && !rest)) return undefined;
+    roles.set(com, `COM${i + 1}`);
+    for (const x of pole) roles.set(x, `${x === rest ? 'NC' : 'NO'}${i + 1}`);
+  }
+  // Every end is the coil or in a pole.
+  return roles.size === ends.length ? roles : undefined;
 }
 
 // "+5V" -> 5, "+3V3" -> 3.3, "-12V" -> -12, "+3.3V" -> 3.3. VCC and the like say no voltage.
@@ -339,7 +409,7 @@ const annotated = (ref: string) => !!ref && !ref.endsWith('?') && /\d/.test(ref)
 
 export function readKicad(text: string, title: string, catalog: Catalog = NO_CATALOG): FileReading {
   const trimmed = text.replace(/^\uFEFF/, '').trimStart();
-  if (trimmed.startsWith('EESchema')) throw new ImportError('This is a schematic from KiCad 5 or older. Open it in a newer KiCad, save it, and open the .kicad_sch it makes.');
+  if (trimmed.startsWith('EESchema')) throw new ImportError(KICAD5);
   if (!trimmed.startsWith('(kicad_sch')) throw new ImportError("This doesn't look like a KiCad schematic (.kicad_sch).");
   const root = parseSexpr(trimmed);
   if (!isList(root) || root[0] !== 'kicad_sch') throw new ImportError("This doesn't look like a KiCad schematic (.kicad_sch).");
@@ -485,7 +555,7 @@ export function readKicad(text: string, title: string, catalog: Catalog = NO_CAT
   for (const p of placed) {
     if (p.lib.power) continue;
     const libName = p.libId.split(':').pop()!;
-    const role = roleOf(p.libId, p.props.Value ?? '', p.pins.length, catalog);
+    const role = roleOf(p.libId, p.props.Value ?? '', p.pins.length, catalog, p.lib.prefix);
     roles.set(p, role);
     if (role.is !== 'source') continue;
     // Which leg is +: as named, as the simulation model maps them, or as the simulator netlists a
@@ -613,6 +683,9 @@ export function readKicad(text: string, title: string, catalog: Catalog = NO_CAT
     const { kind } = role;
     const value = (p.props.Value ?? '').trim();
     const hasValue = !!value && value.toUpperCase() !== libName.toUpperCase() && !DEFAULT_VALUE.test(value) && !isParams(value);
+    // What the file calls a chip: its value, unless that is a word ("OR", "NOT") and the symbol is
+    // named for one part (CD74AC32E).
+    const chipName = hasValue && (/\d/.test(value) || !namesAPart(libName)) ? value : libName;
 
     const ends: { at: Point; pin: ReadPin; hiddenPower: boolean }[] = [];
     let gate = false;
@@ -622,7 +695,7 @@ export function readKicad(text: string, title: string, catalog: Catalog = NO_CAT
       // another pin of the catalog part, and not the one at its number, says so; when as many
       // names say so as agree, the numbers aren't used. Names that fit no pin (A, B, Y on a
       // gate) say nothing either way.
-      const entry = matchPart(role.partNumber ?? (hasValue ? value : libName), catalog).entry;
+      const entry = matchPart(role.partNumber ?? chipName, catalog).entry;
       let agree = 0;
       let against = 0;
       for (const e of numbered) {
@@ -647,10 +720,28 @@ export function readKicad(text: string, title: string, catalog: Catalog = NO_CAT
         }
       }
     } else {
+      const relay = kind === 'relay' ? relayRoles(shown, p.lib) : undefined;
+      // The contact that moves in a switch of three legs is the one drawn alone on its side: KiCad's
+      // SW_SPDT names it B and a throw C, which would read as the common.
+      const lone = (pick: (x: PlacedPin) => number) => shown.filter((x) => shown.filter((o) => pick(o) === pick(x)).length === 1);
+      const pole = kind === 'switch' && shown.length === 3 ? [lone((x) => x.pin.x), lone((x) => x.pin.y)].find((one) => one.length === 1)?.[0] : undefined;
+      // So is a potentiometer's wiper, whatever its number: 2 in KiCad's own, 3 in some people's.
+      const wiper = kind === 'potentiometer' && shown.length === 3 ? [lone((x) => x.pin.x), lone((x) => x.pin.y)].find((one) => one.length === 1)?.[0] : undefined;
+      const ends13 = wiper ? shown.filter((x) => x !== wiper).sort((a, b) => Number(a.pin.number) - Number(b.pin.number)) : [];
       for (const x of shown) {
+        // The legs of a four-legged button that nothing is wired to say nothing.
+        if (kind === 'button' && shown.length > 2 && !connected(x)) continue;
         const name = x.pin.name.toUpperCase();
         let label: string | undefined;
-        if (kind === 'capacitor-polarized') {
+        if (relay) {
+          // A second pin on the same place is the same end.
+          label = relay.get(x);
+          if (!label) continue;
+        } else if (pole) {
+          label = x === pole ? 'COM' : x.pin.number || cleanName(x.pin.name) || undefined;
+        } else if (wiper) {
+          label = x === wiper ? 'W' : ends13.indexOf(x) === 0 ? '1' : '3';
+        } else if (kind === 'capacitor-polarized') {
           // Named + and -, or KiCad's own C_Polarized, whose + mark is at pin 1.
           label = name === '+' || name === '-' ? name : /^C_Polarized/i.test(libName) ? { '1': '+', '2': '-' }[x.pin.number] : undefined;
         } else if (kind === 'led' || kind === 'diode' || kind === 'zener' || kind === 'photodiode') {
@@ -688,7 +779,8 @@ export function readKicad(text: string, title: string, catalog: Catalog = NO_CAT
         return part;
       };
       if (role.partNumber) part.partNumber = number(role.partNumber);
-      else if (kind === 'ic' && (hasValue || !gate)) part.partNumber = number(hasValue ? value : libName);
+      // One drawn as an op-amp keeps the name of a symbol made for that part (Amplifier_Audio:TDA2030).
+      else if (kind === 'ic' && (hasValue || !gate || namesAPart(libName))) part.partNumber = number(chipName);
       else if (threeLegged(kind) && own && !/^Q_/i.test(own)) part.partNumber = number(own);
       if (kind === 'led') {
         if (/^(red|green|blue|yellow|white|orange|amber)$/i.test(value)) part.value = value;
@@ -697,7 +789,7 @@ export function readKicad(text: string, title: string, catalog: Catalog = NO_CAT
         if (typed) part.value = typed;
       } else if (kind === 'battery' || kind === 'lamp') {
         // Its voltage, if the file gives one; "Battery_Cell" is the symbol's name, not a value.
-        const v = kind === 'battery' ? sourceVolts(p.props, libName) : dcVolts(value);
+        const v = batteryVolts(value) ?? (kind === 'battery' ? sourceVolts(p.props, libName) : undefined);
         if (v !== undefined && v > 0) part.value = `${v}V`;
       } else if (kind !== 'ic' && !threeLegged(kind) && own) part.value = own;
       if (ends.length === 2 && kind !== 'ic') {

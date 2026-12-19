@@ -10,9 +10,9 @@
 // it becomes, is decided by checkReading() as for a photo.
 
 import type { ReadNet, ReadPart, ReadPin, ReadSupply } from './reading.ts';
-import { MODEL_FILES, NETLIST_FILES } from './files.ts';
+import { mainsNote, MODEL_FILES, NETLIST_FILES } from './files.ts';
 import { capacitance, spiceValue } from './values.ts';
-import { dcVolts, ImportError, supplyName, voltagesFrom } from './wires.ts';
+import { acAmplitude, dcVolts, ImportError, mainsSource, opampEnds, saysMains, supplyName, voltagesFrom } from './wires.ts';
 import type { DcSource, FileReading } from './wires.ts';
 
 export interface SpiceFile {
@@ -32,10 +32,18 @@ interface Subckt {
   pins: string[];
 }
 
+// A line of a netlist, with comments taken out and continued lines joined. LTspice 24 and newer
+// write the names of a chip's legs after it (;§pnba In+)In-)V+)V-)OUT), so that it can be read
+// without its model.
+interface Card {
+  words: string[];
+  legs?: string[];
+}
+
 interface Parsed {
   title?: string;
-  // The lines outside any model, with comments taken out and continued lines joined.
-  cards: string[][];
+  // The lines outside any model.
+  cards: Card[];
   subckts: Subckt[];
   // Each .model by name, lower case: its type and settings ("NPN(IS=1e-14 ...)").
   models: Map<string, string>;
@@ -51,7 +59,7 @@ const looksLikePart = (line: string) => /^[RCLDQMJVIX][A-Za-z_]*\d\w*\s+\S+\s+\S
 
 function parse(text: string, titled: boolean): Parsed {
   const out: Parsed = { cards: [], subckts: [], models: new Map(), params: new Map(), includes: [] };
-  const lines: { words: string[]; above: string[] }[] = [];
+  const lines: { words: string[]; above: string[]; legs?: string[] }[] = [];
   let first = titled;
   let comments: string[] = [];
   for (const line of text.replace(/^﻿/, '').split(/\r?\n/)) {
@@ -68,6 +76,7 @@ function parse(text: string, titled: boolean): Parsed {
     // start with $).
     const clean = line.replace(/\t/g, ' ').replace(/;.*$/, '').replace(/(^|\s)\$(\s.*)?$/, '').trim();
     if (!clean) continue;
+    const legs = /;\s*§pnba\s+(.*)$/.exec(line)?.[1].split(')').map((n) => n.trim()).filter(Boolean);
     if (clean.startsWith('+')) {
       lines.at(-1)?.words.push(...clean.slice(1).trim().split(/\s+/).filter(Boolean));
       continue;
@@ -79,38 +88,49 @@ function parse(text: string, titled: boolean): Parsed {
         continue;
       }
     }
-    lines.push({ words: clean.split(/\s+/), above: comments });
+    lines.push({ words: clean.split(/\s+/), above: comments, ...(legs?.length ? { legs } : {}) });
     comments = [];
   }
 
   let depth = 0;
+  let ended = false;
+  const stepped = new Set<string>();
   // ngspice's commands for running the simulation (run, plot, let, alter) are not parts.
   let control = false;
-  for (const { words, above } of lines) {
+  lines.forEach(({ words, above, legs }, i) => {
     const head = words[0].toLowerCase();
+    if (ended) return;
     if (head === '.control') control = true;
     if (control) {
       if (head === '.endc') control = false;
-      continue;
+      return;
     }
     if (head === '.subckt') {
-      if (depth++ === 0 && words[1]) out.subckts.push({ name: words[1], pins: namesOf(nodesOf(words.slice(2)), above) });
-      continue;
+      if (depth++ === 0 && words[1]) out.subckts.push({ name: words[1], pins: namesOf(nodesOf(words.slice(2)), above, lines[i + 1]?.above[0]) });
+      return;
     }
     if (head === '.ends') {
       depth = Math.max(0, depth - 1);
-      continue;
+      return;
     }
-    if (depth > 0) continue;
-    if (head === '.end') break;
+    if (depth > 0) return;
+    if (head === '.end') {
+      ended = true;
+      return;
+    }
     if (head === '.model' && words[1]) out.models.set(words[1].toLowerCase(), words.slice(2).join(' '));
     else if (head === '.param' || head === '.params') {
       for (const m of words.slice(1).join(' ').matchAll(/([A-Za-z_]\w*)\s*=\s*(\S+)/g)) out.params.set(m[1].toLowerCase(), m[2]);
+    } else if (head === '.step') {
+      // A swept parameter has no one value.
+      const swept = /\bparam\s+(\w+)/i.exec(words.join(' '))?.[1];
+      if (swept) stepped.add(swept.toLowerCase());
     } else if ((head === '.include' || head === '.inc' || head === '.lib') && words[1]) {
       out.includes.push(words[1].replace(/^["']|["']$/g, '').replace(/^.*[\\/]/, ''));
     } else if (head === '.title') out.title = words.slice(1).join(' ');
-    else if (!head.startsWith('.')) out.cards.push(words);
-  }
+    else if (!head.startsWith('.')) out.cards.push({ words, ...(legs ? { legs } : {}) });
+  });
+  for (const name of stepped) out.params.delete(name);
   return out;
 }
 
@@ -129,34 +149,26 @@ function nodesOf(words: string[]): string[] {
 //   *                | | | NEGATIVE POWER SUPPLY
 //   *                | | | | OUTPUT
 //   .SUBCKT uA741 1 2 3 4 5
-function namesOf(pins: string[], above: string[]): string[] {
+// or those on a line of their own labelled PINOUT ORDER, or, for an op-amp, the line right above
+// or below it, as course notes write them:
+//   *                IN+ IN- OUT  VCC  VEE
+//   .SUBCKT OPAMP2   1   2   81   101   102
+function namesOf(pins: string[], above: string[], below = ''): string[] {
   if (!pins.every((p) => /^\d+$/.test(p))) return pins;
   const at = above.findIndex((l) => /\bconnections?\s*:/i.test(l));
-  if (at < 0) return pins;
-  const names: string[] = [];
-  above.slice(at).forEach((l, i) => {
-    const text = (i === 0 ? l.replace(/^.*?connections?\s*:/i, '') : l.slice(l.lastIndexOf('|') + 1)).trim();
-    if (text) names.push(text);
-  });
-  return names.length === pins.length ? names : pins;
-}
-
-// The end of an op-amp that a leg name stands for, as the reading names them.
-function opampEnd(name: string): string | undefined {
-  const n = name.toUpperCase().replace(/[\s_]+/g, ' ').trim();
-  if (/NON.?INV|^IN ?\+$|^\+ ?IN$|^INP$|^\+$/.test(n)) return '+';
-  if (/INV|^IN ?-$|^- ?IN$|^INN$|^-$/.test(n)) return '-';
-  if (/^OUT|OUTPUT/.test(n)) return 'out';
-  if (/POS.*(SUPPLY|POWER)|^V ?\+$|^VCC$|^VDD$|^VPOS$|^VS ?\+$/.test(n)) return 'V+';
-  if (/NEG.*(SUPPLY|POWER)|^V ?-$|^VEE$|^VSS$|^VNEG$|^VS ?-$/.test(n)) return 'V-';
-  return undefined;
-}
-
-// A model that is a whole op-amp: every leg named once, the inputs and the output among them.
-function opampEnds(pins: string[]): string[] | undefined {
-  const ends = pins.map(opampEnd);
-  if (ends.some((e) => !e) || new Set(ends).size !== ends.length) return undefined;
-  return ['+', '-', 'out'].every((e) => ends.includes(e)) ? (ends as string[]) : undefined;
+  if (at >= 0) {
+    const names: string[] = [];
+    above.slice(at).forEach((l, i) => {
+      const text = (i === 0 ? l.replace(/^.*?connections?\s*:/i, '') : l.slice(l.lastIndexOf('|') + 1)).trim();
+      if (text) names.push(text);
+    });
+    return names.length === pins.length ? names : pins;
+  }
+  const words = (l: string) => l.trim().split(/\s+/).filter(Boolean);
+  const labelled = above.map((l) => /^\s*pin(?:out)?\s*order\s*:?\s*(.*)$/i.exec(l)?.[1]).find((l) => l && words(l).length === pins.length && !words(l).every((w) => /^\d+$/.test(w)));
+  if (labelled) return words(labelled);
+  const next = [above.at(-1) ?? '', below].map(words).find((w) => w.length === pins.length && opampEnds(w));
+  return next ?? pins;
 }
 
 // A value as the reading writes it: in the letters CircuitPlan reads (10Meg as 10M, 10M as 10m),
@@ -178,8 +190,8 @@ function sourceOf(spec: string, params: Map<string, string>): { volts?: number; 
   const wave = /\b(sine?|pulse|pwl|exp|sffm|am|trnoise|trrandom)\b/i.exec(spec);
   if (wave) return { what: `${/^sin/i.test(wave[1]) ? 'sine' : wave[1].toLowerCase()} source` };
   // "AC 1" is a signal for a frequency sweep; "ac 0 0", as Multisim writes for every source, isn't.
-  const ac = /\bac\s*=?\s*([-+]?\d*\.?\d+(?:e[-+]?\d+)?)/i.exec(spec);
-  if (ac && Number(ac[1]) !== 0) return { what: 'signal source' };
+  const ac = acAmplitude(spec, params);
+  if (ac !== undefined && ac !== 0) return { what: 'signal source' };
   let dc = /\bdc\s*=?\s*(\S+)/i.exec(spec)?.[1] ?? spec.split(/\s+/)[0];
   const param = /^[{'](\w+)[}']$/.exec(dc);
   if (param && params.has(param[1].toLowerCase())) dc = params.get(param[1].toLowerCase())!;
@@ -221,8 +233,10 @@ const IN_OUT = /^(v_?)?(in|out|input|output|sig|signal|probe|tp)(_?\d+)?[+-]?$/i
 
 // Generic models: no part number. PSpice's are its Break parts.
 const GENERIC = new Set(['D', 'DI', 'DIODE', 'DEFAULT', 'LED', 'NPN', 'PNP', 'NMOS', 'PMOS', 'NJF', 'PJF', 'DMOD', 'QMOD', 'MMOD', 'JMOD', 'DBREAK', 'QBREAKN', 'QBREAKP', 'MBREAKN', 'MBREAKP', 'JBREAKN', 'JBREAKP']);
-// PSpice's own library puts a letter before the part number: Q2N3904, D1N4148.
-const partNumberOf = (model: string) => (GENERIC.has(model.toUpperCase()) ? undefined : model.replace(/^[DQJM](?=[123]N\d)/i, ''));
+// PSpice's own library puts a letter before the part number: Q2N3904, D1N4148. A model the file
+// gives no settings (.model mod1 D, .model generic NPN) is the simulator's plain device, not a part.
+const partNumberOf = (model: string, models: Map<string, string>) =>
+  GENERIC.has(model.toUpperCase()) || /^\w+\s*(\(\s*\))?$/.test(models.get(model.toLowerCase())?.trim() ?? '-') ? undefined : model.replace(/^[DQJM](?=[123]N\d)/i, '');
 const NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i;
 
 // Elements that stand for a behaviour, not a part on a breadboard: controlled and behavioural
@@ -246,8 +260,11 @@ const SIMULATION: Record<string, string> = {
   Z: 'simulation element',
 };
 
-// A part's name as a reference. PSpice writes R_R1 and X_U1, most others XU1 for a chip U1.
+// A part's name as a reference. PSpice writes R_R1 and X_U1, most others XU1 for a chip U1, and
+// LTspice 24 and newer X§U1, or D§LED1 for a part whose name doesn't start with its letter.
 function refOf(name: string, letter: string): string {
+  const ltspice = /^[A-Za-z]§(.+)$/.exec(name);
+  if (ltspice) return ltspice[1];
   const pspice = /^([A-Za-z])_([A-Za-z]\w*)$/.exec(name);
   if (pspice && (pspice[2][0].toUpperCase() === letter || letter === 'X')) return pspice[2];
   if (letter === 'X' && /^X[A-Za-z]/i.test(name)) return name.slice(1);
@@ -270,6 +287,8 @@ export function readSpice(files: SpiceFile[], stem: string): FileReading {
   const mains = parsed.filter((p) => isNetlistFile(p.file.name) && p.parsed.cards.length);
   if (mains.length === 0) {
     if (!files.some((f) => isNetlistFile(f.name))) throw new ImportError('A model file (.lib, .sub, .mod) holds only models. Open it together with the netlist (.cir, .net or .sp) that uses it.');
+    // A netlist file can hold nothing but models too, as one that an LTspice schematic includes.
+    if (parsed.some((p) => p.parsed.subckts.length || p.parsed.models.size)) throw new ImportError('This file holds only models (.subckt or .model), no circuit. Open it together with the netlist that uses it.');
     throw new ImportError("This doesn't look like a SPICE netlist: there are no parts in it.");
   }
   if (mains.length > 1) throw new ImportError('Open one netlist at a time, with any model files it needs.');
@@ -322,8 +341,9 @@ export function readSpice(files: SpiceFile[], stem: string): FileReading {
   const bodies: string[] = [];
   const short: string[] = [];
   const unread: string[] = [];
+  let mainsAt: string | undefined;
 
-  for (const words of main.cards) {
+  for (const { words, legs: legNames } of main.cards) {
     const name = words[0];
     const letter = name[0].toUpperCase();
     const args = words.slice(1);
@@ -333,7 +353,7 @@ export function readSpice(files: SpiceFile[], stem: string): FileReading {
       short.push(name);
       return false;
     };
-    if (!/^[A-Za-z][\w$#.+-]*$/.test(name)) {
+    if (!/^[A-Za-z][\w$#.+§-]*$/.test(name)) {
       unread.push(name);
       continue;
     }
@@ -348,7 +368,9 @@ export function readSpice(files: SpiceFile[], stem: string): FileReading {
       case 'L': {
         if (!enough(2)) break;
         const ref = refFor(name, letter);
-        const { value, param } = valueOf(args.slice(2).find((w) => !/^(tc|temp|m|ic|rser|rpar|cpar|lser)\w*=/i.test(w)) ?? args[2], params);
+        const word = args.slice(2).find((w) => !/^(tc|temp|m|ic|rser|rpar|cpar|lser)\w*=/i.test(w)) ?? args[2];
+        // R47 is 0.47 Ω, as resistors are marked (ngspice reads it so too).
+        const { value, param } = valueOf(letter === 'R' && /^R\d+$/i.test(word ?? '') ? `0.${word.slice(1)}` : word, params);
         if (param) valueParams.push(`${ref} (${param})`);
         const kind: ReadPart['kind'] = letter === 'R' ? 'resistor' : letter === 'C' ? 'capacitor' : 'inductor';
         if (kind === 'capacitor' && (capacitance(value) ?? 0) >= 1e-6) big.push(ref);
@@ -365,7 +387,7 @@ export function readSpice(files: SpiceFile[], stem: string): FileReading {
         const spec = `${model} ${models.get(model.toLowerCase()) ?? ''}`;
         const kind: ReadPart['kind'] = /\bled\b|^led|type\s*=\s*led/i.test(spec) ? 'led' : /zener|^(bzx|bzt|1n47\d\d|1n52\d\d)/i.test(spec) ? 'zener' : 'diode';
         // A diode's type is its value (1N4148), as on a photo; an LED's model is no colour.
-        const type = kind === 'led' ? undefined : partNumberOf(model);
+        const type = kind === 'led' ? undefined : partNumberOf(model, models);
         add({ ref, kind, ...(type ? { value: type } : {}) }, [
           [plain[0], 'A'],
           [plain[1], 'K'],
@@ -380,18 +402,20 @@ export function readSpice(files: SpiceFile[], stem: string): FileReading {
         const legs = letter === 'Q' ? ['C', 'B', 'E'] : ['D', 'G', 'S'];
         // The model follows the nodes: the first word that names a model in the file, or else the
         // last word that isn't a number (a substrate or body node may come before it, an area
-        // after it). LTspice's power MOSFETs (VDMOS) have no body node.
-        const after = plain.slice(3);
+        // after it). LTspice's power MOSFETs (VDMOS) have no body node; with the word thermal,
+        // ngspice's have two nodes for the temperature of the chip and its case instead.
+        const thermal = plain.slice(3).some((w) => /^thermal$/i.test(w));
+        const after = plain.slice(3).filter((w) => !/^(thermal|off)$/i.test(w));
         const model = after.find((w) => models.has(w.toLowerCase())) ?? after.filter((w) => !NUMBER.test(w)).at(-1) ?? after[0];
         const at = after.indexOf(model);
-        if (letter === 'M' && at > 0 && node(after[0]) !== node(plain[2])) bodies.push(ref);
+        if (letter === 'M' && !thermal && at > 0 && node(after[0]) !== node(plain[2])) bodies.push(ref);
         const spec = (models.get(model.toLowerCase()) ?? model).toUpperCase();
         const kind: ReadPart['kind'] = letter === 'Q' ? 'transistor' : letter === 'M' ? 'mosfet' : 'jfet';
         let polarity: ReadPart['polarity'];
         if (letter === 'Q') polarity = /^PNP|^QBREAKP$/.test(spec) ? 'pnp' : /^NPN|^QBREAKN$/.test(spec) ? 'npn' : undefined;
         else if (letter === 'M') polarity = /^PMOS|\bPCHAN\b|^MBREAKP$/.test(spec) ? 'p' : /^NMOS|^VDMOS|^MBREAKN$/.test(spec) ? 'n' : undefined;
         else polarity = /^PJF|^JBREAKP$/.test(spec) ? 'p' : /^NJF|^JBREAKN$/.test(spec) ? 'n' : undefined;
-        const partNumber = model ? partNumberOf(model) : undefined;
+        const partNumber = model ? partNumberOf(model, models) : undefined;
         add({ ref, kind, ...(polarity ? { polarity } : {}), ...(partNumber ? { partNumber } : {}) }, legs.map((l, i) => [plain[i], l]));
         break;
       }
@@ -404,7 +428,9 @@ export function readSpice(files: SpiceFile[], stem: string): FileReading {
         const model = own.at(-1)!;
         const legs = own.slice(0, -1);
         const ref = refFor(name, 'X', 'U');
-        const sub = subckts.get(model.toLowerCase());
+        const found = subckts.get(model.toLowerCase());
+        // The model in the files, else the names LTspice wrote after the line.
+        const sub = found && found.pins.length === legs.length ? found : legNames?.length === legs.length ? { name: model, pins: legNames } : found;
         const where = `${ref} (${model}, on ${legs.join(', ')})`;
         if (!sub || sub.pins.length !== legs.length) noModel.push(where);
         else if (sub.pins.every((p) => /^\d+$/.test(p))) unnamed.push(where);
@@ -422,6 +448,7 @@ export function readSpice(files: SpiceFile[], stem: string): FileReading {
         const [plus, minus] = [node(plain[0]), node(plain[1])];
         const spec = args.slice(2).join(' ');
         const source = letter === 'V' ? sourceOf(spec, params) : { what: 'current source' };
+        if (letter === 'V') mainsAt ??= mainsSource(spec, params);
         if (source.volts === 0) {
           nets.join(plus, minus);
           notes.push(`The 0 V source ${ref} measures a current in the simulation. On the board it is a plain wire.`);
@@ -438,12 +465,15 @@ export function readSpice(files: SpiceFile[], stem: string): FileReading {
     }
   }
 
+  if (mainsAt && !saysMains(mains[0].file.text)) flags.unshift(mainsNote(mainsAt));
   if (unread.length && parts.length === 0) throw new ImportError("This doesn't look like a SPICE netlist: its lines aren't parts.");
   if (unread.length) flags.push(`${unread.length} ${s(unread.length, "line isn't a part", "lines aren't parts")} CircuitPlan can read, and ${s(unread.length, 'was', 'were')} left out.`);
   if (renamed.length) notes.push(`The part ${s(renamed.length, 'name', 'names')} ${list(renamed)} in the file can't name a pin, so ${s(renamed.length, 'that part was', 'those parts were')} numbered here.`);
   if (short.length) flags.push(`The ${s(short.length, 'line', 'lines')} for ${list(short)} ${s(short.length, 'has', 'have')} too few nodes, so ${s(short.length, 'that part was', 'those parts were')} left out.`);
   for (const [what, names] of simulated) {
-    flags.push(`The ${what}${s(names.length, '', 's')} ${list(names)} ${s(names.length, 'has', 'have')} no part to put on a breadboard, so ${s(names.length, 'it was', 'they were')} left out.`);
+    // A switch model is how a simulation draws a button or a switch someone presses.
+    const pressed = what === 'switch model' ? ` If ${list(names)} ${s(names.length, 'stands', 'stand')} for a button or a switch, add one on the next screen.` : '';
+    flags.push(`The ${what}${s(names.length, '', 's')} ${list(names)} ${s(names.length, 'has', 'have')} no part to put on a breadboard, so ${s(names.length, 'it was', 'they were')} left out.${pressed}`);
   }
   const left: string[] = [];
   if (noModel.length) {

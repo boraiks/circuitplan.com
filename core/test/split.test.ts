@@ -7,6 +7,7 @@ import { electricalChecks } from '../src/checks.ts';
 import { placeCircuit } from '../src/place.ts';
 import { checkReading } from '../src/reading.ts';
 import type { Reading } from '../src/reading.ts';
+import { importSchematic } from '../src/import.ts';
 import { circuitsIn, only } from '../src/split.ts';
 import { buildSteps } from '../src/steps.ts';
 import { validateCircuit } from '../src/validate.ts';
@@ -105,4 +106,27 @@ test('a wide picture stays wide, and symbols drawn close together get room', () 
   const [r, u] = [close.parts.R11, close.units!.U1[0]];
   assert.ok(Math.abs(r.x - u.x) >= 80 || Math.abs(r.y - u.y) >= 60, JSON.stringify([r, u]));
   assert.deepEqual(close.parts.R13, square.R13);
+});
+
+// An LTspice sheet with two LED circuits side by side, on one 9 V source: they share only the
+// supply and ground flags, so they are two circuits, each built on a board of its own.
+test('two circuits drawn side by side in an LTspice file are told apart', () => {
+  const led = (n: number, ox: number) => [
+    `SYMBOL res ${ox} 0 R0`, `SYMATTR InstName R${n}1`, 'SYMATTR Value 1k', `FLAG ${ox + 16} 16 VCC`, `FLAG ${ox + 16} 96 A${n}`,
+    `SYMBOL LED ${ox + 100} 0 R0`, `SYMATTR InstName D${n}`, `FLAG ${ox + 116} 0 A${n}`, `FLAG ${ox + 116} 64 B${n}`,
+    `SYMBOL res ${ox + 200} 0 R0`, `SYMATTR InstName R${n}2`, 'SYMATTR Value 220', `FLAG ${ox + 216} 16 B${n}`, `FLAG ${ox + 216} 96 0`,
+    `SYMBOL cap ${ox + 300} 0 R0`, `SYMATTR InstName C${n}`, 'SYMATTR Value 100n', `FLAG ${ox + 316} 0 A${n}`, `FLAG ${ox + 316} 64 0`,
+  ];
+  const asc = ['Version 4', 'SHEET 1 1880 680', 'SYMBOL voltage -200 0 R0', 'SYMATTR InstName V1', 'SYMATTR Value 9', 'FLAG -200 16 VCC', 'FLAG -200 96 0', ...led(1, 0), ...led(2, 800)].join('\n');
+  const { circuit } = importSchematic([{ name: 'two-leds.asc', text: asc }], catalog);
+  assert.deepEqual(circuitsIn(circuit), [
+    ['C1', 'D1', 'R11', 'R12'],
+    ['C2', 'D2', 'R21', 'R22'],
+  ]);
+  for (const refs of circuitsIn(circuit)) {
+    const part = only(circuit, refs);
+    assert.deepEqual(part.supplies.map((s) => s.volts).sort(), [0, 9]);
+    assert.deepEqual(validateCircuit(part, catalog), []);
+    assert.deepEqual(verifyPlacement(part, catalog, placeCircuit(part, catalog)), []);
+  }
 });

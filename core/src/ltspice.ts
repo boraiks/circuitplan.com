@@ -7,8 +7,9 @@
 // what a part is, and which catalog part it becomes, is decided by checkReading() as for a photo.
 
 import type { ReadNet, ReadPart, ReadPin, ReadSupply } from './reading.ts';
-import { spiceValue } from './values.ts';
-import { dcVolts, ImportError, joinWires, keyOf, rotationOf, spreadOver, supplyName, voltagesFrom } from './wires.ts';
+import { mainsNote } from './files.ts';
+import { capacitance, spiceValue } from './values.ts';
+import { acAmplitude, dcVolts, ImportError, joinWires, keyOf, mainsSource, opampEnd, opampEnds, rotationOf, saysMains, spreadOver, supplyName, voltagesFrom } from './wires.ts';
 import type { DcSource, FileReading, Point, Segment } from './wires.ts';
 
 interface SymbolPin {
@@ -23,6 +24,10 @@ interface SymbolDef {
   prefix: string;
   value: string;
   pins: SymbolPin[];
+  // The model a symbol of one's own names (SYMATTR SpiceModel): the part it stands for.
+  model?: string;
+  // What its maker says it is (SYMATTR Description).
+  description?: string;
   // A block with no prefix stands for a schematic of its own, not for a part. (Chips are drawn
   // as blocks too, with the prefix X.)
   block?: boolean;
@@ -54,6 +59,9 @@ const BUILT_IN: Record<string, SymbolDef> = {
   opamp: { prefix: 'X', value: 'opamp', pins: pins(['invin', -32, 48], ['noninvin', -32, 80], ['out', 32, 64]) },
   opamp2: { prefix: 'X', value: 'opamp2', pins: pins(['In+', -32, 80], ['In-', -32, 48], ['V+', 0, 32], ['V-', 0, 96], ['OUT', 32, 64]) },
   universalopamp2: { prefix: 'X', value: '', pins: pins(['In+', -32, 16], ['In-', -32, -16], ['V+', 0, -32], ['V-', 0, 32], ['OUT', 32, 0]) },
+  // The older universal op-amp has the same pins: checked against a Sallen-Key filter whose five
+  // wires and supply flags each end on one of them (nunobrum/spicelib, examples/testfiles).
+  universalopamp: { prefix: 'X', value: '', pins: pins(['In+', -32, 16], ['In-', -32, -16], ['V+', 0, -32], ['V-', 0, 32], ['OUT', 32, 0]) },
   // Misc\NE555, from a copy of LTspice's symbol (github.com/evenator/LTSpice-Libraries,
   // sym/Misc/NE555.asy), checked against five student schematics whose wires are named after
   // the pin they meet: every pin met the wire with its own name. Its SpiceOrder runs 1 to 8 in
@@ -72,9 +80,9 @@ const BUILT_IN: Record<string, SymbolDef> = {
 const SIMULATION = new Set(['bv', 'bi', 'bi2', 'e', 'e2', 'f', 'g', 'g2', 'h', 'sw', 'csw', 'tline', 'ltline', 'urc', 'load', 'load2']);
 const simulationOnly = (symbol: string) => SIMULATION.has(baseName(symbol)) || /^(digital|specialfunctions)[\\/]/i.test(symbol);
 
-// The op-amp symbols. Any other X symbol is drawn as a box.
-const OPAMPS = new Set(['opamp', 'opamp2', 'universalopamp2']);
-const OPAMP_ENDS: Record<string, string> = { 'IN+': '+', NONINVIN: '+', '+': '+', 'IN-': '-', INVIN: '-', '-': '-', OUT: 'out', 'V+': 'V+', 'V-': 'V-' };
+// The op-amp symbols. Any other X symbol is drawn as a box, unless its pins are an op-amp's: a
+// symbol of one's own for a dual op-amp such as the LM358 is often one op-amp, In+ In- V+ V- OUT.
+const OPAMPS = new Set(['opamp', 'opamp2', 'universalopamp', 'universalopamp2']);
 
 // Values a symbol has before anyone types one.
 const DEFAULT_VALUES = new Set(['R', 'C', 'L', 'D', 'V', 'I', 'NPN', 'PNP', 'NMOS', 'PMOS', 'NJF', 'PJF', 'OPAMP', 'OPAMP2']);
@@ -124,6 +132,10 @@ export function parseSymbol(text: string): SymbolDef | undefined {
       def.prefix = rest(line, 2).toUpperCase();
     } else if (head === 'SYMATTR' && words[1] === 'Value') {
       def.value = rest(line, 2);
+    } else if (head === 'SYMATTR' && words[1] === 'SpiceModel' && words.length === 3) {
+      def.model = words[2];
+    } else if (head === 'SYMATTR' && words[1] === 'Description') {
+      def.description = rest(line, 2);
     } else if (head === 'SymbolType' && /^block$/i.test(words[1] ?? '')) {
       def.block = true;
     }
@@ -147,7 +159,7 @@ interface Placed {
 }
 
 type Role =
-  | { is: 'part'; kind: ReadPart['kind']; polarity?: ReadPart['polarity']; gate?: 'opamp' }
+  | { is: 'part'; kind: ReadPart['kind']; polarity?: ReadPart['polarity']; gate?: ReadPart['gate'] }
   | { is: 'voltage' }
   | { is: 'current' };
 
@@ -177,10 +189,27 @@ function roleOf(symbol: string, def: SymbolDef): Role | undefined {
       return { is: 'current' };
     case 'X':
     case 'U':
-      return OPAMPS.has(name) ? { is: 'part', kind: 'gate', gate: 'opamp' } : { is: 'part', kind: 'ic' };
+      if (OPAMPS.has(name) || opampEnds(def.pins.map((p) => p.name))) return { is: 'part', kind: 'gate', gate: 'opamp' };
+      return logicGate(def) ? { is: 'part', kind: 'gate', gate: logicGate(def) } : { is: 'part', kind: 'ic' };
     default:
       return undefined;
   }
+}
+
+// One gate of a logic chip drawn as a symbol of one's own, as libraries for LTspice draw a
+// CD4093B: inputs A and B, output Y, and its power pins. What gate it is, its maker says in its
+// description (2-input NAND SCHMITT trigger, Inverting buffer). A flip-flop or any other box stays
+// a box.
+function logicGate(def: SymbolDef): ReadPart['gate'] | undefined {
+  const names = def.pins.map((p) => p.name.toUpperCase());
+  const outs = names.filter((n) => /^(Y|OUT|OUTPUT|O)$/.test(n));
+  const power = names.filter((n) => /^(VDD|VCC|VSS|GND|VEE|V[+-])$/.test(n));
+  const ins = names.filter((n) => !outs.includes(n) && !power.includes(n));
+  if (outs.length !== 1 || ins.length === 0 || !ins.every((n) => /^(IN\d*|I\d|[A-H]\d?|\d[A-H])$/.test(n))) return undefined;
+  const said = def.description ?? '';
+  const gate = /\binvert(er|ing)\b/i.test(said) ? 'not' : /\bbuffer\b/i.test(said) ? 'buffer' : (/\b(XNOR|XOR|NAND|NOR|AND|OR)\b/.exec(said)?.[1].toLowerCase() as ReadPart['gate']);
+  if (!gate) return undefined;
+  return (gate === 'not' || gate === 'buffer') === (ins.length === 1) ? gate : undefined;
 }
 
 // The end of a pin as the reading names it.
@@ -198,19 +227,42 @@ function endLabel(role: Extract<Role, { is: 'part' }>, pinName: string): string 
     case 'zener':
       return n === '+' || n === 'A' || n === 'ANODE' ? 'A' : n === '-' || n === 'K' || n === 'C' || n === 'CATHODE' ? 'K' : undefined;
     case 'gate':
-      return OPAMP_ENDS[n.replace(/\s+/g, '')] ?? pinName;
+      // A logic gate's pins keep their names: the reading knows Y and OUT for its output.
+      return role.gate === 'opamp' ? (opampEnd(pinName) ?? pinName) : pinName || undefined;
+    case 'ic':
+      // LTspice draws a line over a name that starts with "_": _Q is Q with a line over it.
+      return pinName.replace(/^_(?=\w)/, '~') || undefined;
     default:
       return pinName || undefined;
   }
 }
 
-// A value as it is in the file: the first word. A parameter ({R}) is no value.
-function cleanValue(raw: string | undefined): { value?: string; param?: string } {
-  const v = (raw ?? '').trim();
+// A value as it is in the file: the first word. A parameter ({R}) is no value, unless a .param
+// directive on the sheet gives it one. LTspice writes an emptied value as "".
+function cleanValue(raw: string | undefined, params: Map<string, string>): { value?: string; param?: string } {
+  let v = (raw ?? '').trim();
+  if (v === '""') return {};
+  const param = /^\{\s*(\w+)\s*\}$/.exec(v);
+  if (param && params.has(param[1].toLowerCase())) v = params.get(param[1].toLowerCase())!;
   if (!v) return {};
   if (v.startsWith('{')) return { param: v };
   const first = v.split(/\s+/)[0];
   return DEFAULT_VALUES.has(first.toUpperCase()) ? {} : { value: first };
+}
+
+// The .param values the sheet's directives give, by name in lower case: only plain values (10k,
+// 3.3V), not formulas, and none that a .step directive sweeps, since then there is no one value.
+function paramsOf(lines: string[]): Map<string, string> {
+  const directives = lines.flatMap((l) => (/^\s*TEXT\s/.test(l) && rest(l, 5).startsWith('!') ? rest(l, 5).slice(1).split('\\n') : []));
+  const params = new Map<string, string>();
+  const stepped = new Set<string>();
+  for (const d of directives) {
+    if (/^\s*\.params?\s/i.test(d)) for (const m of d.matchAll(/([A-Za-z_]\w*)\s*=\s*(\{[^}]*\}|\S+)/g)) params.set(m[1].toLowerCase(), m[2]);
+    const step = /^\s*\.step\b.*?\bparam\s+(\w+)/i.exec(d);
+    if (step) stepped.add(step[1].toLowerCase());
+  }
+  for (const [name, value] of params) if (stepped.has(name) || !/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?[a-zµΩ]*$/i.test(value)) params.delete(name);
+  return params;
 }
 
 export function readLtspice(text: string, title: string, symbolFiles: Record<string, string> = {}): FileReading {
@@ -241,8 +293,9 @@ export function readLtspice(text: string, title: string, symbolFiles: Record<str
       // The name may hold spaces; position and orientation are the last three words.
       const orient = words.at(-1)!;
       const [x, y] = [Number(words.at(-3)), Number(words.at(-2))];
-      // A folder in the name is written with two backslashes (Misc\\NE555); shown with one.
-      const symbol = words.slice(1, -3).join(' ').replace(/\\\\/g, '\\');
+      // A folder in the name is written with two backslashes (Misc\\NE555), a space in it with one
+      // before it (My\ parts\\LM358); shown as they are.
+      const symbol = (/^\s*SYMBOL\s+(.*?)\s+\S+\s+\S+\s+\S+\s*$/.exec(line)?.[1] ?? '').replace(/\\(\\| )/g, '$1');
       const at = Number.isFinite(x) && Number.isFinite(y) ? placer(x, y, orient) : undefined;
       if (!at) {
         unplaceable.push(symbol);
@@ -255,6 +308,7 @@ export function readLtspice(text: string, title: string, symbolFiles: Record<str
     }
   }
   if (placed.length === 0) throw new ImportError('There are no parts in this schematic.');
+  const params = paramsOf(lines);
 
   const flagsOut: string[] = [];
   const notes: string[] = [];
@@ -296,9 +350,12 @@ export function readLtspice(text: string, title: string, symbolFiles: Record<str
   }
   if (odd.length) notes.push(`The part name${odd.length === 1 ? '' : 's'} ${odd.join(', ')} in the file can't name a pin, so ${odd.length === 1 ? 'that part was' : 'those parts were'} numbered here.`);
 
-  // Sources. A 0 V source is how LTspice measures a current: on the board it is a wire.
+  // Sources. A 0 V source is how LTspice measures a current: on the board it is a wire. The
+  // amplitude for an AC sweep is in a second value (Value2: "AC 1"), and makes the source a signal
+  // whatever its steady voltage, as in a netlist.
   const dc: (DcSource & { place: Placed })[] = [];
   const signals: { ref: string; plus: Point; minus: Point; what: string }[] = [];
+  let mains: string | undefined;
   for (const p of placed) {
     if (!p.def) continue;
     const role = roleOf(p.symbol, p.def);
@@ -307,8 +364,13 @@ export function readLtspice(text: string, title: string, symbolFiles: Record<str
     const plus = p.def.pins.find((x) => x.name === '+') ?? p.def.pins[0];
     const minus = p.def.pins.find((x) => x.name === '-') ?? p.def.pins[1];
     if (!plus || !minus) continue;
-    const value = (p.attrs.Value ?? p.def.value ?? '').trim();
-    const volts = role.is === 'voltage' ? dcVolts(value) : undefined;
+    let value = (p.attrs.Value ?? p.def.value ?? '').trim().replace(/^""$/, '');
+    const param = /^\{\s*(\w+)\s*\}$/.exec(value);
+    if (param && params.has(param[1].toLowerCase())) value = params.get(param[1].toLowerCase())!;
+    const ac = acAmplitude(`${value} ${p.attrs.Value2 ?? ''}`, params);
+    const sweep = ac !== undefined && ac !== 0;
+    const volts = role.is === 'voltage' && !sweep ? dcVolts(value) : undefined;
+    if (role.is === 'voltage') mains ??= mainsSource(value, params);
     if (volts === 0) {
       joins.join(netOf(p.at(plus)), netOf(p.at(minus)));
       notes.push(`The 0 V source ${ref} is how LTspice measures a current. On the board it is a plain wire.`);
@@ -316,12 +378,14 @@ export function readLtspice(text: string, title: string, symbolFiles: Record<str
       dc.push({ ref, plus: keyOf(p.at(plus)), minus: keyOf(p.at(minus)), volts, place: p });
     } else {
       const kind = role.is === 'current' ? 'current source' : /^(\w+)\s*\(/.exec(value)?.[1].toLowerCase() ?? '';
-      const what = role.is === 'current' ? 'current source' : kind ? `${kind} source` : value && !DEFAULT_VALUES.has(value.toUpperCase()) ? 'signal source' : 'source';
+      const what = role.is === 'current' ? 'current source' : kind ? `${kind} source` : sweep || (value && !value.startsWith('{') && !DEFAULT_VALUES.has(value.toUpperCase())) ? 'signal source' : 'source';
       signals.push({ ref, plus: p.at(plus), minus: p.at(minus), what });
       if (role.is === 'current') flagsOut.push(`The current source ${ref} is shown as an open end: breadboards are powered by voltage.`);
+      else if (what === 'source' && value.startsWith('{')) flagsOut.push(`The voltage of ${ref} is a parameter in the file, so it is shown as an open end. If it is a supply, set its voltage.`);
       else if (what === 'source') flagsOut.push(`The source ${ref} has no voltage in the file, so it is shown as an open end. If it is a supply, set its voltage.`);
     }
   }
+  if (mains && !saysMains(text)) flagsOut.unshift(mainsNote(mains));
 
   // Nets, now that every join is known: their names, and the voltage of each supply.
   const root = (key: string) => joins.find(key);
@@ -373,7 +437,8 @@ export function readLtspice(text: string, title: string, symbolFiles: Record<str
   const strange = new Map<string, string[]>();
   const simulated = new Map<string, string[]>();
   const blocks = new Map<string, string[]>();
-  const params: string[] = [];
+  const unvalued: string[] = [];
+  const big: string[] = [];
   const centres = placed.map((p) => {
     const at = p.def?.pins.map((pin) => p.at(pin)) ?? [];
     return at.length ? { x: at.reduce((s, q) => s + q.x, 0) / at.length, y: at.reduce((s, q) => s + q.y, 0) / at.length } : p.origin;
@@ -392,17 +457,21 @@ export function readLtspice(text: string, title: string, symbolFiles: Record<str
       return;
     }
     if (role.is !== 'part') return;
-    const { value, param } = cleanValue(p.attrs.Value ?? p.def.value);
-    if (param) params.push(`${ref} (${param})`);
+    const { value, param } = cleanValue(p.attrs.Value ?? p.def.value, params);
+    if (param) unvalued.push(`${ref} (${param})`);
     const part: ReadPart = { ref, kind: role.kind, ...spread.at(centres[i]) };
     if (role.polarity) part.polarity = role.polarity;
     if (role.gate) part.gate = role.gate;
     if (role.kind === 'led') {
       if (value && COLOURS.has(value.toLowerCase())) part.value = value;
     } else if (role.kind === 'ic' || role.kind === 'gate' || role.kind === 'transistor' || role.kind === 'mosfet' || role.kind === 'jfet') {
-      const number = value ?? (role.kind === 'ic' ? baseName(p.symbol).toUpperCase() : undefined);
+      // A chip, or an op-amp drawn with a symbol of one's own, is the part it is named after or
+      // whose model the symbol names.
+      const own = p.def !== BUILT_IN[baseName(p.symbol)];
+      const number = value ?? (role.kind === 'ic' ? (p.def.model ?? baseName(p.symbol).toUpperCase()) : role.kind === 'gate' && own ? (p.def.model ?? shortName(p.symbol)) : undefined);
       if (number) part.partNumber = number;
     } else if (value) part.value = PASSIVE.has(role.kind) ? (spiceValue(value) ?? value.replace(/meg/i, 'M')) : value;
+    if (role.kind === 'capacitor' && (capacitance(part.value) ?? 0) >= 1e-6) big.push(ref);
 
     const at = p.def.pins.map((pin) => ({ pin, at: p.at(pin) }));
     if (at.length === 2 && role.kind !== 'gate' && role.kind !== 'ic') {
@@ -448,9 +517,18 @@ export function readLtspice(text: string, title: string, symbolFiles: Record<str
   if (simulated.size) {
     const all = [...simulated.values()].flat();
     const named = [...simulated].map(([symbol, list]) => `${symbol} (${list.join(', ')})`).join(', ');
-    flagsOut.push(`The simulation element${all.length === 1 ? '' : 's'} ${named} ${all.length === 1 ? 'has' : 'have'} no part to put on a breadboard, so ${all.length === 1 ? 'it was' : 'they were'} left out.`);
+    // A switch a source opens and closes is how LTspice draws a button or a switch someone presses.
+    const switches = [...simulated].filter(([symbol]) => /^c?sw$/.test(baseName(symbol))).flatMap(([, list]) => list);
+    const pressed = switches.length ? ` If ${switches.length === 1 ? `${switches[0]} stands` : `${switches.join(' and ')} stand`} for a button or a switch, add one on the next screen.` : '';
+    flagsOut.push(`The simulation element${all.length === 1 ? '' : 's'} ${named} ${all.length === 1 ? 'has' : 'have'} no part to put on a breadboard, so ${all.length === 1 ? 'it was' : 'they were'} left out.${pressed}`);
   }
-  if (params.length) flagsOut.push(`The value of ${params.join(', ')} is a parameter in the file. Type the value on the next screen.`);
+  if (unvalued.length) flagsOut.push(`The value of ${unvalued.join(', ')} is a parameter in the file. Type the value on the next screen.`);
+  // Many draw an electrolytic capacitor with the plain symbol, which has no + leg.
+  if (big.length) {
+    const one = big.length === 1;
+    const names = one ? big[0] : `${big.slice(0, -1).join(', ')} and ${big.at(-1)}`;
+    notes.push(`${names} ${one ? 'is' : 'are'} drawn as ${one ? 'a plain capacitor' : 'plain capacitors'}. Capacitors this big are usually electrolytic: if ${one ? 'it is' : 'they are'}, make ${one ? 'it' : 'them'} one on the next screen and check which leg is +.`);
+  }
 
   // Signals, generators and current sources: open ends for the student's own instruments.
   const marks = new Map<string, string[]>();

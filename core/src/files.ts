@@ -5,8 +5,9 @@
 export const NETLIST_FILES = ['.cir', '.net', '.sp', '.spi', '.spice', '.ckt'];
 export const MODEL_FILES = ['.lib', '.sub', '.mod', '.inc'];
 
-// File names the start screen takes besides pictures.
-export const SCHEMATIC_FILES = ['.asc', '.asy', '.kicad_sch', ...NETLIST_FILES, ...MODEL_FILES];
+// File names the start screen takes besides pictures. A .sch is taken so that one from KiCad 5 or
+// older, or from another program, is told what to do instead of being read as a picture.
+export const SCHEMATIC_FILES = ['.asc', '.asy', '.kicad_sch', '.sch', ...NETLIST_FILES, ...MODEL_FILES];
 export const isSchematicFile = (name: string): boolean => SCHEMATIC_FILES.some((ext) => name.toLowerCase().endsWith(ext));
 
 // Bigger than any schematic a student draws by hand.
@@ -31,3 +32,9 @@ export function decodeText(bytes: Uint8Array): string {
     return new TextDecoder('windows-1252').decode(bytes);
   }
 }
+
+// What the student is told about a file that runs from mains (import.ts), kept here so that the
+// Check screen can find it without loading the readers.
+const MAINS_NOTE = 'Mains can kill';
+export const mainsNote = (word: string): string => `Uses mains ("${word}"). ${MAINS_NOTE}: keep it off the breadboard.`;
+export const isMainsNote = (note: string): boolean => note.includes(MAINS_NOTE);
