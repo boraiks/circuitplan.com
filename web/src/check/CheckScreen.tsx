@@ -221,8 +221,10 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const nameOf = (g: PartGeo) => {
     const family = g.part.part ? catalog.entry(g.part.part)?.family : undefined;
     const kind = kindInWords(family ?? g.part.kind);
-    const what = g.part.kind === 'led' ? `${g.part.value ?? ''} LED`.trim() : family && !byNumber(family) ? `${g.part.value ?? ''} ${kind}`.trim() : (g.part.value ?? g.part.part ?? kind);
-    return `${g.name}, ${what}`;
+    // A board by its name as people write it, not as the parts list files it: Arduino UNO.
+    const board = family === 'controller' && g.part.part ? g.part.part.split('-').map((w) => (/^[A-Z]{4,}$/.test(w) ? w[0] + w.slice(1).toLowerCase() : w)).join(' ') : undefined;
+    const what = g.part.kind === 'led' ? `${g.part.value ?? ''} LED`.trim() : family && !byNumber(family) ? `${g.part.value ?? ''} ${kind}`.trim() : (board ?? g.part.value ?? g.part.part ?? kind);
+    return `${g.name} (${what})`;
   };
   // Where in the photo to look: at the part whose value is being typed, the one asked about, the one
   // picked (in the drawing, in the photo or one by one), the one being wired, or the one asked which

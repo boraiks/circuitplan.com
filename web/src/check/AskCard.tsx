@@ -29,32 +29,29 @@ export const BackButton = ({ onBack }: { onBack: () => void }) => (
   </button>
 );
 
-const where = (to: string[]) => (to.length ? listed(to) : 'nothing');
+// Said of a leg: "goes to R1 and ground", or that it has no wire.
+const goes = (to: string[]) => (to.length ? `goes to ${listed(to)}` : 'has no wire');
 
-// What a part is joined to: one sentence for a part whose legs are the same, otherwise leg by leg.
+// What a part is joined to, leg by leg, said as one would say it: "anode goes to R1"; for a part
+// whose legs are the same, "one end goes to R1" and "other end goes to ground".
 // A chip's pins with no wire are named, as one of them may be missing a wire; a board's are only
 // counted, as most of its pins have none, and those with a wire are listed above.
 export function PinList({ pins, board = false }: { pins: PinWords[]; board?: boolean }) {
   const free = pins.filter((p) => p.to.length === 0);
-  if (pins.length === 2 && pins.every((p) => !p.name)) {
-    return (
-      <div className="ask-text">
-        {free.length === 2 ? 'Not joined to anything.' : `From ${where(pins[0].to)} to ${where(pins[1].to)}.`}
-      </div>
-    );
-  }
+  // A part whose two legs are the same has no names for them: one end and the other.
+  const ends = pins.length === 2 && pins.every((p) => !p.name);
   const few = pins.length <= 4;
   return (
     <ul className="pin-list">
-      {(few ? pins : pins.filter((p) => p.to.length)).map((p) => (
+      {(few ? pins : pins.filter((p) => p.to.length)).map((p, i) => (
         <li key={p.pin}>
-          <PinTag p={p} />
-          <span>{where(p.to)}</span>
+          {ends ? <span className="pin-tag">{i === 0 ? 'one end' : 'other end'}</span> : <PinTag p={p} />}
+          <span>{goes(p.to)}</span>
         </li>
       ))}
       {!few && free.length > 0 && (
         <li className="pin-free">
-          {!board ? `No wire: ${listed(free.map((p) => p.name))}` : free.length === pins.length ? 'No wire on any pin' : free.length === 1 ? 'No wire on the other pin' : `No wire on the other ${free.length} pins`}
+          {!board ? `No wire on ${listed(free.map((p) => p.name))}.` : free.length === pins.length ? 'No pin has a wire.' : free.length === 1 ? 'The other pin has no wire.' : `The other ${free.length} pins have no wire.`}
         </li>
       )}
     </ul>

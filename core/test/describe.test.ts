@@ -38,3 +38,13 @@ test('legs have the names people use', () => {
   assert.equal(of(family('buzzer'), '+'), 'X1 plus leg');
   assert.equal(pinInFull(loadFixture('ne555-blinker'), catalog, 'R2.1'), 'R2 leg 1');
 });
+
+test('a wire named as the pin it leaves is not said twice', () => {
+  const c = loadFixture('arduino-blink');
+  const d13 = c.nets.find((n) => n.pins.includes('U1.D13'))!;
+  const named: Circuit = { ...c, terminals: [...(c.terminals ?? []), { name: 'D13', pin: 'U1.D13' }] };
+  const [w] = pinsInWords(named, catalog, ['U1.D13']);
+  assert.equal(w.name, 'D13');
+  assert.ok(!w.to.includes('D13'), w.to.join());
+  assert.ok(w.to.length > 0 && d13.pins.length > 1);
+});

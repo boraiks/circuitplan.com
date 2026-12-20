@@ -421,7 +421,6 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 /* Room for the longest question that is usual, so that the buttons stay where they are. */
 .ask-body { min-height: 74px; }
 .ask-body strong { font-size: 17px; }
-.ask-text { font-size: 15px; }
 .ask .btn { display: flex; align-items: center; justify-content: center; gap: 8px; flex: 1; padding: 10px; }
 /* What the reading asks besides the parts, one at a time: one line, the answers as small pills. */
 .asks-line { font-size: 16px; font-weight: 600; line-height: 1.35; color: var(--text); overflow-wrap: anywhere; }

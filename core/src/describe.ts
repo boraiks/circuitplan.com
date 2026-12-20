@@ -82,7 +82,10 @@ export function pinsInWords(c: Circuit, catalog: Catalog, pins: string[]): PinWo
     const net = c.nets.find((n) => n.pins.includes(pin));
     const supply = c.supplies.find((s) => s.net === net?.name);
     const named = (c.terminals ?? []).filter((t) => (net ? net.pins.includes(t.pin) : t.pin === pin)).map((t) => t.name);
-    const to = supply ? [...new Set([...named, voltsName(supply.volts)])] : net ? netInWords(c, catalog, net.name, pin) : named;
-    return { pin, name: sameLegs(c, catalog, ref) ? '' : pinName(c, catalog, pin), ...(number === undefined ? {} : { number }), to };
+    const all = supply ? [...new Set([...named, voltsName(supply.volts)])] : net ? netInWords(c, catalog, net.name, pin) : named;
+    const name = sameLegs(c, catalog, ref) ? '' : pinName(c, catalog, pin);
+    // A wire named as the pin it leaves says nothing new: D13 goes to R1, not to "D13 and R1".
+    const to = all.filter((t) => !name || t.toLowerCase() !== name.toLowerCase());
+    return { pin, name, ...(number === undefined ? {} : { number }), to };
   });
 }
