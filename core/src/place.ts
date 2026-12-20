@@ -11,7 +11,9 @@
 // wire runs from each of its sockets that is used to a strip or a rail of that pin's net.
 // That pass runs under a handful of strategies (chip position, part order, preferred rows),
 // and the tidiest result wins: fewest and shortest wires, straight rather than diagonal,
-// not over the chip or a part, compact.
+// not over the chip or a part, compact. When none gives a board because the legs of a net filled
+// a strip and left no hole for its wire, they all run again keeping two holes free in every strip
+// of a net: the net goes on in more strips, each joined to the next by a wire.
 //
 // With flat wires, the wires lie flat on the board along its rows and columns instead of arching
 // over it (flat.ts): the tidiest few layouts are wired that way, and the tidiest of those wins. The
@@ -136,6 +138,14 @@ export class PlacementError extends Error {
   }
 }
 
+// A strip with no hole left for the wire it needs: its legs took them all. Room kept in each
+// strip for its wires (Strategy.spare) may get round it.
+class NoHoleForWire extends PlacementError {
+  constructor(message: string) {
+    super('NO_ROOM', message);
+  }
+}
+
 // A flat wire that finds no way: the go at the wires starts again, that net first (placeWith).
 class NoFlatWay {
   net: string;
@@ -256,7 +266,14 @@ interface Strategy {
   tight?: boolean;
   // The chips left to right by these refs, not in the order of their refs (chipsByNets).
   chips?: readonly string[];
+  // Every strip of a net keeps SPARE holes free for its wires (roomToWire). Only tried when no
+  // board comes out without it.
+  spare?: boolean;
 }
+
+// With Strategy.spare, the holes a strip of a net keeps free: one for the wire that joins it to the
+// rest of its net or to the rail, one for the wire on to the next strip of that net.
+const SPARE = 2;
 
 // Up to this many chips, every order of them is weighed (7! = 5040, each costing next to nothing).
 const MAX_ORDERED = 7;
@@ -891,6 +908,28 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
     return compareRefs(a.ref, b.ref);
   });
 
+  // A net with many legs fills its strips one after another. Legs packed into a strip until it is
+  // full leave no hole for the wire that joins it to the rest of its net, and the board can't be
+  // wired: with Strategy.spare, no part takes a strip of a net (with its legs or lying over it)
+  // down to fewer than SPARE free holes. The net then goes on in another strip, joined by a wire.
+  const freeIn = (key: string): number => {
+    const { half, col: c } = parseStrip(key);
+    return (half === 'top' ? TOP_ROWS : BOTTOM_ROWS).filter((r) => state.isFree(hole(c, r))).length;
+  };
+  const roomToWire = (part: Part, legs: Hole[], covers: Hole[]): boolean => {
+    const nets = netsOf(part);
+    const taken = new Map<string, { holes: number; net: string | null | undefined }>();
+    const take = (h: Hole, net: string | null | undefined) => {
+      const key = stripKey(h);
+      const t = taken.get(key);
+      taken.set(key, { holes: (t?.holes ?? 0) + 1, net: t?.net ?? state.stripNet.get(key) ?? net });
+    };
+    legs.forEach((h, k) => take(h, nets[k]));
+    covers.forEach((h) => take(h, undefined));
+    // A leg left free for the student's own signal (a `~` net) needs no wire.
+    return [...taken].every(([key, { holes, net }]) => !net || net.startsWith('~') || freeIn(key) - holes >= SPARE);
+  };
+
   // Can the part's body go into these two holes? If so, the holes it lies over and how many
   // bodies it would crowd.
   const fits = (part: Part, pair: Hole[]): { covers: Hole[]; crowd: number } | undefined => {
@@ -898,6 +937,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
     if (stripKey(pair[0]) === stripKey(pair[1])) return undefined;
     const covers = mountOf(part).style === 'axial' ? holesBetween(pair[0], pair[1]) ?? [] : [];
     if (covers.some((h) => !state.isFree(h))) return undefined;
+    if (strategy.spare && !roomToWire(part, pair, covers)) return undefined;
     const body = partFootprint(part.kind, pair[0], pair[1]);
     const gaps = body ? state.bodies.map((b) => footprintGap(body, b)) : [];
     if (gaps.some((g) => g < MIN_GAP)) return undefined;
@@ -1202,7 +1242,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
     const free = freeHoles(key);
     // With flat wires, that is one of them lying over the holes it needed.
     if (free.length === 0 && flat) throw new NoFlatWay(net);
-    if (free.length === 0) throw new PlacementError('NO_ROOM', `No free hole left to wire net ${net} at ${key}.`);
+    if (free.length === 0) throw new NoHoleForWire(`No free hole left to wire net ${net} at ${key}.`);
     return free;
   };
 
@@ -1323,7 +1363,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
           });
         }
       }
-      if (!pick) throw new PlacementError('NO_ROOM', `No free hole left to wire net ${net}.`);
+      if (!pick) throw new NoHoleForWire(`No free hole left to wire net ${net}.`);
       addJumper(net, 'link', pick.from, pick.to);
       joined.push(...rest.splice(pick.strip, 1));
     }
@@ -1381,7 +1421,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
           state.assignStrip(key, net);
         }
         for (const key of state.strips(net)) for (const to of freeHoles(key)) consider(to);
-        if (!pick) throw new PlacementError('NO_ROOM', `No free hole left to wire ${side.ref} pin ${pin.name}.`);
+        if (!pick) throw new NoHoleForWire(`No free hole left to wire ${side.ref} pin ${pin.name}.`);
       }
       addJumper(net, 'board', from, pick.to);
     }
@@ -1516,31 +1556,43 @@ export function placeCircuit(drawn: Circuit, catalog: Catalog, board: BoardProfi
   // A controller board always starts at the end: by itself, there is nothing to try.
   const ended = atTheEnd(circuit, catalog);
   const starts = ended && circuit.parts.filter((p) => p.kind === 'ic').length === 1 ? IC_STARTS.slice(0, 1) : IC_STARTS;
-  for (let i = 0; i < PACKINGS.length && !best; i++) {
-    packing = PACKINGS[i];
-    // Closed up, the first chip can also go right after the columns of the bridges.
-    for (const icStart of packing.tight && !ended ? [0, ...starts] : starts) {
-      for (const order of ORDERS) {
-        for (const rows of ROW_ORDERS) {
-          const strategy: Strategy = { icStart, order, rows, ...packing, ...(chips ? { chips } : {}) };
-          let placement: Placement;
-          try {
-            placement = placeWith(circuit, catalog, board, strategy);
-          } catch (e) {
-            if (e instanceof PlacementError && e.code === 'NO_ROOM') {
-              lastError = e;
-              continue;
+  // When no board comes out and a strip had no hole left for its wire, every strategy again with
+  // room kept in each strip for its wires (Strategy.spare): a net with many legs then spreads over
+  // more strips. Never on a circuit that fits without it, so its board stays as it was; nor when
+  // the parts themselves found no room, which more room kept would only make worse. If that fails
+  // too, the first error is the one told.
+  let firstError: PlacementError | undefined;
+  let noHole = false;
+  for (const spare of [false, true]) {
+    if (best || (spare && !noHole)) break;
+    if (spare) [firstError, lastError] = [lastError, undefined];
+    for (let i = 0; i < PACKINGS.length && !best; i++) {
+      packing = PACKINGS[i];
+      // Closed up, the first chip can also go right after the columns of the bridges.
+      for (const icStart of packing.tight && !ended ? [0, ...starts] : starts) {
+        for (const order of ORDERS) {
+          for (const rows of ROW_ORDERS) {
+            const strategy: Strategy = { icStart, order, rows, ...packing, ...(chips ? { chips } : {}), ...(spare ? { spare } : {}) };
+            let placement: Placement;
+            try {
+              placement = placeWith(circuit, catalog, board, strategy);
+            } catch (e) {
+              if (e instanceof PlacementError && e.code === 'NO_ROOM') {
+                lastError = e;
+                noHole ||= e instanceof NoHoleForWire;
+                continue;
+              }
+              throw e;
             }
-            throw e;
+            const score = tidiness(placement);
+            tried.push({ score, strategy, layout: layoutKey(placement) });
+            if (!best || score < best.score) best = { score, placement };
           }
-          const score = tidiness(placement);
-          tried.push({ score, strategy, layout: layoutKey(placement) });
-          if (!best || score < best.score) best = { score, placement };
         }
       }
     }
   }
-  if (!best) throw lastError ?? new PlacementError('NO_ROOM', 'The circuit does not fit on this board.');
+  if (!best) throw firstError ?? lastError ?? new PlacementError('NO_ROOM', 'The circuit does not fit on this board.');
   const fitGap = packing.gap ?? IC_GAP;
   if (wires === 'jumper') return best.placement;
   // Flat wires take longer to lay: only the tidiest few layouts are wired that way, each once

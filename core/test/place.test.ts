@@ -90,6 +90,49 @@ test('a node with more legs than one strip holds is spread over linked strips', 
   assert.ok(placement.jumpers.some((j) => j.net === 'HUB' && j.purpose === 'link'));
 });
 
+// A resistor from the supply to one wire, and n more from that wire to ground: a bus with many
+// pull-downs. Its legs fill strip after strip.
+const pullDowns = (n: number): Circuit => {
+  const downs = Array.from({ length: n }, (_, i) => `R${i + 1}`);
+  return {
+    format: 'circuitplan/circuit@0',
+    title: `${n} resistors from one wire to ground`,
+    supplies: [
+      { net: 'VCC', volts: 5 },
+      { net: 'GND', volts: 0 },
+    ],
+    parts: [...downs, 'R0'].map((ref) => ({ ref, kind: 'resistor' as const, value: '1k' })),
+    nets: [
+      { name: 'VCC', pins: ['R0.1'] },
+      { name: 'X', pins: ['R0.2', ...downs.map((r) => `${r}.1`)] },
+      { name: 'GND', pins: downs.map((r) => `${r}.2`) },
+    ],
+  };
+};
+
+for (const n of [13, 18]) {
+  for (const wires of ['jumper', 'flat'] as const) {
+    test(`${n} resistors on one wire are placed with ${wires} wires, each strip of the wire joined to the next`, () => {
+      const circuit = pullDowns(n);
+      const placement = placeCircuit(circuit, catalog, FULL_830, { wires });
+      assert.deepEqual(codes(circuit, placement), []);
+      assert.equal(placement.wires, wires === 'flat' ? 'flat' : undefined);
+      assert.equal(placement.noFlat, undefined);
+      // More strips than one, so links between them; every part is in the steps.
+      assert.ok(placement.jumpers.filter((j) => j.net === 'X' && j.purpose === 'link').length >= 2);
+      const steps = buildSteps(circuit, catalog, placement);
+      assert.equal(steps.filter((s) => s.item).length, circuit.parts.length + placement.jumpers.length);
+    });
+  }
+}
+
+test('ten resistors on one wire, which always fitted, keep their board', () => {
+  // Room kept in each strip for its wires is only tried when nothing fits without it.
+  const placement = placeCircuit(pullDowns(10), catalog);
+  assert.equal(placement.jumpers.length, 6);
+  assert.deepEqual(codes(pullDowns(10), placement), []);
+});
+
 test('the 555 needs at most one wire more than its wiring forces', () => {
   // Forced: rail wires for pins 1, 4 and 8, the pin 2 to pin 6 link, and one wire each for
   // R1, R2 and C2, whose two pins sit on neighbouring chip strips or on the other side: 7.
