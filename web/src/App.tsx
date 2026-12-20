@@ -181,6 +181,11 @@ export function App({ saved }: { saved: Work | null }) {
   }, [screen, circuit?.title]);
 
   useEffect(() => whenIdle(() => SCREENS.forEach((s) => void s.preload().catch(() => {}))), []);
+  // A student on Check is about to build: the worker that lays their board out (aside.ts) loads
+  // meanwhile, so that a small board shows at once.
+  useEffect(() => {
+    if (screen === 'check' || screen === 'draw') whenIdle(() => void import('./aside.ts').then((a) => a.warmUp(), () => {}));
+  }, [screen]);
 
   const openStart = () => {
     if (screen === 'start') return window.scrollTo({ top: 0, behavior: 'smooth' });

@@ -1239,6 +1239,7 @@ a.cat-card { color: inherit; text-decoration: none; }
 .debug-step { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-2); }
 .debug-step input { width: 100%; accent-color: var(--accent); }
 .build-error { justify-content: center; }
+.build-wait { justify-content: center; align-items: center; text-align: center; animation: post-drawing-in 0.2s ease-out backwards; }
 
 /* The three stages need the room the name would take. The same width for every screen, so that the
    name does not come and go between Draw and Build. */

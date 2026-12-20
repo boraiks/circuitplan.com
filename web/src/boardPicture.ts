@@ -4,8 +4,9 @@
 
 import type { Lettering } from '../../core/src/board.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
+import type { Ask } from './aside.ts';
 import { prepare } from './data.ts';
-import type { FlatFit, Prepared } from './data.ts';
+import type { Laid, Prepared } from './data.ts';
 import type { BoardScene } from './scene/BoardScene.ts';
 import { has3D } from './scene/has3d.ts';
 import { keptLettering } from './work.ts';
@@ -24,7 +25,7 @@ let flat: Worker | null | undefined;
 function flatLaid(circuit: Circuit): Promise<Prepared | null> {
   if (flat === undefined) {
     try {
-      flat = new Worker(new URL('./flatFit.worker.ts', import.meta.url), { type: 'module' });
+      flat = new Worker(new URL('./layout.worker.ts', import.meta.url), { type: 'module' });
     } catch {
       flat = null;
     }
@@ -33,14 +34,14 @@ function flatLaid(circuit: Circuit): Promise<Prepared | null> {
   if (!worker) return Promise.resolve(null);
   // One at a time, as the pictures are drawn.
   return new Promise((done) => {
-    worker.onmessage = (e: MessageEvent<FlatFit>) => done(e.data.kind === 'fits' ? e.data.prepared : null);
+    worker.onmessage = (e: MessageEvent<Laid>) => done(e.data.kind === 'fits' ? e.data.prepared : null);
     worker.onerror = (e) => {
       e.preventDefault();
       worker.terminate();
       flat = null;
       done(null);
     };
-    worker.postMessage(circuit);
+    worker.postMessage({ circuit, wires: 'flat' } satisfies Ask);
   });
 }
 

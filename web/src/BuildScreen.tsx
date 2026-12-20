@@ -5,10 +5,11 @@ import type { Circuit } from '../../core/src/circuit.ts';
 import type { Placement, WireStyle } from '../../core/src/place.ts';
 import { buildSteps } from '../../core/src/steps.ts';
 import type { BuildStep } from '../../core/src/steps.ts';
+import { layOutAside } from './aside.ts';
 import { BuildFeedback } from './BuildFeedback.tsx';
-import { catalog, flatFit, prepare } from './data.ts';
-import type { FlatFit, Prepared } from './data.ts';
-import { checkFlatFit } from './flatCheck.ts';
+import { catalog } from './data.ts';
+import type { FlatFit, Laid } from './data.ts';
+import { LitLogo } from './Logo.tsx';
 import { isPhone, isUpright } from './phone.ts';
 import { SceneView } from './SceneView.tsx';
 import type { ViewMode } from './scene/BoardScene.ts';
@@ -131,8 +132,25 @@ function useUnder(index: number): number {
   return under;
 }
 
-// Laying the circuit out can still fail for a circuit the Check screen let through (a board
-// too small, say). Then Build says so instead of breaking.
+// A layout kept with the circuit it was made for: one for another circuit is never returned.
+type Made = { circuit: Circuit; laid: Laid };
+function useKept(circuit: Circuit): [Laid | undefined, (made: Made) => void] {
+  const [made, keep] = useState<Made>();
+  return [made?.circuit === circuit ? made.laid : undefined, keep];
+}
+
+// The circuit laid out for one kind of wire in a worker (aside.ts), while that is wanted. It is
+// stopped when it no longer is, or when the circuit changes, and then its answer never comes.
+function useAside(circuit: Circuit, wires: WireStyle, wanted: boolean, keep: (made: Made) => void) {
+  useEffect(() => {
+    if (!wanted) return;
+    return layOutAside({ circuit, wires }, (laid) => keep({ circuit, laid }));
+  }, [circuit, wires, wanted, keep]);
+}
+
+// Laying the circuit out can take many seconds on a crowded board, and it can still fail for a
+// circuit the Check screen let through (a board too small, say). Meanwhile Build says it is on
+// it, and the student can go back; if it fails, Build says so instead of breaking.
 export function BuildScreen({ circuit, from, shared, onBack, onNew }: { circuit: Circuit; from: string; shared: boolean; onBack: () => void; onNew: () => void }) {
   // The wires the student has, jumper wires unless they have said so: the board is laid out
   // again when they change them.
@@ -141,34 +159,26 @@ export function BuildScreen({ circuit, from, shared, onBack, onNew }: { circuit:
     setWires(w);
     keepWires(w);
   };
-  // Whether flat wires fit this circuit: worked out at once for a student who builds with them,
-  // otherwise in the background, so that the choice is ready, or shut, before they make it.
-  const [checked, setChecked] = useState<{ circuit: Circuit; fit: FlatFit } | undefined>(() => (keptWires() === 'flat' ? { circuit, fit: flatFit(circuit) } : undefined));
-  const fit: FlatFit = checked?.circuit === circuit ? checked.fit : { kind: 'checking' };
-  useEffect(() => {
-    if (checked?.circuit === circuit) return;
-    return checkFlatFit(circuit, (found) => setChecked({ circuit, fit: found }));
-  }, [circuit, checked]);
-  // Laid out for jumper wires only when that board is shown.
-  const jumper = useMemo(() => {
-    let laid: Prepared | { error: string } | undefined;
-    return () =>
-      (laid ??= (() => {
-        try {
-          return prepare(circuit);
-        } catch (e) {
-          return { error: e instanceof Error ? e.message : String(e) };
-        }
-      })());
-  }, [circuit]);
-  const shown: WireStyle = wires === 'flat' && fit.kind === 'fits' ? 'flat' : 'jumper';
-  const prepared = fit.kind === 'fits' && shown === 'flat' ? fit.prepared : jumper();
-  if ('error' in prepared) {
+  const [flat, keepFlat] = useKept(circuit);
+  const [jumper, keepJumper] = useKept(circuit);
+  const fit: FlatFit = flat ?? { kind: 'checking' };
+  // Flat wires for a student who has them, once they are known to fit; jumper wires otherwise.
+  const shown: WireStyle | undefined = wires === 'jumper' || fit.kind === 'no' ? 'jumper' : fit.kind === 'fits' ? 'flat' : undefined;
+  // Laid out for jumper wires when that board is shown, and also once flat wires fit, so that a
+  // student who goes back to jumper wires gets their board at once. It asks first, for the worker
+  // that may be ready already.
+  useAside(circuit, 'jumper', !jumper && (shown === 'jumper' || fit.kind === 'fits'), keepJumper);
+  // Whether flat wires fit: for a student who has them at once, otherwise once their board is up,
+  // so that the choice is ready, or shut, before they make it.
+  useAside(circuit, 'flat', !flat && (wires === 'flat' || jumper?.kind === 'fits'), keepFlat);
+  const laid = shown === 'flat' ? fit : shown === 'jumper' ? jumper : undefined;
+  if (!laid || laid.kind === 'checking') return <Waiting from={from} onBack={onBack} />;
+  if (laid.kind === 'no') {
     return (
       <main className="main">
         <section className="panel step-panel build-error" role="alert">
           <h1 className="title">This circuit can't be laid out yet</h1>
-          <div className="detail">{prepared.error}</div>
+          <div className="detail">{laid.reason}</div>
           <div>
             <button className="btn next" onClick={onBack}>
               Back to {from}
@@ -178,7 +188,34 @@ export function BuildScreen({ circuit, from, shared, onBack, onNew }: { circuit:
       </main>
     );
   }
-  return <BuildBoard circuit={circuit} shared={shared} placement={prepared.placement} steps={prepared.steps} wires={shown} onWires={chooseWires} flat={fit} onNew={onNew} />;
+  return <BuildBoard circuit={circuit} shared={shared} placement={laid.prepared.placement} steps={laid.prepared.steps} wires={shown ?? 'jumper'} onWires={chooseWires} flat={fit} onNew={onNew} />;
+}
+
+// While the board is laid out. Nothing for the first moment, so that a board that comes quickly
+// comes without it.
+const WAIT_MS = 400;
+function Waiting({ from, onBack }: { from: string; onBack: () => void }) {
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLong(true), WAIT_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <main className="main" aria-busy="true">
+      {long && (
+        <section className="panel step-panel build-wait" role="status">
+          <LitLogo size={64} />
+          <h1 className="title">Laying out your board</h1>
+          <div className="detail">A big circuit can take a minute.</div>
+          <div>
+            <button className="btn" onClick={onBack}>
+              Back to {from}
+            </button>
+          </div>
+        </section>
+      )}
+    </main>
+  );
 }
 
 function BuildBoard({ circuit, shared, placement, steps: laid, wires, onWires, flat, onNew }: { circuit: Circuit; shared: boolean; placement: Placement; steps: BuildStep[]; wires: WireStyle; onWires: (w: WireStyle) => void; flat: FlatFit; onNew: () => void }) {
