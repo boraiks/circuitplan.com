@@ -133,3 +133,31 @@ test('where no worker starts, or one fails, the circuit is laid out in the page,
   await settle();
   assert.deepEqual(got, direct);
 });
+
+test('a circuit that does not fit is told as the circuit\'s, with the layout\'s own message', () => {
+  const laid = layOutWith(catalog, chips, 'jumper');
+  assert.equal(laid.kind, 'no');
+  assert.ok(laid.kind === 'no' && laid.whose === 'circuit');
+  assert.equal(laid.code, 'NO_ROOM');
+  assert.throws(() => prepareWith(catalog, chips), { message: laid.reason });
+  assert.match(laid.reason, /no room|room/i);
+  // As the worker sends it to the page.
+  assert.deepEqual(structuredClone(laid), laid);
+});
+
+test('a board that fails its second check, or a layout that breaks, is told as our fault', () => {
+  const circuit = fixture('circuits/first-light.json');
+  // The second check finds something wrong with a board the layout made.
+  const wrong = layOutWith(catalog, circuit, 'jumper', () => [{ code: 'WRONG_NET', message: 'Hole a12 is on net N3' } as never]);
+  assert.deepEqual(wrong, { kind: 'no', whose: 'ours', reason: 'The layout did not pass its second check: Hole a12 is on net N3' });
+  // Flat wires go the same way: a fault of ours is never told as flat wires that don't fit.
+  assert.equal((layOutWith(catalog, circuit, 'flat', () => [{ code: 'WRONG_NET', message: 'x' } as never]) as { whose?: string }).whose, 'ours');
+  // Anything else that breaks on the way.
+  const broke = layOutWith(catalog, circuit, 'jumper', () => {
+    throw new TypeError('cannot read x of undefined');
+  });
+  assert.deepEqual(broke, { kind: 'no', whose: 'ours', reason: 'cannot read x of undefined' });
+  assert.deepEqual(structuredClone(wrong), wrong);
+  // Without a stand-in the same circuit fits.
+  assert.equal(layOutWith(catalog, circuit, 'jumper').kind, 'fits');
+});

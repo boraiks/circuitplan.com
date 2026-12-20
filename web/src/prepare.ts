@@ -4,33 +4,41 @@
 import type { BoardProfile, Point } from '../../core/src/board.ts';
 import type { Catalog } from '../../core/src/catalog.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
-import { placeCircuit } from '../../core/src/place.ts';
-import type { Placement, WireStyle } from '../../core/src/place.ts';
+import { PlacementError, placeCircuit } from '../../core/src/place.ts';
+import type { Placement, PlacementErrorCode, WireStyle } from '../../core/src/place.ts';
 import { buildSteps } from '../../core/src/steps.ts';
 import { verifyPlacement } from '../../core/src/verify.ts';
 
 export type Prepared = ReturnType<typeof prepareWith>;
+// The second check of a layout: verifyPlacement, unless a test stands in for it.
+type Check = typeof verifyPlacement;
 
-export function prepareWith(catalog: Catalog, circuit: Circuit, shown?: { board: BoardProfile; centred: boolean }, wires: WireStyle = 'jumper') {
+export function prepareWith(catalog: Catalog, circuit: Circuit, shown?: { board: BoardProfile; centred: boolean }, wires: WireStyle = 'jumper', check: Check = verifyPlacement) {
   const laid = placeCircuit(circuit, catalog, shown?.board, { wires });
   const placement = shown?.centred ? centred(laid) : laid;
   // The separate check: a board it finds anything wrong with is never shown.
-  const wrong = verifyPlacement(circuit, catalog, placement);
+  const wrong = check(circuit, catalog, placement);
   if (wrong.length) throw new Error(`The layout did not pass its second check: ${wrong[0].message}`);
   const steps = buildSteps(circuit, catalog, placement);
   return { circuit, placement, steps };
 }
 
-// A circuit laid out for the wires the student has, or why it can't be: the layout's own message,
-// or for flat wires, why they don't fit. Working it out can take many seconds on a crowded board,
-// so the build screen has it done in a worker (aside.ts).
-export type Laid = { kind: 'fits'; prepared: Prepared } | { kind: 'no'; reason: string };
-export function layOutWith(catalog: Catalog, circuit: Circuit, wires: WireStyle): Laid {
+// A circuit laid out for the wires the student has, or why it can't be. Working it out can take
+// many seconds on a crowded board, so the build screen has it done in a worker (aside.ts); the
+// answer is plain data, so that it crosses from the worker as it is.
+// A 'no' says whose it is, so that the screen never has to read the message to tell:
+// - 'circuit': the circuit does not go on the board. A PlacementError, or flat wires that don't
+//   fit. reason is the layout's message to the student, code which kind it is.
+// - 'ours': a fault in CircuitPlan. The board failed its second check, or something else broke.
+//   reason is the technical detail, never the student's to fix.
+export type Laid = { kind: 'fits'; prepared: Prepared } | { kind: 'no'; whose: 'circuit'; code: PlacementErrorCode; reason: string } | { kind: 'no'; whose: 'ours'; reason: string };
+export function layOutWith(catalog: Catalog, circuit: Circuit, wires: WireStyle, check: Check = verifyPlacement): Laid {
   try {
-    const prepared = prepareWith(catalog, circuit, undefined, wires);
-    return wires === 'flat' && prepared.placement.noFlat ? { kind: 'no', reason: prepared.placement.noFlat } : { kind: 'fits', prepared };
+    const prepared = prepareWith(catalog, circuit, undefined, wires, check);
+    return wires === 'flat' && prepared.placement.noFlat ? { kind: 'no', whose: 'circuit', code: 'NO_FLAT', reason: prepared.placement.noFlat } : { kind: 'fits', prepared };
   } catch (e) {
-    return { kind: 'no', reason: e instanceof Error ? e.message : String(e) };
+    if (e instanceof PlacementError) return { kind: 'no', whose: 'circuit', code: e.code, reason: e.message };
+    return { kind: 'no', whose: 'ours', reason: e instanceof Error ? e.message : String(e) };
   }
 }
 

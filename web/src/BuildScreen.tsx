@@ -9,6 +9,7 @@ import { layOutAside } from './aside.ts';
 import { BuildFeedback } from './BuildFeedback.tsx';
 import { catalog } from './data.ts';
 import type { FlatFit, Laid } from './data.ts';
+import { SOURCE_URL, TO_GITHUB } from './Footer.tsx';
 import { LitLogo } from './Logo.tsx';
 import { isPhone, isUpright } from './phone.ts';
 import { SceneView } from './SceneView.tsx';
@@ -173,22 +174,52 @@ export function BuildScreen({ circuit, from, shared, onBack, onNew }: { circuit:
   useAside(circuit, 'flat', !flat && (wires === 'flat' || jumper?.kind === 'fits'), keepFlat);
   const laid = shown === 'flat' ? fit : shown === 'jumper' ? jumper : undefined;
   if (!laid || laid.kind === 'checking') return <Waiting from={from} onBack={onBack} />;
-  if (laid.kind === 'no') {
-    return (
-      <main className="main">
-        <section className="panel step-panel build-error" role="alert">
-          <h1 className="title">This circuit can't be laid out yet</h1>
-          <div className="detail">{laid.reason}</div>
-          <div>
-            <button className="btn next" onClick={onBack}>
-              Back to {from}
-            </button>
-          </div>
-        </section>
-      </main>
-    );
-  }
+  if (laid.kind === 'no') return <NoBoard laid={laid} from={from} onBack={onBack} />;
   return <BuildBoard circuit={circuit} shared={shared} placement={laid.prepared.placement} steps={laid.prepared.steps} wires={shown ?? 'jumper'} onWires={chooseWires} flat={fit} onNew={onNew} />;
+}
+
+// Why there is no board, told by whose it is (prepare.ts). A circuit that does not go on the
+// board gets the layout's own message, which says what to change. A fault of ours says so, and
+// that the circuit is not to blame; its technical detail stays folded away, and in the console.
+function NoBoard({ laid, from, onBack }: { laid: Extract<Laid, { kind: 'no' }>; from: string; onBack: () => void }) {
+  const ours = laid.whose === 'ours';
+  useEffect(() => {
+    if (ours) console.error(`CircuitPlan could not show a board: ${laid.reason}`);
+  }, [ours, laid.reason]);
+  const title = ours ? 'Something went wrong on our side' : laid.code === 'NO_ROOM' || laid.code === 'NO_FLAT' ? "This circuit doesn't fit on the breadboard" : "This circuit can't be laid out";
+  // On a phone the board's row is at most 55vh high: the panel grows with its text instead, so
+  // that a long message or the opened details never spill out of it.
+  return (
+    <main className="main" style={{ gridTemplateRows: 'minmax(300px, auto)' }}>
+      <section className="panel step-panel build-error" role="alert">
+        <h1 className="title">{title}</h1>
+        {ours ? (
+          <>
+            <div className="detail">This is a mistake in CircuitPlan, not in your circuit. We made a board for it, but the board failed our own check, so we don't show it.</div>
+            {/* snap-note: its link in the text's own colour, as on the Snap screen. */}
+            <div className="detail snap-note">
+              Go back and try again: the same circuit with a small change may work. If it keeps happening,{' '}
+              <a href={`${SOURCE_URL}/issues`} {...TO_GITHUB}>
+                report the problem
+              </a>
+              .
+            </div>
+            <details className="read-notes">
+              <summary>Details</summary>
+              <p>{laid.reason}</p>
+            </details>
+          </>
+        ) : (
+          <div className="detail">{laid.reason}</div>
+        )}
+        <div>
+          <button className="btn next" onClick={onBack}>
+            Back to {from}
+          </button>
+        </div>
+      </section>
+    </main>
+  );
 }
 
 // While the board is laid out. Nothing for the first moment, so that a board that comes quickly
