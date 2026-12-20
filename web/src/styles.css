@@ -37,6 +37,8 @@
   --warn-soft: #fdf3d6;
   --warn-line: #f1d98c;
   --warn-text: #6b4d00;
+  /* The part being checked one by one, on its green balloon: a yellow dark enough to read there. */
+  --ask-ink: #dbb400;
   --error-soft: #fbeaea;
   --error-line: #efc9c9;
   --dot-edge: rgba(0, 0, 0, 0.18);
@@ -97,6 +99,7 @@
   --warn-soft: #33290f;
   --warn-line: #6a5518;
   --warn-text: #f2d58a;
+  --ask-ink: #f5c842;
   --error-soft: #3a1f1e;
   --error-line: #6f3a37;
   --dot-edge: rgba(255, 255, 255, 0.4);
@@ -305,6 +308,9 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .sch-part:hover .sch-value { fill: var(--accent); }
 .sch-selected path, .sch-selected circle.sch-fill, .sch-selected rect:not(.sch-hit) { stroke: var(--accent); }
 .sch-selected .sch-value { fill: var(--accent); font-weight: 600; }
+/* The part being checked one by one is drawn in yellow inside its balloon; its text stays. */
+.sch .sch-asked path, .sch .sch-asked polyline, .sch .sch-asked circle.sch-fill, .sch .sch-asked rect:not(.sch-hit) { stroke: var(--ask-ink); }
+.sch .sch-asked :is(path, polyline, circle.sch-fill, rect:not(.sch-hit)):not(.sch-thick) { stroke-width: 2.2; }
 
 .doubt { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px; background: var(--warn-soft); color: var(--warn-text); font-size: 14px; border: 1px solid var(--warn-line); }
 .choice { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 10px; background: var(--accent-soft); font-size: 14px; }

@@ -1067,7 +1067,7 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
               key={g.key}
               data-key={g.key}
               data-ink=""
-              className={`sch-part sch-hitable${isSel ? ' sch-selected' : ''}`}
+              className={`sch-part sch-hitable${isSel ? ' sch-selected' : ''}${g.key === asked ? ' sch-asked' : ''}`}
               onClick={(e) => {
                 if (paper && onToggle && e.shiftKey && !connecting) return onToggle(g.key);
                 if (!connecting || paper) onSelect({ kind: 'part', ref: g.part.ref, key: g.key });
