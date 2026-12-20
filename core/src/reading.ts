@@ -16,8 +16,8 @@ import { isPower } from './chip-units.ts';
 import { isUnnamed, resolveDevices, symbolOf } from './devices.ts';
 import type { DeviceSymbol, Drawn } from './devices.ts';
 import { isLogicChip, isObject, isVoltRange, labelAgrees, labelNames, listed, markedPart, matchPart, nearNote, nearPart, normCode, normNet, normRef, otherName, sameName, shortFor, text, usualChip } from './naming.ts';
-import { firstPlaces, onGrid, scaleFor, sideCounts, tighter } from './places.ts';
-import type { Piece, Room } from './places.ts';
+import { firstPlaces, legsOf, onGrid, scaleFor, sideCounts, straighten, tighter, wiresOf } from './places.ts';
+import type { Legs, Piece, Room } from './places.ts';
 import { powerFor } from './power.ts';
 import { regulatorBox } from './stand-in.ts';
 import { groupSymbols, isGateName } from './symbols.ts';
@@ -954,7 +954,7 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
       parts,
       nets: kept,
       ...(terminals.length ? { terminals } : {}),
-      layout: layoutFrom([...read.values()], entries, shape.units, devices.symbols, photo ? photo.height / photo.width : 1),
+      layout: layoutFrom([...read.values()], entries, shape.units, devices.symbols, photo ? photo.height / photo.width : 1, kept, supplies),
       ...(keptDoubts.length ? { doubts: keptDoubts } : {}),
     },
     notes,
@@ -963,9 +963,39 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
   };
 }
 
+// Which way a two-legged part lies in the photo, where the reading didn't say: along the line from
+// where the wire of its first leg goes to where that of its second goes, as far as the photo shows
+// (the middle of the other parts on each; a little above the part for a supply, below it for ground).
+// Upright where that line is steeper than flat, its first leg at the end its wire goes to (its turn
+// as SchematicLayout has it). Undefined where neither wire goes anywhere the photo shows.
+function turnFrom(part: WholePart, parts: WholePart[], nets: Net[], supplies: Supply[], tall: number): 0 | 90 | 180 | 270 | undefined {
+  const names = GENERIC_PINS[part.kind];
+  if (!names || part.kind === 'ic' || (part.x === 500 && part.y === 500)) return undefined;
+  const at = new Map(parts.filter((p) => p.x !== 500 || p.y !== 500).map((p) => [p.ref, { x: p.x, y: p.y * tall }]));
+  const ways = names.map((name) => {
+    const net = nets.find((n) => n.pins.includes(`${part.ref}.${name}`));
+    if (!net) return undefined;
+    const supply = supplies.find((x) => x.net === net.name);
+    if (supply) return { x: 0, y: supply.volts > 0 ? -SUPPLY_NEAR : SUPPLY_NEAR };
+    const others = net.pins.filter((id) => !id.startsWith(`${part.ref}.`)).flatMap((id) => at.get(id.slice(0, id.indexOf('.'))) ?? []);
+    if (!others.length) return undefined;
+    return { x: others.reduce((t, p) => t + p.x, 0) / others.length - part.x, y: others.reduce((t, p) => t + p.y, 0) / others.length - part.y * tall };
+  });
+  if (!ways[0] && !ways[1]) return undefined;
+  const [a, b] = [ways[0] ?? { x: 0, y: 0 }, ways[1] ?? { x: 0, y: 0 }];
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  if (!dx && !dy) return undefined;
+  return Math.abs(dy) > Math.abs(dx) ? (dy > 0 ? 90 : 270) : dx >= 0 ? 0 : 180;
+}
+// How far from a part a supply's end is taken to be, of the photo's 1000 (turnFrom).
+const SUPPLY_NEAR = 40;
+
 // Image positions (0 to 1000) to schematic units on a 10-unit grid, keeping the student's
-// arrangement. No two symbols land on top of each other (places.ts).
-function layoutFrom(parts: WholePart[], entries: Map<string, CatalogEntry>, units: Map<string, DrawnUnit[]>, symbols: Map<string, DeviceSymbol>, tall: number): SchematicLayout {
+// arrangement. No two symbols land on top of each other (places.ts). Two-legged parts the reading
+// gave no turn are turned the way their wires go (turnFrom), and those whose wires nearly line up are
+// lined up (straighten).
+function layoutFrom(parts: WholePart[], entries: Map<string, CatalogEntry>, units: Map<string, DrawnUnit[]>, symbols: Map<string, DeviceSymbol>, tall: number, nets: Net[], supplies: Supply[]): SchematicLayout {
+  const turns = new Map(parts.map((p) => [p, p.rotation ?? turnFrom(p, parts, nets, supplies, tall)]));
   const seen: NonNullable<SchematicLayout['seen']> = {};
   const layout: SchematicLayout = { parts: {}, seen };
   // Which pins of a chip the reading saw drawn on which side of it.
@@ -986,7 +1016,7 @@ function layoutFrom(parts: WholePart[], entries: Map<string, CatalogEntry>, unit
     }
     return Object.keys(sides).length ? sides : undefined;
   };
-  const room = (p: WholePart): Room => (symbols.has(p.ref) && symbols.get(p.ref) !== 'display' ? 'gate' : p.kind === 'ic' ? 'chip' : p.rotation === 90 || p.rotation === 270 ? 'upright' : 'flat');
+  const room = (p: WholePart): Room => (symbols.has(p.ref) && symbols.get(p.ref) !== 'display' ? 'gate' : p.kind === 'ic' ? 'chip' : turns.get(p) === 90 || turns.get(p) === 270 ? 'upright' : 'flat');
   const box = (p: WholePart) => {
     const entry = entries.get(p.ref);
     return entry && room(p) === 'chip' ? { sides: sideCounts(entry.pins, readSides(p), entry.family === 'controller') } : {};
@@ -995,7 +1025,9 @@ function layoutFrom(parts: WholePart[], entries: Map<string, CatalogEntry>, unit
   const scale = scaleFor(pieces.flat(), tall);
   layout.scale = scale;
   // Each symbol where it was, then moved apart from the others.
-  const { places } = firstPlaces(pieces.flat(), scale);
+  const first = firstPlaces(pieces.flat(), scale).places;
+  const legs = parts.flatMap((p, i): (Legs | undefined)[] => pieces[i].map(() => (units.has(p.ref) ? undefined : legsOf(p.ref, p.kind, turns.get(p)))));
+  const places = straighten(pieces.flat(), first, legs, wiresOf(nets, supplies));
   const placed = new Map(parts.map((p, i) => [p, places.splice(0, pieces[i].length)]));
   const spot = (part: WholePart, i = 0) => placed.get(part)![i];
   for (const part of parts) {
@@ -1009,7 +1041,8 @@ function layoutFrom(parts: WholePart[], entries: Map<string, CatalogEntry>, unit
       layout.parts[part.ref] = onGrid(part, scale);
       continue;
     }
-    layout.parts[part.ref] = { ...spot(part), ...(part.rotation ? { rot: part.rotation } : {}) };
+    const turn = turns.get(part);
+    layout.parts[part.ref] = { ...spot(part), ...(turn ? { rot: turn } : {}) };
     const symbol = symbols.get(part.ref);
     if (symbol) (layout.symbols ??= {})[part.ref] = symbol;
     const sides = readSides(part);
@@ -1079,7 +1112,7 @@ export function fileLayout(layout: SchematicLayout, parts: Part[], catalog: Cata
     [places, scale.x, scale.y] = [tried.places, bigger.x, bigger.y];
     break;
   }
-  const out: SchematicLayout = { ...layout, parts: { ...layout.parts }, seen: moved, scale };
+  const out: SchematicLayout = { ...layout, parts: { ...layout.parts }, seen: moved, scale, sheet: true };
   if (layout.units) out.units = { ...layout.units };
   pieces.forEach((p, i) => {
     const at = places[i];

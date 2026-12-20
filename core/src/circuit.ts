@@ -53,6 +53,9 @@ export interface SchematicLayout {
   // across and y * scale.y + 100 down, before parts were moved apart. Tells the drawing where each
   // part sat in the photo whichever part has been moved since.
   scale?: { x: number; y: number };
+  // Laid out from a schematic file (fileLayout in reading.ts): its parts are where the sheet has them,
+  // exactly, so the drawing doesn't line them up as it does the places read off a photo.
+  sheet?: true;
 }
 
 // A connection the reader was not sure about (for example, two reads disagreed).

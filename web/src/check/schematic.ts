@@ -10,7 +10,7 @@ import { inUnit, roleOf } from '../../../core/src/chip-units.ts';
 import { symbolOf } from '../../../core/src/devices.ts';
 import type { DeviceSymbol } from '../../../core/src/devices.ts';
 import type { Catalog, CatalogEntry, Gate } from '../../../core/src/catalog.ts';
-import { firstPlaces, onGrid, sideCounts } from '../../../core/src/places.ts';
+import { firstPlaces, legReach, legsOf, onGrid, sideCounts, straighten, wiresOf } from '../../../core/src/places.ts';
 import type { Piece } from '../../../core/src/places.ts';
 import { seenAll, seenAt } from './seen.ts';
 
@@ -151,21 +151,21 @@ export interface Drawing {
 
 // Pin layout of two-legged symbols, drawn along +x before rotation.
 const TWO_PIN: Record<string, { names: [string, string]; half: number; body: Box }> = {
-  resistor: { names: ['1', '2'], half: 30, body: { minX: -20, maxX: 20, minY: -8, maxY: 8 } },
-  capacitor: { names: ['1', '2'], half: 20, body: { minX: -5, maxX: 5, minY: -12, maxY: 12 } },
-  'capacitor-polarized': { names: ['+', '-'], half: 20, body: { minX: -8, maxX: 5, minY: -12, maxY: 12 } },
-  inductor: { names: ['1', '2'], half: 30, body: { minX: -20, maxX: 20, minY: -7, maxY: 4 } },
-  photoresistor: { names: ['1', '2'], half: 30, body: { minX: -20, maxX: 20, minY: -18, maxY: 8 } },
-  thermistor: { names: ['1', '2'], half: 30, body: { minX: -20, maxX: 20, minY: -14, maxY: 14 } },
-  led: { names: ['A', 'K'], half: 20, body: { minX: -9, maxX: 9, minY: -10, maxY: 10 } },
-  diode: { names: ['A', 'K'], half: 20, body: { minX: -9, maxX: 9, minY: -10, maxY: 10 } },
-  zener: { names: ['A', 'K'], half: 20, body: { minX: -9, maxX: 13, minY: -13, maxY: 13 } },
-  diac: { names: ['1', '2'], half: 20, body: { minX: -7, maxX: 7, minY: -13, maxY: 13 } },
-  photodiode: { names: ['A', 'K'], half: 20, body: { minX: -9, maxX: 15, minY: -22, maxY: 10 } },
-  phototransistor: { names: ['C', 'E'], half: 20, body: { minX: -12, maxX: 12, minY: -10, maxY: 24 } },
-  microphone: { names: ['+', '-'], half: 20, body: { minX: -17, maxX: 11, minY: -12, maxY: 12 } },
-  battery: { names: ['+', '-'], half: 20, body: { minX: -12, maxX: 4, minY: -19, maxY: 12 } },
-  lamp: { names: ['1', '2'], half: 20, body: { minX: -10, maxX: 10, minY: -10, maxY: 10 } },
+  resistor: { names: ['1', '2'], half: legReach('resistor'), body: { minX: -20, maxX: 20, minY: -8, maxY: 8 } },
+  capacitor: { names: ['1', '2'], half: legReach('capacitor'), body: { minX: -5, maxX: 5, minY: -12, maxY: 12 } },
+  'capacitor-polarized': { names: ['+', '-'], half: legReach('capacitor-polarized'), body: { minX: -8, maxX: 5, minY: -12, maxY: 12 } },
+  inductor: { names: ['1', '2'], half: legReach('inductor'), body: { minX: -20, maxX: 20, minY: -7, maxY: 4 } },
+  photoresistor: { names: ['1', '2'], half: legReach('photoresistor'), body: { minX: -20, maxX: 20, minY: -18, maxY: 8 } },
+  thermistor: { names: ['1', '2'], half: legReach('thermistor'), body: { minX: -20, maxX: 20, minY: -14, maxY: 14 } },
+  led: { names: ['A', 'K'], half: legReach('led'), body: { minX: -9, maxX: 9, minY: -10, maxY: 10 } },
+  diode: { names: ['A', 'K'], half: legReach('diode'), body: { minX: -9, maxX: 9, minY: -10, maxY: 10 } },
+  zener: { names: ['A', 'K'], half: legReach('zener'), body: { minX: -9, maxX: 13, minY: -13, maxY: 13 } },
+  diac: { names: ['1', '2'], half: legReach('diac'), body: { minX: -7, maxX: 7, minY: -13, maxY: 13 } },
+  photodiode: { names: ['A', 'K'], half: legReach('photodiode'), body: { minX: -9, maxX: 15, minY: -22, maxY: 10 } },
+  phototransistor: { names: ['C', 'E'], half: legReach('phototransistor'), body: { minX: -12, maxX: 12, minY: -10, maxY: 24 } },
+  microphone: { names: ['+', '-'], half: legReach('microphone'), body: { minX: -17, maxX: 11, minY: -12, maxY: 12 } },
+  battery: { names: ['+', '-'], half: legReach('battery'), body: { minX: -12, maxX: 4, minY: -19, maxY: 12 } },
+  lamp: { names: ['1', '2'], half: legReach('lamp'), body: { minX: -10, maxX: 10, minY: -10, maxY: 10 } },
 };
 
 const rotate = (p: Pt, rot: number): Pt => {
@@ -698,7 +698,13 @@ export function photoOf(circuit: Circuit, catalog: Catalog): Photo | undefined {
       pieces.push({ key: part.ref, ...spots[0], room, ...(chip ? { sides: sideCounts(chip.pins, layout.sides?.[part.ref], chip.family === 'controller') } : {}) });
     }
   }
-  firstPlaces(pieces, scale).places.forEach((p, i) => first.set(pieces[i].key, p));
+  // As the reading lined them up (straighten); a file's are where the file has them.
+  const legs = pieces.map((p) => {
+    const part = p.key.includes('/') ? undefined : circuit.parts.find((x) => x.ref === p.key);
+    return part && legsOf(part.ref, part.kind, layout.parts[part.ref]?.rot);
+  });
+  const placed = firstPlaces(pieces, scale).places;
+  (layout.sheet ? placed : straighten(pieces, placed, legs, wiresOf(circuit.nets, circuit.supplies))).forEach((p, i) => first.set(pieces[i].key, p));
   const at = (key: string) => {
     const placed = first.get(key);
     if (placed) return placed;
@@ -1204,6 +1210,73 @@ function untangle(circuit: Circuit, parts: PartGeo[], i: number, now: PartGeo, o
 
 const UNTANGLE_ROUNDS = 4;
 
+// A two-legged part read from a photo whose leg nearly lines up with a leg of another part, a
+// transistor's or a chip's say (the reading lines up two-legged parts among themselves already,
+// straighten in places.ts, but only the drawing knows where the legs of the others are), is moved by
+// at most NUDGE_MOST, across or down, so that its wire there runs straight: where that gives more of
+// its legs a straight wire than before, and puts it on no other part. Only parts still where the
+// reading put them, and lined up with parts still where it put them: a part the student moved
+// stays where it was put, and nothing moves along with it.
+const NUDGE_MOST = 40;
+const NUDGE_ROOM = 10;
+function nudge(circuit: Circuit, parts: PartGeo[], photo: Photo, netOf: Map<string, string>): boolean {
+  let any = false;
+  const unmoved = (g: PartGeo) => {
+    const at = photo.at(g.key);
+    const slash = g.key.indexOf('/');
+    const now = slash < 0 ? circuit.layout?.parts[g.part.ref] : circuit.layout?.units?.[g.part.ref]?.find((u) => `${g.part.ref}/${u.unit}` === g.key);
+    return !!at && !!now && at.x === now.x && at.y === now.y;
+  };
+  const still = new Set(parts.filter(unmoved));
+  // Whether the wire from leg p to leg q can run straight, or turn only at q's end.
+  const straight = (p: PinGeo, q: PinGeo) =>
+    (p.at.y === q.at.y && p.out.x * (q.at.x - p.at.x) > 0 && (q.out.x === 0 || q.out.x * (p.at.x - q.at.x) > 0)) ||
+    (p.at.x === q.at.x && p.out.y * (q.at.y - p.at.y) > 0 && (q.out.y === 0 || q.out.y * (p.at.y - q.at.y) > 0)) ||
+    // Or turn only at p's end.
+    (p.at.y === q.at.y && p.out.y !== 0 && q.out.x * (p.at.x - q.at.x) > 0) ||
+    (p.at.x === q.at.x && p.out.x !== 0 && q.out.y * (p.at.y - q.at.y) > 0);
+  const moved = (g: PartGeo, by: Pt): PartGeo => ({
+    ...g,
+    x: g.x + by.x,
+    y: g.y + by.y,
+    pins: g.pins.map((p) => ({ ...p, at: { x: p.at.x + by.x, y: p.at.y + by.y } })),
+    box: { minX: g.box.minX + by.x, maxX: g.box.maxX + by.x, minY: g.box.minY + by.y, maxY: g.box.maxY + by.y },
+  });
+  const shared = (a: Box, b: Box) => Math.max(0, Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX)) * Math.max(0, Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY));
+  const reach = (x: PartGeo) => boxOf([{ x: x.box.minX, y: x.box.minY }, { x: x.box.maxX, y: x.box.maxY }, ...x.pins.map((p) => p.at)]);
+  parts.forEach((g, i) => {
+    if (g.chip || g.gate || g.symbol || !TWO_PIN[g.part.kind] || !still.has(g)) return;
+    const others = parts.filter((o) => o !== g);
+    const partners = (p: PinGeo) => others.flatMap((o) => (still.has(o) ? o.pins.filter((q) => netOf.get(q.id) !== undefined && netOf.get(q.id) === netOf.get(p.id)) : []));
+    const score = (x: PartGeo) => x.pins.filter((p) => partners(p).some((q) => straight(p, q))).length;
+    const now = score(g);
+    let best: { g: PartGeo; score: number; step: number } | undefined;
+    const tried = new Set<string>();
+    for (const p of g.pins) {
+      for (const q of partners(p)) {
+        for (const by of [{ x: q.at.x - p.at.x, y: 0 }, { x: 0, y: q.at.y - p.at.y }]) {
+          const step = Math.abs(by.x) + Math.abs(by.y);
+          if (!step || step > NUDGE_MOST || tried.has(`${by.x},${by.y}`)) continue;
+          tried.add(`${by.x},${by.y}`);
+          const there = moved(g, by);
+          // Its symbol and legs keep a grid step clear of every other's, or at least no nearer than they were.
+          const clear = others.every((o) => shared(grow(reach(there), NUDGE_ROOM), reach(o)) <= shared(grow(reach(g), NUDGE_ROOM), reach(o)));
+          if (!clear) continue;
+          const s = score(there);
+          if (s > now && (!best || s > best.score || (s === best.score && step < best.step))) best = { g: there, score: s, step };
+        }
+      }
+    }
+    if (best) {
+      still.delete(g);
+      parts[i] = best.g;
+      still.add(best.g);
+      any = true;
+    }
+  });
+  return any;
+}
+
 // A supply drawn as most schematics draw one: a line across the top of the drawing (ground and below,
 // across the bottom), with its legs hanging from it. Only where the photo plainly had one, as far as
 // the drawing can tell: three or more legs of it from two parts or more, or two at its far ends, wide
@@ -1217,6 +1290,8 @@ const RAIL_BAND = 0.25;
 const RAIL_NEAR = 0.5;
 // A leg at an end of the line is left off it when that keeps the line this much nearer the others.
 const RAIL_LIFT = 40;
+// How far a leg may be from the line to hang from it.
+const RAIL_DROP = 150;
 export function railOf(supply: { volts: number }, pins: PinGeo[], parts: PartGeo[], taken: Box[]): { y: number; pins: PinGeo[] } | undefined {
   if (pins.length < 2) return undefined;
   const up = supply.volts > 0;
@@ -1258,6 +1333,8 @@ export function railOf(supply: { volts: number }, pins: PinGeo[], parts: PartGeo
     if (gain <= RAIL_LIFT) break;
     legs = shorter;
   }
+  // A leg far from the line keeps a mark of its own: a long wire down to it reads worse than a mark.
+  for (let far = legs.filter((p) => Math.abs(lineFor(legs) - p.at.y) > RAIL_DROP); far.length && legs.length > far.length; far = legs.filter((p) => Math.abs(lineFor(legs) - p.at.y) > RAIL_DROP)) legs = legs.filter((p) => !far.includes(p));
   const kept = legs;
   if (new Set(kept.map((p) => p.id.slice(0, p.id.indexOf('.')))).size < 2 || kept.at(-1)!.at.x - kept[0].at.x < width * 0.4) return undefined;
   return { y: lineFor(legs), pins: legs };
@@ -1563,7 +1640,21 @@ export function terminalNames(t: TerminalMark): { name: string; at: Label }[] {
 // looks the same both ways (PartGeo.swapped) is drawn the way its wires are tidiest (untangle),
 // starting from the way it was placed, or the way `was` says it was drawn a moment ago; parts in
 // `held` are drawn the way it says, whatever their wires.
-export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false, { power = true, held, was }: { power?: boolean; held?: Readonly<Record<string, boolean>>; was?: Readonly<Record<string, boolean>> } = {}): Drawing {
+export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false, options: { power?: boolean; held?: Readonly<Record<string, boolean>>; was?: Readonly<Record<string, boolean>> } = {}): Drawing {
+  const d = drawWith(circuit, catalog, drawn, options, true);
+  // Parts lined up with the legs of others (nudge) may leave a wire no way but through a part: then
+  // they stay where the reading put them, if that has fewer.
+  if (!d.nudged || !wiresThrough(d.drawing)) return d.drawing;
+  const kept = drawWith(circuit, catalog, drawn, options, false).drawing;
+  return wiresThrough(kept) < wiresThrough(d.drawing) ? kept : d.drawing;
+}
+
+// How many times a wire runs through a part.
+function wiresThrough(d: Drawing): number {
+  return d.wires.reduce((n, w) => n + lines(w.points).reduce((m, [a, b]) => m + d.parts.filter((g) => crosses(a, b, g.box)).length, 0), 0);
+}
+
+function drawWith(circuit: Circuit, catalog: Catalog, drawn: boolean, { power = true, held, was }: { power?: boolean; held?: Readonly<Record<string, boolean>>; was?: Readonly<Record<string, boolean>> }, nudging: boolean): { drawing: Drawing; nudged: boolean } {
   const swapOf = (ref: string) => held?.[ref] ?? was?.[ref];
   const photo = drawn ? undefined : photoOf(circuit, catalog);
   const parts: PartGeo[] = [];
@@ -1607,6 +1698,8 @@ export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false,
       if (parts[i] !== g) turned = true;
     });
   }
+  // Two-legged parts lined up with the legs of the others (nudge).
+  const nudged = !!photo && nudging && !circuit.layout?.sheet && nudge(circuit, parts, photo, new Map(circuit.nets.flatMap((n) => (circuit.supplies.some((s) => s.net === n.name) ? [] : n.pins.map((p) => [p, n.name] as const)))));
   // Power pins, and any other pin with a wire, that no gate shows.
   const wiredPins = new Set(circuit.nets.flatMap((n) => n.pins));
   const low = Math.max(0, ...parts.map((g) => g.box.maxY), ...parts.flatMap((g) => g.pins.map((p) => p.at.y)));
@@ -1794,43 +1887,74 @@ export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false,
   };
   const inked = [...all, ...parts.flatMap(labelBoxes), ...supplies.flatMap(markBoxes), ...wires.flatMap((w) => w.points.map((p) => ({ minX: p.x, maxX: p.x, minY: p.y, maxY: p.y })))];
   const ink = inked.length === 0 ? view : boxOf(inked.flatMap((b) => [{ x: b.minX, y: b.minY }, { x: b.maxX, y: b.maxY }]));
-  return { parts, pins: parts.flatMap((g) => g.pins), wires, dots, supplies, terminals, view, ink };
+  return { drawing: { parts, pins: parts.flatMap((g) => g.pins), wires, dots, supplies, terminals, view, ink }, nudged };
 }
 
 // What is shown with the part (or the unit of a chip) drawn as `key` while the student is asked about
-// it, so that the eye can follow where its legs go: every wire of the nets its legs are on, and the
-// dots on them, the names at those wires, and the supply marks at its own legs. A supply goes to
-// nearly every part and is drawn as a mark at each leg, so of a supply drawn as a line (railOf) only
-// the pieces that end at its own legs show.
+// it, so that the eye can follow where its legs go, as far as the ring around it on the photo reaches:
+// each wire from one of its legs, up to the first place another branch joins it (a dot), another
+// leg, or the edge of that area, whichever comes first (`stretches`, cut there, mid-line if need
+// be); the names at its own legs, and the supply marks at them.
 export interface AskedInk {
-  wires: Set<number>;
-  dots: Set<number>;
+  stretches: { wire: number; points: Pt[] }[];
   supplies: Set<number>;
   terminals: Set<string>;
 }
 
-export function askedInk(d: Drawing, key: string | undefined): AskedInk {
-  const ink: AskedInk = { wires: new Set(), dots: new Set(), supplies: new Set(), terminals: new Set() };
+// Without a ring to go by (no photo), the area reaches this far past the symbol and its legs.
+export const ASK_REACH = 20;
+
+// The ring around a part on the photo (PhotoSheet: `wide` times the shorter of the photo's width and
+// 1.4 times its height, in pixels), as half-widths across and down in the drawing's units: a place in
+// the photo, 0 to 1000 across and down, is `scale` units to each (SchematicLayout.scale).
+export function ringReach(wide: number, photo: { width: number; height: number }, scale: { x: number; y: number }): Pt {
+  const r = wide * Math.min(photo.width, photo.height * 1.4);
+  return { x: (r / photo.width) * 1000 * scale.x, y: (r / photo.height) * 1000 * scale.y };
+}
+
+// `reach`: the ring's half-widths around the part's middle (ringReach); the area is that ring and
+// the symbol with its legs, ASK_REACH past them.
+export function askedInk(d: Drawing, key: string | undefined, reach?: Pt): AskedInk {
+  const ink: AskedInk = { stretches: [], supplies: new Set(), terminals: new Set() };
   const g = key === undefined ? undefined : d.parts.find((x) => x.key === key);
   if (!g) return ink;
   const legs = new Set(g.pins.map((p) => p.id));
-  const netOf = new Map(d.wires.flatMap((w) => w.pins.map((p) => [p, w.net] as const)));
-  // Only a supply drawn as a line has wires, and its mark sits at one of them.
-  const rails = new Set(d.wires.filter((w) => d.supplies.some((s) => w.pins.includes(s.pin))).map((w) => w.net));
-  const nets = new Set([...legs].flatMap((id) => netOf.get(id) ?? []).filter((n) => !rails.has(n)));
-  const shown: Line[] = [];
-  d.wires.forEach((w, i) => {
-    if (!nets.has(w.net) && !(rails.has(w.net) && w.pins.some((p) => legs.has(p)))) return;
-    ink.wires.add(i);
-    shown.push(...lines(w.points));
+  const own = grow(boxOf([...g.pins.map((p) => p.at), { x: g.box.minX, y: g.box.minY }, { x: g.box.maxX, y: g.box.maxY }]), ASK_REACH);
+  const inside = (p: Pt) =>
+    (p.x >= own.minX && p.x <= own.maxX && p.y >= own.minY && p.y <= own.maxY) || (!!reach && reach.x > 0 && reach.y > 0 && ((p.x - g.x) / reach.x) ** 2 + ((p.y - g.y) / reach.y) ** 2 <= 1);
+  // Where a stretch stops: where another branch joins, or at another leg.
+  const stops = [...d.dots, ...d.pins.filter((p) => !legs.has(p.id)).map((p) => p.at)];
+  const seen = new Set<string>();
+  d.wires.forEach((w, wire) => {
+    w.pins.forEach((pin, end) => {
+      if (!legs.has(pin)) return;
+      const points = end === 0 ? w.points : [...w.points].reverse();
+      const stretch: Pt[] = [points[0]];
+      for (let i = 1; i < points.length; i++) {
+        const [a, b] = [points[i - 1], points[i]];
+        const length = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+        const along = (t: number): Pt => (length ? { x: a.x + ((b.x - a.x) * t) / length, y: a.y + ((b.y - a.y) * t) / length } : a);
+        let [to, cut] = [length, false];
+        for (const s of stops) {
+          const t = Math.abs(s.x - a.x) + Math.abs(s.y - a.y);
+          if (t > 0 && t <= to && isOn(s, [a, b])) [to, cut] = [t, true];
+        }
+        // Out of the area: up to its edge, to half a unit.
+        for (let t = 0.5; t <= to; t += 0.5) {
+          if (inside(along(t))) continue;
+          [to, cut] = [t - 0.5, true];
+          break;
+        }
+        if (to > 0) stretch.push(along(to));
+        if (cut) break;
+      }
+      const id = JSON.stringify(stretch);
+      if (stretch.length < 2 || seen.has(id)) return;
+      seen.add(id);
+      ink.stretches.push({ wire, points: stretch });
+    });
   });
   d.supplies.forEach((s, i) => legs.has(s.pin) && ink.supplies.add(i));
-  for (const t of d.terminals) {
-    const net = netOf.get(t.pin);
-    if (!legs.has(t.pin) && !(net !== undefined && nets.has(net))) continue;
-    ink.terminals.add(t.pin);
-    shown.push(...lines(t.points));
-  }
-  d.dots.forEach((p, i) => shown.some((l) => isOn(p, l)) && ink.dots.add(i));
+  for (const t of d.terminals) if (legs.has(t.pin)) ink.terminals.add(t.pin);
   return ink;
 }

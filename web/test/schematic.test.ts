@@ -5,8 +5,8 @@ import { createCatalog } from '../../core/src/catalog.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
 import { importSchematic } from '../../core/src/import.ts';
 import { keepSwaps, moveParts, swapsIn } from '../src/check/arrange.ts';
-import { askedInk, drawSchematic, legBox, markBoxes, meets } from '../src/check/schematic.ts';
-import type { Box, Drawing, Pt } from '../src/check/schematic.ts';
+import { askedInk, ASK_REACH, drawSchematic, legBox, markBoxes, meets, ringReach } from '../src/check/schematic.ts';
+import type { Box, Drawing, PartGeo, Pt } from '../src/check/schematic.ts';
 
 const root = new URL('../../', import.meta.url);
 const catalog = createCatalog(
@@ -423,35 +423,81 @@ const gates: Circuit = {
   },
 };
 
-test('the part asked about shows the wires of its own legs, and of a supply only the marks at them', () => {
+test('the part asked about shows its own wires only as far as the next branch, the next leg or its area, and the marks at its own legs', () => {
   const d = drawSchematic(gates, catalog);
-  const shown = (key: string | undefined) => {
+  const on = (p: Pt, w: Pt[]) => w.some((q, j) => j > 0 && (q.x === w[j - 1].x ? p.x === q.x && within(p.y, q.y, w[j - 1].y) : p.y === q.y && within(p.x, q.x, w[j - 1].x)));
+  for (const key of ['U1/1', 'U1/2', 'R1', 'R2']) {
+    const g = d.parts.find((x) => x.key === key)!;
+    const legs = g.pins.map((p) => p.id);
     const ink = askedInk(d, key);
-    return {
-      nets: [...new Set([...ink.wires].map((i) => d.wires[i].net))].sort(),
-      marks: [...ink.supplies].map((i) => d.supplies[i].pin).sort(),
-      dots: [...ink.dots].length,
-    };
-  };
-  // One gate of the chip: its own nets, not those of the other gate.
-  assert.deepEqual(shown('U1/1').nets, ['IN', 'MID']);
-  assert.deepEqual(shown('U1/2').nets, ['MID', 'OUT']);
-  assert.deepEqual(shown('U1/1').marks, []);
-  // A part on a supply: the mark at its own leg, not the one at the chip.
-  assert.deepEqual(shown('R1').nets, ['IN']);
-  assert.deepEqual(shown('R1').marks, ['R1.1']);
-  assert.deepEqual(shown('R2').nets, ['OUT']);
-  assert.deepEqual(shown('R2').marks, ['R2.2']);
-  assert.deepEqual(shown('U1/power'), { nets: [], marks: ['GND', 'VCC'].map((n) => `U1.${n}`), dots: 0 });
-  // Every dot on a wire of a net shown is shown, and none on another.
-  const ink = askedInk(d, 'U1/1');
-  d.dots.forEach((p, i) => {
-    const on = d.wires.some((w) => ['IN', 'MID'].includes(w.net) && w.points.some((q, j) => j > 0 && (q.x === p.x ? within(p.y, q.y, w.points[j - 1].y) && w.points[j - 1].x === p.x : q.y === p.y && w.points[j - 1].y === p.y && within(p.x, q.x, w.points[j - 1].x))));
-    assert.equal(ink.dots.has(i), on, `dot ${p.x},${p.y}`);
+    assert.ok(ink.stretches.length > 0, key);
+    for (const { wire, points } of ink.stretches) {
+      const w = d.wires[wire];
+      // From one of its own legs, along that wire.
+      assert.ok(legs.some((id) => w.pins.includes(id) && JSON.stringify(d.pins.find((p) => p.id === id)!.at) === JSON.stringify(points[0])), `${key} starts at its leg`);
+      for (const p of points) assert.ok(on(p, w.points), `${key} ${p.x},${p.y} on its wire`);
+      // No branch joins it before its end.
+      for (const dot of d.dots) assert.ok(!points.slice(1, -1).some((p) => p.x === dot.x && p.y === dot.y), `${key} passes a dot`);
+      const end = points.at(-1)!;
+      const box = {
+        minX: Math.min(g.box.minX, ...g.pins.map((p) => p.at.x)) - ASK_REACH,
+        maxX: Math.max(g.box.maxX, ...g.pins.map((p) => p.at.x)) + ASK_REACH,
+        minY: Math.min(g.box.minY, ...g.pins.map((p) => p.at.y)) - ASK_REACH,
+        maxY: Math.max(g.box.maxY, ...g.pins.map((p) => p.at.y)) + ASK_REACH,
+      };
+      assert.ok(end.x >= box.minX && end.x <= box.maxX && end.y >= box.minY && end.y <= box.maxY, `${key} ends in its area`);
+    }
+  }
+  const marks = (key: string) => [...askedInk(d, key).supplies].map((i) => d.supplies[i].pin).sort();
+  assert.deepEqual(marks('U1/1'), []);
+  assert.deepEqual(marks('R1'), ['R1.1']);
+  assert.deepEqual(marks('R2'), ['R2.2']);
+  assert.deepEqual(marks('U1/power'), ['GND', 'VCC'].map((n) => `U1.${n}`));
+  assert.deepEqual(askedInk(d, 'U1/power').stretches, []);
+  for (const key of [undefined, 'nothing']) assert.deepEqual(askedInk(d, key), { stretches: [], supplies: new Set(), terminals: new Set() });
+});
+
+test('the tint stops at the ring around the part on the photo, at a branch, or a grid step or two past the symbol', () => {
+  // A resistor with its legs at -30 and 30, a long wire from its right leg to another part's leg at
+  // 300, and a branch joining that wire at 200; R3 is beside it.
+  const part = (key: string, x: number, y = 0): PartGeo => ({
+    key,
+    part: { ref: key, kind: 'resistor' },
+    name: key,
+    x,
+    y,
+    rot: 0,
+    pins: [
+      { id: `${key}.1`, at: { x: x - 30, y }, out: { x: -1, y: 0 }, name: '1' },
+      { id: `${key}.2`, at: { x: x + 30, y }, out: { x: 1, y: 0 }, name: '2' },
+    ],
+    box: { minX: x - 20, maxX: x + 20, minY: y - 8, maxY: y + 8 },
   });
-  assert.ok(ink.dots.size > 0);
-  assert.deepEqual(shown(undefined), { nets: [], marks: [], dots: 0 });
-  assert.deepEqual(shown('nothing'), { nets: [], marks: [], dots: 0 });
+  const parts = [part('R1', 0), part('R2', 330), part('R3', 200, 100)];
+  const d: Drawing = {
+    parts,
+    pins: parts.flatMap((g) => g.pins),
+    wires: [{ net: 'A', pins: ['R1.2', 'R2.1'], points: [{ x: 30, y: 0 }, { x: 300, y: 0 }] }],
+    dots: [{ x: 200, y: 0 }],
+    supplies: [],
+    terminals: [],
+    view: { minX: -100, maxX: 400, minY: -100, maxY: 100 },
+    ink: { minX: -100, maxX: 400, minY: -100, maxY: 100 },
+  };
+  const ends = (key: string, reach?: Pt) => askedInk(d, key, reach).stretches.map((s) => s.points.at(-1)!.x);
+  // No photo: ASK_REACH past its leg.
+  assert.deepEqual(ends('R1'), [30 + ASK_REACH]);
+  // The ring on the photo reaches further: up to its edge.
+  assert.deepEqual(ends('R1', { x: 120, y: 120 }), [120]);
+  // A ring that takes in the branch: up to the branch.
+  assert.deepEqual(ends('R1', { x: 400, y: 400 }), [200]);
+  // From the other end, the part there stops in its own area too.
+  assert.deepEqual(ends('R2'), [300 - ASK_REACH]);
+  // R3 has no wire of its own.
+  assert.deepEqual(ends('R3', { x: 400, y: 400 }), []);
+  // The ring in the photo, 0.1 of a 1000 by 500 photo across, on a layout 1.5 units to a thousandth
+  // across and 0.75 down: the same both ways.
+  assert.deepEqual(ringReach(0.1, { width: 1000, height: 500 }, { x: 1.5, y: 0.75 }), { x: 105, y: 105 });
 });
 
 const within = (v: number, a: number, b: number) => v >= Math.min(a, b) && v <= Math.max(a, b);

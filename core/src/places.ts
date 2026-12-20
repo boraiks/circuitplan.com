@@ -4,6 +4,9 @@
 // again from what the layout keeps (SchematicLayout.seen and .scale), whichever part has been moved
 // since (web/src/check/schematic.ts).
 
+import { GENERIC_PINS } from './circuit.ts';
+import type { Net, PartKind, Supply } from './circuit.ts';
+
 // The least room a symbol needs around its middle.
 export const ROOM = { flat: { w: 70, h: 36 }, upright: { w: 50, h: 44 }, gate: { w: 90, h: 84 }, chip: { w: 160, h: 110 } };
 export type Room = keyof typeof ROOM;
@@ -143,3 +146,128 @@ export function scaleFor(pieces: Piece[], tall: number): { x: number; y: number 
   }
 }
 const MOST_SPREAD = 2.2;
+
+// How far from its middle each leg of a two-legged symbol ends, drawn along +x before it is turned
+// (the first of its legs, GENERIC_PINS in circuit.ts, at minus this): the longer symbols reach 30.
+export const legReach = (kind: string): number => (kind === 'resistor' || kind === 'inductor' || kind === 'photoresistor' || kind === 'thermistor' ? 30 : 20);
+
+// A two-legged symbol among the pieces: its legs as named in the nets, first the one at -reach before
+// it is turned, and how it is turned (clockwise).
+export interface Legs {
+  ids: readonly [string, string];
+  rot: number;
+  reach: number;
+}
+
+// The legs of a part, if it has two, turned so.
+export function legsOf(ref: string, kind: PartKind, rot: number | undefined): Legs | undefined {
+  const names = GENERIC_PINS[kind];
+  return names && kind !== 'ic' ? { ids: [`${ref}.${names[0]}`, `${ref}.${names[1]}`], rot: rot ?? 0, reach: legReach(kind) } : undefined;
+}
+
+// The legs on each wire that isn't a supply.
+export const wiresOf = (nets: readonly Net[], supplies: readonly Supply[]): string[][] => nets.filter((n) => !supplies.some((s) => s.net === n.name)).map((n) => n.pins);
+
+// Pieces that nearly line up move this far at most to line up (two grid steps and a bit, for the
+// places a reading gives, which are a little off).
+export const STRAIGHTEN_MOST = 40;
+
+// Each leg's end and the way it points, from the middle of its piece.
+function legEnds(l: Legs): { id: string; off: { x: number; y: number }; out: { x: number; y: number } }[] {
+  const turn = (((l.rot % 360) + 360) % 360) as 0 | 90 | 180 | 270;
+  const way = turn === 0 ? { x: 1, y: 0 } : turn === 90 ? { x: 0, y: 1 } : turn === 180 ? { x: -1, y: 0 } : { x: 0, y: -1 };
+  return l.ids.map((id, i) => {
+    const s = i === 0 ? -1 : 1;
+    return { id, off: { x: s * way.x * l.reach, y: s * way.y * l.reach }, out: { x: s * way.x, y: s * way.y } };
+  });
+}
+
+// Two-legged symbols whose wire between them is nearly straight are moved, by at most
+// STRAIGHTEN_MOST, so that it is: two flat ones whose legs face each other onto one row, two upright
+// ones onto one column, one whose leg points at the end of a leg of the other way onto that end's
+// row or column, so that it hangs straight from there, and two whose joined legs point the same way
+// with their ends in line, so that the wire across them is straight. Whole rows and columns line up
+// together, where the symbols with the most wires already are; one that would take a symbol
+// further, or move a symbol into the room of another (as apart() keeps it), stays as it was.
+// `legs`: for each piece, its legs if it is a two-legged symbol; `nets`: the legs on each wire (not
+// on a supply, which is drawn as marks or a line of its own). The same pieces give the same places.
+export function straighten(pieces: Piece[], places: { x: number; y: number }[], legs: (Legs | undefined)[], nets: string[][]): { x: number; y: number }[] {
+  const out = places.map((p) => ({ ...p }));
+  const ends = new Map<string, { i: number; off: { x: number; y: number }; out: { x: number; y: number } }>();
+  legs.forEach((l, i) => l && legEnds(l).forEach((e) => ends.set(e.id, { i, off: e.off, out: e.out })));
+  const wired = nets.map((net) => net.flatMap((id) => ends.get(id) ?? [])).filter((on) => on.length > 1);
+  // The more wires a symbol has to others, the more it stays where it is.
+  const weight = out.map(() => 1);
+  for (const on of wired) for (const e of on) weight[e.i] += on.length - 1;
+  const roomAt = (i: number, p: { x: number; y: number }) => {
+    const r = roomOf(pieces[i]);
+    return { minX: p.x - r.w / 2, maxX: p.x + r.w / 2, minY: p.y - r.h / 2, maxY: p.y + r.h / 2 };
+  };
+  // How much of two rooms is the same place: a move may not make it more.
+  const shared = (a: ReturnType<typeof roomAt>, b: ReturnType<typeof roomAt>) => Math.max(0, Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX)) * Math.max(0, Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY));
+  for (const u of ['x', 'y'] as const) {
+    const v = u === 'x' ? 'y' : 'x';
+    const end = (e: { i: number; off: { x: number; y: number } }) => ({ x: out[e.i].x + e.off.x, y: out[e.i].y + e.off.y });
+    // What would line up: place[b][u] = place[a][u] + off, now `d` apart, the wire `far` long.
+    const ties: { a: number; b: number; off: number; d: number; far: number }[] = [];
+    for (const on of wired) {
+      on.forEach((p, k) => {
+        for (const q of on.slice(0, k)) {
+          if (p.i === q.i) continue;
+          const [s, t] = [end(p), end(q)];
+          // A leg that points along v, across the line being lined up.
+          const across = (e: typeof p) => e.out[u] === 0;
+          let tie: { a: number; b: number; off: number } | undefined;
+          if (across(p) && across(q)) {
+            // Facing each other.
+            if (p.out[v] * (t[v] - s[v]) > 0 && q.out[v] * (s[v] - t[v]) > 0) tie = { a: p.i, b: q.i, off: p.off[u] - q.off[u] };
+          } else if (across(p) !== across(q)) {
+            // One points at the end of the other's leg: its middle goes in line with that end.
+            const [hang, from] = across(p) ? [p, q] : [q, p];
+            const [h, f] = across(p) ? [s, t] : [t, s];
+            if (hang.out[v] * (f[v] - h[v]) > 0) tie = { a: from.i, b: hang.i, off: from.off[u] - hang.off[u] };
+          } else if (p.out[u] === q.out[u]) {
+            // Side by side, both pointing the same way: their ends in line.
+            tie = { a: p.i, b: q.i, off: p.off[u] - q.off[u] };
+          }
+          if (!tie) continue;
+          const d = Math.abs(out[tie.a][u] + tie.off - out[tie.b][u]);
+          if (d > STRAIGHTEN_MOST) continue;
+          ties.push({ ...tie, d, far: Math.abs(t[v] - s[v]) });
+        }
+      });
+    }
+    // The nearest first: the smallest step, then the shortest wire, then in the order of the pieces.
+    ties.sort((m, n) => m.d - n.d || m.far - n.far || m.a - n.a || m.b - n.b);
+    // Each group that lines up, by its first piece: each member's place along u from the group's.
+    const groups = new Map<number, Map<number, number>>(out.map((_, i) => [i, new Map([[i, 0]])]));
+    const owner = out.map((_, i) => i);
+    // Where a group may go, best first: where one of its members is now, so that the symbols with the
+    // most wires move least, and none further than STRAIGHTEN_MOST from where it was first.
+    const bases = (group: Map<number, number>) => {
+      const cost = (b: number) => [...group].reduce((c, [i, o]) => c + weight[i] * Math.abs(b + o - out[i][u]), 0);
+      const wishes = [...new Set([...group].map(([i, o]) => out[i][u] - o))].filter((b) => [...group].every(([i, o]) => Math.abs(b + o - places[i][u]) <= STRAIGHTEN_MOST));
+      return wishes.sort((m, n) => cost(m) - cost(n) || m - n);
+    };
+    // Two groups become one where it can go: into no more of another symbol's room than it was in.
+    for (const t of ties) {
+      const [ra, rb] = [owner[t.a], owner[t.b]];
+      if (ra === rb) continue;
+      const [ga, gb] = [groups.get(ra)!, groups.get(rb)!];
+      const shift = ga.get(t.a)! + t.off - gb.get(t.b)!;
+      const merged = new Map(ga);
+      for (const [i, o] of gb) merged.set(i, o + shift);
+      for (const b of bases(merged)) {
+        const moved = new Map([...merged].map(([i, o]) => [i, { ...out[i], [u]: b + o }]));
+        const clear = [...moved].every(([i, p]) => out.every((q, j) => j === i || shared(roomAt(i, p), roomAt(j, moved.get(j) ?? q)) <= shared(roomAt(i, out[i]), roomAt(j, q))));
+        if (!clear) continue;
+        for (const [i, p] of moved) out[i] = p;
+        groups.set(ra, merged);
+        groups.delete(rb);
+        for (const i of gb.keys()) owner[i] = ra;
+        break;
+      }
+    }
+  }
+  return out;
+}

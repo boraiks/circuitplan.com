@@ -26,8 +26,10 @@ interface Props {
   // While joining two pins, pins become the things to tap.
   connecting: boolean;
   connectFrom?: string;
-  // The part being asked about.
+  // The part being asked about, and how far the ring around it on the photo reaches, across and
+  // down, in the drawing's units (ringReach): its wires are tinted that far.
   asked?: string;
+  askReach?: Pt;
   // A part picked outside the drawing, in the photo or one by one: zoomed in, the view goes to it.
   // `n` counts the picks, so that the same part picked again is gone to again.
   bring?: { key: string; n: number };
@@ -554,7 +556,7 @@ const ABOVE_PANEL = 16;
 // Two taps this close in time are one double tap.
 const DOUBLE_TAP_MS = 320;
 
-export function Schematic({ drawing, selection, connecting, connectFrom, asked, bring, badges, onSelect, onPickPin, onMove, paper, onWire, onToggle, onBox, legName, cover, onZoomed, beside, flagged }: Props) {
+export function Schematic({ drawing, selection, connecting, connectFrom, asked, askReach, bring, badges, onSelect, onPickPin, onMove, paper, onWire, onToggle, onBox, legName, cover, onZoomed, beside, flagged }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   // A part that is moved makes the paper bigger when it is dropped.
   const [held, setHeld] = useState<{ x: number; y: number; w: number; h: number }>();
@@ -760,7 +762,7 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
   const [which, setWhich] = useState<{ legs: string[]; x: number; y: number; right: boolean; then: (pin: string) => void }>();
   const netOf = useMemo(() => new Map(drawing.wires.flatMap((x) => x.pins.map((p) => [p, x.net] as const))), [drawing.wires]);
   // Where the legs of the part asked about go.
-  const along = useMemo(() => askedInk(drawing, asked), [drawing, asked]);
+  const along = useMemo(() => askedInk(drawing, asked, askReach), [drawing, asked, askReach?.x, askReach?.y]);
   const legsAt = (e: { clientX: number; clientY: number }, reach: number, not?: string) =>
     legsNear(
       drawing.pins.filter((x) => x.id !== not),
@@ -1037,13 +1039,20 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
           const pts = wire.points.map((p) => `${p.x},${p.y}`).join(' ');
           return (
             <g key={i} className="sch-hitable" data-ink="" data-pin={wire.pins[0]} onClick={() => (connecting ? onPickPin(wire.pins[0]) : onSelect({ kind: 'wire', index: i }))}>
-              <polyline points={pts} className={wire.doubt !== undefined ? 'sch-doubt' : sel ? 'sch-wire-sel' : joined ? 'sch-wire-net' : along.wires.has(i) ? 'sch-wire-ask' : undefined} />
+              <polyline points={pts} className={wire.doubt !== undefined ? 'sch-doubt' : sel ? 'sch-wire-sel' : joined ? 'sch-wire-net' : undefined} />
               <polyline points={pts} className="sch-wire-hit" />
             </g>
           );
         })}
+        {/* Where the legs of the part asked about go, over their wires, as far as its ring reaches. */}
+        {along.stretches.map((s, i) => {
+          // A doubted or selected wire, or one joined to the selected one, keeps its own look.
+          const wire = drawing.wires[s.wire];
+          if (wire.doubt !== undefined || wire.net === selWire?.net) return null;
+          return <polyline key={`ask${i}`} points={s.points.map((p) => `${p.x},${p.y}`).join(' ')} className="sch-wire-ask" />;
+        })}
         {drawing.dots.map((d, i) => (
-          <circle key={i} cx={d.x} cy={d.y} r={3} className={`sch-dot${along.dots.has(i) ? ' sch-dot-ask' : ''}`} data-ink="" />
+          <circle key={i} cx={d.x} cy={d.y} r={3} className="sch-dot" data-ink="" />
         ))}
         {drawing.terminals.map((t) => (
           <g key={t.pin} className={`sch-hitable${selection?.kind === 'name' && selection.pin === t.pin ? ' sch-selected' : along.terminals.has(t.pin) ? ' sch-mark-ask' : ''}`} data-ink="" data-pin={t.pin} onClick={() => (connecting ? onPickPin(t.pin) : onSelect({ kind: 'name', pin: t.pin }))}>
