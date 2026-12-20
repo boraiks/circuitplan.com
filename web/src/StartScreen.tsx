@@ -1,5 +1,5 @@
 import type { Circuit } from '../../core/src/circuit.ts';
-import { examples, sampleCircuit } from './samples.ts';
+import { examples, mistakes, sampleCircuit } from './samples.ts';
 import { Footer } from './Footer.tsx';
 import { GitHubStar } from './GitHubStar.tsx';
 import { HowItWorks } from './HowItWorks.tsx';
@@ -7,7 +7,10 @@ import { PaperToBoard } from './PaperToBoard.tsx';
 import { SPONSOR_PAGE } from './sponsors.ts';
 
 interface Props {
+  // The page for a student who only wants a schematic checked, at #/checker.
+  checker?: boolean;
   onExample: (circuit: Circuit) => void;
+  onChecker: () => void;
   onFiles: (files: File[]) => void;
   onDraw: () => void;
   onHow: () => void;
@@ -21,8 +24,16 @@ const Heart = () => (
   </svg>
 );
 
-// The first screen is the whole idea: the paper and the board. How it works comes under it.
-export function StartScreen({ onExample, onFiles, onDraw, onHow, onParts, imageError }: Props) {
+// What the checker page says instead of the paper and the board.
+const CHECKER = {
+  title: 'Find mistakes in your schematic.',
+  sub: 'We look for the mistakes that burn parts or leave a circuit dead, and show each one on your drawing.',
+  files: 'KiCad, LTspice and SPICE files are checked right here, without AI.',
+};
+
+// The first screen is the whole idea: the paper and the board. How it works comes under it. The
+// checker page is the same, for a schematic to be checked rather than built.
+export function StartScreen({ checker = false, onExample, onChecker, onFiles, onDraw, onHow, onParts, imageError }: Props) {
   return (
     <main className="start">
       <section className="start-screen">
@@ -34,12 +45,22 @@ export function StartScreen({ onExample, onFiles, onDraw, onHow, onParts, imageE
               <span>Sponsor</span>
             </a>
           </div>
-          <h1>
-            <span>Paper in.</span> <span>Breadboard out.</span>
-          </h1>
-          <p>
-            Your lab schematic becomes a <span className="nowrap">step-by-step</span> breadboard guide that never guesses a pin.
-          </p>
+          {checker ? (
+            <>
+              <h1>{CHECKER.title}</h1>
+              <p>{CHECKER.sub}</p>
+              <p className="start-free">{CHECKER.files}</p>
+            </>
+          ) : (
+            <>
+              <h1>
+                <span>Paper in.</span> <span>Breadboard out.</span>
+              </h1>
+              <p>
+                Your lab schematic becomes a <span className="nowrap">step-by-step</span> breadboard guide that never guesses a pin.
+              </p>
+            </>
+          )}
         </div>
         <PaperToBoard onFiles={onFiles} onDraw={onDraw} />
         {imageError && (
@@ -49,12 +70,20 @@ export function StartScreen({ onExample, onFiles, onDraw, onHow, onParts, imageE
         )}
         <div className="try">
           <span>Or try</span>
-          {examples.map((e) => (
+          {(checker ? mistakes : examples).map((e) => (
             <button key={e.name} onClick={() => onExample(e.circuit)}>
               {e.name}
             </button>
           ))}
         </div>
+        {!checker && (
+          <div className="try check-only">
+            <p>No breadboard yet? Find mistakes in a schematic first.</p>
+            <button className="gh-star" onClick={onChecker}>
+              Check only
+            </button>
+          </div>
+        )}
         <div className="start-sponsor">
           <span>CircuitPlan is free and has no ads. Sponsors keep it that way.</span>
           <a className="btn small" href={SPONSOR_PAGE}>
@@ -63,7 +92,7 @@ export function StartScreen({ onExample, onFiles, onDraw, onHow, onParts, imageE
           </a>
         </div>
       </section>
-      <HowItWorks />
+      {!checker && <HowItWorks />}
       <Footer onExample={() => onExample(sampleCircuit)} onDraw={onDraw} onHow={onHow} onParts={onParts} />
     </main>
   );

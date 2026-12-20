@@ -54,6 +54,8 @@ interface Props {
   // The photo is shown beside the drawing: there the two are compared whole, so on a bigger screen
   // the drawing does not start closer, however small its names.
   beside?: boolean;
+  // Parts the checks found something about, by name: a small mark at each, before it is tapped.
+  flagged?: Record<string, 'fix' | 'look'>;
 }
 
 const GRID = 10;
@@ -552,7 +554,7 @@ const ABOVE_PANEL = 16;
 // Two taps this close in time are one double tap.
 const DOUBLE_TAP_MS = 320;
 
-export function Schematic({ drawing, selection, connecting, connectFrom, asked, bring, badges, onSelect, onPickPin, onMove, paper, onWire, onToggle, onBox, legName, cover, onZoomed, beside }: Props) {
+export function Schematic({ drawing, selection, connecting, connectFrom, asked, bring, badges, onSelect, onPickPin, onMove, paper, onWire, onToggle, onBox, legName, cover, onZoomed, beside, flagged }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   // A part that is moved makes the paper bigger when it is dropped.
   const [held, setHeld] = useState<{ x: number; y: number; w: number; h: number }>();
@@ -1082,6 +1084,12 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
             </g>
           );
         })}
+        {/* A dot at the top right of each part with a finding: calm, beside the part, so that the
+            part asked about and the one selected keep their own look. */}
+        {flagged &&
+          drawing.parts
+            .filter((g) => flagged[g.part.ref] && !g.key.endsWith('/power'))
+            .map((g) => <circle key={`flag ${g.key}`} className="sch-flag" data-group={flagged[g.part.ref]} cx={g.box.maxX + 4} cy={g.box.minY - 4} r={3.5} />)}
         {boxed && (
           <rect
             className="sch-lasso"

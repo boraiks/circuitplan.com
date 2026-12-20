@@ -50,6 +50,7 @@ export function Footer({ onExample, onDraw, onHow, onParts }: { onExample: () =>
               <div className="foot-h">Build</div>
               <button onClick={onExample}>Try the example</button>
               <button onClick={onDraw}>Draw a circuit</button>
+              <a href="/schematic-checker">Schematic check</a>
               <button onClick={onHow}>How it works</button>
               <button onClick={onParts}>Parts</button>
             </div>

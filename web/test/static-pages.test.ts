@@ -5,10 +5,11 @@ import { createCatalog } from '../../core/src/catalog.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
 import { fromShareCode } from '../../core/src/share.ts';
 import { loadCatalogEntries, loadFixture } from '../../core/test/helpers.ts';
+import { rulesChecked } from '../../core/src/findings.ts';
 import { collect } from '../build-pages.ts';
 import { EXAMPLES } from '../src/examples.ts';
 import { MAIL } from '../src/repo.ts';
-import { esc, kitWords, LETTERED, otherNames, SITE, slugOf, sponsorRow } from '../src/static-pages.ts';
+import { CHECKER_DESCRIPTION, CHECKER_TITLE, esc, kitWords, LETTERED, otherNames, SITE, slugOf, sponsorRow } from '../src/static-pages.ts';
 import { inOrder, SPONSOR_PAGE, SPONSORS } from '../src/sponsors.ts';
 import type { LibraryItem } from '../src/parts/library.ts';
 
@@ -32,7 +33,8 @@ test('every part and every example has a page of its own, at an address no other
     paths.filter((p) => p.startsWith('examples/')),
     EXAMPLES.map((e) => `examples/${slugOf(e.name)}`),
   );
-  for (const p of paths) assert.match(p, /^(parts|examples)(\/[a-z0-9]+(-[a-z0-9]+)*)?$/, p);
+  for (const p of paths) assert.match(p, /^((parts|examples)(\/[a-z0-9]+(-[a-z0-9]+)*)?|schematic-checker)$/, p);
+  assert.ok(paths.includes('schematic-checker'));
 });
 
 test('a chip page lists every pin with its number and name, and the datasheet page they come from', () => {
@@ -156,4 +158,25 @@ test('the sponsor page says what docs/sponsors.md says', () => {
     .filter(Boolean);
   assert.ok(said.length >= 14, String(said.length));
   for (const s of said) assert.ok(page.includes(s), `sponsor.html doesn't say: ${s}`);
+});
+
+test('the schematic checker page lists exactly the rules the app checks by, and what it does not do', () => {
+  const html = page('schematic-checker');
+  assert.ok(html.includes(`<title>${esc(CHECKER_TITLE)}</title>`));
+  assert.equal(CHECKER_TITLE, 'Schematic checker: find common mistakes before you build | CircuitPlan');
+  assert.ok(html.includes(`<meta name="description" content="${esc(CHECKER_DESCRIPTION)}" />`));
+  assert.ok(html.includes('<h1>Check a schematic for mistakes</h1>'));
+  assert.ok(html.includes('href="/#/checker">Check yours</a>'));
+  const what = /<h2>What we check<\/h2>\s*<ul>([\s\S]*?)<\/ul>/.exec(html)![1];
+  const listed = [...what.matchAll(/<li>([^<]+)<\/li>/g)].map((m) => m[1]);
+  assert.deepEqual(listed, rulesChecked().map((r) => esc(r.title)));
+  assert.ok(listed.includes('An LED with no resistor'));
+  const text = plain(html).replace(/&#39;/g, "'");
+  for (const s of ["We don't simulate the circuit.", "We don't know what the circuit is meant to do.", 'Parts that are not in our parts list are not checked.']) assert.ok(text.includes(s), s);
+  // No prices, plans or numbers of use in what the page itself says; the footer is every page's.
+  const own = plain(html.slice(html.indexOf('<h1>'), html.indexOf('<footer>')));
+  assert.doesNotMatch(own, /\$|€|\bprices?\b|\bplans?\b|sponsor|\bcosts?\b|\busers\b|\bvisits\b/i);
+  // The app and its start page lead to it.
+  assert.ok(repoFile('web/src/Footer.tsx').includes('href="/schematic-checker"'));
+  assert.ok(repoFile('web/index.html').includes('href="/schematic-checker"'));
 });

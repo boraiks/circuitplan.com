@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-export type Screen = 'start' | 'parts' | 'part' | 'review' | 'community' | 'snap' | 'paste' | 'check' | 'draw' | 'build' | 'shared';
+export type Screen = 'start' | 'checker' | 'parts' | 'part' | 'review' | 'community' | 'snap' | 'paste' | 'check' | 'draw' | 'build' | 'shared';
 
 export interface Route {
   screen: Screen;
@@ -12,10 +12,14 @@ export interface Route {
   code?: string;
   // The sender's board has flat wires: the link ends in /flat.
   flat?: boolean;
+  // It was sent to have the schematic checked, not to build it: the link ends in /check.
+  check?: boolean;
 }
 
 const PATHS: Record<Exclude<Screen, 'part' | 'shared'>, string> = {
   start: '',
+  // The start page for a student who only wants a schematic checked.
+  checker: 'checker',
   parts: 'parts',
   review: 'review',
   community: 'community',
@@ -26,12 +30,12 @@ const PATHS: Record<Exclude<Screen, 'part' | 'shared'>, string> = {
   build: 'build',
 };
 
-const hashOf = (r: Route): string => {
-  const path = r.screen === 'part' ? `parts/${encodeURIComponent(r.part ?? '')}` : r.screen === 'shared' ? `c/${r.code ?? ''}${r.flat ? '/flat' : ''}` : PATHS[r.screen];
+export const hashOf = (r: Route): string => {
+  const path = r.screen === 'part' ? `parts/${encodeURIComponent(r.part ?? '')}` : r.screen === 'shared' ? `c/${r.code ?? ''}${r.flat ? '/flat' : ''}${r.check ? '/check' : ''}` : PATHS[r.screen];
   return path ? `#/${path}` : '';
 };
 
-function routeOf(hash: string): Route {
+export function routeOf(hash: string): Route {
   const path = hash.replace(/^#\/?/, '');
   const part = /^parts\/(.+)$/.exec(path)?.[1];
   if (part) {
@@ -41,8 +45,8 @@ function routeOf(hash: string): Route {
       return { screen: 'parts' };
     }
   }
-  const shared = /^c\/(.*?)(\/flat)?$/.exec(path);
-  if (shared) return { screen: 'shared', code: shared[1], ...(shared[2] ? { flat: true } : {}) };
+  const shared = /^c\/(.*?)(\/flat)?(\/check)?$/.exec(path);
+  if (shared) return { screen: 'shared', code: shared[1], ...(shared[2] ? { flat: true } : {}), ...(shared[3] ? { check: true } : {}) };
   const found = Object.entries(PATHS).find(([, p]) => p === path);
   return { screen: found ? (found[0] as Screen) : 'start' };
 }
@@ -50,7 +54,7 @@ function routeOf(hash: string): Route {
 export const currentRoute = (): Route => routeOf(window.location.hash);
 
 // The link that opens a circuit. Nothing after the # is ever sent to a server.
-export const linkTo = (code: string): string => `${window.location.origin}${window.location.pathname}${hashOf({ screen: 'shared', code })}`;
+export const linkTo = (code: string, check = false): string => `${window.location.origin}${window.location.pathname}${hashOf({ screen: 'shared', code, ...(check ? { check } : {}) })}`;
 
 // Kept with every entry of the history: the screen it was opened from, and how far down it is
 // scrolled.

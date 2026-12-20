@@ -12,6 +12,10 @@ import type { Catalog } from '../../core/src/catalog.ts';
 import { supplyIssues, validateCircuit } from '../../core/src/validate.ts';
 import type { PreparedImage } from './read/image.ts';
 
+// What the student came for: to build the circuit on a breadboard, or only to have the schematic
+// checked for mistakes.
+export type Goal = 'build' | 'check';
+
 export interface Work {
   circuit: Circuit;
   // It went through the Check screen, so it may be built.
@@ -23,6 +27,8 @@ export interface Work {
   reading: { notes: string[]; demo: boolean; shared?: boolean; drawn?: boolean; file?: FileKind; left?: string[] } | null;
   // The parts found the same as on the student's schematic, and what they were joined to then.
   same?: Record<string, string>;
+  // Kept from before there was a goal: to build.
+  goal?: Goal;
 }
 
 const WORK = 'circuitplan:work';
@@ -35,6 +41,9 @@ const LETTERING = 'circuitplan:lettering';
 const NUMBERING = 'circuitplan:numbering';
 const WIRES = 'circuitplan:wires';
 const GIVEN = 'circuitplan:given';
+// The goal the next circuit opened gets: from the page it is opened from, kept for a photo still
+// on its way to being read.
+const NEXT_GOAL = 'circuitplan:goal';
 
 // Storage can be blocked or full. Then the work just isn't kept.
 function keep(key: string, value: unknown): void {
@@ -69,11 +78,14 @@ export function keptWork(catalog: Catalog): Work | null {
   try {
     // It may be from before an update of the site.
     const sound = validateCircuit(work.circuit, catalog).length === 0 && supplyIssues(work.circuit, catalog).length === 0 && !work.circuit.doubts?.length;
-    return { circuit: work.circuit, passed: work.passed && sound, reading: work.reading ?? null, same: work.same ?? {} };
+    return { circuit: work.circuit, passed: work.passed && sound, reading: work.reading ?? null, same: work.same ?? {}, goal: work.goal === 'check' ? 'check' : 'build' };
   } catch {
     return null;
   }
 }
+
+export const keepNextGoal = (goal: Goal): void => keep(NEXT_GOAL, goal === 'check' ? goal : null);
+export const keptNextGoal = (): Goal => (kept(NEXT_GOAL) === 'check' ? 'check' : 'build');
 
 // The drawing stays when another circuit is opened.
 export const keepDrawing = (circuit: Circuit): void => keep(DRAWING, circuit);
@@ -159,5 +171,5 @@ export const keepWires = (wires: WireStyle): void => keep(WIRES, wires);
 export const keptWires = (): WireStyle => (kept(WIRES) === 'flat' ? 'flat' : 'jumper');
 
 export function forgetWork(): void {
-  for (const key of [WORK, DRAWING, PHOTO, ANSWER, GIVEN]) keep(key, null);
+  for (const key of [WORK, DRAWING, PHOTO, ANSWER, GIVEN, NEXT_GOAL]) keep(key, null);
 }

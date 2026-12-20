@@ -280,6 +280,31 @@ export function examplePage(e: ExamplePage): Page {
   };
 }
 
+// --- The schematic checker -----------------------------------------------------------------------
+
+export const CHECKER_PATH = 'schematic-checker';
+export const CHECKER_TITLE = 'Schematic checker: find common mistakes before you build | CircuitPlan';
+export const CHECKER_DESCRIPTION =
+  'Give a schematic as a photo, a KiCad or LTspice file, or a drawing. CircuitPlan finds mistakes that burn parts or leave a circuit dead, and shows each one on the drawing.';
+
+// What the checker looks for is the app's own list of rules (core/src/findings.ts), so that the
+// page never claims one the app does not have.
+export function checkerPage(rules: { title: string }[]): Page {
+  const body = [
+    `      <h1>Check a schematic for mistakes</h1>`,
+    `      <p class="lead">${esc(CHECKER_DESCRIPTION)}</p>`,
+    `      <a class="open" href="/#/checker">Check yours</a>`,
+    `      <h2>What we check</h2>`,
+    `      <ul>${rules.map((r) => `<li>${esc(r.title)}</li>`).join('')}</ul>`,
+    `      <h2>What we don't do</h2>`,
+    `      <ul><li>We don't simulate the circuit.</li><li>We don't know what the circuit is meant to do.</li><li>Parts that are not in <a href="/parts">our parts list</a> are not checked.</li></ul>`,
+  ].join('\n');
+  return {
+    path: CHECKER_PATH,
+    html: layout({ path: CHECKER_PATH, title: CHECKER_TITLE, description: CHECKER_DESCRIPTION, crumbs: [['CircuitPlan', '/'], ['Schematic check']], body }),
+  };
+}
+
 // --- The list for search engines -----------------------------------------------------------------
 
 export function sitemap(paths: string[]): string {

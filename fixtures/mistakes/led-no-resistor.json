@@ -1,0 +1,20 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "LED, no resistor",
+  "supplies": [
+    { "net": "VCC", "volts": 5 },
+    { "net": "GND", "volts": 0 }
+  ],
+  "parts": [
+    { "ref": "D1", "kind": "led", "value": "red" }
+  ],
+  "nets": [
+    { "name": "VCC", "pins": ["D1.A"] },
+    { "name": "GND", "pins": ["D1.K"] }
+  ],
+  "layout": {
+    "parts": {
+      "D1": { "x": 220, "y": 180, "rot": 90 }
+    }
+  }
+}

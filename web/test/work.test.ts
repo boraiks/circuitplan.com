@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { RAIL_ORDERS } from '../../core/src/board.ts';
-import { keepLettering, keepRails, keptLettering, keptRails } from '../src/work.ts';
+import { createCatalog } from '../../core/src/catalog.ts';
+import { loadCatalogEntries, loadFixture } from '../../core/test/helpers.ts';
+import { keepLettering, keepNextGoal, keepRails, keepWork, keptLettering, keptNextGoal, keptRails, keptWork } from '../src/work.ts';
 
 // The tab's storage, as a browser has it.
 const stored = new Map<string, string>();
@@ -78,4 +80,29 @@ test('an answer kept when the question was which end column 1 is at comes back a
   stored.set('circuitplan:numbering', JSON.stringify('middle'));
   assert.equal(keptLettering(), 'a-top');
   assert.equal(stored.has('circuitplan:numbering'), false);
+});
+
+test('the goal travels with the work, and work kept from before there was a goal is to build', () => {
+  const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
+  const { doubts: _, ...circuit } = loadFixture('first-light');
+  stored.clear();
+  // As an older version of the site kept it.
+  stored.set('circuitplan:work', JSON.stringify({ circuit, passed: true, reading: null, same: {} }));
+  assert.equal(keptWork(catalog)?.goal, 'build');
+  assert.equal(keptWork(catalog)?.passed, true);
+  keepWork({ circuit, passed: false, reading: { notes: [], demo: false, shared: true }, same: {}, goal: 'check' });
+  assert.equal(keptWork(catalog)?.goal, 'check');
+  assert.deepEqual(keptWork(catalog)?.reading, { notes: [], demo: false, shared: true });
+  stored.set('circuitplan:work', JSON.stringify({ circuit, passed: false, reading: null, goal: 'other' }));
+  assert.equal(keptWork(catalog)?.goal, 'build');
+});
+
+test('the goal for the next circuit is to build unless the checker page said to check', () => {
+  stored.clear();
+  assert.equal(keptNextGoal(), 'build');
+  keepNextGoal('check');
+  assert.equal(keptNextGoal(), 'check');
+  keepNextGoal('build');
+  assert.equal(keptNextGoal(), 'build');
+  assert.equal(stored.has('circuitplan:goal'), false);
 });
