@@ -425,7 +425,7 @@ test('two boards that go beside the breadboard are stopped at Check, before the 
     ],
   });
   const c = two('ESP32-DEVKITC', 'GPIO13');
-  assert.throws(() => placeCircuit(c, catalog), /Only one board fits beside the breadboard/);
+  assert.throws(() => placeCircuit(c, catalog), /each sit beside the breadboard, and there is room there for one/);
   assert.deepEqual(validateCircuit(c, catalog), []);
   assert.deepEqual(
     supplyIssues(c, catalog).map((i) => `${i.code}: ${i.message}`),

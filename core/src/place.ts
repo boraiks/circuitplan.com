@@ -57,6 +57,9 @@ import {
 } from './board.ts';
 import type { BoardProfile, Corner, Half, Hole, Point, RailName, RailSide, RowLetter, Socket } from './board.ts';
 import { validateCircuit } from './validate.ts';
+import { netInWords, pinInFull } from './describe.ts';
+import { voltsName } from './edit.ts';
+import { listed } from './naming.ts';
 import { archHeight, archRise, footprintGap, lineCrosses, partFootprint, WIRE } from './bodies.ts';
 import type { Footprint } from './bodies.ts';
 
@@ -144,6 +147,36 @@ class NoHoleForWire extends PlacementError {
   constructor(message: string) {
     super('NO_ROOM', message);
   }
+}
+
+// What the student is told when a circuit doesn't fit. They know the parts by their refs and the
+// supplies by their volts, never a strip's key or a wire's own name (N3).
+
+// "full-size breadboard (830 holes)", from the board's name "Full size, 830 holes".
+const boardInWords = (board: BoardProfile): string => {
+  const [size, holes] = board.name.split(', ');
+  return holes ? `${size.toLowerCase().replace(' ', '-')} breadboard (${holes})` : `${board.name} breadboard`;
+};
+
+// What the student can do about it. There is one breadboard per circuit, and the full-size one is
+// the biggest.
+const whatToDo = (board: BoardProfile): string =>
+  board.columns < FULL_830.columns
+    ? `Use a ${boardInWords(FULL_830)}, take some parts off, or build the circuit as two smaller ones.`
+    : 'Take some parts off, or build the circuit as two smaller ones.';
+
+// A supply by its volts ("+5 V", "ground"), any other wire by what it joins.
+const MOST_NAMED = 4;
+function wireInWords(circuit: Circuit, catalog: Catalog, net: string): string {
+  const supply = circuit.supplies.find((s) => s.net === net);
+  if (supply) return `the ${voltsName(supply.volts)} wire`;
+  // A leg left free for the student's own signal (placeWith).
+  if (net.startsWith('~')) return `the wire to ${pinInFull(circuit, catalog, net.slice(1))}`;
+  const on = netInWords(circuit, catalog, net);
+  if (on.length === 0) return 'a wire';
+  if (on.length === 1) return `the wire to ${on[0]}`;
+  const shown = on.length > MOST_NAMED ? [...on.slice(0, MOST_NAMED - 1), `${on.length - MOST_NAMED + 1} more`] : on;
+  return `the wire joining ${listed(shown)}`;
 }
 
 // A flat wire that finds no way: the go at the wires starts again, that net first (placeWith).
@@ -403,7 +436,7 @@ function assignRails(circuit: Circuit, fed: Map<string, string>): { rails: Recor
   if (gnd.length !== 1 || neg.length > 1 || pos.length + neg.length > 2) {
     throw new PlacementError(
       'UNSUPPORTED_SUPPLIES',
-      'Supported supplies: one ground, plus at most two others: two positive ones, or one positive and one negative.',
+      'The breadboard takes one ground and at most two other supplies: two plus ones, or one plus and one minus. Change the circuit so it needs no more than that.',
     );
   }
   const g = gnd[0];
@@ -725,7 +758,10 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
 
   // 1b. A board too big for the breadboard, on the table to its left. There is room for one.
   const besides = circuit.parts.filter((p) => p.kind === 'ic' && isBeside(catalog.entry(p.part!)!.package.type));
-  if (besides.length > 1) throw new PlacementError('NO_ROOM', `Only one board fits beside the breadboard, and ${besides.map((p) => p.ref).join(' and ')} would both go there.`);
+  if (besides.length > 1) {
+    const named = besides.map((p) => `${p.ref} (${catalog.entry(p.part!)!.partNumber})`);
+    throw new PlacementError('NO_ROOM', `${listed(named)} each sit beside the breadboard, and there is room there for one. Remove one of them, or build them as two circuits.`);
+  }
   for (const part of besides) {
     const entry = catalog.entry(part.part!)!;
     const type = entry.package.type as BesidePackage;
@@ -780,7 +816,9 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
       lastEdge = bodyEnds(packageBody(pack, col))[1];
     }
     if (col + columnsOf(pack) - 1 > board.columns) {
-      throw new PlacementError('NO_ROOM', `${chip.ref} doesn't fit on a ${board.name} board.`);
+      const before = ics.length === 1 ? 'the part before it takes' : `the ${ics.length} parts before it take`;
+      const why = ics.length ? `There is no room left for ${chip.ref}: ${before} up the whole length of the ${boardInWords(board)}.` : `${chip.ref} is too long for a ${boardInWords(board)}.`;
+      throw new PlacementError('NO_ROOM', `${why} ${whatToDo(board)}`);
     }
     const startCol = col;
     const pins = entry.pins.map((p) => {
@@ -807,7 +845,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
   // 3. Two-legged parts.
   const mountOf = (p: Part): Mount => {
     const m = MOUNTS[p.kind];
-    if (!m) throw new PlacementError('UNSUPPORTED_PART', `${p.ref}: ${p.kind} can't be placed yet.`);
+    if (!m) throw new PlacementError('UNSUPPORTED_PART', `${p.ref} (${p.kind}) can't go on a breadboard here yet. Remove it, or use another part in its place.`);
     return m;
   };
   const partNets = new Map<Part, string[]>();
@@ -1123,10 +1161,10 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
   passives.forEach((part, i) => {
     const nets = netsOf(part);
     if (nets[0] === nets[1]) {
-      throw new PlacementError('SHORTED_PART', `Both legs of ${part.ref} are on net ${nets[0]}.`);
+      throw new PlacementError('SHORTED_PART', `Both legs of ${part.ref} are on the same wire, so it does nothing. Check its wires.`);
     }
     const spot = bestSpot(part);
-    if (!spot) throw new PlacementError('NO_ROOM', `No room left for ${part.ref}.`);
+    if (!spot) throw new PlacementError('NO_ROOM', `There is no room left for ${part.ref}: the parts before it fill the ${boardInWords(board)}. ${whatToDo(board)}`);
     put(i, spot);
   });
 
@@ -1238,11 +1276,29 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
     const rows = half === 'top' ? TOP_ROWS : [...BOTTOM_ROWS].reverse();
     return rows.map((r) => hole(c, r)).filter((h) => state.isFree(h));
   };
+  // For the student: a strip by the chip pins and parts in it, a rail by where it is, its colour
+  // and its supply, as the build steps name them.
+  const stripInWords = (key: string): string => {
+    const here = [
+      ...ics.flatMap((ic) => ic.pins.filter((p) => stripKey(p.hole) === key).map((p) => `${ic.ref} pin ${p.number}`)),
+      ...parts.filter((p) => p.legs.some((l) => stripKey(l.hole) === key)).map((p) => p.ref),
+    ];
+    return here.length ? `the strip of ${listed(here)}` : 'a strip';
+  };
+  const railColour = (rail: RailName) => (rail.endsWith('+') ? 'red' : 'blue');
+  const railVolts = (rail: RailName) => {
+    const supply = supplies.find((s) => s.net === rails[rail]);
+    return supply ? ` (${voltsName(supply.volts)})` : '';
+  };
+  const railInWords = (rail: RailName) => `${railHalf(rail)} ${railColour(rail)} rail${railVolts(rail)}`;
   const needHoles = (key: string, net: string): Hole[] => {
     const free = freeHoles(key);
     // With flat wires, that is one of them lying over the holes it needed.
     if (free.length === 0 && flat) throw new NoFlatWay(net);
-    if (free.length === 0) throw new NoHoleForWire(`No free hole left to wire net ${net} at ${key}.`);
+    if (free.length === 0) {
+      const strip = stripInWords(key);
+      throw new NoHoleForWire(`${strip[0].toUpperCase()}${strip.slice(1)} has no free hole left for ${wireInWords(circuit, catalog, net)} to its rail. ${whatToDo(board)}`);
+    }
     return free;
   };
 
@@ -1301,7 +1357,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
         for (let d = 0; d < board.columns && !to; d++) {
           for (const rc of [c - d, c + d]) if (!to && state.isFree(railHole(rail, rc))) to = railHole(rail, rc);
         }
-        if (!to) throw new PlacementError('NO_ROOM', `Rail ${rail} is full.`);
+        if (!to) throw new PlacementError('NO_ROOM', `The ${railInWords(rail)} has no free hole left for the wire from ${stripInWords(key)}. ${whatToDo(board)}`);
         const cost = wireCost(from, to, ics, isTaken, state.partBodies, jumpers);
         if (cost < bestCost) {
           bestCost = cost;
@@ -1363,7 +1419,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
           });
         }
       }
-      if (!pick) throw new NoHoleForWire(`No free hole left to wire net ${net}.`);
+      if (!pick) throw new NoHoleForWire(`There is no free hole left for ${wireInWords(circuit, catalog, net)}: the strips it joins are full. ${whatToDo(board)}`);
       addJumper(net, 'link', pick.from, pick.to);
       joined.push(...rest.splice(pick.strip, 1));
     }
@@ -1408,7 +1464,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
             }
           }
         }
-        if (!pick) throw new PlacementError('NO_ROOM', `No free hole left on the rails for ${side.ref} pin ${pin.name}.`);
+        if (!pick) throw new PlacementError('NO_ROOM', `The ${voltsName(supplies.find((s) => s.net === net)?.volts ?? 0)} rails have no free hole left for the wire from ${side.ref} pin ${pin.name}. ${whatToDo(board)}`);
         const rail = (pick.to as { rail: RailName }).rail;
         usedRails.set(net, (usedRails.get(net) ?? new Set()).add(rail));
         // The board gives this supply itself: its wire is where the supply comes onto the rails.
@@ -1417,11 +1473,11 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
       } else {
         if (state.strips(net).length === 0) {
           const key = freeStrip();
-          if (!key) throw new PlacementError('NO_ROOM', `No free strip left for ${side.ref} pin ${pin.name}.`);
+          if (!key) throw new PlacementError('NO_ROOM', `There is no free strip left on the breadboard for the wire from ${side.ref} pin ${pin.name}. ${whatToDo(board)}`);
           state.assignStrip(key, net);
         }
         for (const key of state.strips(net)) for (const to of freeHoles(key)) consider(to);
-        if (!pick) throw new NoHoleForWire(`No free hole left to wire ${side.ref} pin ${pin.name}.`);
+        if (!pick) throw new NoHoleForWire(`There is no free hole left for the wire from ${side.ref} pin ${pin.name}: the strips it could go to are full. ${whatToDo(board)}`);
       }
       addJumper(net, 'board', from, pick.to);
     }
@@ -1449,7 +1505,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
       for (const rail of used.get(lead.net) ?? []) {
         if (rail === lead.rail) continue;
         const c = columns.find((x) => !bridgeCols.has(x) && state.isFree(railHole(lead.rail, x)) && state.isFree(railHole(rail, x)));
-        if (c === undefined) throw new PlacementError('NO_ROOM', `No room to bridge ${lead.rail} to ${rail}.`);
+        if (c === undefined) throw new PlacementError('NO_ROOM', `There is no free place left for the wire from the ${railInWords(lead.rail)} to the ${railInWords(rail)}. ${whatToDo(board)}`);
         bridgeCols.add(c);
         const [from, to] = [railHole(lead.rail, c), railHole(rail, c)];
         const route = router?.route(from, to, 1);
@@ -1592,7 +1648,7 @@ export function placeCircuit(drawn: Circuit, catalog: Catalog, board: BoardProfi
       }
     }
   }
-  if (!best) throw firstError ?? lastError ?? new PlacementError('NO_ROOM', 'The circuit does not fit on this board.');
+  if (!best) throw firstError ?? lastError ?? new PlacementError('NO_ROOM', `The circuit doesn't fit on a ${boardInWords(board)}. ${whatToDo(board)}`);
   const fitGap = packing.gap ?? IC_GAP;
   if (wires === 'jumper') return best.placement;
   // Flat wires take longer to lay: only the tidiest few layouts are wired that way, each once
