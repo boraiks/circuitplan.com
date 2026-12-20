@@ -485,6 +485,47 @@ test('a symbol from another transistor library needs a description that says N o
   assert.equal(kind('MyParts', 'XYZ4', 'N-Channel MOSFET'), 'ic');
 });
 
+// KiCad's own Transistor_FET library names its JFETs by part number (J310, 2N5457, BF245A), so
+// only the description and keywords say JFET.
+test('a JFET from KiCad\'s own FET library is read as the JFET its description says', () => {
+  const lib = 'Transistor_FET';
+  const kind = (name: string, about: string, keywords = '') => {
+    const sch = ksch([pcmFet(lib, name, about, keywords, 'D')], [ksym(`${lib}:${name}`, 'Q1', name, 50, 50), klabel('A', 52.54, 44.92), klabel('B', 52.54, 55.08), klabel('C', 44.92, 50)]);
+    const q = readKicad(sch, 'q', catalog).reading.parts.find((p) => p.ref === 'Q1');
+    return `${q?.kind} ${q?.polarity ?? ''}`.trim();
+  };
+  assert.equal(kind('J310', '-25V Vgs, 60mA Id, N-Channel JFET, TO-92', 'N-Channel JFET'), 'jfet n');
+  assert.equal(kind('J175', 'P-Channel JFET, TO-92', 'P-Channel JFET'), 'jfet p');
+  assert.equal(kind('XYZ5', 'N-JFET transistor', 'n-jfet'), 'jfet n');
+  assert.equal(kind('XYZ6', 'P-JFET transistor', 'p-jfet'), 'jfet p');
+  // A MOSFET from the same library stays a MOSFET, and one that says nothing stays as before.
+  assert.equal(kind('XYZ7', '0.2A Id, 60V Vds, N-Channel MOSFET, TO-92', 'N-Channel MOSFET'), 'mosfet n');
+  assert.equal(kind('XYZ8', ''), 'mosfet');
+  // A part the catalog knows keeps the catalog's word.
+  assert.equal(kind('J113', 'N-Channel MOSFET'), 'jfet n');
+  assert.equal(kind('J111', ''), 'jfet n');
+
+  // A source follower: the J310 isn't in the catalog, so JFETs are offered for it.
+  const sch = ksch(
+    [pcmFet(lib, 'J310', '-25V Vgs, 60mA Id, N-Channel JFET, TO-92', 'N-Channel JFET', 'D'), RES],
+    [
+      ksym(`${lib}:J310`, 'Q1', 'J310', 50, 50), klabel('+5V', 52.54, 44.92), klabel('OUT', 52.54, 55.08), klabel('IN', 44.92, 50),
+      ksym('demo:R', 'R1', '1M', 30, 53.81), klabel('IN', 30, 50), klabel('GND', 30, 57.62),
+      ksym('demo:R', 'R2', '1k', 70, 60), klabel('OUT', 70, 56.19), klabel('GND', 70, 63.81),
+    ],
+  );
+  const { circuit } = importSchematic([{ name: 'follower.kicad_sch', text: sch }], catalog);
+  assert.deepEqual(circuit.layout?.symbols, { Q1: 'njf' });
+  const missing = missingChips(circuit, catalog);
+  const offered = missing.find((m) => m.part === 'J310')?.choices.map((e) => e.id) ?? [];
+  assert.ok(offered.includes('2N5457'), JSON.stringify(offered));
+  assert.ok(offered.every((id) => catalog.entry(id)?.family === 'jfet'), JSON.stringify(offered));
+  let built = circuit;
+  for (const m of missing) built = buildWith(built, catalog, m, '2N5457');
+  assert.deepEqual(validateCircuit(built, catalog), []);
+  assert.deepEqual(verifyPlacement(built, catalog, placeCircuit(built, catalog)), []);
+});
+
 test('KiCad light sensors and a microphone are read by the names of their legs', () => {
   const pt = klib('Device:Q_Photo_NPN', [[kpin('passive', 2.54, 5.08, 270, 'C', '1'), kpin('passive', 2.54, -5.08, 90, 'E', '2')]]);
   const pd = klib('Device:D_Photo', [[kpin('passive', -3.81, 0, 0, 'K', '1'), kpin('passive', 3.81, 0, 180, 'A', '2')]]);

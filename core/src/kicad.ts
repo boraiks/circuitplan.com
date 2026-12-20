@@ -300,13 +300,14 @@ function roleOf(libId: string, value: string, pinCount: number, catalog: Catalog
     return { is: 'part', kind: 'mosfet', polarity: p[0] === 'N' ? 'n' : 'p' };
   }
   // KiCad's transistor libraries, and others named like them (PCM_Transistor_MOSFET_AKL). A symbol
-  // from those others is taken for a transistor only when its description says N or P.
+  // from those others is taken for a transistor only when its description says N or P. KiCad's
+  // own names its JFETs by part number (J310, 2N5457), so the name or the description says JFET.
   const family = /Transistor_(BJT|FET|MOSFET)/i.exec(lib)?.[1].toUpperCase();
   const own = lib === 'Transistor_BJT' || lib === 'Transistor_FET';
   const channel = family && pinCount >= 3 ? channelOf(about, family === 'BJT') : undefined;
   if (own || channel) {
     if (family === 'BJT') return { is: 'part', kind: 'transistor', ...(channel && { polarity: channel === 'n' ? 'npn' : 'pnp' }) };
-    return { is: 'part', kind: /JFET/.test(n) || (!own && /JFET/i.test(about)) ? 'jfet' : 'mosfet', ...(channel && { polarity: channel }) };
+    return { is: 'part', kind: /JFET/.test(n) || /JFET/i.test(about) ? 'jfet' : 'mosfet', ...(channel && { polarity: channel }) };
   }
   if (/^(SW_PUSH|PUSHBUTTON|BUTTON)|TACTILE/.test(n)) return { is: 'part', kind: 'button' };
   // A DIP switch of one is a switch that only opens and closes.
