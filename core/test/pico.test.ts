@@ -11,6 +11,7 @@ import { checkReading } from '../src/reading.ts';
 import { coveredHoles, pinHole } from '../src/packages.ts';
 import { placeCircuit } from '../src/place.ts';
 import { buildSteps } from '../src/steps.ts';
+import { supplyIssues } from '../src/validate.ts';
 import { verifyPlacement } from '../src/verify.ts';
 import { loadCatalogEntries } from './helpers.ts';
 
@@ -152,7 +153,19 @@ test('its seven GND pins are one, AGND is a ground of its own', () => {
     { name: 'N3', pins: ['D1.K', 'U1.GND'] },
     { name: 'N4', pins: ['U1.GND5'] },
   ]);
-  assert.ok(electricalChecks(apart, catalog).some((x) => x.code === 'BOARD_PINS_JOINED'));
+  assert.match(supplyIssues(apart, catalog).find((x) => x.code === 'BOARD_PINS_JOINED')?.message ?? '', /^U1 pins GND and GND5 are joined inside the board/);
+  // Without a wire to GND itself, two of the others on two wires are joined all the same.
+  const others = circuit([
+    { name: 'N1', pins: ['U1.GP15', 'R1.1'] },
+    { name: 'N2', pins: ['R1.2', 'D1.A'] },
+    { name: 'N3', pins: ['D1.K', 'U1.GND2'] },
+    { name: 'N4', pins: ['U1.GND5', 'U1.GP14'] },
+  ]);
+  assert.ok(verifyPlacement(others, catalog, placeCircuit(others, catalog)).some((e) => e.code === 'SHORT'));
+  assert.deepEqual(
+    supplyIssues(others, catalog).map((i) => i.message),
+    ['U1 pins GND2 and GND5 are joined inside the board, so they are one wire. Here GND2 goes to D1 cathode, and GND5 to U1 GP14. Put them on one wire, or use other pins.'],
+  );
   const entry = catalog.entry('RPI-PICO')!;
   assert.equal(entry.pins.filter((p) => p.joined === 'GND').length, 6);
   assert.equal(entry.pins.find((p) => p.name === 'AGND')!.joined, undefined);

@@ -35,7 +35,6 @@ export interface CheckResult {
     | 'BOARD_POWER_SHORT'
     | 'BOARD_NO_GROUND'
     | 'BOARD_VIN'
-    | 'BOARD_PINS_JOINED'
     | 'BOARD_RESERVED_PIN'
     | 'BOARD_PIN_VOLTAGE'
     | 'RELAY_COIL_VOLTAGE'
@@ -386,17 +385,8 @@ export function electricalChecks(drawn: Circuit, catalog: Catalog): CheckResult[
         refs: [ref],
       });
     }
-    // Two pins the board joins inside (its GND pins, A4 and SDA) are one wire, whatever is drawn.
-    for (const p of entry.pins.filter((x) => x.joined)) {
-      const [a, b] = [netOf(pin(p.name)), netOf(pin(p.joined!))];
-      if (!a || !b || a === b) continue;
-      out.push({
-        severity: 'danger',
-        code: 'BOARD_PINS_JOINED',
-        message: `${ref} pins ${p.joined} and ${p.name} are joined inside the board, but here they go to two different wires. The board would join those wires.`,
-        refs: [ref],
-      });
-    }
+    // Two pins the board joins inside on two wires can't be built at all: a problem that stops the
+    // build (boardIssues in validate.ts), not a danger to build anyway.
     // A pin the board itself uses, such as an ESP32's flash memory pins.
     for (const p of entry.pins.filter((x) => x.reserved && netOf(pin(x.name)))) {
       out.push({

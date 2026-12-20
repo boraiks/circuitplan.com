@@ -12,6 +12,7 @@ import { coveredHoles, pinHole } from '../src/packages.ts';
 import { PlacementError, placeCircuit } from '../src/place.ts';
 import { socketOf } from '../src/beside.ts';
 import { buildSteps } from '../src/steps.ts';
+import { supplyIssues, validateCircuit } from '../src/validate.ts';
 import { verifyPlacement } from '../src/verify.ts';
 import { loadCatalogEntries } from './helpers.ts';
 
@@ -345,16 +346,20 @@ test("the Uno's 5V and GND feed the bottom rails, and an analog pin's part sits 
   assert.ok(a0.to.kind === 'hole' && a0.to.row >= 'f', JSON.stringify(a0.to));
 });
 
-test("pins joined inside the Uno can't go to two different wires", () => {
+test("pins joined inside the Uno can't go to two different wires: Check stops it, it isn't a danger to build anyway", () => {
   const c = uno([
     { name: 'N1', pins: ['U1.SDA', 'R1.1'] },
     { name: 'N2', pins: ['R1.2', 'D1.A'] },
     { name: 'N3', pins: ['D1.K', 'U1.A4'] },
     { name: 'GND', pins: ['U1.GND'] },
   ]);
-  const joined = electricalChecks(c, catalog).filter((x) => x.code === 'BOARD_PINS_JOINED');
-  assert.equal(joined.length, 1);
-  assert.match(joined[0].message, /U1 pins A4 and SDA are joined inside the board/);
+  // The board joins the two wires, so every layout of it fails its second check: a dead end.
+  assert.ok(verifyPlacement(c, catalog, placeCircuit(c, catalog)).some((e) => e.code === 'SHORT'));
+  assert.deepEqual(
+    supplyIssues(c, catalog).map((i) => `${i.code}: ${i.message}`),
+    ['BOARD_PINS_JOINED: U1 pins A4 and SDA are joined inside the board, so they are one wire. Here A4 goes to D1 cathode, and SDA to R1. Put them on one wire, or use other pins.'],
+  );
+  assert.ok(!electricalChecks(c, catalog).some((x) => x.code.startsWith('BOARD_PINS')));
   // Two of its grounds on one wire are fine.
   const grounds = uno([
     { name: 'N1', pins: ['U1.D13', 'R1.1'] },
@@ -362,7 +367,75 @@ test("pins joined inside the Uno can't go to two different wires", () => {
     { name: 'GND', pins: ['D1.K', 'U1.GND', 'U1.GND3'] },
   ]);
   assert.deepEqual(electricalChecks(grounds, catalog), []);
+  assert.deepEqual(supplyIssues(grounds, catalog), []);
   build(grounds);
+});
+
+// Pins a controller joins inside, each on a wire of its own: one resistor between them.
+const acrossJoined = (id: string, pin: string, joined: string, out: string): Circuit => {
+  const nets = [
+    { name: 'N5', pins: [`U1.${pin}`, 'R2.1'] },
+    { name: 'N6', pins: [`U1.${joined}`, 'R2.2'] },
+  ];
+  const onGround = nets.find((n) => n.pins.includes('U1.GND'));
+  if (onGround) onGround.pins.push('D1.K');
+  return {
+    format: CIRCUIT_FORMAT,
+    title: 'Joined',
+    supplies: [],
+    parts: [{ ref: 'U1', kind: 'ic', part: id }, { ref: 'R1', kind: 'resistor', value: '330' }, { ref: 'R2', kind: 'resistor', value: '10k' }, { ref: 'D1', kind: 'led', value: 'red' }],
+    nets: [{ name: 'N1', pins: [`U1.${out}`, 'R1.1'] }, { name: 'N2', pins: ['R1.2', 'D1.A'] }, ...(onGround ? [] : [{ name: 'GND', pins: ['D1.K', 'U1.GND'] }]), ...nets],
+  };
+};
+
+test('on every controller, two joined pins on two wires are stopped at Check, where the layout would fail', () => {
+  const OUT: Record<string, string> = { 'ARDUINO-UNO': 'D13', 'ARDUINO-NANO': 'D13', 'ESP32-DEVKIT-V1': 'GPIO13', 'ESP32-DEVKITC': 'GPIO13', 'RPI-PICO': 'GP15' };
+  for (const [id, out] of Object.entries(OUT)) {
+    const entry = catalog.entry(id)!;
+    assert.equal(entry.family, 'controller', id);
+    for (const pin of entry.pins.filter((p) => p.joined)) {
+      const c = acrossJoined(id, pin.name, pin.joined!, out);
+      const label = `${id} ${pin.name}/${pin.joined}`;
+      assert.deepEqual(validateCircuit(c, catalog), [], label);
+      assert.deepEqual(supplyIssues(c, catalog).map((i) => i.code), ['BOARD_PINS_JOINED'], label);
+      assert.ok(verifyPlacement(c, catalog, placeCircuit(c, catalog)).some((e) => e.code === 'SHORT'), label);
+    }
+  }
+});
+
+test('two boards that go beside the breadboard are stopped at Check, before the layout', () => {
+  const two = (second: string, out: string): Circuit => ({
+    format: CIRCUIT_FORMAT,
+    title: 'Two boards',
+    supplies: [],
+    parts: [
+      { ref: 'U1', kind: 'ic', part: 'ARDUINO-UNO' },
+      { ref: 'U2', kind: 'ic', part: second },
+      { ref: 'R1', kind: 'resistor', value: '330' },
+      { ref: 'R2', kind: 'resistor', value: '330' },
+      { ref: 'D1', kind: 'led', value: 'red' },
+      { ref: 'D2', kind: 'led', value: 'red' },
+    ],
+    nets: [
+      { name: 'N1', pins: ['U1.D13', 'R1.1'] },
+      { name: 'N2', pins: ['R1.2', 'D1.A'] },
+      { name: 'N3', pins: [`U2.${out}`, 'R2.1'] },
+      { name: 'N4', pins: ['R2.2', 'D2.A'] },
+      { name: 'GND', pins: ['D1.K', 'D2.K', 'U1.GND', 'U2.GND'] },
+    ],
+  });
+  const c = two('ESP32-DEVKITC', 'GPIO13');
+  assert.throws(() => placeCircuit(c, catalog), /Only one board fits beside the breadboard/);
+  assert.deepEqual(validateCircuit(c, catalog), []);
+  assert.deepEqual(
+    supplyIssues(c, catalog).map((i) => `${i.code}: ${i.message}`),
+    ['TOO_MANY_BOARDS: U1 (Arduino Uno) and U2 (ESP32-DevKitC V4) each sit beside the breadboard, and there is room there for one. Remove one of them, or build them as two circuits.'],
+  );
+  assert.equal(supplyIssues(two('ARDUINO-UNO', 'D13'), catalog)[0]?.code, 'TOO_MANY_BOARDS');
+  // A Nano goes on the breadboard itself: with a Uno beside it, both are built.
+  const nano = two('ARDUINO-NANO', 'D13');
+  assert.deepEqual(supplyIssues(nano, catalog), []);
+  build(nano);
 });
 
 test('the second check finds a Uno socket in the wrong place, or a wire to no socket', () => {
