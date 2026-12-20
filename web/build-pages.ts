@@ -12,7 +12,7 @@ import { placeCircuit } from '../core/src/place.ts';
 import { toShareCode } from '../core/src/share.ts';
 import { buildSteps } from '../core/src/steps.ts';
 import type { Basic } from './src/data.ts';
-import { EXAMPLES } from './src/examples.ts';
+import { EXAMPLES, MISTAKES } from './src/examples.ts';
 import { groupsOf, libraryOf } from './src/parts/library.ts';
 import { checkerPage, examplePage, partPage, partsIndex, sitemap } from './src/static-pages.ts';
 import type { ExamplePage, Page } from './src/static-pages.ts';
@@ -43,11 +43,14 @@ export async function collect(): Promise<{ pages: Page[]; sitemap: string; examp
     });
   }
 
+  // The circuits with a mistake, as links that open them checked.
+  const mistakes = await Promise.all(MISTAKES.map(async (m) => ({ name: m.name, share: await toShareCode(json(`fixtures/mistakes/${m.file}.json`) as Circuit) })));
+
   const pages = [
     partsIndex(groupsOf(library)),
     ...library.map((item) => partPage(item, examples.filter((e) => e.parts.includes(item.id)))),
     ...examples.map(examplePage),
-    checkerPage(rulesChecked()),
+    checkerPage(rulesChecked(), mistakes),
   ];
   return { pages, sitemap: sitemap(['', 'about', 'sponsor', ...pages.map((p) => p.path)]), examples };
 }

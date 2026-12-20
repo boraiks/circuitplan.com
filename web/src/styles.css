@@ -241,6 +241,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
   /* In the lab the phone lies next to the board: Back and Next stay under the thumb. */
   .actions { position: sticky; bottom: 0; background: var(--card); padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
   .btn { padding: 14px; font-size: 16px; }
+  :is(.actions, .ask-done-build) .find-mistakes { padding: 14px 16px; font-size: 15px; }
 }
 
 /* The stages in the top bar, joined by a line that turns green as they are done. */
@@ -336,6 +337,10 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .check-actions .share { position: static; }
 .check-actions .share-button { flex: 1; padding: 10px 14px 10px 11px; }
 .check-actions .share-panel { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 2; }
+/* Find mistakes beside the build button, as tall as it and no wider than its words. */
+.actions:has(.find-mistakes), .ask-done-build:has(.find-mistakes) { align-items: flex-end; }
+.find-mistakes { flex: none; align-self: stretch; justify-content: center; padding: 10px 16px; white-space: nowrap; }
+.actions:has(.field-error) .find-mistakes, .ask-done-build:has(.field-error) .find-mistakes { align-self: flex-end; }
 .sch :is(.sch-part, .sch-hitable) :is(path, polyline, circle), .sch .sch-dot { transition: stroke 0.25s, fill 0.25s; }
 @media (prefers-reduced-motion: reduce) { .sch :is(.sch-part, .sch-hitable) :is(path, polyline, circle), .sch .sch-dot { transition: none; } }
 
@@ -393,7 +398,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .sch-zoom button:disabled { color: var(--off); cursor: default; }
 .sch-zoom button:not(:disabled):hover { background: var(--bg); color: var(--text); }
 /* What changes the drawing is at the drawing. The panel next to it asks the questions. */
-.sch-skip { display: none; }
+.sch-skip, .sch-find { display: none; }
 .sch-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
 .sch-hint { align-self: center; padding: 4px 12px; border-radius: 999px; font-size: 13px; color: var(--text-2); text-align: center; }
 .sch-hint[data-now] { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
@@ -534,6 +539,10 @@ html:has(.app[data-page]) { overflow-y: scroll; }
   .main.check:not(.drawing):has(.ask, .editor:not(.add-part)) .edit-tools, .main.check:has(.ask) .undo { display: none; }
   .main.check:not(.drawing):has(.ask, .editor:not(.add-part)) .sch[data-zoomed] ~ .sch-zoom button[aria-label] { display: none; }
   .sch-skip { display: block; min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--text-2); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+  /* While a part is asked about, the row with the build button is under the question: Find
+     mistakes comes up beside Skip and build. */
+  .sch-bar .sch-find { display: flex; align-self: center; margin-left: auto; min-height: 40px; padding: 6px 14px; }
+  .main.check:has(.sch-find) .actions .find-mistakes { display: none; }
   .ask, .ask-done, .editor { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; padding: 12px var(--side) calc(12px + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px -12px rgba(22, 25, 29, 0.35); }
   .ask .pin-list { gap: 1px; line-height: 1.4; }
   .ask-body { min-height: 60px; max-height: 28vh; overflow-y: auto; }
@@ -546,7 +555,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
   .main.check:has(.ask, .ask-done, .editor) { padding-bottom: 262px; }
   .main.check:has(.ask, .editor) .actions { position: static; }
   .main.check:has(.ask-done) .actions { display: none; }
-  .ask-done-build { display: block; margin-top: 12px; }
+  .ask-done-build { display: flex; gap: 8px; margin-top: 12px; }
   /* As high with two results as with all of them, so that the search stays above the keyboard. */
   .editor.add-part { height: 78vh; max-height: none; }
   /* The kinds in one row to swipe, above their parts. */
@@ -721,9 +730,6 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .try { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; font-size: 15px; color: var(--text-2); }
 .try button { border: 0; background: none; padding: 4px 6px; color: var(--text); font-weight: 600; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
 .try button:hover { color: var(--accent); }
-.check-only p { margin: 0; }
-.try .gh-star { padding: 6px 14px; border: 1px solid var(--line); font-size: 14px; text-decoration: none; }
-.start-head .start-free { font-size: 15px; color: var(--text); }
 .start-sponsor { align-self: center; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 16px; padding: 9px 10px 9px 20px; border: 1px solid var(--accent-line); border-radius: 999px; background: var(--accent-soft); font-size: 15px; font-weight: 500; color: var(--accent-text); text-align: center; }
 .start-sponsor .btn { display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: 999px; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; }
 [data-theme='dark'] .start-sponsor .btn { color: #06241c; }

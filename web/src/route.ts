@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-export type Screen = 'start' | 'checker' | 'parts' | 'part' | 'review' | 'community' | 'snap' | 'paste' | 'check' | 'draw' | 'build' | 'shared';
+export type Screen = 'start' | 'parts' | 'part' | 'review' | 'community' | 'snap' | 'paste' | 'check' | 'draw' | 'build' | 'shared';
 
 export interface Route {
   screen: Screen;
@@ -18,8 +18,6 @@ export interface Route {
 
 const PATHS: Record<Exclude<Screen, 'part' | 'shared'>, string> = {
   start: '',
-  // The start page for a student who only wants a schematic checked.
-  checker: 'checker',
   parts: 'parts',
   review: 'review',
   community: 'community',

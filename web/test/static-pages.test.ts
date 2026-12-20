@@ -7,7 +7,8 @@ import { fromShareCode } from '../../core/src/share.ts';
 import { loadCatalogEntries, loadFixture } from '../../core/test/helpers.ts';
 import { rulesChecked } from '../../core/src/findings.ts';
 import { collect } from '../build-pages.ts';
-import { EXAMPLES } from '../src/examples.ts';
+import { EXAMPLES, MISTAKES } from '../src/examples.ts';
+import { routeOf } from '../src/route.ts';
 import { MAIL } from '../src/repo.ts';
 import { CHECKER_DESCRIPTION, CHECKER_TITLE, esc, kitWords, LETTERED, otherNames, SITE, slugOf, sponsorRow } from '../src/static-pages.ts';
 import { inOrder, SPONSOR_PAGE, SPONSORS } from '../src/sponsors.ts';
@@ -35,6 +36,23 @@ test('every part and every example has a page of its own, at an address no other
   );
   for (const p of paths) assert.match(p, /^((parts|examples)(\/[a-z0-9]+(-[a-z0-9]+)*)?|schematic-checker)$/, p);
   assert.ok(paths.includes('schematic-checker'));
+});
+
+test('the schematic checker page links each circuit with a mistake, opening it checked', async () => {
+  const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
+  const html = page('schematic-checker');
+  const tried = /<h2>Try an example<\/h2>\s*<ul>([\s\S]*?)<\/ul>/.exec(html)![1];
+  const links = [...tried.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)];
+  assert.deepEqual(links.map((m) => m[2]), MISTAKES.map((m) => esc(m.name)));
+  for (const [i, m] of MISTAKES.entries()) {
+    const route = routeOf(links[i][1].slice(1));
+    assert.equal(route.screen, 'shared', m.name);
+    assert.equal(route.check, true, m.name);
+    const fixture = JSON.parse(repoFile(`fixtures/mistakes/${m.file}.json`)) as Circuit;
+    const opened = await fromShareCode(route.code ?? '', catalog);
+    assert.equal(opened.title, fixture.title, m.name);
+    assert.deepEqual(opened.parts.map((x) => x.ref), fixture.parts.map((x) => x.ref), m.name);
+  }
 });
 
 test('a chip page lists every pin with its number and name, and the datasheet page they come from', () => {
@@ -166,7 +184,10 @@ test('the schematic checker page lists exactly the rules the app checks by, and 
   assert.equal(CHECKER_TITLE, 'Schematic checker: find common mistakes before you build | CircuitPlan');
   assert.ok(html.includes(`<meta name="description" content="${esc(CHECKER_DESCRIPTION)}" />`));
   assert.ok(html.includes('<h1>Check a schematic for mistakes</h1>'));
-  assert.ok(html.includes('href="/#/checker">Check yours</a>'));
+  // The app has no checker page of its own: a schematic is checked from the Check screen.
+  assert.ok(html.includes('href="/">Check yours</a>'));
+  assert.ok(html.includes('<p>Open your schematic, then press Find mistakes on the Check screen.</p>'));
+  for (const p of pages) assert.ok(!p.html.includes('#/checker'), p.path);
   const what = /<h2>What we check<\/h2>\s*<ul>([\s\S]*?)<\/ul>/.exec(html)![1];
   const listed = [...what.matchAll(/<li>([^<]+)<\/li>/g)].map((m) => m[1]);
   assert.deepEqual(listed, rulesChecked().map((r) => esc(r.title)));

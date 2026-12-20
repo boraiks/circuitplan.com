@@ -36,7 +36,7 @@ export function Holding({ done, total, onNow }: { done: number; total: number; o
 }
 
 // The line at the top: how many there are, or that nothing was found and what that means.
-export function Verdict({ findings, expect, early }: { findings: Findings; expect?: string[]; early?: boolean }) {
+export function Verdict({ findings, early }: { findings: Findings; early?: boolean }) {
   const none = findings.fix.length + findings.look.length === 0;
   return (
     <>
@@ -47,13 +47,7 @@ export function Verdict({ findings, expect, early }: { findings: Findings; expec
       )}
       <div className="verdict" role="status" data-found={none ? undefined : findings.fix.length ? 'fix' : 'look'}>
         <strong>{none ? `${verdictOf(findings)}.` : verdictOf(findings)}</strong>
-        {none && (
-          <span>
-            That doesn't mean it works. We check for common mistakes, like an LED without a resistor or a chip without power. We don't simulate the circuit and we don't know what it is meant
-            to do.
-          </span>
-        )}
-        {none && !!expect?.length && <span>We expect: {expect.join(' ')}</span>}
+        {none && <span>That doesn't prove it works.</span>}
       </div>
     </>
   );

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { electricalChecks } from '../../../core/src/checks.ts';
-import { expected } from '../../../core/src/expect.ts';
 import { findingsOf } from '../../../core/src/findings.ts';
 import type { Circuit } from '../../../core/src/circuit.ts';
 import { emptyCircuit, stillToDo, withoutIdleSupplies } from '../../../core/src/draw.ts';
@@ -375,7 +374,7 @@ export function DrawScreen({ circuit, onChange, onBuild, goal = 'build', onGoal 
         <div className="check-head">
           <h1 className="title">Draw your circuit</h1>
         </div>
-        {found && <Verdict findings={found} expect={found.fix.length + found.look.length === 0 ? expected(circuit).sentences : undefined} />}
+        {found && <Verdict findings={found} />}
         {/* Above the parts list, which takes the room that is left. */}
         {found && !editing && <FindingList findings={found} onPick={(ref) => select({ kind: 'part', ref })} />}
         {adding ? (

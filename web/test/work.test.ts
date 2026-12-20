@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { RAIL_ORDERS } from '../../core/src/board.ts';
 import { createCatalog } from '../../core/src/catalog.ts';
 import { loadCatalogEntries, loadFixture } from '../../core/test/helpers.ts';
-import { keepLettering, keepNextGoal, keepRails, keepWork, keptLettering, keptNextGoal, keptRails, keptWork } from '../src/work.ts';
+import { keepLettering, keepRails, keepWork, keptLettering, keptRails, keptWork } from '../src/work.ts';
 
 // The tab's storage, as a browser has it.
 const stored = new Map<string, string>();
@@ -97,12 +97,15 @@ test('the goal travels with the work, and work kept from before there was a goal
   assert.equal(keptWork(catalog)?.goal, 'build');
 });
 
-test('the goal for the next circuit is to build unless the checker page said to check', () => {
+test('Find mistakes on the Check screen changes only the goal of the work, and a refresh keeps it', () => {
+  const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
+  const { doubts: _, ...circuit } = loadFixture('first-light');
   stored.clear();
-  assert.equal(keptNextGoal(), 'build');
-  keepNextGoal('check');
-  assert.equal(keptNextGoal(), 'check');
-  keepNextGoal('build');
-  assert.equal(keptNextGoal(), 'build');
-  assert.equal(stored.has('circuitplan:goal'), false);
+  const building = { circuit, passed: true, reading: { notes: ['a note'], demo: false, file: 'KiCad' as const }, same: { R1: 'x' }, goal: 'build' as const };
+  keepWork(building);
+  keepWork({ ...building, goal: 'check' });
+  assert.deepEqual(keptWork(catalog), { ...building, goal: 'check' });
+  // Breadboard it goes back to building the same work.
+  keepWork({ ...building, goal: 'build' });
+  assert.deepEqual(keptWork(catalog), building);
 });

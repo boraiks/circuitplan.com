@@ -4,7 +4,6 @@ import { electricalChecks } from '../../../core/src/checks.ts';
 import type { CheckResult } from '../../../core/src/checks.ts';
 import { bareSupplies, readKinds, readTwoWays, wireNamed } from '../../../core/src/compare.ts';
 import { pinsInWords } from '../../../core/src/describe.ts';
-import { expected } from '../../../core/src/expect.ts';
 import { isUnnamed } from '../../../core/src/devices.ts';
 import { addPart, changeKind, connectSupply, moveLegs, nameWire, setSupplyVolts, splitNet, swapLegs } from '../../../core/src/edit.ts';
 import { isMainsNote } from '../../../core/src/files.ts';
@@ -24,6 +23,7 @@ import type { NewPart } from './AddPart.tsx';
 import { AskCard, BackButton } from './AskCard.tsx';
 import { AskVolts } from './AskVolts.tsx';
 import { EditorPanel, farSide } from './EditorPanel.tsx';
+import { holdsFindings } from './goal.ts';
 import { CheckFoot, FindingList, flaggedOf, Holding, Verdict } from './Findings.tsx';
 import { MissingValues } from './MissingValues.tsx';
 import { byNumber, kindInWords } from './PartEditor.tsx';
@@ -228,7 +228,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   useEffect(() => {
     if (check && allSame) setConfirmed(true);
   }, [check, allSame]);
-  const holding = check && aiRead && !early && !confirmed && !allSame;
+  const holding = holdsFindings({ goal, aiRead, early, confirmed, allSame });
   // The tick is drawn once, when the last part is done: not for a circuit that was done already.
   const celebrated = useRef(allSame);
   useEffect(() => {
@@ -438,14 +438,23 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const shownChecks = found ? found.reading.filter((x): x is CheckResult => 'severity' in x) : checks.filter((x) => x.severity === 'danger' || allSame);
   const shownIssues = found ? found.reading.filter((x): x is Issue => !('severity' in x)) : allSame || blocked ? issues : [];
   const flagged = found && !holding ? flaggedOf(found) : undefined;
-  // What it should do, said only when nothing was found.
-  const expect = found && found.fix.length + found.look.length === 0 ? expected(circuit).sentences : undefined;
   const dangers = checks.filter((x) => x.severity === 'danger').length;
   // From checking to building: on through the same steps as Build it, a danger asked about twice.
   const breadboard = () => {
     onGoal?.('build');
     build();
   };
+  // From building to checking, on this screen: what was said about the build goes.
+  const turnToCheck = () => {
+    setBlocked('');
+    setDangerOk(false);
+    onGoal?.('check');
+  };
+  const findMistakes = onGoal && (
+    <button className="share-button find-mistakes" onClick={turnToCheck}>
+      Find mistakes
+    </button>
+  );
   const connections = circuit.nets.filter((n) => n.pins.length > 0).length;
 
   const shownViews = photo ? views : 'drawing';
@@ -488,6 +497,12 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
               }}
             >
               Skip and build
+            </button>
+          )}
+          {/* Beside it, where the photo's views leave room. */}
+          {asked && !check && !photo && onGoal && (
+            <button className="share-button find-mistakes sch-find" onClick={turnToCheck}>
+              Find mistakes
             </button>
           )}
           {photo && (
@@ -546,7 +561,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           </div>
         )}
 
-        {found && (holding ? <Holding done={pieces.length - open.length} total={pieces.length} onNow={() => setEarly(true)} /> : <Verdict findings={found} expect={expect} early={aiRead && early && !confirmed && !allSame} />)}
+        {found && (holding ? <Holding done={pieces.length - open.length} total={pieces.length} onNow={() => setEarly(true)} /> : <Verdict findings={found} early={aiRead && early && !confirmed && !allSame} />)}
 
         {/* One thing at a time: these come back when what is open is done. */}
         {!check && !editing && separate.length > 1 && !both && (
@@ -621,7 +636,10 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
                 </div>
                 {goBack && <BackButton onBack={goBack} />}
               </div>
-              <div className="ask-done-build">{buildButton}</div>
+              <div className="ask-done-build">
+                {buildButton}
+                {findMistakes}
+              </div>
             </div>
           )
         )}
@@ -777,7 +795,12 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
 
         {found && !holding && <FindingList findings={found} onPick={(ref) => select({ kind: 'part', ref })} />}
 
-        {!editing && (check ? <CheckFoot circuit={circuit} onBreadboard={breadboard} blocked={blocked} /> : <div className="actions">{buildButton}</div>)}
+        {!editing && (check ? <CheckFoot circuit={circuit} onBreadboard={breadboard} blocked={blocked} /> : (
+            <div className="actions">
+              {buildButton}
+              {findMistakes}
+            </div>
+          ))}
       </section>
     </main>
   );

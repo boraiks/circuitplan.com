@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { hashOf, routeOf } from '../src/route.ts';
 
-test('every screen has the address it had, and the checker page one of its own', () => {
+test('every screen has the address it had, and an old link to the checker page opens the start page', () => {
   for (const [hash, screen] of [
     ['', 'start'],
     ['#/', 'start'],
@@ -10,12 +10,11 @@ test('every screen has the address it had, and the checker page one of its own',
     ['#/build', 'build'],
     ['#/draw', 'draw'],
     ['#/photo/chat', 'paste'],
-    ['#/checker', 'checker'],
+    ['#/checker', 'start'],
     ['#/nothing', 'start'],
   ] as const) {
     assert.equal(routeOf(hash).screen, screen, hash);
   }
-  assert.equal(hashOf({ screen: 'checker' }), '#/checker');
   assert.equal(hashOf({ screen: 'check' }), '#/check');
   assert.equal(hashOf({ screen: 'start' }), '');
 });
