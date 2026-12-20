@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { createCatalog } from '../src/catalog.ts';
 import { CIRCUIT_FORMAT } from '../src/circuit.ts';
 import type { Circuit, Doubt, Net, Part, Supply } from '../src/circuit.ts';
-import { askCommon, askReversed, askUnusual, askVolts, bareSupplies, commonNote, compareReadings, DOUBT_ONE_READ, DOUBT_STRONG_ONLY, DOUBT_TWO_OF_THREE, ledNote, legsNote, middleNote, needsSecondRead, readKinds, readTwoWays, seenOnce, turnNote, wireNamed } from '../src/compare.ts';
+import { askCommon, askReversed, askUnusual, askVolts, bareSupplies, commonNote, compareReadings, DOUBT_ONE_READ, DOUBT_STRONG_ONLY, DOUBT_TWO_OF_THREE, ledNote, legsNote, middleNote, needsSecondRead, readKinds, readTwoWays, seenOnce, takeUsual, turnNote, wireNamed } from '../src/compare.ts';
 import { unlitLeds } from '../src/checks.ts';
 import { moveLegs, splitNet, swapLegs } from '../src/edit.ts';
 import { onScale, readSchematic, SECOND_READ_NOTE, THIRD_READ_NOTE, TURNED_NOTE } from '../src/read-flow.ts';
@@ -333,6 +333,40 @@ test('with a third read, a value two reads saw wins and is still asked about; on
   assert.equal(compareReadings(caps('100u'), caps('10u', 'capacitor'), catalog, true, caps('10u')).circuit.parts[0].value, '10u');
 });
 
+test('values written two ways are one value, one a part cannot have gives way, and neither leaves it as read: none is asked', () => {
+  const one = (kind: Part['kind'], ref: string, value: string) => result([{ ref, kind, value }], []);
+  const merge = (kind: Part['kind'], ref: string, x: string, y: string, w?: string) => compareReadings(one(kind, ref, x), one(kind, ref, y), catalog, !!w, w === undefined ? undefined : one(kind, ref, w));
+  const valueOf = (r: ReadingResult) => r.circuit.parts[0].value;
+  // What is said about the part.
+  const said = (r: ReadingResult) => r.notes.filter((n) => n.includes(r.circuit.parts[0].ref));
+  // 24 and 24V on a battery, 4k7 and 4.7k on a resistor: the main read's way of writing it, nothing said.
+  for (const [kind, ref, x, y] of [['battery', 'V3', '24', '24V'], ['battery', 'V1', '5V', '5'], ['resistor', 'R1', '4k7', '4.7k'], ['capacitor', 'C1', '100n', '0.1u']] as const) {
+    const r = merge(kind, ref, x, y);
+    assert.equal(valueOf(r), x);
+    assert.deepEqual(said(r), [], `${x} ${y}`);
+  }
+  // 1037 and 1.037 on a capacitor: neither can be a capacitor's value, and it may be none at all. It
+  // stays as the main read saw it, or as two reads of three saw it.
+  assert.equal(valueOf(merge('capacitor', 'C1', '1037', '1.037')), '1037');
+  assert.deepEqual(said(merge('capacitor', 'C1', '1037', '1.037')), []);
+  assert.equal(valueOf(merge('capacitor', 'C1', '1037', '1.037', '1.037')), '1.037');
+  // One that can't be loses to one that can, with nothing said.
+  assert.equal(valueOf(merge('capacitor', 'C1', '1037', '100n')), '100n');
+  assert.equal(valueOf(merge('led', 'D1', '20mA', 'red')), 'red');
+  assert.equal(valueOf(merge('resistor', 'R1', '1m', '1M')), '1M');
+  assert.deepEqual(said(merge('resistor', 'R1', '1m', '1M')), []);
+  // Two values that both can be really differ: the main read's is shown, with a note, and the part's
+  // own card on the Check screen is where the student says which.
+  for (const [x, y] of [['10k', '10M'], ['47', '4.7']]) {
+    const r = merge('resistor', 'R1', x, y);
+    assert.equal(valueOf(r), x);
+    assert.deepEqual(said(r), [`R1 was read as ${x} once and ${y} once; ${x} is used. Check it.`]);
+  }
+  // Two reads of three with the closer look among them: taken, nothing said. Without it, said.
+  assert.deepEqual(said(merge('resistor', 'R1', '10k', '10M', '10k')), []);
+  assert.equal(said(merge('resistor', 'R1', '10k', '100k', '100k')).length, 1);
+});
+
 // Four resistors, and the wires each read saw.
 const four = (nets: Record<string, string[]>) => result(['1k', '2k', '3k', '4k'].map((value, i): Part => ({ ref: `R${i + 1}`, kind: 'resistor', value })), Object.entries(nets).map(([name, pins]) => ({ name, pins })));
 
@@ -492,21 +526,30 @@ test('an LED that can never light as read, and could turned round, is asked abou
   assert.equal(askReversed(result(parts, nets(true)), catalog).circuit.doubts, undefined);
 });
 
-test('a capacitor value unusual for its kind is asked about, offering the value it more likely has', async () => {
+test('a capacitor value unusual for its kind takes the value it more likely has, with a note and no question', async () => {
   const cap = (kind: Part['kind'], value: string, notes: string[] = []) => ({ ...result([{ ref: 'C1', kind, value }], []), notes });
-  const odd = askUnusual(cap('capacitor-polarized', '470n'));
-  assert.deepEqual(odd.notes, ['C1 was read as 470n, which is unusual for an electrolytic capacitor; it may be 470u. Check it.']);
-  assert.deepEqual(readTwoWays(odd.notes), [{ note: odd.notes[0], name: 'C1', seen: ['470n', '470u'], unusual: 'an electrolytic capacitor' }]);
-  assert.deepEqual(askUnusual(cap('capacitor', '470m')).notes, ['C1 was read as 470m, which is unusual for a capacitor; it may be 470u. Check it.']);
-  // A usual value, a value without its unit, and a value already asked about ask nothing more.
+  const odd = takeUsual(cap('capacitor-polarized', '470n'));
+  assert.equal(odd.circuit.parts[0].value, '470u');
+  assert.deepEqual(odd.notes, ['C1 was read as 470n, which is unusual for an electrolytic capacitor, so 470u is used. Check it.']);
+  // Nothing to pick from: the part's own card on the Check screen is where the student checks it.
+  assert.deepEqual(readTwoWays(odd.notes), []);
+  const milli = takeUsual(cap('capacitor', '470m'));
+  assert.equal(milli.circuit.parts[0].value, '470u');
+  assert.deepEqual(milli.notes, ['C1 was read as 470m, which is unusual for a capacitor, so 470u is used. Check it.']);
+  // A usual value, a value without its unit, and a value the reads saw differently are left as they are.
   for (const c of [cap('capacitor', '470n'), cap('capacitor-polarized', '470'), cap('capacitor-polarized', '470n', ['C1 was read as 470n once and 470m once; 470n is used. Check it.'])]) {
-    assert.deepEqual(askUnusual(c).notes, c.notes);
+    assert.equal(takeUsual(c), c);
   }
-  // A read of the photo asks it at the end.
+  // Brought in through the MCP server, it is only said, with the value left as read.
+  const said = askUnusual(cap('capacitor-polarized', '470n'));
+  assert.equal(said.circuit.parts[0].value, '470n');
+  assert.deepEqual(said.notes, ['C1 was read as 470n, which is unusual for an electrolytic capacitor; it may be 470u. Check it.']);
+  // A read of the photo takes it at the end.
   const r = sure();
   r.parts.find((p) => p.ref === 'C1')!.value = '10nF';
   const out = await readSchematic({ first: async () => r }, catalog);
-  assert.ok(out.notes.includes('C1 was read as 10n, which is unusual for an electrolytic capacitor; it may be 10u. Check it.'), out.notes.join(' | '));
+  assert.equal(out.circuit.parts.find((p) => p.ref === 'C1')?.value, '10u');
+  assert.ok(out.notes.includes('C1 was read as 10n, which is unusual for an electrolytic capacitor, so 10u is used. Check it.'), out.notes.join(' | '));
 });
 
 test('a verified chip beats an unverified one, with its pins from the read that knew it', () => {

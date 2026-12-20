@@ -16,40 +16,15 @@ export function flaggedOf(f: Findings): Record<string, 'fix' | 'look'> {
   return out;
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-// While the parts read from a photo are still to be confirmed, nothing is said yet: a finding then
-// may come from our misreading. The student can see them at once all the same.
-export function Holding({ done, total, onNow }: { done: number; total: number; onNow: () => void }) {
-  return (
-    <div className="verdict" role="status">
-      <strong>First, is this your schematic?</strong>
-      <span>Confirm each part, then we check the design.</span>
-      <div className="verdict-row">
-        <span className="verdict-n">{`${done} of ${plural(total, 'part', 'parts')} confirmed`}</span>
-        <button className="btn small" onClick={onNow}>
-          Check now
-        </button>
-      </div>
-    </div>
-  );
-}
-
-// The line at the top: how many there are, or that nothing was found and what that means.
-export function Verdict({ findings, early }: { findings: Findings; early?: boolean }) {
+// The line at the top: how many there are, or that nothing was found and what that means. While the
+// photo may still be misread, that is said under what was found.
+export function Verdict({ findings, misread }: { findings: Findings; misread?: boolean }) {
   const none = findings.fix.length + findings.look.length === 0;
   return (
-    <>
-      {early && (
-        <div className="doubt" role="note">
-          Not confirmed yet. A finding may come from our misreading, not your schematic.
-        </div>
-      )}
-      <div className="verdict" role="status" data-found={none ? undefined : findings.fix.length ? 'fix' : 'look'}>
-        <strong>{none ? `${verdictOf(findings)}.` : verdictOf(findings)}</strong>
-        {none && <span>That doesn't prove it works.</span>}
-      </div>
-    </>
+    <div className="verdict" role="status" data-found={none ? undefined : findings.fix.length ? 'fix' : 'look'}>
+      <strong>{none ? `${verdictOf(findings)}.` : verdictOf(findings)}</strong>
+      {none ? <span>That doesn't prove it works.</span> : misread && <span>We may have misread your photo. Compare it first.</span>}
+    </div>
   );
 }
 

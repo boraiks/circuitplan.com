@@ -1,0 +1,133 @@
+import { useEffect, useRef, useState } from 'react';
+import { bareSide } from '../../../core/src/compare.ts';
+import { voltsName } from '../../../core/src/edit.ts';
+import { isVoltRange, listed } from '../../../core/src/naming.ts';
+import { describeChoice } from '../../../core/src/stand-in.ts';
+import type { Missing } from '../../../core/src/stand-in.ts';
+import { countOf, noNumber } from './asks.ts';
+import type { Question } from './asks.ts';
+import { parseVolts } from './value.ts';
+
+const USUAL_VOLTS = [5, 9, 12];
+
+interface Props {
+  question: Question;
+  // How many were answered on this screen, and how many are left with this one.
+  answered: number;
+  left: number;
+  // "C1 leg 2", "U1 RESET".
+  pinLabel: (pin: string) => string;
+  // A doubt about a wire kept or not; a part turned round or not, or the legs picked.
+  onDoubt: (index: number, keep: boolean, pick?: number) => void;
+  onPart: (m: Missing, id: string) => void;
+  onNear: (take: boolean) => void;
+  onVolts: (volts?: number) => void;
+}
+
+// The questions about the reading that the parts' own cards don't cover, one at a time: one short
+// line about the schematic and the answers as small buttons.
+export function Questions({ question: q, answered, left, pinLabel, onDoubt, onPart, onNear, onVolts }: Props) {
+  const { at, total } = countOf(answered, left);
+  const box = useRef<HTMLDivElement>(null);
+  // Answered from the keyboard, the next question's first answer takes the focus.
+  const keyed = useRef(false);
+  const [typing, setTyping] = useState<string>();
+  const [wrong, setWrong] = useState(false);
+  useEffect(() => {
+    setTyping(undefined);
+    setWrong(false);
+    if (keyed.current) box.current?.querySelector<HTMLButtonElement>('.asks-pills button')?.focus();
+    keyed.current = false;
+  }, [q.key]);
+  const answer = (e: React.MouseEvent, then: () => void) => {
+    keyed.current = e.detail === 0;
+    then();
+  };
+  const pill = (label: string, then: () => void, title?: string, pressed?: boolean) => (
+    <button key={label} title={title} aria-pressed={pressed} onClick={(e) => answer(e, then)}>
+      {label}
+    </button>
+  );
+
+  let line: string;
+  let pills: React.ReactNode[];
+  if (q.kind === 'part') {
+    const m = q.missing;
+    line = noNumber(m) ? `Which ${m.regulator ? 'regulator' : m.part} is ${listed(m.refs)}?` : `${m.part} isn't in our parts list. Use:`;
+    pills = m.choices.map((e) => pill(e.id, () => onPart(m, e.id), describeChoice(e)));
+  } else if (q.kind === 'near') {
+    line = `${listed(q.near.refs)} ${q.near.refs.length === 1 ? 'is' : 'are'} marked ${q.near.printed}. Is it ${q.near.near}?`;
+    pills = [pill('Yes', () => onNear(true)), pill('No', () => onNear(false))];
+  } else if (q.kind === 'wire') {
+    line = `Is there a wire from ${pinLabel(q.doubt.pins[0])} to ${pinLabel(q.doubt.pins[1])}?`;
+    pills = [pill('Yes', () => onDoubt(q.index, true)), pill('No', () => onDoubt(q.index, false))];
+  } else if (q.kind === 'turn') {
+    const ref = q.doubt.pins[0].slice(0, q.doubt.pins[0].indexOf('.'));
+    line = `Is ${ref} the right way round?`;
+    pills = [pill('Yes', () => onDoubt(q.index, true)), pill('Turn', () => onDoubt(q.index, false))];
+  } else if (q.kind === 'legs') {
+    const ref = q.doubt.pins[0].slice(0, q.doubt.pins[0].indexOf('.'));
+    line = `Where do the legs of ${ref} go?`;
+    pills = (q.doubt.legs ?? []).map((choice, k) => pill(choice.label, () => onDoubt(q.index, k === 0, k)));
+  } else if (q.kind === 'volts') {
+    line = `Which voltage is ${q.volts.name}?`;
+    pills = q.volts.seen.map((s) => pill(s, () => onVolts(parseFloat(s))));
+  } else {
+    const name = q.bare.name;
+    const range = isVoltRange(name);
+    const sign = bareSide(name) === 'minus' ? -1 : 1;
+    const ends = range ? [...name.matchAll(/\d+(?:[.,]\d+)?/g)].slice(0, 2).map((m) => Number(m[0].replace(',', '.'))) : USUAL_VOLTS;
+    line = range ? `Which voltage in ${name} do you use?` : `Which voltage is ${name}?`;
+    pills = [
+      ...ends.map((v) => pill(voltsName(sign * v), () => onVolts(sign * v))),
+      pill('Other', () => setTyping(typing === undefined ? '' : undefined), undefined, typing !== undefined),
+      pill('None', () => onVolts(undefined)),
+    ];
+  }
+  const done = () => {
+    const volts = parseVolts(typing ?? '');
+    if (!volts) return setWrong(true);
+    // A voltage typed for a minus wire without its sign is meant as minus.
+    onVolts(q.kind === 'bare' && bareSide(q.bare.name) === 'minus' ? -Math.abs(volts) : volts);
+  };
+
+  return (
+    <div className="ask asks" role="group" aria-label="Questions about your schematic" ref={box}>
+      <div className="ask-head">
+        <span>Check your schematic</span>
+        {total > 1 && <span className="ask-at">{`${at} of ${total}`}</span>}
+      </div>
+      <div className="asks-line" aria-live="polite">
+        {line}
+      </div>
+      <div className="asks-pills">{pills}</div>
+      {typing !== undefined && (
+        <form
+          className="editor-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            done();
+          }}
+        >
+          <input
+            className="mono"
+            value={typing}
+            placeholder="15 V"
+            aria-label="Voltage you use"
+            autoFocus
+            autoComplete="off"
+            enterKeyHint="done"
+            onChange={(e) => {
+              setTyping(e.target.value);
+              setWrong(false);
+            }}
+          />
+          <button className="btn" style={{ flex: 'none' }}>
+            OK
+          </button>
+        </form>
+      )}
+      {wrong && <div className="field-error">Enter a voltage like 5, 9 or -12.</div>}
+    </div>
+  );
+}

@@ -315,10 +315,10 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 /* The part being checked one by one is drawn in yellow inside its balloon; its text stays. */
 .sch .sch-asked path, .sch .sch-asked polyline, .sch .sch-asked circle.sch-fill, .sch .sch-asked rect:not(.sch-hit) { stroke: var(--ask-ink); }
 .sch .sch-asked :is(path, polyline, circle.sch-fill, rect:not(.sch-hit)):not(.sch-thick) { stroke-width: 2.2; }
-/* Where its legs go: the wires of their nets, the dots on them, the names at them and the supply
-   marks at its own legs, thinner than the part. A doubted or selected wire keeps its own look. */
-.sch .sch-wire-ask { stroke: var(--ask-wire); stroke-width: 2; }
-.sch .sch-dot-ask { fill: var(--ask-wire); }
+/* Where its legs go: each wire from them as far as its ring on the photo reaches, up to where another
+   branch joins, the names and the supply marks at its own legs, thinner than the part. A doubted or
+   selected wire keeps its own look. */
+.sch .sch-wire-ask { stroke: var(--ask-wire); stroke-width: 2; pointer-events: none; }
 .sch .sch-mark-ask :is(path:not(.sch-wire-hit), circle.sch-fill) { stroke: var(--ask-wire); stroke-width: 2; }
 /* A part the checks found something about: a dot at its corner, red to fix, amber worth a look. */
 .sch .sch-flag { stroke: var(--sheet); stroke-width: 1.5; pointer-events: none; }
@@ -328,7 +328,6 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .verdict { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font-size: 14px; line-height: 1.45; color: var(--text-2); }
 .verdict strong { font-size: 16px; color: var(--text); }
 .verdict[data-found='fix'] strong { color: var(--error); }
-.verdict-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
 .findings h2 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--text-2); }
 .findings .unchecked { margin: 0; padding: 0 0 0 18px; font-size: 13px; line-height: 1.45; color: var(--text-2); }
 .how-we-check { margin: 0; font-size: 12px; color: var(--text-2); }
@@ -424,6 +423,12 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .ask-body strong { font-size: 17px; }
 .ask-text { font-size: 15px; }
 .ask .btn { display: flex; align-items: center; justify-content: center; gap: 8px; flex: 1; padding: 10px; }
+/* What the reading asks besides the parts, one at a time: one line, the answers as small pills. */
+.asks-line { font-size: 16px; font-weight: 600; line-height: 1.35; color: var(--text); overflow-wrap: anywhere; }
+.asks-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.asks-pills button { min-width: 64px; padding: 7px 16px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--card); color: var(--text); font-size: 15px; font-weight: 600; }
+.asks-pills button:hover, .asks-pills button[aria-pressed='true'] { border-color: var(--accent); }
+@media (pointer: coarse) { .asks-pills button { min-height: 44px; } }
 .ask-done { padding: 16px; border-radius: 12px; background: var(--accent-soft); }
 .ask-done-head { display: flex; align-items: center; gap: 16px; }
 .ask-done-head strong { display: block; font-size: 19px; line-height: 1.25; }

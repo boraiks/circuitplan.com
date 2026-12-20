@@ -29,7 +29,7 @@ import { DOUBT_CROSSING, DOUBT_TWO_WIRES, DOUBT_UNSURE } from './reading.ts';
 import type { ReadingResult } from './reading.ts';
 import { twinPins } from './twins.ts';
 import { validateCircuit } from './validate.ts';
-import { onSeries, parseValue, plausibleValue, usualCapacitance } from './values.ts';
+import { onSeries, sameValueFor, sensibleValue, usualCapacitance } from './values.ts';
 
 export const DOUBT_ONE_READ = 'Only one of the two reads saw this wire.';
 export const DOUBT_STRONG_ONLY = 'Only one of the three reads saw this wire.';
@@ -133,8 +133,22 @@ export const readKinds = (notes: string[]): { note: string; name: string; kinds:
     return [{ note, name: m[1], kinds: [shown, ...(said as PartKind[]).filter((k) => k !== shown)] }];
   });
 
-// A capacitor whose value is unusual for it (values.ts) is asked about with the value it more
-// likely has, unless its value is asked about already.
+// A capacitor whose value is written in a unit no capacitor of its kind is marked in (values.ts)
+// takes the value it more likely has, as a handwritten µ is read as n or m, with a note. The student
+// checks the part as shown. Not where the reads saw its value differently.
+export function takeUsual<T extends ReadingResult>(result: T): T {
+  const disputed = new Set(readTwoWays(result.notes).map((d) => d.name));
+  const notes: string[] = [];
+  const parts = result.circuit.parts.map((p) => {
+    const likely = p.value && !disputed.has(p.ref) ? usualCapacitance(p.kind, p.value) : undefined;
+    if (!likely) return p;
+    notes.push(`${p.ref} was read as ${p.value}, which is unusual for ${A_KIND[p.kind]}, so ${likely} is used. Check it.`);
+    return { ...p, value: likely };
+  });
+  return notes.length ? { ...result, circuit: { ...result.circuit, parts }, notes: [...result.notes, ...notes] } : result;
+}
+// The same, only as a note with the value it may be, the value left as read: for a reading brought
+// in through the MCP server, which says what it found and changes nothing.
 export function askUnusual<T extends ReadingResult>(result: T): T {
   const asked = new Set(readTwoWays(result.notes).map((d) => d.name));
   const notes = result.circuit.parts.flatMap((p) => {
@@ -236,13 +250,6 @@ export function askCommon<T extends ReadingResult>(result: T, catalog: Catalog):
 
 export const ledNote = (ref: string) => `${ref} looks the wrong way round: as shown, its anode is never higher than its cathode, so it can't light. Keep it if your schematic shows it so; otherwise turn it round.`;
 
-function sameValue(x: string, y: string): boolean {
-  const u = parseValue(x);
-  const v = parseValue(y);
-  if (u !== undefined && v !== undefined) return Math.abs(u - v) <= 1e-9 * Math.max(Math.abs(u), Math.abs(v));
-  return x.toLowerCase() === y.toLowerCase();
-}
-
 // "U1 OUT", "U1 OUT and R3 1", "U1 OUT, R3 1 and C2 2", "5 pins".
 function pinList(pins: string[]): string {
   const names = pins.map((p) => p.replace('.', ' '));
@@ -343,9 +350,9 @@ function pairParts(a: Circuit, b: Circuit): Map<string, Part> {
   const sameAs = (p: Part, q: Part) =>
     p.kind === q.kind &&
     (p.kind === 'ic'
-      ? !!p.part && p.part === q.part && (!p.value || !q.value || sameValue(p.value, q.value))
+      ? !!p.part && p.part === q.part && (!p.value || !q.value || sameValueFor('ic', p.value, q.value))
       : p.value && q.value
-        ? sameValue(p.value, q.value)
+        ? sameValueFor(p.kind, p.value, q.value)
         : single(a, p.kind) && single(b, p.kind));
   const leftA = () => a.parts.filter((q) => !otherOf.has(q.ref));
   const leftB = () => b.parts.filter((p) => !mainOf.has(p.ref));
@@ -610,7 +617,7 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
   const w3 = witness && align(a, witness.circuit, catalog, true, witness.unmarked);
   const third = w3?.otherOf; // main ref -> its part in the third read
   // How many parts of a kind with a value a read has, an electrolytic counted with the plain ones.
-  const many = (c: Circuit, kind: PartKind, value: string) => c.parts.filter((x) => sameGroup(x.kind, kind) && !!x.value && sameValue(x.value, value)).length;
+  const many = (c: Circuit, kind: PartKind, value: string) => c.parts.filter((x) => sameGroup(x.kind, kind) && !!x.value && sameValueFor(kind, x.value, value)).length;
   // A change to the value of a part of the main read that the other two reads back: each has more
   // parts of the kind with the value it gives, and fewer with the one it takes away, than the main
   // read has. Where a read names its parts the other way round (its R2 is the main read's R3),
@@ -675,15 +682,22 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
     } else if (q.value && !pv && sameMeaning(p.kind, kind) && wv && !wv.value && backed(kind, undefined, q.value)) {
       delete out.value;
       flag(lone(q.value));
-    } else if (q.value && pv && !sameValue(q.value, pv)) {
-      // A value the part can't have loses to one it can, and one the third read saw too wins, unless
-      // it is a resistor value no resistor is made in (420, 6k): two cheap reads of a hard digit
-      // are then no better than the closer look. Either way it is asked about.
-      const twice = wv?.value && sameValue(wv.value, pv) ? pv : wv?.value && sameValue(wv.value, q.value) ? q.value : undefined;
-      if (!plausibleValue(kind, q.value) && plausibleValue(kind, pv)) out.value = pv;
-      else if (twice === pv && backed(kind, pv, q.value) && onSeries(kind, pv)) out.value = pv;
-      const once = twice === pv ? q.value : pv;
-      flag(twice ? `${q.ref} was read as ${twice} twice and ${once} once; ${out.value} is used. Check it.` : `${q.ref} was read as ${q.value} once and ${pv} once; ${out.value} is used. Check it.`);
+    } else if (q.value && pv && !sameValueFor(kind, q.value, pv)) {
+      // Values that mean the same (5 and 5V on a battery) are no difference: the main read's way of
+      // writing it stays. Of two that differ, a value the part can't have loses to one it can, with
+      // nothing to say; where neither can be (1037 and 1.037 on a capacitor, perhaps no value at
+      // all), the one two reads saw stays as read, or else the main read's. Otherwise one the third
+      // read saw too wins, unless it is a resistor value no resistor is made in (420, 6k): two cheap
+      // reads of a hard digit are then no better than the closer look. That is said in a note where
+      // the main read is not among those that agree; the student checks the part as shown either way.
+      const twice = wv?.value && sameValueFor(kind, wv.value, pv) ? pv : wv?.value && sameValueFor(kind, wv.value, q.value) ? q.value : undefined;
+      const can = [q.value, pv].filter((v) => sensibleValue(kind, v));
+      if (can.length < 2) out.value = can[0] ?? twice ?? q.value;
+      else {
+        if (twice === pv && backed(kind, pv, q.value) && onSeries(kind, pv)) out.value = pv;
+        const once = twice === pv ? q.value : pv;
+        if (twice !== q.value) flag(twice ? `${q.ref} was read as ${twice} twice and ${once} once; ${out.value} is used. Check it.` : `${q.ref} was read as ${q.value} once and ${pv} once; ${out.value} is used. Check it.`);
+      }
     }
     parts.push(out);
   }

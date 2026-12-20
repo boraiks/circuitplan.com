@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { askUnusual, needsSecondRead } from '../../../core/src/compare.ts';
+import { needsSecondRead, takeUsual } from '../../../core/src/compare.ts';
 import { COPY_PROMPT, parseAnswer, PasteError } from '../../../core/src/paste.ts';
 import { readSchematic } from '../../../core/src/read-flow.ts';
 import { checkReading, NotSchematicError, ReadingError } from '../../../core/src/reading.ts';
@@ -67,7 +67,7 @@ export function PastePanel({ photo, onRead, onBack }: Props) {
       const raw = parseAnswer(answer);
       const result = checkReading(raw, catalog, photo);
       if (!first) {
-        if (!needsSecondRead(result, catalog)) return onRead(askUnusual(result));
+        if (!needsSecondRead(result, catalog)) return onRead(takeUsual(result));
         setFirst({ raw, result });
         keepAnswer(raw);
         setAnswer('');
@@ -92,7 +92,7 @@ export function PastePanel({ photo, onRead, onBack }: Props) {
           <div className="detail">You can fix them yourself on the next screen. Or get a second answer, and CircuitPlan shows you where the two differ.</div>
         </div>
         <div className="snap-actions">
-          <button className="btn next" onClick={() => onRead(askUnusual(first.result))}>
+          <button className="btn next" onClick={() => onRead(takeUsual(first.result))}>
             Go to Check
           </button>
           <button className="btn" onClick={() => setSecond(true)}>

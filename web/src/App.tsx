@@ -21,6 +21,7 @@ import { has3D } from './scene/has3d.ts';
 import { Stages } from './Stages.tsx';
 import { currentRoute, scrolledTo, useRoute } from './route.ts';
 import type { Screen } from './route.ts';
+import { forPartCards } from './check/cards.ts';
 import { keepAnswer, keepDrawing, keepGiven, keepPhoto, keepWires, keepWork, keptDrawing, keptPhoto } from './work.ts';
 import type { Goal, Work } from './work.ts';
 
@@ -301,7 +302,8 @@ export function App({ saved }: { saved: Work | null }) {
       keepPhoto(upright);
     }
     forgetStep(result.circuit);
-    openCircuit(result.circuit, { notes: result.notes, demo });
+    // Which way round a part goes, or where its legs go, its own card on the Check screen asks.
+    openCircuit(forPartCards(result.circuit), { notes: result.notes, demo });
     keepAnswer(null);
     // Back from Check is the photo, not the box the answer was pasted into.
     go({ screen: 'check' }, screen === 'paste');

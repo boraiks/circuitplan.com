@@ -1,15 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { Circuit, PartKind } from '../../../core/src/circuit.ts';
+import type { Circuit } from '../../../core/src/circuit.ts';
 import { electricalChecks } from '../../../core/src/checks.ts';
 import type { CheckResult } from '../../../core/src/checks.ts';
-import { bareSupplies, readKinds, readTwoWays, wireNamed } from '../../../core/src/compare.ts';
+import { wireNamed } from '../../../core/src/compare.ts';
 import { pinsInWords } from '../../../core/src/describe.ts';
-import { isUnnamed } from '../../../core/src/devices.ts';
-import { addPart, changeKind, connectSupply, moveLegs, nameWire, setSupplyVolts, splitNet, swapLegs } from '../../../core/src/edit.ts';
+import { addPart, connectSupply, moveLegs, nameWire, setSupplyVolts, splitNet, swapLegs } from '../../../core/src/edit.ts';
 import { isMainsNote } from '../../../core/src/files.ts';
 import { findingsOf } from '../../../core/src/findings.ts';
 import type { FileKind } from '../../../core/src/import.ts';
-import { listed, readNear } from '../../../core/src/naming.ts';
+import { listed } from '../../../core/src/naming.ts';
 import { circuitsIn, only } from '../../../core/src/split.ts';
 import { buildWith, describeChoice, missingChips, needsAdapter, swapChip } from '../../../core/src/stand-in.ts';
 import { supplyIssues, validateCircuit } from '../../../core/src/validate.ts';
@@ -21,24 +20,23 @@ import type { Goal } from '../work.ts';
 import { AddPart } from './AddPart.tsx';
 import type { NewPart } from './AddPart.tsx';
 import { AskCard, BackButton } from './AskCard.tsx';
-import { AskVolts } from './AskVolts.tsx';
 import { EditorPanel, farSide } from './EditorPanel.tsx';
-import { holdsFindings } from './goal.ts';
-import { CheckFoot, FindingList, flaggedOf, Holding, Verdict } from './Findings.tsx';
+import { coveredByCard, mayBeMisread, noNumber, questionsOf, readQuestions, refOf } from './asks.ts';
+import type { Question } from './asks.ts';
+import { CheckFoot, FindingList, flaggedOf, Verdict } from './Findings.tsx';
 import { MissingValues } from './MissingValues.tsx';
 import { byNumber, kindInWords } from './PartEditor.tsx';
+import { Questions } from './Questions.tsx';
 import { WireIcon } from './PartIcon.tsx';
 import { PartSteps, PhotoSheet } from './PhotoSheet.tsx';
 import type { Look, Photo } from './PhotoSheet.tsx';
+import { ringReach } from './schematic.ts';
 import type { PartGeo } from './schematic.ts';
 import { Schematic } from './Schematic.tsx';
 import { inPhotoOrder, seenAll, seenAt, seenNear, stackedBetter } from './seen.ts';
 import type { Spot } from './seen.ts';
 import { UndoRedo } from './UndoRedo.tsx';
 import { useEditor } from './useEditor.ts';
-
-// Drawn with no part number: "transistor", or a regulator's box left blank or marked only "5V".
-const noNumber = (m: { part: string; regulator?: true }) => isUnnamed(m.part) || (!!m.regulator && !/\d{3}|[A-Z]\d{2}/i.test(m.part));
 
 // Problems the student fixes by typing a value, in the list of missing values.
 const VALUE_ISSUES = new Set(['MISSING_VALUE', 'BAD_VALUE']);
@@ -125,33 +123,19 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const separate = useMemo(() => circuitsIn(circuit), [circuit]);
   const [both, setBoth] = useState(false);
   const [onAdapter, setOnAdapter] = useState<string[]>([]);
-  // A value or a supply voltage the two reads saw differently, or a value unusual for its part,
-  // while it is still one of the two.
+  // What the reading asks besides the parts (asks.ts): a supply read as two voltages, a part number
+  // that is no part, a supply with no voltage. Which value or kind a part is, its own card asks.
   const [answered, setAnswered] = useState<string[]>([]);
-  const twoWays = readTwoWays(notes ?? []).filter((d) => {
-    if (answered.includes(d.note)) return false;
-    const part = circuit.parts.find((p) => p.ref === d.name);
-    const supply = circuit.supplies.find((s) => s.net === d.name);
-    return part ? !!part.value && d.seen.includes(part.value) : !!supply && d.seen.some((s) => parseFloat(s) === supply.volts);
-  });
-  // A part the reads took for different kinds, while it is still one of them.
-  const kinds = readKinds(notes ?? []).filter((d) => !answered.includes(d.note) && d.kinds.includes(circuit.parts.find((p) => p.ref === d.name)?.kind as PartKind));
-  // Parts marked with a number that is no part, while they still are: the part one character off it.
-  const nears = readNear(notes ?? [])
-    .map((d) => ({ ...d, refs: d.refs.filter((r) => circuit.parts.find((p) => p.ref === r)?.part === d.printed) }))
-    .filter((d) => !answered.includes(d.note) && d.refs.length > 0);
-  // Supplies the schematic gives no voltage, while their wire is there and has none.
-  const bare = bareSupplies(notes ?? []).filter((d) => {
-    const net = wireNamed(circuit, d.name);
-    return !answered.includes(d.note) && !!net && !circuit.supplies.some((s) => s.net === net.name);
-  });
+  const { volts, nears, bare } = readQuestions(circuit, notes ?? [], answered);
+  // How many questions were answered here, for "2 of 6".
+  const [answers, setAnswers] = useState(0);
   // Parts of the file that were left out, and the parts there were when the screen opened.
   const [leftDone, setLeftDone] = useState<string[]>([]);
   const leftOut = (left ?? []).filter((t) => !leftDone.includes(t));
   const [atStart] = useState(() => circuit.parts.map((p) => p.ref));
   const added = circuit.parts.some((p) => !atStart.includes(p.ref));
   // A note about a part that is gone says nothing any more.
-  const shownNotes = (notes ?? []).filter((n) => !isMainsNote(n) && !twoWays.some((d) => d.note === n) && !kinds.some((d) => d.note === n) && !nears.some((d) => d.note === n) && !bareSupplies([n]).length).filter((n) => {
+  const shownNotes = (notes ?? []).filter((n) => !isMainsNote(n) && !coveredByCard(circuit, n) && !volts.some((d) => d.note === n) && !nears.some((d) => d.note === n) && !bare.some((d) => d.note === n) && !answered.includes(n)).filter((n) => {
     const ref = /^([A-Z]+\d+)(?=[ ,])/.exec(n)?.[1];
     return !ref || circuit.parts.some((p) => p.ref === ref);
   });
@@ -185,13 +169,15 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   // adapter boards are for the way to Build. Which part one with no number is, is a question about
   // the reading.
   const asking = check ? missing.filter(noNumber) : missing;
-  const waiting = doubts.length > 0 || twoWays.length > 0 || kinds.length > 0 || nears.length > 0 || bare.length > 0 || leftOut.length > 0 || asking.length > 0 || (!check && ((separate.length > 1 && !both) || adapters.length > 0));
+  const questions = questionsOf(doubts, { volts, nears, bare }, asking);
+  const question: Question | undefined = questions[0];
+  const waiting = questions.length > 0 || leftOut.length > 0 || (!check && ((separate.length > 1 && !both) || adapters.length > 0));
   // Checking only, the parts are confirmed one by one where they were read by AI: nothing else can
   // be misread.
   const asked = waiting || selection || joining || adding || (check && !aiRead) ? undefined : (pieces.find((g) => g.key === againKey) ?? open.find((g) => g.key === askKey) ?? open[0]);
-  // A part asked about which way round it goes, or where its legs go, is shown like one asked about.
-  const turning = doubts.find((d) => d.turn || d.legs);
-  const turningKey = turning ? pieces.find((g) => g.part.ref === turning.pins[0].slice(0, turning.pins[0].indexOf('.')))?.key : undefined;
+  // The part a question is about is shown like one asked about.
+  const questionRef = question && refOf(question);
+  const turningKey = questionRef ? pieces.find((g) => g.part.ref === questionRef)?.key : undefined;
   // The one before it, or the last one when all are done.
   const before = pieces[(asked ? pieces.indexOf(asked) : pieces.length) - 1];
   const goBack = before && (() => setAgainKey(before.key));
@@ -221,14 +207,6 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     ed.setFixing(g.key);
   };
   const allSame = !waiting && open.length === 0 && pieces.length > 0;
-  // Checking a reading by AI, the findings wait until every part is confirmed, or Check now is
-  // pressed. Once shown they stay: a part changed afterwards is the student's own.
-  const [early, setEarly] = useState(false);
-  const [confirmed, setConfirmed] = useState(false);
-  useEffect(() => {
-    if (check && allSame) setConfirmed(true);
-  }, [check, allSame]);
-  const holding = holdsFindings({ goal, aiRead, early, confirmed, allSame });
   // The tick is drawn once, when the last part is done: not for a circuit that was done already.
   const celebrated = useRef(allSame);
   useEffect(() => {
@@ -298,7 +276,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   // On a phone the pictures fill what the question or the editor at the bottom leaves free
   // (styles.css).
   const main = useRef<HTMLElement>(null);
-  const below = asked ? 'question' : selection ? selection.kind : joining ? 'wire' : undefined;
+  const below = asked ? 'question' : selection ? selection.kind : joining ? 'wire' : adding ? undefined : question?.key;
   // A part, or a wire's start, picked after another is a new card: the old one, gone, would measure 0.
   const card = below && `${below} ${ed.part?.ref ?? ''} ${joining?.from ?? ''}`;
   useLayoutEffect(() => {
@@ -344,6 +322,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   // round it goes is turned round instead, and one asked about where its legs go takes the
   // legs picked.
   const resolve = (index: number, keep: boolean, pick = 0) => {
+    setAnswers((n) => n + 1);
     const doubt = doubts[index];
     const rest = doubts.filter((_, i) => i !== index);
     const settled = { ...circuit, doubts: rest.length ? rest : undefined };
@@ -357,9 +336,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   };
 
   const build = () => {
-    if (doubts.length) return setBlocked(doubts[0].legs ? 'Pick where the legs of the highlighted part go first.' : doubts[0].turn ? 'Decide which way round the highlighted part goes first.' : 'Decide on the highlighted wire first.');
-    if (twoWays.length || kinds.length || nears.length) return setBlocked('Pick what your schematic shows first.');
-    if (bare.length) return setBlocked(`Give ${bare[0].name} its voltage first, or pick None.`);
+    if (questions.length) return setBlocked('Answer the question first.');
     if (leftOut.length) return setBlocked('Add what was left out first, or choose to build without it.');
     if (issues.length) return setBlocked('Fix the problems listed above first.');
     // Danger means a part could be damaged at power on: ask once more before building.
@@ -370,19 +347,21 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     onBuild();
   };
 
-  // The value or voltage the student picked from what the two reads saw.
-  const pickRead = (d: (typeof twoWays)[number], choice: string) => {
-    const part = circuit.parts.find((p) => p.ref === d.name);
-    if (part && part.value !== choice) setValue(d.name, choice);
-    else if (!part) edit(setSupplyVolts(circuit, d.name, parseFloat(choice)));
-    setAnswered([...answered, d.note]);
-    onReading?.({ notes: (notes ?? []).filter((n) => n !== d.note) });
+  // A question in the notes of the reading answered: it goes from them.
+  const noteAnswered = (note: string) => {
+    setAnswers((n) => n + 1);
+    setAnswered([...answered, note]);
+    onReading?.({ notes: (notes ?? []).filter((n) => n !== note) });
   };
-  // The kind the student picked from what the reads saw.
-  const pickKind = (d: (typeof kinds)[number], kind: PartKind) => {
-    if (circuit.parts.find((p) => p.ref === d.name)?.kind !== kind) edit(changeKind(circuit, d.name, kind));
-    setAnswered([...answered, d.note]);
-    onReading?.({ notes: (notes ?? []).filter((n) => n !== d.note) });
+  // The voltage the student picked for a supply read as two.
+  const pickVolts = (d: (typeof volts)[number], value: number) => {
+    edit(setSupplyVolts(circuit, d.name, value));
+    noteAnswered(d.note);
+  };
+  // Which part one with no number, or one we don't know, is.
+  const pickPart = (m: (typeof asking)[number], id: string) => {
+    setAnswers((n) => n + 1);
+    edit(buildWith(circuit, catalog, m, id));
   };
   // The part proposed for a number that is no part, or another one, picked from those listed then.
   const pickNear = (d: (typeof nears)[number], take: boolean) => {
@@ -390,16 +369,14 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
       const m = allMissing.find((x) => x.refs.some((r) => d.refs.includes(r)));
       edit(m ? buildWith(circuit, catalog, m, d.near) : swapChip(circuit, d.refs, d.near));
     }
-    setAnswered([...answered, d.note]);
-    onReading?.({ notes: (notes ?? []).filter((n) => n !== d.note) });
+    noteAnswered(d.note);
   };
   // The voltage the student gives a supply that has none on the schematic. Its name said it was one,
   // so that goes; without a voltage it stays an open wire with its name.
   const giveVolts = (d: (typeof bare)[number], volts?: number) => {
     const pin = wireNamed(circuit, d.name)?.pins[0];
     if (pin && volts !== undefined) edit(connectSupply(nameWire(circuit, pin), pin, volts));
-    setAnswered([...answered, d.note]);
-    onReading?.({ notes: (notes ?? []).filter((n) => n !== d.note) });
+    noteAnswered(d.note);
   };
   const leftDealt = (text: string) => {
     setLeftDone([...leftDone, text]);
@@ -437,7 +414,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const found = check ? findingsOf(circuit, catalog, checks, issues, { unknownSupplies: bare.map((d) => d.name) }) : undefined;
   const shownChecks = found ? found.reading.filter((x): x is CheckResult => 'severity' in x) : checks.filter((x) => x.severity === 'danger' || allSame);
   const shownIssues = found ? found.reading.filter((x): x is Issue => !('severity' in x)) : allSame || blocked ? issues : [];
-  const flagged = found && !holding ? flaggedOf(found) : undefined;
+  const flagged = found ? flaggedOf(found) : undefined;
   const dangers = checks.filter((x) => x.severity === 'danger').length;
   // From checking to building: on through the same steps as Build it, a danger asked about twice.
   const breadboard = () => {
@@ -529,6 +506,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
               connecting={!!joining}
               connectFrom={joining?.from}
               asked={typed?.key ?? asked?.key ?? turningKey}
+              askReach={photo && look && circuit.layout?.scale && lookAt?.key === (typed?.key ?? asked?.key ?? turningKey) ? ringReach(look.wide, photo, circuit.layout.scale) : undefined}
               bring={bring}
               beside={!!photo && shownViews === 'both'}
               flagged={flagged}
@@ -561,7 +539,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           </div>
         )}
 
-        {found && (holding ? <Holding done={pieces.length - open.length} total={pieces.length} onNow={() => setEarly(true)} /> : <Verdict findings={found} early={aiRead && early && !confirmed && !allSame} />)}
+        {found && <Verdict findings={found} misread={mayBeMisread({ aiRead, found: found.fix.length + found.look.length, open: questions.length + (aiRead ? open.length : 0) })} />}
 
         {/* One thing at a time: these come back when what is open is done. */}
         {!check && !editing && separate.length > 1 && !both && (
@@ -581,25 +559,18 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           </div>
         )}
 
-        {!editing && asking.map((m) => (
-          <div key={m.refs.join()} className="choice" role="group" aria-label={`Instead of ${m.part || 'the regulator'}`}>
-            <div>
-              <strong>{noNumber(m) ? `Which ${m.regulator ? 'regulator' : m.part} is ${listed(m.refs)}?` : `${m.part} isn't in our parts list`}</strong>
-              <div>
-                {noNumber(m)
-                  ? 'Your schematic has no part number. Pick the one you have: each type has its own leg order.'
-                  : m.symbol || m.regulator
-                    ? 'You can build it with one of the same kind. It is a different part, so it may behave differently.'
-                    : 'You can build it with a chip that does the same job. It is a different chip, so it may behave differently.'}
-              </div>
-            </div>
-            {m.choices.map((e) => (
-              <button key={e.id} className="btn" onClick={() => edit(buildWith(circuit, catalog, m, e.id))}>
-                {e.id} <span>{describeChoice(e)}</span>
-              </button>
-            ))}
-          </div>
-        ))}
+        {!editing && question && (
+          <Questions
+            question={question}
+            answered={answers}
+            left={questions.length}
+            pinLabel={ed.pinLabel}
+            onDoubt={resolve}
+            onPart={pickPart}
+            onNear={(take) => question.kind === 'near' && pickNear(question.near, take)}
+            onVolts={(v) => (question.kind === 'volts' ? v !== undefined && pickVolts(question.volts, v) : question.kind === 'bare' && giveVolts(question.bare, v))}
+          />
+        )}
 
         {!check && !editing && adapters.map((a) => (
           <div key={a.chip.id} className="choice" role="group" aria-label={`${a.chip.partNumber} on a breadboard`}>
@@ -643,90 +614,6 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
             </div>
           )
         )}
-
-        {!editing && doubts.map((d, i) =>
-          d.legs ? (
-            <div key={d.pins.join()} className="doubt" role="alert">
-              <div>
-                <strong>{`${d.pins[0].slice(0, d.pins[0].indexOf('.'))}: which way are its legs?`}</strong>
-                <div>{d.note}</div>
-              </div>
-              <div className="doubt-actions">
-                {d.legs.map((choice, k) => (
-                  <button key={choice.label} className="btn" onClick={() => resolve(i, k === 0, k)}>
-                    {choice.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div key={d.pins.join()} className="doubt" role="alert">
-              <div>
-                <strong>{d.turn ? 'Not sure which way round this goes' : 'Not sure about this wire'}</strong>
-                <div>{d.turn ? d.note : `${ed.pinLabel(d.pins[0])} to ${ed.pinLabel(d.pins[1])}. ${d.note}`}</div>
-              </div>
-              <div className="doubt-actions">
-                <button className="btn" onClick={() => resolve(i, true)}>
-                  {d.turn ? 'Keep it as shown' : 'Keep it'}
-                </button>
-                <button className="btn" onClick={() => resolve(i, false)}>
-                  {d.turn ? 'Turn it round' : 'Remove'}
-                </button>
-              </div>
-            </div>
-          ),
-        )}
-
-        {!editing && kinds.map((d) => (
-          <div key={d.note} className="doubt" role="alert">
-            <div>
-              <strong>{`Which kind is ${d.name}?`}</strong>
-              <div>The reads of your photo saw it differently. Pick the one your schematic shows.</div>
-            </div>
-            <div className="doubt-actions">
-              {d.kinds.map((k) => (
-                <button key={k} className="btn" onClick={() => pickKind(d, k)}>
-                  {kindInWords(k)}
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
-
-        {!editing && nears.map((d) => (
-          <div key={d.note} className="doubt" role="alert">
-            <div>
-              <strong>{`Which part ${d.refs.length === 1 ? 'is' : 'are'} ${listed(d.refs)}?`}</strong>
-              <div>{`Your schematic says ${d.printed}, which isn't a part we know. It may be ${d.near}.`}</div>
-            </div>
-            <div className="doubt-actions">
-              <button className="btn" onClick={() => pickNear(d, true)}>
-                {d.near}
-              </button>
-              <button className="btn" onClick={() => pickNear(d, false)}>
-                Another one
-              </button>
-            </div>
-          </div>
-        ))}
-
-        {!editing && twoWays.map((d) => (
-          <div key={d.note} className="doubt" role="alert">
-            <div>
-              <strong>{circuit.parts.some((p) => p.ref === d.name) ? `Which value is ${d.name}?` : `Which voltage is ${d.name}?`}</strong>
-              <div>{d.unusual ? `${d.seen[0]} is unusual for ${d.unusual}.` : 'The reads of your photo saw it differently.'} Pick the one your schematic shows.</div>
-            </div>
-            <div className="doubt-actions">
-              {d.seen.map((s) => (
-                <button key={s} className="btn" onClick={() => pickRead(d, s)}>
-                  {s}
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
-
-        {!editing && bare.map((d) => <AskVolts key={d.note} name={d.name} onVolts={(v) => giveVolts(d, v)} onLeave={() => giveVolts(d)} />)}
 
         {!editing && leftOut.map((text) => (
           <div key={text} className="doubt" role="alert">
@@ -793,7 +680,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           </ul>
         )}
 
-        {found && !holding && <FindingList findings={found} onPick={(ref) => select({ kind: 'part', ref })} />}
+        {found && <FindingList findings={found} onPick={(ref) => select({ kind: 'part', ref })} />}
 
         {!editing && (check ? <CheckFoot circuit={circuit} onBreadboard={breadboard} blocked={blocked} /> : (
             <div className="actions">

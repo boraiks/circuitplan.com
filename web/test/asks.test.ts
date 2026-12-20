@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { CIRCUIT_FORMAT } from '../../core/src/circuit.ts';
+import type { Circuit, Doubt, Part } from '../../core/src/circuit.ts';
+import { DOUBT_STRONG_ONLY } from '../../core/src/compare.ts';
+import { countOf, coveredByCard, forPartCards, mayBeMisread, questionsOf, readQuestions, refOf } from '../src/check/asks.ts';
+
+const wire: Doubt = { pins: ['C1.2', 'C4.1'], note: DOUBT_STRONG_ONLY };
+const turn: Doubt = { pins: ['D1.A', 'D1.K'], note: 'The two reads saw D1 the other way round.', turn: true };
+const legs: Doubt = { pins: ['Q1.C', 'Q1.E'], note: 'The reads put the legs of Q1 on different wires.', legs: [{ label: 'CBE', take: {} }, { label: 'EBC', take: { C: 'E', E: 'C' } }] };
+
+// The Check screen of the photo the owner sent: V1 read as 5 and 5V, V3 as 24 and 24V, C1 as 1037
+// and 1.037, and a wire only one read of three saw, with the notes the reading gave before.
+function ownerCase(): { circuit: Circuit; notes: string[] } {
+  const parts: Part[] = [
+    { ref: 'V1', kind: 'battery', value: '5' },
+    { ref: 'V3', kind: 'battery', value: '24' },
+    { ref: 'C1', kind: 'capacitor', value: '1037' },
+    { ref: 'C4', kind: 'capacitor', value: '100n' },
+    { ref: 'R1', kind: 'resistor', value: '10k' },
+  ];
+  const circuit: Circuit = {
+    format: CIRCUIT_FORMAT,
+    title: 'Your circuit',
+    supplies: [{ net: 'VCC', volts: 12 }],
+    parts,
+    nets: [
+      { name: 'VCC', pins: ['R1.1'] },
+      { name: 'A', pins: ['V1.+', 'R1.2', 'C1.1'] },
+      { name: 'B', pins: ['C1.2', 'C4.1'] },
+      { name: 'GND', pins: ['V1.-', 'V3.-', 'C4.2'] },
+      { name: 'C', pins: ['V3.+'] },
+    ],
+    doubts: [wire],
+  };
+  const notes = [
+    'The first two reads differed or were unclear in places, so the schematic was read once more, by a stronger AI.',
+    'V1 was read as 5 once and 5V once; 5 is used. Check it.',
+    'V3 was read as 24 twice and 24V once; 24 is used. Check it.',
+    'C1 was read as 1037 once and 1.037 once; 1037 is used. Check it.',
+  ];
+  return { circuit, notes };
+}
+
+test("the owner's photo asks one thing besides the parts: the wire only one read saw", () => {
+  const { circuit, notes } = ownerCase();
+  const read = readQuestions(circuit, notes);
+  const asked = questionsOf(circuit.doubts ?? [], read, []);
+  assert.deepEqual(
+    asked.map((q) => q.kind),
+    ['wire'],
+  );
+  // Which value V1, V3 and C1 have is for each part's own card: not among the notes either.
+  for (const n of notes.slice(1)) assert.equal(coveredByCard(circuit, n), true, n);
+  assert.equal(coveredByCard(circuit, notes[0]), false);
+  assert.equal(refOf(asked[0]), 'C1');
+});
+
+test('which way round a part goes, or where its legs go, is left to its own card; a wire is asked', () => {
+  const c: Circuit = { format: CIRCUIT_FORMAT, title: '', supplies: [], parts: [], nets: [], doubts: [wire, turn, legs] };
+  assert.deepEqual(forPartCards(c).doubts, [wire]);
+  assert.equal(forPartCards({ ...c, doubts: [turn] }).doubts, undefined);
+  // Nothing to leave: the same circuit.
+  const plain = { ...c, doubts: [wire] };
+  assert.equal(forPartCards(plain), plain);
+  // A turn or legs doubt from work kept before is still asked, one at a time, after the wire.
+  assert.deepEqual(
+    questionsOf([wire, turn, legs], { volts: [], nears: [], bare: [] }, []).map((q) => [q.kind, refOf(q)]),
+    [
+      ['wire', 'C1'],
+      ['turn', 'D1'],
+      ['legs', 'Q1'],
+    ],
+  );
+});
+
+test('a supply read as two voltages, a number that is no part and a supply with none are asked, in that order after the wires', () => {
+  const c: Circuit = {
+    format: CIRCUIT_FORMAT,
+    title: '',
+    supplies: [{ net: 'VCC', volts: 9 }],
+    parts: [{ ref: 'U1', kind: 'ic', part: 'LM385' }, { ref: 'R1', kind: 'resistor', value: '1k' }],
+    nets: [
+      { name: 'VCC', pins: ['R1.1'] },
+      { name: 'VEE', pins: ['R1.2'] },
+    ],
+    terminals: [{ name: 'VEE', pin: 'R1.2' }],
+  };
+  const notes = [
+    'VCC was read as 9 V once and 12 V once; 9 V is used. Check it.',
+    'U1 is marked LM385, which isn\'t a part we know; it may be LM358. Check it.',
+    'VEE has no voltage on the schematic. Give the one you use.',
+    'R1 was read as 1k once and 10k once; 1k is used. Check it.',
+  ];
+  const read = readQuestions(c, notes);
+  assert.deepEqual(read.volts.map((d) => d.name), ['VCC']);
+  assert.deepEqual(read.nears.map((d) => d.refs), [['U1']]);
+  assert.deepEqual(read.bare.map((d) => d.name), ['VEE']);
+  assert.deepEqual(
+    questionsOf([wire], read, []).map((q) => q.kind),
+    ['near', 'wire', 'volts', 'bare'],
+  );
+  // Answered ones are gone; so is a supply that has a voltage now.
+  assert.deepEqual(readQuestions(c, notes, [notes[0], notes[1]]).volts, []);
+  assert.deepEqual(readQuestions({ ...c, supplies: [...c.supplies, { net: 'VEE', volts: -9 }] }, notes).bare, []);
+  // The value of R1 is for its own card.
+  assert.equal(coveredByCard(c, notes[3]), true);
+  assert.equal(coveredByCard(c, notes[0]), false);
+  assert.equal(coveredByCard(c, 'D1 was read as an LED once and a diode twice; it is shown as a diode. Check it.'), true);
+  assert.equal(coveredByCard(c, 'C2 was read as 470n, which is unusual for an electrolytic capacitor, so 470u is used. Check it.'), true);
+});
+
+test('"2 of 6" counts those answered here', () => {
+  assert.deepEqual(countOf(0, 6), { at: 1, total: 6 });
+  assert.deepEqual(countOf(1, 5), { at: 2, total: 6 });
+  assert.deepEqual(countOf(5, 1), { at: 6, total: 6 });
+});
+
+test('what was found carries a word about misreading only while there is something to compare', () => {
+  assert.equal(mayBeMisread({ aiRead: true, found: 2, open: 3 }), true);
+  // Nothing found, nothing open, or not read by AI: nothing more is said.
+  assert.equal(mayBeMisread({ aiRead: true, found: 0, open: 3 }), false);
+  assert.equal(mayBeMisread({ aiRead: true, found: 2, open: 0 }), false);
+  assert.equal(mayBeMisread({ aiRead: false, found: 2, open: 3 }), false);
+});

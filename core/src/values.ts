@@ -106,6 +106,89 @@ export function usualCapacitance(kind: string, value: string): string | undefine
   return `${m[1]}u${m[3]}`;
 }
 
+// A battery's or a supply's voltage, as written: "5", "5V", "5 V", "12VDC", "1V4", "2,5 V". Undefined
+// where it isn't one ("Vcc", "9V..12V").
+export function voltsOf(text: string): number | undefined {
+  const s = text.trim().replace(/\s+/g, '').replace(DECIMAL_COMMA, '$1.$2').replace(/^(\d+)V(\d+)$/i, '$1.$2').replace(/(?:V|VDC|volts?)$/i, '');
+  return /^[-+\u2212]?(\d+(?:\.\d+)?|\.\d+)$/.test(s) ? Number(s.replace('\u2212', '-')) : undefined;
+}
+
+// A value as a number for a part of this kind, where it is one: volts for a battery or a zener,
+// otherwise ohms, farads or henries. A capacitor's old American units and ratings, and a resistor's
+// power rating, are no part of it.
+function amountOf(kind: string, text: string): number | undefined {
+  if (kind === 'battery' || kind === 'zener') return voltsOf(text);
+  if (kind === 'capacitor' || kind === 'capacitor-polarized') return parseValue(capacitorValue(text));
+  return parseValue(kind === 'resistor' ? resistorValue(text) : text);
+}
+
+// Kinds whose value is an amount: ohms, farads or henries.
+const AMOUNTS = new Set(['resistor', 'capacitor', 'capacitor-polarized', 'inductor']);
+
+// Kinds whose value is a word or a part number, never an amount: an LED's colour, a diode's type.
+const WORDS = new Set(['led', 'diode', 'photodiode', 'phototransistor', 'microphone', 'diac', 'ic']);
+
+// The colour an LED's value names.
+const COLOURS = ['infrared', 'ultraviolet', 'red', 'green', 'blue', 'yellow', 'white', 'orange', 'amber', 'pink', 'purple', 'violet', 'rgb', 'ir', 'uv'];
+const colourOf = (text: string): string | undefined => {
+  const words = text.toLowerCase().split(/[^a-z]+/);
+  const c = COLOURS.find((k) => words.includes(k));
+  return c === 'infrared' ? 'ir' : c === 'ultraviolet' ? 'uv' : c;
+};
+
+// Written alike, but for case, spaces and how many dots stand between two ends of a range.
+const plain = (text: string) => text.trim().toLowerCase().replace(/\s+/g, '').replace(/(?:\.{2,}|…)/g, '..');
+
+// Two values that mean the same on a part of this kind, however they are written: 5 and 5V on a
+// battery, 10k, 10K and 10kΩ on a resistor, 4k7 and 4.7k, 100n, 0.1u and 100nF, 1,2u and 1.2u, red
+// and RED on an LED. A capital M stays mega and a small m milli, and a number without its unit is the
+// same only as the same number without it: 1037 and 1.037 differ, as do 10k and 10M, 1m and 1M, 47
+// and 4.7.
+export function sameValueFor(kind: string, x: string, y: string): boolean {
+  if (!WORDS.has(kind)) {
+    const u = amountOf(kind, x);
+    const v = amountOf(kind, y);
+    if (u !== undefined && v !== undefined) return Math.abs(u - v) <= 1e-9 * Math.max(Math.abs(u), Math.abs(v));
+    if (u !== undefined || v !== undefined) return false;
+  }
+  if (plain(x) === plain(y)) return true;
+  const c = kind === 'led' ? colourOf(x) : undefined;
+  return !!c && c === colourOf(y);
+}
+
+// The units a kind is never written in: ohms on a capacitor or an inductor, farads on an inductor.
+const WRONG_UNIT: Partial<Record<string, RegExp>> = {
+  resistor: /\d\s*[pnuµμm]?[FH]$/,
+  capacitor: /(ohms?|[Ω\u2126]|\d\s*[pnuµμm]?H)$/i,
+  'capacitor-polarized': /(ohms?|[Ω\u2126]|\d\s*[pnuµμm]?H)$/i,
+  inductor: /(ohms?|[Ω\u2126]|\d\s*[pnuµμm]?F)$/i,
+};
+
+// A value a part of this kind can have, as it is written: what a choice between two reads is made
+// from. Besides plausibleValue: a capacitor written in a unit no capacitor of its kind is marked in
+// (usualCapacitance); a capacitor's number without its unit that is no value capacitors are made in,
+// as schematics write them (below 1 in µF, 0.1 or .047; otherwise in pF or µF, 100, 4700, 4.7):
+// 1037, 1.037 and 4.00 aren't, and may be no value at all; an amount that can't be read ("100NF"); a unit
+// of another kind of part ("10ohm" on an inductor);
+// a battery's value that is no voltage; an LED's value that names no colour (20mA, LED).
+export function sensibleValue(kind: string, value: string): boolean {
+  if (!plausibleValue(kind, value) || usualCapacitance(kind, value)) return false;
+  if (AMOUNTS.has(kind) && amountOf(kind, value) === undefined) return false;
+  if (WRONG_UNIT[kind]?.test(value.trim())) return false;
+  if (kind === 'capacitor' && withoutUnit(value)) {
+    const v = Number(value.trim().replace(/\s+/g, '').replace(DECIMAL_COMMA, '$1.$2'));
+    if (!(v > 0)) return false;
+    const m = v / 10 ** Math.floor(Math.log10(v) + 1e-9);
+    return E24.some((s) => Math.abs(m - s) <= 0.001 * s);
+  }
+  if (kind === 'battery') {
+    const v = voltsOf(value);
+    return v !== undefined && v !== 0 && Math.abs(v) <= 1000;
+  }
+  if (kind === 'led') return !!colourOf(value);
+  return true;
+}
+
 // A number with no letter for its unit: "0.1", ".01", "100".
 export const withoutUnit = (text: string): boolean => /^(\d+(?:\.\d+)?|\.\d+)$/.test(text.trim().replace(/\s+/g, '').replace(DECIMAL_COMMA, '$1.$2'));
 

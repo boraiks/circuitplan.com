@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bandsValue } from '../src/bands.ts';
-import { capacitance, capacitorValue, onSeries, parseValue, plausibleValue, resistorValue, spiceValue, usualCapacitance, withoutUnit } from '../src/values.ts';
+import { capacitance, capacitorValue, onSeries, parseValue, plausibleValue, resistorValue, sameValueFor, sensibleValue, spiceValue, usualCapacitance, voltsOf, withoutUnit } from '../src/values.ts';
 
 const close = (actual: number | undefined, expected: number) => {
   assert.ok(actual !== undefined, `expected ${expected}, got undefined`);
@@ -139,4 +139,78 @@ test("a resistor's colour bands spell its value: two digits and a multiplier, a 
   assert.equal(bandsValue('red red gold'), '2.2');
   assert.equal(bandsValue('Grey, Red, Green'), '8.2M');
   assert.deepEqual(['10k', 'red', 'red LED', 'gold black red', 'brown black'].map(bandsValue), [undefined, undefined, undefined, undefined, undefined]);
+});
+
+test('two ways of writing one value are the same value for the kind of part', () => {
+  const same: [string, string, string][] = [
+    ['battery', '5', '5V'],
+    ['battery', '24', '24V'],
+    ['battery', '12VDC', '12 V'],
+    ['battery', '1V4', '1.4V'],
+    ['battery', '9V..12V', '9V ... 12V'],
+    ['resistor', '10k', '10K'],
+    ['resistor', '10k', '10kΩ'],
+    ['resistor', '4k7', '4.7k'],
+    ['resistor', '330R', '330Ω'],
+    ['resistor', '100k', '100k 1/4W'],
+    ['capacitor', '100n', '0.1u'],
+    ['capacitor', '100n', '100nF'],
+    ['capacitor', '0.1µ', '0.1u'],
+    ['capacitor', '1000p', '1n'],
+    ['capacitor', '22MFD', '22u'],
+    ['inductor', '1.2u', '1,2u'],
+    ['inductor', '10µ', '10uH'],
+    ['zener', '5.1V', '5V1'],
+    ['led', 'red', 'RED'],
+    ['led', 'IR', 'ir 20mA'],
+    ['diode', '1N4148', '1n 4148'],
+  ];
+  for (const [kind, x, y] of same) assert.equal(sameValueFor(kind, x, y), true, `${kind} ${x} ${y}`);
+  const different: [string, string, string][] = [
+    ['capacitor', '1037', '1.037'],
+    ['resistor', '10k', '10M'],
+    ['resistor', '1m', '1M'],
+    ['resistor', '47', '4.7'],
+    ['resistor', '3.3K', '33K'],
+    ['capacitor', '0.1', '0.1u'],
+    ['capacitor', '3n', '3u'],
+    ['battery', '9V', '12V'],
+    ['battery', '-9', '9V'],
+    ['led', 'red', 'green'],
+    ['diode', '1N4148', '1N4007'],
+  ];
+  for (const [kind, x, y] of different) assert.equal(sameValueFor(kind, x, y), false, `${kind} ${x} ${y}`);
+  assert.deepEqual(['5', '5V', '5 V', '12VDC', '2,5 V', '1V4', 'Vcc', '9V..12V'].map(voltsOf), [5, 5, 5, 12, 2.5, 1.4, undefined, undefined]);
+});
+
+test('a value a part of its kind can have, as it is written', () => {
+  // A capacitor's number without its unit: below 1 in µF, otherwise pF or µF, where capacitors are made in it.
+  for (const v of ['0.1', '.047', '100', '4700', '4.7', '22', '4,7']) assert.equal(sensibleValue('capacitor', v), true, v);
+  for (const v of ['1037', '1.037', '1.03', '4.00']) assert.equal(sensibleValue('capacitor', v), false, v);
+  // With its unit, the range of the kind, and not in a unit the kind isn't marked in.
+  assert.equal(sensibleValue('capacitor', '100n'), true);
+  assert.equal(sensibleValue('capacitor', '470m'), false);
+  assert.equal(sensibleValue('capacitor-polarized', '470n'), false);
+  assert.equal(sensibleValue('capacitor-polarized', '470u'), true);
+  assert.equal(sensibleValue('capacitor-polarized', '470F'), false);
+  // An amount that can't be read.
+  assert.equal(sensibleValue('capacitor-polarized', '100NF'), false);
+  assert.equal(sensibleValue('resistor', '?'), false);
+  // A resistor of 1 mΩ is none a lab has; 47, 4.7, 10k and 10M all are.
+  assert.equal(sensibleValue('resistor', '1m'), false);
+  for (const v of ['47', '4.7', '10k', '10M', '1M', '420']) assert.equal(sensibleValue('resistor', v), true, v);
+  // A battery's value is a voltage; an LED's names a colour.
+  for (const [v, ok] of [['5', true], ['24V', true], ['Vcc', false], ['DC supply', false], ['0V', false]] as const) assert.equal(sensibleValue('battery', v), ok, v);
+  for (const [v, ok] of [['red', true], ['IR 20mA', true], ['20mA', false], ['LED', false]] as const) assert.equal(sensibleValue('led', v), ok, v);
+  // Nothing is said about a diode's type.
+  assert.equal(sensibleValue('diode', '1N4148'), true);
+});
+
+test('a value in the unit of another kind of part is no value for this one', () => {
+  for (const v of ['10ohm', '10 Ω', '10uF', '100nF']) assert.equal(sensibleValue('inductor', v), false, v);
+  for (const v of ['10u', '10uH', '1.2 mH', '100n']) assert.equal(sensibleValue('inductor', v), true, v);
+  for (const v of ['200ohm', '200Ω', '10uH']) assert.equal(sensibleValue('capacitor', v), false, v);
+  for (const v of ['200n', '100nF', '10 uF']) assert.equal(sensibleValue('capacitor', v), true, v);
+  for (const v of ['100nF', '10uH']) assert.equal(sensibleValue('resistor', v), false, v);
+  for (const v of ['200', '200R', '4k7', '10kΩ', '1M', '330 ohm']) assert.equal(sensibleValue('resistor', v), true, v);
 });
