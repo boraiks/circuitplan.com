@@ -546,6 +546,46 @@ function readPins(circuit: Circuit, ref: string): GatePin[] {
   return [...new Set(ids)].map((id) => id.slice(ref.length + 1)).map((name) => ({ name, type: name === 'OUT' ? 'output' : name.startsWith('IN') ? 'input' : /^(V\+|VCC\+?|VDD)$/.test(name) ? 'supply' : /^(V-|VCC-|VEE|VSS|GND)$/.test(name) ? 'negative-supply' : 'input' }));
 }
 
+// A chip that isn't in the catalog, as far as the circuit tells: the legs its wires (or the sides the
+// reading kept) name, typed by name so chipGeometry puts them where a catalog chip would have them:
+// supplies up, ground down, outputs right, inputs left. Legs whose name says nothing, such as bare
+// numbers, go round as on the package: the first half down the left, the rest up the right.
+// `named`: the sides the names say, which hold even where a photo would put a leg elsewhere, as
+// a regulator's do.
+function readChip(circuit: Circuit, ref: string): { entry: CatalogEntry; named: Partial<Record<Side, string[]>> } {
+  const read = circuit.layout?.sides?.[ref] ?? {};
+  const wired = [...circuit.nets.flatMap((n) => n.pins), ...(circuit.terminals ?? []).map((t) => t.pin)].filter((id) => id.startsWith(`${ref}.`)).map((id) => id.slice(ref.length + 1));
+  const names = [...new Set([...wired, ...Object.values(read).flat()])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const typeOf = (name: string) =>
+    /^(V\+|VCC|VDD|VS\+?|VBAT|VPP)$/i.test(name)
+      ? 'supply'
+      : /^(GND|[AD]GND|PGND|VSS|0V|ADJ|ADJUST)$/i.test(name)
+        ? 'ground'
+        : /^(V-|VEE|VS-)$/i.test(name)
+          ? 'negative-supply'
+          : /^(OUT\w*|\w*OUT|VO|Q\d*|~?Q|Y\d*|TXD?|DO)$/i.test(name)
+            ? 'output'
+            : /^(IN\w*|\w*IN|VI|[+-]IN\w*|RXD?|DI|EN|CLK)$/i.test(name)
+              ? 'input'
+              : undefined;
+  const told = new Set(Object.values(read).flat());
+  const plain = names.filter((n) => !told.has(n) && !typeOf(n));
+  const half = Math.ceil(plain.length / 2);
+  const pins = [
+    ...names.filter((n) => told.has(n) || typeOf(n)).map((name) => ({ name, type: typeOf(name) ?? 'input' })),
+    ...plain.slice(0, half).map((name) => ({ name, type: 'input' })),
+    ...plain.slice(half).reverse().map((name) => ({ name, type: 'output' })),
+  ];
+  const named: Partial<Record<Side, string[]>> = {};
+  for (const name of names.filter((n) => !told.has(n))) {
+    const type = typeOf(name);
+    if (!type) continue;
+    const side: Side = type === 'supply' ? 'top' : type === 'output' ? 'right' : type === 'input' ? 'left' : 'bottom';
+    (named[side] ??= []).push(name);
+  }
+  return { entry: { pins } as CatalogEntry, named };
+}
+
 function gateGeometry(circuit: Circuit, part: Part, all: GatePin[], drawn: NonNullable<NonNullable<SchematicLayout['units']>[string]>[number], meanY: (pin: string) => number): PartGeo {
   const several = all.some((p) => p.unit !== undefined);
   const mine = all.filter((p) => !p.optional && p.type !== 'nc' && !isPower(p.type) && (!several || p.unit === drawn.unit));
@@ -654,7 +694,8 @@ export function photoOf(circuit: Circuit, catalog: Catalog): Photo | undefined {
       const rot = layout.parts[part.ref]?.rot;
       const room = symbol && symbol !== 'display' ? 'gate' : part.kind === 'ic' ? 'chip' : rot === 90 || rot === 270 ? 'upright' : 'flat';
       const entry = part.part ? catalog.entry(part.part) : undefined;
-      pieces.push({ key: part.ref, ...spots[0], room, ...(entry && room === 'chip' ? { sides: sideCounts(entry.pins, layout.sides?.[part.ref], entry.family === 'controller') } : {}) });
+      const chip = room === 'chip' ? (entry ?? (symbol === 'display' ? undefined : readChip(circuit, part.ref).entry)) : undefined;
+      pieces.push({ key: part.ref, ...spots[0], room, ...(chip ? { sides: sideCounts(chip.pins, layout.sides?.[part.ref], chip.family === 'controller') } : {}) });
     }
   }
   firstPlaces(pieces, scale).places.forEach((p, i) => first.set(pieces[i].key, p));
@@ -820,10 +861,17 @@ function partGeometry(circuit: Circuit, catalog: Catalog, part: Part, index: num
     const read = circuit.layout?.sides?.[part.ref] ?? {};
     // A regulator passes the current on from left to right.
     const regulator = entry?.family === 'regulator';
-    const given = regulator ? { left: ['IN', 'INPUT'], right: ['OUT', 'OUTPUT'], bottom: ['GND', 'ADJUST'], ...read } : read;
-    const plan = photo && entry && (!entry.family || regulator) ? photoChip(circuit, part, entry, given, photo) : undefined;
-    if (regulator) return chipGeometry(part, entry, place, plan?.sides ?? given, () => true, { w: 140, h: 60 }, plan?.aims);
-    return chipGeometry(part, entry, place, plan?.sides ?? given, () => true, entry?.family ? { w: 120, h: 60 } : { w: 140, h: 80 }, plan?.aims);
+    // One that isn't in the catalog is drawn the same way, with the legs the circuit names.
+    const unknown = entry ? undefined : readChip(circuit, part.ref);
+    const chip = entry ?? unknown!.entry;
+    const given = regulator
+      ? { left: ['IN', 'INPUT'], right: ['OUT', 'OUTPUT'], bottom: ['GND', 'ADJUST'], ...read }
+      : unknown
+        ? Object.fromEntries((['left', 'right', 'top', 'bottom'] as const).flatMap((s) => (read[s] || unknown.named[s] ? [[s, [...(read[s] ?? []), ...(unknown.named[s] ?? [])]]] : [])))
+        : read;
+    const plan = photo && (!chip.family || regulator) ? photoChip(circuit, part, chip, given, photo) : undefined;
+    if (regulator) return chipGeometry(part, chip, place, plan?.sides ?? given, () => true, { w: 140, h: 60 }, plan?.aims);
+    return chipGeometry(part, chip, place, plan?.sides ?? given, () => true, chip.family ? { w: 120, h: 60 } : { w: 140, h: 80 }, plan?.aims);
   }
 
   const def = TWO_PIN[part.kind];

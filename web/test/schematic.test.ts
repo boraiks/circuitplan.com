@@ -355,3 +355,47 @@ test('a resistor dragged past a chip turns over once where that untangles its wi
     assert.ok(turns <= 2, `${turns} turns`);
   }
 });
+
+test('a chip that is not in the catalog is drawn with the legs it has, and its wires go to them', () => {
+  const regulator = (part?: string): Circuit => ({
+    format: 'circuitplan/circuit@0',
+    title: 'Unknown regulator',
+    supplies: [{ net: '9V', volts: 9 }, { net: 'GND', volts: 0 }],
+    parts: [{ ref: 'U1', kind: 'ic', ...(part ? { part } : {}) }, { ref: 'R1', kind: 'resistor', value: '330' }, { ref: 'C1', kind: 'capacitor', value: '100n' }],
+    nets: [
+      { name: '9V', pins: ['U1.VI', 'C1.1'] },
+      { name: 'N1', pins: ['U1.VO', 'R1.1'] },
+      { name: 'GND', pins: ['U1.GND', 'R1.2', 'C1.2'] },
+    ],
+    layout: { parts: { U1: { x: 300, y: 200 }, R1: { x: 460, y: 200 }, C1: { x: 160, y: 280, rot: 90 } } },
+  });
+  for (const part of [undefined, 'LM9999']) {
+    const d = drawSchematic(regulator(part), catalog);
+    const u1 = d.parts.find((g) => g.key === 'U1')!;
+    const sides = Object.fromEntries(Object.entries(u1.chip!.sides).map(([s, list]) => [s, list!.map((p) => p.name)]));
+    // In on the left, out on the right, ground at the bottom, named as read and with no numbers.
+    assert.deepEqual(sides, { left: ['VI'], right: ['VO'], top: [], bottom: ['GND'] }, String(part));
+    assert.ok(u1.pins.every((p) => p.number === undefined));
+    // Every leg has a wire or a supply mark on it.
+    for (const p of u1.pins) assert.ok(d.wires.some((w) => w.pins.includes(p.id)) || d.supplies.some((s) => s.pin === p.id), `${part} ${p.id}`);
+  }
+});
+
+test('an unknown chip with numbered legs has them split as on the package, and a side the reading kept wins', () => {
+  const circuit: Circuit = {
+    format: 'circuitplan/circuit@0',
+    title: 'Numbered',
+    supplies: [],
+    parts: [{ ref: 'U1', kind: 'ic' }, ...Array.from({ length: 8 }, (_, i) => ({ ref: `R${i + 1}`, kind: 'resistor' as const, value: '1k' }))],
+    nets: Array.from({ length: 8 }, (_, i) => ({ name: `N${i + 1}`, pins: [`U1.${i + 1}`, `R${i + 1}.1`] })),
+    layout: { parts: { U1: { x: 300, y: 200 } } },
+  };
+  const sides = (c: Circuit) => {
+    const u1 = drawSchematic(c, catalog).parts.find((g) => g.key === 'U1')!;
+    return Object.fromEntries(Object.entries(u1.chip!.sides).map(([s, list]) => [s, list!.map((p) => p.name)]));
+  };
+  assert.deepEqual(sides(circuit), { left: ['1', '2', '3', '4'], right: ['8', '7', '6', '5'], top: [], bottom: [] });
+  const told = { ...circuit, layout: { ...circuit.layout!, sides: { U1: { top: ['8'] } } } };
+  assert.deepEqual(sides(told).top, ['8']);
+  assert.ok(!sides(told).right.includes('8'));
+});
