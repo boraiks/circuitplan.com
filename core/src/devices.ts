@@ -70,6 +70,12 @@ const NAMES: Record<Drawn, string> = {
 // What a transistor, an SCR, a triac, a PUT or a UJT without a part number is called. Nobody can
 // tell its legs apart.
 export const isUnnamed = (part: string | undefined): boolean => !!part && [NAMES.transistor, NAMES.mosfet, NAMES.jfet, NAMES.scr, NAMES.triac, NAMES.put, NAMES.ujt].includes(part);
+// What any part with a symbol of its own is called without a part number: "relay", "buzzer",
+// "transistor". Such a name says what the part is, not which one.
+export const isGenericName = (part: string | undefined): boolean => !!part && Object.values(NAMES).some((n) => n.toLowerCase() === part.trim().toLowerCase());
+// The kind of such a part: its legs keep their names (C, B and E; D, G and S) without a part number.
+export const unnamedFamily = (part: string | undefined): 'transistor' | 'mosfet' | 'jfet' | undefined =>
+  part === NAMES.transistor ? 'transistor' : part === NAMES.mosfet ? 'mosfet' : part === NAMES.jfet ? 'jfet' : undefined;
 export const DRAWN = Object.keys(NAMES) as Drawn[];
 const isDrawn = (kind: unknown): kind is Drawn => typeof kind === 'string' && Object.hasOwn(NAMES, kind);
 // What schematics print at the legs of the parts whose legs only have names, and which leg each is.

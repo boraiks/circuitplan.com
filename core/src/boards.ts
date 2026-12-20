@@ -18,9 +18,10 @@ interface PowerPin {
 }
 
 // The pins of the circuit's controllers that hold their wire at a fixed voltage: 5 V, 3.3 V
-// and ground.
+// and ground. Board by board in the order of their names (U1 before U2), whatever order the parts
+// are listed in, so that where two boards give one wire different voltages, the same one counts.
 function powerPins(c: Circuit, catalog: Catalog): PowerPin[] {
-  return c.parts.flatMap((p) => {
+  return [...c.parts].sort((a, b) => a.ref.localeCompare(b.ref, 'en', { numeric: true })).flatMap((p) => {
     const entry = p.part ? catalog.entry(p.part) : undefined;
     if (!entry || !isController(entry)) return [];
     return entry.pins.flatMap((pin) => (pin.type === 'ground' ? [{ ref: p.ref, pin: pin.name, volts: 0 }] : pin.volts !== undefined ? [{ ref: p.ref, pin: pin.name, volts: pin.volts }] : []));

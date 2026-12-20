@@ -8,7 +8,7 @@ import type { Catalog } from './catalog.ts';
 import { CIRCUIT_FORMAT, GENERIC_PINS, parsePinRef } from './circuit.ts';
 import type { Circuit, Part } from './circuit.ts';
 import { pinsInWords } from './describe.ts';
-import { isUnnamed } from './devices.ts';
+import { isGenericName, isUnnamed } from './devices.ts';
 import { listed } from './naming.ts';
 import { isBeside } from './packages.ts';
 import { isGateName } from './symbols.ts';
@@ -85,7 +85,7 @@ export function validateCircuit(circuit: Circuit, catalog: PinCatalog): Issue[] 
       issues.push({
         code: 'UNVERIFIED_PART',
         ref: part.ref,
-        message: !part.part || isUnnamed(part.part) || isGateName(part.part) ? `${part.ref} has no part number.` : `${part.ref} (${part.part}) is not in our parts list.`,
+        message: !part.part || isUnnamed(part.part) || isGenericName(part.part) || isGateName(part.part) ? `${part.ref} has no part number.` : `${part.ref} (${part.part}) is not in our parts list.`,
       });
     }
   }

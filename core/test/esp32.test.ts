@@ -137,7 +137,10 @@ test("its 3.3 V pin feeds the rail, and its GPIOs take no more than 3.6 V", () =
   ]);
   const over = electricalChecks(direct, catalog).filter((x) => x.code === 'BOARD_PIN_VOLTAGE');
   assert.equal(over.length, 1);
-  assert.equal(over[0].message, 'U1 pin GPIO4 takes at most 3.6 V, and here it is on +5 V. That can damage the board; its pins work at 3.3 V.');
+  assert.equal(
+    over[0].message,
+    'U1 pin GPIO4 takes at most 3.6 V, and here it is on +5 V. That can damage the board; its pins work at 3.3 V. Join it to 3.3 V instead, or bring a 5 V signal down with two resistors as a divider, or a level shifter.',
+  );
 });
 
 test("the DevKitC's flash memory pins are not for wires", () => {

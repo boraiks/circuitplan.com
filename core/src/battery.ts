@@ -117,8 +117,9 @@ export function batteryPower(c: Circuit): BatteryPower {
   }
 
   // A supply on every wire the batteries hold, and those with the same voltage are one, as they are
-  // anywhere else (the first one drawn keeps its name).
-  let supplies: Supply[] = [...c.supplies];
+  // anywhere else (the first one drawn keeps its name). A supply drawn on no wire joins nothing:
+  // left in, a second one of its voltage would be dropped with it, whatever the order they are in.
+  let supplies: Supply[] = c.supplies.filter((s) => nets.some((n) => n.name === s.net));
   for (const [net, v] of volts) {
     if (nets.some((n) => n.name === net) && !supplies.some((s) => s.net === net)) supplies.push({ net, volts: v });
   }

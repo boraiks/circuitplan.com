@@ -153,13 +153,15 @@ test('an electrolytic whose legs lead to the supply the wrong way round through 
 test('a relay coil switched by a transistor gets the voltage of the supply it is switched across', () => {
   const relay = (volts: number) =>
     circuit({ VCC: volts, GND: 0 }, ['K1 ic G5V-2', 'Q1 ic BC547', 'D1 diode 1N4148', 'R1 resistor 1k'], { VCC: 'K1.COIL1 D1.K', C: 'K1.COIL2 D1.A Q1.C', B: 'Q1.B R1.2', GND: 'Q1.E' }, [{ name: 'IN', pin: 'R1.1' }]);
-  assert.deepEqual(electricalChecks(relay(12), catalog).map((r) => `${r.severity}:${r.message}`), ['danger:The coil of K1 takes at most 6 V, and this circuit gives it 12 V when Q1 turns on.']);
+  assert.deepEqual(electricalChecks(relay(12), catalog).map((r) => `${r.severity}:${r.message}`), ['danger:The coil of K1 (G5V-2 DC5) takes at most 6 V, and this circuit gives it 12 V when Q1 turns on. Use a relay with a 12 V coil.']);
   assert.deepEqual(codes(relay(5)), []);
 });
 
 test('an LED whose supply is below what its colour needs will not light', () => {
   const led = (volts: number, colour: string) => circuit({ VCC: volts, GND: 0 }, ['R1 resistor 100', `D1 led ${colour}`], { VCC: 'R1.1', X: 'R1.2 D1.A', GND: 'D1.K' });
-  assert.deepEqual(electricalChecks(led(3, 'blue'), catalog).map((r) => r.message), ['D1, a blue LED, needs about 3 V to light, and this circuit gives it 3 V at most. It will stay dark or glow only faintly.']);
+  assert.deepEqual(electricalChecks(led(2.4, 'blue'), catalog).map((r) => r.message), ['D1, a blue LED, needs about 2.5 V before it lights at all, and this circuit gives it 2.4 V at most. It will stay dark, or glow only very faintly.']);
+  // A blue LED lights at 3 V.
+  assert.deepEqual(codes(led(3, 'blue')), []);
   assert.deepEqual(codes(led(1.5, 'red')), ['warning:LED_TOO_LITTLE_VOLTAGE']);
   assert.deepEqual(codes(led(3.3, 'blue')), []);
   assert.deepEqual(codes(led(3, 'red')), []);
@@ -168,7 +170,16 @@ test('an LED whose supply is below what its colour needs will not light', () => 
 test('a zener across the supply is a danger only when the supply is above its voltage', () => {
   const clamp = (value?: string) => circuit(NINE, [`D1 zener${value ? ` ${value}` : ''}`, 'R1 resistor 1k', 'D2 led red'], { VCC: 'D1.K R1.1', X: 'R1.2 D2.A', GND: 'D1.A D2.K' });
   assert.deepEqual(codes(clamp('12V')), []);
-  assert.deepEqual(codes(clamp('9V1')), []);
+  // Within the 5 % a zener's voltage may be off by (8.65 to 9.56 V for a 9V1), it may conduct.
+  assert.deepEqual(codes(clamp('9V1')), ['warning:ZENER_NO_RESISTOR']);
   assert.deepEqual(codes(clamp('5V1')), ['danger:ZENER_NO_RESISTOR']);
-  assert.deepEqual(codes(clamp()), ['danger:ZENER_NO_RESISTOR']);
+  // A part number of a known series is its voltage: a 1N4742A is a 12 V zener, a 1N4733A 5.1 V.
+  assert.deepEqual(codes(clamp('1N4742A')), []);
+  assert.deepEqual(codes(clamp('BZX79C12')), []);
+  assert.deepEqual(codes(clamp('1N4733A')), ['danger:ZENER_NO_RESISTOR']);
+  assert.deepEqual(codes(clamp('1N5231B')), ['danger:ZENER_NO_RESISTOR']);
+  assert.deepEqual(codes(clamp('BZX55C5V1')), ['danger:ZENER_NO_RESISTOR']);
+  // One whose voltage can't be told may be a clamp made for more than the supply.
+  assert.deepEqual(codes(clamp()), []);
+  assert.deepEqual(codes(clamp('ZPD')), []);
 });

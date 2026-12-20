@@ -296,7 +296,7 @@ test('a buzzer: its plus, its voltage and its holes', () => {
   builds(ok.circuit);
   const codes = (r: Reading) => electricalChecks(checkReading(r, catalog).circuit, catalog).map((c) => `${c.code} ${c.severity}`);
   assert.deepEqual(codes(reading(9)), ['BUZZER_VOLTAGE danger']);
-  assert.deepEqual(codes(reading(5, 'GND')), ['BUZZER_VOLTAGE danger']);
+  assert.deepEqual(codes(reading(5, 'GND')), ['BUZZER_REVERSED danger']);
   assert.deepEqual(codes(reading(2)), ['BUZZER_VOLTAGE warning']);
 });
 

@@ -105,8 +105,9 @@ export class ReadingError extends Error {}
 // The picture is no schematic at all: a photo of shoes, say. Nothing about it is worth keeping.
 export class NotSchematicError extends ReadingError {}
 
-// Names of rails above ground: +VDD, +12V, VCC, VDD, VS, V+, VBAT, VIN.
-const RAIL_ABOVE_GROUND = /^(?:\+.+|V\+|VS\+?|V(?:CC|DD|BAT|IN|PP|BB)[A-Z0-9_]*)$/;
+// Names of rails above ground: +VDD, +12V, VCC, VDD, VS, V+, VBAT, VIN, and as Europe writes them,
+// UCC, U+ and UB.
+const RAIL_ABOVE_GROUND = /^(?:\+.+|V\+|VS\+?|U\+|U(?:CC|B)\+?|V(?:CC|DD|BAT|IN|PP|BB)[A-Z0-9_]*)$/;
 
 export const DOUBT_UNSURE = "The reading wasn't sure about this wire.";
 export const DOUBT_TWO_WIRES = 'The reading put this pin on two different wires.';

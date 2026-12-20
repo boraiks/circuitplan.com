@@ -156,7 +156,8 @@ test('a chip on a regulator is checked with the voltage that comes out', () => {
 
 test('a supply on a regulator output, a ground that is missing and a negative regulator', () => {
   const on = circuit([ic('U1', 'LM7805CT'), r('R1')], { V: ['U1.IN'], P: ['U1.OUT', 'R1.1'], GND: ['R1.2'] }, { V: 12, P: 5, GND: 0 });
-  assert.deepEqual(codes(on), ['warning PIN_OPEN', 'danger SUPPLY_ON_OUTPUT']);
+  // Dangers come first.
+  assert.deepEqual(codes(on), ['danger SUPPLY_ON_OUTPUT', 'warning PIN_OPEN']);
   const minus = (v: number) => circuit([ic('U1', 'LM7905CT'), r('R1')], { V: ['U1.IN'], O: ['U1.OUT', 'R1.1'], GND: ['U1.GND', 'R1.2'] }, { V: v, GND: 0 });
   assert.deepEqual(codes(minus(-12)), []);
   assert.deepEqual(codes(minus(12)), ['danger REGULATOR_REVERSED']);

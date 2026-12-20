@@ -6,7 +6,7 @@ import { halfOf } from '../src/board.ts';
 import { createCatalog } from '../src/catalog.ts';
 import { electricalChecks } from '../src/checks.ts';
 import type { Circuit } from '../src/circuit.ts';
-import { compareReadings } from '../src/compare.ts';
+import { askVolts, bareSupplies, compareReadings } from '../src/compare.ts';
 import { removePart } from '../src/edit.ts';
 import { buildSteps } from '../src/steps.ts';
 import { placeCircuit } from '../src/place.ts';
@@ -332,14 +332,17 @@ test('op-amps whose supply pins no read gave share a V+ and a V- wire, with no v
     ],
     supplies,
   });
-  const { circuit, notes, unclear } = checkReading(pair([], [{ label: 'GND', volts: 0 }]), catalog);
+  const read = checkReading(pair([], [{ label: 'GND', volts: 0 }]), catalog);
+  const { circuit, notes, unclear } = read;
   assert.equal(unclear, 0);
   const net = (name: string) => circuit.nets.find((n) => n.name === name)?.pins.sort();
   assert.deepEqual(net('V+'), ['U1.VCC+', 'U2.VCC+']);
   assert.deepEqual(net('V-'), ['U1.VCC-', 'U2.VCC-']);
   assert.deepEqual(circuit.supplies, [{ net: 'GND', volts: 0 }]);
   assert.ok(notes.includes('No supply was read for U1 and U2, so their supply pins are put on V+ and V-. Connect V+ and V- to the supply your schematic shows.'), notes.join(' | '));
-  assert.ok(electricalChecks(circuit, catalog).some((c) => c.code === 'CHIP_UNPOWERED'));
+  // The pins are wired, to rails whose voltage the student is asked for: nothing is wrong with them.
+  assert.ok(!electricalChecks(circuit, catalog).some((c) => c.code === 'CHIP_UNPOWERED'));
+  assert.deepEqual(bareSupplies(askVolts(read, catalog).notes).map((d) => d.name), ['V+', 'V-']);
   // Rails the drawing names without a voltage are used.
   const named = checkReading(pair([{ label: 'VCC', pins: [{ ref: 'R1' }] }, { label: 'VEE', pins: [] }], [{ label: 'GND', volts: 0 }]), catalog).circuit;
   assert.ok(named.nets.find((n) => n.name === 'VCC')?.pins.includes('U2.VCC+'));
