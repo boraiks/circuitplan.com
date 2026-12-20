@@ -39,6 +39,8 @@
   --warn-text: #6b4d00;
   /* The part being checked one by one, on its green balloon: a yellow dark enough to read there. */
   --ask-ink: #dbb400;
+  /* Its wires, thin on white paper: a darker yellow, so that they read there (3:1 on white). */
+  --ask-wire: #a88a00;
   --error-soft: #fbeaea;
   --error-line: #efc9c9;
   --dot-edge: rgba(0, 0, 0, 0.18);
@@ -100,6 +102,7 @@
   --warn-line: #6a5518;
   --warn-text: #f2d58a;
   --ask-ink: #f5c842;
+  --ask-wire: #d4a92e;
   --error-soft: #3a1f1e;
   --error-line: #6f3a37;
   --dot-edge: rgba(255, 255, 255, 0.4);
@@ -311,6 +314,13 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 /* The part being checked one by one is drawn in yellow inside its balloon; its text stays. */
 .sch .sch-asked path, .sch .sch-asked polyline, .sch .sch-asked circle.sch-fill, .sch .sch-asked rect:not(.sch-hit) { stroke: var(--ask-ink); }
 .sch .sch-asked :is(path, polyline, circle.sch-fill, rect:not(.sch-hit)):not(.sch-thick) { stroke-width: 2.2; }
+/* Where its legs go: the wires of their nets, the dots on them, the names at them and the supply
+   marks at its own legs, thinner than the part. A doubted or selected wire keeps its own look. */
+.sch .sch-wire-ask { stroke: var(--ask-wire); stroke-width: 2; }
+.sch .sch-dot-ask { fill: var(--ask-wire); }
+.sch .sch-mark-ask :is(path:not(.sch-wire-hit), circle.sch-fill) { stroke: var(--ask-wire); stroke-width: 2; }
+.sch :is(.sch-part, .sch-hitable) :is(path, polyline, circle), .sch .sch-dot { transition: stroke 0.25s, fill 0.25s; }
+@media (prefers-reduced-motion: reduce) { .sch :is(.sch-part, .sch-hitable) :is(path, polyline, circle), .sch .sch-dot { transition: none; } }
 
 .doubt { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px; background: var(--warn-soft); color: var(--warn-text); font-size: 14px; border: 1px solid var(--warn-line); }
 .choice { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 10px; background: var(--accent-soft); font-size: 14px; }

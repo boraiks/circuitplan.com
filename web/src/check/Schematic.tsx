@@ -3,7 +3,7 @@ import { isPhone } from '../phone.ts';
 import type { RefObject } from 'react';
 import type { Gate as GateKind } from '../../../core/src/catalog.ts';
 import { partsIn } from './arrange.ts';
-import { byPartNumber, GATE_REACH, labelBoxes, terminalNames } from './schematic.ts';
+import { askedInk, byPartNumber, GATE_REACH, labelBoxes, terminalNames } from './schematic.ts';
 import type { Box, Drawing, PartGeo, PinGeo, Pt, SupplyMark, TerminalMark } from './schematic.ts';
 import { distanceTo, OVER_LINE, UNDER_BUTTONS, usePaper } from './paper.ts';
 import type { Paper } from './paper.ts';
@@ -757,6 +757,8 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
   // The legs a finger may have meant, while the student is asked which one, and what is done then.
   const [which, setWhich] = useState<{ legs: string[]; x: number; y: number; right: boolean; then: (pin: string) => void }>();
   const netOf = useMemo(() => new Map(drawing.wires.flatMap((x) => x.pins.map((p) => [p, x.net] as const))), [drawing.wires]);
+  // Where the legs of the part asked about go.
+  const along = useMemo(() => askedInk(drawing, asked), [drawing, asked]);
   const legsAt = (e: { clientX: number; clientY: number }, reach: number, not?: string) =>
     legsNear(
       drawing.pins.filter((x) => x.id !== not),
@@ -1033,16 +1035,16 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
           const pts = wire.points.map((p) => `${p.x},${p.y}`).join(' ');
           return (
             <g key={i} className="sch-hitable" data-ink="" data-pin={wire.pins[0]} onClick={() => (connecting ? onPickPin(wire.pins[0]) : onSelect({ kind: 'wire', index: i }))}>
-              <polyline points={pts} className={wire.doubt !== undefined ? 'sch-doubt' : sel ? 'sch-wire-sel' : joined ? 'sch-wire-net' : undefined} />
+              <polyline points={pts} className={wire.doubt !== undefined ? 'sch-doubt' : sel ? 'sch-wire-sel' : joined ? 'sch-wire-net' : along.wires.has(i) ? 'sch-wire-ask' : undefined} />
               <polyline points={pts} className="sch-wire-hit" />
             </g>
           );
         })}
         {drawing.dots.map((d, i) => (
-          <circle key={i} cx={d.x} cy={d.y} r={3} className="sch-dot" data-ink="" />
+          <circle key={i} cx={d.x} cy={d.y} r={3} className={`sch-dot${along.dots.has(i) ? ' sch-dot-ask' : ''}`} data-ink="" />
         ))}
         {drawing.terminals.map((t) => (
-          <g key={t.pin} className={`sch-hitable${selection?.kind === 'name' && selection.pin === t.pin ? ' sch-selected' : ''}`} data-ink="" data-pin={t.pin} onClick={() => (connecting ? onPickPin(t.pin) : onSelect({ kind: 'name', pin: t.pin }))}>
+          <g key={t.pin} className={`sch-hitable${selection?.kind === 'name' && selection.pin === t.pin ? ' sch-selected' : along.terminals.has(t.pin) ? ' sch-mark-ask' : ''}`} data-ink="" data-pin={t.pin} onClick={() => (connecting ? onPickPin(t.pin) : onSelect({ kind: 'name', pin: t.pin }))}>
             <Terminal t={t} />
             <path className="sch-wire-hit" d={`M${t.points[0].x} ${t.points[0].y}L${t.points[1].x} ${t.points[1].y}`} />
           </g>
@@ -1050,7 +1052,7 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
         {drawing.supplies.map((s, i) => {
           const sel = selection?.kind === 'supply' && selection.pin === s.pin;
           return (
-            <g key={i} className={`sch-hitable${sel ? ' sch-selected' : ''}`} data-ink="" data-pin={s.pin} onClick={() => (connecting ? onPickPin(s.pin) : onSelect({ kind: 'supply', pin: s.pin }))}>
+            <g key={i} className={`sch-hitable${sel ? ' sch-selected' : along.supplies.has(i) ? ' sch-mark-ask' : ''}`} data-ink="" data-pin={s.pin} onClick={() => (connecting ? onPickPin(s.pin) : onSelect({ kind: 'supply', pin: s.pin }))}>
               <Supply s={s} />
               {s.side ? (
                 <rect className="sch-hit" x={s.at.x + (s.side < 0 ? -40 : 2)} y={s.at.y - 10} width={38} height={20} />

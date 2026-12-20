@@ -5,7 +5,7 @@ import { createCatalog } from '../../core/src/catalog.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
 import { importSchematic } from '../../core/src/import.ts';
 import { keepSwaps, moveParts, swapsIn } from '../src/check/arrange.ts';
-import { drawSchematic, legBox, markBoxes, meets } from '../src/check/schematic.ts';
+import { askedInk, drawSchematic, legBox, markBoxes, meets } from '../src/check/schematic.ts';
 import type { Box, Drawing, Pt } from '../src/check/schematic.ts';
 
 const root = new URL('../../', import.meta.url);
@@ -399,3 +399,59 @@ test('an unknown chip with numbered legs has them split as on the package, and a
   assert.deepEqual(sides(told).top, ['8']);
   assert.ok(!sides(told).right.includes('8'));
 });
+
+// Two NAND gates of one chip in a row, a pull-up at the input and a resistor to ground at the output.
+const gates: Circuit = {
+  format: 'circuitplan/circuit@0',
+  title: 'Two gates',
+  supplies: [{ net: '+5V', volts: 5 }, { net: 'GND', volts: 0 }],
+  parts: [
+    { ref: 'U1', kind: 'ic', part: 'SN74HC00N' },
+    { ref: 'R1', kind: 'resistor', value: '10k' },
+    { ref: 'R2', kind: 'resistor', value: '330' },
+  ],
+  nets: [
+    { name: '+5V', pins: ['U1.VCC', 'R1.1'] },
+    { name: 'GND', pins: ['U1.GND', 'R2.2'] },
+    { name: 'IN', pins: ['R1.2', 'U1.1A', 'U1.1B'] },
+    { name: 'MID', pins: ['U1.1Y', 'U1.2A', 'U1.2B'] },
+    { name: 'OUT', pins: ['U1.2Y', 'R2.1'] },
+  ],
+  layout: {
+    parts: { U1: { x: 300, y: 200 }, R1: { x: 150, y: 200, rot: 90 }, R2: { x: 550, y: 260, rot: 90 } },
+    units: { U1: [{ unit: 1, gate: 'nand', x: 250, y: 200 }, { unit: 2, gate: 'nand', x: 400, y: 200 }] },
+  },
+};
+
+test('the part asked about shows the wires of its own legs, and of a supply only the marks at them', () => {
+  const d = drawSchematic(gates, catalog);
+  const shown = (key: string | undefined) => {
+    const ink = askedInk(d, key);
+    return {
+      nets: [...new Set([...ink.wires].map((i) => d.wires[i].net))].sort(),
+      marks: [...ink.supplies].map((i) => d.supplies[i].pin).sort(),
+      dots: [...ink.dots].length,
+    };
+  };
+  // One gate of the chip: its own nets, not those of the other gate.
+  assert.deepEqual(shown('U1/1').nets, ['IN', 'MID']);
+  assert.deepEqual(shown('U1/2').nets, ['MID', 'OUT']);
+  assert.deepEqual(shown('U1/1').marks, []);
+  // A part on a supply: the mark at its own leg, not the one at the chip.
+  assert.deepEqual(shown('R1').nets, ['IN']);
+  assert.deepEqual(shown('R1').marks, ['R1.1']);
+  assert.deepEqual(shown('R2').nets, ['OUT']);
+  assert.deepEqual(shown('R2').marks, ['R2.2']);
+  assert.deepEqual(shown('U1/power'), { nets: [], marks: ['GND', 'VCC'].map((n) => `U1.${n}`), dots: 0 });
+  // Every dot on a wire of a net shown is shown, and none on another.
+  const ink = askedInk(d, 'U1/1');
+  d.dots.forEach((p, i) => {
+    const on = d.wires.some((w) => ['IN', 'MID'].includes(w.net) && w.points.some((q, j) => j > 0 && (q.x === p.x ? within(p.y, q.y, w.points[j - 1].y) && w.points[j - 1].x === p.x : q.y === p.y && w.points[j - 1].y === p.y && within(p.x, q.x, w.points[j - 1].x))));
+    assert.equal(ink.dots.has(i), on, `dot ${p.x},${p.y}`);
+  });
+  assert.ok(ink.dots.size > 0);
+  assert.deepEqual(shown(undefined), { nets: [], marks: [], dots: 0 });
+  assert.deepEqual(shown('nothing'), { nets: [], marks: [], dots: 0 });
+});
+
+const within = (v: number, a: number, b: number) => v >= Math.min(a, b) && v <= Math.max(a, b);

@@ -1796,3 +1796,41 @@ export function drawSchematic(circuit: Circuit, catalog: Catalog, drawn = false,
   const ink = inked.length === 0 ? view : boxOf(inked.flatMap((b) => [{ x: b.minX, y: b.minY }, { x: b.maxX, y: b.maxY }]));
   return { parts, pins: parts.flatMap((g) => g.pins), wires, dots, supplies, terminals, view, ink };
 }
+
+// What is shown with the part (or the unit of a chip) drawn as `key` while the student is asked about
+// it, so that the eye can follow where its legs go: every wire of the nets its legs are on, and the
+// dots on them, the names at those wires, and the supply marks at its own legs. A supply goes to
+// nearly every part and is drawn as a mark at each leg, so of a supply drawn as a line (railOf) only
+// the pieces that end at its own legs show.
+export interface AskedInk {
+  wires: Set<number>;
+  dots: Set<number>;
+  supplies: Set<number>;
+  terminals: Set<string>;
+}
+
+export function askedInk(d: Drawing, key: string | undefined): AskedInk {
+  const ink: AskedInk = { wires: new Set(), dots: new Set(), supplies: new Set(), terminals: new Set() };
+  const g = key === undefined ? undefined : d.parts.find((x) => x.key === key);
+  if (!g) return ink;
+  const legs = new Set(g.pins.map((p) => p.id));
+  const netOf = new Map(d.wires.flatMap((w) => w.pins.map((p) => [p, w.net] as const)));
+  // Only a supply drawn as a line has wires, and its mark sits at one of them.
+  const rails = new Set(d.wires.filter((w) => d.supplies.some((s) => w.pins.includes(s.pin))).map((w) => w.net));
+  const nets = new Set([...legs].flatMap((id) => netOf.get(id) ?? []).filter((n) => !rails.has(n)));
+  const shown: Line[] = [];
+  d.wires.forEach((w, i) => {
+    if (!nets.has(w.net) && !(rails.has(w.net) && w.pins.some((p) => legs.has(p)))) return;
+    ink.wires.add(i);
+    shown.push(...lines(w.points));
+  });
+  d.supplies.forEach((s, i) => legs.has(s.pin) && ink.supplies.add(i));
+  for (const t of d.terminals) {
+    const net = netOf.get(t.pin);
+    if (!legs.has(t.pin) && !(net !== undefined && nets.has(net))) continue;
+    ink.terminals.add(t.pin);
+    shown.push(...lines(t.points));
+  }
+  d.dots.forEach((p, i) => shown.some((l) => isOn(p, l)) && ink.dots.add(i));
+  return ink;
+}
