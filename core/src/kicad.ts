@@ -96,6 +96,8 @@ interface LibSymbol {
   units: number;
   // The letters its references start with: "R" for a resistor.
   prefix: string;
+  // What its library says it is: the description and the keywords.
+  about: string;
   // Lines of its drawing that say which way a relay's contacts rest (relayRoles()): the filled
   // ones, and the thick ones.
   filled: Point[][];
@@ -143,7 +145,9 @@ function readLibSymbols(root: Sx[]): Map<string, LibSymbol> {
       thick.push(...(from?.thick ?? []));
     }
     const prefix = str(lists(sym, 'property').find((p) => p[1] === 'Reference')?.[2]).replace(/[?\d]+$/, '');
-    const symbol = { name, power: !!list(sym, 'power'), pins, units: Math.max(1, ...pins.map((p) => p.unit)), prefix, filled, thick };
+    // KiCad 8 and newer write Description, older ones ki_description.
+    const about = lists(sym, 'property').filter((p) => ['Description', 'ki_description', 'ki_keywords'].includes(str(p[1]))).map((p) => str(p[2])).join(' ');
+    const symbol = { name, power: !!list(sym, 'power'), pins, units: Math.max(1, ...pins.map((p) => p.unit)), prefix, about, filled, thick };
     out.set(name, symbol);
     return symbol;
   };
@@ -239,7 +243,18 @@ function passiveValue(value: string, props: Record<string, string>, kind: Kind):
   return undefined;
 }
 
-function roleOf(libId: string, value: string, pinCount: number, catalog: Catalog, prefix = ''): Role {
+// N or P, as a transistor's description or keywords say it ("N-Channel MOSFET", "pmos", "NPN").
+// Undefined when they say neither, or both (a complementary pair).
+function channelOf(about: string, bjt: boolean): 'n' | 'p' | undefined {
+  const t = about.toUpperCase();
+  const says = (c: 'N' | 'P') => (bjt ? new RegExp(`(^|[^A-Z])${c === 'N' ? 'NPN' : 'PNP'}([^A-Z]|$)`) : new RegExp(`(^|[^A-Z])${c}[\\s-]?(CH|CHANNEL|MOS|MOSFET|FET|JFET)([^A-Z]|$)`)).test(t);
+  // "N and P channel", "N/P-MOSFET": both.
+  if (!bjt && /(^|[^A-Z])N\s*(AND|&|\/|\+)\s*P[\s-]?(CH|CHANNEL|MOS)/.test(t)) return undefined;
+  const n = says('N');
+  return n === says('P') ? undefined : n ? 'n' : 'p';
+}
+
+function roleOf(libId: string, value: string, pinCount: number, catalog: Catalog, prefix = '', about = ''): Role {
   const colon = libId.indexOf(':');
   const lib = colon >= 0 ? libId.slice(0, colon) : '';
   const name = colon >= 0 ? libId.slice(colon + 1) : libId;
@@ -284,8 +299,15 @@ function roleOf(libId: string, value: string, pinCount: number, catalog: Catalog
     if (p.endsWith('JFET')) return { is: 'part', kind: 'jfet', polarity: p[0] === 'N' ? 'n' : 'p' };
     return { is: 'part', kind: 'mosfet', polarity: p[0] === 'N' ? 'n' : 'p' };
   }
-  if (lib === 'Transistor_BJT') return { is: 'part', kind: 'transistor' };
-  if (lib === 'Transistor_FET') return { is: 'part', kind: /JFET/.test(n) ? 'jfet' : 'mosfet' };
+  // KiCad's transistor libraries, and others named like them (PCM_Transistor_MOSFET_AKL). A symbol
+  // from those others is taken for a transistor only when its description says N or P.
+  const family = /Transistor_(BJT|FET|MOSFET)/i.exec(lib)?.[1].toUpperCase();
+  const own = lib === 'Transistor_BJT' || lib === 'Transistor_FET';
+  const channel = family && pinCount >= 3 ? channelOf(about, family === 'BJT') : undefined;
+  if (own || channel) {
+    if (family === 'BJT') return { is: 'part', kind: 'transistor', ...(channel && { polarity: channel === 'n' ? 'npn' : 'pnp' }) };
+    return { is: 'part', kind: /JFET/.test(n) || (!own && /JFET/i.test(about)) ? 'jfet' : 'mosfet', ...(channel && { polarity: channel }) };
+  }
   if (/^(SW_PUSH|PUSHBUTTON|BUTTON)|TACTILE/.test(n)) return { is: 'part', kind: 'button' };
   // A DIP switch of one is a switch that only opens and closes.
   if (/^SW_(SPST|SPDT|SLIDE|TOGGLE|DIP_X01$)/.test(n)) return { is: 'part', kind: 'switch' };
@@ -555,7 +577,7 @@ export function readKicad(text: string, title: string, catalog: Catalog = NO_CAT
   for (const p of placed) {
     if (p.lib.power) continue;
     const libName = p.libId.split(':').pop()!;
-    const role = roleOf(p.libId, p.props.Value ?? '', p.pins.length, catalog, p.lib.prefix);
+    const role = roleOf(p.libId, p.props.Value ?? '', p.pins.length, catalog, p.lib.prefix, `${p.lib.about} ${p.props.Description ?? ''}`);
     roles.set(p, role);
     if (role.is !== 'source') continue;
     // Which leg is +: as named, as the simulation model maps them, or as the simulator netlists a

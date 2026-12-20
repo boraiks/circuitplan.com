@@ -10,6 +10,7 @@ import { readLtspice } from '../src/ltspice.ts';
 import { readSpice } from '../src/spice.ts';
 import { placeCircuit } from '../src/place.ts';
 import { fromShareCode, toShareCode } from '../src/share.ts';
+import { buildWith, missingChips } from '../src/stand-in.ts';
 import type { Reading } from '../src/reading.ts';
 import { supplyIssues, validateCircuit } from '../src/validate.ts';
 import { verifyPlacement } from '../src/verify.ts';
@@ -433,6 +434,55 @@ test('a KiCad transistor is read by the names of its legs, not the numbers of it
   assert.deepEqual(net('BASE'), ['Q1.B', 'R1']);
   assert.deepEqual(net('COLL'), ['Q1.C', 'R2']);
   assert.deepEqual(net('EMIT'), ['Q1.E', 'R3']);
+});
+
+// A MOSFET from a library made like KiCad's own (the AKL ones from KiCad's plugin manager),
+// with its description and keywords. Gate 1, source 2, drain 3; the source on top for a P-MOSFET.
+const pcmFet = (lib: string, name: string, about: string, keywords: string, top: 'S' | 'D') =>
+  klib(`${lib}:${name}`, [[kpin('input', -5.08, 0, 0, 'G', '1'), kpin('passive', 2.54, top === 'S' ? 5.08 : -5.08, 270, 'S', '2'), kpin('passive', 2.54, top === 'S' ? -5.08 : 5.08, 90, 'D', '3')]], `(property "Reference" "Q") (property "Value" "${name}") (property "Description" "${about}") (property "ki_keywords" "${keywords}")`);
+
+test('a KiCad MOSFET from another transistor library is read as the MOSFET its description says', () => {
+  const lib = 'PCM_Transistor_MOSFET_AKL';
+  const sch = ksch(
+    [
+      pcmFet(lib, 'BSS84', 'SOT-23 P-MOSFET enchancement mode transistor, 50V, 130mA, 360mW, Alternate KiCAD Library', 'enchancement mosfet pmosfet p-mosfet pmos p-mos emos emosfet BSS84', 'S'),
+      pcmFet(lib, '2N7002', 'SOT-23 N-MOSFET enchancement mode transistor, 60V, 115mA, 200mW, Alternate KiCAD Library', 'enchancement mosfet nmosfet n-mosfet nmos n-mos emos emosfet 2N7002', 'D'),
+      RES,
+    ],
+    [
+      // An inverter: the BSS84 from +5V to OUT, the 2N7002 from OUT to ground, both gates on IN.
+      ksym(`${lib}:BSS84`, 'Q1', 'BSS84', 50, 50), klabel('+5V', 52.54, 44.92), klabel('OUT', 52.54, 55.08), klabel('IN', 44.92, 50),
+      ksym(`${lib}:2N7002`, 'Q2', '2N7002', 50, 80), klabel('OUT', 52.54, 74.92), klabel('GND', 52.54, 85.08), klabel('IN', 44.92, 80),
+      ksym('demo:R', 'R1', '10k', 30, 53.81), klabel('IN', 30, 50), klabel('+5V', 30, 57.62),
+      ksym('demo:R', 'R2', '10k', 70, 60), klabel('OUT', 70, 56.19), klabel('GND', 70, 63.81),
+    ],
+  );
+  const { circuit } = importSchematic([{ name: 'cmos.kicad_sch', text: sch }], catalog);
+  assert.deepEqual(circuit.layout?.symbols, { Q1: 'pmos', Q2: 'nmos' });
+  const missing = missingChips(circuit, catalog);
+  const offered = Object.fromEntries(missing.map((m) => [m.part, m.choices.map((e) => e.id)]));
+  assert.ok(offered.BSS84?.includes('BS250P'), JSON.stringify(offered));
+  assert.ok(offered['2N7002']?.includes('2N7000'), JSON.stringify(offered));
+  let built = circuit;
+  for (const m of missingChips(circuit, catalog)) built = buildWith(built, catalog, m, m.part === 'BSS84' ? 'BS250P' : '2N7000');
+  assert.deepEqual(validateCircuit(built, catalog), []);
+  assert.deepEqual(verifyPlacement(built, catalog, placeCircuit(built, catalog)), []);
+});
+
+test('a symbol from another transistor library needs a description that says N or P', () => {
+  const kind = (lib: string, name: string, about: string) => {
+    const sch = ksch([pcmFet(lib, name, about, '', 'D')], [ksym(`${lib}:${name}`, 'Q1', name, 50, 50), klabel('A', 52.54, 44.92), klabel('B', 52.54, 55.08), klabel('C', 44.92, 50)]);
+    const q = readKicad(sch, 'q', catalog).reading.parts.find((p) => p.ref === 'Q1');
+    return `${q?.kind} ${q?.polarity ?? ''}`.trim();
+  };
+  assert.equal(kind('PCM_Transistor_BJT_AKL', 'MMBT3906', 'SOT-23 PNP transistor, 40V, 200mA'), 'transistor pnp');
+  assert.equal(kind('Transistor_FET_Maker', 'XYZ1', '30V N-Channel MOSFET'), 'mosfet n');
+  // Nothing in the file says which: it stays a chip, as before.
+  assert.equal(kind('PCM_Transistor_MOSFET_AKL', 'XYZ2', 'SOT-23 transistor'), 'ic');
+  // A complementary pair says both.
+  assert.equal(kind('PCM_Transistor_MOSFET_AKL', 'XYZ3', 'Dual N and P channel MOSFET'), 'ic');
+  // Another library's transistor-like description doesn't count.
+  assert.equal(kind('MyParts', 'XYZ4', 'N-Channel MOSFET'), 'ic');
 });
 
 test('KiCad light sensors and a microphone are read by the names of their legs', () => {
