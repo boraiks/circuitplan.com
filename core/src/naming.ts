@@ -201,6 +201,11 @@ export function matchPart(printed: string, catalog: Catalog): { entry?: CatalogE
   });
   if (near.length === 1) return { entry: near[0], widened: true };
   if (near.length > 1) return { widened: false };
+  // A transistor named the European way (BC550) with its gain group A, B or C after it: the same
+  // part, legs and all, under any of its names. JEDEC numbers are left out: there an A is a newer part.
+  const grade = /^([A-Z]{2}\d{3})[ABC]$/.exec(p)?.[1];
+  const graded = grade ? entries.filter((e) => e.family === 'transistor' && [e.id, e.partNumber, ...(e.printedAs ?? [])].some((n) => normCode(n) === grade)) : [];
+  if (graded.length === 1) return { entry: graded[0], widened: true };
   // Another maker's letters in front, another package's at the end. Not for transistors: there
   // the letters can mean another order of the legs.
   const stem = stemOf(p);

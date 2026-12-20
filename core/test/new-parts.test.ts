@@ -9,7 +9,7 @@ import type { Circuit, Net, Part } from '../src/circuit.ts';
 import { pinsInWords } from '../src/describe.ts';
 import { stillToDo } from '../src/draw.ts';
 import { addPart } from '../src/edit.ts';
-import { matchPart } from '../src/naming.ts';
+import { matchPart, nearPart } from '../src/naming.ts';
 import { placeCircuit } from '../src/place.ts';
 import { checkReading } from '../src/reading.ts';
 import type { ReadPart, Reading } from '../src/reading.ts';
@@ -324,4 +324,21 @@ test('names as lab sheets print them find their part, and a near name does not',
   })) assert.equal(id(name), want, name);
   // A smaller LM337, another family of gates, a transistor nobody read.
   for (const name of ['LM337LZ', '74ALS00', 'BC177']) assert.equal(id(name), undefined, name);
+});
+
+test('a transistor with its gain group after it is the transistor, also under another name', () => {
+  const id = (name: string) => matchPart(name, catalog).entry?.id;
+  // BC550 is a name of the BC547, BC556 and BC560 of the BC557 and BC559: A, B or C after them
+  // is only how much gain.
+  for (const [name, want] of Object.entries({ BC550C: 'BC547', BC550B: 'BC547', 'BC550-A': 'BC547', BC556C: 'BC557', BC560B: 'BC559', BC549A: 'BC549' })) assert.equal(id(name), want, name);
+  // As before: exact numbers, the names listed with a group, and parts whose number goes on
+  // with that letter.
+  for (const [name, want] of Object.entries({ BC547: 'BC547', BC550: 'BC547', BC547C: 'BC547', BC546B: 'BC547', PN2222A: 'PN2222A', '2N2222A': 'PN2222A', BF245C: 'BF245A', TL072C: 'TL072CP', '2N7000': '2N7000' })) assert.equal(id(name), want, name);
+  // No gain group: another letter, two of them, a digit, a number no transistor has, or a
+  // JEDEC number whose A is a newer part. MOSFETs have no gain groups.
+  for (const name of ['BC550D', 'BC550CC', 'BC5500', 'BC551C', '2N3904A', '2N3906B', 'BS170A', '2N700']) assert.equal(id(name), undefined, name);
+  // One character off is still only proposed (nearPart), not matched.
+  const npn = (e: { family?: string; polarity?: string }) => e.family === 'transistor' && e.polarity === 'npn';
+  assert.equal(nearPart('BC550X', catalog, npn)?.id, 'BC547');
+  assert.equal(nearPart('BC550C', catalog, npn), undefined);
 });
