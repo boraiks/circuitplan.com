@@ -29,9 +29,9 @@ export const SaysLine = ({ says, onShow }: { says: Says; onShow: () => void }) =
   says.tone === 'ready' ? (
     <span>{says.line}</span>
   ) : (
-    <button className="card-says" data-tone={says.tone} data-full={says.full && ''} onClick={onShow}>
-      {says.line}
-      {says.more && <span> {says.more}</span>}
+    <button className="card-says" data-tone={says.tone} onClick={onShow}>
+      {says.full && <span className="says-full">{says.full}</span>}
+      <span className="says-count">{says.line}</span>
     </button>
   );
 

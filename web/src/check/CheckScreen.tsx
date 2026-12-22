@@ -344,6 +344,17 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     edit(away && net ? splitNet(settled, net.name, away) : settled);
   };
 
+  // The button asks for a second press, with the danger in sight: on the card where that is fixed over
+  // the page, and in the list where the card is above it in the panel.
+  const arm = () => {
+    setBlocked('');
+    setDangerOk(true);
+    setTimeout(() => {
+      const card = main.current?.querySelector('.ask, .ask-done');
+      if (card && getComputedStyle(card).position !== 'fixed') showFound('.checks .danger');
+    });
+  };
+
   // `skip`: with parts still to check, what was found is said on the card first, and the button on it
   // builds.
   const build = (skip = !allSame && !skipped) => {
@@ -351,7 +362,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     if (leftOut.length) return setBlocked('Add what was left out first, or choose to build without it.');
     if (skip && (checks.length || issues.length)) {
       setSkipped(true);
-      setDangerOk(!issues.length && checks.some((x) => x.severity === 'danger'));
+      if (!issues.length && checks.some((x) => x.severity === 'danger')) arm();
       return;
     }
     if (issues.length) {
@@ -362,8 +373,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     }
     // Danger means a part could be damaged at power on: ask once more before building.
     if (checks.some((x) => x.severity === 'danger') && !dangerOk) {
-      setBlocked('');
-      return setDangerOk(true);
+      return arm();
     }
     onBuild();
   };
@@ -625,8 +635,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           done && (
             <div className="ask-done" role="status">
               <div className="ask-done-head">
-                {/* No green tick beside a danger, which takes its room. */}
-                {allSame && !says.full && <FinishTick still={celebrated.current} />}
+                {allSame && <FinishTick still={celebrated.current} />}
                 <div>
                   <strong>{!allSame ? `${pieces.length - open.length} of ${pieces.length} parts checked` : pieces.length === 1 ? 'Checked' : `All ${pieces.length} parts checked`}</strong>
                   <SaysLine says={says} onShow={() => showFound()} />
