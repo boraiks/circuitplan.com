@@ -731,7 +731,25 @@ export function capacitorReach(circuit: Circuit, catalog: Catalog, p: Placement)
   return sum;
 }
 
-function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, strategy: Strategy, wires: WireStyle = 'jumper'): Placement {
+const mountOf = (p: Part): Mount => {
+  const m = MOUNTS[p.kind];
+  if (!m) throw new PlacementError('UNSUPPORTED_PART', `${p.ref} (${p.kind}) can't go on a breadboard here yet. Remove it, or use another part in its place.`);
+  return m;
+};
+
+// What every strategy starts from.
+interface Given {
+  // Each pin's net, a net of its own for a leg left free.
+  netOfPin: ReadonlyMap<string, string>;
+  rails: Record<RailName, string | null>;
+  supplies: SupplyLead[];
+  supplyNets: ReadonlySet<string>;
+  beside: PlacedBoard[];
+  // The nets of the parts with pins of their own, on the breadboard and beside it.
+  chipNets: ReadonlySet<string | undefined>;
+}
+
+function givenBy(circuit: Circuit, catalog: Catalog): Given {
   const netOfPin = new Map<string, string>();
   for (const net of circuit.nets) for (const pin of net.pins) netOfPin.set(pin, net.name);
   // A leg left free for the student's own signal gets a strip to itself.
@@ -742,19 +760,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
     }
   }
 
-  const assigned = assignRails(circuit, boardFed(circuit, catalog));
-  const rails = assigned.rails;
-  // A board beside the breadboard moves the lead of a supply it gives to where its wire goes.
-  let supplies = assigned.supplies;
-  const supplyNets = new Set(supplies.map((s) => s.net));
-  const railFor = (net: string, half: Half): RailName | undefined => RAILS.find((r) => rails[r] === net && railHalf(r) === half);
-
-  const state = new BoardState(board);
-  const flat = wires === 'flat';
-  const ics: PlacedIc[] = [];
-  const parts: PlacedPart[] = [];
-  const jumpers: PlacedJumper[] = [];
-  const beside: PlacedBoard[] = [];
+  const { rails, supplies } = assignRails(circuit, boardFed(circuit, catalog));
 
   // 1b. A board too big for the breadboard, on the table to its left. There is room for one.
   const besides = circuit.parts.filter((p) => p.kind === 'ic' && isBeside(catalog.entry(p.part!)!.package.type));
@@ -762,12 +768,24 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
     const named = besides.map((p) => `${p.ref} (${catalog.entry(p.part!)!.partNumber})`);
     throw new PlacementError('NO_ROOM', `${listed(named)} each sit beside the breadboard, and there is room there for one. Remove one of them, or build them as two circuits.`);
   }
-  for (const part of besides) {
+  const beside = besides.map((part) => {
     const entry = catalog.entry(part.part!)!;
     const type = entry.package.type as BesidePackage;
-    beside.push({ ref: part.ref, part: entry.id, package: { type, pins: entry.package.pins }, pins: entry.pins.map((p) => ({ number: p.number, name: p.name, socket: socketOf(type, part.ref, p) })) });
-  }
+    return { ref: part.ref, part: entry.id, package: { type, pins: entry.package.pins }, pins: entry.pins.map((p) => ({ number: p.number, name: p.name, socket: socketOf(type, part.ref, p) })) };
+  });
+  const chipNets = new Set(circuit.parts.filter((p) => p.kind === 'ic').flatMap((p) => catalog.entry(p.part!)!.pins.map((pin) => netOfPin.get(`${p.ref}.${pin.name}`))));
+  return { netOfPin, rails, supplies, supplyNets: new Set(supplies.map((s) => s.net)), beside, chipNets };
+}
 
+// What a strategy comes to: the chips from left to right with the column each starts at, and the
+// two-legged parts in the order they are put down. Strategies that come to the same thing give the
+// same board.
+interface Arrangement {
+  chips: { part: Part; startCol: number }[];
+  passives: Part[];
+}
+
+function arrange(circuit: Circuit, catalog: Catalog, board: BoardProfile, strategy: Strategy, { netOfPin, supplyNets, chipNets }: Given): Arrangement {
   // 2. Chips, left to right, notch facing left.
   const ended = atTheEnd(circuit, catalog);
   const firstCol = ended ? 1 : firstPartColumn(board);
@@ -784,7 +802,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
   };
   const rank = new Map(strategy.chips?.map((ref, i) => [ref, i]));
   let chips = circuit.parts
-    .filter((p) => p.kind === 'ic' && !besides.includes(p))
+    .filter((p) => p.kind === 'ic' && !isBeside(catalog.entry(p.part!)!.package.type))
     .sort((a, b) => other(a) - other(b) || (rank.get(a.ref) ?? 0) - (rank.get(b.ref) ?? 0) || compareRefs(a.ref, b.ref));
   // Closed up, the row is full and a long wire hardly finds a way along it: a part with fixed feet
   // goes right after the chip it shares the most nets with, as on a board built by hand.
@@ -805,6 +823,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
     }
     chips = [...hosts.flatMap((h) => [h.chip, ...h.next]), ...loose];
   }
+  const placed: Arrangement['chips'] = [];
   for (const chip of chips) {
     const entry = catalog.entry(chip.part!)!;
     const { package: pack } = entry;
@@ -816,11 +835,59 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
       lastEdge = bodyEnds(packageBody(pack, col))[1];
     }
     if (col + columnsOf(pack) - 1 > board.columns) {
-      const before = ics.length === 1 ? 'the part before it takes' : `the ${ics.length} parts before it take`;
-      const why = ics.length ? `There is no room left for ${chip.ref}: ${before} up the whole length of the ${boardInWords(board)}.` : `${chip.ref} is too long for a ${boardInWords(board)}.`;
+      const before = placed.length === 1 ? 'the part before it takes' : `the ${placed.length} parts before it take`;
+      const why = placed.length ? `There is no room left for ${chip.ref}: ${before} up the whole length of the ${boardInWords(board)}.` : `${chip.ref} is too long for a ${boardInWords(board)}.`;
       throw new PlacementError('NO_ROOM', `${why} ${whatToDo(board)}`);
     }
-    const startCol = col;
+    placed.push({ part: chip, startCol: col });
+    col += columnsOf(pack) + (strategy.gap ?? IC_GAP) + (ended && placed.length === 1 ? strategy.icStart - IC_STARTS[0] : 0);
+  }
+  const touchesChip = (p: Part) => GENERIC_PINS[p.kind]!.some((pin) => chipNets.has(netOfPin.get(`${p.ref}.${pin}`)));
+  const passives = circuit.parts.filter((p) => p.kind !== 'ic');
+  passives.forEach(mountOf);
+  passives.sort((a, b) => {
+    const ma = mountOf(a);
+    const mb = mountOf(b);
+    const radialFirst = ma.style !== mb.style ? (ma.style === 'radial' ? -1 : 1) : 0;
+    switch (strategy.order) {
+      case 'radial-first':
+        if (radialFirst) return radialFirst;
+        if (ma.spans.length !== mb.spans.length) return ma.spans.length - mb.spans.length;
+        break;
+      case 'axial-first':
+        if (radialFirst) return -radialFirst;
+        break;
+      case 'chip-nets-first': {
+        const ta = touchesChip(a) ? 0 : 1;
+        const tb = touchesChip(b) ? 0 : 1;
+        if (ta !== tb) return ta - tb;
+        if (radialFirst) return radialFirst;
+        break;
+      }
+      case 'by-ref':
+        break;
+    }
+    return compareRefs(a.ref, b.ref);
+  });
+  return { chips: placed, passives };
+}
+
+function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, given: Given, { chips, passives }: Arrangement, { rows, spare }: Pick<Strategy, 'rows' | 'spare'>, wires: WireStyle = 'jumper'): Placement {
+  const { netOfPin, rails, supplyNets, beside } = given;
+  // A board beside the breadboard moves the lead of a supply it gives to where its wire goes.
+  let supplies = given.supplies;
+  const railFor = (net: string, half: Half): RailName | undefined => RAILS.find((r) => rails[r] === net && railHalf(r) === half);
+
+  const state = new BoardState(board);
+  const flat = wires === 'flat';
+  const ics: PlacedIc[] = [];
+  const parts: PlacedPart[] = [];
+  const jumpers: PlacedJumper[] = [];
+  const ended = atTheEnd(circuit, catalog);
+  const firstCol = ended ? 1 : firstPartColumn(board);
+  for (const { part: chip, startCol } of chips) {
+    const entry = catalog.entry(chip.part!)!;
+    const { package: pack } = entry;
     const pins = entry.pins.map((p) => {
       const h = pinHole(pack, p.number, startCol);
       state.insert(h);
@@ -833,7 +900,6 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
     const body = packageBody(pack, startCol);
     state.bodies.push(body);
     if (!isChip(pack)) state.partBodies.push(body);
-    col += columnsOf(pack) + (strategy.gap ?? IC_GAP) + (ended && ics.length === 1 ? strategy.icStart - IC_STARTS[0] : 0);
   }
   // What a board on the breadboard gives comes onto the rails on the side its pin is on.
   supplies = supplies.map((s) => {
@@ -843,11 +909,6 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
   });
 
   // 3. Two-legged parts.
-  const mountOf = (p: Part): Mount => {
-    const m = MOUNTS[p.kind];
-    if (!m) throw new PlacementError('UNSUPPORTED_PART', `${p.ref} (${p.kind}) can't go on a breadboard here yet. Remove it, or use another part in its place.`);
-    return m;
-  };
   const partNets = new Map<Part, string[]>();
   const netsOf = (part: Part): string[] => {
     let nets = partNets.get(part);
@@ -857,7 +918,6 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
     }
     return nets;
   };
-  const chipNets = new Set([...ics, ...beside].flatMap((ic) => ic.pins.map((p) => netOfPin.get(`${ic.ref}.${p.name}`))));
   // The sockets of the board beside the breadboard, by net (supplies go to the rails): a net's
   // first strip goes on the side of the breadboard its wire comes from, and near its end.
   const netSockets = new Map<string, Socket[]>();
@@ -867,9 +927,6 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
       if (net && !supplyNets.has(net)) netSockets.set(net, [...(netSockets.get(net) ?? []), p.socket]);
     }
   }
-  const touchesChip = (p: Part) => netsOf(p).some((net) => chipNets.has(net));
-  const passives = circuit.parts.filter((p) => p.kind !== 'ic');
-  passives.forEach(mountOf);
   // A capacitor across a chip's supply (supplyCapacitors): for each of its legs, that chip's supply
   // or ground pins on the leg's net; one from a chip's pin to ground: that pin. One across the
   // supply with no chip to go to: where the supply comes in, past the right end of the circuit on
@@ -921,30 +978,6 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
     }
     return off;
   };
-  passives.sort((a, b) => {
-    const ma = mountOf(a);
-    const mb = mountOf(b);
-    const radialFirst = ma.style !== mb.style ? (ma.style === 'radial' ? -1 : 1) : 0;
-    switch (strategy.order) {
-      case 'radial-first':
-        if (radialFirst) return radialFirst;
-        if (ma.spans.length !== mb.spans.length) return ma.spans.length - mb.spans.length;
-        break;
-      case 'axial-first':
-        if (radialFirst) return -radialFirst;
-        break;
-      case 'chip-nets-first': {
-        const ta = touchesChip(a) ? 0 : 1;
-        const tb = touchesChip(b) ? 0 : 1;
-        if (ta !== tb) return ta - tb;
-        if (radialFirst) return radialFirst;
-        break;
-      }
-      case 'by-ref':
-        break;
-    }
-    return compareRefs(a.ref, b.ref);
-  });
 
   // A net with many legs fills its strips one after another. Legs packed into a strip until it is
   // full leave no hole for the wire that joins it to the rest of its net, and the board can't be
@@ -975,7 +1008,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
     if (stripKey(pair[0]) === stripKey(pair[1])) return undefined;
     const covers = mountOf(part).style === 'axial' ? holesBetween(pair[0], pair[1]) ?? [] : [];
     if (covers.some((h) => !state.isFree(h))) return undefined;
-    if (strategy.spare && !roomToWire(part, pair, covers)) return undefined;
+    if (spare && !roomToWire(part, pair, covers)) return undefined;
     const body = partFootprint(part.kind, pair[0], pair[1]);
     const gaps = body ? state.bodies.map((b) => footprintGap(body, b)) : [];
     if (gaps.some((g) => g < MIN_GAP)) return undefined;
@@ -1054,7 +1087,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
     const nets = netsOf(part);
     const wires = wiresFor(nets, legs);
     if (wires === undefined) return undefined;
-    return [offPins(part, legs), wires, spanCost(part, legs), crowd, wrongSide(part, legs), spreadFor(nets, legs), Math.min(legs[0].col, legs[1].col), strategy.rows.indexOf(legs[0].row)];
+    return [offPins(part, legs), wires, spanCost(part, legs), crowd, wrongSide(part, legs), spreadFor(nets, legs), Math.min(legs[0].col, legs[1].col), rows.indexOf(legs[0].row)];
   };
 
   interface Spot {
@@ -1082,7 +1115,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
       const [ka, kb] = [stripKey(a), stripKey(b)];
       list!.push({ legs: [a, b], keys: [ka, kb] }, { legs: [b, a], keys: [kb, ka] });
     };
-    for (const row of strategy.rows) {
+    for (const row of rows) {
       for (let c = firstCol; c <= lastCol; c++) {
         for (const span of mount.spans) {
           if (c + span <= lastCol) add(hole(c, row), hole(c + span, row));
@@ -1120,7 +1153,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, stra
         }
         if (fit === undefined) fit = fits(part, legs) ?? null;
         if (fit === null) break;
-        const cost = [off, wires, span, fit.crowd, wrongSide(part, legs), spreadFor(nets, legs, keys), Math.min(legs[0].col, legs[1].col), strategy.rows.indexOf(legs[0].row)];
+        const cost = [off, wires, span, fit.crowd, wrongSide(part, legs), spreadFor(nets, legs, keys), Math.min(legs[0].col, legs[1].col), rows.indexOf(legs[0].row)];
         if (!best || lessThan(cost, best.cost)) best = { cost, legs, covers: fit.covers };
       }
     }
@@ -1619,6 +1652,11 @@ export function placeCircuit(drawn: Circuit, catalog: Catalog, board: BoardProfi
   // too, the first error is the one told.
   let firstError: PlacementError | undefined;
   let noHole = false;
+  const given = givenBy(circuit, catalog);
+  // Many strategies come to the same arrangement: with no chip to move, all the places to start and
+  // all the packings do. Each is laid out once, with what went wrong if it gave no board.
+  const came = new Map<string, PlacementError | undefined>();
+  const keyOf = ({ chips, passives }: Arrangement, { rows, spare }: Strategy) => JSON.stringify([chips.map((c) => [c.part.ref, c.startCol]), passives.map((p) => p.ref), rows, !!spare]);
   for (const spare of [false, true]) {
     if (best || (spare && !noHole)) break;
     if (spare) [firstError, lastError] = [lastError, undefined];
@@ -1630,12 +1668,22 @@ export function placeCircuit(drawn: Circuit, catalog: Catalog, board: BoardProfi
           for (const rows of ROW_ORDERS) {
             const strategy: Strategy = { icStart, order, rows, ...packing, ...(chips ? { chips } : {}), ...(spare ? { spare } : {}) };
             let placement: Placement;
+            let key: string | undefined;
             try {
-              placement = placeWith(circuit, catalog, board, strategy);
+              const arrangement = arrange(circuit, catalog, board, strategy, given);
+              key = keyOf(arrangement, strategy);
+              if (came.has(key)) {
+                const wrong = came.get(key);
+                if (wrong) throw wrong;
+                continue;
+              }
+              placement = placeWith(circuit, catalog, board, given, arrangement, strategy);
+              came.set(key, undefined);
             } catch (e) {
               if (e instanceof PlacementError && e.code === 'NO_ROOM') {
                 lastError = e;
                 noHole ||= e instanceof NoHoleForWire;
+                if (key) came.set(key, e);
                 continue;
               }
               throw e;
@@ -1664,7 +1712,7 @@ export function placeCircuit(drawn: Circuit, catalog: Catalog, board: BoardProfi
     if (gap !== fitGap && best.placement.ics.length < 2) break;
     for (const strategy of distinct.slice(0, gap === fitGap ? FLAT_TRIES : FLAT_WIDER_TRIES)) {
       try {
-        const placement = placeWith(circuit, catalog, board, { ...strategy, gap }, 'flat');
+        const placement = placeWith(circuit, catalog, board, given, arrange(circuit, catalog, board, { ...strategy, gap }, given), strategy, 'flat');
         const score = tidiness(placement);
         if (!flatBest || score < flatBest.score) flatBest = { score, placement };
       } catch (e) {
