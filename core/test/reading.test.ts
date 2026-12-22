@@ -794,3 +794,21 @@ test('a tab, a new line or anything else that prints nothing never gets from a r
   assert.equal(read.title, 'Fig 3 LED test');
   assert.deepEqual(read.parts.map((p) => p.ref), ['R1', 'D1', 'D2', 'U1']);
 });
+
+test('a part drawn with a dot in its name keeps its wires: R1. is R1, and A0.1 and A0.2 stay two parts', () => {
+  const read = checkReading(
+    {
+      parts: [{ ref: 'R1.', kind: 'resistor', value: '330', x: 200, y: 300 }, { ref: 'A0.1', kind: 'led', x: 500, y: 300 }, { ref: 'A0.2', kind: 'led', x: 800, y: 300 }],
+      nets: [
+        { label: '+5V', pins: [{ ref: 'R1.', number: 1 }] },
+        { pins: [{ ref: 'R1', number: 2 }, { ref: 'A0.1', label: 'A' }, { ref: 'A0.2', label: 'A' }] },
+        { label: 'GND', pins: [{ ref: 'A0.1', label: 'K' }, { ref: 'A0.2', label: 'K' }] },
+      ],
+      supplies: [{ label: '+5V', volts: 5 }],
+    } as unknown as Reading,
+    catalog,
+  ).circuit;
+  assert.deepEqual(read.parts.map((p) => p.ref), ['R1', 'A0-1', 'A0-2']);
+  assert.deepEqual(Object.keys(read.layout!.parts), ['R1', 'A0-1', 'A0-2']);
+  assert.deepEqual(validateCircuit(read, catalog), []);
+});

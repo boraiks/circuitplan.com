@@ -7,7 +7,12 @@ export const isObject = (v: unknown): v is Record<string, unknown> => typeof v =
 // A piece of text from a file, a reading or a field, as one line: a tab, a new line or any other
 // character that prints nothing is a space.
 export const text = (v: unknown) => (typeof v === 'string' ? v.replace(/\p{Cc}+/gu, ' ').trim() : '');
-export const normRef = (v: unknown) => text(v).toUpperCase().replace(/\s+/g, '');
+// Without a dot, as a pin is written REF.PIN: one at an end is left off, and A0.1 is A0-1.
+export const normRef = (v: unknown) =>
+  text(v)
+    .toUpperCase()
+    .replace(/\s+|^\.+|\.+$/g, '')
+    .replace(/\.+/g, '-');
 // "-" at the end is part of the name ("IN-", "V-"); anywhere else it only separates.
 export const normCode = (v: string) =>
   v
