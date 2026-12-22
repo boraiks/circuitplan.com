@@ -192,18 +192,28 @@ export class FlatRouter {
     this.best = new Float64Array(states);
     this.came = new Int32Array(states);
     this.searched = new Uint32Array(states);
+    // How far each body reaches, with more room round it than any look below gives it.
+    const room = 2 * MARGIN;
+    const reach = bodies.map((fp) => {
+      const box = fp.shape === 'circle' ? { minX: fp.x - fp.r, maxX: fp.x + fp.r, minZ: fp.z - fp.r, maxZ: fp.z + fp.r } : fp;
+      return { fp, left: box.minX - room, right: box.maxX + room, top: box.minZ - room, bottom: box.maxZ + room };
+    });
     for (let lane = 0; lane < LANES.length; lane++) {
       for (let col = 1; col <= this.cols; col++) {
-        if (bodies.some((fp) => lineCrosses(fp, col, LANES[lane], col, LANES[lane], MARGIN))) this.underBody[this.node(col, lane)] = 1;
+        // Only a body near this node can be over it, or over the stretches from it.
+        const [y, next] = [LANES[lane], LANES[Math.min(lane + 1, LANES.length - 1)]];
+        const near = reach.filter((b) => col + 1 > b.left && col < b.right && next > b.top && y < b.bottom).map((b) => b.fp);
+        if (!near.length) continue;
+        if (near.some((fp) => lineCrosses(fp, col, y, col, y, MARGIN))) this.underBody[this.node(col, lane)] = 1;
         for (const down of [0, 1]) {
           if (down ? lane + 1 >= LANES.length : col + 1 > this.cols) continue;
-          const length = down ? LANES[lane + 1] - LANES[lane] : 1;
+          const length = down ? next - y : 1;
           let under = 0;
           for (let i = 0; i * ALONG.step <= length + 1e-9; i++) {
             const t = i * ALONG.step;
             const x = col + (down ? 0 : t);
-            const y = LANES[lane] + (down ? t : 0);
-            if (!bodies.some((fp) => lineCrosses(fp, x, y, x, y, ALONG.margin))) continue;
+            const z = y + (down ? t : 0);
+            if (!near.some((fp) => lineCrosses(fp, x, z, x, z, ALONG.margin))) continue;
             const pastFirst = t >= ALONG.end;
             const pastSecond = length - t >= ALONG.end;
             under |= UNDER_ANY | (pastFirst ? UNDER_PAST_FIRST : 0) | (pastSecond ? UNDER_PAST_SECOND : 0) | (pastFirst && pastSecond ? UNDER_PAST_BOTH : 0);
@@ -225,6 +235,12 @@ export class FlatRouter {
   // Something went into a hole or over one: ask again.
   forget(): void {
     this.overHole.fill(NaN);
+  }
+
+  // Every wire taken up again, for another go at them.
+  clear(): void {
+    this.used.fill(0);
+    this.forget();
   }
 
   private node(col: number, lane: number): number {

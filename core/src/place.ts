@@ -1261,7 +1261,6 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
   const lyingLegs = lyingParts.map((i) => spots[i].legs as [Hole, Hole]);
   const lyingBodies = new Set(lyingParts.map((i) => bodyOf[i]));
   const lyingOver = new Set(lyingParts.flatMap((i) => spots[i].covers.map(pointKey)));
-  const newRouter = () => new FlatRouter(board, overHole, state.bodies.filter((b) => !lyingBodies.has(b)), lyingLegs);
   const overHole = (p: Point): number | undefined => {
     const key = pointKey(p);
     if (state.occupied.has(key)) return undefined;
@@ -1275,7 +1274,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
     if (left === undefined) freeLeft.set(strip, (left = freeHoles(strip).length));
     return left > 1 ? W.overUsed : undefined;
   };
-  let router = flat ? newRouter() : undefined;
+  const router = flat ? new FlatRouter(board, overHole, state.bodies.filter((b) => !lyingBodies.has(b)), lyingLegs) : undefined;
   const addJumper = (net: string, purpose: JumperPurpose, from: Point, to: Point, route?: FlatRoute) => {
     state.insert(from);
     state.insert(to);
@@ -1290,13 +1289,12 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
   // Of these pairs of ends, the one with the cheapest flat way, trying the likeliest first: once
   // the least a pair could cost is more than the best way found, no later pair can beat it.
   const flatBest = <T extends { from: Point; to: Point }>(pairs: T[], minCol = firstCol): { pair: T; route: FlatRoute } | undefined => {
-    const r = router;
-    if (!r) return undefined;
-    const sorted = pairs.map((pair) => ({ pair, bound: r.bound(pair.from, pair.to) })).sort((x, y) => x.bound - y.bound);
+    if (!router) return undefined;
+    const sorted = pairs.map((pair) => ({ pair, bound: router.bound(pair.from, pair.to) })).sort((x, y) => x.bound - y.bound);
     let best: { pair: T; route: FlatRoute } | undefined;
     for (const { pair, bound } of sorted) {
       if (best && bound >= best.route.cost) break;
-      const route = r.route(pair.from, pair.to, minCol);
+      const route = router.route(pair.from, pair.to, minCol);
       if (route && (!best || route.cost < best.route.cost)) best = { pair, route };
     }
     return best;
@@ -1614,7 +1612,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
     usedRails.clear();
     freeLeft.clear();
     wired.clear();
-    router = newRouter();
+    router?.clear();
   }
 
   return { board, rails, supplies, ics, parts, jumpers, beside, ...(flat ? { wires } : {}) };
