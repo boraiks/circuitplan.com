@@ -48,6 +48,9 @@ export default defineConfig(async () => ({
     // The app imports the core, the catalog and the fixtures from the repository root.
     fs: { allow: ['..'] },
   },
+  // JSON goes in whole, as text for JSON.parse(): smaller packed and quicker to read than the same
+  // thing as code. The parts catalog is most of it.
+  json: { namedExports: false, stringify: true },
   build: {
     rollupOptions: {
       output: {
