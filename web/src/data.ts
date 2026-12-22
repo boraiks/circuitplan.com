@@ -8,8 +8,8 @@ import type { WireStyle } from '../../core/src/place.ts';
 import type { PartKind } from '../../core/src/circuit.ts';
 import basicsFile from '../../catalog/basics.json';
 import plannedFile from '../../catalog/planned.json';
-import { layOutWith, prepareWith } from './prepare.ts';
-import type { Laid } from './prepare.ts';
+import { askWith, prepareWith } from './prepare.ts';
+import type { Ask, Laid } from './prepare.ts';
 
 const catalogFiles = import.meta.glob('../../catalog/parts/*.json', { eager: true, import: 'default' });
 
@@ -39,10 +39,10 @@ export const planned: { id: string; name: string; why: string; needs: string }[]
 
 export type { Laid, Prepared } from './prepare.ts';
 
-// The circuit laid out with this catalog (prepare.ts): for a picture of it, centred on the board
-// it is shown on, and for the build screen, in a worker (aside.ts).
+// The circuit laid out with this catalog (prepare.ts), for a picture of it, centred on the board it
+// is shown on; and what to ask a worker for, to have it laid out there (aside.ts).
 export const prepare = (circuit: Circuit, shown?: { board: BoardProfile; centred: boolean }, wires: WireStyle = 'jumper') => prepareWith(catalog, circuit, shown, wires);
-export const layOut = (circuit: Circuit, wires: WireStyle): Laid => layOutWith(catalog, circuit, wires);
+export const askFor = (circuit: Circuit, wires: WireStyle): Ask => askWith(catalog, circuit, wires);
 
 // Whether flat wires fit a circuit, and its board laid out for them if they do.
 export type FlatFit = { kind: 'checking' } | Laid;

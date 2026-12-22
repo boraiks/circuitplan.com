@@ -7,7 +7,7 @@ import { buildSteps } from '../../core/src/steps.ts';
 import type { BuildStep } from '../../core/src/steps.ts';
 import { layOutAside } from './aside.ts';
 import { BuildFeedback } from './BuildFeedback.tsx';
-import { catalog } from './data.ts';
+import { askFor, catalog } from './data.ts';
 import type { FlatFit, Laid } from './data.ts';
 import { SOURCE_URL, TO_GITHUB } from './Footer.tsx';
 import { LitLogo } from './Logo.tsx';
@@ -145,7 +145,7 @@ function useKept(circuit: Circuit): [Laid | undefined, (made: Made) => void] {
 function useAside(circuit: Circuit, wires: WireStyle, wanted: boolean, keep: (made: Made) => void) {
   useEffect(() => {
     if (!wanted) return;
-    return layOutAside({ circuit, wires }, (laid) => keep({ circuit, laid }));
+    return layOutAside(askFor(circuit, wires), (laid) => keep({ circuit, laid }));
   }, [circuit, wires, wanted, keep]);
 }
 

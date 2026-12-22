@@ -4,14 +4,7 @@
 // worker can't start, it is laid out here, after a moment. Returns a function that stops it; once
 // stopped, its answer never comes.
 
-import type { Circuit } from '../../core/src/circuit.ts';
-import type { WireStyle } from '../../core/src/place.ts';
-import type { Laid } from './data.ts';
-
-export interface Ask {
-  circuit: Circuit;
-  wires: WireStyle;
-}
+import type { Ask, Laid } from './prepare.ts';
 
 // What is used of a worker, so that a test can stand in for one.
 export interface Thread {
@@ -26,7 +19,7 @@ export function layOutAside(ask: Ask, done: (laid: Laid) => void): () => void {
 }
 
 // A worker that has answered stays for the next layout, one at most: a new one has to load the
-// catalog and the layout code again first, which takes longer than a small circuit's layout.
+// layout code again first, which can take longer than a small circuit's layout.
 let spare: Thread | undefined;
 const open = (): Thread => new Worker(new URL('./layout.worker.ts', import.meta.url), { type: 'module' });
 const take = (): Thread => {
@@ -48,8 +41,8 @@ const keep = (thread: Thread) => {
   else spare = thread;
 };
 
-// Here, without a worker. data.ts is only fetched for it then: it is the module the worker loads.
-const here = ({ circuit, wires }: Ask) => import('./data.ts').then((d) => d.layOut(circuit, wires));
+// Here, without a worker: with the code the worker loads (prepare.ts), only fetched for it then.
+const here = (ask: Ask) => import('./prepare.ts').then((p) => p.answerTo(ask));
 
 // free: what becomes of a worker once it has answered. One stopped before that is ended.
 export function runAside(ask: Ask, done: (laid: Laid) => void, start: () => Thread, inPage: (ask: Ask) => Laid | Promise<Laid>, free = (thread: Thread) => thread.terminate()): () => void {

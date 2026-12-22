@@ -4,8 +4,7 @@
 
 import type { Lettering } from '../../core/src/board.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
-import type { Ask } from './aside.ts';
-import { prepare } from './data.ts';
+import { askFor, prepare } from './data.ts';
 import type { Laid, Prepared } from './data.ts';
 import type { BoardScene } from './scene/BoardScene.ts';
 import { has3D } from './scene/has3d.ts';
@@ -41,7 +40,7 @@ function flatLaid(circuit: Circuit): Promise<Prepared | null> {
       flat = null;
       done(null);
     };
-    worker.postMessage({ circuit, wires: 'flat' } satisfies Ask);
+    worker.postMessage(askFor(circuit, 'flat'));
   });
 }
 

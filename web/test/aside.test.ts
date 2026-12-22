@@ -5,9 +5,9 @@ import { createCatalog } from '../../core/src/catalog.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
 import type { WireStyle } from '../../core/src/place.ts';
 import { runAside } from '../src/aside.ts';
-import type { Ask, Thread } from '../src/aside.ts';
-import { layOutWith, prepareWith } from '../src/prepare.ts';
-import type { Laid } from '../src/prepare.ts';
+import type { Thread } from '../src/aside.ts';
+import { answerTo as here, askWith, layOutWith, prepareWith } from '../src/prepare.ts';
+import type { Ask, Laid } from '../src/prepare.ts';
 
 const root = new URL('../../', import.meta.url);
 const catalog = createCatalog(
@@ -30,7 +30,7 @@ const chips: Circuit = (() => {
     ],
   };
 })();
-const here = ({ circuit, wires }: Ask) => layOutWith(catalog, circuit, wires);
+const ask = (circuit: Circuit, wires: WireStyle) => askWith(catalog, circuit, wires);
 
 // A worker as the browser gives one: what goes in and what comes out is copied between the
 // threads, and the answer comes later. answer() sends it; until then it is busy.
@@ -63,7 +63,7 @@ test('a layout from the worker is the one laid out in the page, the board and th
   for (const [name, circuit, wires] of cases) {
     const { thread, made } = fakeWorker();
     let got: Laid | undefined;
-    runAside({ circuit, wires }, (laid) => (got = laid), () => thread, here);
+    runAside(ask(circuit, wires), (laid) => (got = laid), () => thread, here);
     made.answer();
     const direct = layOutWith(catalog, circuit, wires);
     assert.deepEqual(got, direct, `${name}, ${wires} wires`);
@@ -76,10 +76,20 @@ test('a layout from the worker is the one laid out in the page, the board and th
   }
 });
 
+test('the entries of its own parts are all a circuit needs to be laid out as with the whole catalog', () => {
+  const unknown: Circuit = { ...chips, parts: [...chips.parts.slice(0, 1), { ref: 'U2', kind: 'ic', part: 'NOT-THERE' }], nets: [{ name: 'VCC', pins: ['U1.VCC', 'U2.VCC'] }, { name: 'GND', pins: ['U1.GND', 'U2.GND'] }] };
+  const files = ['circuits/first-light', 'circuits/ne555-blinker', 'circuits/arduino-blink', 'stress/decoupled-chips', 'stress/seven-segment-counter'].map((f) => fixture(`${f}.json`));
+  for (const circuit of [...files, chips, unknown]) {
+    const asked = ask(circuit, 'jumper');
+    assert.ok(asked.parts.length <= new Set(circuit.parts.map((p) => p.part)).size, circuit.title);
+    assert.deepEqual(here(structuredClone(asked)), layOutWith(catalog, circuit, 'jumper'), circuit.title);
+  }
+});
+
 test('a layout no longer wanted is ended, and its answer never comes', async () => {
   const { thread, made } = fakeWorker();
   const answers: Laid[] = [];
-  const stop = runAside({ circuit: fixture('circuits/first-light.json'), wires: 'jumper' }, (laid) => answers.push(laid), () => thread, here);
+  const stop = runAside(ask(fixture('circuits/first-light.json'), 'jumper'), (laid) => answers.push(laid), () => thread, here);
   stop();
   assert.equal(made.ended, true);
   // Sent anyway, as a message already on its way might be.
@@ -92,10 +102,10 @@ test('of two layouts asked one after the other, only the newer one is answered',
   const first = fakeWorker();
   const second = fakeWorker();
   const shown: string[] = [];
-  const older = runAside({ circuit: fixture('circuits/first-light.json'), wires: 'jumper' }, () => shown.push('older'), () => first.thread, here);
+  const older = runAside(ask(fixture('circuits/first-light.json'), 'jumper'), () => shown.push('older'), () => first.thread, here);
   // The circuit was changed: the build screen stops the older one as it asks for the new.
   older();
-  runAside({ circuit: fixture('circuits/arduino-blink.json'), wires: 'jumper' }, () => shown.push('newer'), () => second.thread, here);
+  runAside(ask(fixture('circuits/arduino-blink.json'), 'jumper'), () => shown.push('newer'), () => second.thread, here);
   second.made.answer();
   first.made.answer();
   await settle();
@@ -105,7 +115,7 @@ test('of two layouts asked one after the other, only the newer one is answered',
 test('a worker that has answered is handed back for the next layout, not ended', () => {
   const { thread, made } = fakeWorker();
   const freed: Thread[] = [];
-  runAside({ circuit: fixture('circuits/first-light.json'), wires: 'flat' }, () => {}, () => thread, here, (t) => freed.push(t));
+  runAside(ask(fixture('circuits/first-light.json'), 'flat'), () => {}, () => thread, here, (t) => freed.push(t));
   made.answer();
   assert.deepEqual(freed, [thread]);
   assert.equal(made.ended, false);
@@ -116,7 +126,7 @@ test('where no worker starts, or one fails, the circuit is laid out in the page,
   const circuit = fixture('circuits/first-light.json');
   const direct = layOutWith(catalog, circuit, 'jumper');
   let got: Laid | undefined;
-  runAside({ circuit, wires: 'jumper' }, (laid) => (got = laid), () => {
+  runAside(ask(circuit, 'jumper'), (laid) => (got = laid), () => {
     throw new Error('No module workers');
   }, here);
   assert.equal(got, undefined, 'not at once: the page is drawn first');
@@ -125,7 +135,7 @@ test('where no worker starts, or one fails, the circuit is laid out in the page,
 
   const { thread, made } = fakeWorker();
   got = undefined;
-  runAside({ circuit, wires: 'jumper' }, (laid) => (got = laid), () => thread, here);
+  runAside(ask(circuit, 'jumper'), (laid) => (got = laid), () => thread, here);
   let prevented = false;
   thread.onerror?.({ preventDefault: () => (prevented = true) } as ErrorEvent);
   assert.equal(prevented, true);
