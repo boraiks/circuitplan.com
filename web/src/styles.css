@@ -49,7 +49,6 @@
   --chip-edge: #2b2d30;
   --wire-black: #222428;
   --rim: transparent;
-  --flash: #ffffff;
   /* The breadboard in icons: off-white, a little yellow, like the real one and the one in 3D, in
      both themes. */
   --board-face: #faf8f3;
@@ -110,7 +109,6 @@
   --chip-edge: #a0a8ae;
   --wire-black: #0b0c0d;
   --rim: #a0a8ae;
-  --flash: #6a747a;
   --board-face: #f1efe9;
   --board-edge: #f1efe9;
   --board-hole: #6b7378;

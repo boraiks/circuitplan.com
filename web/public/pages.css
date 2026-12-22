@@ -36,8 +36,8 @@ ol.steps p { margin: 4px 0; }
 footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--text-2); font-size: 14px; }
 footer p { color: var(--text-2); }
 /* The sponsor page. */
-.sponsor-page { --soft: #e3f2ec; --soft-line: #cde6dc; --soft-text: #0b5444; --dots: #d9dcd7; }
-html[data-theme='dark'] .sponsor-page { --soft: #14352c; --soft-line: #24594a; --soft-text: #93e4ca; --dots: #2c3337; }
+.sponsor-page { --soft: #e3f2ec; --soft-line: #cde6dc; --soft-text: #0b5444; }
+html[data-theme='dark'] .sponsor-page { --soft: #14352c; --soft-line: #24594a; --soft-text: #93e4ca; }
 .sponsor-page header a { display: inline-flex; align-items: center; gap: 8px; }
 .sponsor-page svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .sp-hero { position: relative; display: grid; grid-template-columns: 1fr minmax(180px, 250px); align-items: center; gap: 8px 20px; margin-top: 24px; padding: 26px 28px 26px 32px; border: 1px solid var(--soft-line); border-radius: 22px; background: radial-gradient(52% 78% at 82% 62%, var(--glow) 0%, transparent 72%), var(--soft); overflow: hidden; }
@@ -52,7 +52,7 @@ html[data-theme='dark'] .sp-tag em { color: #7dffd6; text-shadow: 0 0 22px rgba(
 @keyframes sp-float { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-10px) rotate(2deg); } }
 @media (prefers-reduced-motion: reduce) { .sp-mascot { animation: none; } }
 @media (max-width: 640px) { .sp-hero { grid-template-columns: 1fr; padding: 16px 20px 24px; text-align: left; } .sp-mascot { grid-row: 1; width: 170px; margin: 0 auto -6px; } .sp-hero { background: radial-gradient(70% 46% at 50% 22%, var(--glow) 0%, transparent 72%), var(--soft); } }
-ul.sp-cards, ul.tiers, ul.sp-promises { list-style: none; padding: 0; display: grid; gap: 12px; }
+ul.sp-cards { list-style: none; padding: 0; display: grid; gap: 12px; }
 ul.sp-cards { grid-template-columns: repeat(3, 1fr); }
 ul.sp-gets { grid-template-columns: repeat(3, 1fr); }
 ul.sp-cards li.lead-tier { border-color: var(--accent); background: var(--soft); color: var(--soft-text); }
