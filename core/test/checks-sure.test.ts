@@ -49,14 +49,14 @@ test('a zener whose voltage is not known is not said to break down', () => {
   // Forward across the supply any zener conducts.
   const forward = circuit({ V: 9, GND: 0 }, ['Z1 zener'], { V: 'Z1.A', GND: 'Z1.K' });
   assert.deepEqual(said(forward, 'DIODE_ACROSS_SUPPLY'), [
-    'danger: Z1 goes straight across the supply the way it conducts, its anode on +9 V and its cathode (the stripe) on 0 V. That shorts the supply, and Z1 can burn out. A zener goes the other way round, its stripe towards plus, with a resistor in series.',
+    'danger: Z1 shorts +9 V to 0 V. Turn it round and add a resistor.',
   ]);
 });
 
 test('a plain diode forward across the supply is said to short it, not to need a resistor', () => {
   const c = circuit({ V: 9, GND: 0 }, ['D1 diode 1N4007'], { V: 'D1.A', GND: 'D1.K' });
   assert.deepEqual(said(c, 'DIODE_ACROSS_SUPPLY'), [
-    'danger: D1 goes straight across the supply the way it conducts, its anode on +9 V and its cathode (the stripe) on 0 V. That shorts the supply, and D1 can burn out. Check it on your schematic: it is the wrong way round, or in the wrong place.',
+    'danger: D1 shorts +9 V to 0 V. Turn it round, or check its wires.',
   ]);
   silent(c, 'ZENER_NO_RESISTOR');
   // The other way round it takes nothing.
@@ -108,7 +108,7 @@ test('a relay coil protected another way is not said to have no diode', () => {
   silent(l293d, 'RELAY_NO_DIODE');
   const tbd = (common: string) => circuit({ V: 5, GND: 0 }, ['U1 ic TBD62083APG', 'K1 ic G5V-2'], { V: `K1.COIL1 ${common}`, C: 'K1.COIL2 U1.O1', GND: 'U1.GND', IN: 'U1.I1' }, named({ IN: 'U1.I1' }));
   silent(tbd('U1.COMMON'), 'RELAY_NO_DIODE');
-  assert.match(said(tbd(''), 'RELAY_NO_DIODE')[0], /U1 has that diode inside: wire its pin 10 \(COMMON\) to the supply of the coil\.$/);
+  assert.match(said(tbd(''), 'RELAY_NO_DIODE')[0], /can break U1\. Wire U1 pin 10 \(COMMON\) to the coil's supply\.$/);
   // A plain transistor with nothing across the coil still needs one.
   assert.equal(found(low([], { V: 'K1.COIL1', C: 'K1.COIL2 Q1.C' }), 'RELAY_NO_DIODE').length, 1);
 });
@@ -128,7 +128,7 @@ test('an op-amp that makes a rail with gain is not said to be shorted to it, but
   const shorted = circuit({ VP: 12, VN: -12, GND: 0 }, ['U1 ic TL072CP', 'R1 resistor 10k', 'R2 resistor 100k'], { VP: 'U1.VCC+', VN: 'U1.VCC-', IN: 'R1.1', M: 'R1.2 R2.1 U1.1IN-', GND: 'U1.1IN+ R2.2 U1.1OUT U1.2IN+ U1.2IN- U1.2OUT' }, named({ IN: 'R1.1' }));
   assert.ok(found(shorted, 'OUTPUT_ON_SUPPLY').some((r) => r.message.startsWith('U1 pin 1 (1OUT)')));
   assert.deepEqual(said(own, 'OUTPUT_ON_SUPPLY'), [
-    'warning: U1 pin 1 (OUT1) is an output, and the +5 V supply goes straight to it. It can\'t change like this, and it works against the supply each time it goes low. Give it a wire of its own.',
+    'warning: U1 pin 1 (OUT1) is an output on +5 V. Give it its own wire.',
   ]);
 });
 
@@ -137,7 +137,7 @@ test('a chip with two supply pins is measured on the one its limits are for', ()
   silent(circuit({ V12: 12, V5: 5, GND: 0 }, ['U1 ic IR2110PBF'], { V12: 'U1.VCC', V5: 'U1.VDD', GND: 'U1.COM U1.VSS' }), 'CHIP_UNDERVOLTAGE', 'CHIP_OVERVOLTAGE');
   // Its VCC on 5 V is below what it is made for, whatever VDD gets.
   assert.deepEqual(said(circuit({ V5: 5, V12: 12, GND: 0 }, ['U1 ic SG3525AN'], { V5: 'U1.VCC', V12: 'U1.VC', GND: 'U1.Ground' }), 'CHIP_UNDERVOLTAGE'), [
-    'warning: The datasheet of U1 (SG3525AN) recommends at least 8 V from VCC to Ground, and this circuit gives it 5 V. It may work less well below that.',
+    'warning: U1 gets 5 V from VCC to Ground. Its datasheet recommends 8 V or more.',
   ]);
   assert.equal(found(circuit({ V: 30, GND: 0 }, ['U1 ic IR2110PBF'], { V: 'U1.VCC U1.VDD', GND: 'U1.COM U1.VSS' }), 'CHIP_OVERVOLTAGE')[0]?.severity, 'danger');
 });
@@ -145,15 +145,15 @@ test('a chip with two supply pins is measured on the one its limits are for', ()
 test('batteries a little below a board power pin run the board, and are a warning', () => {
   const fed = (volts: string, board: string, pin: string) => circuit({}, [`B1 battery ${volts}`, `U1 ic ${board}`], { P: `B1.+ U1.${pin}`, N: 'B1.- U1.GND' });
   assert.deepEqual(said(fed('4.5V', 'ARDUINO-UNO', '5V'), 'BOARD_POWER_SHORT'), [
-    "warning: U1 pin 5V gives 5 V itself, and here it is on +4.5 V. A supply there runs the board in place of USB, as long as nothing else powers it: unplug USB while this supply is on, or the board's own 5 V pushes current back into the supply, which can damage it or the board.",
+    'warning: U1 pin 5V gets 4.5 V, not 5 V. Unplug USB while this supply is on.',
   ]);
   assert.equal(found(fed('3V', 'ESP32-DEVKITC', '3V3'), 'BOARD_POWER_SHORT')[0]?.severity, 'warning');
-  assert.match(said(fed('3.7V', 'ARDUINO-UNO', '5V'), 'BOARD_POWER_SHORT')[0], /may not run well on 3\.7 V\.$/);
+  assert.match(said(fed('3.7V', 'ARDUINO-UNO', '5V'), 'BOARD_POWER_SHORT')[0], /gets 3\.7 V, not 5 V\./);
   // More than its own voltage, or a supply on VIN as well, is a danger.
   assert.deepEqual(said(fed('6V', 'ARDUINO-UNO', '5V'), 'BOARD_POWER_SHORT'), [
-    "danger: U1 pin 5V gives 5 V itself, and here it is on +6 V. That shorts the board's supply and can damage it. Power the board from one source only: take pin 5V off this wire.",
+    'danger: U1 pin 5V gives 5 V and is on +6 V. Take it off this wire.',
   ]);
-  assert.match(said(fed('9V', 'ARDUINO-UNO', '5V'), 'BOARD_POWER_SHORT')[0], /feed the 9 V supply to pin VIN instead\.$/);
+  assert.match(said(fed('9V', 'ARDUINO-UNO', '5V'), 'BOARD_POWER_SHORT')[0], /Use pin VIN for \+9 V\.$/);
   const both = circuit({ VIN: 9, V: 4.5, GND: 0 }, ['U1 ic ARDUINO-UNO'], { VIN: 'U1.VIN', V: 'U1.5V', GND: 'U1.GND' });
   assert.equal(found(both, 'BOARD_POWER_SHORT')[0]?.severity, 'danger');
   // Two boards' own supplies on one wire.
@@ -171,10 +171,10 @@ test('an LED fed through a JFET current source is not said to need a resistor', 
 test('an open base is a hint, an open collector or emitter is not', () => {
   const open = (wired: Record<string, string>) => circuit({ V: 12, GND: 0 }, ['Q1 ic BC547', 'R1 resistor 10k'], wired);
   assert.deepEqual(said(open({ V: 'R1.1', E: 'R1.2 Q1.E', GND: 'Q1.C' }), 'TRANSISTOR_LEG_OPEN'), [
-    'warning: The base of Q1 has nothing connected. Most circuits need it wired: check this leg on your schematic.',
+    'warning: The base of Q1 has no wire. Most circuits need one.',
   ]);
   assert.deepEqual(said(open({ V: 'R1.1', B: 'R1.2 Q1.B', GND: 'Q1.E' }), 'TRANSISTOR_LEG_OPEN'), [
-    "warning: The collector of Q1 has nothing connected, so Q1 can't work. Check this leg on your schematic.",
+    'warning: The collector of Q1 has no wire. Check your schematic.',
   ]);
 });
 
@@ -182,11 +182,11 @@ test('a CD4511 output is not said to give only a little current', () => {
   const dim = (chip: string, nets: Record<string, string>) => circuit({ V: 9, GND: 0 }, [`U1 ic ${chip}`, 'R1 resistor 100k', 'D1 led red'], nets);
   const cd4511 = dim('CD4511BE', { V: "U1.VDD U1.LT' U1.BL'", GND: "U1.VSS U1.LE/STROBE' U1.A U1.B U1.C U1.D D1.K", a: 'U1.a R1.1', L: 'R1.2 D1.A' });
   assert.deepEqual(said(cd4511, 'LED_TOO_LITTLE_CURRENT'), [
-    'warning: When U1 pin 13 (a) is high, D1 gets less than 0.1 mA: 9 V, less about 1.8 V for the LED, across R1 (100 kΩ). It will look off, or glow only very faintly. A smaller resistor makes it brighter.',
+    'warning: D1 gets less than 0.1 mA. Use a smaller resistor.',
   ]);
   // A CD4011's output does.
   const cd4011 = dim('CD4011BE', { V: 'U1.VDD', GND: 'U1.VSS U1.E U1.F U1.G U1.H D1.K', A: 'U1.A U1.B', Y: 'U1.J R1.1', L: 'R1.2 D1.A' });
-  assert.match(said(cd4011, 'LED_TOO_LITTLE_CURRENT')[0], /gives only a little current: to light an LED well, drive it through a transistor\.$/);
+  assert.match(said(cd4011, 'LED_TOO_LITTLE_CURRENT')[0], /Use a transistor to light it well\.$/);
 });
 
 test('the other ground pins of a chip are one hint once one of them is wired', () => {
@@ -195,12 +195,12 @@ test('the other ground pins of a chip are one hint once one of them is wired', (
   const one = l293('U1.GND');
   silent(one, 'CHIP_UNPOWERED');
   assert.deepEqual(said(one, 'PIN_OPEN'), [
-    "warning: U1 pins 5, 12 and 13 (GND2, GND3 and GND4) have no wire, though pin 4 (GND) has one. Wire them to ground too: each ground pin carries part of the chip's current, and some also take its heat away.",
+    'warning: U1 pins 5, 12 and 13 have no wire. Join them to ground too, like pin 4.',
   ]);
   // With none of them wired, the chip has no ground.
   assert.equal(found(l293(''), 'CHIP_UNPOWERED').length, 4);
   // Its logic supply is a supply of its own.
-  assert.deepEqual(said(l293('U1.GND U1.GND2 U1.GND3 U1.GND4', 'U1.VCC2'), 'CHIP_UNPOWERED'), ["warning: U1 pin 16 (VCC1) has no wire. It goes to the supply; the chip won't work without it."]);
+  assert.deepEqual(said(l293('U1.GND U1.GND2 U1.GND3 U1.GND4', 'U1.VCC2'), 'CHIP_UNPOWERED'), ['warning: U1 pin 16 (VCC1) has no wire. Join it to the supply.']);
   // Grounds of different names are told one by one.
   assert.equal(found(circuit({ V: 5, GND: 0 }, ['U1 ic ADC0804LCN'], { V: 'U1.VCC', GND: 'U1.A~GND' }), 'CHIP_UNPOWERED').length, 1);
 });
@@ -208,11 +208,11 @@ test('the other ground pins of a chip are one hint once one of them is wired', (
 test('the segments of a display are listed as a reader says them, and a segment on a rail has no resistor', () => {
   const display = (nets: Record<string, string>) => circuit({ V: 5, GND: 0 }, ['U1 ic SC56-11EWA', 'R1 resistor 330', 'R2 resistor 330'], nets);
   assert.deepEqual(said(display({ V: 'U1.a U1.b U1.c R1.1', X: 'R1.2 R2.1', Y: 'R2.2 U1.d', GND: 'U1.COM' }), 'DISPLAY_NO_RESISTOR'), [
-    'warning: U1 has no resistor on segments a, b and c. Every segment needs one to limit the current.',
+    'warning: U1 has no resistor on segments a, b and c. Add one to each.',
   ]);
   // Segment c straight on +5 V, though the rail has resistors for a and b.
   assert.deepEqual(said(display({ V: 'R1.1 R2.1 U1.c', A: 'R1.2 U1.a', B: 'R2.2 U1.b', GND: 'U1.COM' }), 'DISPLAY_NO_RESISTOR'), [
-    'warning: U1 has no resistor on segment c. Every segment needs one to limit the current.',
+    'warning: U1 has no resistor on segment c. Add one there.',
   ]);
   silent(display({ V: 'R1.1 R2.1', A: 'R1.2 U1.a', B: 'R2.2 U1.b', GND: 'U1.COM' }), 'DISPLAY_NO_RESISTOR');
 });
@@ -220,7 +220,7 @@ test('the segments of a display are listed as a reader says them, and a segment 
 test('an LED the wrong way round in a row between two supplies is caught', () => {
   const row = (second: string) => circuit({ V: 9, GND: 0 }, ['R1 resistor 330', 'D1 led red', 'D2 led red'], { V: 'R1.1', A: 'R1.2 D1.A', M: `D1.K D2.${second}`, GND: `D2.${second === 'A' ? 'K' : 'A'}` });
   assert.deepEqual(said(row('K'), 'LED_REVERSED'), [
-    'warning: D2 looks the wrong way round: it is in a row from +9 V to 0 V with D1 and R1, and its anode (the longer leg) is on the side of 0 V. Built like this none of the LEDs in the row light.',
+    'warning: D2 looks the wrong way round: its anode leads to 0 V. Turn it.',
   ]);
   silent(row('A'), 'LED_REVERSED');
   // A row that branches can't be told.
@@ -230,7 +230,7 @@ test('an LED the wrong way round in a row between two supplies is caught', () =>
 test("an LED on a board pin with too small a resistor takes more than the pin is made for", () => {
   const pin = (ohms: string) => circuit({}, ['U1 ic ARDUINO-UNO', `R1 resistor ${ohms}`, 'D1 led red'], { P: 'U1.D13 R1.1', L: 'R1.2 D1.A', GND: 'D1.K U1.GND' });
   assert.deepEqual(said(pin('47'), 'LED_TOO_MUCH_CURRENT'), [
-    'warning: When U1 pin D13 is high, D1 gets more than 20 mA through R1 (47 Ω): more than the 20 mA the pins of U1 are made for, and more can damage U1. Use a resistor of 180 Ω or more.',
+    'warning: D1 takes over 20 mA, too much for a pin of U1. Make R1 180 Ω or more.',
   ]);
   // With 100 Ω the pin itself may keep it below that.
   silent(pin('100'), 'LED_TOO_MUCH_CURRENT');
@@ -238,17 +238,17 @@ test("an LED on a board pin with too small a resistor takes more than the pin is
 
 test('what to do is said with the mistake', () => {
   const buzzer = circuit({ V: 5, GND: 0 }, ['BZ1 ic AI-1223-TWT-5V-2-R'], { V: 'BZ1.-', GND: 'BZ1.+' });
-  assert.match(said(buzzer, 'BUZZER_REVERSED')[0], /Turn it round, its plus leg to the higher voltage\.$/);
+  assert.match(said(buzzer, 'BUZZER_REVERSED')[0], /Turn it round\.$/);
   const reversed = circuit({ V: 12, GND: 0 }, ['U1 ic LM7905CT', 'R1 resistor 1k'], { V: 'U1.IN', O: 'U1.OUT R1.1', GND: 'U1.GND R1.2' });
-  assert.match(said(reversed, 'REGULATOR_REVERSED')[0], /for a positive voltage, use a positive regulator\.$/);
+  assert.match(said(reversed, 'REGULATOR_REVERSED')[0], /U1 takes a negative voltage, not \+12 V\. Check its pins and its type\.$/);
   const ground = circuit({ V: 12, GND: 0 }, ['U1 ic LM7805CT'], { V: 'U1.IN', GND: 'U1.GND U1.OUT' });
-  assert.match(said(ground, 'SUPPLY_ON_OUTPUT')[0], /Pin 3 goes to what U1 powers, not to ground\.$/);
+  assert.match(said(ground, 'SUPPLY_ON_OUTPUT')[0], /U1 pin 3 \(OUT\) is an output\. Take it off ground\.$/);
   const over = circuit({ V: 9, GND: 0 }, ['U1 ic SN74HC00N'], { V: 'U1.VCC', GND: 'U1.GND' });
-  assert.match(said(over, 'CHIP_OVERVOLTAGE')[0], /Give it 2 to 6 V instead\.$/);
-  // An open TTL input reads high; a CMOS one floats.
+  assert.match(said(over, 'CHIP_OVERVOLTAGE')[0], /U1 gets 9 V\. Give it 2 to 6 V\.$/);
+  // An input a button leaves with no wire: the resistor goes to the side the button doesn't.
   const button = (chip: string) => circuit({ V: 5, GND: 0 }, [`U1 ic ${chip}`, 'S1 ic B3F-1000'], { V: 'U1.VCC U1.1B', GND: 'U1.GND S1.3', A: 'U1.1A S1.1', Y: 'U1.1Y' }, named({ Y: 'U1.1Y' }));
-  assert.match(said(button('SN74LS00N'), 'SWITCH_INPUT_FLOATING')[0], /a TTL input left like that reads as high, but picks up noise and may change by itself\./);
-  assert.match(said(button('SN74HC00N'), 'SWITCH_INPUT_FLOATING')[0], /a chip input left like that may read high or low\./);
+  assert.match(said(button('SN74LS00N'), 'SWITCH_INPUT_FLOATING')[0], /U1 pin 1 \(1A\) joins nothing while S1 is open\. Add 10 kΩ to the supply\.$/);
+  assert.match(said(button('SN74HC00N'), 'SWITCH_INPUT_FLOATING')[0], /U1 pin 1 \(1A\) joins nothing while S1 is open\. Add 10 kΩ to the supply\.$/);
 });
 
 test('dangers come first, then the parts in the order they are named', () => {

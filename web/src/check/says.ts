@@ -31,8 +31,8 @@ export function cardSays({ dangers, warnings, issues, armed }: Found): Says {
   return said.length ? { tone: dangers.length ? 'danger' : 'warning', line: said.join(', ') } : { tone: 'ready', line: 'Ready to build.' };
 }
 
-// A danger as short as it says what is wrong: all of it when it is short, or its first sentence. The
-// list has the rest.
+// A danger as the list says it. None the checks say is longer than this (core/test/messages.test.ts);
+// one that was would be cut after its first sentence, so that the card never covers the drawing.
 const SHORT = 90;
 export function shortly(message: string): string {
   if (message.length <= SHORT) return message;

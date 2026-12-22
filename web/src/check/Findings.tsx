@@ -73,11 +73,11 @@ export function FindingList({ findings, onPick }: { findings: Findings; onPick: 
   );
 }
 
-// Always under the findings: how they come about, and what can be done next.
+// Always under the findings: how they come about, in a few words, and what can be done next.
 export function CheckFoot({ circuit, onBreadboard, blocked }: { circuit: Circuit; onBreadboard: () => void; blocked?: string }) {
   return (
     <>
-      <p className="how-we-check">How we check: rules about parts and wires, from each part's datasheet. No simulation.</p>
+      <p className="how-we-check">Checked by rules, not by simulation.</p>
       <div className="actions check-actions">
         <div style={{ flex: 1 }}>
           {blocked && <div className="field-error">{blocked}</div>}

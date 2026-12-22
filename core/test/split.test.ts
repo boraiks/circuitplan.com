@@ -89,7 +89,7 @@ test('a resistor straight across the supply that would burn is a danger', () => 
   reading.nets.push({ label: 'U1(V+)', pins: [{ ref: 'RL' }] }, { label: 'GND', pins: [{ ref: 'RL' }] });
   const hot = electricalChecks(checkReading(reading, catalog).circuit, catalog).filter((c) => c.code === 'RESISTOR_HOT');
   assert.equal(hot.length, 1);
-  assert.match(hot[0].message, /12 V .* 1\.44 W/);
+  assert.match(hot[0].message, /^RL would turn 1\.44 W into heat\. Use a higher value or a 2 W one\.$/);
 });
 
 test('a wide picture stays wide, and symbols drawn close together get room', () => {

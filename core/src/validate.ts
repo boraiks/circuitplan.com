@@ -7,9 +7,8 @@ import { boardFed, withBoardPower } from './boards.ts';
 import type { Catalog } from './catalog.ts';
 import { CIRCUIT_FORMAT, GENERIC_PINS, parsePinRef } from './circuit.ts';
 import type { Circuit, Part } from './circuit.ts';
-import { pinsInWords } from './describe.ts';
 import { isGenericName, isUnnamed } from './devices.ts';
-import { listed } from './naming.ts';
+import { few, listed } from './naming.ts';
 import { isBeside } from './packages.ts';
 import { isGateName } from './symbols.ts';
 import { parseValue } from './values.ts';
@@ -38,6 +37,7 @@ export type IssueCode =
 
 export interface Issue {
   code: IssueCode;
+  // What is wrong, then what to do, as short as a check's (checks.ts).
   message: string;
   ref?: string;
   pin?: string;
@@ -58,6 +58,14 @@ function pinsOf(part: Part, catalog: PinCatalog): readonly string[] | undefined 
   return GENERIC_PINS[part.kind];
 }
 
+// As many of the part's pins as a short sentence holds.
+function noSuchPin(ref: string, pin: string, known: readonly string[]): string {
+  const say = (most: number) => `${ref} has no pin "${pin}". Its pins are ${most < known.length ? listed([...known.slice(0, most), `${known.length - most} more`]) : known.join(', ')}.`;
+  let most = known.length;
+  while (most > 1 && say(most).length > 90) most--;
+  return say(most);
+}
+
 export function validateCircuit(circuit: Circuit, catalog: PinCatalog): Issue[] {
   const issues: Issue[] = [];
 
@@ -68,7 +76,7 @@ export function validateCircuit(circuit: Circuit, catalog: PinCatalog): Issue[] 
   const parts = new Map<string, Part>();
   for (const part of circuit.parts) {
     if (parts.has(part.ref)) {
-      issues.push({ code: 'DUPLICATE_REF', ref: part.ref, message: `${part.ref} is used for more than one part.` });
+      issues.push({ code: 'DUPLICATE_REF', ref: part.ref, message: `Two parts are called ${part.ref}. Rename one.` });
       continue;
     }
     parts.set(part.ref, part);
@@ -94,13 +102,13 @@ export function validateCircuit(circuit: Circuit, catalog: PinCatalog): Issue[] 
   const pinToNet = new Map<string, string>();
   for (const net of circuit.nets) {
     if (netNames.has(net.name)) {
-      issues.push({ code: 'DUPLICATE_NET', net: net.name, message: `Net ${net.name} is defined twice.` });
+      issues.push({ code: 'DUPLICATE_NET', net: net.name, message: `Net ${net.name} is defined twice. Rename one.` });
     }
     netNames.add(net.name);
 
     const isSupply = circuit.supplies.some((s) => s.net === net.name);
     if (net.pins.length < 2 && !isSupply) {
-      issues.push({ code: 'NET_TOO_SMALL', net: net.name, message: `Net ${net.name} connects fewer than two pins.` });
+      issues.push({ code: 'NET_TOO_SMALL', net: net.name, message: `Net ${net.name} has fewer than two pins. Join it or remove it.` });
     }
 
     for (const text of net.pins) {
@@ -121,7 +129,7 @@ export function validateCircuit(circuit: Circuit, catalog: PinCatalog): Issue[] 
           net: net.name,
           ref: pinRef.ref,
           pin: pinRef.pin,
-          message: `${part.ref} has no pin "${pinRef.pin}". Its pins are ${known.join(', ')}.`,
+          message: noSuchPin(part.ref, pinRef.pin, known),
         });
         continue;
       }
@@ -132,7 +140,7 @@ export function validateCircuit(circuit: Circuit, catalog: PinCatalog): Issue[] 
           net: net.name,
           ref: pinRef.ref,
           pin: pinRef.pin,
-          message: `${text} is in both ${other} and ${net.name}.`,
+          message: `${text} is in both ${other} and ${net.name}. Keep one.`,
         });
       } else {
         pinToNet.set(text, net.name);
@@ -159,7 +167,7 @@ export function validateCircuit(circuit: Circuit, catalog: PinCatalog): Issue[] 
       // A battery gives its voltage only between two wires: a name at its leg (a meter drawn in
       // its lead, say) is not one.
       if (name !== undefined && part.kind === 'battery') {
-        issues.push({ code: 'UNCONNECTED_PIN', ref: part.ref, pin, message: `${part.ref} ${pin === '+' ? 'plus' : 'minus'} has no wire, only the name "${name}". Join it to the wire it goes on to.` });
+        issues.push({ code: 'UNCONNECTED_PIN', ref: part.ref, pin, message: `${part.ref} ${pin === '+' ? 'plus' : 'minus'} has only the name "${name}". Join it to a wire.` });
       } else if (name === undefined) {
         issues.push({ code: 'UNCONNECTED_PIN', ref: part.ref, pin, message: `${part.ref} pin ${pin} is not connected.` });
       }
@@ -173,7 +181,7 @@ export function validateCircuit(circuit: Circuit, catalog: PinCatalog): Issue[] 
     if (!generic) continue;
     const [a, b] = generic.map((pin) => pinToNet.get(`${part.ref}.${pin}`));
     if (a !== undefined && a === b) {
-      issues.push({ code: 'SHORTED_PART', ref: part.ref, net: a, message: `Both legs of ${part.ref} are on the same wire, so it does nothing. Check its wires.` });
+      issues.push({ code: 'SHORTED_PART', ref: part.ref, net: a, message: `Both legs of ${part.ref} are on one wire. Check its wires.` });
     }
   }
 
@@ -198,7 +206,7 @@ function boardIssues(c: Circuit, catalog: Catalog): Issue[] {
     issues.push({
       code: 'TOO_MANY_BOARDS',
       ref: beside[1].part.ref,
-      message: `${listed(beside.map((b) => `${b.part.ref} (${b.entry.partNumber})`))} each sit beside the breadboard, and there is room there for one. Remove one of them, or build them as two circuits.`,
+      message: `Only one board fits beside the breadboard, not ${few(beside.map((b) => b.part.ref))}. Remove ${beside.length > 2 ? 'the others' : 'one'}.`,
     });
   }
   const netOf = (pin: string) => c.nets.find((n) => n.pins.includes(pin))?.name;
@@ -216,13 +224,11 @@ function boardIssues(c: Circuit, catalog: Catalog): Issue[] {
       }
       if (onWires.size < 2) continue;
       const pins = [...onWires.values()];
-      const to = pinsInWords(c, catalog, pins.map((p) => `${part.ref}.${p}`)).map((w) => (w.to.length ? listed(w.to) : 'nothing else'));
-      const said = pins.map((p, i) => (i === 0 ? `${p} goes to ${to[i]}` : `${p} to ${to[i]}`));
       issues.push({
         code: 'BOARD_PINS_JOINED',
         ref: part.ref,
         pin: pins[0],
-        message: `${part.ref} pins ${listed(pins)} are joined inside the board, so they are one wire. Here ${said.slice(0, -1).join(', ')}, and ${said.at(-1)}. Put them on one wire, or use other pins.`,
+        message: `${part.ref} pins ${few(pins)} are joined inside the board. Put them on one wire.`,
       });
     }
   }
@@ -239,7 +245,7 @@ export function supplyIssues(drawn: Circuit, catalog: Catalog): Issue[] {
   const c = withBoardPower(drawn, catalog);
   if (c.parts.some((p) => p.kind === 'battery')) return boards;
   const fed = boardFed(c, catalog);
-  const say = (list: { volts: number }[]) => listed(list.map((s) => `${s.volts > 0 ? '+' : ''}${s.volts} V`));
+  const say = (list: { volts: number }[]) => few(list.map((s) => `${s.volts > 0 ? '+' : ''}${s.volts} V`));
   const pos = c.supplies
     .filter((s) => s.volts > 0)
     .sort((a, b) => b.volts - a.volts)
@@ -247,11 +253,11 @@ export function supplyIssues(drawn: Circuit, catalog: Catalog): Issue[] {
   const gnd = c.supplies.filter((s) => s.volts === 0);
   const neg = c.supplies.filter((s) => s.volts < 0);
   const issues: Issue[] = [...boards];
-  if (gnd.length === 0) issues.push({ code: 'NO_GROUND', message: 'Nothing goes to ground (0 V), and the board needs it. Wire what goes to 0 V on your schematic to ground.' });
-  if (gnd.length > 1) issues.push({ code: 'NO_GROUND', message: `${listed(gnd.map((s) => s.net))} are each ground (0 V), on wires that are not joined. Join them into one ground.` });
-  if (neg.length > 1) issues.push({ code: 'TOO_MANY_SUPPLIES', message: `The board has room for one minus supply, and this circuit has ${say(neg)}. Change it so it needs one of them.` });
+  if (gnd.length === 0) issues.push({ code: 'NO_GROUND', message: 'Nothing goes to ground. Join what is at 0 V to ground.' });
+  if (gnd.length > 1) issues.push({ code: 'NO_GROUND', message: `${few(gnd.map((s) => s.net))} are ${gnd.length > 2 ? 'all' : 'both'} ground (0 V). Join them.` });
+  if (neg.length > 1) issues.push({ code: 'TOO_MANY_SUPPLIES', message: `Only one minus supply fits, not ${say(neg)}. Remove one.` });
   else if (pos.length + neg.length > 2) {
-    issues.push({ code: 'TOO_MANY_SUPPLIES', message: `The board has room for two supplies besides ground, and this circuit has ${say([...pos, ...neg])}. Change it so it needs two of them: a regulator can make one voltage from another.` });
+    issues.push({ code: 'TOO_MANY_SUPPLIES', message: `Only two supplies fit, not ${say([...pos, ...neg])}. Make one with a regulator.` });
   }
   return issues;
 }

@@ -362,9 +362,8 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     }
     // Danger means a part could be damaged at power on: ask once more before building.
     if (checks.some((x) => x.severity === 'danger') && !dangerOk) {
-      setDangerOk(true);
-      const first = checks[0];
-      return setBlocked(first.code === 'MAINS' || first.code === 'HIGH_VOLTAGE' ? first.message : 'This could damage a part when the power goes on.');
+      setBlocked('');
+      return setDangerOk(true);
     }
     onBuild();
   };
@@ -555,7 +554,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           <div className="detail">
             {circuit.parts.length} {circuit.parts.length === 1 ? 'part' : 'parts'}, {connections} {connections === 1 ? 'connection' : 'connections'}
           </div>
-          {check && shared && <div className="detail">This is the drawing as it was sent. The findings are about this drawing.</div>}
+          {check && shared && <div className="detail">This is the drawing as it was sent.</div>}
         </div>
 
         {demo && (

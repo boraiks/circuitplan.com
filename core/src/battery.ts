@@ -71,8 +71,8 @@ export function batteryIssues(c: Circuit): Issue[] {
   const issues: Issue[] = [];
   const batteries = c.parts.filter(isBattery);
   for (const p of batteries) {
-    if (!p.value) issues.push({ code: 'MISSING_VALUE', ref: p.ref, message: `${p.ref} has no voltage. Give it the voltage written on your battery, such as 9V.` });
-    else if (!((batteryVolts(p.value) ?? 0) > 0)) issues.push({ code: 'BAD_VALUE', ref: p.ref, message: `${p.ref} value "${p.value}" can't be read. Write its voltage, such as 9V.` });
+    if (!p.value) issues.push({ code: 'MISSING_VALUE', ref: p.ref, message: `${p.ref} has no voltage. Give it one, such as 9V.` });
+    else if (!((batteryVolts(p.value) ?? 0) > 0)) issues.push({ code: 'BAD_VALUE', ref: p.ref, message: `${p.ref} value "${p.value}" can't be read. Write it like 9V.` });
   }
   if (issues.length) return issues;
   const sources = sourcesOf(c).filter((s) => s.plus !== s.minus);
@@ -81,9 +81,9 @@ export function batteryIssues(c: Circuit): Issue[] {
   for (const s of sources) {
     if (clash.includes(s.ref)) {
       const ends = [volts.get(s.plus), volts.get(s.minus)].map((v) => (v === undefined ? '?' : voltsText(v)));
-      issues.push({ code: 'BATTERY_CLASH', ref: s.ref, message: `${s.ref} is ${s.volts} V, but its plus and minus are on wires at ${ends[0]} and ${ends[1]}. Check its wires and its voltage.` });
+      issues.push({ code: 'BATTERY_CLASH', ref: s.ref, message: `${s.ref} is ${s.volts} V, but its wires are at ${ends[0]} and ${ends[1]}. Check them.` });
     } else if (!volts.has(s.plus)) {
-      issues.push({ code: 'LOOSE_BATTERY', ref: s.ref, message: `Nothing joins ${s.ref} to ground or to a supply. Check its wires.` });
+      issues.push({ code: 'LOOSE_BATTERY', ref: s.ref, message: `${s.ref} isn't joined to ground or a supply. Check its wires.` });
     }
   }
   return issues;

@@ -129,7 +129,7 @@ test('5 V on a GPIO is too much for the Pico, and VSYS takes 1.8 to 5.5 V', () =
   );
   const checks = electricalChecks(nine, catalog);
   assert.deepEqual(checks.map((x) => x.code), ['BOARD_VIN']);
-  assert.equal(checks[0].message, 'U1 pin VSYS takes 1.8 to 5.5 V, and this circuit gives it +9 V.');
+  assert.equal(checks[0].message, 'U1 pin VSYS takes 1.8 to 5.5 V and gets 9 V. Change the supply.');
 
   // 3V3_EN is pulled up to VSYS on the board, so 5 V on it is no harm.
   const enable = circuit(
@@ -164,7 +164,7 @@ test('its seven GND pins are one, AGND is a ground of its own', () => {
   assert.ok(verifyPlacement(others, catalog, placeCircuit(others, catalog)).some((e) => e.code === 'SHORT'));
   assert.deepEqual(
     supplyIssues(others, catalog).map((i) => i.message),
-    ['U1 pins GND2 and GND5 are joined inside the board, so they are one wire. Here GND2 goes to D1 cathode, and GND5 to U1 GP14. Put them on one wire, or use other pins.'],
+    ['U1 pins GND2 and GND5 are joined inside the board. Put them on one wire.'],
   );
   const entry = catalog.entry('RPI-PICO')!;
   assert.equal(entry.pins.filter((p) => p.joined === 'GND').length, 6);

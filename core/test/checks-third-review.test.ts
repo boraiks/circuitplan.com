@@ -66,18 +66,18 @@ test('A1: a spare gate whose output stays at the other rail shorts the supply al
   assert.equal(nand.length, 3);
   assert.equal(
     nand[0],
-    'danger: U1 pin 6 (2Y) is an output, and it goes straight to ground. Its inputs are all on the supply or ground, so it stays high and shorts the supply through U1 all the time the power is on, which can burn it out. Leave the output of a spare gate with no wire.',
+    'danger: U1 pin 6 (2Y) is an output on ground. Leave it with no wire.',
   );
   assert.equal(found(spare('SN74HC02N', { GND: 'U1.2A U1.2B U1.2Y' }, { a: '1A', b: '1B', y: '1Y' }), 'OUTPUT_ON_SUPPLY').filter((r) => r.severity === 'danger').length, 1);
   // An inverter with its input on 0 V gives the supply.
   assert.equal(found(spare('SN74HC04N', { GND: 'U1.2A U1.2Y' }, { a: '1A', b: '', y: '1Y' }), 'OUTPUT_ON_SUPPLY').length, 1);
   // An AND with its inputs on the supply, its output on ground.
-  assert.match(said(spare('SN74HC08N', { VCC: 'U1.2A U1.2B', GND: 'U1.2Y' }), 'OUTPUT_ON_SUPPLY')[0], /^danger: .*stays high and shorts the supply/);
+  assert.match(said(spare('SN74HC08N', { VCC: 'U1.2A U1.2B', GND: 'U1.2Y' }), 'OUTPUT_ON_SUPPLY')[0], /^danger: U1 pin 6 \(2Y\) is an output on ground\. Leave it with no wire\.$/);
   // An XOR with one input on each rail gives the supply.
   assert.equal(found(spare('SN74HC86N', { VCC: 'U1.2A', GND: 'U1.2B U1.2Y' }), 'OUTPUT_ON_SUPPLY').length, 1);
   // A gate driven from elsewhere still shorts each time it goes the other way.
   const driven = circuit({ VCC: 5, GND: 0 }, ['U1 ic SN74HC08N', 'R1 resistor 10k'], { VCC: 'U1.VCC R1.1', GND: 'U1.GND U1.1Y', A: 'R1.2 U1.1A U1.1B' });
-  assert.match(said(driven, 'OUTPUT_ON_SUPPLY')[0], /Each time it goes high it shorts the supply/);
+  assert.match(said(driven, 'OUTPUT_ON_SUPPLY')[0], /is an output on ground\. Give it its own wire\.$/);
 });
 
 test('A4: a PNP pass transistor making a +5 V rail from +12 V is no short across the supply', () => {
@@ -117,7 +117,7 @@ test('A5: display segments through a resistor network we do not know are not cal
   const said = found(bare, 'DISPLAY_NO_RESISTOR');
   assert.deepEqual(
     said.map((r) => r.message),
-    ['DS1 has no resistor on segments a, b and c. Every segment needs one to limit the current.'],
+    ['DS1 has no resistor on segments a, b and c. Add one to each.'],
   );
   assert.equal(said[0].sure, undefined);
   // Through a transistor, which may be wired to set the current, it can't be sure.
@@ -125,7 +125,7 @@ test('A5: display segments through a resistor network we do not know are not cal
   const unsure = found(driven, 'DISPLAY_NO_RESISTOR');
   assert.equal(unsure.length, 1);
   assert.equal(unsure[0].sure, false);
-  assert.match(unsure[0].message, /^DS1 has no resistor on segments a and b, only Q1\. If it only switches the segments on, every segment needs a resistor/);
+  assert.match(unsure[0].message, /^DS1 may need resistors on segments a and b: Q1 may not limit them\.$/);
 });
 
 test('A6: an LED colour inside a longer value is the colour', () => {
@@ -138,18 +138,18 @@ test('A6: an LED colour inside a longer value is the colour', () => {
   for (const value of ['white', 'white led', 'blue led', 'led blue', '5mm white', 'Warm White LED', 'UV led']) {
     assert.deepEqual(found(lamp(value), 'LED_TOO_MUCH_CURRENT'), [], value);
   }
-  // A red one about 1.8 V.
-  assert.match(said(lamp('red led'), 'LED_TOO_MUCH_CURRENT')[0], /less about 1\.8 V for the LED/);
-  assert.match(said(lamp('green (pure)'), 'LED_TOO_MUCH_CURRENT')[0], /less about 2\.1 V for the LED/);
+  // A red one about 1.8 V, so about 35 mA; a green one 2.1 V, 32 mA; one of any colour 2 V, 33 mA.
+  assert.match(said(lamp('red led'), 'LED_TOO_MUCH_CURRENT')[0], /about 35 mA\. Make R1 180 Ω/);
+  assert.match(said(lamp('green (pure)'), 'LED_TOO_MUCH_CURRENT')[0], /about 32 mA\. Make R1 150 Ω/);
   // An RGB LED, or a value with words of colours that need different voltages, may be any colour.
   for (const value of ['rgb', 'red/green', 'bicolour red green', 'light']) {
-    assert.match(said(lamp(value), 'LED_TOO_MUCH_CURRENT')[0], /less about 2 V for the LED/, value);
+    assert.match(said(lamp(value), 'LED_TOO_MUCH_CURRENT')[0], /about 33 mA\. Make R1 150 Ω/, value);
   }
   // An infrared one in a longer value is not judged by sight.
   assert.deepEqual(found(lamp('IR LED 940nm', '10'), 'LED_TOO_MUCH_CURRENT'), []);
   assert.deepEqual(found(lamp('infra-red', '10'), 'LED_TOO_MUCH_CURRENT'), []);
   // A value that is a word JavaScript objects have is no colour.
-  assert.match(said(lamp('constructor'), 'LED_TOO_MUCH_CURRENT')[0], /less about 2 V for the LED/);
+  assert.match(said(lamp('constructor'), 'LED_TOO_MUCH_CURRENT')[0], /about 33 mA\. Make R1 150 Ω/);
 });
 
 test('A7: an LED fed by a current mirror needs no resistor; through a switching transistor it is a question', () => {
@@ -165,14 +165,14 @@ test('A7: an LED fed by a current mirror needs no resistor; through a switching 
   assert.equal(r[0].sure, false);
   assert.equal(
     r[0].message,
-    'D1 has no resistor in series to limit its current, only Q1. If Q1 only switches it on, it needs a resistor; if it is wired to set the current, as a current source is, it needs none.',
+    'D1 may need a resistor: Q1 may not limit its current.',
   );
   // Straight from an output, with nothing else in its path, it is certain.
   const output = circuit({ VCC: 5, GND: 0 }, ['U1 ic SN74HC04N', 'D1 led red'], { VCC: 'U1.VCC D1.A', GND: 'U1.GND', K: 'D1.K U1.1Y', IN: 'U1.1A' }, { terminals: [{ name: 'IN', pin: 'U1.1A' }] });
   const sure = found(output, 'LED_NO_RESISTOR');
   assert.equal(sure.length, 1);
   assert.equal(sure[0].sure, undefined);
-  assert.equal(sure[0].message, 'D1 has no resistor in series with it to limit its current. Most LEDs need one.');
+  assert.equal(sure[0].message, 'D1 has no resistor. Most LEDs need one.');
 });
 
 test('B1: two regulators on one wire are said, the same whichever is listed first', () => {
@@ -183,13 +183,13 @@ test('B1: two regulators on one wire are said, the same whichever is listed firs
   assert.deepEqual(
     one.map((r) => `${r.severity} ${r.code} ${r.refs}: ${r.message}`),
     [
-      "warning REGULATORS_JOINED U1,U2: U1 (LM7805CT, +5 V) and U2 (LM7812CT, +12 V) have their outputs on one wire. Each tries to hold that wire at its own voltage, so they work against each other, and what the wire feeds doesn't get the voltage it is meant to. Give each regulator an output wire of its own, or use only one.",
+      'warning REGULATORS_JOINED U1,U2: U1 (+5 V) and U2 (+12 V) share one output wire. Give each its own.',
     ],
   );
   // Two of the same voltage agree on it, and what they feed is worked out from it.
   const same = circuit({ V9: 9, GND: 0 }, ['U1 ic LM7805CT', 'U2 ic LM7805CT', 'R1 resistor 47', 'D1 led red'], { V9: 'U1.IN U2.IN', GND: 'U1.GND U2.GND D1.K', OUT: 'U1.OUT U2.OUT R1.1', L: 'R1.2 D1.A' });
   assert.deepEqual(found(same, 'REGULATORS_JOINED'), []);
-  assert.match(said(same, 'LED_TOO_MUCH_CURRENT')[0], /: 5 V, less about 1\.8 V/);
+  assert.match(said(same, 'LED_TOO_MUCH_CURRENT')[0], /about 54 mA .*Make R1 180 Ω/);
 });
 
 test('B2: a buzzer the wrong way round has a code of its own', () => {
@@ -208,11 +208,11 @@ test('B3: a diode in a row across a relay coil that faces the wrong way is said 
     circuit({ V5: 5, GND: 0 }, ['Q1 ic BC547', 'R1 resistor 1k', 'K1 ic G5V-2', 'D1 diode 1N4148', 'R2 resistor 100'], { V5: 'K1.COIL1 R2.1', X: `R2.2 D1.${anode}`, CL: `K1.COIL2 D1.${cathode} Q1.C`, IN: 'R1.1', B: 'R1.2 Q1.B', GND: 'Q1.E' }, { terminals: [{ name: 'IN', pin: 'R1.1' }] });
   assert.deepEqual(checks(relay('K', 'A')), []);
   assert.deepEqual(said(relay('A', 'K'), 'RELAY_NO_DIODE'), [
-    'warning: D1, in a row across the coil of K1, faces the wrong way, so it doesn\'t take the spike. When the coil turns off it gives a high voltage spike that can break Q1, the transistor that drives it. Turn D1 round: its stripe goes on the side towards plus.',
+    'warning: D1 across K1 faces the wrong way. Turn it round.',
   ]);
   // With no diode at all, that is what is said.
   const none = circuit({ V5: 5, GND: 0 }, ['Q1 ic BC547', 'R1 resistor 1k', 'K1 ic G5V-2'], { V5: 'K1.COIL1', CL: 'K1.COIL2 Q1.C', IN: 'R1.1', B: 'R1.2 Q1.B', GND: 'Q1.E' }, { terminals: [{ name: 'IN', pin: 'R1.1' }] });
-  assert.match(said(none, 'RELAY_NO_DIODE')[0], /^warning: K1 has no diode across its coil\./);
+  assert.match(said(none, 'RELAY_NO_DIODE')[0], /^warning: The coil of K1 can break Q1\. Add a diode/);
 });
 
 test('a supply of no finite voltage is left out, never said as Infinity or NaN', () => {
@@ -273,7 +273,7 @@ test('datasheets: a zener with no resistor is judged within its 5 % tolerance', 
   // 5.1 V may be as little as 4.85 V, below 5 V.
   assert.deepEqual(severity(across(5, '5V1')), ['warning']);
   assert.deepEqual(said(across(5, '5V1'), 'ZENER_NO_RESISTOR'), [
-    'warning: Z1 goes straight across 5 V with no resistor in series. A 5.1 V zener may be anywhere from 4.85 to 5.36 V, so it may conduct here, and with nothing to limit it, take too much current. Put a resistor in series with it.',
+    'warning: Z1 (5.1 V) is across 5 V and may conduct. Add a resistor in series.',
   ]);
   // 5.6 V is at least 5.32 V: on 5 V it never conducts.
   assert.deepEqual(severity(across(5, '5V6')), []);

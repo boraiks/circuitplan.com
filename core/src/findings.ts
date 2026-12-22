@@ -170,19 +170,19 @@ export function findingsOf(circuit: Circuit, catalog: Catalog, checks: CheckResu
 }
 
 // What the checks could not look at: a chip we have no datasheet for, a supply with no voltage, a
-// part with no value.
+// part with no value. Shown under "Not checked", so only the reason is said.
 export function notChecked(circuit: Circuit, catalog: Catalog, issues: Issue[], options: FindingsOptions = {}): Unchecked[] {
   const out: Unchecked[] = [];
   for (const p of [...circuit.parts].sort((a, b) => compareRefs(a.ref, b.ref))) {
     if (p.kind !== 'ic' || (p.part && catalog.entry(p.part))) continue;
     // As validate.ts tells them apart: "transistor", "relay" or a gate's name is no part number.
     const named = !!p.part && !isUnnamed(p.part) && !isGenericName(p.part) && !isGateName(p.part);
-    out.push({ ref: p.ref, message: named ? `${p.ref} (${p.part}) isn't in our parts list, so we couldn't check it.` : `${p.ref} has no part number, so we couldn't check it.` });
+    out.push({ ref: p.ref, message: named ? `${p.ref} (${p.part}) isn't in our parts list.` : `${p.ref} has no part number.` });
   }
   for (const ref of unreadZeners(circuit, catalog).sort(compareRefs)) {
-    out.push({ ref, message: `${ref} has no zener voltage we can read, so we couldn't check whether it takes too much current.` });
+    out.push({ ref, message: `${ref} has no zener voltage we can read.` });
   }
-  for (const name of options.unknownSupplies ?? []) out.push({ message: `${name} has no voltage on the schematic, so we couldn't check what it powers.` });
+  for (const name of options.unknownSupplies ?? []) out.push({ message: `${name} has no voltage on the schematic.` });
   // Powered as the checks see it: by a supply of some volts, a battery, or a controller board,
   // whose pins hold their wires at its own voltages.
   const board = withBoardPower(circuit, catalog);
@@ -190,12 +190,12 @@ export function notChecked(circuit: Circuit, catalog: Catalog, issues: Issue[], 
     board.supplies.some((s) => s.volts !== 0 && Number.isFinite(s.volts)) ||
     circuit.parts.some((p) => p.kind === 'battery' && p.value) ||
     circuit.parts.some((p) => isController(p.part ? catalog.entry(p.part) : undefined) && circuit.nets.some((n) => n.pins.some((x) => x.startsWith(`${p.ref}.`))));
-  if (circuit.parts.length > 0 && !powered && !(options.unknownSupplies ?? []).length) out.push({ message: "The circuit has no supply voltage, so we couldn't check voltages or currents." });
+  if (circuit.parts.length > 0 && !powered && !(options.unknownSupplies ?? []).length) out.push({ message: 'The circuit has no supply voltage.' });
   const said = new Set<string>();
   for (const i of issues.filter((x) => (x.code === 'MISSING_VALUE' || x.code === 'BAD_VALUE') && x.ref)) {
     if (said.has(i.ref!)) continue;
     said.add(i.ref!);
-    out.push({ ref: i.ref, message: i.code === 'MISSING_VALUE' ? `${i.ref} has no value, so we couldn't check it fully.` : `We can't read the value of ${i.ref}, so we couldn't check it fully.` });
+    out.push({ ref: i.ref, message: i.code === 'MISSING_VALUE' ? `${i.ref} has no value.` : `We can't read the value of ${i.ref}.` });
   }
   return out;
 }

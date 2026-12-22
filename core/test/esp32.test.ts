@@ -139,7 +139,7 @@ test("its 3.3 V pin feeds the rail, and its GPIOs take no more than 3.6 V", () =
   assert.equal(over.length, 1);
   assert.equal(
     over[0].message,
-    'U1 pin GPIO4 takes at most 3.6 V, and here it is on +5 V. That can damage the board; its pins work at 3.3 V. Join it to 3.3 V instead, or bring a 5 V signal down with two resistors as a divider, or a level shifter.',
+    'U1 pin GPIO4 takes at most 3.6 V and is on +5 V. Use 3.3 V.',
   );
 });
 
@@ -147,6 +147,6 @@ test("the DevKitC's flash memory pins are not for wires", () => {
   const c = blink('ESP32-DEVKITC', 'GPIO6');
   const found = electricalChecks(c, catalog).filter((x) => x.code === 'BOARD_RESERVED_PIN');
   assert.equal(found.length, 1);
-  assert.match(found[0].message, /^U1 pin GPIO6 is wired to the board's flash memory/);
+  assert.match(found[0].message, /^U1 pin GPIO6 is for the board's own memory/);
   assert.deepEqual(electricalChecks(blink('ESP32-DEVKITC', 'GPIO16'), catalog), []);
 });

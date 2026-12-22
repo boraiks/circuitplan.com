@@ -44,11 +44,11 @@ test('an analog multiplexer on a split supply is measured from its own ground', 
   const mux = (vcc: number, vee: number) =>
     circuit({ VCC: vcc, VEE: vee, GND: 0 }, ['U1 ic CD74HC4051E'], { VCC: 'U1.VCC', VEE: 'U1.VEE', GND: "U1.GND U1.E' U1.S0 U1.S1 U1.S2" });
   silent(mux(5, -5), 'CHIP_OVERVOLTAGE', 'CHIP_UNDERVOLTAGE', 'CHIP_SUPPLY_REVERSED', 'INPUT_FLOATING');
-  assert.deepEqual(said(mux(9, 0), 'CHIP_OVERVOLTAGE'), ['danger: U1 (CD74HC4051E) is rated for 2 to 6 V from VCC to GND, and this circuit gives it 9 V. Give it 2 to 6 V instead.']);
+  assert.deepEqual(said(mux(9, 0), 'CHIP_OVERVOLTAGE'), ['danger: U1 gets 9 V from VCC to GND. Give it 2 to 6 V.']);
   // A CD4051's 20 V is from VDD to VEE: on ±12 V it gets 24 V.
   const cmos = (volts: number) => circuit({ VDD: volts, VEE: -volts, GND: 0 }, ['U1 ic CD4051BE'], { VDD: 'U1.VDD', VEE: 'U1.VEE', GND: 'U1.VSS U1.INH U1.A U1.B U1.C' });
   silent(cmos(5), 'CHIP_OVERVOLTAGE');
-  assert.deepEqual(said(cmos(12), 'CHIP_OVERVOLTAGE'), ['danger: U1 (CD4051BE) is rated for 3 to 20 V from VDD to VEE, and this circuit gives it 24 V. Give it 3 to 20 V instead.']);
+  assert.deepEqual(said(cmos(12), 'CHIP_OVERVOLTAGE'), ['danger: U1 gets 24 V from VDD to VEE. Give it 3 to 20 V.']);
   // An op-amp has no ground pin: from V+ to V- as before.
   const amp = circuit({ VP: 22, VN: -22, GND: 0 }, ['U1 ic TL072CP'], { VP: 'U1.VCC+', VN: 'U1.VCC-', GND: 'U1.1IN+ U1.1IN- U1.2IN+ U1.2IN-' });
   assert.equal(found(amp, 'CHIP_OVERVOLTAGE').length, 1);
@@ -69,7 +69,7 @@ test('a relay on an emitter or source follower is not said to get the whole supp
   silent(source, 'RELAY_COIL_VOLTAGE', 'RELAY_DIODE_REVERSED');
   // A PNP switching the coil to the upper rail does give it the whole supply.
   const high = circuit({ V12: 12, GND: 0 }, ['K1 ic G5V-2', 'Q1 ic BC557', 'D1 diode 1N4148', 'R1 resistor 1k'], { V12: 'Q1.E', C: 'Q1.C K1.COIL1 D1.K', GND: 'K1.COIL2 D1.A', B: 'Q1.B R1.2', IN: 'R1.1' }, { terminals: [{ name: 'IN', pin: 'R1.1' }] });
-  assert.deepEqual(said(high, 'RELAY_COIL_VOLTAGE'), ['danger: The coil of K1 (G5V-2 DC5) takes at most 6 V, and this circuit gives it 12 V when Q1 turns on. Use a relay with a 12 V coil.']);
+  assert.deepEqual(said(high, 'RELAY_COIL_VOLTAGE'), ['danger: K1 (G5V-2 DC5) takes at most 6 V and gets 12 V. Use a 12 V relay.']);
 });
 
 test('an LED on a bipolar 555 output is worked out with what the output loses when high', () => {
@@ -80,7 +80,7 @@ test('an LED on a bipolar 555 output is worked out with what the output loses wh
   silent(astable(['R3 resistor 220', 'D1 led red'], { OUT: 'U1.OUT R3.1', L: 'R3.2 D1.A', GND: 'D1.K' }, 9), 'LED_TOO_MUCH_CURRENT');
   // (9 - 1.5 - 3.2 + 0.4) V / (100 + 20) Ω = about 39 mA; 4.3 V / 20 mA = 215 Ω, so 220 Ω.
   assert.deepEqual(said(astable(['R3 resistor 100', 'D1 led white'], { OUT: 'U1.OUT R3.1', L: 'R3.2 D1.A', GND: 'D1.K' }), 'LED_TOO_MUCH_CURRENT'), [
-    'warning: When U1 pin 3 (OUT) is high, D1 can get about 39 mA: about 7.5 V from the output, less about 3.2 V for the LED, across R3 (100 Ω). An LED is made for about 20 mA, and more wears it out fast. A resistor of 220 Ω or more is safer.',
+    'warning: D1 can get about 39 mA. Make R3 220 Ω or more.',
   ]);
   // Sinking, the low output loses next to nothing: (9 - 1.8 + 0.4) V / (150 + 20) Ω = about 45 mA.
   assert.equal(found(astable(['R3 resistor 150', 'D1 led red'], { VCC: 'R3.1', L: 'R3.2 D1.A', OUT: 'U1.OUT D1.K' }), 'LED_TOO_MUCH_CURRENT').length, 1);
@@ -103,7 +103,7 @@ test('an LED is said to stay dark only below the least voltage of its colour', (
   silent(lamp(3, '22', 'white'), 'LED_TOO_LITTLE_VOLTAGE');
   silent(lamp(3, '10', 'blue'), 'LED_TOO_LITTLE_VOLTAGE');
   assert.deepEqual(said(lamp(2.4, '10', 'white'), 'LED_TOO_LITTLE_VOLTAGE'), [
-    'warning: D1, a white LED, needs about 2.5 V before it lights at all, and this circuit gives it 2.4 V at most. It will stay dark, or glow only very faintly.',
+    'warning: D1 gets 2.4 V at most and needs about 2.5 V. Check its supply.',
   ]);
   // Red from about 1.6 V.
   silent(lamp(1.7, '10', 'red'), 'LED_TOO_LITTLE_VOLTAGE');
@@ -116,7 +116,7 @@ test('a ULN2803 COMMON pin needs no wire unless a coil is on its outputs', () =>
   // A relay: said once, as the diode it needs.
   const relay = electricalChecks(driver(['K1 ic G5V-2'], { VCC: 'K1.COIL1', C: 'K1.COIL2 U1.OUT1' }), catalog).filter((r) => r.code === 'PIN_OPEN' || r.code === 'RELAY_NO_DIODE');
   assert.deepEqual(relay.map((r) => r.code), ['RELAY_NO_DIODE']);
-  assert.match(relay[0].message, /U1 has that diode inside: wire its pin 10 \(COMMON\) to the supply of the coil\.$/);
+  assert.match(relay[0].message, /^The coil of K1 can break U1\. Wire U1 pin 10 \(COMMON\) to the coil's supply\.$/);
   // A motor coil.
   assert.equal(found(driver(['L1 inductor'], { VCC: 'L1.1', C: 'L1.2 U1.OUT1' }), 'PIN_OPEN').length, 1);
 });
@@ -126,10 +126,10 @@ test('a relay switched by a plain switch is not said to break a transistor', () 
   silent(switched, 'RELAY_NO_DIODE');
   const transistor = circuit({ VCC: 5, GND: 0 }, ['K1 ic G5V-2', 'Q1 ic BC547', 'R1 resistor 1k'], { VCC: 'K1.COIL1', C: 'K1.COIL2 Q1.C', B: 'Q1.B R1.2', GND: 'Q1.E' }, { terminals: [{ name: 'IN', pin: 'R1.1' }] });
   assert.deepEqual(said(transistor, 'RELAY_NO_DIODE'), [
-    'warning: K1 has no diode across its coil. When the coil turns off it gives a high voltage spike that can break Q1, the transistor that drives it. Put a diode such as a 1N4148 across the coil, its stripe on the side towards plus.',
+    'warning: The coil of K1 can break Q1. Add a diode across it, stripe to plus.',
   ]);
   const timer = astable(['K1 ic G5V-2'], { OUT: 'U1.OUT K1.COIL1', GND: 'K1.COIL2' }, 5);
-  assert.match(said(timer, 'RELAY_NO_DIODE')[0], /that can break U1, the chip that drives it\./);
+  assert.match(said(timer, 'RELAY_NO_DIODE')[0], /can break U1\. Add a diode/);
 });
 
 test('the inputs of a timer held in reset or not used at all need no wire', () => {
@@ -146,37 +146,37 @@ test('the inputs of a timer held in reset or not used at all need no wire', () =
   silent(half('none'), 'INPUT_FLOATING');
   // Its output used, with RESET high: its open TRIG and THRES are told.
   const used = half('VCC', { O2: 'U1.2OUT R3.1', L: 'R3.2 D1.A' });
-  assert.deepEqual(found(used, 'INPUT_FLOATING').map((r) => r.message.split(' is ')[0]), ['U1 pin 8 (2TRIG)', 'U1 pin 12 (2THRES)']);
+  assert.deepEqual(found(used, 'INPUT_FLOATING').map((r) => r.message.split(' has ')[0]), ['U1 pin 8 (2TRIG)', 'U1 pin 12 (2THRES)']);
 });
 
 test('no resistor value is given where it can not be worked out', () => {
   const two = (volts: number, ohms: string, a: string, b: string) => circuit({ VCC: volts, GND: 0 }, [`R1 resistor ${ohms}`, `D1 led ${a}`, `D2 led ${b}`], { VCC: 'R1.1', L: 'R1.2 D1.A', M: 'D1.K D2.A', GND: 'D2.K' });
   assert.deepEqual(said(two(3.3, '10k', 'red', 'red'), 'LED_TOO_LITTLE_CURRENT'), [
-    'warning: D1 and D2 get less than 0.1 mA through R1 (10 kΩ): together they need about 3.6 V, more than the 3.3 V there is. They will look off, or glow only very faintly. Use fewer LEDs in the row, or a higher supply.',
+    'warning: D1 and D2 get less than 0.1 mA. Use fewer LEDs or a higher supply.',
   ]);
   assert.deepEqual(said(two(5, '47k', 'red', 'white'), 'LED_TOO_LITTLE_CURRENT'), [
-    'warning: D1 and D2 get less than 0.1 mA through R1 (47 kΩ): together they need about 5 V, all of the 5 V there is. They will look off, or glow only very faintly. Use fewer LEDs in the row, or a higher supply.',
+    'warning: D1 and D2 get less than 0.1 mA. Use fewer LEDs or a higher supply.',
   ]);
   // With so little left over, how much flows depends on the LEDs: nothing is said about too much.
   silent(two(3.3, '100', 'red', 'red'), 'LED_TOO_MUCH_CURRENT', 'LED_TOO_LITTLE_CURRENT');
   const pico = circuit({}, ['U1 ic RPI-PICO', 'R1 resistor 100k', 'D1 led white'], { P: 'U1.GP15 R1.1', L: 'R1.2 D1.A', GND: 'D1.K U1.GND' });
   assert.deepEqual(said(pico, 'LED_TOO_LITTLE_CURRENT'), [
-    'warning: When U1 pin GP15 is high, D1 gets less than 0.1 mA through R1 (100 kΩ): it needs about 3.2 V of the 3.3 V there is, which leaves little for a resistor. It will look off, or glow only very faintly. To light it, drive it through a transistor from a higher supply.',
+    'warning: D1 gets less than 0.1 mA. Use a transistor and a higher supply.',
   ]);
   // With enough to spare, the value is given.
   assert.deepEqual(said(lamp(5, '47k', 'red'), 'LED_TOO_LITTLE_CURRENT'), [
-    'warning: D1 gets less than 0.1 mA: 5 V, less about 1.8 V for the LED, across R1 (47 kΩ). It will look off, or glow only very faintly. A resistor of 330 Ω gives about 10 mA.',
+    'warning: D1 gets less than 0.1 mA. Make R1 about 330 Ω.',
   ]);
 });
 
 test('no current is promised from an output that can not give it', () => {
   const chaser = circuit({ VDD: 5, GND: 0 }, ['U1 ic CD4017BE', 'R1 resistor 47k', 'D1 led red'], { VDD: 'U1.VDD', GND: 'U1.VSS U1.RESET U1.CLOCK~INHIBIT D1.K', CLK: 'U1.CLOCK', Q0: 'U1.Q0 R1.1', L: 'R1.2 D1.A' }, { terminals: [{ name: 'CLK', pin: 'U1.CLOCK' }] });
   assert.deepEqual(said(chaser, 'LED_TOO_LITTLE_CURRENT'), [
-    'warning: When U1 pin 3 (Q0) is high, D1 gets less than 0.1 mA: 5 V, less about 1.8 V for the LED, across R1 (47 kΩ). It will look off, or glow only very faintly. A smaller resistor makes it brighter, but U1 pin 3 (Q0) gives only a little current: to light an LED well, drive it through a transistor.',
+    'warning: D1 gets less than 0.1 mA. Use a transistor to light it well.',
   ]);
   // A board's pin gives 20 mA.
   const uno = circuit({}, ['U1 ic ARDUINO-UNO', 'R1 resistor 100k', 'D1 led red'], { P: 'U1.D13 R1.1', L: 'R1.2 D1.A', GND: 'D1.K U1.GND' });
-  assert.match(said(uno, 'LED_TOO_LITTLE_CURRENT')[0], /A resistor of 330 Ω gives about 10 mA\.$/);
+  assert.match(said(uno, 'LED_TOO_LITTLE_CURRENT')[0], /Make R1 about 330 Ω\.$/);
 });
 
 test('every number said is rounded, and none is missing', () => {
@@ -230,13 +230,13 @@ test('every number said is rounded, and none is missing', () => {
 test('a relay or buzzer that no usual part suits says so, not a voltage nobody sells', () => {
   const rails = { V5: 5, V3: 3.3, GND: 0 };
   assert.deepEqual(said(circuit(rails, ['K1 ic G5V-2', 'D1 diode'], { V5: 'K1.COIL1 D1.K', V3: 'K1.COIL2 D1.A' }), 'RELAY_COIL_VOLTAGE'), [
-    'warning: The coil of K1 (G5V-2 DC5) needs at least 3.75 V to switch, and this circuit gives it 1.7 V. No usual relay is made for 1.7 V: check the supply, or the relay.',
+    'warning: K1 (G5V-2 DC5) needs at least 3.75 V and gets 1.7 V. Check the supply.',
   ]);
   assert.deepEqual(said(circuit(rails, ['BZ1 ic AI-1223-TWT-5V-2-R'], { V5: 'BZ1.+', V3: 'BZ1.-' }), 'BUZZER_VOLTAGE'), [
-    'warning: BZ1 (AI-1223-TWT-5V-2-R) needs at least 3 V, and this circuit gives it 1.7 V. No usual buzzer is made for 1.7 V: check the supply, or the buzzer.',
+    'warning: BZ1 (AI-1223-TWT-5V-2-R) needs at least 3 V and gets 1.7 V. Check the supply.',
   ]);
   assert.deepEqual(said(circuit({ VCC: 12, GND: 0 }, ['BZ1 ic AI-1223-TWT-5V-2-R'], { VCC: 'BZ1.+', GND: 'BZ1.-' }), 'BUZZER_VOLTAGE'), [
-    'danger: BZ1 (AI-1223-TWT-5V-2-R) takes 3 to 7 V, and this circuit gives it 12 V. Use a buzzer made for 12 V.',
+    'danger: BZ1 (AI-1223-TWT-5V-2-R) takes at most 7 V and gets 12 V. Use a 12 V buzzer.',
   ]);
 });
 
@@ -250,16 +250,16 @@ test('one LED straight on a supply too low to hurt it is not said to burn out', 
   assert.deepEqual(electricalChecks(straight({ V5: 5, V3: 3.3, GND: 0 }, 'red', 'V5', 'V3'), catalog), []);
   assert.deepEqual(electricalChecks(straight({ VCC: 3, GND: 0 }, 'white'), catalog), []);
   assert.deepEqual(said(straight({ VCC: 2.2, GND: 0 }, 'red'), 'LED_ACROSS_SUPPLY'), [
-    'warning: D1 goes straight from +2.2 V to 0 V, with no resistor in series. It needs about 1.8 V, so the current can be far too big. Put a resistor in series with it.',
+    'warning: D1 has no resistor and may get too much current. Add one.',
   ]);
   assert.deepEqual(said(straight({ VCC: 5, GND: 0 }, 'red'), 'LED_ACROSS_SUPPLY'), [
-    'danger: D1 goes straight from +5 V to 0 V, with no resistor in series. It needs about 1.8 V, so a current far too big flows and it can burn out. Put a resistor in series with it.',
+    'danger: D1 has no resistor. Add one in series.',
   ]);
 });
 
 test('LEDs in a row with no resistor are told once', () => {
   const row = circuit({ VCC: 9, GND: 0 }, ['D1 led white', 'D2 led white', 'D3 led white'], { VCC: 'D1.A', M: 'D1.K D2.A', N: 'D2.K D3.A', GND: 'D3.K' });
-  assert.deepEqual(said(row, 'LED_NO_RESISTOR'), ['warning: D1, D2 and D3 are in a row with no resistor in series to limit their current. Most LEDs need one.']);
+  assert.deepEqual(said(row, 'LED_NO_RESISTOR'), ['warning: D1, D2 and D3 are in a row with no resistor. Most LEDs need one.']);
 });
 
 test('the current through LEDs takes in their own resistance', () => {
@@ -267,19 +267,19 @@ test('the current through LEDs takes in their own resistance', () => {
   // LED's voltage grows with its current.
   const torch = circuit({ VCC: 9, GND: 0 }, ['R1 resistor 47', 'D1 led white', 'D2 led white'], { VCC: 'R1.1', L: 'R1.2 D1.A', M: 'D1.K D2.A', GND: 'D2.K' });
   assert.deepEqual(said(torch, 'LED_TOO_MUCH_CURRENT'), [
-    'warning: D1 and D2 get about 39 mA: 9 V, less about 6.4 V for the LEDs, across R1 (47 Ω). An LED is made for about 20 mA, and more wears it out fast. A resistor of 150 Ω or more is safer.',
+    'warning: D1 and D2 get about 39 mA. Make R1 150 Ω or more.',
   ]);
 });
 
 test('a resistor a little over its watts is a warning; far over, a danger', () => {
   const hot = (ohms: string, top: number, bottom = 0) => said(circuit({ VT: top, VB: bottom, GND: 0 }, [`R1 resistor ${ohms}`], { VT: 'R1.1', VB: 'R1.2' }), 'RESISTOR_HOT');
   assert.deepEqual(hot('10', 5, 3.3), [
-    'warning: R1 goes straight across 1.7 V and turns about 0.29 W into heat. A usual lab resistor takes 0.25 W, so it gets hot and can discolour. Use a higher value, or a resistor made for 0.5 W or more.',
+    'warning: R1 turns about 0.29 W into heat. Use a higher value or a 0.5 W one.',
   ]);
   // 0.5 W is twice what it takes: up to there a warning, above it a danger.
   assert.equal(hot('50', 5)[0]?.startsWith('warning'), true);
   assert.equal(hot('47', 5)[0]?.startsWith('danger'), true);
-  assert.deepEqual(hot('100', 9), ['danger: R1 goes straight across 9 V and would turn 0.81 W into heat. A usual lab resistor takes 0.25 W. Use a higher value, or a bigger resistor made for 1 W or more.']);
+  assert.deepEqual(hot('100', 9), ['danger: R1 would turn 0.81 W into heat. Use a higher value or a 1 W one.']);
 });
 
 test('a regulator that powers a board through its 5V pin is no conflict', () => {
@@ -287,7 +287,7 @@ test('a regulator that powers a board through its 5V pin is no conflict', () => 
     circuit({ VIN: 9, GND: 0, ...more }, ['U1 ic ARDUINO-UNO', 'U2 ic LM7805CT'], { VIN: 'U2.IN', V5: `U2.OUT U1.${pin}`, GND: 'U2.GND U1.GND' });
   silent(board('5V'), 'SUPPLY_ON_OUTPUT');
   assert.deepEqual(said(board('3V3'), 'SUPPLY_ON_OUTPUT'), [
-    'danger: U2 pin 3 (OUT) is an output, and the +3.3 V supply goes straight to it. Both can be damaged. Pin 3 goes only to what U2 powers, on a wire no other supply feeds.',
+    'danger: U2 pin 3 (OUT) is an output. Take it off the +3.3 V supply.',
   ]);
   // A supply drawn on that wire as well feeds it a second time.
   assert.equal(found(board('5V', { V5: 5 }), 'SUPPLY_ON_OUTPUT').length, 1);
@@ -295,7 +295,7 @@ test('a regulator that powers a board through its 5V pin is no conflict', () => 
 
 test('dangers that may not happen at once are said as can, not will', () => {
   assert.deepEqual(said(lamp(9, '33'), 'LED_TOO_MUCH_CURRENT'), [
-    'danger: D1 gets well over 100 mA: 9 V, less about 2 V for the LED, across R1 (33 Ω). An LED takes about 20 mA, 30 mA at most, so it can burn out, and will not last. Use a resistor of 390 Ω or more.',
+    'danger: D1 gets well over 100 mA and can burn out. Make R1 390 Ω or more.',
   ]);
   // A base, a diode, a transistor, an LED and a regulator straight across the supply.
   const all = electricalChecks(
@@ -315,7 +315,7 @@ test('outputs on one wire are named in the same order however the circuit is lis
   const c = circuit({ VCC: 5, GND: 0 }, ['U2 ic SN74HC04N', 'U1 ic SN74HC04N'], { VCC: 'U1.VCC U2.VCC', GND: 'U1.GND U2.GND U1.1A', IN: 'U2.1A', Y: 'U2.1Y U1.1Y' }, { terminals: [{ name: 'IN', pin: 'U2.1A' }] });
   const turned = { ...c, parts: [...c.parts].reverse(), nets: c.nets.map((n) => ({ ...n, pins: [...n.pins].reverse() })).reverse() };
   const message = said(c, 'OUTPUTS_JOINED');
-  assert.deepEqual(message, ['danger: U1 pin 2 (1Y) and U2 pin 2 (1Y) are outputs, on one wire. When one goes high and another low, they short the supply through the chips, which can burn out. Give each output a wire of its own.']);
+  assert.deepEqual(message, ['danger: U1 pin 2 (1Y) and U2 pin 2 (1Y) are outputs on one wire. Separate them.']);
   assert.deepEqual(said(turned, 'OUTPUTS_JOINED'), message);
 });
 
@@ -331,7 +331,7 @@ test('LEDs side by side on one resistor are a danger where one of them must get 
   // (9 - 4.1) V / (1.05 × 33 Ω + 20 Ω / 2) = at least 109 mA between two LEDs, so one gets 54 mA or more.
   const shared = (ohms: string) => circuit({ VCC: 9, GND: 0 }, [`R1 resistor ${ohms}`, 'D1 led', 'D2 led'], { VCC: 'R1.1', L: 'R1.2 D1.A D2.A', GND: 'D1.K D2.K' });
   assert.deepEqual(said(shared('33'), 'LED_TOO_MUCH_CURRENT'), [
-    "danger: D1 and D2 sit side by side on one resistor, R1 (33 Ω), and together get more than 100 mA. The current doesn't split evenly between them, and at least one gets more than 30 mA, so it can burn out. Give each LED a resistor of its own, of 390 Ω or more.",
+    'danger: D1 and D2 share R1 and get over 100 mA. Give each its own 390 Ω or more.',
   ]);
   silent(shared('470'), 'LED_TOO_MUCH_CURRENT', 'LED_NO_RESISTOR', 'LED_ACROSS_SUPPLY');
 });

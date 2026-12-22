@@ -36,5 +36,5 @@ export function decodeText(bytes: Uint8Array): string {
 // What the student is told about a circuit that runs from mains (mains.ts), kept here so that the
 // Check screen can find it among a file's notes without loading the readers.
 const MAINS_NOTE = 'Mains can kill';
-export const mainsNote = (word: string): string => `Uses mains ("${word}"). ${MAINS_NOTE}: keep it off the breadboard.`;
+export const mainsNote = (word: string): string => `${MAINS_NOTE} ("${word}"). Keep it off the breadboard.`;
 export const isMainsNote = (note: string): boolean => note.includes(MAINS_NOTE);

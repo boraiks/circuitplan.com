@@ -272,7 +272,7 @@ test('an op-amp without its negative supply is a warning that says so', () => {
   const c = structuredClone(inverting);
   c.nets = c.nets.filter((n) => n.name !== 'VNEG');
   c.supplies = c.supplies.filter((s) => s.net !== 'VNEG');
-  assert.match(electricalChecks(c, catalog).find((r) => r.code === 'CHIP_UNPOWERED')!.message, /pin 4 \(V-\).*negative supply/);
+  assert.match(electricalChecks(c, catalog).find((r) => r.code === 'CHIP_UNPOWERED')!.message, /pin 4 \(V-\).*minus supply/);
 });
 
 test('9 V on a 74LS chip is a danger', () => {

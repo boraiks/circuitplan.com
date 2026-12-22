@@ -81,11 +81,11 @@ test('a circuit the board has no rails for says what to change: no ground, two g
   assert.deepEqual(said(blinker), []);
   for (const name of ['first-light', 'two-led-flasher', 'arduino-blink']) assert.deepEqual(said(loadFixture(name)), [], name);
 
-  assert.deepEqual(said({ ...blinker, supplies: blinker.supplies.filter((s) => s.volts !== 0) }), ['NO_GROUND: Nothing goes to ground (0 V), and the board needs it. Wire what goes to 0 V on your schematic to ground.']);
+  assert.deepEqual(said({ ...blinker, supplies: blinker.supplies.filter((s) => s.volts !== 0) }), ['NO_GROUND: Nothing goes to ground. Join what is at 0 V to ground.']);
   const twoGrounds = { ...blinker, supplies: [...blinker.supplies, { net: 'AGND', volts: 0 }], nets: [...blinker.nets, { name: 'AGND', pins: ['R1.1'] }] };
-  assert.match(said(twoGrounds)[0], /^NO_GROUND: GND and AGND are each ground/);
+  assert.match(said(twoGrounds)[0], /^NO_GROUND: GND and AGND are both ground/);
   const three = { ...blinker, supplies: [...blinker.supplies, { net: 'V5', volts: 5 }, { net: 'VNEG', volts: -9 }] };
-  assert.deepEqual(said(three), ['TOO_MANY_SUPPLIES: The board has room for two supplies besides ground, and this circuit has +9 V, +5 V and -9 V. Change it so it needs two of them: a regulator can make one voltage from another.']);
+  assert.deepEqual(said(three), ['TOO_MANY_SUPPLIES: Only two supplies fit, not +9 V, +5 V and -9 V. Make one with a regulator.']);
   const twoMinus = { ...blinker, supplies: [...blinker.supplies.filter((s) => s.volts === 0), { net: 'VNEG', volts: -9 }, { net: 'VEE', volts: -5 }] };
-  assert.match(said(twoMinus)[0], /^TOO_MANY_SUPPLIES: The board has room for one minus supply, and this circuit has -9 V and -5 V/);
+  assert.match(said(twoMinus)[0], /^TOO_MANY_SUPPLIES: Only one minus supply fits, not -9 V and -5 V/);
 });

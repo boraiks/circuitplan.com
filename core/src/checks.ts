@@ -11,8 +11,7 @@ import type { Circuit, PartKind } from './circuit.ts';
 import type { Catalog, CatalogEntry, Family } from './catalog.ts';
 import { unnamedFamily } from './devices.ts';
 import { powerOf, powerWarning } from './mains.ts';
-import { listed } from './naming.ts';
-import { GATE_NAME } from './symbols.ts';
+import { few } from './naming.ts';
 import { formatOhms, parseValue } from './values.ts';
 
 export interface CheckResult {
@@ -62,6 +61,8 @@ export interface CheckResult {
     // It runs from the wall socket, or from a voltage too high to touch (mains.ts).
     | 'MAINS'
     | 'HIGH_VOLTAGE';
+  // What is wrong, then what to do, in the fewest plain words: 60 characters or so, never over 90.
+  // Why it is wrong is said here beside each check, not to the student.
   message: string;
   refs: string[];
   // False where the mistake may not be there: what decides it, such as a transistor that may be
@@ -140,8 +141,8 @@ const LED_OHMS = 20;
 // A resistor is only worked out for an LED with at least this much of the supply left across it:
 // with less, the current hangs on how far the LED's own voltage is from its typical one.
 const SPARE_VOLTS = 1;
-// The current the messages say a resistor gives a dim LED; promised only from an output that can
-// give that much.
+// The current the resistor named for a dim LED gives it; named only for an output that can give that
+// much.
 const BRIGHT_MILLIAMPS = 10;
 // The most a controller board's pin gives way under load, as a resistance in series: an ATmega328P's
 // pin falls at most 0.8 V short of 5 V giving 20 mA, and at most 0.9 V above ground taking 20 mA
@@ -846,19 +847,18 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
     const spare = Math.round((top - bottom) * 1000);
     const sure = spare - Math.round(high * 1000) > leds.length * LED_OHMS * LED_MOST_MILLIAMPS;
     if (!sure && spare <= Math.round(typ * 1000)) continue;
-    const many = leds.length > 1;
-    const across = many
-      ? `${listed(leds)} go in a row straight from ${signed(top)} to ${signed(bottom)}, with no resistor in the row.`
-      : `${leds[0]} goes straight from ${signed(top)} to ${signed(bottom)}, with no resistor in series.`;
-    const need = `${many ? 'Together they need' : 'It needs'} about ${volts(typ)} V`;
-    const side = aside.length ? ` ${listed(aside)}, on a wire between them, doesn't limit it.` : '';
-    const fix = many ? 'Put a resistor in the row.' : 'Put a resistor in series with it.';
+    const who = few(leds);
+    const [have, row] = leds.length > 1 ? ['have', 'their row'] : ['has', 'its row'];
+    // A resistor on a wire between two of them, which the student may take for the one they need.
+    const message = aside.length
+      ? `${few(aside)} ${aside.length > 1 ? "don't" : "doesn't"} limit ${who}. Add a resistor in ${row}.`
+      : sure
+        ? `${who} ${have} no resistor. Add one in series.`
+        : `${who} ${have} no resistor and may get too much current. Add one.`;
     chainResults.push({
       severity: sure ? 'danger' : 'warning',
       code: 'LED_ACROSS_SUPPLY',
-      message: sure
-        ? `${across} ${need}, so a current far too big flows and ${many ? 'they' : 'it'} can burn out.${side} ${fix}`
-        : `${across} ${need}, so the current can be far too big.${side} ${fix}`,
+      message,
       refs: leds,
     });
   }
@@ -873,10 +873,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
       if (net && (net.pins.length > 1 || voltsOf(pin(name)) !== undefined)) continue;
       // A few circuits leave a base open on purpose (a flasher or a noise source that runs on the
       // breakdown of a transistor), so for a base only what is sure is said.
-      const message =
-        name === 'B'
-          ? `The base of ${ref} has nothing connected. Most circuits need it wired: check this leg on your schematic.`
-          : `The ${word} of ${ref} has nothing connected, so ${ref} can't work. Check this leg on your schematic.`;
+      const message = `The ${word} of ${ref} has no wire. ${name === 'B' ? 'Most circuits need one.' : 'Check your schematic.'}`;
       out.push({ severity: 'warning', code: 'TRANSISTOR_LEG_OPEN', message, refs: [ref] });
     }
   }
@@ -887,7 +884,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
   // (an NPN, an N-channel) or the highest (a PNP, a P-channel), and its collector or drain on a
   // supply on the other side: an emitter on a supply between the two may be the supply it makes,
   // as in a follower that splits a supply into two rails, or one that regulates a supply.
-  function acrossSupply(ref: string, entry: CatalogEntry, pin: (name: string) => string, [top, end, control]: [string, string, string], words: [string, string]): void {
+  function acrossSupply(ref: string, entry: CatalogEntry, pin: (name: string) => string, [top, end, control]: [string, string, string]): void {
     if (out.some((x) => x.code === 'TRANSISTOR_UPSIDE_DOWN' && x.refs.includes(ref))) return;
     const [vt, ve] = [supplyAt(pin(top)), supplyAt(pin(end))];
     const held = netOf(pin(control));
@@ -903,7 +900,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
     out.push({
       severity: 'danger',
       code: 'TRANSISTOR_ACROSS_SUPPLY',
-      message: `${ref} goes straight across the supply, from its ${words[0]} on ${signed(vt)} to its ${words[1]} on ${signed(ve)}, with nothing in between. When it turns on it shorts the supply and can burn out. What it switches, such as an LED with its resistor or a motor, goes between it and the supply.`,
+      message: `${ref} shorts the supply when it turns on. Put its load in between.`,
       refs: [ref],
     });
   }
@@ -918,15 +915,15 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
         out.push({
           severity: 'danger',
           code: 'TRANSISTOR_UPSIDE_DOWN',
-          message: `${ref} looks upside down: the source of ${n ? 'an N-channel' : 'a P-channel'} MOSFET goes to the ${n ? 'lower' : 'higher'} voltage side, and here it is on ${signed(vs)}. Built like this it is always on and can burn out.`,
+          message: `${ref} looks upside down: its source is on ${signed(vs)}. Check its legs.`,
           refs: [ref],
         });
       }
       if (!netOf(pin('G')) && !c.terminals?.some((t) => t.pin === pin('G'))) {
-        out.push({ severity: 'warning', code: 'INPUT_FLOATING', message: `The gate of ${ref} has nothing connected. It can switch on by itself.`, refs: [ref] });
+        out.push({ severity: 'warning', code: 'INPUT_FLOATING', message: `The gate of ${ref} has no wire. Check your schematic.`, refs: [ref] });
       }
       openLegs(ref, entry, pin, [['D', 'drain'], ['S', 'source']]);
-      acrossSupply(ref, entry, pin, ['D', 'S', 'G'], ['drain', 'source']);
+      acrossSupply(ref, entry, pin, ['D', 'S', 'G']);
     }
     if (entry.family === 'regulator') regulatorChecks(ref, entry, pin);
     if (entry.family === 'controller') boardChecks(ref, entry, pin);
@@ -934,7 +931,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
       openLegs(ref, entry, pin, [['C', 'collector'], ['B', 'base'], ['E', 'emitter']]);
       const [vb, ve] = [voltsOf(pin('B')), voltsOf(pin('E'))];
       if (vb !== undefined && ve !== undefined && Math.abs(vb - ve) > 1) {
-        out.push({ severity: 'danger', code: 'BASE_NO_RESISTOR', message: `The base of ${ref} goes straight to the supply. It needs a resistor, or the transistor can burn out.`, refs: [ref] });
+        out.push({ severity: 'danger', code: 'BASE_NO_RESISTOR', message: `The base of ${ref} goes straight to the supply. Add a resistor.`, refs: [ref] });
       }
       // A PNP's emitter is on the higher side and an NPN's on the lower side. Straight on the
       // supply at the other end, it was drawn upside down.
@@ -945,11 +942,11 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
         out.push({
           severity: 'danger',
           code: 'TRANSISTOR_UPSIDE_DOWN',
-          message: `${ref} looks upside down: the emitter of ${npn ? 'an NPN' : 'a PNP'} goes to the ${npn ? 'lower' : 'higher'} voltage side, and here it is on ${signed(ve)}. Check which leg has the arrow. Built like this it won't work and can burn out.`,
+          message: `${ref} looks upside down: its emitter is on ${signed(ve)}. Check its legs.`,
           refs: [ref],
         });
       }
-      acrossSupply(ref, entry, pin, ['C', 'E', 'B'], ['collector', 'emitter']);
+      acrossSupply(ref, entry, pin, ['C', 'E', 'B']);
     }
     if (entry.family === 'display') {
       // A resistor on a pin's wire is in series with it, unless that wire is a supply: then the
@@ -963,13 +960,12 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
         // Segments driven through a transistor may have their current set by it, as in a current
         // source, which can't be told for sure: then it is said as a question.
         const transistors = [...new Set(bare.flatMap((s) => netOf(pin(s))!.pins.filter((q) => q !== pin(s) && !!SWITCHED[familyOf(q)!]?.[legOf(q)]).map((q) => partOf(q)!.ref)))].sort(byName);
-        const segments = `segment${bare.length > 1 ? 's' : ''} ${listed(bare)}`;
         out.push({
           severity: 'warning',
           code: 'DISPLAY_NO_RESISTOR',
           message: transistors.length
-            ? `${ref} has no resistor on ${segments}, only ${listed(transistors)}. If ${transistors.length > 1 ? 'they only switch' : 'it only switches'} the segments on, every segment needs a resistor to limit its current; if ${transistors.length > 1 ? 'they are' : 'it is'} wired to set the current, as a current source is, none is needed.`
-            : `${ref} has no resistor on ${segments}. Every segment needs one to limit the current.`,
+            ? `${ref} may need ${bare.length > 1 ? `resistors on ${bare.length > 3 ? `${bare.length} segments` : `segments ${few(bare)}`}` : `a resistor on segment ${bare[0]}`}: ${transistors.length > 1 ? 'its transistors' : transistors[0]} may not limit ${bare.length > 1 ? 'them' : 'it'}.`
+            : `${ref} has no resistor on ${bare.length > 1 ? 'segments' : 'segment'} ${few(bare)}. Add one ${bare.length > 1 ? 'to each' : 'there'}.`,
           refs: [ref],
           ...(transistors.length ? { sure: false as const } : {}),
         });
@@ -984,11 +980,11 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
       // Named with its part, which may be the one we build with where the schematic only says
       // "buzzer": the voltage is what decides which buzzer to get.
       const which = `${ref} (${entry.partNumber})`;
-      const get = usualVolts(v) !== undefined ? `Use a buzzer made for ${volts(usualVolts(v)!)} V.` : `No usual buzzer is made for ${volts(v)} V: check the supply, or the buzzer.`;
+      const get = usualVolts(v) !== undefined ? `Use a ${volts(usualVolts(v)!)} V buzzer.` : 'Check the supply.';
       // Which way round it goes holds for any buzzer with a plus leg, the one picked or not.
-      if (v < 0) out.push({ severity: 'danger', code: 'BUZZER_REVERSED', message: `${ref} is the wrong way round: its plus leg is on the lower voltage. Turn it round, its plus leg to the higher voltage.`, refs: [ref] });
-      else if (v > range.max) out.push({ severity: 'danger', code: 'BUZZER_VOLTAGE', message: `${which} takes ${volts(range.min)} to ${volts(range.max)} V, and this circuit gives it ${volts(v)} V. ${get}`, refs: [ref] });
-      else if (v > 0 && v < range.min) out.push({ severity: 'warning', code: 'BUZZER_VOLTAGE', message: `${which} needs at least ${volts(range.min)} V, and this circuit gives it ${volts(v)} V. ${get}`, refs: [ref] });
+      if (v < 0) out.push({ severity: 'danger', code: 'BUZZER_REVERSED', message: `${ref} is the wrong way round. Turn it round.`, refs: [ref] });
+      else if (v > range.max) out.push({ severity: 'danger', code: 'BUZZER_VOLTAGE', message: `${which} takes at most ${volts(range.max)} V and gets ${volts(v)} V. ${get}`, refs: [ref] });
+      else if (v > 0 && v < range.min) out.push({ severity: 'warning', code: 'BUZZER_VOLTAGE', message: `${which} needs at least ${volts(range.min)} V and gets ${volts(v)} V. ${get}`, refs: [ref] });
     }
   }
 
@@ -1019,17 +1015,16 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
     const [s1, s2] = [direct1 === undefined && direct2 !== undefined ? switchedTo(pin('COIL1'), direct2) : undefined, direct2 === undefined && direct1 !== undefined ? switchedTo(pin('COIL2'), direct1) : undefined];
     const [va, vb] = [direct1 ?? s1?.volts, direct2 ?? s2?.volts];
     const by = s1?.by ?? s2?.by;
-    const when = by ? ` when ${by} turns on` : '';
     const range = entry.limits?.supplyVolts;
     if (va !== undefined && vb !== undefined && range) {
       // Named with its part, which may be the one we build with where the schematic only says
       // "relay": the voltage the coil gets is what decides which relay to get.
       const v = Math.abs(va - vb);
-      const coil = `The coil of ${ref} (${entry.partNumber})`;
+      const coil = `${ref} (${entry.partNumber})`;
       const usual = usualVolts(v);
-      const get = usual !== undefined ? `Use a relay with a ${volts(usual)} V coil.` : `No usual relay is made for ${volts(v)} V: check the supply, or the relay.`;
-      if (v > range.max) out.push({ severity: 'danger', code: 'RELAY_COIL_VOLTAGE', message: `${coil} takes at most ${volts(range.max)} V, and this circuit gives it ${volts(v)} V${when}. ${get}`, refs: [ref] });
-      else if (v > 0 && v < range.min) out.push({ severity: 'warning', code: 'RELAY_COIL_VOLTAGE', message: `${coil} needs at least ${volts(range.min)} V to switch, and this circuit gives it ${volts(v)} V${when}. ${get}`, refs: [ref] });
+      const get = usual !== undefined ? `Use a ${volts(usual)} V relay.` : 'Check the supply.';
+      if (v > range.max) out.push({ severity: 'danger', code: 'RELAY_COIL_VOLTAGE', message: `${coil} takes at most ${volts(range.max)} V and gets ${volts(v)} V. ${get}`, refs: [ref] });
+      else if (v > 0 && v < range.min) out.push({ severity: 'warning', code: 'RELAY_COIL_VOLTAGE', message: `${coil} needs at least ${volts(range.min)} V and gets ${volts(v)} V. ${get}`, refs: [ref] });
     }
     if (!a || !b || a === b) return;
     // A diode that takes the spike: across the coil, or in a row across it with resistors, zeners,
@@ -1100,14 +1095,14 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
     // goes forward from the end that is higher while the coil is on, and shorts the supply through
     // what turns the coil on. Told only where both ends are known: one on a supply, the other
     // switched by a transistor or driven by an output that goes high and low.
-    const onEnds = ((): { high: typeof a; low: typeof a; when: string; by: string } | undefined => {
-      if (va !== undefined && vb !== undefined && va !== vb && by) return { high: va > vb ? a : b, low: va > vb ? b : a, when: `When ${by} turns on`, by };
+    const onEnds = ((): { high: typeof a; low: typeof a } | undefined => {
+      if (va !== undefined && vb !== undefined && va !== vb && by) return { high: va > vb ? a : b, low: va > vb ? b : a };
       for (const [end, other, fixed] of [[a, b, direct2], [b, a, direct1]] as const) {
         if (fixed === undefined || voltsOf(end.pins[0]) !== undefined) continue;
         const drive = end.pins.flatMap((p) => driveOf(p) ?? []).find((d) => d.low !== undefined && d.high !== undefined);
         if (!drive || (fixed !== drive.low && fixed !== drive.high)) continue;
         const up = fixed === drive.low;
-        return { high: up ? end : other, low: up ? other : end, when: `When ${drive.label} goes ${up ? 'high' : 'low'}`, by: drive.label.slice(0, drive.label.indexOf(' ')) };
+        return { high: up ? end : other, low: up ? other : end };
       }
       return undefined;
     })();
@@ -1117,7 +1112,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
       out.push({
         severity: 'danger',
         code: 'RELAY_DIODE_REVERSED',
-        message: `${d.ref} across the coil of ${ref} is the wrong way round. ${onEnds!.when}, current goes straight through ${d.ref} instead of the coil, which shorts the supply and can burn out ${onEnds!.by} and ${d.ref}. Turn ${d.ref} round: its stripe goes on the side towards plus${plus !== undefined ? ` (${signed(plus)})` : ''}.`,
+        message: `${d.ref} across ${ref} is the wrong way round. Its stripe goes to ${plus !== undefined ? signed(plus) : 'plus'}.`,
         refs: [d.ref, ref],
       });
     }
@@ -1156,31 +1151,27 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
         const e = entryOf(p);
         if (!part || part.ref === ref) return [];
         const family = e?.family ?? unnamedFamily(part.part);
-        if (family === 'transistor' || family === 'mosfet') return /^[CDES]$/.test(legOf(p)) ? [{ ref: part.ref, what: 'transistor' }] : [];
+        if (family === 'transistor' || family === 'mosfet') return /^[CDES]$/.test(legOf(p)) ? [part.ref] : [];
         if (!e) return [];
         const type = pinOf(p)?.type;
-        if (family === 'controller') return type === 'output' || type === 'input-output' ? [{ ref: part.ref, what: 'board' }] : [];
-        return !family && type === 'output' ? [{ ref: part.ref, what: 'chip' }] : [];
+        if (family === 'controller') return type === 'output' || type === 'input-output' ? [part.ref] : [];
+        return !family && type === 'output' ? [part.ref] : [];
       })
-      .sort((x, y) => byName(x.ref, y.ref))[0];
+      .sort(byName)[0];
     if (!bridged && !clamped && switcher && !across()) {
       const driver = drivers[0] && catalog.entry(partOf(drivers[0].com)!.part!)?.pins.find((x) => `${drivers[0].ref}.${x.name}` === drivers[0].com);
       // What is there, where a diode is across the coil but faces the wrong way.
       const wrong = [...backwards].sort(byName);
       const one = wrong.length === 1;
-      const none = wrong.length
-        ? `${listed(wrong)}, in a row across the coil of ${ref}, ${one ? 'faces' : 'face'} the wrong way, so ${one ? "it doesn't" : "they don't"} take the spike.`
-        : `${ref} has no diode across its coil.`;
       out.push({
         severity: 'warning',
         code: 'RELAY_NO_DIODE',
-        message: `${none} When the coil turns off it gives a high voltage spike that can break ${switcher.ref}, the ${switcher.what} that drives it. ${
-          driver
-            ? `${drivers[0].ref} has that diode inside: wire its pin ${driver.number} (${driver.name}) to the supply of the coil.`
-            : wrong.length
-              ? `Turn ${one ? wrong[0] : 'them'} round: ${one ? 'its' : 'their'} stripe goes on the side towards plus.`
-              : 'Put a diode such as a 1N4148 across the coil, its stripe on the side towards plus.'
-        }`,
+        // The spike the coil gives when it turns off, with no diode to take it.
+        message: driver
+          ? `The coil of ${ref} can break ${switcher}. Wire ${drivers[0].ref} pin ${driver.number} (${driver.name}) to the coil's supply.`
+          : wrong.length
+            ? `${few(wrong)} across ${ref} ${one ? 'faces' : 'face'} the wrong way. Turn ${one ? 'it' : 'them'} round.`
+            : `The coil of ${ref} can break ${switcher}. Add a diode across it, stripe to plus.`,
         refs: [ref, ...wrong],
       });
     }
@@ -1196,16 +1187,15 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
       out.push({
         severity: most !== undefined && v > most ? 'danger' : 'warning',
         code: 'CHIP_OVERVOLTAGE',
-        message: `${ref} (${entry.partNumber}) is rated for ${range ? `${volts(range.min)} to ${volts(range.max)}` : `at most ${volts(most!)}`} V${what}, and this circuit gives it ${volts(v)} V. ${range ? `Give it ${volts(range.min)} to ${volts(range.max)} V instead.` : `Give it ${volts(most!)} V or less.`}`,
+        message: `${ref} gets ${volts(v)} V${what}. Give it ${range ? `${volts(range.min)} to ${volts(range.max)} V` : `${volts(most!)} V or less`}.`,
         refs: [ref],
       });
     } else if (range && v === 0) {
-      out.push({ severity: 'warning', code: 'CHIP_UNDERVOLTAGE', message: `${ref} (${entry.partNumber}) gets 0 V${what}: its power pins are on the same voltage. It won't work like this.`, refs: [ref] });
+      out.push({ severity: 'warning', code: 'CHIP_UNDERVOLTAGE', message: `${ref} gets 0 V${what}. Check its power pins.`, refs: [ref] });
     } else if (range && v < range.min) {
       // The datasheet's range is what it recommends, not where it stops: a 741 on one 9 V battery
       // is below it and still works in a lab.
-      const less = entry.family === 'regulator' && entry.outputVolts !== undefined ? ` Less than its ${volts(entry.outputVolts)} V may come out.` : ' It may work less well below that.';
-      out.push({ severity: 'warning', code: 'CHIP_UNDERVOLTAGE', message: `The datasheet of ${ref} (${entry.partNumber}) recommends at least ${volts(range.min)} V${what}, and this circuit gives it ${volts(v)} V.${less}`, refs: [ref] });
+      out.push({ severity: 'warning', code: 'CHIP_UNDERVOLTAGE', message: `${ref} gets ${volts(v)} V${what}. Its datasheet recommends ${volts(range.min)} V or more.`, refs: [ref] });
     }
   }
 
@@ -1229,25 +1219,25 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
       // makes the board's own voltage there, and that pushes against the supply.
       const fed = entry.pins.some((x) => x.type === 'supply' && x !== p && (x.volts === undefined || x.volts > own) && (voltsOf(pin(x.name)) ?? 0) > 0 && drawnOn(x.name));
       if (own > 0 && v > 0 && v < own && drawnOn(p.name) && !fed) {
-        const low = v < own * 0.9 ? ` The board is made for ${volts(own)} V there, and may not run well on ${volts(v)} V.` : '';
         out.push({
           severity: 'warning',
           code: 'BOARD_POWER_SHORT',
-          message: `${ref} pin ${p.name} gives ${volts(own)} V itself, and here it is on ${signed(v)}. A supply there runs the board in place of USB, as long as nothing else powers it: unplug USB while this supply is on, or the board's own ${volts(own)} V pushes current back into the supply, which can damage it or the board.${low}`,
+          message: `${ref} pin ${p.name} gets ${volts(v)} V, not ${volts(own)} V. Unplug USB while this supply is on.`,
           refs: [ref],
         });
         continue;
       }
-      const fix =
+      const at = `${ref} pin ${p.name}`;
+      const message =
         own === 0
-          ? `Join pin ${p.name} to the circuit's ground instead.`
+          ? `${at} is ground and is on ${signed(v)}. Join it to ground instead.`
           : v === 0
-            ? `Take pin ${p.name} off ground.`
-            : `Power the board from one source only: take pin ${p.name} off this wire${vin && range && v > own && v >= range.min && v <= range.max ? `, and feed the ${volts(v)} V supply to pin ${vin.name} instead` : ''}.`;
+            ? `${at} is ${volts(own)} V and goes to ground. Take it off ground.`
+            : `${at} gives ${volts(own)} V and is on ${signed(v)}. ${vin && range && v > own && v >= range.min && v <= range.max ? `Use pin ${vin.name} for ${signed(v)}` : 'Take it off this wire'}.`;
       out.push({
         severity: 'danger',
         code: 'BOARD_POWER_SHORT',
-        message: `${ref} pin ${p.name} gives ${own === 0 ? 'ground' : `${volts(own)} V`} itself, and here it is on ${v === 0 ? 'ground' : signed(v)}. That shorts the board's supply and can damage it. ${fix}`,
+        message,
         refs: [ref],
       });
     }
@@ -1258,7 +1248,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
       out.push({
         severity: 'danger',
         code: 'BOARD_RESERVED_PIN',
-        message: `${ref} pin ${p.name} is wired to the board's flash memory. A wire to it can stop the board from running its program; use another pin.`,
+        message: `${ref} pin ${p.name} is for the board's own memory. Use another pin.`,
         refs: [ref],
       });
     }
@@ -1270,14 +1260,14 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
       out.push({
         severity: 'danger',
         code: 'BOARD_PIN_VOLTAGE',
-        message: `${ref} pin ${p.name} takes at most ${volts(most!)} V, and here it is on ${signed(v)}. That can damage the board; its pins work at 3.3 V. Join it to 3.3 V instead, or bring a 5 V signal down with two resistors as a divider, or a level shifter.`,
+        message: `${ref} pin ${p.name} takes at most ${volts(most!)} V and is on ${signed(v)}. Use 3.3 V.`,
         refs: [ref],
       });
     }
     const grounds = entry.pins.filter((x) => x.type === 'ground');
     const wired = entry.pins.some((x) => x.type !== 'ground' && netOf(pin(x.name)));
     if (wired && !grounds.some((x) => voltsOf(pin(x.name)) === 0)) {
-      out.push({ severity: 'warning', code: 'BOARD_NO_GROUND', message: `${ref} pin GND isn't joined to the circuit's ground. The board and the rest of the circuit need a ground in common.`, refs: [ref] });
+      out.push({ severity: 'warning', code: 'BOARD_NO_GROUND', message: `${ref} pin GND isn't joined to the circuit's ground. Join it.`, refs: [ref] });
     }
     const v = vin && voltsOf(pin(vin.name));
     if (vin && range && v !== undefined && v !== 0 && (v < range.min || v > range.max)) {
@@ -1285,7 +1275,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
       out.push({
         severity: 'warning',
         code: 'BOARD_VIN',
-        message: `${ref} pin ${vin.name} takes ${volts(range.min)} to ${volts(range.max)} V, and this circuit gives it ${signed(v)}.${five ? ' A 5 V supply goes to the 5V pin instead.' : ''}`,
+        message: `${ref} pin ${vin.name} takes ${volts(range.min)} to ${volts(range.max)} V and gets ${volts(v)} V. ${five ? 'Use the 5V pin.' : 'Change the supply.'}`,
         refs: [ref],
       });
     }
@@ -1300,12 +1290,12 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
       out.push({
         severity: 'warning',
         code: 'CHIP_UNPOWERED',
-        message: `${ref} pin ${input.number} (${input.name}) has no wire${loose === 'self' ? ` except to other pins of ${ref}` : ''}. The supply goes there; nothing comes out of ${ref} without it.`,
+        message: noPower(`${ref} pin ${input.number} (${input.name})`, loose, 'the supply'),
         refs: [ref],
       });
     }
     for (const p of entry.pins.filter((x) => x.type === 'ground' || x.type === 'terminal')) {
-      if (!netOf(pin(p.name))) out.push({ severity: 'warning', code: 'PIN_OPEN', message: `${ref} pin ${p.number} (${p.name}) has no wire. Without it the voltage that comes out is wrong.`, refs: [ref] });
+      if (!netOf(pin(p.name))) out.push({ severity: 'warning', code: 'PIN_OPEN', message: `${ref} pin ${p.number} (${p.name}) has no wire. ${p.type === 'ground' ? 'Join it to ground.' : 'Join it: it sets the output voltage.'}`, refs: [ref] });
     }
     const net = netOf(pin(output.name));
     const supply = c.supplies.find((s) => s.net === net?.name);
@@ -1318,13 +1308,13 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
     const boardVolts = boardPins.length ? (pinOf(boardPins[0])?.volts ?? 0) : undefined;
     const powers = fedByBoardOnly && boardVolts! > 0 && (entry.outputVolts === undefined || Math.abs(entry.outputVolts - boardVolts!) <= 0.25);
     if (supply && !powers) {
-      out.push({ severity: 'danger', code: 'SUPPLY_ON_OUTPUT', message: `${ref} pin ${output.number} (${output.name}) is an output, and ${supply.volts === 0 ? 'it goes straight to ground' : `the ${signed(supply.volts)} supply goes straight to it`}. Both can be damaged. ${supply.volts === 0 ? `Pin ${output.number} goes to what ${ref} powers, not to ground.` : `Pin ${output.number} goes only to what ${ref} powers, on a wire no other supply feeds.`}`, refs: [ref] });
+      out.push({ severity: 'danger', code: 'SUPPLY_ON_OUTPUT', message: `${ref} pin ${output.number} (${output.name}) is an output. Take it off ${supply.volts === 0 ? 'ground' : `the ${signed(supply.volts)} supply`}.`, refs: [ref] });
     }
     const [vin, vgnd] = [voltsOf(pin(input.name)), ground && voltsOf(pin(ground.name))];
     if (vin === undefined || vgnd === undefined) return;
     const v = input.type === 'negative-supply' ? vgnd - vin : vin - vgnd;
     if (v < 0) {
-      out.push({ severity: 'danger', code: 'REGULATOR_REVERSED', message: `${ref} (${entry.partNumber}) is made for a ${input.type === 'negative-supply' ? 'negative' : 'positive'} voltage, and its input is on ${signed(vin)}. It can be damaged. Check which of its pins are the input and ground on your schematic; for a ${input.type === 'negative-supply' ? 'positive' : 'negative'} voltage, use a ${input.type === 'negative-supply' ? 'positive' : 'negative'} regulator.`, refs: [ref] });
+      out.push({ severity: 'danger', code: 'REGULATOR_REVERSED', message: `${ref} takes a ${input.type === 'negative-supply' ? 'negative' : 'positive'} voltage, not ${signed(vin)}. Check its pins and its type.`, refs: [ref] });
     } else supplyCheck(ref, entry, v, ' at its input');
   }
 
@@ -1387,8 +1377,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
     const highAtA = toA.volts > toK.volts;
     const reversed = anodeToA.filter((x) => x.yes !== highAtA).map((x) => x.ref).sort(byName);
     if (!reversed.length) return undefined;
-    const rest = [...anodeToA.map((x) => x.ref).filter((r) => !reversed.includes(r)), ...toA.resistors, ...toK.resistors].sort(byName);
-    return { high: Math.max(toA.volts, toK.volts), low: Math.min(toA.volts, toK.volts), reversed, rest };
+    return { low: Math.min(toA.volts, toK.volts), reversed };
   };
   for (const part of c.parts) {
     if (part.kind === 'zener' || part.kind === 'diode' || part.kind === 'photodiode') {
@@ -1407,20 +1396,20 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
       // less, as between two supplies a little apart, it may take little, which can't be told.
       const forward = va !== undefined && vk !== undefined && Math.round((va - vk) * 1000) >= 1000;
       if (breaks) {
-        out.push({ severity: 'danger', code: 'ZENER_NO_RESISTOR', message: `${part.ref} goes straight across the supply. It needs a resistor in series, or it can burn out.`, refs: [part.ref] });
+        out.push({ severity: 'danger', code: 'ZENER_NO_RESISTOR', message: `${part.ref} goes straight across the supply. Add a resistor in series.`, refs: [part.ref] });
       } else if (mayBreak) {
         out.push({
           severity: 'warning',
           code: 'ZENER_NO_RESISTOR',
-          message: `${part.ref} goes straight across ${volts(across! / 1000)} V with no resistor in series. A ${volts(zener!)} V zener may be anywhere from ${volts(zener! * (1 - ZENER_TOLERANCE))} to ${volts(zener! * (1 + ZENER_TOLERANCE))} V, so it may conduct here, and with nothing to limit it, take too much current. Put a resistor in series with it.`,
+          message: `${part.ref} (${volts(zener!)} V) is across ${volts(across! / 1000)} V and may conduct. Add a resistor in series.`,
           refs: [part.ref],
         });
       } else if (forward) {
-        const fix = part.kind === 'zener' ? 'A zener goes the other way round, its stripe towards plus, with a resistor in series.' : 'Check it on your schematic: it is the wrong way round, or in the wrong place.';
+        const fix = part.kind === 'zener' ? 'Turn it round and add a resistor.' : 'Turn it round, or check its wires.';
         out.push({
           severity: 'danger',
           code: 'DIODE_ACROSS_SUPPLY',
-          message: `${part.ref} goes straight across the supply the way it conducts, its anode on ${signed(va!)} and its cathode (the stripe) on ${signed(vk!)}. That shorts the supply, and ${part.ref} can burn out. ${fix}`,
+          message: `${part.ref} shorts ${signed(va!)} to ${signed(vk!)}. ${fix}`,
           refs: [part.ref],
         });
       }
@@ -1431,7 +1420,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
         out.push({
           severity: 'danger',
           code: 'INDUCTOR_ACROSS_SUPPLY',
-          message: `${part.ref} goes straight across the supply. For a steady current a coil is only a long wire, so it shorts the supply and gets hot. It needs something in series with it, such as a resistor.`,
+          message: `${part.ref} shorts the supply. Put a resistor or a load in series.`,
           refs: [part.ref],
         });
       }
@@ -1446,15 +1435,12 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
         // source, which can't be told for sure: then it is said as a question.
         const via = [...new Set(leds.flatMap((r) => [...(through.get(r) ?? [])]))].sort(byName);
         const many = leds.length > 1;
-        const switches = via.length > 1 ? `${listed(via)} only switch` : `${via[0]} only switches`;
         out.push({
           severity: 'warning',
           code: 'LED_NO_RESISTOR',
           message: via.length
-            ? `${many ? `${listed(leds)} are in a row with` : `${part.ref} has`} no resistor in series to limit ${many ? 'their' : 'its'} current, only ${listed(via)}. If ${switches} ${many ? 'them' : 'it'} on, ${many ? 'they need' : 'it needs'} a resistor; if ${via.length > 1 ? 'they are' : 'it is'} wired to set the current, as a current source is, ${many ? 'they need' : 'it needs'} none.`
-            : many
-              ? `${listed(leds)} are in a row with no resistor in series to limit their current. Most LEDs need one.`
-              : `${part.ref} has no resistor in series with it to limit its current. Most LEDs need one.`,
+            ? `${few(leds)} may need a resistor: ${few(via)} may not limit ${many ? 'their' : 'its'} current.`
+            : `${few(leds)} ${many ? 'are in a row with' : 'has'} no resistor. Most LEDs need one.`,
           refs: leds,
           ...(via.length ? { sure: false as const } : {}),
         });
@@ -1465,7 +1451,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
         out.push({
           severity: 'warning',
           code: 'LED_REVERSED',
-          message: `${part.ref} looks the wrong way round: its anode (the longer leg) leads to ${signed(Math.max(...up))} and its cathode to ${signed(Math.min(...down))}. Built like this it won't light.`,
+          message: turned([part.ref], 'anode', Math.max(...up)),
           refs: [part.ref],
         });
       } else if (!up || !down) {
@@ -1473,11 +1459,10 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
         const key = row ? `reversed ${row.reversed.join(' ')}` : '';
         if (row && row.reversed.includes(part.ref) && !told.has(key)) {
           told.add(key);
-          const many = row.reversed.length > 1;
           out.push({
             severity: 'warning',
             code: 'LED_REVERSED',
-            message: `${listed(row.reversed)} ${many ? 'look' : 'looks'} the wrong way round: ${many ? 'they are' : 'it is'} in a row from ${signed(row.high)} to ${signed(row.low)}${row.rest.length ? ` with ${listed(row.rest)}` : ''}, and ${many ? 'their anodes (the longer legs) are' : 'its anode (the longer leg) is'} on the side of ${signed(row.low)}. Built like this none of the LEDs in the row light.`,
+            message: turned(row.reversed, 'anode', row.low),
             refs: row.reversed,
           });
         }
@@ -1489,12 +1474,10 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
         const most = Math.round((Math.max(...up) - Math.min(...down)) * 100) / 100;
         const need = lightsFrom(part.value);
         if (most < need && reach(a, true) && reach(k, true)) {
-          const said = colourOf(part.value) ?? '';
-          const colour = said === 'uv' || said === 'ir' ? said.toUpperCase() : said;
           out.push({
             severity: 'warning',
             code: 'LED_TOO_LITTLE_VOLTAGE',
-            message: `${part.ref}${colour ? `, ${/^([aeio]|ul)/i.test(colour) ? 'an' : 'a'} ${colour} LED,` : ''} needs about ${volts(need)} V before it lights at all, and this circuit gives it ${volts(most)} V at most. It will stay dark, or glow only very faintly.`,
+            message: `${part.ref} gets ${volts(most)} V at most and needs about ${volts(need)} V. Check its supply.`,
             refs: [part.ref],
           });
         }
@@ -1509,22 +1492,19 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
         // 0.36 W, 1.44 W, 144 W.
         const said = watts < 10 ? volts(watts) : String(Math.round(watts));
         const bigger = BIGGER_RESISTOR_WATTS.find((w) => w >= watts);
-        const across = volts(Math.abs(va! - vb!));
         // Up to twice what it is made for, it gets hot and may change colour, but lasts a while.
         out.push(
           watts <= 2 * LAB_RESISTOR_WATTS
             ? {
                 severity: 'warning',
                 code: 'RESISTOR_HOT',
-                message: `${part.ref} goes straight across ${across} V and turns about ${said} W into heat. A usual lab resistor takes ${LAB_RESISTOR_WATTS} W, so it gets hot and can discolour. Use a higher value, or a resistor made for ${bigger} W or more.`,
+                message: `${part.ref} turns about ${said} W into heat. Use a higher value or a ${bigger} W one.`,
                 refs: [part.ref],
               }
             : {
                 severity: 'danger',
                 code: 'RESISTOR_HOT',
-                message: `${part.ref} goes straight across ${across} V and would turn ${said} W into heat. A usual lab resistor takes ${LAB_RESISTOR_WATTS} W. ${
-                  bigger ? `Use a higher value, or a bigger resistor made for ${bigger} W or more.` : 'That is far too much for any resistor on a breadboard: check its value and where its legs go.'
-                }`,
+                message: `${part.ref} would turn ${said} W into heat. ${bigger ? `Use a higher value or a ${bigger} W one.` : 'Check its value and its wires.'}`,
                 refs: [part.ref],
               },
         );
@@ -1538,7 +1518,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
         out.push({
           severity: 'danger',
           code: 'CAP_REVERSED',
-          message: `${part.ref} is the wrong way round: its plus leg is on the lower voltage. A reversed electrolytic can burst.`,
+          message: `${part.ref} is the wrong way round and can burst. Turn it round.`,
           refs: [part.ref],
         });
       } else {
@@ -1548,7 +1528,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
           out.push({
             severity: 'warning',
             code: 'CAP_REVERSED',
-            message: `${part.ref} looks the wrong way round: its plus leg leads to ${signed(Math.max(...up))} and its minus leg to ${signed(Math.min(...down))}. A reversed electrolytic can burst.`,
+            message: turned([part.ref], 'plus leg', Math.max(...up)),
             refs: [part.ref],
           });
         }
@@ -1578,18 +1558,18 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
         out.push({
           severity: 'warning',
           code: 'PIN_OPEN',
-          message: `${part.ref} ${many ? 'pins' : 'pin'} ${listed(extra.map((p) => String(p.number)))} (${listed(extra.map((p) => p.name))}) ${many ? 'have' : 'has'} no wire, though pin ${wired.number} (${wired.name}) has one. Wire ${many ? 'them' : 'it'} to ground too: each ground pin carries part of the chip's current, and some also take its heat away.`,
+          message: `${part.ref} ${many ? 'pins' : 'pin'} ${few(extra.map((p) => String(p.number)))} ${many ? 'have' : 'has'} no wire. Join ${many ? 'them' : 'it'} to ground too, like pin ${wired.number}.`,
           refs: [part.ref],
         });
       }
       for (const p of [...supplies, ...grounds]) {
         const loose = unwired(pin(p.name));
         if (!loose || extra.includes(p)) continue;
-        const where = p.type === 'ground' ? 'to ground' : p.type === 'negative-supply' ? 'to the negative supply, or to ground on a single supply' : 'to the supply';
+        const where = p.type === 'ground' ? 'ground' : p.type === 'negative-supply' ? 'the minus supply, or to ground' : 'the supply';
         out.push({
           severity: 'warning',
           code: 'CHIP_UNPOWERED',
-          message: `${part.ref} pin ${p.number} (${p.name}) has no wire${loose === 'self' ? ` except to other pins of ${part.ref}` : ''}. It goes ${where}; the ${entry.family ?? 'chip'} won't work without it.`,
+          message: noPower(`${part.ref} pin ${p.number} (${p.name})`, loose, where),
           refs: [part.ref],
         });
       }
@@ -1609,7 +1589,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
         out.push({
           severity: 'danger',
           code: 'CHIP_SUPPLY_REVERSED',
-          message: `${part.ref} (${entry.partNumber}) gets its supply the wrong way round: pin ${reversed.number} (${reversed.name}) is on ${signed(voltsOf(pin(reversed.name))!)} and pin ${bottom.number} (${bottom.name}) on ${signed(vBottom!)}. Swap them, or the chip can be destroyed.`,
+          message: `${part.ref} pin ${reversed.number} (${reversed.name}) is on ${signed(voltsOf(pin(reversed.name))!)} and pin ${bottom.number} (${bottom.name}) on ${signed(vBottom!)}. Swap them.`,
           refs: [part.ref],
         });
       } else if (bottom) {
@@ -1645,7 +1625,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
       for (const p of entry.pins.filter((x) => x.type === 'terminal' && !x.optional)) {
         if (!used || netOf(pin(p.name)) || named.has(pin(p.name))) continue;
         if (CLAMPED[entry.id] === p.name && !coilOn) continue;
-        out.push({ severity: 'warning', code: 'PIN_OPEN', message: `${part.ref} pin ${p.number} (${p.name}) has no wire. Check where it goes: the ${entry.partNumber} needs it.`, refs: [part.ref] });
+        out.push({ severity: 'warning', code: 'PIN_OPEN', message: `${part.ref} pin ${p.number} (${p.name}) has no wire. Check your schematic.`, refs: [part.ref] });
       }
       // An output that only pulls down leaves its wire in the air when it is off.
       if (entry.openOutput) {
@@ -1660,7 +1640,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
             return t === 'input' || t === 'output';
           });
           if (others.length && onlyInputs) {
-            out.push({ severity: 'warning', code: 'PULLUP_MISSING', message: `${part.ref} pin ${p.number} (${p.name}) can only pull down. Its wire needs a resistor to the supply, or it never goes high.`, refs: [part.ref] });
+            out.push({ severity: 'warning', code: 'PULLUP_MISSING', message: `${part.ref} pin ${p.number} (${p.name}) can't go high by itself. Add a resistor to the supply.`, refs: [part.ref] });
           }
         }
       }
@@ -1670,11 +1650,11 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
   // Regulators that make different voltages, their outputs on one wire: each holds the wire at its
   // own voltage, so they work against each other, and the wire is at neither one for certain.
   for (const { regulators } of joined) {
-    const each = regulators.map((r) => `${r.ref} (${r.partNumber}${r.volts !== undefined ? `, ${signed(r.volts)}` : ''})`);
+    const each = regulators.map((r) => `${r.ref}${r.volts !== undefined ? ` (${signed(r.volts)})` : ''}`);
     out.push({
       severity: 'warning',
       code: 'REGULATORS_JOINED',
-      message: `${listed(each)} have their outputs on one wire. Each tries to hold that wire at its own voltage, so they work against each other, and what the wire feeds doesn't get the voltage it is meant to. Give each regulator an output wire of its own, or use only one.`,
+      message: `${few(each)} share one output wire. Give each its own.`,
       refs: regulators.map((r) => r.ref),
     });
   }
@@ -1707,12 +1687,12 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
       // light. Between two supplies the reversed LED is told above.
       if (up.end.volts === undefined || down.end.volts === undefined) {
         if (up.end.high <= down.end.low && down.end.high - up.end.low > sum('low') && !before('LED_REVERSED')) {
-          const side = (end: End, word: 'above' | 'below') => (end.volts !== undefined ? signed(end.volts) : `${end.drive?.label ?? end.by}, which never goes ${word} ${signed(word === 'above' ? end.high : end.low)}`);
-          const they = leds.length > 1 ? `${listed(leds)} look` : `${led.ref} looks`;
+          // An end on a supply says where it goes; an output or a transistor at an end is only known
+          // never to go past its own.
           out.push({
             severity: 'warning',
             code: 'LED_REVERSED',
-            message: `${they} the wrong way round: ${leds.length > 1 ? 'their anodes (the longer legs) lead' : 'its anode (the longer leg) leads'} to ${side(up.end, 'above')}, and ${leds.length > 1 ? 'their cathodes' : 'its cathode'} to ${side(down.end, 'below')}. Built like this ${leds.length > 1 ? 'they' : 'it'} won't light.`,
+            message: up.end.volts !== undefined ? turned(leds, 'anode', up.end.volts) : down.end.volts !== undefined ? turned(leds, 'cathode', down.end.volts) : turned(leds),
             refs: leds,
           });
           continue;
@@ -1746,15 +1726,13 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
       if (highest <= 0 || before('LED_TOO_LITTLE_VOLTAGE') || before('LED_ACROSS_SUPPLY')) continue;
       const pinMost = drive?.most;
       const limit = Math.min(LED_MOST_MILLIAMPS, pinMost ?? Infinity);
-      const who = listed(leds);
-      const [they, them] = n > 1 ? ['they', 'them'] : ['it', 'it'];
-      const when = drive ? `When ${drive.label} is ${high ? 'high' : 'low'}, ` : '';
+      const who = few(leds);
+      // From an output it is the most it gets, while the output is high or low.
       const gets = drive ? 'can get' : n > 1 ? 'get' : 'gets';
-      const through = resistors.length === 1 ? `${resistors[0]} (${formatOhms(ohms)})` : `${listed(resistors)} (${formatOhms(ohms)} together)`;
-      const from = level !== most ? `about ${volts(level)} V from the output` : `${volts(most)} V`;
-      const sum1 = `${from}, less about ${volts(sum('typ'))} V for ${n > 1 ? 'the LEDs' : 'the LED'}, across ${through}`;
-      const one = resistors.length === 1 ? 'a resistor of ' : '';
-      const total = resistors.length === 1 ? '' : ' in all';
+      const use = (o: number, word: 'or more' | 'about') => {
+        const value = word === 'about' ? `about ${formatOhms(o)}` : `${formatOhms(o)} or more`;
+        return resistors.length === 1 ? `Make ${resistors[0]} ${value}.` : `Use ${value} in all.`;
+      };
       // Too much for certain, or likely: only where the LEDs leave enough of the supply for the
       // current to be worked out, and the number said is the one compared. And only where the output
       // can give that much: a chip's or a board's output whose voltage falls by what can't be told at
@@ -1764,15 +1742,10 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
       if ((burns || likely) && least !== undefined) {
         const amount = typical > 100 ? 'well over 100 mA' : `about ${Math.round(typical)} mA`;
         const enough = resistorFor(spare, LED_MILLIAMPS, true);
-        const pin = pinMost !== undefined && lowest > pinMost ? ` ${drive!.label} gives at most ${volts(pinMost)} mA, and more can damage ${drive!.label.slice(0, drive!.label.indexOf(' '))}.` : '';
         out.push({
           severity: burns ? 'danger' : 'warning',
           code: 'LED_TOO_MUCH_CURRENT',
-          message: `${when}${who} ${gets} ${amount}: ${sum1}. ${
-            burns
-              ? `An LED takes about ${LED_MILLIAMPS} mA, ${LED_MOST_MILLIAMPS} mA at most, so ${they} can burn out, and will not last.${pin} ${enough ? `Use ${one}${formatOhms(enough)} or more${total}.` : 'Use a bigger resistor.'}`
-              : `An LED is made for about ${LED_MILLIAMPS} mA, and more wears it out fast.${pin} ${enough ? `${one ? 'A resistor of ' : ''}${formatOhms(enough)} or more${total} is safer.` : 'A bigger resistor is safer.'}`
-          }`,
+          message: `${who} ${gets} ${amount}${burns ? ' and can burn out' : ''}. ${enough ? use(enough, 'or more') : 'Use a bigger resistor.'}`,
           refs: [...leds, ...resistors],
         });
       } else if (drive?.board && pinMost !== undefined && Math.round(((most - sum('high')) / (ohms * (1 + RESISTOR_TOLERANCE) + n * LED_OHMS + BOARD_PIN_OHMS)) * 1e6) > pinMost * 1000) {
@@ -1783,26 +1756,20 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
         out.push({
           severity: 'warning',
           code: 'LED_TOO_MUCH_CURRENT',
-          message: `${when}${who} ${n > 1 ? 'get' : 'gets'} more than ${volts(pinMost)} mA through ${through}: more than the ${volts(pinMost)} mA the pins of ${board} are made for, and more can damage ${board}. ${enough ? `Use ${one}${formatOhms(enough)} or more${total}.` : 'Use a bigger resistor.'}`,
+          message: `${who} ${n > 1 ? 'take' : 'takes'} over ${volts(pinMost)} mA, too much for a pin of ${board}. ${enough ? use(enough, 'or more') : 'Use a bigger resistor.'}`,
           refs: [...leds, ...resistors],
         });
       } else if (Math.round(highest * 1000) < LED_LEAST_MILLIAMPS * 1000) {
-        const get = `${when}${who} ${n > 1 ? 'get' : 'gets'} less than ${volts(LED_LEAST_MILLIAMPS)} mA`;
-        const look = `${n > 1 ? 'They' : 'It'} will look off, or glow only very faintly.`;
-        let message: string;
+        let fix: string;
         if (spare < SPARE_VOLTS) {
           // So little is left for a resistor that no value can be worked out.
-          const need = `${n > 1 ? 'together they need' : 'it needs'} about ${volts(sum('typ'))} V${spare < 0 ? `, more than the ${volts(level)} V there is` : spare === 0 ? `, all of the ${volts(level)} V there is` : ` of the ${volts(level)} V there is, which leaves little for a resistor`}`;
-          const fix = drive ? `To light ${them}, drive ${them} through a transistor from a higher supply.` : n > 1 ? 'Use fewer LEDs in the row, or a higher supply.' : 'Use a higher supply.';
-          message = `${get} through ${through}: ${need}. ${look} ${fix}`;
+          fix = drive ? 'Use a transistor and a higher supply.' : n > 1 ? 'Use fewer LEDs or a higher supply.' : 'Use a higher supply.';
         } else {
-          // A current is promised only from a supply, or an output that can give it.
+          // A value is named only for a supply, or an output that can give that current.
           const bright = !drive || (drive.most ?? 0) >= BRIGHT_MILLIAMPS ? resistorFor(spare, BRIGHT_MILLIAMPS, false) : undefined;
-          const fix = bright
-            ? `${one ? 'A resistor of ' : ''}${formatOhms(bright)}${total} gives about ${BRIGHT_MILLIAMPS} mA.`
-            : `A smaller resistor makes ${them} brighter${drive?.weak ? `, but ${drive.label} gives only a little current: to light an LED well, drive it through a transistor` : ''}.`;
-          message = `${get}: ${sum1}. ${look} ${fix}`;
+          fix = bright ? use(bright, 'about') : drive?.weak ? 'Use a transistor to light it well.' : 'Use a smaller resistor.';
         }
+        const message = `${who} ${n > 1 ? 'get' : 'gets'} less than ${volts(LED_LEAST_MILLIAMPS)} mA. ${fix}`;
         out.push({ severity: 'warning', code: 'LED_TOO_LITTLE_CURRENT', message, refs: [...leds, ...resistors] });
       }
     }
@@ -1838,12 +1805,10 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
         const resistors = [...[...up.resistors].reverse(), ...down.resistors];
         const level = most - (drive && drive === up.end.drive ? (drive.highDrop ?? 0) : 0);
         const own = resistorFor(level - Math.min(...drops.map((d) => d.typ)), LED_MILLIAMPS, true);
-        const when = drive ? `When ${drive.label} is ${drive === up.end.drive ? 'high' : 'low'}, ` : '';
-        const on = resistors.length === 1 ? `one resistor, ${resistors[0]} (${formatOhms(ohms)})` : `the same resistors, ${listed(resistors)} (${formatOhms(ohms)} together)`;
         out.push({
           severity: 'danger',
           code: 'LED_TOO_MUCH_CURRENT',
-          message: `${when}${listed(leds)} sit side by side on ${on}, and together get more than ${Math.floor(together / 10) * 10} mA. The current doesn't split evenly between them, and at least one gets more than ${LED_MOST_MILLIAMPS} mA, so it can burn out. Give each LED a resistor of its own${own ? `, of ${formatOhms(own)} or more` : ''}.`,
+          message: `${few(leds)} share ${few(resistors)} and get over ${Math.floor(together / 10) * 10} mA. Give each ${own ? `its own ${formatOhms(own)} or more` : 'a resistor'}.`,
           refs: [...leds, ...resistors],
         });
       }
@@ -1935,24 +1900,12 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
       // level they give it. On the wire of that level, it never works against anything.
       const stays = steady(d);
       if (stays !== undefined && v === (stays ? d.high : d.low)) continue;
-      // On its chip's ground it shorts the supply when it goes high, on its supply when it goes low,
-      // and on a supply between the two (an op-amp's output on ground, with a supply each side) both.
-      const bottom = d.low !== undefined ? v <= d.low : v <= 0;
-      const top = d.high !== undefined ? v >= d.high : v > 0;
-      const goes = bottom ? 'high' : top ? 'low' : 'high or low';
-      const where = v === 0 ? 'it goes straight to ground' : `the ${signed(v)} supply goes straight to it`;
-      // Its inputs on the supply and ground keep it at the other level all the time.
-      const always = stays !== undefined ? `Its inputs are all on the supply or ground, so it stays ${stays ? 'high' : 'low'}` : '';
       out.push({
         severity: d.strong ? 'danger' : 'warning',
         code: 'OUTPUT_ON_SUPPLY',
-        message: always
-          ? d.strong
-            ? `${d.label} is an output, and ${where}. ${always} and shorts the supply through ${ref} all the time the power is on, which can burn it out. Leave the output of a spare gate with no wire.`
-            : `${d.label} is an output, and ${where}. ${always} and works against the supply all the time the power is on. Leave the output of a spare gate with no wire.`
-          : d.strong
-            ? `${d.label} is an output, and ${where}. Each time it goes ${goes} it shorts the supply through ${ref}, which can burn out. Give it a wire of its own.`
-            : `${d.label} is an output, and ${where}. It can't change like this, and it works against the supply each time it goes ${goes}. Give it a wire of its own.`,
+        // A spare gate whose inputs are tied off holds the other level all the time; any other output
+        // shorts the supply each time it goes the other way.
+        message: `${d.label} is an output on ${v === 0 ? 'ground' : signed(v)}. ${stays !== undefined ? 'Leave it with no wire.' : 'Give it its own wire.'}`,
         refs: [ref],
       });
     }
@@ -1975,9 +1928,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
       out.push({
         severity: strong ? 'danger' : 'warning',
         code: 'OUTPUTS_JOINED',
-        message: `${listed(on.map((d) => d.label).sort(byName))} are outputs, on one wire. ${
-          strong ? `When one goes high and another low, they short the supply through ${refs.length > 1 ? 'the chips' : refs[0]}, which can burn out.` : 'When one goes high and another low, they work against each other and the wire sits somewhere between.'
-        } Give each output a wire of its own.`,
+        message: `${few(on.map((d) => d.label).sort(byName), 2)} are outputs on one wire. Separate them.`,
         refs,
       });
     }
@@ -2007,7 +1958,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
           out.push({
             severity: 'warning',
             code: 'TIMER_RESET_LOW',
-            message: `${chipPin(pin(reset.name))} is on ground, so the ${t ? `timer ${t.trim()} of ${entry.partNumber}` : entry.partNumber} is held in reset and never runs. Join pin ${reset.number} to the supply, as pin ${supply.number} is.`,
+            message: `${chipPin(pin(reset.name))} is on ground and stops ${t ? `timer ${t.trim()}` : part.ref}. Join it to the supply.`,
             refs: [part.ref],
           });
         }
@@ -2016,7 +1967,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
           out.push({
             severity: 'danger',
             code: 'DISCHARGE_ON_SUPPLY',
-            message: `${chipPin(pin(disch.name))} goes straight to ${vd !== undefined ? `the ${signed(vd)} supply` : 'the supply'}. Each time the ${entry.partNumber} discharges, it joins this pin to ground inside, which shorts the supply and can burn it out. A resistor goes between pin ${disch.number} and the supply.`,
+            message: `${chipPin(pin(disch.name))} goes straight to ${vd !== undefined ? signed(vd) : 'the supply'}. Add a resistor there.`,
             refs: [part.ref],
           });
         }
@@ -2033,9 +1984,8 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
             out.push({
               severity: 'warning',
               code: 'CAP_REVERSED',
-              message: low
-                ? `${cap.ref} looks the wrong way round: its plus leg is on ground, and its minus leg on ${chipPin(pin(at.name))}, which goes above ground while the ${entry.partNumber} runs. A reversed electrolytic can burst.`
-                : `${cap.ref} looks the wrong way round: its minus leg is on the ${signed(vs)} supply, and its plus leg on ${chipPin(pin(at.name))}, which goes below the supply while the ${entry.partNumber} runs. A reversed electrolytic can burst.`,
+              // Its other leg is on a pin that is between ground and the supply while the timer runs.
+              message: low ? turned([cap.ref], 'plus leg', vg) : turned([cap.ref], 'minus leg', vs),
               refs: [cap.ref],
             });
           }
@@ -2049,8 +1999,6 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
   // reads high, but weakly). Chips only:
   // a board's pins have a pull-up resistor inside that its program can turn on.
   function switchInputChecks(): void {
-    // A 74 series input of a bipolar (TTL) family: open, it is pulled high inside, weakly.
-    const isTtl = (p: string) => /^(SN|DM)?74(LS|ALS|AS|S|F|L|H)?\d/.test(entryOf(p)?.partNumber ?? '');
     const logicInput = (p: string) => {
       const entry = entryOf(p);
       return !!entry && chipInput(p) && (isLogic(entry) || timersOf(entry).length > 0);
@@ -2084,11 +2032,11 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
         return g && voltsOf(`${p.slice(0, p.indexOf('.'))}.${g.name}`);
       };
       const toGround = inputs.every((p) => chipGround(p) === rail);
-      const opened = entry.family === 'switch' ? `switched the other way` : 'open';
+      const opened = entry.family === 'switch' ? 'switched over' : 'open';
       out.push({
         severity: 'warning',
         code: 'SWITCH_INPUT_FLOATING',
-        message: `With ${sw.ref} ${opened}, ${listed(inputs.map(chipPin).sort(byName))} ${inputs.length > 1 ? 'are' : 'is'} joined to nothing, and ${inputs.every(isTtl) ? 'a TTL input left like that reads as high, but picks up noise and may change by itself' : 'a chip input left like that may read high or low'}. Add a resistor of about 10 kΩ from ${inputs.length > 1 ? 'that wire' : 'it'} to ${toGround ? 'the supply' : 'ground'}.`,
+        message: `${few(inputs.map(chipPin).sort(byName), 1)} ${inputs.length > 1 ? 'join' : 'joins'} nothing while ${sw.ref} is ${opened}. Add 10 kΩ to ${toGround ? 'the supply' : 'ground'}.`,
         refs: [sw.ref, ...new Set(inputs.map((p) => p.slice(0, p.indexOf('.'))))],
       });
     }
@@ -2112,34 +2060,34 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
       out.push({
         severity: 'warning',
         code: 'TRANSISTOR_UPSIDE_DOWN',
-        message: `${part.ref} looks upside down, or it is ${npn ? 'a PNP drawn as an NPN' : 'an NPN drawn as a PNP'}: the collector of ${npn ? 'an NPN' : 'a PNP'} goes to the ${npn ? 'higher' : 'lower'} voltage side, and here it is on ${vc === 0 ? '0 V' : signed(vc)}, the ${npn ? 'lowest' : 'highest'} voltage in the circuit. Check which leg has the arrow, and which way it points. Built like this it works badly, if at all.`,
+        message: `${part.ref} looks upside down (collector on ${signed(vc!)}), or is ${npn ? 'a PNP' : 'an NPN'}. Check it.`,
         refs: [part.ref],
       });
     }
   }
 }
 
+// Said of a part that has to be turned round, or looks as if it has: the leg that shows it, and the
+// voltage that leg leads to. Always as something that looks so: what is sure is said by its own check.
+function turned(refs: string[], leg?: string, at?: number): string {
+  const many = refs.length > 1;
+  const why = leg && at !== undefined ? `: ${many ? `their ${leg}s lead` : `its ${leg} leads`} to ${signed(at)}` : '';
+  return `${few(refs)} ${many ? 'look' : 'looks'} the wrong way round${why}. Turn ${many ? 'them' : 'it'}${why ? '' : ' round'}.`;
+}
+
+// Said of a power pin that nothing feeds: with no wire, or with one only to other pins of its part.
+const noPower = (at: string, loose: 'none' | 'self', to: string): string => `${at} ${loose === 'self' ? 'only joins its own pins' : 'has no wire'}. Join it to ${to}.`;
+
 // What to say about a chip's input with no wire, and what to do with it. `drawn`: the chip was drawn
 // gate by gate, so the gate is named as the Check screen draws it (U1A).
 function floating(ref: string, entry: CatalogEntry, pin: CatalogEntry['pins'][number], drawn: boolean): string {
-  const at = `pin ${pin.number} (${pin.name})`;
+  const at = `pin ${pin.number} (${pin.name}) has no wire.`;
   // A 555's RESET stops it while it is low.
-  if (/^\d?RESET$/.test(pin.name) && entry.pins.some((p) => /^\d?DISCH$/.test(p.name))) {
-    const supply = entry.pins.find((p) => p.type === 'supply');
-    return `${ref} ${at} has no wire. Join it to the supply${supply ? `, as pin ${supply.number} is` : ''}: the ${entry.partNumber} only runs while it is high.`;
-  }
-  const analog = entry.gate === 'opamp' || entry.gate === 'comparator' || entry.gate === 'amplifier';
-  // A drawn gate's input that goes nowhere may be an input of the whole drawing, as in a logic
-  // diagram: on the breadboard it still needs a wire.
-  if (drawn && entry.gate && pin.unit !== undefined) {
-    const name = `${ref}${String.fromCharCode(64 + pin.unit)}`;
-    const gate = GATE_NAME[entry.gate];
-    const input = `${name}, ${/^[aeiou]/i.test(gate) ? 'an' : 'a'} ${gate}, has an input that goes nowhere: ${at}.`;
-    return analog
-      ? `${input} Join it to where it goes on your schematic. Left open, its output can go anywhere.`
-      : `${input} On the breadboard, join it to a switch with a resistor, or to the supply or ground. Left open, the gate may give the wrong output.`;
-  }
-  return `${ref} ${at} is an input with no wire. Join it to where it goes on your schematic, or to the supply or ground if it isn't used. Left open, the chip may not do what you expect.`;
+  if (/^\d?RESET$/.test(pin.name) && entry.pins.some((p) => /^\d?DISCH$/.test(p.name))) return `${ref} ${at} Join it to the supply.`;
+  const gate = drawn && entry.gate && pin.unit !== undefined;
+  // An op-amp's or a comparator's input that is drawn is used: it has a place to go.
+  if (gate && (entry.gate === 'opamp' || entry.gate === 'comparator' || entry.gate === 'amplifier')) return `${ref}${String.fromCharCode(64 + pin.unit!)} ${at} Check your schematic.`;
+  return `${ref}${gate ? String.fromCharCode(64 + pin.unit!) : ''} ${at} Wire it, to supply or ground if unused.`;
 }
 
 // Would joining these two pins short one supply straight to another?

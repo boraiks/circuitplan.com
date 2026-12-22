@@ -53,7 +53,7 @@ test('a circuit is told by its names, supplies, batteries, lamps and title', () 
   assert.deepEqual(powerOf(supply(300)), { is: 'high', words: '300 V' });
   assert.equal(powerOf(supply(60)), undefined);
   assert.equal(powerOf(supply(15, -15)), undefined);
-  assert.deepEqual(powerOf(supply(35, -35)), { is: 'high', words: '-35 V and +35 V' });
+  assert.deepEqual(powerOf(supply(35, -35)), { is: 'high', words: '70 V (-35 V to +35 V)' });
   const lamp = (value: string) => circuit({ parts: [{ ref: 'R1', kind: 'lamp', value }, { ref: 'R2', kind: 'resistor', value: '1k' }] });
   assert.equal(powerOf(lamp('230V 40W'))?.is, 'mains');
   assert.equal(powerOf(lamp('12V')), undefined);
@@ -85,7 +85,7 @@ test('a lamp on two-way switches with no voltage looks like house wiring, until 
     layout: { parts: {}, symbols: { S1: 'switch', S2: 'switch' } },
   });
   assert.deepEqual(powerOf(stairs()), { is: 'mains', words: '' });
-  assert.equal(powerWarning(powerOf(stairs())!), 'Looks like house wiring. Mains can kill: keep it off the breadboard.');
+  assert.equal(powerWarning(powerOf(stairs())!), 'This looks like house wiring. Mains can kill.');
   assert.equal(powerOf(stairs('9V')), undefined);
 });
 
@@ -110,7 +110,7 @@ const reading = (over: Record<string, unknown> = {}, mark?: string) => ({
 test('a photo of a mains circuit gets the danger, a photo of a low-voltage one does not', () => {
   const said = (raw: unknown) => electricalChecks(checkReading(raw, catalog).circuit, catalog).filter((x) => x.code === 'MAINS' || x.code === 'HIGH_VOLTAGE');
   const [danger, ...more] = said(reading({}, '100V to 300V AC'));
-  assert.deepEqual(danger, { severity: 'danger', code: 'MAINS', message: 'Uses mains ("100V to 300V AC"). Mains can kill: keep it off the breadboard.', refs: [] });
+  assert.deepEqual(danger, { severity: 'danger', code: 'MAINS', message: 'Mains can kill ("100V to 300V AC"). Keep it off the breadboard.', refs: [] });
   assert.equal(more.length, 0);
   assert.deepEqual(said(reading({}, '12V AC')), []);
   assert.deepEqual(said(reading({}, 'signal generator, 1 V AC')), []);
@@ -144,7 +144,7 @@ test('such a circuit still gets its build steps, with one line before the power 
   const mains = stepsOf(circuit({ runsOn: { is: 'mains', words: '230V AC' } }));
   assert.deepEqual(mains.map((s) => s.title), plain.map((s) => s.title));
   assert.equal(before(circuit({ runsOn: { is: 'mains', words: '230V AC' } }))[0], 'Mains can kill: never plug this board into the wall.');
-  assert.equal(before(circuit({ supplies: [{ net: 'VCC', volts: 300 }, { net: 'GND', volts: 0 }] }))[0], 'Over 60 V can hurt you: never touch the board while it is on.');
+  assert.equal(before(circuit({ supplies: [{ net: 'VCC', volts: 300 }, { net: 'GND', volts: 0 }] }))[0], '300 V can hurt you: never touch the board while it is on.');
   assert.ok(!before(circuit()).some((line) => /kill|hurt/.test(line)));
 });
 

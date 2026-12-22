@@ -224,7 +224,7 @@ test('the board power pins must not meet another supply, and its ground has to b
   );
   const danger = electricalChecks(short, catalog).filter((x) => x.severity === 'danger');
   assert.deepEqual(danger.map((x) => x.code), ['BOARD_POWER_SHORT']);
-  assert.match(danger[0].message, /U1 pin 5V gives 5 V itself, and here it is on \+9 V/);
+  assert.match(danger[0].message, /U1 pin 5V gives 5 V and is on \+9 V/);
 
   // The LED goes to the bench ground, the board's GND to nothing.
   const apart = circuit(
@@ -251,7 +251,7 @@ test('VIN takes 7 to 12 V', () => {
     ],
   );
   const vin = electricalChecks(c, catalog).find((x) => x.code === 'BOARD_VIN')!;
-  assert.equal(vin.message, 'U1 pin VIN takes 7 to 12 V, and this circuit gives it +5 V. A 5 V supply goes to the 5V pin instead.');
+  assert.equal(vin.message, 'U1 pin VIN takes 7 to 12 V and gets 5 V. Use the 5V pin.');
 });
 
 // The Uno is too big for the breadboard: it lies on the table to its left.
@@ -357,7 +357,7 @@ test("pins joined inside the Uno can't go to two different wires: Check stops it
   assert.ok(verifyPlacement(c, catalog, placeCircuit(c, catalog)).some((e) => e.code === 'SHORT'));
   assert.deepEqual(
     supplyIssues(c, catalog).map((i) => `${i.code}: ${i.message}`),
-    ['BOARD_PINS_JOINED: U1 pins A4 and SDA are joined inside the board, so they are one wire. Here A4 goes to D1 cathode, and SDA to R1. Put them on one wire, or use other pins.'],
+    ['BOARD_PINS_JOINED: U1 pins A4 and SDA are joined inside the board. Put them on one wire.'],
   );
   assert.ok(!electricalChecks(c, catalog).some((x) => x.code.startsWith('BOARD_PINS')));
   // Two of its grounds on one wire are fine.
@@ -429,7 +429,7 @@ test('two boards that go beside the breadboard are stopped at Check, before the 
   assert.deepEqual(validateCircuit(c, catalog), []);
   assert.deepEqual(
     supplyIssues(c, catalog).map((i) => `${i.code}: ${i.message}`),
-    ['TOO_MANY_BOARDS: U1 (Arduino Uno) and U2 (ESP32-DevKitC V4) each sit beside the breadboard, and there is room there for one. Remove one of them, or build them as two circuits.'],
+    ['TOO_MANY_BOARDS: Only one board fits beside the breadboard, not U1 and U2. Remove one.'],
   );
   assert.equal(supplyIssues(two('ARDUINO-UNO', 'D13'), catalog)[0]?.code, 'TOO_MANY_BOARDS');
   // A Nano goes on the breadboard itself: with a Uno beside it, both are built.

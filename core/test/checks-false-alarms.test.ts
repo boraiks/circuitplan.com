@@ -48,16 +48,16 @@ test('a chip power pin with no wire, or one only to its own pins, still is', () 
   const loose = found(astable(''), 'CHIP_UNPOWERED');
   assert.deepEqual(
     loose.map((r) => r.message),
-    ["U1 pin 8 (VCC) has no wire. It goes to the supply; the chip won't work without it."],
+    ['U1 pin 8 (VCC) has no wire. Join it to the supply.'],
   );
   const own = found(astable('U1.VCC U1.RESET'), 'CHIP_UNPOWERED');
   assert.deepEqual(
     own.map((r) => r.message),
-    ["U1 pin 8 (VCC) has no wire except to other pins of U1. It goes to the supply; the chip won't work without it."],
+    ['U1 pin 8 (VCC) only joins its own pins. Join it to the supply.'],
   );
   // A regulator's input too.
   const reg = circuit({ VCC: 9, GND: 0 }, ['U1 ic LM7805CT', 'C1 capacitor 100n'], { OUT: 'U1.OUT C1.1', GND: 'U1.GND C1.2' });
-  assert.match(found(reg, 'CHIP_UNPOWERED')[0].message, /^U1 pin 1 \(IN\) has no wire\. The supply goes there/);
+  assert.match(found(reg, 'CHIP_UNPOWERED')[0].message, /^U1 pin 1 \(IN\) has no wire\. Join it to the supply\.$/);
 });
 
 test('a supply rail named the European way is asked for its voltage', () => {
@@ -74,7 +74,7 @@ test('only the gates drawn are checked for open inputs, and they are named as dr
   });
   assert.deepEqual(
     found(c, 'INPUT_FLOATING').map((r) => r.message),
-    ['1 (1A)', '2 (1B)'].map((pin) => `U1A, an AND gate, has an input that goes nowhere: pin ${pin}. On the breadboard, join it to a switch with a resistor, or to the supply or ground. Left open, the gate may give the wrong output.`),
+    ['1 (1A)', '2 (1B)'].map((pin) => `U1A pin ${pin} has no wire. Wire it, to supply or ground if unused.`),
   );
   // Drawn as a chip, every gate in use counts.
   assert.equal(found({ ...c, layout: undefined }, 'INPUT_FLOATING').length, 4);
@@ -84,9 +84,9 @@ test('a relay or buzzer on the wrong voltage is named with the part it is built 
   // cw2-10: a relay with no part number on 12 V is built with the 5 V G5V-2; still a danger to build so.
   const relay = circuit({ VCC: 12, GND: 0 }, ['K1 ic G5V-2', 'Q1 ic BC547', 'D1 diode 1N4148', 'R1 resistor 1k'], { VCC: 'K1.COIL1 D1.K', C: 'K1.COIL2 D1.A Q1.C', B: 'Q1.B R1.2', GND: 'Q1.E' }, { terminals: [{ name: 'IN', pin: 'R1.1' }] });
   const coil = found(relay, 'RELAY_COIL_VOLTAGE');
-  assert.deepEqual(coil.map((r) => `${r.severity}: ${r.message}`), ['danger: The coil of K1 (G5V-2 DC5) takes at most 6 V, and this circuit gives it 12 V when Q1 turns on. Use a relay with a 12 V coil.']);
+  assert.deepEqual(coil.map((r) => `${r.severity}: ${r.message}`), ['danger: K1 (G5V-2 DC5) takes at most 6 V and gets 12 V. Use a 12 V relay.']);
   const buzzer = circuit({ VCC: 9, GND: 0 }, ['BZ1 ic AI-1223-TWT-5V-2-R'], { VCC: 'BZ1.+', GND: 'BZ1.-' });
-  assert.deepEqual(found(buzzer, 'BUZZER_VOLTAGE').map((r) => r.message), ['BZ1 (AI-1223-TWT-5V-2-R) takes 3 to 7 V, and this circuit gives it 9 V. Use a buzzer made for 9 V.']);
+  assert.deepEqual(found(buzzer, 'BUZZER_VOLTAGE').map((r) => r.message), ['BZ1 (AI-1223-TWT-5V-2-R) takes at most 7 V and gets 9 V. Use a 9 V buzzer.']);
 });
 
 test('a relay driven by a ULN2003 with COM on the coil supply needs no diode of its own', () => {
@@ -94,10 +94,10 @@ test('a relay driven by a ULN2003 with COM on the coil supply needs no diode of 
   const driven = (com: boolean) =>
     circuit({ '+12V': 12, GND: 0 }, ['U1 ic ULN2003AN', 'K1 ic G5V-2', 'R1 resistor 2k'], { '+12V': `K1.COIL2${com ? ' U1.COM' : ''}`, C: 'U1.1C K1.COIL1', B: 'U1.1B R1.2', GND: 'U1.E' }, { terminals: [{ name: 'IN', pin: 'R1.1' }] });
   assert.deepEqual(found(driven(true), 'RELAY_NO_DIODE'), []);
-  assert.match(found(driven(false), 'RELAY_NO_DIODE')[0].message, /U1 has that diode inside: wire its pin 9 \(COM\) to the supply of the coil\.$/);
+  assert.match(found(driven(false), 'RELAY_NO_DIODE')[0].message, /^The coil of K1 can break U1\. Wire U1 pin 9 \(COM\) to the coil's supply\.$/);
   // Driven by a plain transistor, the diode is still asked for.
   const plain = circuit({ VCC: 5, GND: 0 }, ['K1 ic G5V-2', 'Q1 ic BC547', 'R1 resistor 1k'], { VCC: 'K1.COIL1', C: 'K1.COIL2 Q1.C', B: 'Q1.B R1.2', GND: 'Q1.E' }, { terminals: [{ name: 'IN', pin: 'R1.1' }] });
-  assert.match(found(plain, 'RELAY_NO_DIODE')[0].message, /Put a diode such as a 1N4148 across the coil/);
+  assert.match(found(plain, 'RELAY_NO_DIODE')[0].message, /^The coil of K1 can break Q1\. Add a diode across it, stripe to plus\.$/);
 });
 
 test('an LED a closed button shorts is not said to stay dark', () => {
@@ -109,7 +109,7 @@ test('an LED a closed button shorts is not said to stay dark', () => {
 
 test('an LED that gets too little with every switch as it may be still does, and only a colour is said as one', () => {
   const low = circuit({ VCC: 1.5, GND: 0 }, ['R1 resistor 100', 'D1 led light'], { VCC: 'R1.1', X: 'R1.2 D1.A', GND: 'D1.K' });
-  assert.deepEqual(found(low, 'LED_TOO_LITTLE_VOLTAGE').map((r) => r.message), ['D1 needs about 1.6 V before it lights at all, and this circuit gives it 1.5 V at most. It will stay dark, or glow only very faintly.']);
+  assert.deepEqual(found(low, 'LED_TOO_LITTLE_VOLTAGE').map((r) => r.message), ['D1 gets 1.5 V at most and needs about 1.6 V. Check its supply.']);
   // A button that shorts it when pressed, while it still gets too little when the button is up.
   const shorted = circuit({ VCC: 1.5, GND: 0 }, ['R1 resistor 100', 'D1 led red', 'S1 ic B3F-1000'], { VCC: 'R1.1', X: 'R1.2 D1.A S1.1', GND: 'D1.K S1.3' });
   assert.equal(found(shorted, 'LED_TOO_LITTLE_VOLTAGE').length, 1);
@@ -120,7 +120,7 @@ test('a chip supply the wrong way round is a danger of its own', () => {
   const c = circuit({ VCC: 9, GND: 0 }, ['U1 ic NE555P', 'R1 resistor 10k', 'C1 capacitor 10n'], { VCC: 'U1.GND R1.1', T: 'R1.2 U1.TRIG U1.THRES U1.DISCH C1.1', GND: 'U1.VCC U1.RESET C1.2' });
   const said = electricalChecks(c, catalog).filter((r) => r.code === 'CHIP_SUPPLY_REVERSED' || r.code === 'CHIP_UNDERVOLTAGE');
   assert.deepEqual(said.map((r) => `${r.severity} ${r.code}: ${r.message}`), [
-    'danger CHIP_SUPPLY_REVERSED: U1 (NE555P) gets its supply the wrong way round: pin 8 (VCC) is on 0 V and pin 1 (GND) on +9 V. Swap them, or the chip can be destroyed.',
+    'danger CHIP_SUPPLY_REVERSED: U1 pin 8 (VCC) is on 0 V and pin 1 (GND) on +9 V. Swap them.',
   ]);
   // The right way round, nothing is said about its supply.
   const right = circuit({ VCC: 9, GND: 0 }, ['U1 ic NE555P', 'R1 resistor 10k', 'C1 capacitor 10n'], { VCC: 'U1.VCC U1.RESET R1.1', T: 'R1.2 U1.TRIG U1.THRES U1.DISCH C1.1', GND: 'U1.GND C1.2' });
@@ -132,7 +132,7 @@ test('below the recommended supply is said as what the datasheet recommends', ()
   const c = circuit({ VCC: 9, GND: 0 }, ['U1 ic LM741CN', 'R1 resistor 10k', 'R2 resistor 10k'], { VCC: 'U1.V+ R1.1', IN: 'R1.2 U1.IN+ R2.1', GND: 'U1.V- R2.2 U1.IN-' });
   const under = found(c, 'CHIP_UNDERVOLTAGE');
   assert.equal(under.length, 1);
-  assert.match(under[0].message, /^The datasheet of U1 \(LM741CN\) recommends at least \d+ V, and this circuit gives it 9 V\. It may work less well below that\.$/);
+  assert.match(under[0].message, /^U1 gets 9 V\. Its datasheet recommends 20 V or more\.$/);
   // A 555 on 3 V is still told.
   assert.equal(found(astable('U1.VCC U1.RESET R1.1', {}, { VCC: 3, GND: 0 }), 'CHIP_UNDERVOLTAGE').length, 1);
 });
@@ -153,13 +153,13 @@ test('an LED fed by a transistor with no part number, whose collector has a resi
 
 test('an open input and a hot resistor say what to do', () => {
   const reset = found(astable('U1.VCC R1.1', {}, { VCC: 9, GND: 0 }), 'INPUT_FLOATING');
-  assert.deepEqual(reset.map((r) => r.message), ['U1 pin 4 (RESET) has no wire. Join it to the supply, as pin 8 is: the NE555P only runs while it is high.']);
+  assert.deepEqual(reset.map((r) => r.message), ['U1 pin 4 (RESET) has no wire. Join it to the supply.']);
   const gate = circuit({ VCC: 5, GND: 0 }, ['U1 ic SN74LS00N', 'R1 resistor 10k'], { VCC: 'U1.VCC R1.1', IN: 'R1.2 U1.1A', GND: 'U1.GND' });
   assert.deepEqual(found(gate, 'INPUT_FLOATING').map((r) => r.message), [
-    "U1 pin 2 (1B) is an input with no wire. Join it to where it goes on your schematic, or to the supply or ground if it isn't used. Left open, the chip may not do what you expect.",
+    'U1 pin 2 (1B) has no wire. Wire it, to supply or ground if unused.',
   ]);
   const hot = (ohms: string, volts: number) => found(circuit({ VCC: volts, GND: 0 }, [`R1 resistor ${ohms}`], { VCC: 'R1.1', GND: 'R1.2' }), 'RESISTOR_HOT').map((r) => r.message);
-  assert.deepEqual(hot('100', 9), ['R1 goes straight across 9 V and would turn 0.81 W into heat. A usual lab resistor takes 0.25 W. Use a higher value, or a bigger resistor made for 1 W or more.']);
-  assert.deepEqual(hot('1', 12), ['R1 goes straight across 12 V and would turn 144 W into heat. A usual lab resistor takes 0.25 W. That is far too much for any resistor on a breadboard: check its value and where its legs go.']);
+  assert.deepEqual(hot('100', 9), ['R1 would turn 0.81 W into heat. Use a higher value or a 1 W one.']);
+  assert.deepEqual(hot('1', 12), ['R1 would turn 144 W into heat. Check its value and its wires.']);
   assert.deepEqual(hot('1k', 9), []);
 });

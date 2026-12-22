@@ -44,7 +44,7 @@ test('an LED whose anode leads to ground and cathode to the supply is a warning'
     ],
   };
   const found = electricalChecks(c, catalog).filter((r) => r.code === 'LED_REVERSED');
-  assert.deepEqual(found.map((r) => r.message), ["D1 looks the wrong way round: its anode (the longer leg) leads to 0 V and its cathode to +9 V. Built like this it won't light."]);
+  assert.deepEqual(found.map((r) => r.message), ['D1 looks the wrong way round: its anode leads to 0 V. Turn it.']);
   // The right way round, it passes.
   const right = { ...c, nets: [c.nets[0], c.nets[1], { name: 'N1', pins: ['SW1.1', 'D1.K'] }, { name: 'N2', pins: ['D1.A', 'R1.2'] }] };
   assert.deepEqual(codes(right), []);
@@ -145,7 +145,7 @@ test('an inductor straight across the supply is a danger', () => {
 
 test('an electrolytic whose legs lead to the supply the wrong way round through resistors is a warning', () => {
   const backwards = circuit(NINE, ['C1 capacitor-polarized 100u', 'R1 resistor 1k'], { VCC: 'C1.-', X: 'C1.+ R1.1', GND: 'R1.2' });
-  assert.deepEqual(electricalChecks(backwards, catalog).map((r) => r.message), ['C1 looks the wrong way round: its plus leg leads to 0 V and its minus leg to +9 V. A reversed electrolytic can burst.']);
+  assert.deepEqual(electricalChecks(backwards, catalog).map((r) => r.message), ['C1 looks the wrong way round: its plus leg leads to 0 V. Turn it.']);
   const right = circuit(NINE, ['C1 capacitor-polarized 10u', 'R1 resistor 1k', 'R2 resistor 1k'], { VCC: 'R1.1', P: 'R1.2 C1.+', M: 'C1.- R2.1', GND: 'R2.2' });
   assert.deepEqual(codes(right), []);
 });
@@ -153,13 +153,13 @@ test('an electrolytic whose legs lead to the supply the wrong way round through 
 test('a relay coil switched by a transistor gets the voltage of the supply it is switched across', () => {
   const relay = (volts: number) =>
     circuit({ VCC: volts, GND: 0 }, ['K1 ic G5V-2', 'Q1 ic BC547', 'D1 diode 1N4148', 'R1 resistor 1k'], { VCC: 'K1.COIL1 D1.K', C: 'K1.COIL2 D1.A Q1.C', B: 'Q1.B R1.2', GND: 'Q1.E' }, [{ name: 'IN', pin: 'R1.1' }]);
-  assert.deepEqual(electricalChecks(relay(12), catalog).map((r) => `${r.severity}:${r.message}`), ['danger:The coil of K1 (G5V-2 DC5) takes at most 6 V, and this circuit gives it 12 V when Q1 turns on. Use a relay with a 12 V coil.']);
+  assert.deepEqual(electricalChecks(relay(12), catalog).map((r) => `${r.severity}:${r.message}`), ['danger:K1 (G5V-2 DC5) takes at most 6 V and gets 12 V. Use a 12 V relay.']);
   assert.deepEqual(codes(relay(5)), []);
 });
 
 test('an LED whose supply is below what its colour needs will not light', () => {
   const led = (volts: number, colour: string) => circuit({ VCC: volts, GND: 0 }, ['R1 resistor 100', `D1 led ${colour}`], { VCC: 'R1.1', X: 'R1.2 D1.A', GND: 'D1.K' });
-  assert.deepEqual(electricalChecks(led(2.4, 'blue'), catalog).map((r) => r.message), ['D1, a blue LED, needs about 2.5 V before it lights at all, and this circuit gives it 2.4 V at most. It will stay dark, or glow only very faintly.']);
+  assert.deepEqual(electricalChecks(led(2.4, 'blue'), catalog).map((r) => r.message), ['D1 gets 2.4 V at most and needs about 2.5 V. Check its supply.']);
   // A blue LED lights at 3 V.
   assert.deepEqual(codes(led(3, 'blue')), []);
   assert.deepEqual(codes(led(1.5, 'red')), ['warning:LED_TOO_LITTLE_VOLTAGE']);

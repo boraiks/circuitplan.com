@@ -105,7 +105,7 @@ export function powerOf(c: Circuit): Power | undefined {
   const most = Math.round(span(volts) * 100) / 100;
   if (most > SAFE_VOLTS.dc) {
     const [low, high] = [Math.min(...volts), Math.max(...volts)];
-    return { is: 'high', words: low < 0 && high > 0 ? `${signed(low)} and ${signed(high)}` : `${most} V` };
+    return { is: 'high', words: low < 0 && high > 0 ? `${most} V (${signed(low)} to ${signed(high)})` : `${most} V` };
   }
   return c.runsOn ?? names.map(powerIn).find((p) => p);
 }
@@ -136,11 +136,12 @@ export const mainsAmong = (texts: string[]): Power | undefined => texts.filter((
 
 // --- what the student is told ---
 
-const tooHigh = (p: Power) => `Over ${IS_AC.test(p.words) ? `${SAFE_VOLTS.ac} V AC` : `${SAFE_VOLTS.dc} V`} can hurt you`;
+// A source of a simulation is no voltage to quote.
+const what = (p: Power) => (/\d\s?k?v/i.test(p.words) ? p.words : 'A source here');
 // A danger on the Check and Draw screens.
 export function powerWarning(p: Power): string {
-  if (p.is === 'high') return `Uses ${p.words}. ${tooHigh(p)}: keep it off the breadboard.`;
-  return p.words ? mainsNote(p.words) : 'Looks like house wiring. Mains can kill: keep it off the breadboard.';
+  if (p.is === 'high') return `${what(p)} can hurt you. Stay under ${IS_AC.test(p.words) ? `${SAFE_VOLTS.ac} V AC` : `${SAFE_VOLTS.dc} V`} on a breadboard.`;
+  return p.words ? mainsNote(p.words) : 'This looks like house wiring. Mains can kill.';
 }
 // And once more, first in the list to go through before the power goes on.
-export const powerReminder = (p: Power): string => (p.is === 'mains' ? 'Mains can kill: never plug this board into the wall.' : `${tooHigh(p)}: never touch the board while it is on.`);
+export const powerReminder = (p: Power): string => (p.is === 'mains' ? 'Mains can kill: never plug this board into the wall.' : `${what(p)} can hurt you: never touch the board while it is on.`);

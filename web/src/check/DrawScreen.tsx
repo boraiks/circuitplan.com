@@ -254,11 +254,11 @@ export function DrawScreen({ circuit, onChange, onBuild, goal = 'build', onGoal 
 
   const editing = !!(ed.selection || joining || adding);
   const ready = !empty && todo.length === 0;
-  // After the warning about a danger, the button itself asks for the second press, and the card says
-  // the danger.
+  // After the warning about a danger, the button itself asks for the second press. The dangers are
+  // listed right above the card, which goes on saying how many there are.
   const armed = dangerOk && checks.some((x) => x.severity === 'danger');
   const dangers = checks.filter((x) => x.severity === 'danger').map((x) => x.message);
-  const says = cardSays({ dangers, warnings: checks.length - dangers.length, issues: 0, armed });
+  const says = cardSays({ dangers, warnings: checks.length - dangers.length, issues: 0 });
   const showFound = () => panel.current?.querySelector('.checks li')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   // Checking only, the findings come once the drawing is whole, as the warnings do when building.
   const found = check && ready ? findingsOf(circuit, catalog, every, [...validateCircuit(circuit, catalog), ...supplyIssues(circuit, catalog)]) : undefined;
@@ -413,7 +413,7 @@ export function DrawScreen({ circuit, onChange, onBuild, goal = 'build', onGoal 
             {ready && checks.length ? (
               <button className="todo-found" onClick={showFound}>
                 <strong>{says.line}</strong>
-                {armed ? says.more : 'Every part has its wires, and it has power.'}
+                Every part has its wires, and it has power.
               </button>
             ) : ready ? (
               <>

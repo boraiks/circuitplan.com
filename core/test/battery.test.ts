@@ -64,7 +64,7 @@ test('a battery without its voltage asks for it in words a student knows', () =>
     stillToDo(c, catalog).map((t) => t.words),
     ['BT1 value'],
   );
-  assert.throws(() => placeCircuit(c, catalog), /BT1 has no voltage\. Give it the voltage written on your battery, such as 9V\./);
+  assert.throws(() => placeCircuit(c, catalog), /BT1 has no voltage\. Give it one, such as 9V\./);
 });
 
 test('two cells in a row give their sum, and the wire between them needs no rail', () => {
@@ -97,7 +97,7 @@ test('a battery joins the ground and the supplies drawn, and says so when they d
   assert.equal(circuit.nets.find((n) => n.pins.includes('D1.K'))!.name, c.supplies[0].net);
 
   const clash = connectSupply(c, 'R1.1', 5);
-  assert.match(validateCircuit(clash, catalog).map((i) => i.message).join(' '), /BT1 is 9 V, but its plus and minus are on wires at \+5 V and 0 V/);
+  assert.match(validateCircuit(clash, catalog).map((i) => i.message).join(' '), /BT1 is 9 V, but its wires are at \+5 V and 0 V/);
 });
 
 test('a battery read from a photo is a part, and asks for its voltage when none is printed', () => {
@@ -179,7 +179,7 @@ test('a battery leg with only a name at it has no wire, and that is said before 
   // battery's can't.
   assert.deepEqual(
     validateCircuit(c, catalog).map((i) => [i.code, i.ref, i.pin, i.message]),
-    [['UNCONNECTED_PIN', 'BT1', '-', 'BT1 minus has no wire, only the name "ammeter". Join it to the wire it goes on to.']],
+    [['UNCONNECTED_PIN', 'BT1', '-', 'BT1 minus has only the name "ammeter". Join it to a wire.']],
   );
   assert.ok(stillToDo(c, catalog).some((t) => t.ref === 'BT1'), JSON.stringify(stillToDo(c, catalog)));
   // Joined to the wire the meter goes on to, it is built.

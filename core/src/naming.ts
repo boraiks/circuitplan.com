@@ -288,3 +288,5 @@ export const isLogicChip = (e: CatalogEntry): boolean => /^74|^4[05]\d{2}$/.test
 
 // "U1", "U1 and U2", "U1, U2 and U3".
 export const listed = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
+// The same for a short sentence: past `most` of them, the first and how many more. "D1, D2 and 6 more".
+export const few = (items: string[], most = 3) => listed(items.length > most ? [...items.slice(0, Math.max(1, most - 1)), `${items.length - Math.max(1, most - 1)} more`] : items);

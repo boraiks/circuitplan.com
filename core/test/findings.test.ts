@@ -120,11 +120,11 @@ test('what could not be checked is said, so that nothing found is honest', () =>
   };
   assert.deepEqual(
     notChecked(c, catalog, issuesOf(c)).map((u) => u.message),
-    ["Q1 has no part number, so we couldn't check it.", "U3 (XYZ) isn't in our parts list, so we couldn't check it.", "R1 has no value, so we couldn't check it fully."],
+    ['Q1 has no part number.', "U3 (XYZ) isn't in our parts list.", 'R1 has no value.'],
   );
   const unpowered = { ...loadFixture('first-light'), supplies: [{ net: 'GND', volts: 0 }] };
-  assert.deepEqual(notChecked(unpowered, catalog, []).map((u) => u.message), ["The circuit has no supply voltage, so we couldn't check voltages or currents."]);
-  assert.deepEqual(notChecked(unpowered, catalog, [], { unknownSupplies: ['VCC'] }).map((u) => u.message), ["VCC has no voltage on the schematic, so we couldn't check what it powers."]);
+  assert.deepEqual(notChecked(unpowered, catalog, []).map((u) => u.message), ['The circuit has no supply voltage.']);
+  assert.deepEqual(notChecked(unpowered, catalog, [], { unknownSupplies: ['VCC'] }).map((u) => u.message), ['VCC has no voltage on the schematic.']);
   assert.deepEqual(notChecked(loadFixture('ne555-blinker'), catalog, []), []);
 });
 
@@ -179,7 +179,7 @@ test('A2: a circuit powered by a controller board is not said to have no supply 
   assert.deepEqual(findings(esp).unchecked, []);
   // A circuit with nothing that gives it a voltage still says so.
   const none = small({ GND: 0 }, ['R1 resistor 330', 'D1 led red'], { L: 'R1.2 D1.A', GND: 'D1.K R1.1' });
-  assert.deepEqual(notChecked(none, catalog, []).map((u) => u.message), ["The circuit has no supply voltage, so we couldn't check voltages or currents."]);
+  assert.deepEqual(notChecked(none, catalog, []).map((u) => u.message), ['The circuit has no supply voltage.']);
 });
 
 test('A3: a board powered from a supply a little below its own voltage is worth a look, a short is to fix', () => {
@@ -224,7 +224,7 @@ test('a result the check is not sure of is never to fix; the plain certain case 
 
 test('E4: a zener across the supply whose voltage we cannot read is said as not checked', () => {
   const across = (value?: string) => small({ V9: 9, GND: 0 }, [`Z1 zener${value ? ` ${value}` : ''}`], { V9: 'Z1.K', GND: 'Z1.A' });
-  const message = "Z1 has no zener voltage we can read, so we couldn't check whether it takes too much current.";
+  const message = 'Z1 has no zener voltage we can read.';
   assert.deepEqual(findings(across()).unchecked.map((u) => u.message), [message]);
   assert.deepEqual(findings(across('ZD')).unchecked.map((u) => u.message), [message]);
   assert.deepEqual(findings(across('12V')).unchecked, []);
@@ -236,9 +236,9 @@ test('E4: a zener across the supply whose voltage we cannot read is said as not 
 test('a relay or buzzer with no part number is said to have none, not to be missing from our list', () => {
   const relay = small({ V12: 12, GND: 0 }, ['K1 ic relay', 'BZ1 ic Buzzer', 'U3 ic XYZ123'], { V12: 'K1.COIL1 BZ1.+', GND: 'K1.COIL2 BZ1.-', X: 'U3.1 U3.2' });
   assert.deepEqual(notChecked(relay, catalog, issuesOf(relay)).map((u) => u.message), [
-    "BZ1 has no part number, so we couldn't check it.",
-    "K1 has no part number, so we couldn't check it.",
-    "U3 (XYZ123) isn't in our parts list, so we couldn't check it.",
+    'BZ1 has no part number.',
+    'K1 has no part number.',
+    "U3 (XYZ123) isn't in our parts list.",
   ]);
   assert.deepEqual(
     issuesOf(relay).filter((i) => i.code === 'UNVERIFIED_PART').map((i) => i.message),

@@ -1099,7 +1099,7 @@ test('a file that runs from mains, or switches it, is said to, and one that only
   const relay = klib('Relay:G5Q-1', [[kpin('passive', 0, 3.81, 270, '~', '1'), kpin('passive', 0, -3.81, 90, '~', '2')]], '(property "Description" "Relay, 250VAC 10A")');
   const sheet = (body: string[]) => ksch([RES, relay], [ksym('demo:R', 'R1', '1k', 0, 0), ksym('demo:R', 'R2', '2k', 0, 20), ...body]);
   assert.equal(said('relay.kicad_sch', sheet([])), undefined, 'a library description is not the sheet');
-  assert.match(said('lamp.kicad_sch', sheet(['(text "230V AC" (at 0 40 0))'])) ?? '', /"230V AC".*Mains can kill/);
+  assert.match(said('lamp.kicad_sch', sheet(['(text "230V AC" (at 0 40 0))'])) ?? '', /^Mains can kill \("230V AC"\)/);
   assert.ok(said('psu.cir', '* Transfomerless power supply\nV1 a 0 5\nR1 a b 1k\nR2 b 0 1k\n.end\n'));
   assert.equal(said('plain.cir', '* divider\nV1 a 0 12\nR1 a b 1k\nR2 b 0 1k\n.end\n'), undefined);
 });
@@ -1185,7 +1185,7 @@ test('a source at the voltage of the wall socket is mains, once, in an LTspice f
   const said = (name: string, text: string) => importSchematic([{ name, text }], catalog).notes.filter(isMainsNote);
   // An indicator light on the 220 V line, drawn as LTspice draws mains: a 310 V sine at 50 Hz.
   const lamp = (value: string, text = '') => ['Version 4.1', 'SHEET 1 880 680', 'SYMBOL voltage 0 0 R0', 'SYMATTR InstName V1', `SYMATTR Value ${value}`, 'FLAG 0 16 L1', 'FLAG 0 96 0', res('R1', 200, 0), 'FLAG 200 0 L1', 'FLAG 200 80 A', res('R2', 300, 0), 'FLAG 300 0 A', 'FLAG 300 80 0', text].join('\n');
-  assert.match(said('lamp.asc', lamp('SINE(0 310 50)'))[0] ?? '', /"SINE\(0 310 50\)"\)\. Mains can kill/);
+  assert.match(said('lamp.asc', lamp('SINE(0 310 50)'))[0] ?? '', /^Mains can kill \("SINE\(0 310 50\)"\)/);
   assert.equal(said('lamp.asc', lamp('SINE(0 310 50)', 'TEXT 0 300 Left 2 ;230V AC')).length, 1);
   assert.deepEqual(said('signal.asc', lamp('SINE(0 1 1k)')), []);
   assert.deepEqual(said('ripple.asc', lamp('SINE(9 1.5 100)')), []);

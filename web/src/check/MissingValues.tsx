@@ -45,8 +45,8 @@ export function MissingValues({ circuit, issues, onValue, onTyping }: Props) {
           <strong>Every value is in.</strong>
         ) : (
           <>
-            <strong>{open.length === 1 ? '1 part has no value' : `${open.length} parts have no value`}</strong>
-            <span> on the schematic. Type the value of the part you have, then press Enter for the next one.</span>
+            <strong>{open.length === 1 ? '1 part has no value.' : `${open.length} parts have no value.`}</strong>
+            <span> Type the one you have.</span>
           </>
         )}
       </div>
