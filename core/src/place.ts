@@ -584,17 +584,16 @@ function bodyCost(a: Point, b: Point, bodies: Footprint[]): number {
   return cost;
 }
 
-// What a wire costs, among the arching wires already on the board.
-function wireCost(a: Point, b: Point, ics: PlacedIc[], isTaken: (key: string) => boolean, bodies: Footprint[], wires: readonly PlacedJumper[] = []): number {
+// What a wire costs, among the arching wires already on the board. With the cost of the best wire so
+// far, one that costs as much already is not looked at further: it has lost, and what is left to
+// add takes longest to work out.
+function wireCost(a: Point, b: Point, ics: PlacedIc[], isTaken: (key: string) => boolean, bodies: Footprint[], wires: readonly PlacedJumper[] = [], best = Infinity): number {
   const diagonal = a.col !== b.col && pointY(a) !== pointY(b);
-  return (
-    W.length * pointLength(a, b) +
-    (diagonal ? W.diagonal : 0) +
-    (crossesChip(a, b, ics) ? W.overChip : 0) +
-    W.overPart * overCount(a, b, isTaken) +
-    bodyCost(a, b, bodies) +
-    W.tangle * wires.filter((j) => arches(j) && tangled(a, b, j.from, j.to)).length
-  );
+  let cost = W.length * pointLength(a, b) + (diagonal ? W.diagonal : 0) + (crossesChip(a, b, ics) ? W.overChip : 0) + W.overPart * overCount(a, b, isTaken);
+  if (cost >= best) return cost;
+  cost += bodyCost(a, b, bodies);
+  if (cost >= best) return cost;
+  return cost + W.tangle * wires.filter((j) => arches(j) && tangled(a, b, j.from, j.to)).length;
 }
 
 const lineLength = (line: Corner[]): number => line.slice(1).reduce((sum, c, i) => sum + Math.abs(c.col - line[i].col) + Math.abs(c.y - line[i].y), 0);
@@ -1353,7 +1352,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
     let bestCost = Infinity;
     for (const pair of pairs) {
       if (pointLength(pair.from, pair.to) > PIN_LINK.length || crossesChip(pair.from, pair.to, ics) || bodyCost(pair.from, pair.to, state.partBodies) > 0) continue;
-      const cost = wireCost(pair.from, pair.to, ics, isTaken, state.partBodies, jumpers);
+      const cost = wireCost(pair.from, pair.to, ics, isTaken, state.partBodies, jumpers, bestCost);
       if (cost < bestCost) [bestCost, pick] = [cost, pair];
     }
     if (pick) addJumper(net, 'link', pick.from, pick.to);
@@ -1389,7 +1388,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
           for (const rc of [c - d, c + d]) if (!to && state.isFree(railHole(rail, rc))) to = railHole(rail, rc);
         }
         if (!to) throw new PlacementError('NO_ROOM', `The ${railInWords(rail)} has no free hole left for the wire from ${stripInWords(key)}. ${whatToDo(board)}`);
-        const cost = wireCost(from, to, ics, isTaken, state.partBodies, jumpers);
+        const cost = wireCost(from, to, ics, isTaken, state.partBodies, jumpers, bestCost);
         if (cost < bestCost) {
           bestCost = cost;
           pick = [from, to];
@@ -1437,11 +1436,12 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
       }
       let pick: { from: Hole; to: Hole; strip: number } | undefined;
       let bestCost = Infinity;
+      const free = rest.map(freeHoles);
       for (const key of joined) {
         for (const from of freeHoles(key)) {
-          rest.forEach((other, strip) => {
-            for (const to of freeHoles(other)) {
-              const cost = wireCost(from, to, ics, isTaken, state.partBodies, jumpers);
+          free.forEach((holes, strip) => {
+            for (const to of holes) {
+              const cost = wireCost(from, to, ics, isTaken, state.partBodies, jumpers, bestCost);
               if (cost < bestCost) {
                 bestCost = cost;
                 pick = { from, to, strip };
