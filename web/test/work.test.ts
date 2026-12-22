@@ -82,30 +82,19 @@ test('an answer kept when the question was which end column 1 is at comes back a
   assert.equal(stored.has('circuitplan:numbering'), false);
 });
 
-test('the goal travels with the work, and work kept from before there was a goal is to build', () => {
+test('work comes back as it was kept; the goal older work was kept with is not looked at', () => {
   const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
   const { doubts: _, ...circuit } = loadFixture('first-light');
   stored.clear();
-  // As an older version of the site kept it.
-  stored.set('circuitplan:work', JSON.stringify({ circuit, passed: true, reading: null, same: {} }));
-  assert.equal(keptWork(catalog)?.goal, 'build');
-  assert.equal(keptWork(catalog)?.passed, true);
-  keepWork({ circuit, passed: false, reading: { notes: [], demo: false, shared: true }, same: {}, goal: 'check' });
-  assert.equal(keptWork(catalog)?.goal, 'check');
-  assert.deepEqual(keptWork(catalog)?.reading, { notes: [], demo: false, shared: true });
-  stored.set('circuitplan:work', JSON.stringify({ circuit, passed: false, reading: null, goal: 'other' }));
-  assert.equal(keptWork(catalog)?.goal, 'build');
-});
-
-test('from checking only to building changes only the goal of the work, and a refresh keeps it', () => {
-  const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
-  const { doubts: _, ...circuit } = loadFixture('first-light');
-  stored.clear();
-  const building = { circuit, passed: true, reading: { notes: ['a note'], demo: false, file: 'KiCad' as const }, same: { R1: 'x' }, goal: 'build' as const };
-  keepWork(building);
-  keepWork({ ...building, goal: 'check' });
-  assert.deepEqual(keptWork(catalog), { ...building, goal: 'check' });
-  // Breadboard it goes back to building the same work.
-  keepWork({ ...building, goal: 'build' });
-  assert.deepEqual(keptWork(catalog), building);
+  const work = { circuit, passed: true, reading: { notes: ['a note'], demo: false, file: 'KiCad' as const }, same: { R1: 'x' } };
+  keepWork(work);
+  assert.deepEqual(keptWork(catalog), work);
+  // As older versions of the site kept it: only to be checked, to be built, or before there was a goal.
+  for (const older of [{ ...work, goal: 'check' }, { ...work, goal: 'build', seen: true }, work]) {
+    stored.set('circuitplan:work', JSON.stringify(older));
+    assert.deepEqual(keptWork(catalog), work);
+  }
+  const link = { circuit, passed: false, reading: { notes: [], demo: false, shared: true }, same: {} };
+  stored.set('circuitplan:work', JSON.stringify({ ...link, goal: 'check' }));
+  assert.deepEqual(keptWork(catalog), link);
 });

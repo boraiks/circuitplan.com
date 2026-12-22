@@ -66,8 +66,7 @@ export interface CheckResult {
   message: string;
   refs: string[];
   // False where the mistake may not be there: what decides it, such as a transistor that may be
-  // wired to set the current, can't be told from the drawing. Such a result is never more than
-  // worth a look (findings.ts).
+  // wired to set the current, can't be told from the drawing. Such a result is never a danger.
   sure?: false;
 }
 

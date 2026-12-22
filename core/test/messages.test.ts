@@ -25,7 +25,7 @@ const short = (message: string) => {
 };
 const said = (c: Circuit): string[] => {
   const issues = [...validateCircuit(c, catalog), ...supplyIssues(c, catalog)];
-  return [...issues, ...electricalChecks(c, catalog), ...notChecked(c, catalog, issues, { unknownSupplies: ['VCC'] })].map((x) => x.message);
+  return [...issues, ...electricalChecks(c, catalog), ...notChecked(c, catalog, issues)].map((x) => x.message);
 };
 
 const root = new URL('../../fixtures/', import.meta.url);

@@ -12,8 +12,6 @@ export interface Route {
   code?: string;
   // The sender's board has flat wires: the link ends in /flat.
   flat?: boolean;
-  // It was sent to have the schematic checked, not to build it: the link ends in /check.
-  check?: boolean;
 }
 
 const PATHS: Record<Exclude<Screen, 'part' | 'shared'>, string> = {
@@ -29,7 +27,7 @@ const PATHS: Record<Exclude<Screen, 'part' | 'shared'>, string> = {
 };
 
 export const hashOf = (r: Route): string => {
-  const path = r.screen === 'part' ? `parts/${encodeURIComponent(r.part ?? '')}` : r.screen === 'shared' ? `c/${r.code ?? ''}${r.flat ? '/flat' : ''}${r.check ? '/check' : ''}` : PATHS[r.screen];
+  const path = r.screen === 'part' ? `parts/${encodeURIComponent(r.part ?? '')}` : r.screen === 'shared' ? `c/${r.code ?? ''}${r.flat ? '/flat' : ''}` : PATHS[r.screen];
   return path ? `#/${path}` : '';
 };
 
@@ -43,8 +41,9 @@ export function routeOf(hash: string): Route {
       return { screen: 'parts' };
     }
   }
-  const shared = /^c\/(.*?)(\/flat)?(\/check)?$/.exec(path);
-  if (shared) return { screen: 'shared', code: shared[1], ...(shared[2] ? { flat: true } : {}), ...(shared[3] ? { check: true } : {}) };
+  // Links to a checked schematic used to end in /check: they open like any other.
+  const shared = /^c\/(.*?)(\/flat)?(?:\/check)?$/.exec(path);
+  if (shared) return { screen: 'shared', code: shared[1], ...(shared[2] ? { flat: true } : {}) };
   const found = Object.entries(PATHS).find(([, p]) => p === path);
   return { screen: found ? (found[0] as Screen) : 'start' };
 }
@@ -52,7 +51,7 @@ export function routeOf(hash: string): Route {
 export const currentRoute = (): Route => routeOf(window.location.hash);
 
 // The link that opens a circuit. Nothing after the # is ever sent to a server.
-export const linkTo = (code: string, check = false): string => `${window.location.origin}${window.location.pathname}${hashOf({ screen: 'shared', code, ...(check ? { check } : {}) })}`;
+export const linkTo = (code: string): string => `${window.location.origin}${window.location.pathname}${hashOf({ screen: 'shared', code })}`;
 
 // Kept with every entry of the history: the screen it was opened from, and how far down it is
 // scrolled.

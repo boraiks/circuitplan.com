@@ -23,7 +23,7 @@ import { currentRoute, scrolledTo, useRoute } from './route.ts';
 import type { Screen } from './route.ts';
 import { asExample, forPartCards } from './check/cards.ts';
 import { keepAnswer, keepDrawing, keepGiven, keepPhoto, keepWires, keepWork, keptDrawing, keptPhoto } from './work.ts';
-import type { Goal, Work } from './work.ts';
+import type { Work } from './work.ts';
 
 // Every screen but the start page loads when it is first opened, so that the start page waits for
 // none of them; and each is fetched once the start page is up, so that it opens at once later.
@@ -95,21 +95,18 @@ export function App({ saved }: { saved: Work | null }) {
   const [passed, setPassed] = useState(saved?.passed ?? false);
   const [reading, setReading] = useState<Work['reading']>(saved?.reading ?? null);
   const [same, setSame] = useState<Record<string, string>>(saved?.same ?? {});
-  // To build it, or only to have the schematic checked.
-  const [goal, setGoal] = useState<Goal>(saved?.goal ?? 'build');
   const [photo, setPhoto] = useState<PreparedImage | null>(keptPhoto);
   const [imageError, setImageError] = useState('');
   const opening = useRef(0);
   const [partTab, setPartTab] = useState(ALL);
 
-  useEffect(() => keepWork(circuit && { circuit, passed, reading, same, goal }), [circuit, passed, reading, same, goal]);
+  useEffect(() => keepWork(circuit && { circuit, passed, reading, same }), [circuit, passed, reading, same]);
 
-  const openCircuit = (next: Circuit, from: Work['reading'], to: Goal = 'build') => {
+  const openCircuit = (next: Circuit, from: Work['reading']) => {
     setCircuit(next);
     setPassed(false);
     setReading(from);
     setSame({});
-    setGoal(to);
   };
   const ready = !!circuit && passed;
   // A circuit of the student's own is drawn where others are checked.
@@ -148,7 +145,7 @@ export function App({ saved }: { saved: Work | null }) {
         if (gone) return;
         if (route.flat) keepWires('flat');
         forgetStep(sent);
-        openCircuit(sent, { notes: [], demo: false, shared: true }, route.check ? 'check' : 'build');
+        openCircuit(sent, { notes: [], demo: false, shared: true });
         setImageError('');
         go({ screen: 'check' }, true);
       },
@@ -195,11 +192,7 @@ export function App({ saved }: { saved: Work | null }) {
     if (screen === 'start') return window.scrollTo({ top: 0, behavior: 'smooth' });
     go({ screen: 'start' });
   };
-  // A drawing already there, opened from the start page, goes on to be built.
-  const openDrawing = () => {
-    if (drawn && screen === 'start') setGoal('build');
-    go({ screen: 'draw' });
-  };
+  const openDrawing = () => go({ screen: 'draw' });
   const openParts = () => go({ screen: 'parts' });
   const openCommunity = () => go({ screen: 'community' });
   const openPart = (id: string, picture: HTMLElement | null) => flyInto('part-stage', picture, () => go({ screen: 'part', part: id }));
@@ -433,12 +426,10 @@ export function App({ saved }: { saved: Work | null }) {
             left={reading?.left}
             onReading={(change) => setReading((r) => r && { ...r, ...change })}
             onBuild={openBuild}
-            goal={goal}
-            onGoal={setGoal}
             aiRead={!!reading && !reading.shared && !reading.file && !reading.drawn}
           />
         ) : screen === 'draw' ? (
-          <DrawScreen circuit={circuit} onChange={changeCircuit} onBuild={openBuild} goal={goal} onGoal={setGoal} />
+          <DrawScreen circuit={circuit} onChange={changeCircuit} onBuild={openBuild} />
         ) : (
           <BuildScreen circuit={circuit} from={drawn ? 'your drawing' : 'Check'} shared={!!reading?.shared} onBack={() => goBack({ screen: before })} onNew={() => go({ screen: 'start' })} />
         )}

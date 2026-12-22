@@ -29,6 +29,9 @@ export interface Says {
   full?: string;
 }
 
+// What each line of the list is called, wherever it is listed.
+export const CALLED: Record<CheckResult['severity'] | 'unchecked', string> = { danger: 'Danger', warning: 'Check', unchecked: 'Not checked' };
+
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export function cardSays({ dangers, warnings, issues, armed, unchecked }: Found): Says {
@@ -67,9 +70,9 @@ export function saidNow<C, I extends { ref?: string }, U extends { ref?: string 
 }
 
 // The parts the list is about, for the marks on the drawing: a danger wins over something to check.
-export function flaggedBy(checks: Pick<CheckResult, 'severity' | 'refs'>[]): Record<string, 'fix' | 'look'> {
-  const out: Record<string, 'fix' | 'look'> = {};
-  for (const x of checks) for (const r of x.refs) if (out[r] !== 'fix') out[r] = x.severity === 'danger' ? 'fix' : 'look';
+export function flaggedBy(checks: Pick<CheckResult, 'severity' | 'refs'>[]): Record<string, CheckResult['severity']> {
+  const out: Record<string, CheckResult['severity']> = {};
+  for (const x of checks) for (const r of x.refs) if (out[r] !== 'danger') out[r] = x.severity;
   return out;
 }
 

@@ -38,7 +38,7 @@ test('every part and every example has a page of its own, at an address no other
   assert.ok(paths.includes('schematic-checker'));
 });
 
-test('the schematic checker page links each circuit with a mistake, opening it checked', async () => {
+test('the schematic checker page links each circuit with a mistake, as a circuit someone shared', async () => {
   const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
   const html = page('schematic-checker');
   const tried = /<h2>Try an example<\/h2>\s*<ul>([\s\S]*?)<\/ul>/.exec(html)![1];
@@ -47,7 +47,7 @@ test('the schematic checker page links each circuit with a mistake, opening it c
   for (const [i, m] of MISTAKES.entries()) {
     const route = routeOf(links[i][1].slice(1));
     assert.equal(route.screen, 'shared', m.name);
-    assert.equal(route.check, true, m.name);
+    assert.doesNotMatch(links[i][1], /\/check$/, m.name);
     const fixture = JSON.parse(repoFile(`fixtures/mistakes/${m.file}.json`)) as Circuit;
     const opened = await fromShareCode(route.code ?? '', catalog);
     assert.equal(opened.title, fixture.title, m.name);

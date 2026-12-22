@@ -19,12 +19,12 @@ test('every screen has the address it had, and an old link to the checker page o
   assert.equal(hashOf({ screen: 'start' }), '');
 });
 
-test('a shared link opens to build as before, or to the check when it ends in /check', () => {
+test('a shared link opens the circuit; an old one ending in /check opens the same, and no new one ends so', () => {
   assert.deepEqual(routeOf('#/c/abc'), { screen: 'shared', code: 'abc' });
   assert.deepEqual(routeOf('#/c/abc/flat'), { screen: 'shared', code: 'abc', flat: true });
-  assert.deepEqual(routeOf('#/c/abc/check'), { screen: 'shared', code: 'abc', check: true });
-  assert.deepEqual(routeOf('#/c/abc/flat/check'), { screen: 'shared', code: 'abc', flat: true, check: true });
+  assert.deepEqual(routeOf('#/c/abc/check'), { screen: 'shared', code: 'abc' });
+  assert.deepEqual(routeOf('#/c/abc/flat/check'), { screen: 'shared', code: 'abc', flat: true });
   assert.equal(hashOf({ screen: 'shared', code: 'abc' }), '#/c/abc');
-  assert.equal(hashOf({ screen: 'shared', code: 'abc', check: true }), '#/c/abc/check');
+  assert.equal(hashOf(routeOf('#/c/abc/check')), '#/c/abc');
   for (const r of [routeOf('#/c/x1/check'), routeOf('#/c/x1/flat'), routeOf('#/c/x1')]) assert.deepEqual(routeOf(hashOf(r)), r);
 });

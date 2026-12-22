@@ -6,24 +6,22 @@ import { wireNamed } from '../../../core/src/compare.ts';
 import { pinsInWords } from '../../../core/src/describe.ts';
 import { addPart, connectSupply, moveLegs, nameWire, setSupplyVolts, splitNet, swapLegs } from '../../../core/src/edit.ts';
 import { isMainsNote } from '../../../core/src/files.ts';
-import { findingsOf, notChecked } from '../../../core/src/findings.ts';
+import { notChecked } from '../../../core/src/findings.ts';
 import type { FileKind } from '../../../core/src/import.ts';
 import { listed } from '../../../core/src/naming.ts';
 import { circuitsIn, only } from '../../../core/src/split.ts';
 import { buildWith, describeChoice, missingChips, needsAdapter, swapChip } from '../../../core/src/stand-in.ts';
 import { supplyIssues, validateCircuit } from '../../../core/src/validate.ts';
-import type { Issue } from '../../../core/src/validate.ts';
 import { catalog } from '../data.ts';
 import { FinishTick } from '../FinishTick.tsx';
 import { isUpright } from '../phone.ts';
-import type { Goal } from '../work.ts';
 import { AddPart } from './AddPart.tsx';
 import type { NewPart } from './AddPart.tsx';
 import { AskCard, BackButton, SaysLine } from './AskCard.tsx';
 import { EditorPanel, farSide } from './EditorPanel.tsx';
-import { coveredByCard, mayBeMisread, noNumber, questionsOf, readQuestions, refOf } from './asks.ts';
+import { coveredByCard, mayBeMisread, questionsOf, readQuestions, refOf } from './asks.ts';
 import type { Question } from './asks.ts';
-import { CheckFoot, FindingList, flaggedOf, Verdict } from './Findings.tsx';
+import { FindingList } from './Findings.tsx';
 import { MissingValues } from './MissingValues.tsx';
 import { byNumber, kindInWords } from './PartEditor.tsx';
 import { Questions } from './Questions.tsx';
@@ -64,9 +62,6 @@ interface Props {
   left?: string[];
   // A note answered, or a part left out that the student has dealt with.
   onReading?: (change: { notes?: string[]; left?: string[] }) => void;
-  // To build it, or only to have the schematic checked; and the goal changed from here.
-  goal?: Goal;
-  onGoal?: (goal: Goal) => void;
   // It was read by AI, from a photo or a pasted answer: a finding may come from a misreading.
   aiRead?: boolean;
 }
@@ -98,9 +93,7 @@ const VIEWS: { id: Views; label: string }[] = [
   { id: 'photo', label: 'Photo' },
 ];
 
-export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, example, notes, demo, shared, file, left, onReading, goal = 'build', onGoal, aiRead = false }: Props) {
-  // Only to have the schematic checked: what only matters on a breadboard waits for Build.
-  const check = goal === 'check';
+export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, example, notes, demo, shared, file, left, onReading, aiRead = false }: Props) {
   const compare = toCompare({ example, shared });
   const [views, setViews] = useState<Views>('both');
   const [dangerOk, setDangerOk] = useState(false);
@@ -171,16 +164,10 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const pieces = drawing.parts.filter((g) => !g.key.endsWith('/power')).sort(inOrder);
   const open = pieces.filter((g) => same[g.key] !== stateOf(g));
   // A question about what is being built at all comes first.
-  // Checking only, which chip stands in for one we don't know, which circuit to build and the
-  // adapter boards are for the way to Build. Which part one with no number is, is a question about
-  // the reading.
-  const asking = check ? missing.filter(noNumber) : missing;
-  const questions = questionsOf(doubts, { volts, nears, bare }, asking);
+  const questions = questionsOf(doubts, { volts, nears, bare }, missing);
   const question: Question | undefined = questions[0];
-  const waiting = questions.length > 0 || leftOut.length > 0 || (!check && ((separate.length > 1 && !both) || adapters.length > 0));
-  // Checking only, the parts are confirmed one by one where they were read by AI: nothing else can
-  // be misread.
-  const asked = waiting || selection || joining || adding || !compare || (check && !aiRead) || (skipped && !check) ? undefined : (pieces.find((g) => g.key === againKey) ?? open.find((g) => g.key === askKey) ?? open[0]);
+  const waiting = questions.length > 0 || leftOut.length > 0 || (separate.length > 1 && !both) || adapters.length > 0;
+  const asked = waiting || selection || joining || adding || !compare || skipped ? undefined : (pieces.find((g) => g.key === againKey) ?? open.find((g) => g.key === askKey) ?? open[0]);
   // The part a question is about is shown like one asked about.
   const questionRef = question && refOf(question);
   const turningKey = questionRef ? pieces.find((g) => g.part.ref === questionRef)?.key : undefined;
@@ -289,7 +276,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const below = asked ? 'question' : selection ? selection.kind : joining ? 'wire' : adding ? undefined : question?.key;
   // A part, or a wire's start, picked after another is a new card: the old one, gone, would measure 0.
   // The card at the end: what the checks found goes above it.
-  const done = !check && !waiting && !selection && !joining && !adding && !asked && pieces.length > 0 && end;
+  const done = !waiting && !selection && !joining && !adding && !asked && pieces.length > 0 && end;
   const card = done ? 'done' : below && `${below} ${ed.part?.ref ?? ''} ${joining?.from ?? ''}`;
   useLayoutEffect(() => {
     const el = card && main.current?.querySelector<HTMLElement>('.ask, .ask-done, .editor');
@@ -324,8 +311,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const stacked = !!photo && (room ? stackedBetter(photo.width / photo.height, drawnShape, room) : photo.width > photo.height * 1.45);
 
   const savePart = () => {
-    // Checking only, a part the student changed is as they want it, whether or not it was asked about.
-    const fixed = ed.fixing ? drawing.parts.find((g) => g.key === ed.fixing) : check && aiRead ? picked : undefined;
+    const fixed = ed.fixing ? drawing.parts.find((g) => g.key === ed.fixing) : undefined;
     ed.savePart((next) => fixed && markSame(fixed, next));
   };
 
@@ -376,8 +362,6 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     }
     if (issues.length) {
       setBlocked('Fix the problems listed above first.');
-      // On its way from checking only, there is no list above: the card says there are problems.
-      if (!allSame) setSkipped(true);
       return showFound('.values, .issues');
     }
     // Danger means a part could be damaged at power on: ask once more before building.
@@ -405,7 +389,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     noteAnswered(d.note);
   };
   // Which part one with no number, or one we don't know, is.
-  const pickPart = (m: (typeof asking)[number], id: string) => {
+  const pickPart = (m: (typeof missing)[number], id: string) => {
     setAnswers((n) => n + 1);
     edit(buildWith(circuit, catalog, m, id));
   };
@@ -454,24 +438,13 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   // What can be done in the drawing right now: while a wire is on its way, and until the first
   // part is answered. After that it would only be one more thing to read.
   const hint = joining ? ed.wiringHint : Object.keys(same).length === 0 && !editing ? 'Tap anything to change it. Drag a part to move it.' : '';
-  // Checking only, everything is said at once, sorted by what it means: what is about the reading
-  // is asked as it is when building, and the rest is the findings.
-  const found = check ? findingsOf(circuit, catalog, checks, issues, { unknownSupplies: bare.map((d) => d.name) }) : undefined;
-  const shownChecks = found ? found.reading.filter((x): x is CheckResult => 'severity' in x) : said.checks;
-  const shownIssues = found ? found.reading.filter((x): x is Issue => !('severity' in x)) : said.issues;
-  const shownUnchecked = found ? [] : said.unchecked;
-  const flagged = found ? flaggedOf(found) : flaggedBy(said.checks);
   const dangers = checks.filter((x) => x.severity === 'danger').map((x) => x.message);
   const says = cardSays({ dangers, warnings: checks.length - dangers.length, issues: issues.length, armed, unchecked: said.unchecked.length });
   // While the parts are gone through, how much was found stays in sight on their cards.
-  const saidOnCards = !check && said.checks.length ? cardSays({ dangers, warnings: checks.length - dangers.length, issues: 0, armed }) : undefined;
+  const saidOnCards = said.checks.length ? cardSays({ dangers, warnings: checks.length - dangers.length, issues: 0, armed }) : undefined;
   // It was read from a photo, and there are still parts to compare with it.
-  const misread = !check && mayBeMisread({ aiRead, found: said.checks.length, open: open.length });
-  // From checking to building: on through the same steps as Build it, a danger asked about twice.
-  const breadboard = () => {
-    onGoal?.('build');
-    build(false);
-  };
+  const misread = mayBeMisread({ aiRead, found: said.checks.length, open: open.length });
+  const pickFound = (ref: string) => select({ kind: 'part', ref });
   const connections = circuit.nets.filter((n) => n.pins.length > 0).length;
 
   const shownViews = photo ? views : 'drawing';
@@ -504,7 +477,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           </div>
           <UndoRedo ed={ed} />
           {/* On a phone, while a part is asked about, instead of the tools. */}
-          {asked && !check && (
+          {asked && (
             <button className="sch-skip" onClick={() => build()}>
               Skip and build
             </button>
@@ -536,7 +509,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
               askReach={photo && look && circuit.layout?.scale && lookAt?.key === (typed?.key ?? asked?.key ?? turningKey) ? ringReach(look.wide, photo, circuit.layout.scale) : undefined}
               bring={bring}
               beside={!!photo && shownViews === 'both'}
-              flagged={flagged}
+              flagged={flaggedBy(said.checks)}
               badges={partPins.length === 2 && partPins.every((p) => !p.name) ? partPins.map((p) => p.pin) : undefined}
               onSelect={select}
               onPickPin={ed.pickPin}
@@ -552,11 +525,10 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
       </section>
       <section className="panel step-panel">
         <div className="check-head">
-          <h1 className="title">{check && shared ? 'A schematic, checked' : example ? 'Check the circuit' : shared ? 'Check what you were sent' : file ? `Check what we read from your ${file === 'SPICE' ? 'netlist' : `${file} file`}` : 'Check what we read'}</h1>
+          <h1 className="title">{example ? 'Check the circuit' : shared ? 'Check what you were sent' : file ? `Check what we read from your ${file === 'SPICE' ? 'netlist' : `${file} file`}` : 'Check what we read'}</h1>
           <div className="detail">
             {circuit.parts.length} {circuit.parts.length === 1 ? 'part' : 'parts'}, {connections} {connections === 1 ? 'connection' : 'connections'}
           </div>
-          {check && shared && <div className="detail">This is the drawing as it was sent.</div>}
         </div>
 
         {demo && (
@@ -566,10 +538,8 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           </div>
         )}
 
-        {found && <Verdict findings={found} misread={mayBeMisread({ aiRead, found: found.fix.length + found.look.length, open: questions.length + (aiRead ? open.length : 0) })} />}
-
         {/* One thing at a time: these come back when what is open is done. */}
-        {!check && !editing && separate.length > 1 && !both && (
+        {!editing && separate.length > 1 && !both && (
           <div className="choice" role="group" aria-label="Separate circuits">
             <div>
               <strong>{NUMBER[separate.length] ?? separate.length} separate circuits</strong>
@@ -599,7 +569,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           />
         )}
 
-        {!check && !editing && adapters.map((a) => (
+        {!editing && adapters.map((a) => (
           <div key={a.chip.id} className="choice" role="group" aria-label={`${a.chip.partNumber} on a breadboard`}>
             <div>
               <strong>{a.chip.partNumber} needs an adapter board</strong>
@@ -680,48 +650,30 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           </details>
         )}
 
-        {shownChecks.length > 0 && (
+        {said.checks.length > 0 && (
           <div className="found">
-            {misread && <p className="how-we-check">We may have misread your photo. Compare it first.</p>}
-            <ul className="checks">
-              {shownChecks.map((x) => (
-                <li key={x.message} className={x.severity}>
-                  <button onClick={() => x.refs[0] && select({ kind: 'part', ref: x.refs[0] })}>
-                    <strong>{x.severity === 'danger' ? 'Danger' : 'Check'}</strong> {x.message}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            {misread && <p className="misread">We may have misread your photo. Compare it first.</p>}
+            <FindingList checks={said.checks} onPick={pickFound} />
           </div>
         )}
 
-        {shownIssues.length > 0 && <MissingValues circuit={circuit} issues={shownIssues} onValue={setValue} onTyping={setTyping} />}
+        {said.issues.length > 0 && <MissingValues circuit={circuit} issues={said.issues} onValue={setValue} onTyping={setTyping} />}
 
-        {shownIssues.some((i) => !VALUE_ISSUES.has(i.code)) && (
+        {said.issues.some((i) => !VALUE_ISSUES.has(i.code)) && (
           <ul className="issues">
-            {shownIssues.filter((i) => !VALUE_ISSUES.has(i.code)).map((i) => (
+            {said.issues.filter((i) => !VALUE_ISSUES.has(i.code)).map((i) => (
               <li key={i.message}>{i.message}</li>
             ))}
           </ul>
         )}
 
-        {shownUnchecked.length > 0 && (
-          <ul className="checks found">
-            {shownUnchecked.map((u) => (
-              <li key={u.message} className="unchecked">
-                <button onClick={() => u.ref && select({ kind: 'part', ref: u.ref })}>
-                  <strong>Not checked</strong> {u.message}
-                </button>
-              </li>
-            ))}
-          </ul>
+        {said.unchecked.length > 0 && (
+          <div className="found">
+            <FindingList unchecked={said.unchecked} onPick={pickFound} />
+          </div>
         )}
 
-        {found && <FindingList findings={found} onPick={(ref) => select({ kind: 'part', ref })} />}
-
-        {!editing && (check ? <CheckFoot circuit={circuit} onBreadboard={breadboard} blocked={blocked} /> : (
-            <div className="actions">{buildButton(false)}</div>
-          ))}
+        {!editing && <div className="actions">{buildButton(false)}</div>}
       </section>
     </main>
   );

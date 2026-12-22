@@ -12,7 +12,7 @@ import { notChecked } from '../../core/src/findings.ts';
 import { supplyIssues, validateCircuit } from '../../core/src/validate.ts';
 import { loadCatalogEntries } from '../../core/test/helpers.ts';
 import { questionsOf, readQuestions } from '../src/check/asks.ts';
-import { cardSays, flaggedBy, saidNow, shortly, toCompare } from '../src/check/says.ts';
+import { CALLED, cardSays, flaggedBy, saidNow, shortly, toCompare } from '../src/check/says.ts';
 
 const LED = 'D1 has no resistor. Add one in series.';
 const MAINS = 'Mains can kill ("230V AC"). Keep it off the breadboard.';
@@ -173,6 +173,17 @@ test('a filter with no supply is said not to be checked all the way, and only at
 test('the marks on the drawing go by what the list says, a danger over something to check', () => {
   const x = (severity: 'danger' | 'warning', refs: string[]) => ({ severity, refs });
   assert.deepEqual(flaggedBy([]), {});
-  assert.deepEqual(flaggedBy([x('danger', ['D1', 'R1']), x('warning', ['R1', 'U1'])]), { D1: 'fix', R1: 'fix', U1: 'look' });
-  assert.deepEqual(flaggedBy([x('warning', ['U1']), x('danger', ['U1'])]), { U1: 'fix' });
+  assert.deepEqual(flaggedBy([x('danger', ['D1', 'R1']), x('warning', ['R1', 'U1'])]), { D1: 'danger', R1: 'danger', U1: 'warning' });
+  assert.deepEqual(flaggedBy([x('warning', ['U1']), x('danger', ['U1'])]), { U1: 'danger' });
+});
+
+test('a finding is called and coloured the same wherever it is listed: only one list is drawn, by its severity', () => {
+  assert.deepEqual(CALLED, { danger: 'Danger', warning: 'Check', unchecked: 'Not checked' });
+  const source = (file: string) => readFileSync(new URL(`../src/check/${file}`, import.meta.url), 'utf8');
+  for (const screen of ['CheckScreen.tsx', 'DrawScreen.tsx']) {
+    assert.match(source(screen), /<FindingList /, screen);
+    assert.doesNotMatch(source(screen), /className="checks|'Danger'/, screen);
+  }
+  const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+  for (const [tone, colour] of [['danger', 'error'], ['warning', 'warn']]) assert.match(css, new RegExp(`^\\.checks \\.${tone} button \\{ background: var\\(--${colour}-soft\\)`, 'm'));
 });

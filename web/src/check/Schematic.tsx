@@ -57,7 +57,7 @@ interface Props {
   // the drawing does not start closer, however small its names.
   beside?: boolean;
   // Parts the checks found something about, by name: a small mark at each, before it is tapped.
-  flagged?: Record<string, 'fix' | 'look'>;
+  flagged?: Record<string, 'danger' | 'warning'>;
 }
 
 const GRID = 10;

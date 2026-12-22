@@ -12,10 +12,6 @@ import type { Catalog } from '../../core/src/catalog.ts';
 import { supplyIssues, validateCircuit } from '../../core/src/validate.ts';
 import type { PreparedImage } from './read/image.ts';
 
-// What the student came for: to build the circuit on a breadboard, or only to have the schematic
-// checked for mistakes.
-export type Goal = 'build' | 'check';
-
 export interface Work {
   circuit: Circuit;
   // It went through the Check screen, so it may be built.
@@ -27,8 +23,6 @@ export interface Work {
   reading: { notes: string[]; demo: boolean; shared?: boolean; drawn?: boolean; file?: FileKind; left?: string[] } | null;
   // The parts found the same as on the student's schematic, and what they were joined to then.
   same?: Record<string, string>;
-  // Kept from before there was a goal: to build.
-  goal?: Goal;
 }
 
 const WORK = 'circuitplan:work';
@@ -75,7 +69,7 @@ export function keptWork(catalog: Catalog): Work | null {
   try {
     // It may be from before an update of the site.
     const sound = validateCircuit(work.circuit, catalog).length === 0 && supplyIssues(work.circuit, catalog).length === 0 && !work.circuit.doubts?.length;
-    return { circuit: work.circuit, passed: work.passed && sound, reading: work.reading ?? null, same: work.same ?? {}, goal: work.goal === 'check' ? 'check' : 'build' };
+    return { circuit: work.circuit, passed: work.passed && sound, reading: work.reading ?? null, same: work.same ?? {} };
   } catch {
     return null;
   }

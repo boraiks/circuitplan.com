@@ -1,20 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { electricalChecks } from '../../../core/src/checks.ts';
-import { findingsOf } from '../../../core/src/findings.ts';
 import type { Circuit } from '../../../core/src/circuit.ts';
 import { emptyCircuit, stillToDo, withoutIdleSupplies } from '../../../core/src/draw.ts';
 import type { ToDo } from '../../../core/src/draw.ts';
 import { addPart, disconnectPin, movePart, nameWire, removePart, splitNet, turnPart } from '../../../core/src/edit.ts';
 import { listed } from '../../../core/src/naming.ts';
-import { NEEDS_VALUE, supplyIssues, validateCircuit } from '../../../core/src/validate.ts';
+import { NEEDS_VALUE } from '../../../core/src/validate.ts';
 import { catalog } from '../data.ts';
 import { isPhone, useUpright } from '../phone.ts';
-import type { Goal } from '../work.ts';
 import { AddPart } from './AddPart.tsx';
 import type { Grabbed, NewPart } from './AddPart.tsx';
 import { duplicateParts, placeNext, roomAround } from './arrange.ts';
 import { EditorPanel, farSide } from './EditorPanel.tsx';
-import { CheckFoot, FindingList, flaggedOf, Verdict } from './Findings.tsx';
+import { FindingList } from './Findings.tsx';
 import { byNumber, kindInWords } from './PartEditor.tsx';
 import type { Paper } from './paper.ts';
 import { PartIcon, WireIcon } from './PartIcon.tsx';
@@ -29,9 +27,6 @@ interface Props {
   circuit: Circuit;
   onChange: (c: Circuit) => void;
   onBuild: () => void;
-  // To build it, or only to have it checked; and the goal changed from here.
-  goal?: Goal;
-  onGoal?: (goal: Goal) => void;
 }
 
 // The usual voltages, until there is one in the drawing.
@@ -55,8 +50,7 @@ const named = ({ kind, entry }: NewPart, ref: string): string => {
 
 // A circuit drawn from nothing: parts from the list, wires from leg to leg. What is drawn is
 // built the same way as a circuit from a photo, with the same checks.
-export function DrawScreen({ circuit, onChange, onBuild, goal = 'build', onGoal }: Props) {
-  const check = goal === 'check';
+export function DrawScreen({ circuit, onChange, onBuild }: Props) {
   const upright = useUpright();
   const paper = useRef<Paper>(null);
   const [dangerOk, setDangerOk] = useState(false);
@@ -260,12 +254,6 @@ export function DrawScreen({ circuit, onChange, onBuild, goal = 'build', onGoal 
   const dangers = checks.filter((x) => x.severity === 'danger').map((x) => x.message);
   const says = cardSays({ dangers, warnings: checks.length - dangers.length, issues: 0 });
   const showFound = () => panel.current?.querySelector('.checks li')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  // Checking only, the findings come once the drawing is whole, as the warnings do when building.
-  const found = check && ready ? findingsOf(circuit, catalog, every, [...validateCircuit(circuit, catalog), ...supplyIssues(circuit, catalog)]) : undefined;
-  const breadboard = () => {
-    onGoal?.('build');
-    build();
-  };
   const listed = isPhone() ? todo : todo.slice(0, MOST_TODO);
   const phone = isPhone();
   const hint =
@@ -330,7 +318,6 @@ export function DrawScreen({ circuit, onChange, onBuild, goal = 'build', onGoal 
             connecting={!!joining}
             connectFrom={joining?.from}
             asked={ringed && drawing.parts.find((g) => g.part.ref === ringed)?.key}
-            flagged={found && flaggedOf(found)}
             badges={ed.partPins.length === 2 && ed.partPins.every((p) => !p.name) ? ed.partPins.map((p) => p.pin) : undefined}
             onSelect={select}
             onPickPin={pickPin}
@@ -381,9 +368,6 @@ export function DrawScreen({ circuit, onChange, onBuild, goal = 'build', onGoal 
         <div className="check-head">
           <h1 className="title">Draw your circuit</h1>
         </div>
-        {found && <Verdict findings={found} />}
-        {/* Above the parts list, which takes the room that is left. */}
-        {found && !editing && <FindingList findings={found} onPick={(ref) => select({ kind: 'part', ref })} />}
         {adding ? (
           list
         ) : editing ? (
@@ -397,18 +381,8 @@ export function DrawScreen({ circuit, onChange, onBuild, goal = 'build', onGoal 
           list
         )}
 
-        {!found && !editing && checks.length > 0 && (
-          <ul className="checks">
-            {checks.map((x) => (
-              <li key={x.message} className={x.severity}>
-                <button onClick={() => x.refs[0] && select({ kind: 'part', ref: x.refs[0] })}>
-                  <strong>{x.severity === 'danger' ? 'Danger' : 'Check'}</strong> {x.message}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {!editing && !empty && !found && (
+        {!editing && checks.length > 0 && <FindingList checks={checks} onPick={(ref) => select({ kind: 'part', ref })} />}
+        {!editing && !empty && (
           <div className="todo" data-ready={ready ? '' : undefined} data-found={ready && checks.length ? says.tone : undefined} role="group" aria-label="Still to do">
             {ready && checks.length ? (
               <button className="todo-found" onClick={showFound}>
@@ -449,19 +423,7 @@ export function DrawScreen({ circuit, onChange, onBuild, goal = 'build', onGoal 
             )}
           </div>
         )}
-        {!editing && check && !empty && (
-          <>
-            {upright && (
-              <div className="actions">
-                <button className="btn" onClick={() => ed.setAdding(true)}>
-                  Add a part
-                </button>
-              </div>
-            )}
-            <CheckFoot circuit={circuit} onBreadboard={breadboard} blocked={blocked} />
-          </>
-        )}
-        {!editing && !(check && !empty) && (
+        {!editing && (
           <div className="actions">
             {blocked && <div className="field-error">{blocked}</div>}
             {upright && (

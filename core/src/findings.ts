@@ -1,7 +1,5 @@
-// What the checks found, said for a student who only wants a schematic checked: each finding
-// sorted into what to fix, what is worth a look, and what only matters on a breadboard or is a
-// question about the reading; and what could not be checked at all, so that "nothing found" is
-// never said of a part we know nothing about.
+// What the checks look for, each rule by a name in plain words, for the page that lists them; and what
+// could not be checked in a circuit, so that "nothing found" is never said of a part we know nothing about.
 
 import { isController, withBoardPower } from './boards.ts';
 import type { Catalog } from './catalog.ts';
@@ -13,9 +11,9 @@ import { compareRefs } from './mounting.ts';
 import { isGateName } from './symbols.ts';
 import type { Issue, IssueCode } from './validate.ts';
 
-// fix: a certain problem. look: a hint, or a likely problem. unchecked: we could not check this.
-// board: only matters for putting it on a breadboard. reading: a question about the reading, not
-// the design. 'severity': a danger is to fix, a warning worth a look.
+// Which rules the page lists, and in what order: fix, a certain problem, then look, a hint or a likely
+// problem; 'severity' is either, by how bad it is. Not listed: unchecked, we could not check this; board,
+// only matters for putting it on a breadboard; reading, a question about the reading, not the design.
 export type Group = 'fix' | 'look' | 'unchecked' | 'board' | 'reading';
 export interface Rule {
   group: Group | 'severity';
@@ -24,7 +22,6 @@ export interface Rule {
 }
 
 export const CHECK_RULES: Record<CheckResult['code'], Rule> = {
-  // One the check can't be sure of (`sure: false`) is never more than worth a look: groupOf.
   LED_NO_RESISTOR: { group: 'fix', title: 'An LED with no resistor' },
   LED_ACROSS_SUPPLY: { group: 'severity', title: 'An LED straight across the supply' },
   LED_REVERSED: { group: 'fix', title: 'An LED the wrong way round' },
@@ -34,14 +31,12 @@ export const CHECK_RULES: Record<CheckResult['code'], Rule> = {
   CHIP_OVERVOLTAGE: { group: 'severity', title: 'A chip given more voltage than it is rated for' },
   CHIP_UNDERVOLTAGE: { group: 'look', title: 'A chip given less voltage than it needs' },
   CHIP_SUPPLY_REVERSED: { group: 'fix', title: 'A chip with its supply the wrong way round' },
-  // A chip drawn gate by gate is said to be a look, below: its other gates may be wired elsewhere.
   INPUT_FLOATING: { group: 'fix', title: 'A chip input or a transistor gate with no wire' },
   BASE_NO_RESISTOR: { group: 'fix', title: 'A transistor base with no resistor' },
   TRANSISTOR_UPSIDE_DOWN: { group: 'severity', title: 'A transistor upside down' },
   TRANSISTOR_LEG_OPEN: { group: 'reading', title: 'A transistor leg with no wire' },
   DISPLAY_NO_RESISTOR: { group: 'fix', title: 'A display segment with no resistor' },
-  // Its range may be that of a buzzer the app picked, not the one on the schematic: that can't be
-  // told apart here, so it is never more than worth a look.
+  // Its range may be that of a buzzer the app picked, not the one on the schematic.
   BUZZER_VOLTAGE: { group: 'look', title: 'A buzzer given the wrong voltage' },
   // Which way round it goes holds for any buzzer with a plus leg.
   BUZZER_REVERSED: { group: 'fix', title: 'A buzzer the wrong way round' },
@@ -102,76 +97,14 @@ export const ISSUE_RULES: Record<IssueCode, Rule> = {
   BOARD_PINS_JOINED: { group: 'fix', title: "A board's joined pins on two wires" },
 };
 
-export interface Finding {
-  group: 'fix' | 'look';
-  severity: 'danger' | 'warning';
-  code: string;
-  message: string;
-  refs: string[];
-}
-
 export interface Unchecked {
   ref?: string;
   message: string;
 }
 
-export interface Findings {
-  fix: Finding[];
-  look: Finding[];
-  unchecked: Unchecked[];
-  // Kept as they were, for the screens that show them in their own way.
-  board: (CheckResult | Issue)[];
-  reading: (CheckResult | Issue)[];
-}
-
-// A danger is to fix; a warning worth a look. A code not in the table yet goes by that too.
-const bySeverity = (severity: 'danger' | 'warning'): 'fix' | 'look' => (severity === 'danger' ? 'fix' : 'look');
-
-export function groupOf(x: CheckResult, circuit?: Circuit): Group {
-  const rule = (CHECK_RULES as Record<string, Rule | undefined>)[x.code];
-  if (!rule || rule.group === 'severity') return bySeverity(x.severity);
-  // A result the check itself can't be sure of: what decides it can't be told from the drawing.
-  if (x.sure === false && rule.group === 'fix') return 'look';
-  // A chip drawn gate by gate: an input of a gate not drawn may be wired where we can't see.
-  if (x.code === 'INPUT_FLOATING' && x.refs.some((r) => circuit?.layout?.units?.[r]?.some((u) => u.gate))) return 'look';
-  return rule.group;
-}
-
-export function issueGroupOf(i: Issue): Group {
-  const rule = (ISSUE_RULES as Record<string, Rule | undefined>)[i.code];
-  return !rule || rule.group === 'severity' ? 'reading' : rule.group;
-}
-
-// The first part a finding names, for sorting: findings about no part come first.
-const firstRef = (refs: string[]) => [...refs].sort(compareRefs)[0] ?? '';
-const inOrder = (a: Finding, b: Finding) => (a.severity === b.severity ? 0 : a.severity === 'danger' ? -1 : 1) || compareRefs(firstRef(a.refs), firstRef(b.refs));
-
-export interface FindingsOptions {
-  // Supply wires the schematic names but gives no voltage.
-  unknownSupplies?: string[];
-}
-
-export function findingsOf(circuit: Circuit, catalog: Catalog, checks: CheckResult[], issues: Issue[], options: FindingsOptions = {}): Findings {
-  const out: Findings = { fix: [], look: [], unchecked: [], board: [], reading: [] };
-  for (const x of checks) {
-    const group = groupOf(x, circuit);
-    if (group === 'fix' || group === 'look') out[group].push({ group, severity: x.severity, code: x.code, message: x.message, refs: x.refs });
-    else if (group === 'board' || group === 'reading') out[group].push(x);
-  }
-  for (const i of issues) {
-    const group = issueGroupOf(i);
-    if (group === 'fix' || group === 'look') out[group].push({ group, severity: 'warning', code: i.code, message: i.message, refs: i.ref ? [i.ref] : [] });
-    else if (group === 'board' || group === 'reading') out[group].push(i);
-  }
-  out.fix.sort(inOrder);
-  out.look.sort(inOrder);
-  out.unchecked = notChecked(circuit, catalog, issues, options);
-  return out;
-}
-
 // What the checks could not look at: a chip we have no datasheet for, a supply with no voltage, a
-// part with no value. Shown under "Not checked", so only the reason is said.
-export function notChecked(circuit: Circuit, catalog: Catalog, issues: Issue[], options: FindingsOptions = {}): Unchecked[] {
+// part with no value. Shown as "Not checked", so only the reason is said.
+export function notChecked(circuit: Circuit, catalog: Catalog, issues: Issue[]): Unchecked[] {
   const out: Unchecked[] = [];
   for (const p of [...circuit.parts].sort((a, b) => compareRefs(a.ref, b.ref))) {
     if (p.kind !== 'ic' || (p.part && catalog.entry(p.part))) continue;
@@ -182,7 +115,6 @@ export function notChecked(circuit: Circuit, catalog: Catalog, issues: Issue[], 
   for (const ref of unreadZeners(circuit, catalog).sort(compareRefs)) {
     out.push({ ref, message: `${ref} has no zener voltage we can read.` });
   }
-  for (const name of options.unknownSupplies ?? []) out.push({ message: `${name} has no voltage on the schematic.` });
   // Powered as the checks see it: by a supply of some volts, a battery, or a controller board,
   // whose pins hold their wires at its own voltages.
   const board = withBoardPower(circuit, catalog);
@@ -190,7 +122,7 @@ export function notChecked(circuit: Circuit, catalog: Catalog, issues: Issue[], 
     board.supplies.some((s) => s.volts !== 0 && Number.isFinite(s.volts)) ||
     circuit.parts.some((p) => p.kind === 'battery' && p.value) ||
     circuit.parts.some((p) => isController(p.part ? catalog.entry(p.part) : undefined) && circuit.nets.some((n) => n.pins.some((x) => x.startsWith(`${p.ref}.`))));
-  if (circuit.parts.length > 0 && !powered && !(options.unknownSupplies ?? []).length) out.push({ message: 'The circuit has no supply voltage.' });
+  if (circuit.parts.length > 0 && !powered) out.push({ message: 'The circuit has no supply voltage.' });
   const said = new Set<string>();
   for (const i of issues.filter((x) => (x.code === 'MISSING_VALUE' || x.code === 'BAD_VALUE') && x.ref)) {
     if (said.has(i.ref!)) continue;
@@ -198,15 +130,6 @@ export function notChecked(circuit: Circuit, catalog: Catalog, issues: Issue[], 
     out.push({ ref: i.ref, message: i.code === 'MISSING_VALUE' ? `${i.ref} has no value.` : `We can't read the value of ${i.ref}.` });
   }
   return out;
-}
-
-// One line for the result: never a tick, never "ready".
-export function verdictOf(f: Pick<Findings, 'fix' | 'look'>): string {
-  const fix = f.fix.length;
-  const look = f.look.length;
-  if (!fix && !look) return 'Our checks found nothing';
-  const toFix = fix ? `${fix} ${fix === 1 ? 'thing' : 'things'} to fix` : 'Nothing to fix';
-  return look ? `${toFix}, ${look} to look at` : toFix;
 }
 
 // The rules we check by, each once, for the list of what we check: what is to fix, then what is

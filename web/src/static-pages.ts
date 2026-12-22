@@ -288,8 +288,8 @@ export const CHECKER_DESCRIPTION =
   'Give a schematic as a photo, a KiCad or LTspice file, or a drawing. CircuitPlan finds mistakes that burn parts or leave a circuit dead, and shows each one on the drawing.';
 
 // What the checker looks for is the app's own list of rules (core/src/findings.ts), so that the
-// page never claims one the app does not have. The examples open in the app already checked, by
-// a link with /check at its end, as a checked schematic is shared.
+// page never claims one the app does not have. The examples open in the app by a link, as a circuit
+// someone shared does: straight to what was found.
 export function checkerPage(rules: { title: string }[], mistakes: { name: string; share: string }[]): Page {
   const body = [
     `      <h1>Check a schematic for mistakes</h1>`,
@@ -297,7 +297,7 @@ export function checkerPage(rules: { title: string }[], mistakes: { name: string
     `      <p>Open your schematic and the Check screen lists what we find.</p>`,
     `      <a class="open" href="/">Check yours</a>`,
     `      <h2>Try an example</h2>`,
-    `      <ul>${mistakes.map((m) => `<li><a href="/#/c/${esc(m.share)}/check">${esc(m.name)}</a></li>`).join('')}</ul>`,
+    `      <ul>${mistakes.map((m) => `<li><a href="/#/c/${esc(m.share)}">${esc(m.name)}</a></li>`).join('')}</ul>`,
     `      <h2>What we check</h2>`,
     `      <ul>${rules.map((r) => `<li>${esc(r.title)}</li>`).join('')}</ul>`,
     `      <h2>What we don't do</h2>`,
