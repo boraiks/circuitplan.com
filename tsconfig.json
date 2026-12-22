@@ -11,5 +11,5 @@
     "resolveJsonModule": true,
     "skipLibCheck": true
   },
-  "include": ["core", "server"]
+  "include": ["core", "server", "mcp/*.ts"]
 }
