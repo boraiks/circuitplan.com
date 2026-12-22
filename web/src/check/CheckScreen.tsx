@@ -185,7 +185,10 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const questions = questionsOf(doubts, { volts, nears, bare }, missing, { ground, power });
   const question: Question | undefined = questions[0];
   const waiting = questions.length > 0 || leftOut.length > 0 || (separate.length > 1 && !both) || adapters.length > 0;
-  const asked = waiting || selection || joining || adding || !compare || skipped ? undefined : (pieces.find((g) => g.key === againKey) ?? open.find((g) => g.key === askKey) ?? open[0]);
+  // The list of missing values, opened from a part's card.
+  const [valuing, setValuing] = useState(false);
+  const blanks = issues.filter((i) => VALUE_ISSUES.has(i.code));
+  const asked = waiting || selection || joining || adding || !compare || skipped || valuing ? undefined : (pieces.find((g) => g.key === againKey) ?? open.find((g) => g.key === askKey) ?? open[0]);
   // The part a question is about is shown like one asked about.
   const questionRef = question && refOf(question);
   const turningKey = questionRef ? pieces.find((g) => g.part.ref === questionRef)?.key : undefined;
@@ -291,10 +294,10 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   // On a phone the pictures fill what the question or the editor at the bottom leaves free
   // (styles.css).
   const main = useRef<HTMLElement>(null);
-  const below = asked ? 'question' : selection ? selection.kind : joining ? 'wire' : adding ? undefined : question?.key;
+  const below = asked ? 'question' : selection ? selection.kind : joining ? 'wire' : adding ? undefined : valuing ? 'values' : question?.key;
   // A part, or a wire's start, picked after another is a new card: the old one, gone, would measure 0.
   // The card at the end: what the checks found goes above it.
-  const done = !waiting && !selection && !joining && !adding && !asked && pieces.length > 0 && end;
+  const done = !waiting && !selection && !joining && !adding && !valuing && !asked && pieces.length > 0 && end;
   const card = done ? 'done' : below && `${below} ${ed.part?.ref ?? ''} ${joining?.from ?? ''}`;
   useLayoutEffect(() => {
     const el = card && main.current?.querySelector<HTMLElement>('.ask, .ask-done, .editor');
@@ -597,7 +600,10 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           </div>
         )}
 
-        {!editing && question && (
+        {!editing && valuing && <MissingValues circuit={circuit} issues={blanks} onValue={setValue} onTyping={setTyping} onDone={() => setValuing(false)} />}
+
+        {/* A value typed may bring one up, which chips run from a battery: after the list. */}
+        {!editing && !valuing && question && (
           <Questions
             question={question}
             answered={answers}
@@ -633,7 +639,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
         ))}
 
         {asked ? (
-          <AskCard name={nameOf(asked)} pins={textOf(asked)} at={pieces.indexOf(asked)} done={pieces.length - open.length} total={pieces.length} board={!!asked.part.part && catalog.entry(asked.part.part)?.family === 'controller'} mayOpen={mayOpen(asked.part.ref)} onOpen={openLeg} onSame={() => markSame(asked)} onFix={() => fix(asked)} onBack={goBack} found={saidOnCards} onFound={() => showFound()} />
+          <AskCard name={nameOf(asked)} pins={textOf(asked)} at={pieces.indexOf(asked)} done={pieces.length - open.length} total={pieces.length} board={!!asked.part.part && catalog.entry(asked.part.part)?.family === 'controller'} mayOpen={mayOpen(asked.part.ref)} onOpen={openLeg} onSame={() => markSame(asked)} onFix={() => fix(asked)} onBack={goBack} found={saidOnCards} onFound={() => showFound()} blanks={blanks.length} onBlanks={() => setValuing(true)} />
         ) : (
           done && (
             <div className="ask-done" role="status">
@@ -700,7 +706,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           </div>
         )}
 
-        {said.issues.length > 0 && <MissingValues circuit={circuit} issues={said.issues} onValue={setValue} onTyping={setTyping} />}
+        {said.issues.length > 0 && !valuing && <MissingValues circuit={circuit} issues={said.issues} onValue={setValue} onTyping={setTyping} />}
 
         {said.issues.some((i) => !VALUE_ISSUES.has(i.code)) && (
           <ul className="issues">

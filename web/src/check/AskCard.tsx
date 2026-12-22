@@ -24,6 +24,9 @@ interface Props {
   // What the checks found, kept in sight while the parts are gone through.
   found?: Says;
   onFound?: () => void;
+  // How many parts have no value yet, and the list to type them in.
+  blanks: number;
+  onBlanks: () => void;
 }
 
 // What the checks found, on a card: a tap brings it into view above the card.
@@ -92,7 +95,7 @@ const PinTag = ({ p }: { p: PinWords }) => (
 );
 
 // One part at a time, ringed in both pictures: is it the same on the student's schematic?
-export function AskCard({ name, pins, at, done, total, board, mayOpen, onOpen, onSame, onFix, onBack, found, onFound }: Props) {
+export function AskCard({ name, pins, at, done, total, board, mayOpen, onOpen, onSame, onFix, onBack, found, onFound, blanks, onBlanks }: Props) {
   // On a keyboard: Enter when it is the same, F to fix it. Not while typing; on a button, Enter
   // presses that button instead.
   useEffect(() => {
@@ -132,7 +135,16 @@ export function AskCard({ name, pins, at, done, total, board, mayOpen, onOpen, o
         <strong>{name}</strong>
         <PinList pins={pins} board={board} mayOpen={looked === name ? mayOpen : []} onOpen={onOpen} />
       </div>
-      {show}
+      {blanks > 0 ? (
+        <div className="card-lines">
+          <button className="card-says" onClick={onBlanks}>
+            {blanks} {blanks === 1 ? 'value' : 'values'} to type
+          </button>
+          {show}
+        </div>
+      ) : (
+        show
+      )}
       <div className="doubt-actions">
         <button className="btn next" title="Enter" onClick={onSame}>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

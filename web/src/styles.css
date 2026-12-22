@@ -367,6 +367,11 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .value-row .field-error { grid-column: 1 / -1; margin: 0; }
 .value-tick { grid-column: 3; color: var(--accent); }
 .value-row.done label { color: var(--text-2); }
+.value-row .kinds { grid-column: 1 / -1; margin-bottom: 4px; }
+/* The list on a card of its own, while the parts are still compared. */
+.ask-values .values { padding: 0; border-radius: 0; background: none; }
+.ask-values .values-head { color: var(--text); font-size: 14px; }
+.ask-values > .btn { flex: none; }
 @media (max-width: 820px) {
   .circuit-title { display: none; }
 }
@@ -440,6 +445,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
    "No mistakes found." and easier to hit than it looks. */
 .card-says { position: relative; padding: 0; border: 0; background: none; color: var(--text); font-size: 14px; line-height: inherit; font-weight: 600; text-align: left; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .card-says::after { content: ''; position: absolute; inset: -10px 0; }
+.card-lines { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .card-says[data-tone='danger'], .card-says[data-tone='problem'] { color: var(--error); }
 .card-says[data-tone='warning'] { color: var(--warn-text); }
 .card-says[data-tone='unchecked'] { color: var(--text-2); }
@@ -558,6 +564,9 @@ html:has(.app[data-page]) { overflow-y: scroll; }
   .ask, .ask-done, .editor { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; padding: 12px var(--side) calc(12px + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px -12px rgba(22, 25, 29, 0.35); }
   .ask .pin-list { gap: 1px; line-height: 1.4; }
   .ask-body { min-height: 60px; max-height: 28vh; overflow-y: auto; }
+  .ask-values .values { max-height: 40vh; max-height: 40svh; overflow-y: auto; margin: 0 -4px; padding: 0 4px 4px; }
+  /* The usual values open under it. */
+  .value-row input { font-size: 16px; scroll-margin-block: 34px 60px; }
   .ask-back { margin: -12px 0; padding: 12px 10px; font-size: 14px; }
   .editor { border-width: 1px 0 0; background: var(--card); max-height: 60vh; max-height: 60svh; overflow-y: auto; }
   /* At 16 px a phone does not zoom in on a field it types into. */

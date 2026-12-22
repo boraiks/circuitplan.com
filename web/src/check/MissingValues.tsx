@@ -13,14 +13,17 @@ interface Props {
   onValue: (ref: string, value: string) => void;
   // The part whose value is being typed, to show it in the drawing and the photo; nothing when none is.
   onTyping: (ref: string | undefined) => void;
+  // Opened from a part's card, ahead of the end: the first field is ready to type in, and this goes back.
+  onDone?: () => void;
 }
 
 const VALUE_CODES = new Set(['MISSING_VALUE', 'BAD_VALUE']);
 
 // Every part the schematic gives no value for, each with a field to type it in, so the student
-// fills them in one after the other without going back through the parts. A part stays in the
-// list once its value is in, so the fields don't move while the student types.
-export function MissingValues({ circuit, issues, onValue, onTyping }: Props) {
+// fills them in one after the other without going back through the parts, and the usual values under
+// the one being filled in. A part stays in the list once its value is in, so the fields stay in order
+// while the student types.
+export function MissingValues({ circuit, issues, onValue, onTyping, onDone }: Props) {
   const wanted = issues.filter((i) => VALUE_CODES.has(i.code) && i.ref).map((i) => i.ref!);
   const [rows, setRows] = useState<string[]>(wanted);
   useEffect(() => {
@@ -30,6 +33,19 @@ export function MissingValues({ circuit, issues, onValue, onTyping }: Props) {
   const shown = rows.filter((r) => circuit.parts.some((p) => p.ref === r));
   const fields = useRef(new Map<string, HTMLInputElement>());
   const open = shown.filter((r) => wanted.includes(r));
+  const [at, setAt] = useState<string>();
+  const typingAt = (ref: string | undefined) => {
+    setAt(ref);
+    onTyping(ref);
+  };
+  const typeIn = (ref: string) => {
+    fields.current.get(ref)?.focus();
+    typingAt(ref);
+  };
+  useEffect(() => {
+    if (onDone && open[0]) typeIn(open[0]);
+    return () => onTyping(undefined);
+  }, []);
   if (shown.length === 0) return null;
 
   // The next part after this one that still has no value.
@@ -37,9 +53,14 @@ export function MissingValues({ circuit, issues, onValue, onTyping }: Props) {
     const at = shown.indexOf(ref);
     return [...shown.slice(at + 1), ...shown.slice(0, at)].find((r) => wanted.includes(r) && r !== ref);
   };
-  const kinds = [...new Set(shown.map((r) => circuit.parts.find((p) => p.ref === r)!.kind))].filter((k) => USUAL[k]);
+  // A value that can't be used is said beside its field: it is not left behind unseen.
+  const done = () => {
+    const wrong = [...fields.current.values()].find((el) => el.getAttribute('aria-invalid') === 'true');
+    if (wrong) wrong.focus();
+    else onDone?.();
+  };
 
-  return (
+  const list = (
     <div className="values" role="group" aria-label="Values to type">
       <div className="values-head">
         {open.length === 0 ? (
@@ -61,19 +82,22 @@ export function MissingValues({ circuit, issues, onValue, onTyping }: Props) {
           onValue={(value) => onValue(ref, value)}
           onNext={() => {
             const next = after(ref);
-            if (next) fields.current.get(next)?.focus();
+            if (next) typeIn(next);
             else fields.current.get(ref)?.blur();
           }}
-          onTyping={onTyping}
+          typing={at === ref}
+          onTyping={typingAt}
         />
       ))}
-      {kinds.map((k) => (
-        <datalist key={k} id={`usual-${k}`}>
-          {USUAL[k]!.map((v) => (
-            <option key={v} value={v} />
-          ))}
-        </datalist>
-      ))}
+    </div>
+  );
+  if (!onDone) return list;
+  return (
+    <div className="ask ask-values">
+      {list}
+      <button className="btn next" onClick={done}>
+        Done
+      </button>
     </div>
   );
 }
@@ -85,12 +109,14 @@ interface RowProps {
   field: (el: HTMLInputElement | null) => void;
   onValue: (value: string) => void;
   onNext: () => void;
+  typing: boolean;
   onTyping: (ref: string | undefined) => void;
 }
 
-function ValueRow({ circuit, partRef, done, field, onValue, onNext, onTyping }: RowProps) {
+function ValueRow({ circuit, partRef, done, field, onValue, onNext, typing, onTyping }: RowProps) {
   const part = circuit.parts.find((p) => p.ref === partRef)!;
   const entry = part.part ? catalog.entry(part.part) : undefined;
+  const usual = USUAL[part.kind];
   const [text, setText] = useState(part.value ?? '');
   const [error, setError] = useState('');
   // An undo puts the part's value back: the field shows it.
@@ -119,7 +145,10 @@ function ValueRow({ circuit, partRef, done, field, onValue, onNext, onTyping }: 
         className="mono"
         value={text}
         placeholder={EXAMPLE[part.kind] ?? '10k'}
-        list={USUAL[part.kind] ? `usual-${part.kind}` : undefined}
+        // Values like 4k7 and 100n: no capital letters or spelling help on a phone.
+        autoCapitalize="off"
+        autoCorrect="off"
+        spellCheck={false}
         autoComplete="off"
         enterKeyHint="next"
         aria-invalid={!!error}
@@ -143,6 +172,29 @@ function ValueRow({ circuit, partRef, done, field, onValue, onNext, onTyping }: 
         </svg>
       )}
       {error && <div className="field-error">{error}</div>}
+      {typing && usual && (
+        <div className="kinds usual" role="group" aria-label="Usual values">
+          {usual.map((v) => (
+            <button
+              key={v}
+              className="mono"
+              aria-pressed={part.value === v}
+              // The field keeps the focus, and a phone its keyboard; Tab goes on to the next field.
+              tabIndex={-1}
+              onPointerDown={(e) => e.preventDefault()}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                setText(v);
+                setError('');
+                if (v !== part.value) onValue(v);
+                onNext();
+              }}
+            >
+              {v}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
