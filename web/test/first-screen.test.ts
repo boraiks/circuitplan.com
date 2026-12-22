@@ -19,7 +19,7 @@ test('the first screen waits for none of the circuit code but the formats and th
     for (const [, from] of readFileSync(url, 'utf8').matchAll(/^(?:import|export) (?!type )(?:[^;]*? from )?'(\.[^']+)';/gm)) follow(new URL(from, url));
   };
   follow(new URL('../src/main.tsx', import.meta.url));
-  assert.ok(seen.has('web/src/StartScreen.tsx'), 'the start page itself');
+  assert.ok(seen.has('web/src/start/StartScreen.tsx'), 'the start page itself');
   assert.deepEqual([...seen].filter((f) => f.startsWith('core/')).sort(), ['core/src/board.ts', 'core/src/circuit.ts', 'core/src/files.ts']);
   assert.ok(![...seen].some((f) => f.startsWith('catalog/')));
 });

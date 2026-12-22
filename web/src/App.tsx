@@ -12,7 +12,7 @@ import { ImageError, prepareImage } from './read/image.ts';
 import type { PreparedImage } from './read/image.ts';
 import { ThemeButton } from './ThemeButton.tsx';
 import { ToTop, useScrolledPast } from './ToTop.tsx';
-import { StartScreen } from './StartScreen.tsx';
+import { StartScreen } from './start/StartScreen.tsx';
 import { Logo } from './Logo.tsx';
 import { CommunityIcon, DrawIcon, HowIcon, Menu, PartsIcon } from './Menu.tsx';
 import { ALL } from './parts/KindIcon.tsx';

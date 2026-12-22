@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { lazily } from './lazily.ts';
+import { lazily } from '../lazily.ts';
 import { CheckUI, SnapUI } from './StepArt.tsx';
 
 // The last card's 3D guide needs the catalog, so it comes after the page; its card keeps its size.

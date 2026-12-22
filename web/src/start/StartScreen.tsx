@@ -1,10 +1,10 @@
-import type { Circuit } from '../../core/src/circuit.ts';
-import { examples, sampleCircuit } from './samples.ts';
-import { Footer } from './Footer.tsx';
-import { GitHubStar } from './GitHubStar.tsx';
+import type { Circuit } from '../../../core/src/circuit.ts';
+import { examples, sampleCircuit } from '../samples.ts';
+import { Footer } from '../Footer.tsx';
+import { GitHubStar } from '../GitHubStar.tsx';
 import { HowItWorks } from './HowItWorks.tsx';
 import { PaperToBoard } from './PaperToBoard.tsx';
-import { SPONSOR_PAGE } from './sponsors.ts';
+import { SPONSOR_PAGE } from '../sponsors.ts';
 
 interface Props {
   onExample: (circuit: Circuit) => void;

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { HALF_400 } from '../../core/src/board.ts';
-import { examples, prepare } from './data.ts';
-import { SceneView } from './SceneView.tsx';
-import { has3D } from './scene/has3d.ts';
+import { HALF_400 } from '../../../core/src/board.ts';
+import { examples, prepare } from '../data.ts';
+import { SceneView } from '../SceneView.tsx';
+import { has3D } from '../scene/has3d.ts';
 import { BuildUI } from './StepArt.tsx';
 
 // How long each step stays: the empty board briefly, a part long enough to see it land,

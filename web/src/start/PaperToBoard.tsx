@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef } from 'react';
 import type { ReactNode, Ref } from 'react';
-import { lazily } from './lazily.ts';
-import { OPEN_ACCEPT, useFileDrop } from './read/drop.ts';
+import { lazily } from '../lazily.ts';
+import { OPEN_ACCEPT, useFileDrop } from '../read/drop.ts';
 
 // Phones get a camera button; on a computer it would only open the same file picker.
 const touch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;

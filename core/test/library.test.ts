@@ -73,7 +73,7 @@ test('the README, the About page and llms.txt say how many parts there are', () 
 
 test('the start page as plain HTML says what the app says', () => {
   const page = plain(repoFile('web/index.html'));
-  const app = ['web/src/StartScreen.tsx', 'web/src/HowItWorks.tsx', 'web/src/Footer.tsx'].map(repoFile).join('\n');
+  const app = ['web/src/start/StartScreen.tsx', 'web/src/start/HowItWorks.tsx', 'web/src/Footer.tsx'].map(repoFile).join('\n');
   const said = [
     ...[...app.matchAll(/\bd: '([^']+)'/g)].map((m) => m[1]),
     ...[...app.matchAll(/<p>([^<{]+)<\/p>/g)].map((m) => m[1]),

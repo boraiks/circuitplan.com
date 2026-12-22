@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { HALF_400 } from '../../core/src/board.ts';
-import { MiniSchematic, SCAN_MS } from './check/MiniSchematic.tsx';
-import type { Lit } from './check/MiniSchematic.tsx';
-import { prepare } from './data.ts';
+import { HALF_400 } from '../../../core/src/board.ts';
+import { MiniSchematic, SCAN_MS } from '../check/MiniSchematic.tsx';
+import type { Lit } from '../check/MiniSchematic.tsx';
+import { prepare } from '../data.ts';
 import { Stage } from './PaperToBoard.tsx';
 import type { Props } from './PaperToBoard.tsx';
-import { sampleCircuit } from './samples.ts';
-import { SceneView } from './SceneView.tsx';
+import { sampleCircuit } from '../samples.ts';
+import { SceneView } from '../SceneView.tsx';
 
 // Before the build, the sheet is scanned.
 const SCAN = -1;
