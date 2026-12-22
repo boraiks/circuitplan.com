@@ -107,9 +107,10 @@ test('a transistor switch with a button is read, checked and built', () => {
   const steps = buildSteps(circuit, catalog, placement);
   const q = steps.find((s) => s.title === 'Place Q1 (2N3904)')!;
   assert.match(q.notes.join(' '), /emitter in f\d+, base in f\d+, collector in f\d+/);
-  // Said before the power goes on, for every part no person has checked yet.
-  const check = steps.find((s) => s.checklist)!.checklist!.join(' ');
-  for (const ic of placement.ics) assert.equal(check.includes(`${ic.ref} (${ic.part})`), checkedBy(catalog.entry(ic.part)!) === 'ai', ic.ref);
+  // Said before the power goes on, for a part no person has checked yet whose pins matter: not the button.
+  assert.equal(checkedBy(catalog.entry('2N3904')!), 'ai');
+  const check = steps.find((s) => s.checklist)!;
+  assert.ok(check.checklist!.includes("Check Q1's pins against its datasheet: only AI has checked them."), check.checklist!.join(' / '));
   // Its jumper wires go in after the parts.
   const groups = steps.map((s) => s.group);
   assert.ok(groups.lastIndexOf('Parts') < groups.indexOf('Wires'));

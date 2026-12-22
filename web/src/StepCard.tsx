@@ -1,6 +1,6 @@
 import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { groupOrder } from '../../core/src/steps.ts';
+import { groupOrder, sheetName } from '../../core/src/steps.ts';
 import type { BuildStep, KitItem } from '../../core/src/steps.ts';
 import { FinishTick } from './FinishTick.tsx';
 import { PartIcon } from './PartIcon.tsx';
@@ -161,10 +161,22 @@ export function StepCard({ steps, index, onBack, onNext, passing = false, board,
       {step.checklist && (
         <div className="checklist">
           {step.checklist.map((c) => (
-            <label key={c}>
-              <input type="checkbox" checked={!!checked[c]} onChange={(e) => setChecked({ ...checked, [c]: e.target.checked })} />
-              <span>{c}</span>
-            </label>
+            <Fragment key={c}>
+              <label>
+                <input type="checkbox" checked={!!checked[c]} onChange={(e) => setChecked({ ...checked, [c]: e.target.checked })} />
+                <span>{c}</span>
+              </label>
+              {/* In a tab of their own: the board stays open. */}
+              {c === step.compare?.line && (
+                <div className="datasheets">
+                  {step.compare.sheets.map((s) => (
+                    <a key={s.refs[0]} href={s.url} target="_blank" rel="noreferrer">
+                      {sheetName(s)}
+                    </a>
+                  ))}
+                </div>
+              )}
+            </Fragment>
           ))}
         </div>
       )}

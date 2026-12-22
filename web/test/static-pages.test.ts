@@ -102,6 +102,12 @@ test('an example page has every build step, the parts list, and a link that open
   }
 });
 
+test('the checklist line that asks to compare pins links to the datasheet', () => {
+  const { compare } = examples.find((x) => x.name === 'Arduino blink')!.steps.find((s) => s.compare)!;
+  const html = page('examples/arduino-blink');
+  assert.ok(html.includes(`<li>${esc(compare!.line)} <a href="${esc(compare!.sheets[0].url)}">U1 board datasheet</a></li>`));
+});
+
 test('a parts list line reads as words', () => {
   assert.equal(kitWords({ kind: 'resistor', label: '1 kΩ', count: 2 }), '2 × 1 kΩ resistor');
   assert.equal(kitWords({ kind: 'capacitor-polarized', label: '10 µF', count: 1 }), '10 µF electrolytic capacitor');

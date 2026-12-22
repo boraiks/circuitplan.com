@@ -52,6 +52,13 @@ export interface KitItem {
   colour?: string; // wires and LEDs
 }
 
+// The datasheet of one part, open at its pins: which parts on the board it is of, and what they are.
+export interface Datasheet {
+  refs: string[];
+  kind: string;
+  url: string;
+}
+
 export interface BuildStep {
   group: StepGroup;
   title: string;
@@ -63,6 +70,8 @@ export interface BuildStep {
   item?: { type: 'ic' | 'part' | 'jumper'; id: string };
   targets: Point[];
   checklist?: string[];
+  // The line of the checklist that asks to compare pins with a datasheet, and where each one is.
+  compare?: { line: string; sheets: Datasheet[] };
   // Power on: the leads of the supply or battery, and the boards (their refs) a USB cable goes into.
   power?: { leads: LeadEnd[]; usb: string[] };
   // The parts list (first step only), and what this step uses.
@@ -70,6 +79,55 @@ export interface BuildStep {
   need?: KitItem;
   // The last step: what the finished circuit does, and what to look at if it doesn't.
   finish?: { leds: Record<string, LedBehaviour>; see: string[]; look: string[] };
+}
+
+// The parts a wrong pin can burn, and what the checklist calls them: never by a part number, which
+// the student may not have seen. A button, a switch, a trimmer, a speaker, a buzzer or a display is
+// left out: the checklist is short, and those are told apart by hand or only show it wrong.
+const COMPARED: Partial<Record<Family, string>> = {
+  controller: 'board',
+  transistor: 'transistor',
+  mosfet: 'transistor',
+  jfet: 'transistor',
+  ujt: 'transistor',
+  put: 'transistor',
+  scr: 'SCR',
+  triac: 'triac',
+  regulator: 'regulator',
+  sensor: 'sensor',
+  relay: 'relay',
+};
+
+// "U1, U2 and Q1", and three or more in a row as "U1 to U5".
+export function refRanges(refs: string[]): string {
+  const runs: string[][] = [];
+  for (const ref of [...refs].sort(compareRefs)) {
+    const last = runs.at(-1)?.at(-1)?.match(/^(\D+)(\d+)$/);
+    if (last && ref === `${last[1]}${Number(last[2]) + 1}`) runs.at(-1)!.push(ref);
+    else runs.push([ref]);
+  }
+  return listed(runs.flatMap((run) => (run.length > 2 ? [`${run[0]} to ${run.at(-1)}`] : run)));
+}
+
+// What a link to one says: "U1 and U2 chip datasheet".
+export const sheetName = (s: Datasheet): string => `${refRanges(s.refs)} ${s.kind} datasheet`;
+
+// One line however many parts only AI has read so far, with one datasheet for parts that share it.
+function comparePins(ics: { ref: string; part: string }[], catalog: Catalog): BuildStep['compare'] {
+  const sheets = new Map<string, Datasheet>();
+  for (const { ref, part } of [...ics].sort((a, b) => compareRefs(a.ref, b.ref))) {
+    const entry = catalog.entry(part)!;
+    const kind = entry.family ? COMPARED[entry.family] : 'chip';
+    if (!kind || checkedBy(entry) !== 'ai') continue;
+    const sheet = sheets.get(part) ?? { refs: [], kind, url: `${entry.source.url}#page=${entry.source.pinoutPage}` };
+    sheet.refs.push(ref);
+    sheets.set(part, sheet);
+  }
+  const all = [...sheets.values()];
+  const refs = all.flatMap((s) => s.refs);
+  if (!refs.length) return undefined;
+  const what = refs.length === 1 ? `${refs[0]}'s pins against its datasheet` : `the pins of ${refRanges(refs)} against their ${all.length === 1 ? 'datasheet' : 'datasheets'}`;
+  return { line: `Check ${what}: only AI has checked them.`, sheets: all };
 }
 
 const railLabel = (rail: RailName, placement: Placement): string => {
@@ -573,8 +631,8 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     if (fromBoard.length) checklist.push(`Each wire from ${b.ref} is in the socket its step says: count along the header from its end.`);
   }
   for (const ic of placement.ics) checklist.push(`${ic.ref} ${faces(catalog.entry(ic.part)!.package.type, rows)}.`);
-  const onlyAi = [...placement.beside, ...placement.ics].filter((ic) => checkedBy(catalog.entry(ic.part)!) === 'ai').map((ic) => `${ic.ref} (${catalog.entry(ic.part)!.partNumber})`);
-  if (onlyAi.length) checklist.push(`You compared ${listed(onlyAi)} with the datasheet: only AI has checked ${onlyAi.length === 1 ? 'its' : 'their'} pins so far.`);
+  const compare = comparePins([...placement.beside, ...placement.ics], catalog);
+  if (compare) checklist.push(compare.line);
   for (const part of placement.parts) {
     if (part.kind === 'led' || part.kind === 'photodiode') checklist.push(`${part.ref} short leg is in ${name(part.legs.find((l) => l.pin === 'K')!.hole)}.`);
     if (part.kind === 'phototransistor') checklist.push(`${part.ref} short leg is in ${name(part.legs.find((l) => l.pin === 'C')!.hole)}.`);
@@ -600,6 +658,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     notes: [],
     targets: [],
     checklist,
+    ...(compare ? { compare } : {}),
   });
 
   const leads = leadEnds(placement, bench, cellLeads);

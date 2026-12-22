@@ -3,6 +3,7 @@
 // and AI assistants never see. These say the same things in plain HTML at addresses of their own,
 // and each one opens the app. web/build-pages.ts writes them when the site is built.
 
+import { sheetName } from '../../core/src/steps.ts';
 import type { BuildStep, KitItem } from '../../core/src/steps.ts';
 import type { LibraryItem } from './parts/library.ts';
 import { MAIL, SOURCE_URL } from './repo.ts';
@@ -241,7 +242,8 @@ function stepOf(s: BuildStep, n: number): string {
   const lines = [`<h3>${n}. ${esc(s.title)}</h3>`, `<p>${esc(sentence(s.detail))}</p>`];
   if (s.at.length) lines.push(`<p class="at">Where: ${s.at.map(esc).join(', ')}</p>`);
   const list = [...s.notes, ...(s.checklist ?? [])];
-  if (list.length) lines.push(`<ul>${list.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`);
+  const sheets = (t: string) => (t === s.compare?.line ? s.compare.sheets.map((d) => ` <a href="${esc(d.url)}">${esc(sheetName(d))}</a>`).join(',') : '');
+  if (list.length) lines.push(`<ul>${list.map((t) => `<li>${esc(t)}${sheets(t)}</li>`).join('')}</ul>`);
   if (s.finish?.see.length) lines.push(`<p><strong>What you should see:</strong> ${s.finish.see.map(esc).join(' ')}</p>`);
   if (s.finish?.look.length) lines.push(`<p><strong>If it doesn't work:</strong></p><ul>${s.finish.look.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`);
   return `        <li>${lines.join('')}</li>`;
