@@ -4,7 +4,7 @@
 import type { Pt } from './schematic.ts';
 
 // Legs no more than this many pixels further from the tap than the nearest one are as likely.
-export const ALIKE_PX = 10;
+const ALIKE_PX = 10;
 // At most so many are offered.
 export const MOST_LEGS = 4;
 

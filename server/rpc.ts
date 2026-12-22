@@ -22,7 +22,7 @@ const HOUR = 60 * 60 * 1000;
 
 const SERVER = { name: 'circuitplan', title: 'CircuitPlan', version: pkg.version };
 
-export const INSTRUCTIONS = `CircuitPlan turns a schematic into a breadboard layout, step by step, from a catalog of parts whose pinouts were read from the makers' datasheets.
+const INSTRUCTIONS = `CircuitPlan turns a schematic into a breadboard layout, step by step, from a catalog of parts whose pinouts were read from the makers' datasheets.
 Never make up a part's pins: find_part gives them. From a photo or screenshot of a schematic, read it into import_schematic's "reading"; a schematic file goes to
 import_schematic as it is. Then check_circuit, and tell the user about every issue, doubt, danger and warning. When nothing is left to fix, plan_breadboard gives the
 holes, the build steps and a circuitplan.com link to the 3D build: give the user the link. Ask the user first whether row a or row j is at the top of their

@@ -82,7 +82,7 @@ const CHIP_REF = /^(U|IC)\d+$/;
 const FRACTION = /^\d\s*\/\s*\d{1,2}\s*(?=\S)/;
 const asPrinted = (v: unknown) => text(v).replace(FRACTION, '');
 
-export const GATE_NAME: Record<Inside, string> = {
+const GATE_NAME: Record<Inside, string> = {
   and: 'AND gate',
   or: 'OR gate',
   not: 'inverter',

@@ -86,7 +86,7 @@ const TEXT = {
 export type TextKind = keyof typeof TEXT;
 
 // What a piece of text written at `l` takes up.
-export function textBox(text: string, l: Label, kind: TextKind): Box {
+function textBox(text: string, l: Label, kind: TextKind): Box {
   const { letter, up, down } = TEXT[kind];
   const wide = text.length * letter;
   const from = l.anchor === 'start' ? l.x : l.anchor === 'end' ? l.x - wide : l.x - wide / 2;
@@ -678,7 +678,7 @@ export interface Photo {
   around: (ref: string) => Box[];
 }
 
-export function photoOf(circuit: Circuit, catalog: Catalog): Photo | undefined {
+function photoOf(circuit: Circuit, catalog: Catalog): Photo | undefined {
   const layout = circuit.layout;
   const scale = layout?.scale;
   if (!layout?.seen || !scale || !Number.isFinite(scale.x) || !Number.isFinite(scale.y)) return undefined;
@@ -1292,7 +1292,7 @@ const RAIL_NEAR = 0.5;
 const RAIL_LIFT = 40;
 // How far a leg may be from the line to hang from it.
 const RAIL_DROP = 150;
-export function railOf(supply: { volts: number }, pins: PinGeo[], parts: PartGeo[], taken: Box[]): { y: number; pins: PinGeo[] } | undefined {
+function railOf(supply: { volts: number }, pins: PinGeo[], parts: PartGeo[], taken: Box[]): { y: number; pins: PinGeo[] } | undefined {
   if (pins.length < 2) return undefined;
   const up = supply.volts > 0;
   const all = boxOf(parts.flatMap((g) => [{ x: g.box.minX, y: g.box.minY }, { x: g.box.maxX, y: g.box.maxY }, ...g.pins.map((p) => p.at)]));

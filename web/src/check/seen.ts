@@ -10,7 +10,7 @@ export interface Spot {
 }
 
 // Pieces this close across the photo (of 1000) are read as one column, from the top down.
-export const COLUMN = 50;
+const COLUMN = 50;
 
 const isSpot = (s: unknown): s is Spot => !!s && Number.isFinite((s as Spot).x) && Number.isFinite((s as Spot).y);
 

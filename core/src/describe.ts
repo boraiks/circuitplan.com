@@ -34,7 +34,7 @@ const DEVICE_LEG: Record<string, Record<string, string>> = {
 const split = (pin: string): [string, string] => [pin.slice(0, pin.indexOf('.')), pin.slice(pin.indexOf('.') + 1)];
 
 // The pin without its part: "TRIG", "cathode", "base", "leg 2".
-export function pinName(c: Circuit, catalog: Catalog, pin: string): string {
+function pinName(c: Circuit, catalog: Catalog, pin: string): string {
   const [ref, name] = split(pin);
   const part = c.parts.find((p) => p.ref === ref);
   if (part?.kind !== 'ic') return LEG[name] ?? (name === '+' ? 'plus leg' : name === '-' ? 'minus leg' : `leg ${name}`);

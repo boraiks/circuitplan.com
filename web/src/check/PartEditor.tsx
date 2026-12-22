@@ -12,7 +12,7 @@ import { isPhone } from '../phone.ts';
 import { LED_COLORS } from './AddPart.tsx';
 import { meantValue, parseVolts } from './value.ts';
 
-export const KIND_NAME: Record<string, string> = {
+const KIND_NAME: Record<string, string> = {
   resistor: 'Resistor',
   capacitor: 'Ceramic capacitor',
   'capacitor-polarized': 'Electrolytic capacitor',

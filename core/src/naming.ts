@@ -33,7 +33,7 @@ const pinCode = (label: string) => normCode(label).replace(/(?<=[A-Z0-9'])\.+$/,
 
 // A chip label matches a catalog pin name when they are the same ignoring case, or when one
 // is the other cut short ("THR" for "THRES", "DIS" for "DISCH").
-export function labelMatches(label: string, name: string): boolean {
+function labelMatches(label: string, name: string): boolean {
   const a = pinCode(label);
   const b = normCode(name);
   if (a === b) return true;

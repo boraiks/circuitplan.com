@@ -73,7 +73,7 @@ export interface Posted {
   // How many said it works once they built it.
   built: number;
 }
-export const SORTS = ['new', 'built'] as const;
+const SORTS = ['new', 'built'] as const;
 export type Sort = (typeof SORTS)[number];
 
 // POST /api/community/mark: a circuit someone built and found working, or one that should not be

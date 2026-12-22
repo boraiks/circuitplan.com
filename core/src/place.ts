@@ -714,7 +714,7 @@ function conductorLength(p: Placement, from: Point, to: Point): number {
 
 // How far each capacitor across a chip's supply is from that chip's supply and ground pins, along
 // what conducts between them, all added up: the shorter, the better it does its work.
-export function capacitorReach(circuit: Circuit, catalog: Catalog, p: Placement): number {
+function capacitorReach(circuit: Circuit, catalog: Catalog, p: Placement): number {
   const netOf = new Map(circuit.nets.flatMap((n) => n.pins.map((pin) => [pin, n.name] as const)));
   let sum = 0;
   for (const [ref, chip] of supplyCapacitors(circuit, catalog)) {

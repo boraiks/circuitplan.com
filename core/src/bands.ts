@@ -1,6 +1,6 @@
 // Four-band resistor colour code (two digits, multiplier, tolerance), IEC 60062.
 
-export const BAND_COLORS = ['black', 'brown', 'red', 'orange', 'yellow', 'green', 'blue', 'violet', 'grey', 'white'] as const;
+const BAND_COLORS = ['black', 'brown', 'red', 'orange', 'yellow', 'green', 'blue', 'violet', 'grey', 'white'] as const;
 export type BandColor = (typeof BAND_COLORS)[number] | 'gold' | 'silver';
 
 // Bands for a resistance in ohms, assuming the common 5 % (gold) tolerance band.

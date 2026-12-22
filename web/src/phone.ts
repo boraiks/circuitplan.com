@@ -3,8 +3,8 @@
 
 import { useEffect, useState } from 'react';
 
-export const UPRIGHT = '(max-width: 559px), (max-width: 820px) and (min-height: 501px)';
-export const SIDEWAYS = '(min-width: 560px) and (max-height: 500px)';
+const UPRIGHT = '(max-width: 559px), (max-width: 820px) and (min-height: 501px)';
+const SIDEWAYS = '(min-width: 560px) and (max-height: 500px)';
 
 const matches = (query: string) => typeof window !== 'undefined' && window.matchMedia(query).matches;
 

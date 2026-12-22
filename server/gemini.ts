@@ -44,7 +44,7 @@ const TIMEOUT = 600_000;
 // again, a few times.
 const RETRIES = 4;
 
-export class GeminiError extends Error {}
+class GeminiError extends Error {}
 
 export async function geminiLook(look: Look, image: string, env: GeminiEnv, log: (line: string) => void = () => {}, fetchFn: typeof fetch = fetch): Promise<{ reading: unknown; usage: GeminiUsage }> {
   const key = env.GEMINI_API_KEY?.trim();

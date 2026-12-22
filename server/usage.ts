@@ -18,7 +18,7 @@ export const PAGE_EVENTS = [
   'build',
   'built',
 ] as const;
-export const SERVER_EVENTS = [
+const SERVER_EVENTS = [
   // A photo sent to be read, and one that needed the closer look.
   'read',
   'closer',

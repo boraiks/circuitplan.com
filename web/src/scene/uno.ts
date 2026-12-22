@@ -14,9 +14,9 @@ import type { ModelKit } from './kit.ts';
 import type { HousingMaterial, LegMaterial } from './legs.ts';
 import { usbSocket } from './usb.ts';
 
-export const UNO_THICK = 0.63;
+const UNO_THICK = 0.63;
 // Female headers 8.5 mm tall.
-export const UNO_HEADER = 3.35;
+const UNO_HEADER = 3.35;
 // How high the top of a header socket is above the underside of the board.
 export const UNO_SOCKET_TOP = UNO_THICK + UNO_HEADER;
 // The tallest part, the USB socket, above the underside.

@@ -76,7 +76,7 @@ const PINS_IN_WORDS = `Each pin is "REF.PIN".
   prints pin numbers, find_part says which name each number is.
 Leave out pins with no wire.`;
 
-export const CIRCUIT_IN_WORDS = `The circuit format ("circuitplan/circuit@0"):
+const CIRCUIT_IN_WORDS = `The circuit format ("circuitplan/circuit@0"):
 - parts: one entry per part: ref as printed (R1, C2, D1, U1, Q1), kind, value, and for kind "ic" the catalog id in "part".
   kind is ${KINDS_IN_WORDS}
   value: resistors, capacitors and inductors need one, as printed ("4k7", "10u", "100n", "1m"). For an LED, its colour.
@@ -422,7 +422,7 @@ const NOT_A_KIND = (kind: string) =>
 
 // Built up again field by field: whatever else was sent is left behind, apart from the layout, which
 // only goes into the link (and is left out of it if the site can't read it).
-export function circuitFrom(raw: unknown): Circuit {
+function circuitFrom(raw: unknown): Circuit {
   let x = raw;
   if (typeof x === 'string') {
     try {

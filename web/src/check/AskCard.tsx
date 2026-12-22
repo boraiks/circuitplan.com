@@ -49,7 +49,7 @@ const goes = (to: string[]) => (to.length ? `goes to ${listed(to)}` : 'has no wi
 // whose legs are the same, "one end goes to R1" and "other end goes to ground".
 // A chip's pins with no wire are named, as one of them may be missing a wire; a board's are only
 // counted, as most of its pins have none, and those with a wire are listed above.
-export function PinList({ pins, board = false }: { pins: PinWords[]; board?: boolean }) {
+function PinList({ pins, board = false }: { pins: PinWords[]; board?: boolean }) {
   const free = pins.filter((p) => p.to.length === 0);
   // A part whose two legs are the same has no names for them: one end and the other.
   const ends = pins.length === 2 && pins.every((p) => !p.name);

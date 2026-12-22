@@ -23,10 +23,10 @@ export type Esp32Type = 'DEVKITC' | 'DEVKIT-V1';
 // above the board.
 const LEGS = 6 / 2.54;
 const STRIP = 2.5 / 2.54;
-export const ESP32_THICK = 0.63;
+const ESP32_THICK = 0.63;
 // The underside of the board, and its top, above the table.
 export const ESP32_LIFT = LEGS + STRIP;
-export const ESP32_PCB_TOP = ESP32_LIFT + ESP32_THICK;
+const ESP32_PCB_TOP = ESP32_LIFT + ESP32_THICK;
 // The module, 3.1 mm high: its board 0.8 mm, the metal can over the chip on that.
 const MODULE = { length: 25.5 / 2.54, width: 18 / 2.54, board: 0.8 / 2.54, can: 2.3 / 2.54, canLength: 17.6 / 2.54, canWidth: 15.8 / 2.54 };
 // Where a female end drawn on a pin stands, on the board, and how high the pins reach, higher than

@@ -18,7 +18,7 @@ import type { BoardProfile, Corner, Hole, Point, RailName, RowLetter } from './b
 
 // The levels a flat wire lies along: the lane between the top rails and row a, rows a-e, the
 // middle of the channel, rows f-j, and the lane above the bottom rails.
-export const LANES: readonly number[] = [-1, 0, 1, 2, 3, 4, 5.5, 7, 8, 9, 10, 11, 12];
+const LANES: readonly number[] = [-1, 0, 1, 2, 3, 4, 5.5, 7, 8, 9, 10, 11, 12];
 const ROW_AT = new Map<number, RowLetter>([
   [0, 'a'],
   [1, 'b'],

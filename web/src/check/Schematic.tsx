@@ -195,7 +195,7 @@ export function Symbol({ g }: { g: PartGeo }) {
   }
 }
 
-export function Chip({ g }: { g: PartGeo }) {
+function Chip({ g }: { g: PartGeo }) {
   const { sides } = g.chip!;
   const { box } = g;
   // Where a pin's leg leaves the box: the edge it points out of.
@@ -264,7 +264,7 @@ export function GateShape({ gate }: { gate: GateKind }) {
   );
 }
 
-export function GateSymbol({ g }: { g: PartGeo }) {
+function GateSymbol({ g }: { g: PartGeo }) {
   return (
     <g>
       {g.pins.map((p) => {
@@ -528,7 +528,7 @@ export function PartSymbol({ g }: { g: PartGeo; drawing?: Drawing }) {
 const lettered = (g: PartGeo): PinGeo[] =>
   !g.symbol ? [] : byPartNumber(g.symbol) && g.symbol !== 'relay' ? g.pins : g.symbol === 'potentiometer' ? g.pins.filter((p) => p.name === 'W') : g.symbol === 'switch' ? g.pins.filter((p) => p.name === 'COM') : [];
 
-export function LegLetter({ p }: { p: PinGeo }) {
+function LegLetter({ p }: { p: PinGeo }) {
   const across = p.out.x !== 0;
   return (
     <text className="sch-leg-name" x={p.at.x - p.out.x * 9 + (across ? 0 : 4)} y={p.at.y - p.out.y * 9 + (across ? -4 : 3)} textAnchor={across ? 'middle' : 'start'}>

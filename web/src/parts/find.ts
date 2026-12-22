@@ -53,7 +53,7 @@ const whatOf = (i: LibraryItem): string | undefined => i.basic?.kind ?? i.chip?.
 const KNOWN = new Set(['NE555P', 'LM35DZ']);
 
 // A catalog part is also found by its part number and the names schematics print for it.
-export const printedNames = (e: CatalogEntry | undefined): string[] | undefined => e && [e.partNumber, ...(e.printedAs ?? [])];
+const printedNames = (e: CatalogEntry | undefined): string[] | undefined => e && [e.partNumber, ...(e.printedAs ?? [])];
 
 // A part of the parts page as it is searched, on that page and in the list to add a part from.
 export const libraryFindable = (i: LibraryItem): Findable => {

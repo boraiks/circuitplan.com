@@ -47,8 +47,8 @@ export const slugOf = (id: string): string =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
-export const partPath = (item: Pick<LibraryItem, 'id'>): string => `parts/${slugOf(item.id)}`;
-export const examplePath = (name: string): string => `examples/${slugOf(name)}`;
+const partPath = (item: Pick<LibraryItem, 'id'>): string => `parts/${slugOf(item.id)}`;
+const examplePath = (name: string): string => `examples/${slugOf(name)}`;
 
 // A sentence ends with a full stop, wherever it came from.
 const sentence = (s: string): string => (/[.!?:]$/.test(s) ? s : `${s}.`);
@@ -284,7 +284,7 @@ export function examplePage(e: ExamplePage): Page {
 
 // --- The schematic checker -----------------------------------------------------------------------
 
-export const CHECKER_PATH = 'schematic-checker';
+const CHECKER_PATH = 'schematic-checker';
 export const CHECKER_TITLE = 'Schematic checker: find common mistakes before you build | CircuitPlan';
 export const CHECKER_DESCRIPTION =
   'Give a schematic as a photo, a KiCad or LTspice file, or a drawing. CircuitPlan finds mistakes that burn parts or leave a circuit dead, and shows each one on the drawing.';

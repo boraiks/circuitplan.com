@@ -117,7 +117,7 @@ const shortName = (name: string) => name.split(/[\\/]+/).pop()!.replace(/\.asy$/
 const baseName = (name: string) => shortName(name).toLowerCase();
 
 // A symbol file of the student's own: its prefix, value and pins.
-export function parseSymbol(text: string): SymbolDef | undefined {
+function parseSymbol(text: string): SymbolDef | undefined {
   const def: SymbolDef = { prefix: '', value: '', pins: [] };
   let pin: SymbolPin | undefined;
   for (const line of text.split(/\r?\n/)) {

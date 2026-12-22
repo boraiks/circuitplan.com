@@ -9,7 +9,7 @@ import type { PointerEvent } from 'react';
 export const SLOP = 10;
 // How far a stroke goes for the picture to turn; a quick one turns it from half as far.
 export const FAR = 48;
-export const QUICK = 0.4; // pixels a millisecond
+const QUICK = 0.4; // pixels a millisecond
 // How far the picture follows the finger, at most.
 export const REACH = 56;
 

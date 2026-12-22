@@ -8,7 +8,7 @@ import { GENERIC_PINS } from './circuit.ts';
 import type { Net, PartKind, Supply } from './circuit.ts';
 
 // The least room a symbol needs around its middle.
-export const ROOM = { flat: { w: 70, h: 36 }, upright: { w: 50, h: 44 }, gate: { w: 90, h: 84 }, chip: { w: 160, h: 110 } };
+const ROOM = { flat: { w: 70, h: 36 }, upright: { w: 50, h: 44 }, gate: { w: 90, h: 84 }, chip: { w: 160, h: 110 } };
 export type Room = keyof typeof ROOM;
 
 type Side = 'left' | 'right' | 'top' | 'bottom';
@@ -49,7 +49,7 @@ const SPREAD_SHARE = 0.75;
 // drawing must be so that most symbols are clear of the others (at most 2.2 times): one pair
 // drawn close together doesn't make the whole drawing sparse; apart() moves those apart. `tall`:
 // how much taller than wide the picture is, as places run from 0 to 1000 both ways.
-export function spread(pieces: Piece[], tall: number): number {
+function spread(pieces: Piece[], tall: number): number {
   const needs = pieces.map(() => 1);
   pieces.forEach((a, i) => {
     pieces.slice(0, i).forEach((b, j) => {
@@ -170,7 +170,7 @@ export const wiresOf = (nets: readonly Net[], supplies: readonly Supply[]): stri
 
 // Pieces that nearly line up move this far at most to line up (two grid steps and a bit, for the
 // places a reading gives, which are a little off).
-export const STRAIGHTEN_MOST = 40;
+const STRAIGHTEN_MOST = 40;
 
 // Each leg's end and the way it points, from the middle of its piece.
 function legEnds(l: Legs): { id: string; off: { x: number; y: number }; out: { x: number; y: number } }[] {

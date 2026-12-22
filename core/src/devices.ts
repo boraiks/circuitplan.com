@@ -92,7 +92,7 @@ const BODY = new Set(['B', 'BODY', 'BULK', 'SUB', 'SUBSTRATE']);
 // What a drawing program prints where the part number goes when it has none: the type of the part
 // ("NPN", "PNP", "N-channel", "MOSFET"). It says which way the arrow points, not which part it is.
 const TYPE_WORD = /^(?:NPN|PNP|BJT|TRANSISTOR|[NP]?(?:CH|CHANNEL|MOS|MOSFET|FET|JFET|JF)|SCR|TRIAC|PUT|UJT|THYRISTOR)$/;
-export const isTypeWord = (printed: string): boolean => TYPE_WORD.test(normCode(printed));
+const isTypeWord = (printed: string): boolean => TYPE_WORD.test(normCode(printed));
 
 // "npn", "n", "nmos", "n-channel": the letter in front is all that counts.
 const polarityOf = (family: Drawn, said: unknown): string | undefined => {

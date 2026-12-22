@@ -21,7 +21,7 @@ export interface Segment {
 }
 
 // Union-find over keys.
-export class Joins {
+class Joins {
   private parent = new Map<string, string>();
 
   find(key: string): string {
