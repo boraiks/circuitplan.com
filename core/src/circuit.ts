@@ -99,6 +99,8 @@ export interface Circuit {
   runsOn?: Power;
 }
 
+export const emptyCircuit = (title: string): Circuit => ({ format: CIRCUIT_FORMAT, title, supplies: [], parts: [], nets: [], layout: { parts: {} } });
+
 // Pins of generic parts. These are terminal names, not package pin numbers:
 // where each terminal goes on the board is decided by the placer.
 // Pins of catalog parts (ICs) only ever come from the verified catalog.

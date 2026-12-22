@@ -9,7 +9,8 @@
 import type { ReadNet, ReadPart, ReadPin, ReadSupply } from './reading.ts';
 import { capacitance, spiceValue } from './values.ts';
 import type { Power } from './circuit.ts';
-import { acAmplitude, dcVolts, ImportError, joinWires, keyOf, opampEnd, opampEnds, rotationOf, sourcePower, spreadOver, supplyName, voltagesFrom } from './wires.ts';
+import { ImportError } from './files.ts';
+import { acAmplitude, dcVolts, joinWires, keyOf, opampEnd, opampEnds, rotationOf, sourcePower, spreadOver, supplyName, voltagesFrom } from './wires.ts';
 import type { DcSource, FileReading, Point, Segment } from './wires.ts';
 
 interface SymbolPin {

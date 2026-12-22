@@ -10,19 +10,16 @@ import { readLtspice } from './ltspice.ts';
 import { checkReading, fileLayout, ReadingError } from './reading.ts';
 import type { ReadingResult } from './reading.ts';
 import { isModelFile, isNetlistFile, readSpice } from './spice.ts';
-import { mainsNote } from './files.ts';
+import { ImportError, mainsNote } from './files.ts';
 import { mainsAmong } from './mains.ts';
-import { ImportError } from './wires.ts';
 import type { FileReading } from './wires.ts';
-
-export { ImportError };
 
 export interface OpenedFile {
   name: string;
   text: string;
 }
 
-export { decodeText, isSchematicFile, LARGEST_FILE, SCHEMATIC_FILES } from './files.ts';
+export { decodeText, ImportError, isSchematicFile, LARGEST_FILE, SCHEMATIC_FILES } from './files.ts';
 
 const stem = (name: string) => name.replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '');
 

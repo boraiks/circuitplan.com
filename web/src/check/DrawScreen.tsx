@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { electricalChecks } from '../../../core/src/checks.ts';
 import { isPowered, notChecked } from '../../../core/src/findings.ts';
+import { emptyCircuit } from '../../../core/src/circuit.ts';
 import type { Circuit } from '../../../core/src/circuit.ts';
-import { emptyCircuit, stillToDo, withoutIdleSupplies } from '../../../core/src/draw.ts';
+import { stillToDo, withoutIdleSupplies } from '../../../core/src/draw.ts';
 import type { ToDo } from '../../../core/src/draw.ts';
 import { addPart, disconnectPin, movePart, nameWire, removePart, splitNet, turnPart } from '../../../core/src/edit.ts';
 import { listed } from '../../../core/src/naming.ts';

@@ -239,6 +239,3 @@ export interface FileReading {
   // A source at mains voltage, or too high to touch.
   runsOn?: Power;
 }
-
-// The message is written for the student to read.
-export class ImportError extends Error {}

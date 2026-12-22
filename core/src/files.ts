@@ -1,5 +1,6 @@
-// Which files open as a schematic, read without AI, and how their text is decoded: apart from the
-// readers themselves (import.ts), so that a page can offer these files without loading the readers.
+// Which files open as a schematic, read without AI, how their text is decoded, and the error for one
+// that can't be opened: apart from the readers themselves (import.ts), so that a page can offer these
+// files without loading the readers.
 
 // The files a netlist comes in, and those that hold only models (.subckt and .model).
 export const NETLIST_FILES = ['.cir', '.net', '.sp', '.spi', '.spice', '.ckt'];
@@ -9,6 +10,9 @@ export const MODEL_FILES = ['.lib', '.sub', '.mod', '.inc'];
 // older, or from another program, is told what to do instead of being read as a picture.
 export const SCHEMATIC_FILES = ['.asc', '.asy', '.kicad_sch', '.sch', ...NETLIST_FILES, ...MODEL_FILES];
 export const isSchematicFile = (name: string): boolean => SCHEMATIC_FILES.some((ext) => name.toLowerCase().endsWith(ext));
+
+// Why a file can't be opened. The message is written for the student to read.
+export class ImportError extends Error {}
 
 // Bigger than any schematic a student draws by hand.
 export const LARGEST_FILE = 5_000_000;

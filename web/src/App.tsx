@@ -1,10 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { emptyCircuit } from '../../core/src/circuit.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
-import { emptyCircuit } from '../../core/src/draw.ts';
-import { decodeText, isSchematicFile, LARGEST_FILE } from '../../core/src/files.ts';
+import { decodeText, ImportError, isSchematicFile, LARGEST_FILE } from '../../core/src/files.ts';
 import type { ReadingResult } from '../../core/src/reading.ts';
-import { ImportError } from '../../core/src/wires.ts';
 import { lazily } from './lazily.ts';
 import { useImagePaste } from './read/drop.ts';
 import { giveBuilt } from './read/give.ts';
@@ -22,7 +21,7 @@ import { Stages } from './Stages.tsx';
 import { currentRoute, scrolledTo, useRoute } from './route.ts';
 import type { Screen } from './route.ts';
 import { asExample, forPartCards } from './check/cards.ts';
-import { keepAnswer, keepDrawing, keepGiven, keepPhoto, keepWires, keepWork, keptDrawing, keptPhoto } from './work.ts';
+import { keepAnswer, keepDrawing, keepGiven, keepPhoto, keepWires, keepWork, keptPhoto } from './work.ts';
 import type { Work } from './work.ts';
 
 // Every screen but the start page loads when it is first opened, so that the start page waits for
@@ -118,7 +117,7 @@ export function App({ saved }: { saved: Work | null }) {
     if (drawn && circuit) keepDrawing(circuit);
   }, [drawn, circuit]);
   const takeDrawing = async () => {
-    const { catalog } = await import('./data.ts');
+    const [{ catalog }, { keptDrawing }] = await Promise.all([import('./data.ts'), import('./reopen.ts')]);
     const mine = keptDrawing(catalog) ?? emptyCircuit('My circuit');
     forgetStep(mine);
     openCircuit(mine, { notes: [], demo: false, drawn: true });

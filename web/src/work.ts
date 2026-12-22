@@ -8,8 +8,6 @@ import { CIRCUIT_FORMAT } from '../../core/src/circuit.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
 import type { FileKind } from '../../core/src/import.ts';
 import type { WireStyle } from '../../core/src/place.ts';
-import type { Catalog } from '../../core/src/catalog.ts';
-import { supplyIssues, validateCircuit } from '../../core/src/validate.ts';
 import type { PreparedImage } from './read/image.ts';
 
 export interface Work {
@@ -60,33 +58,20 @@ function kept(key: string): unknown {
 
 export const keepWork = (work: Work | null): void => keep(WORK, work);
 
-// Whether the tab keeps a circuit at all, before the catalog to check it with has loaded.
-export const workKept = (): boolean => (kept(WORK) as Work | null)?.circuit?.format === CIRCUIT_FORMAT;
-
-export function keptWork(catalog: Catalog): Work | null {
+// The work the tab keeps, if any, as it was kept. It is checked against the catalog before it opens
+// again (reopen.ts).
+export function storedWork(): Work | null {
   const work = kept(WORK) as Work | null;
-  if (work?.circuit?.format !== CIRCUIT_FORMAT) return null;
-  try {
-    // It may be from before an update of the site.
-    const sound = validateCircuit(work.circuit, catalog).length === 0 && supplyIssues(work.circuit, catalog).length === 0 && !work.circuit.doubts?.length;
-    return { circuit: work.circuit, passed: work.passed && sound, reading: work.reading ?? null, same: work.same ?? {} };
-  } catch {
-    return null;
-  }
+  return work?.circuit?.format === CIRCUIT_FORMAT ? work : null;
 }
 
 // The drawing stays when another circuit is opened.
 export const keepDrawing = (circuit: Circuit): void => keep(DRAWING, circuit);
 
-export function keptDrawing(catalog: Catalog): Circuit | null {
+// As it was kept, like storedWork.
+export function storedDrawing(): Circuit | null {
   const circuit = kept(DRAWING) as Circuit | null;
-  if (circuit?.format !== CIRCUIT_FORMAT) return null;
-  try {
-    validateCircuit(circuit, catalog);
-    return circuit;
-  } catch {
-    return null;
-  }
+  return circuit?.format === CIRCUIT_FORMAT ? circuit : null;
 }
 
 interface KeptPhoto {

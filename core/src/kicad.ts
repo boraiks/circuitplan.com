@@ -12,7 +12,8 @@ import type { Catalog } from './catalog.ts';
 import { labelAgrees, matchPart } from './naming.ts';
 import type { ReadNet, ReadPart, ReadPin, ReadSupply } from './reading.ts';
 import { sidesOf } from './ltspice.ts';
-import { dcVolts, ImportError, joinWires, keyOf, rotationOf, spreadOver, supplyName, voltagesFrom } from './wires.ts';
+import { ImportError } from './files.ts';
+import { dcVolts, joinWires, keyOf, rotationOf, spreadOver, supplyName, voltagesFrom } from './wires.ts';
 import type { DcSource, FileReading, Point, Segment } from './wires.ts';
 
 // --- S-expressions ---

@@ -1,15 +1,12 @@
-// A circuit the student draws from nothing: an empty one to start with, and what is still to do
-// until it can be built. While it is being drawn nothing is wrong with a leg that has no wire
-// yet, it is only not done.
+// A circuit the student draws from nothing: what is still to do until it can be built. While it is
+// being drawn nothing is wrong with a leg that has no wire yet, it is only not done.
 
 import { boardFed, hasController, withBoardPower } from './boards.ts';
 import type { Catalog, CatalogEntry, Family } from './catalog.ts';
-import { CIRCUIT_FORMAT, GENERIC_PINS } from './circuit.ts';
+import { GENERIC_PINS } from './circuit.ts';
 import type { Circuit, Part } from './circuit.ts';
 import { listed } from './naming.ts';
 import { validateCircuit } from './validate.ts';
-
-export const emptyCircuit = (title: string): Circuit => ({ format: CIRCUIT_FORMAT, title, supplies: [], parts: [], nets: [], layout: { parts: {} } });
 
 // A supply nothing is joined to any more was only tried out.
 export function withoutIdleSupplies(c: Circuit): Circuit {

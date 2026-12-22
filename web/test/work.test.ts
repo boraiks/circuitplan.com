@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { RAIL_ORDERS } from '../../core/src/board.ts';
 import { createCatalog } from '../../core/src/catalog.ts';
 import { loadCatalogEntries, loadFixture } from '../../core/test/helpers.ts';
-import { keepLettering, keepRails, keepWork, keptLettering, keptRails, keptWork } from '../src/work.ts';
+import { keptWork } from '../src/reopen.ts';
+import { keepLettering, keepRails, keepWork, keptLettering, keptRails } from '../src/work.ts';
 
 // The tab's storage, as a browser has it.
 const stored = new Map<string, string>();

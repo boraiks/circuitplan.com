@@ -10,10 +10,10 @@
 // it becomes, is decided by checkReading() as for a photo.
 
 import type { ReadNet, ReadPart, ReadPin, ReadSupply } from './reading.ts';
-import { MODEL_FILES, NETLIST_FILES } from './files.ts';
+import { ImportError, MODEL_FILES, NETLIST_FILES } from './files.ts';
 import { capacitance, spiceValue } from './values.ts';
 import type { Power } from './circuit.ts';
-import { acAmplitude, dcVolts, ImportError, opampEnds, sourcePower, supplyName, voltagesFrom } from './wires.ts';
+import { acAmplitude, dcVolts, opampEnds, sourcePower, supplyName, voltagesFrom } from './wires.ts';
 import type { DcSource, FileReading } from './wires.ts';
 
 export interface SpiceFile {
