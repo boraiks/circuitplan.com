@@ -11,10 +11,11 @@ import type { WireStyle } from '../../core/src/place.ts';
 import type { PreparedImage } from './read/image.ts';
 
 // The questions of the Check screen the student was not sure about: wires by their name, chips by
-// their number.
+// their number, and which wire is ground.
 export interface Unsure {
   wires?: string[];
   refs?: string[];
+  ground?: true;
 }
 
 export interface Work {

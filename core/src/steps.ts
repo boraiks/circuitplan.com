@@ -7,6 +7,7 @@
 import { fromUsb, malePins, whereOn } from './beside.ts';
 import { batteryPower, batteryVolts } from './battery.ts';
 import { withBoardPower } from './boards.ts';
+import { leftOpen } from './circuit.ts';
 import type { Circuit, PartKind } from './circuit.ts';
 import { checkedBy } from './catalog.ts';
 import type { Catalog, CatalogEntry, Family } from './catalog.ts';
@@ -271,6 +272,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
   // What a controller board gives comes over its USB cable, and a battery's leads clip onto the
   // rails; the bench supply gives the rest.
   const cells = batteryPower(drawn);
+  const open = leftOpen(circuit);
   const batteries = drawn.parts.filter((p) => p.kind === 'battery').sort((a, b) => compareRefs(a.ref, b.ref));
   const fromCells = (s: { net: string }) => cells.leads.has(s.net);
   const benchOn = !cells.leads.size || placement.supplies.some((s) => !s.by && s.volts !== 0 && !fromCells(s));
@@ -583,6 +585,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
       const wires = placement.jumpers.filter((j) => liesUnder(j, a, b)).length;
       if (wires) notes.push(`It lies on top of the flat ${wires === 1 ? 'wire' : 'wires'} under it.`);
     }
+    for (const l of part.legs) if (open.has(`${part.ref}.${l.pin}`)) notes.push(`Its leg in ${name(l.hole)} joins nothing, as on your schematic.`);
     partSteps.push({
       group: 'Parts',
       title: `Place ${part.ref}${part.value ? ` (${part.value})` : ''}`,

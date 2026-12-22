@@ -122,6 +122,9 @@ export function oddCircuits(): Odd[] {
   as('one part, joined to nothing', { parts: [whole.parts[0]], nets: [], supplies: [], terminals: undefined, layout: undefined });
   as('parts with no wires', { nets: [], supplies: [], terminals: undefined });
   as('a wire with no pins', { nets: [...whole.nets, { name: 'LOOSE', pins: [] }] });
+  const loose = { nets: whole.nets.map((n) => ({ ...n, pins: n.pins.filter((p) => p !== 'D1.K') })) };
+  as('a leg left open', { ...loose, open: ['D1.K'] });
+  as('legs left open that have wires, or are on no part', { ...loose, open: ['D1.K', 'R1.1', 'R9.1', 'x'] });
   as('volts of every size', { supplies: [{ net: 'VCC', volts: 1500.123456789 }, { net: 'GND', volts: 0 }, { net: 'N2', volts: -1e-7 }] });
   as('volts that are none', { supplies: [{ net: 'VCC', volts: NaN }, { net: 'GND', volts: 0 }] }, true);
   as('two parts of one name', { parts: [...whole.parts, whole.parts[0]] }, true);

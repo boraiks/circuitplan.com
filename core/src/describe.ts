@@ -3,7 +3,7 @@
 
 import { isBox } from './catalog.ts';
 import type { Catalog } from './catalog.ts';
-import { SAME_ENDS } from './circuit.ts';
+import { leftOpen, SAME_ENDS } from './circuit.ts';
 import type { Circuit } from './circuit.ts';
 import { voltsName } from './edit.ts';
 
@@ -14,6 +14,8 @@ export interface PinWords {
   number?: number;
   // What it is joined to. Empty when nothing is.
   to: string[];
+  // The student says it has no wire on the schematic either.
+  open?: true;
 }
 
 const LEG: Record<string, string> = { A: 'anode', K: 'cathode' };
@@ -73,6 +75,7 @@ export function netInWords(c: Circuit, catalog: Catalog, name: string, not?: str
 }
 
 export function pinsInWords(c: Circuit, catalog: Catalog, pins: string[]): PinWords[] {
+  const open = leftOpen(c);
   return pins.map((pin) => {
     const [ref] = split(pin);
     const part = c.parts.find((p) => p.ref === ref);
@@ -86,6 +89,6 @@ export function pinsInWords(c: Circuit, catalog: Catalog, pins: string[]): PinWo
     const name = sameLegs(c, catalog, ref) ? '' : pinName(c, catalog, pin);
     // A wire named as the pin it leaves says nothing new: D13 goes to R1, not to "D13 and R1".
     const to = all.filter((t) => !name || t.toLowerCase() !== name.toLowerCase());
-    return { pin, name, ...(number === undefined ? {} : { number }), to };
+    return { pin, name, ...(number === undefined ? {} : { number }), to, ...(open.has(pin) ? { open: true as const } : {}) };
   });
 }

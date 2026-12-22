@@ -5,7 +5,7 @@
 import { batteryIssues } from './battery.ts';
 import { boardFed, withBoardPower } from './boards.ts';
 import type { Catalog } from './catalog.ts';
-import { CIRCUIT_FORMAT, GENERIC_PINS, parsePinRef } from './circuit.ts';
+import { CIRCUIT_FORMAT, GENERIC_PINS, leftOpen, parsePinRef } from './circuit.ts';
 import type { Circuit, Part } from './circuit.ts';
 import { isGenericName, isUnnamed } from './devices.ts';
 import { few, listed } from './naming.ts';
@@ -155,8 +155,9 @@ export function validateCircuit(circuit: Circuit, catalog: PinCatalog): Issue[] 
   }
 
   // A two-terminal part with a free leg is almost always a reading mistake, unless the
-  // schematic has a name there (VIN).
+  // schematic has a name there (VIN), or the student says it has no wire there either.
   const named = new Map(circuit.terminals?.map((t) => [t.pin, t.name]));
+  const open = leftOpen(circuit);
   // Unused IC pins are allowed here; the electrical checks decide which ones matter.
   for (const part of parts.values()) {
     const generic = GENERIC_PINS[part.kind];
@@ -168,7 +169,7 @@ export function validateCircuit(circuit: Circuit, catalog: PinCatalog): Issue[] 
       // its lead, say) is not one.
       if (name !== undefined && part.kind === 'battery') {
         issues.push({ code: 'UNCONNECTED_PIN', ref: part.ref, pin, message: `${part.ref} ${pin === '+' ? 'plus' : 'minus'} has only the name "${name}". Join it to a wire.` });
-      } else if (name === undefined) {
+      } else if (name === undefined && !open.has(`${part.ref}.${pin}`)) {
         issues.push({ code: 'UNCONNECTED_PIN', ref: part.ref, pin, message: `${part.ref} pin ${pin} is not connected.` });
       }
     }

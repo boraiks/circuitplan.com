@@ -1,12 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { mayStayOpen } from '../../../core/src/circuit.ts';
 import type { Circuit } from '../../../core/src/circuit.ts';
+import { askGround, markGround } from '../../../core/src/ask-ground.ts';
 import { askPower, givePower } from '../../../core/src/ask-power.ts';
 import type { PowerAsk, PowerChoice } from '../../../core/src/ask-power.ts';
 import { electricalChecks } from '../../../core/src/checks.ts';
 import type { CheckResult } from '../../../core/src/checks.ts';
 import { wireNamed } from '../../../core/src/compare.ts';
 import { pinsInWords } from '../../../core/src/describe.ts';
-import { addPart, connectSupply, moveLegs, nameWire, setSupplyVolts, splitNet, swapLegs } from '../../../core/src/edit.ts';
+import { addPart, connectSupply, leaveOpen, moveLegs, nameWire, setSupplyVolts, splitNet, swapLegs } from '../../../core/src/edit.ts';
 import { isMainsNote } from '../../../core/src/files.ts';
 import { notChecked } from '../../../core/src/findings.ts';
 import type { FileKind } from '../../../core/src/import.ts';
@@ -20,7 +22,7 @@ import { isUpright } from '../phone.ts';
 import { ShareButton } from '../ShareButton.tsx';
 import { AddPart } from './AddPart.tsx';
 import type { NewPart } from './AddPart.tsx';
-import { AskCard, BackButton, SaysLine } from './AskCard.tsx';
+import { AskCard, BackButton, OpenPill, SaysLine } from './AskCard.tsx';
 import { EditorPanel, farSide } from './EditorPanel.tsx';
 import { coveredByCard, mayBeMisread, questionsOf, readQuestions, refOf } from './asks.ts';
 import type { Question } from './asks.ts';
@@ -178,8 +180,9 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     const wires = [...bare.map((d) => d.name), ...(unsure?.wires ?? [])].flatMap((name) => wireNamed(circuit, name)?.name ?? []);
     return askPower(circuit, catalog, { wires, refs: unsure?.refs });
   }, [circuit, compare, bare.map((d) => d.name).join(), unsure]);
+  const ground = useMemo(() => (compare && !unsure?.ground ? askGround(circuit, catalog) : undefined), [circuit, compare, unsure]);
   // A question about what is being built at all comes first.
-  const questions = questionsOf(doubts, { volts, nears, bare }, missing, power);
+  const questions = questionsOf(doubts, { volts, nears, bare }, missing, { ground, power });
   const question: Question | undefined = questions[0];
   const waiting = questions.length > 0 || leftOut.length > 0 || (separate.length > 1 && !both) || adapters.length > 0;
   const asked = waiting || selection || joining || adding || !compare || skipped ? undefined : (pieces.find((g) => g.key === againKey) ?? open.find((g) => g.key === askKey) ?? open[0]);
@@ -433,6 +436,19 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     if (choice) edit(givePower(circuit, catalog, ask, choice));
     else onReading?.({ unsure: { ...unsure, refs: [...(unsure?.refs ?? []), ...ask.refs] } });
   };
+  const pickGround = (pick: { pin: string } | 'drawing' | undefined) => {
+    if (pick === 'drawing') return ed.join(undefined, 0);
+    setAnswers((n) => n + 1);
+    if (pick) edit(markGround(circuit, pick.pin));
+    else onReading?.({ unsure: { ...unsure, ground: true } });
+  };
+  // A leg with no wire on the schematic either. The part is as it was, so one found the same stays so.
+  const openLeg = (pin: string) => edit(leaveOpen(circuit, pin));
+  const mayOpen = (ref: string): string[] => {
+    const part = circuit.parts.find((p) => p.ref === ref);
+    return part ? mayStayOpen(circuit, part) : [];
+  };
+  const compared = (ref: string) => pieces.some((g) => g.part.ref === ref) && !open.some((g) => g.part.ref === ref);
   const leftDealt = (text: string) => {
     setLeftDone([...leftDone, text]);
     onReading?.({ left: (left ?? []).filter((t) => t !== text) });
@@ -591,6 +607,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
             onPart={pickPart}
             onNear={(take) => question.kind === 'near' && pickNear(question.near, take)}
             onVolts={(v) => (question.kind === 'volts' ? v !== undefined && pickVolts(question.volts, v) : question.kind === 'bare' && giveVolts(question.bare, v))}
+            onGround={pickGround}
             onPower={(choice) => question.kind === 'power' && pickPower(question.power, choice)}
           />
         )}
@@ -616,7 +633,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
         ))}
 
         {asked ? (
-          <AskCard name={nameOf(asked)} pins={textOf(asked)} at={pieces.indexOf(asked)} done={pieces.length - open.length} total={pieces.length} board={!!asked.part.part && catalog.entry(asked.part.part)?.family === 'controller'} onSame={() => markSame(asked)} onFix={() => fix(asked)} onBack={goBack} found={saidOnCards} onFound={() => showFound()} />
+          <AskCard name={nameOf(asked)} pins={textOf(asked)} at={pieces.indexOf(asked)} done={pieces.length - open.length} total={pieces.length} board={!!asked.part.part && catalog.entry(asked.part.part)?.family === 'controller'} mayOpen={mayOpen(asked.part.ref)} onOpen={openLeg} onSame={() => markSame(asked)} onFix={() => fix(asked)} onBack={goBack} found={saidOnCards} onFound={() => showFound()} />
         ) : (
           done && (
             <div className="ask-done" role="status">
@@ -687,9 +704,22 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
 
         {said.issues.some((i) => !VALUE_ISSUES.has(i.code)) && (
           <ul className="issues">
-            {said.issues.filter((i) => !VALUE_ISSUES.has(i.code)).map((i) => (
-              <li key={i.message}>{i.message}</li>
-            ))}
+            {said.issues.filter((i) => !VALUE_ISSUES.has(i.code)).map((i) => {
+              const pin = `${i.ref}.${i.pin}`;
+              return (
+                <li key={i.message}>
+                  {i.ref && circuit.parts.some((p) => p.ref === i.ref) ? (
+                    <button className="issue-part" onClick={() => pickFound(i.ref!)}>
+                      {i.message}
+                    </button>
+                  ) : (
+                    i.message
+                  )}
+                  {/* Only for a part looked at beside the schematic: a wire the reading missed looks the same. */}
+                  {i.code === 'UNCONNECTED_PIN' && compared(i.ref!) && mayOpen(i.ref!).includes(pin) && <OpenPill onOpen={() => openLeg(pin)} />}
+                </li>
+              );
+            })}
           </ul>
         )}
 

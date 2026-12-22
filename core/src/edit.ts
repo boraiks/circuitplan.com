@@ -20,15 +20,32 @@ function freshName(c: Circuit): string {
 
 const netOf = (c: Circuit, pin: string) => c.nets.find((n) => n.pins.includes(pin));
 
+// A leg left open that has a wire or a name now, or whose part is gone, is no longer left open: taken
+// off its wire later, it is asked about again.
+function withOpen(c: Circuit): Circuit {
+  if (!c.open) return c;
+  const taken = new Set([...c.nets.flatMap((n) => n.pins), ...(c.terminals ?? []).map((t) => t.pin)]);
+  const { open, ...rest } = c;
+  const left = open.filter((pin) => !taken.has(pin) && c.parts.some((p) => pin.startsWith(`${p.ref}.`)));
+  return left.length === open.length ? c : left.length ? { ...rest, open: left } : rest;
+}
+
+// A leg that has no wire on the schematic either, or not after all.
+export function leaveOpen(c: Circuit, pin: string, on = true): Circuit {
+  const { open = [], ...rest } = c;
+  const left = [...open.filter((p) => p !== pin), ...(on ? [pin] : [])];
+  return left.length ? { ...rest, open: left } : rest;
+}
+
 // Joins two pins. Their nets become one; a supply net keeps its name.
 export function connectPins(c: Circuit, a: string, b: string): Circuit {
   if (a === b) return c;
   const na = netOf(c, a);
   const nb = netOf(c, b);
   if (na && na === nb) return c;
-  if (!na && !nb) return { ...c, nets: [...c.nets, { name: freshName(c), pins: [a, b] }] };
-  if (na && !nb) return { ...c, nets: c.nets.map((n) => (n === na ? { ...n, pins: [...n.pins, b] } : n)) };
-  if (!na && nb) return { ...c, nets: c.nets.map((n) => (n === nb ? { ...n, pins: [...n.pins, a] } : n)) };
+  if (!na && !nb) return withOpen({ ...c, nets: [...c.nets, { name: freshName(c), pins: [a, b] }] });
+  if (na && !nb) return withOpen({ ...c, nets: c.nets.map((n) => (n === na ? { ...n, pins: [...n.pins, b] } : n)) });
+  if (!na && nb) return withOpen({ ...c, nets: c.nets.map((n) => (n === nb ? { ...n, pins: [...n.pins, a] } : n)) });
   // Both on nets: keep the supply's name if one of them is a supply.
   const [keep, drop] = isSupply(c, nb!.name) && !isSupply(c, na!.name) ? [nb!, na!] : [na!, nb!];
   const merged = { ...keep, pins: [...keep.pins, ...drop.pins] };
@@ -80,7 +97,7 @@ export function connectSupply(c: Circuit, pin: string, volts: number): Circuit {
   const start = have ? c : { ...c, supplies: [...c.supplies, supply] };
   const pins = [...(c.nets.find((n) => n.name === supply.net)?.pins ?? []), ...(now?.pins ?? [pin])];
   const rest = start.nets.filter((n) => n.name !== supply.net && n !== now);
-  return { ...start, nets: [...rest, { name: supply.net, pins }] };
+  return withOpen({ ...start, nets: [...rest, { name: supply.net, pins }] });
 }
 
 // Two supplies with the same voltage become one.
@@ -118,7 +135,7 @@ export function nameWire(c: Circuit, pin: string, name?: string): Circuit {
   }
   const mine = netOf(c, pin)?.pins ?? [pin];
   const rest = (c.terminals ?? []).filter((t) => !mine.includes(t.pin) && t.name !== name);
-  return { ...c, terminals: name ? [...rest, { name, pin }] : rest };
+  return withOpen({ ...c, terminals: name ? [...rest, { name, pin }] : rest });
 }
 
 // --- one leg ---
@@ -138,13 +155,14 @@ export function moveLeg(c: Circuit, pin: string, to: LegTarget): Circuit {
   if (!to) return off;
   if ('volts' in to) return connectSupply(off, pin, to.volts);
   if ('pin' in to) return connectPins(off, pin, to.pin);
-  return { ...off, nets: off.nets.map((n) => (n.name === to.net ? { ...n, pins: [...n.pins, pin] } : n)) };
+  return withOpen({ ...off, nets: off.nets.map((n) => (n.name === to.net ? { ...n, pins: [...n.pins, pin] } : n)) });
 }
 
 const renamePins = (c: Circuit, name: (pin: string) => string): Circuit => ({
   ...c,
   nets: c.nets.map((n) => ({ ...n, pins: n.pins.map(name) })),
   ...(c.terminals ? { terminals: c.terminals.map((t) => ({ ...t, pin: name(t.pin) })) } : {}),
+  ...(c.open ? { open: c.open.map(name) } : {}),
   ...(c.doubts ? { doubts: c.doubts.map((d) => ({ ...d, pins: [name(d.pins[0]), name(d.pins[1])] as [string, string], ...(d.away ? { away: d.away.map(name) } : {}) })) } : {}),
 });
 
@@ -229,7 +247,7 @@ export function removePart(c: Circuit, ref: string): Circuit {
     const stays = left.length > 1 || (left.length > 0 && isSupply(c, net!.name));
     return stays && !c.terminals!.some((o) => o.pin === left[0]) ? [{ ...t, pin: left[0] }] : [];
   });
-  return { ...c, parts: c.parts.filter((p) => p.ref !== ref), nets, layout, ...(terminals ? { terminals } : {}), doubts: dropDoubts(c, (d) => d.pins.some(mine)) };
+  return withOpen({ ...c, parts: c.parts.filter((p) => p.ref !== ref), nets, layout, ...(terminals ? { terminals } : {}), doubts: dropDoubts(c, (d) => d.pins.some(mine)) });
 }
 
 const PREFIX: Record<PartKind, string> = { resistor: 'R', capacitor: 'C', 'capacitor-polarized': 'C', inductor: 'L', led: 'D', diode: 'D', zener: 'D', photoresistor: 'LDR', thermistor: 'TH', diac: 'D', photodiode: 'D', phototransistor: 'Q', microphone: 'MK', battery: 'BT', lamp: 'LA', ic: 'U' };

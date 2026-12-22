@@ -4,7 +4,7 @@
 // gate by gate keep their gates; the pins that belong to no gate go in a box underneath.
 // Units are schematic units: one grid step = 10.
 
-import { SAME_ENDS } from '../../../core/src/circuit.ts';
+import { leftOpen, SAME_ENDS } from '../../../core/src/circuit.ts';
 import type { Circuit, Part, SchematicLayout } from '../../../core/src/circuit.ts';
 import { inUnit, roleOf } from '../../../core/src/chip-units.ts';
 import { symbolOf } from '../../../core/src/devices.ts';
@@ -143,6 +143,8 @@ export interface Drawing {
   dots: Pt[];
   supplies: SupplyMark[];
   terminals: TerminalMark[];
+  // The ends of the legs left open.
+  open: Pt[];
   view: Box;
   // All that is drawn, roughly, with no room around it: the parts, their legs and labels, the wires,
   // the marks and the names. What shape the drawing is.
@@ -1886,7 +1888,9 @@ function drawWith(circuit: Circuit, catalog: Catalog, drawn: boolean, { power = 
   };
   const inked = [...all, ...parts.flatMap(labelBoxes), ...supplies.flatMap(markBoxes), ...wires.flatMap((w) => w.points.map((p) => ({ minX: p.x, maxX: p.x, minY: p.y, maxY: p.y })))];
   const ink = inked.length === 0 ? view : boxOf(inked.flatMap((b) => [{ x: b.minX, y: b.minY }, { x: b.maxX, y: b.maxY }]));
-  return { drawing: { parts, pins: parts.flatMap((g) => g.pins), wires, dots, supplies, terminals, view, ink }, nudged };
+  const left = leftOpen(circuit);
+  const pins = parts.flatMap((g) => g.pins);
+  return { drawing: { parts, pins, wires, dots, supplies, terminals, open: pins.filter((p) => left.has(p.id)).map((p) => p.at), view, ink }, nudged };
 }
 
 // What is shown with the part (or the unit of a chip) drawn as `key` while the student is asked about

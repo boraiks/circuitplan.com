@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { PinWords } from '../../../core/src/describe.ts';
 import { listed } from '../../../core/src/naming.ts';
 import type { Says } from './says.ts';
@@ -13,6 +13,10 @@ interface Props {
   total: number;
   // A board, an Arduino or an ESP32, most of whose pins have no wire.
   board?: boolean;
+  // Its legs with no wire that may be left so, and a tap that says they have none on the schematic.
+  // Offered once what was found has been opened from this card: a wire the reading missed looks the same.
+  mayOpen: string[];
+  onOpen: (pin: string) => void;
   onSame: () => void;
   onFix: () => void;
   // To the one before it, if there is one.
@@ -42,14 +46,20 @@ export const BackButton = ({ onBack }: { onBack: () => void }) => (
   </button>
 );
 
-// Said of a leg: "goes to R1 and ground", or that it has no wire.
-const goes = (to: string[]) => (to.length ? `goes to ${listed(to)}` : 'has no wire');
+export const OpenPill = ({ on, onOpen }: { on?: boolean; onOpen: () => void }) => (
+  <button className="open-pill" aria-pressed={on} onClick={onOpen}>
+    Leave open
+  </button>
+);
+
+// Said of a leg: "goes to R1 and ground", or that it has no wire, on the schematic either or not yet.
+const goes = ({ to, open }: PinWords) => (to.length ? `goes to ${listed(to)}` : open ? 'is left open' : 'has no wire');
 
 // What a part is joined to, leg by leg, said as one would say it: "anode goes to R1"; for a part
 // whose legs are the same, "one end goes to R1" and "other end goes to ground".
 // A chip's pins with no wire are named, as one of them may be missing a wire; a board's are only
 // counted, as most of its pins have none, and those with a wire are listed above.
-function PinList({ pins, board = false }: { pins: PinWords[]; board?: boolean }) {
+function PinList({ pins, board = false, mayOpen, onOpen }: { pins: PinWords[]; board?: boolean; mayOpen: string[]; onOpen: (pin: string) => void }) {
   const free = pins.filter((p) => p.to.length === 0);
   // A part whose two legs are the same has no names for them: one end and the other.
   const ends = pins.length === 2 && pins.every((p) => !p.name);
@@ -59,7 +69,10 @@ function PinList({ pins, board = false }: { pins: PinWords[]; board?: boolean })
       {(few ? pins : pins.filter((p) => p.to.length)).map((p, i) => (
         <li key={p.pin}>
           {ends ? <span className="pin-tag">{i === 0 ? 'one end' : 'other end'}</span> : <PinTag p={p} />}
-          <span>{goes(p.to)}</span>
+          <span>
+            {goes(p)}
+            {!p.open && mayOpen.includes(p.pin) && <OpenPill onOpen={() => onOpen(p.pin)} />}
+          </span>
         </li>
       ))}
       {!few && free.length > 0 && (
@@ -79,7 +92,7 @@ const PinTag = ({ p }: { p: PinWords }) => (
 );
 
 // One part at a time, ringed in both pictures: is it the same on the student's schematic?
-export function AskCard({ name, pins, at, done, total, board, onSame, onFix, onBack, found, onFound }: Props) {
+export function AskCard({ name, pins, at, done, total, board, mayOpen, onOpen, onSame, onFix, onBack, found, onFound }: Props) {
   // On a keyboard: Enter when it is the same, F to fix it. Not while typing; on a button, Enter
   // presses that button instead.
   useEffect(() => {
@@ -94,6 +107,17 @@ export function AskCard({ name, pins, at, done, total, board, onSame, onFix, onB
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, [onSame, onFix]);
+  // The part whose card opened what was found.
+  const [looked, setLooked] = useState<string>();
+  const show = found && onFound && (
+    <SaysLine
+      says={found}
+      onShow={() => {
+        setLooked(name);
+        onFound();
+      }}
+    />
+  );
   return (
     <div className="ask" role="group" aria-label="One part at a time">
       <div className="ask-head">
@@ -106,9 +130,9 @@ export function AskCard({ name, pins, at, done, total, board, onSame, onFix, onB
       <progress className="ask-bar" value={done} max={total} aria-label="Parts checked" />
       <div className="ask-body" aria-live="polite">
         <strong>{name}</strong>
-        <PinList pins={pins} board={board} />
+        <PinList pins={pins} board={board} mayOpen={looked === name ? mayOpen : []} onOpen={onOpen} />
       </div>
-      {found && onFound && <SaysLine says={found} onShow={onFound} />}
+      {show}
       <div className="doubt-actions">
         <button className="btn next" title="Enter" onClick={onSame}>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

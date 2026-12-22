@@ -92,6 +92,8 @@ export interface Circuit {
   nets: Net[];
   // Names printed at wires (A, VIN, OUT) and a pin on that wire.
   terminals?: { name: string; pin: string }[];
+  // Legs the student says have no wire on the schematic either ("R5.2"): see leftOpen.
+  open?: string[];
   layout?: SchematicLayout;
   doubts?: Doubt[];
   // What it runs from, where only the schematic said so and nothing above does: a note on a file's
@@ -129,6 +131,20 @@ export const OFF_BOARD: ReadonlySet<PartKind> = new Set<PartKind>(['battery']);
 
 // Either way round is the same.
 export const SAME_ENDS: ReadonlySet<PartKind> = new Set<PartKind>(['resistor', 'capacitor', 'inductor', 'photoresistor', 'thermistor', 'diac', 'lamp']);
+
+// The legs left open on purpose. Only a leg with no wire and no name, of a part whose other leg goes
+// somewhere: one joined to nothing at all is not in the circuit. Never a battery's, which gives its
+// voltage between two wires.
+export function leftOpen(c: Circuit): Set<string> {
+  if (!c.open?.length) return new Set();
+  const said = new Set(c.open);
+  return new Set(c.parts.flatMap((p) => mayStayOpen(c, p)).filter((pin) => said.has(pin)));
+}
+export function mayStayOpen(c: Circuit, part: Part): string[] {
+  const legs = part.kind === 'battery' ? [] : (GENERIC_PINS[part.kind] ?? []).map((name) => `${part.ref}.${name}`);
+  const free = legs.filter((pin) => !c.nets.some((n) => n.pins.includes(pin)) && !c.terminals?.some((t) => t.pin === pin));
+  return free.length < legs.length ? free : [];
+}
 
 export interface PinRef {
   ref: string;

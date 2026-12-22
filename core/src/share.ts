@@ -136,7 +136,8 @@ function circuitOf(x: unknown): Circuit {
     nets: list(c.nets, MOST_NETS).map((n) => ({ name: word(object(n).name), pins: list(object(n).pins, MOST_PINS).map(pinOf) })),
     ...(c.terminals === undefined ? {} : { terminals: list(c.terminals, MOST_NAMES).map((t) => ({ name: word(object(t).name), pin: pinOf(object(t).pin) })) }),
     ...(c.layout === undefined ? {} : { layout: layoutOf(c.layout, refs) }),
-    // Not in a packed link: a circuit with it is written as JSON.
+    // These two are not in a packed link: a circuit with one of them is written as JSON.
+    ...(c.open === undefined ? {} : { open: list(c.open, MOST_PINS).map(pinOf) }),
     ...(c.runsOn === undefined ? {} : { runsOn: { is: oneOf<Power['is']>(object(c.runsOn).is, ['mains', 'high']), words: word(object(c.runsOn).words) } }),
   };
 }

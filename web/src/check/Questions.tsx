@@ -25,11 +25,13 @@ interface Props {
   onVolts: (volts?: number) => void;
   // What the chips run from, or nothing where the student isn't sure.
   onPower: (choice?: PowerChoice) => void;
+  // The wire that is ground, by a pin on it; one to pick in the drawing; or nothing.
+  onGround: (pick: { pin: string } | 'drawing' | undefined) => void;
 }
 
 // The questions about the reading that the parts' own cards don't cover, one at a time: one short
 // line about the schematic and the answers as small buttons.
-export function Questions({ question: q, answered, left, pinLabel, onDoubt, onPart, onNear, onVolts, onPower }: Props) {
+export function Questions({ question: q, answered, left, pinLabel, onDoubt, onPart, onNear, onVolts, onPower, onGround }: Props) {
   const { at, total } = countOf(answered, left);
   const box = useRef<HTMLDivElement>(null);
   // Answered from the keyboard, the next question's first answer takes the focus.
@@ -78,6 +80,9 @@ export function Questions({ question: q, answered, left, pinLabel, onDoubt, onPa
   } else if (q.kind === 'volts') {
     line = `Which voltage is ${q.volts.name}?`;
     pills = q.volts.seen.map((s) => pill(s, () => onVolts(parseFloat(s))));
+  } else if (q.kind === 'ground') {
+    line = 'Which wire is ground?';
+    pills = [...q.ground.wires.map((w) => pill(w.words, () => onGround({ pin: w.pin }))), pill('Other', () => onGround('drawing')), pill('Not sure', () => onGround(undefined))];
   } else if (q.kind === 'power') {
     const { way, choices } = q.power;
     line = powerLine(q.power, pinLabel);

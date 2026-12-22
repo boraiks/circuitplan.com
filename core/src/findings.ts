@@ -47,6 +47,8 @@ export const CHECK_RULES: Record<CheckResult['code'], Rule> = {
   SUPPLY_ON_OUTPUT: { group: 'fix', title: 'A supply wired straight to a chip output' },
   REGULATORS_JOINED: { group: 'fix', title: 'Two regulators with their outputs on one wire' },
   PULLUP_MISSING: { group: 'look', title: 'An output that needs a pull-up resistor' },
+  // The student left it open: said, so that a wire the reading missed is not lost with it.
+  LEG_OPEN: { group: 'reading', title: 'A leg left without a wire' },
   PIN_OPEN: { group: 'look', title: 'A chip pin it needs left without a wire' },
   // A danger where it shorts the board's supply; a warning where a supply a little lower runs the
   // board in place of USB.

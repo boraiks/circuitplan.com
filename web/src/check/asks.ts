@@ -4,8 +4,10 @@
 // card covers is asked again: which value a part has, which kind it is, which way round it goes or
 // where its legs go. What is left is asked one question at a time, in plain words about the
 // schematic: a wire one read alone saw or didn't, which part a part with no number is, a part
-// number that is no part, a supply's voltage, and what a chip runs from that is on no supply.
+// number that is no part, a supply's voltage, which wire is ground, and what a chip runs from that is on
+// no supply.
 
+import type { GroundAsk } from '../../../core/src/ask-ground.ts';
 import type { PowerAsk, PowerChoice } from '../../../core/src/ask-power.ts';
 import type { Circuit, Doubt } from '../../../core/src/circuit.ts';
 export { aboutPart, forPartCards } from './cards.ts';
@@ -58,17 +60,19 @@ export type Question =
   | { key: string; kind: 'legs'; index: number; doubt: Doubt }
   | { key: string; kind: 'volts'; volts: ReadQuestions['volts'][number] }
   | { key: string; kind: 'bare'; bare: ReadQuestions['bare'][number] }
+  | { key: string; kind: 'ground'; ground: GroundAsk }
   | { key: string; kind: 'power'; power: PowerAsk };
 
 // Every open question, in the order they are asked: which part it is first, as that decides what is
-// built at all, then the wires, then the supplies, and last what runs from them.
-export function questionsOf(doubts: Doubt[], read: ReadQuestions, asking: Missing[], power?: PowerAsk): Question[] {
+// built at all, then the wires, then the supplies and ground, and last what runs from them.
+export function questionsOf(doubts: Doubt[], read: ReadQuestions, asking: Missing[], { ground, power }: { ground?: GroundAsk; power?: PowerAsk } = {}): Question[] {
   return [
     ...asking.map((m): Question => ({ key: `part ${m.refs.join()}`, kind: 'part', missing: m })),
     ...read.nears.map((d): Question => ({ key: d.note, kind: 'near', near: d })),
     ...doubts.map((d, index): Question => ({ key: `doubt ${d.pins.join()}`, kind: d.legs ? 'legs' : d.turn ? 'turn' : 'wire', index, doubt: d }) as Question),
     ...read.volts.map((d): Question => ({ key: d.note, kind: 'volts', volts: d })),
     ...read.bare.map((d): Question => ({ key: d.note, kind: 'bare', bare: d })),
+    ...(ground ? [{ key: 'ground', kind: 'ground' as const, ground }] : []),
     ...(power ? [{ key: `power ${power.pins.map((p) => p.pin).join()}`, kind: 'power' as const, power }] : []),
   ];
 }

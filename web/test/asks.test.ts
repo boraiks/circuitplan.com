@@ -147,9 +147,9 @@ test('what a chip runs from is asked last, once, in short words, with its chip r
   const chips = ['U1', 'U2', 'U3', 'U4'].map((ref): Part => ({ ref, kind: 'ic', part: 'LM358P' }));
   const c: Circuit = { format: CIRCUIT_FORMAT, title: '', supplies: [{ net: 'GND', volts: 0 }], parts: [...chips, { ref: 'R1', kind: 'resistor', value: '1k' }], nets: [{ name: 'GND', pins: ['R1.1'] }] };
   const ask = askPower(c, catalog)!;
-  const asked = questionsOf([wire], { volts: [], nears: [], bare: [{ note: 'n', name: 'VCC' }] }, [], ask);
-  assert.deepEqual(asked.map((q) => q.kind), ['wire', 'bare', 'power']);
-  assert.equal(refOf(asked[2]), 'U1');
+  const asked = questionsOf([wire], { volts: [], nears: [], bare: [{ note: 'n', name: 'VCC' }] }, [], { ground: { wires: [] }, power: ask });
+  assert.deepEqual(asked.map((q) => q.kind), ['wire', 'bare', 'ground', 'power']);
+  assert.deepEqual([refOf(asked[2]), refOf(asked[3])], [undefined, 'U1']);
   const label = (pin: string) => pin.replace('.', ' ');
   assert.equal(powerLine(ask, label), 'What do U1, U2 and 2 more run from?');
   assert.equal(powerLine({ ...ask, refs: ['U1'] }, label), 'What does U1 run from?');

@@ -347,6 +347,15 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .field-error { color: var(--error); font-size: 13px; margin-bottom: 6px; }
 .field-error .field-fix { margin-left: 8px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .issues { margin: 0; padding: 10px 12px 10px 28px; border-radius: 10px; background: var(--error-soft); color: var(--error); font-size: 13px; }
+.issue-part { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+/* A leg with no wire on the schematic either: beside what is said of the leg. */
+.open-pill { min-height: 28px; padding: 3px 12px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--card); color: var(--text); font-size: 13px; font-weight: 600; }
+.open-pill:hover, .open-pill[aria-pressed='true'] { border-color: var(--accent); }
+.open-pill[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent-text); }
+:is(.pin-list, .issues) .open-pill { margin-left: 8px; }
+.issues li:has(.open-pill) { margin-block: 4px; }
+.field-more .open-pill { justify-self: start; }
+@media (pointer: coarse) { .open-pill { position: relative; min-height: 32px; } .open-pill::after { content: ''; position: absolute; inset: -8px 0 0; } }
 .values { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 10px; background: var(--error-soft); font-size: 13px; }
 .values-head { color: var(--error); margin-bottom: 2px; }
 .value-row { display: grid; grid-template-columns: minmax(0, 1fr) 7.5em 16px; align-items: center; gap: 4px 8px; }

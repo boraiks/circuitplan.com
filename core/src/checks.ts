@@ -6,7 +6,7 @@
 
 import { batteryPower } from './battery.ts';
 import { withBoardPower } from './boards.ts';
-import { GENERIC_PINS } from './circuit.ts';
+import { GENERIC_PINS, leftOpen } from './circuit.ts';
 import type { Circuit, PartKind } from './circuit.ts';
 import type { Catalog, CatalogEntry, Family } from './catalog.ts';
 import { unnamedFamily } from './devices.ts';
@@ -40,6 +40,7 @@ export interface CheckResult {
     | 'SUPPLY_ON_OUTPUT'
     | 'PULLUP_MISSING'
     | 'PIN_OPEN'
+    | 'LEG_OPEN'
     | 'BOARD_POWER_SHORT'
     | 'BOARD_NO_GROUND'
     | 'BOARD_VIN'
@@ -1648,6 +1649,11 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
     }
   }
   out.push(...chainResults);
+  // A leg the student left open stops the build no more, but it may still be a wire the reading missed.
+  for (const pin of leftOpen(drawn)) {
+    const ref = pin.slice(0, pin.indexOf('.'));
+    out.push({ severity: 'warning', code: 'LEG_OPEN', message: `${ref} has an open leg. No current goes through it.`, refs: [ref] });
+  }
   // Regulators that make different voltages, their outputs on one wire: each holds the wire at its
   // own voltage, so they work against each other, and the wire is at neither one for certain.
   for (const { regulators } of joined) {

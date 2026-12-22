@@ -6,7 +6,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Circuit } from '../../../core/src/circuit.ts';
 import { catalog } from '../data.ts';
-import { PartSymbol, Supply, Terminal } from './Schematic.tsx';
+import { OpenEnds, PartSymbol, Supply, Terminal } from './Schematic.tsx';
 import { drawSchematic } from './schematic.ts';
 
 // How long the scan line takes from top to bottom, as in the styles.
@@ -71,6 +71,7 @@ export function MiniSchematic({ circuit, scan = false, lit, least, power = true 
             </g>
           );
         })}
+        <OpenEnds at={drawing.open} />
       </g>
     </svg>
   );

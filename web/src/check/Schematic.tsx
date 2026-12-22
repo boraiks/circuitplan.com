@@ -473,6 +473,9 @@ export function DeviceDrawing({ g }: { g: PartGeo }) {
   }
 }
 
+// A leg left open ends in a ring with no name.
+export const OpenEnds = ({ at }: { at: Pt[] }) => at.map((p) => <circle key={`open ${p.x} ${p.y}`} className="sch-fill" data-ink="" cx={p.x} cy={p.y} r={3} />);
+
 export function Terminal({ t }: { t: TerminalMark }) {
   const [a, b] = t.points;
   return (
@@ -1093,6 +1096,7 @@ export function Schematic({ drawing, selection, connecting, connectFrom, asked, 
             </g>
           );
         })}
+        <OpenEnds at={drawing.open} />
         {/* A dot at the top right of each part with a finding: calm, beside the part, so that the
             part asked about and the one selected keep their own look. */}
         {flagged &&

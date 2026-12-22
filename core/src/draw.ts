@@ -3,7 +3,7 @@
 
 import { boardFed, hasController, withBoardPower } from './boards.ts';
 import type { Catalog, CatalogEntry, Family } from './catalog.ts';
-import { GENERIC_PINS } from './circuit.ts';
+import { GENERIC_PINS, leftOpen } from './circuit.ts';
 import type { Circuit, Part } from './circuit.ts';
 import { listed } from './naming.ts';
 import { validateCircuit } from './validate.ts';
@@ -64,7 +64,7 @@ export function stillToDo(drawn: Circuit, catalog: Catalog): ToDo[] {
   const out: ToDo[] = [];
   // A leg with a name needs no wire, but a battery's does: it gives its voltage between two wires.
   const batteryLeg = (pin: string) => c.parts.some((p) => p.kind === 'battery' && pin.startsWith(`${p.ref}.`));
-  const done = new Set([...c.nets.flatMap((n) => n.pins), ...(c.terminals ?? []).map((t) => t.pin).filter((pin) => !batteryLeg(pin))]);
+  const done = new Set([...c.nets.flatMap((n) => n.pins), ...(c.terminals ?? []).map((t) => t.pin).filter((pin) => !batteryLeg(pin)), ...leftOpen(c)]);
   const issues = validateCircuit(c, catalog);
 
   for (const part of c.parts) {

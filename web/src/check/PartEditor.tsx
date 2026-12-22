@@ -1,15 +1,17 @@
 import { Fragment, useState } from 'react';
 import { checkedBy } from '../../../core/src/catalog.ts';
 import type { CatalogEntry, Family } from '../../../core/src/catalog.ts';
+import { mayStayOpen } from '../../../core/src/circuit.ts';
 import type { Circuit, Part, PartKind } from '../../../core/src/circuit.ts';
 import { netInWords, pinInFull } from '../../../core/src/describe.ts';
 import type { PinWords } from '../../../core/src/describe.ts';
 import { legsDiffer } from '../../../core/src/devices.ts';
-import { changeKind, changePart, moveLeg, swapLegs, voltsName } from '../../../core/src/edit.ts';
+import { changeKind, changePart, leaveOpen, moveLeg, swapLegs, voltsName } from '../../../core/src/edit.ts';
 import { listed } from '../../../core/src/naming.ts';
 import { catalog } from '../data.ts';
 import { isPhone } from '../phone.ts';
 import { LED_COLORS } from './AddPart.tsx';
+import { OpenPill } from './AskCard.tsx';
 import { meantValue, parseVolts } from './value.ts';
 
 const KIND_NAME: Record<string, string> = {
@@ -118,6 +120,9 @@ export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, 
     onEdit(moveLeg(circuit, typing.pin, { volts: v }));
   };
 
+  // In a drawing of one's own a leg with no wire is one still to do.
+  const mayOpen = onValue ? [] : mayStayOpen(circuit, part);
+
   const legs = pins.map((p) => (
     <Fragment key={p.pin}>
       <Leg
@@ -131,6 +136,12 @@ export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, 
           onEdit(next);
         }}
       />
+      {mayOpen.includes(p.pin) && typing?.pin !== p.pin && (
+        <div className="field field-more">
+          <span />
+          <OpenPill on={!!p.open} onOpen={() => onEdit(leaveOpen(circuit, p.pin, !p.open))} />
+        </div>
+      )}
       {typing?.pin === p.pin && (
         <div className="field field-more">
           <span />
