@@ -36,12 +36,15 @@ test('a chip power pin wired to a supply whose voltage is not known is not said 
   assert.deepEqual(found(astable('U1.VCC U1.RESET R1.1'), 'CHIP_UNPOWERED'), []);
   // On a battery whose voltage isn't written yet (cw1-02).
   assert.deepEqual(found(astable('U1.VCC U1.RESET R1.1 B1.+', {}, { GND: 0 }, ['B1 battery']), 'CHIP_UNPOWERED'), []);
-  // An op-amp whose supply pins only carry the names V+ and V- (cw1-14, cghd-d7-c78), or that is fed
-  // through the emitter of a transistor with no part number (cghd-d20-c232).
+  // An op-amp fed through the emitter of a transistor with no part number (cghd-d20-c232).
   const amp = (more: Partial<Circuit>, nets: Record<string, string> = {}) =>
     circuit({ GND: 0 }, ['U1 ic UA741CP', 'R1 resistor 10k', 'R2 resistor 100k', 'Q1 ic transistor', 'Q2 ic transistor'], { IN: 'R1.2 U1.IN- R2.1', OUT: 'U1.OUT R2.2', GND: 'U1.IN+', ...nets }, more);
-  assert.deepEqual(found(amp({ terminals: [{ name: 'V+', pin: 'U1.VCC+' }, { name: 'V-', pin: 'U1.VCC-' }] }), 'CHIP_UNPOWERED'), []);
   assert.deepEqual(found(amp({}, { P: 'Q1.E U1.VCC+', M: 'Q2.E U1.VCC-' }), 'CHIP_UNPOWERED'), []);
+  // Its supply pins with only the names V+ and V- (cw1-14, cghd-d7-c78) are on nothing that gives a voltage.
+  assert.deepEqual(
+    found(amp({ terminals: [{ name: 'V+', pin: 'U1.VCC+' }, { name: 'V-', pin: 'U1.VCC-' }] }), 'CHIP_UNPOWERED').map((r) => r.message),
+    ['U1 pin 7 (VCC+) has only a name. Join it to the supply.', 'U1 pin 4 (VCC-) has only a name. Join it to the minus supply, or to ground.'].sort(),
+  );
 });
 
 test('a chip power pin with no wire, or one only to its own pins, still is', () => {

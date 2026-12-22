@@ -4,13 +4,15 @@
 // card covers is asked again: which value a part has, which kind it is, which way round it goes or
 // where its legs go. What is left is asked one question at a time, in plain words about the
 // schematic: a wire one read alone saw or didn't, which part a part with no number is, a part
-// number that is no part, and a supply's voltage.
+// number that is no part, a supply's voltage, and what a chip runs from that is on no supply.
 
+import type { PowerAsk, PowerChoice } from '../../../core/src/ask-power.ts';
 import type { Circuit, Doubt } from '../../../core/src/circuit.ts';
 export { aboutPart, forPartCards } from './cards.ts';
 import { bareSupplies, readKinds, readTwoWays, wireNamed } from '../../../core/src/compare.ts';
 import { isUnnamed } from '../../../core/src/devices.ts';
-import { readNear } from '../../../core/src/naming.ts';
+import { voltsName } from '../../../core/src/edit.ts';
+import { few, readNear } from '../../../core/src/naming.ts';
 import type { Missing } from '../../../core/src/stand-in.ts';
 
 // Drawn with no part number: "transistor", or a regulator's box left blank or marked only "5V".
@@ -55,17 +57,19 @@ export type Question =
   | { key: string; kind: 'turn'; index: number; doubt: Doubt }
   | { key: string; kind: 'legs'; index: number; doubt: Doubt }
   | { key: string; kind: 'volts'; volts: ReadQuestions['volts'][number] }
-  | { key: string; kind: 'bare'; bare: ReadQuestions['bare'][number] };
+  | { key: string; kind: 'bare'; bare: ReadQuestions['bare'][number] }
+  | { key: string; kind: 'power'; power: PowerAsk };
 
 // Every open question, in the order they are asked: which part it is first, as that decides what is
-// built at all, then the wires, then the supplies.
-export function questionsOf(doubts: Doubt[], read: ReadQuestions, asking: Missing[]): Question[] {
+// built at all, then the wires, then the supplies, and last what runs from them.
+export function questionsOf(doubts: Doubt[], read: ReadQuestions, asking: Missing[], power?: PowerAsk): Question[] {
   return [
     ...asking.map((m): Question => ({ key: `part ${m.refs.join()}`, kind: 'part', missing: m })),
     ...read.nears.map((d): Question => ({ key: d.note, kind: 'near', near: d })),
     ...doubts.map((d, index): Question => ({ key: `doubt ${d.pins.join()}`, kind: d.legs ? 'legs' : d.turn ? 'turn' : 'wire', index, doubt: d }) as Question),
     ...read.volts.map((d): Question => ({ key: d.note, kind: 'volts', volts: d })),
     ...read.bare.map((d): Question => ({ key: d.note, kind: 'bare', bare: d })),
+    ...(power ? [{ key: `power ${power.pins.map((p) => p.pin).join()}`, kind: 'power' as const, power }] : []),
   ];
 }
 
@@ -73,8 +77,20 @@ export function questionsOf(doubts: Doubt[], read: ReadQuestions, asking: Missin
 export function refOf(q: Question): string | undefined {
   if (q.kind === 'part') return q.missing.refs[0];
   if (q.kind === 'near') return q.near.refs[0];
+  if (q.kind === 'power') return q.power.refs[0];
   if (q.kind === 'wire' || q.kind === 'turn' || q.kind === 'legs') return q.doubt.pins[0].slice(0, q.doubt.pins[0].indexOf('.'));
   return undefined;
+}
+
+// What a chip runs from, as it is asked, and one answer on its button. `pinLabel`: "U1 V-".
+export function powerLine({ refs, pins, way }: PowerAsk, pinLabel: (pin: string) => string): string {
+  if (way !== 'minus') return `What ${refs.length > 1 ? 'do' : 'does'} ${few(refs)} run from?`;
+  return pins.length > 1 ? `What do the minus pins of ${few(refs)} go to?` : `What does ${pinLabel(pins[0].pin)} go to?`;
+}
+export function powerLabel(way: PowerAsk['way'], { plus, minus }: PowerChoice): string {
+  if (way === 'plus') return voltsName(plus);
+  if (way === 'minus') return minus === 0 ? 'Ground' : voltsName(minus);
+  return minus === -plus ? `\u00b1${plus} V` : `${voltsName(plus)} and ${voltsName(minus)}`;
 }
 
 // "2 of 6": the one asked now, counting those answered on this screen, and how many there are.

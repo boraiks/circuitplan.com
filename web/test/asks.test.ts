@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CIRCUIT_FORMAT } from '../../core/src/circuit.ts';
 import type { Circuit, Doubt, Part } from '../../core/src/circuit.ts';
+import { askPower } from '../../core/src/ask-power.ts';
 import { createCatalog } from '../../core/src/catalog.ts';
 import { DOUBT_STRONG_ONLY } from '../../core/src/compare.ts';
 import { missingChips } from '../../core/src/stand-in.ts';
 import { loadCatalogEntries, loadFixture } from '../../core/test/helpers.ts';
-import { countOf, coveredByCard, forPartCards, mayBeMisread, questionsOf, readQuestions, refOf } from '../src/check/asks.ts';
+import { countOf, coveredByCard, forPartCards, mayBeMisread, powerLabel, powerLine, questionsOf, readQuestions, refOf } from '../src/check/asks.ts';
 import { asExample } from '../src/check/cards.ts';
 import { EXAMPLES } from '../src/examples.ts';
 
@@ -139,4 +140,21 @@ test('one of our own circuits is opened with nothing to ask, its wires as it has
   }
   // The blinker has a wire in doubt, to try the reading's question with.
   assert.deepEqual(asked(loadFixture('ne555-blinker')), ['wire']);
+});
+
+test('what a chip runs from is asked last, once, in short words, with its chip ringed', () => {
+  const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
+  const chips = ['U1', 'U2', 'U3', 'U4'].map((ref): Part => ({ ref, kind: 'ic', part: 'LM358P' }));
+  const c: Circuit = { format: CIRCUIT_FORMAT, title: '', supplies: [{ net: 'GND', volts: 0 }], parts: [...chips, { ref: 'R1', kind: 'resistor', value: '1k' }], nets: [{ name: 'GND', pins: ['R1.1'] }] };
+  const ask = askPower(c, catalog)!;
+  const asked = questionsOf([wire], { volts: [], nears: [], bare: [{ note: 'n', name: 'VCC' }] }, [], ask);
+  assert.deepEqual(asked.map((q) => q.kind), ['wire', 'bare', 'power']);
+  assert.equal(refOf(asked[2]), 'U1');
+  const label = (pin: string) => pin.replace('.', ' ');
+  assert.equal(powerLine(ask, label), 'What do U1, U2 and 2 more run from?');
+  assert.equal(powerLine({ ...ask, refs: ['U1'] }, label), 'What does U1 run from?');
+  assert.equal(powerLine({ ...ask, refs: ['U1'], way: 'minus', pins: [{ pin: 'U1.V-', to: 'minus' }] }, label), 'What does U1 V- go to?');
+  assert.equal(powerLine({ ...ask, way: 'minus' }, label), 'What do the minus pins of U1, U2 and 2 more go to?');
+  assert.deepEqual(ask.choices.map((x) => powerLabel(ask.way, x)), ['+9 V and ground', '\u00b112 V']);
+  assert.deepEqual([powerLabel('pair', { plus: 12, minus: -5 }), powerLabel('plus', { plus: 5, minus: 0 }), powerLabel('minus', { plus: 9, minus: 0 }), powerLabel('minus', { plus: 9, minus: -9 })], ['+12 V and -5 V', '+5 V', 'Ground', '-9 V']);
 });

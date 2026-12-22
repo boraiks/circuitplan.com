@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import type { PowerChoice } from '../../../core/src/ask-power.ts';
 import { bareSide } from '../../../core/src/compare.ts';
 import { voltsName } from '../../../core/src/edit.ts';
 import { isVoltRange, listed } from '../../../core/src/naming.ts';
 import { describeChoice } from '../../../core/src/stand-in.ts';
 import type { Missing } from '../../../core/src/stand-in.ts';
-import { countOf, noNumber } from './asks.ts';
+import { countOf, noNumber, powerLabel, powerLine } from './asks.ts';
 import type { Question } from './asks.ts';
-import { parseVolts } from './value.ts';
+import { parsePower, parseVolts } from './value.ts';
 
 const USUAL_VOLTS = [5, 9, 12];
 
@@ -22,20 +23,25 @@ interface Props {
   onPart: (m: Missing, id: string) => void;
   onNear: (take: boolean) => void;
   onVolts: (volts?: number) => void;
+  // What the chips run from, or nothing where the student isn't sure.
+  onPower: (choice?: PowerChoice) => void;
 }
 
 // The questions about the reading that the parts' own cards don't cover, one at a time: one short
 // line about the schematic and the answers as small buttons.
-export function Questions({ question: q, answered, left, pinLabel, onDoubt, onPart, onNear, onVolts }: Props) {
+export function Questions({ question: q, answered, left, pinLabel, onDoubt, onPart, onNear, onVolts, onPower }: Props) {
   const { at, total } = countOf(answered, left);
   const box = useRef<HTMLDivElement>(null);
   // Answered from the keyboard, the next question's first answer takes the focus.
   const keyed = useRef(false);
   const [typing, setTyping] = useState<string>();
   const [wrong, setWrong] = useState(false);
+  // The voltage typed for an op-amp, while it is asked whether it runs from ground or minus as well.
+  const [typed, setTyped] = useState<number>();
   useEffect(() => {
     setTyping(undefined);
     setWrong(false);
+    setTyped(undefined);
     if (keyed.current) box.current?.querySelector<HTMLButtonElement>('.asks-pills button')?.focus();
     keyed.current = false;
   }, [q.key]);
@@ -72,6 +78,15 @@ export function Questions({ question: q, answered, left, pinLabel, onDoubt, onPa
   } else if (q.kind === 'volts') {
     line = `Which voltage is ${q.volts.name}?`;
     pills = q.volts.seen.map((s) => pill(s, () => onVolts(parseFloat(s))));
+  } else if (q.kind === 'power') {
+    const { way, choices } = q.power;
+    line = powerLine(q.power, pinLabel);
+    const offered = typed === undefined ? choices : [{ plus: typed, minus: 0 }, { plus: typed, minus: -typed }];
+    pills = [
+      ...offered.map((x) => pill(powerLabel(way, x), () => onPower(x))),
+      pill('Other', () => setTyping(typing === undefined ? '' : undefined), undefined, typing !== undefined),
+      pill('Not sure', () => onPower(undefined)),
+    ];
   } else {
     const name = q.bare.name;
     const range = isVoltRange(name);
@@ -85,6 +100,16 @@ export function Questions({ question: q, answered, left, pinLabel, onDoubt, onPa
     ];
   }
   const done = () => {
+    if (q.kind === 'power') {
+      const given = parsePower(typing ?? '');
+      if (!given) return setWrong(true);
+      const { volts, both } = given;
+      if (q.power.way === 'pair' && !both) {
+        setTyped(volts);
+        return setTyping(undefined);
+      }
+      return onPower({ plus: volts, minus: q.power.way === 'plus' ? 0 : -volts });
+    }
     const volts = parseVolts(typing ?? '');
     if (!volts) return setWrong(true);
     // A voltage typed for a minus wire without its sign is meant as minus.

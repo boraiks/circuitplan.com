@@ -484,14 +484,16 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
   const openEnds = new Set(c.terminals?.map((t) => t.pin));
   // The supplies drawn, batteries among them, not the wires a board's power pins make supplies.
   const drawnSupplies = new Set(batteryPower(drawn).circuit.supplies.map((s) => s.net));
-  // A power pin with no wire at all, or with one only to other pins of its own part: "none" or
-  // "self". A pin on a wire that goes on somewhere is wired, whatever its voltage: a rail named V+ or
-  // VCC with none printed, a battery without its voltage yet, a part we don't know or a transistor
-  // feeding it. Only the voltage isn't known there, and that is not a mistake in the circuit.
-  const unwired = (pin: string): 'none' | 'self' | undefined => {
-    if (voltsOf(pin) !== undefined || openEnds.has(pin)) return undefined;
+  // A power pin with no wire at all, with only a name (V+, and nothing there gives it a voltage), or
+  // with a wire only to other pins of its own part: "none", "name" or "self". A pin on a wire that
+  // goes on somewhere is wired, whatever its voltage: a rail named V+ or VCC with none printed, a
+  // battery without its voltage yet, a part we don't know or a transistor feeding it. Only the
+  // voltage isn't known there, and that is not a mistake in the circuit.
+  const unwired = (pin: string): Loose | undefined => {
+    if (voltsOf(pin) !== undefined) return undefined;
     const net = netOf(pin);
-    if (!net) return 'none';
+    if (!net) return openEnds.has(pin) ? 'name' : 'none';
+    if (openEnds.has(pin)) return undefined;
     const ref = pin.slice(0, pin.indexOf('.'));
     return net.pins.every((p) => p.slice(0, p.indexOf('.')) === ref && !openEnds.has(p)) ? 'self' : undefined;
   };
@@ -2074,8 +2076,10 @@ function turned(refs: string[], leg?: string, at?: number): string {
   return `${few(refs)} ${many ? 'look' : 'looks'} the wrong way round${why}. Turn ${many ? 'them' : 'it'}${why ? '' : ' round'}.`;
 }
 
-// Said of a power pin that nothing feeds: with no wire, or with one only to other pins of its part.
-const noPower = (at: string, loose: 'none' | 'self', to: string): string => `${at} ${loose === 'self' ? 'only joins its own pins' : 'has no wire'}. Join it to ${to}.`;
+// Said of a power pin that nothing feeds: with no wire, only a name, or a wire only to other pins of
+// its part.
+type Loose = 'none' | 'name' | 'self';
+const noPower = (at: string, loose: Loose, to: string): string => `${at} ${{ none: 'has no wire', name: 'has only a name', self: 'only joins its own pins' }[loose]}. Join it to ${to}.`;
 
 // What to say about a chip's input with no wire, and what to do with it. `drawn`: the chip was drawn
 // gate by gate, so the gate is named as the Check screen draws it (U1A).

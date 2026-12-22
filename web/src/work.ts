@@ -10,6 +10,13 @@ import type { FileKind } from '../../core/src/import.ts';
 import type { WireStyle } from '../../core/src/place.ts';
 import type { PreparedImage } from './read/image.ts';
 
+// The questions of the Check screen the student was not sure about: wires by their name, chips by
+// their number.
+export interface Unsure {
+  wires?: string[];
+  refs?: string[];
+}
+
 export interface Work {
   circuit: Circuit;
   // It went through the Check screen, so it may be built.
@@ -17,8 +24,8 @@ export interface Work {
   // What the reading step had to say, and whether the circuit came from the demo reader, from
   // someone else's link, from an LTspice, KiCad or netlist file, or is drawn by the student.
   // Nothing for one of our own. Left: what a file had that couldn't be brought in, until the
-  // student has added it or chosen to build without it.
-  reading: { notes: string[]; demo: boolean; shared?: boolean; drawn?: boolean; file?: FileKind; left?: string[] } | null;
+  // student has added it or chosen to build without it. Unsure: what is not asked again.
+  reading: { notes: string[]; demo: boolean; shared?: boolean; drawn?: boolean; file?: FileKind; left?: string[]; unsure?: Unsure } | null;
   // The parts found the same as on the student's schematic, and what they were joined to then.
   same?: Record<string, string>;
 }

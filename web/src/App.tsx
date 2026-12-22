@@ -431,6 +431,7 @@ export function App({ saved }: { saved: Work | null }) {
             shared={reading?.shared}
             file={reading?.file}
             left={reading?.left}
+            unsure={reading?.unsure}
             onReading={(change) => setReading((r) => r && { ...r, ...change })}
             onBuild={openBuild}
             aiRead={!!reading && !reading.shared && !reading.file && !reading.drawn}

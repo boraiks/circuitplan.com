@@ -12,6 +12,13 @@ export function parseVolts(text: string): number | undefined {
   return Number.isFinite(volts) && Math.abs(volts) <= 60 ? volts : undefined;
 }
 
+// What a chip runs from, typed: "9" is a plus voltage, "\u00b112", "+-12" or "+/-12" plus and minus.
+export function parsePower(text: string): { volts: number; both: boolean } | undefined {
+  const both = /^\s*(?:\u00b1|\+\s*\/?\s*[-\u2212])/.exec(text);
+  const volts = parseVolts(both ? text.slice(both[0].length) : text);
+  return volts ? { volts: Math.abs(volts), both: !!both } : undefined;
+}
+
 // What its value is counted in, as plausibleValue knows it: a potentiometer and a thermistor are
 // resistors in this.
 function measured(kind: PartKind, entry?: CatalogEntry): PartKind | undefined {

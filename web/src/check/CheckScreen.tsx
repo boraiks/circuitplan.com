@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Circuit } from '../../../core/src/circuit.ts';
+import { askPower, givePower } from '../../../core/src/ask-power.ts';
+import type { PowerAsk, PowerChoice } from '../../../core/src/ask-power.ts';
 import { electricalChecks } from '../../../core/src/checks.ts';
 import type { CheckResult } from '../../../core/src/checks.ts';
 import { wireNamed } from '../../../core/src/compare.ts';
@@ -37,6 +39,7 @@ import { inPhotoOrder, seenAll, seenAt, seenNear, stackedBetter } from './seen.t
 import type { Spot } from './seen.ts';
 import { UndoRedo } from './UndoRedo.tsx';
 import { useEditor } from './useEditor.ts';
+import type { Unsure } from '../work.ts';
 
 // Problems the student fixes by typing a value, in the list of missing values.
 const VALUE_ISSUES = new Set(['MISSING_VALUE', 'BAD_VALUE']);
@@ -61,8 +64,10 @@ interface Props {
   file?: FileKind;
   // What the file had that couldn't be brought in, until the student adds it or builds without it.
   left?: string[];
-  // A note answered, or a part left out that the student has dealt with.
-  onReading?: (change: { notes?: string[]; left?: string[] }) => void;
+  // The questions the student was not sure about, which are not asked again.
+  unsure?: Unsure;
+  // A note answered, a part left out that the student has dealt with, or a question left open.
+  onReading?: (change: { notes?: string[]; left?: string[]; unsure?: Unsure }) => void;
   // It was read by AI, from a photo or a pasted answer: a finding may come from a misreading.
   aiRead?: boolean;
   // Whether it can be shared as it is now, for the menu of a phone, which has the button there.
@@ -96,7 +101,7 @@ const VIEWS: { id: Views; label: string }[] = [
   { id: 'photo', label: 'Photo' },
 ];
 
-export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, example, notes, demo, shared, file, left, onReading, aiRead = false, onSharable }: Props) {
+export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, example, notes, demo, shared, file, left, unsure, onReading, aiRead = false, onSharable }: Props) {
   const compare = toCompare({ example, shared });
   const [views, setViews] = useState<Views>('both');
   const [dangerOk, setDangerOk] = useState(false);
@@ -166,8 +171,15 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   // The box with a chip's spare pins isn't on the student's schematic.
   const pieces = drawing.parts.filter((g) => !g.key.endsWith('/power')).sort(inOrder);
   const open = pieces.filter((g) => same[g.key] !== stateOf(g));
+  // A chip on no supply, where there is a schematic to look at. Not one on a wire whose own question
+  // asks for its voltage.
+  const power = useMemo(() => {
+    if (!compare) return undefined;
+    const wires = [...bare.map((d) => d.name), ...(unsure?.wires ?? [])].flatMap((name) => wireNamed(circuit, name)?.name ?? []);
+    return askPower(circuit, catalog, { wires, refs: unsure?.refs });
+  }, [circuit, compare, bare.map((d) => d.name).join(), unsure]);
   // A question about what is being built at all comes first.
-  const questions = questionsOf(doubts, { volts, nears, bare }, missing);
+  const questions = questionsOf(doubts, { volts, nears, bare }, missing, power);
   const question: Question | undefined = questions[0];
   const waiting = questions.length > 0 || leftOut.length > 0 || (separate.length > 1 && !both) || adapters.length > 0;
   const asked = waiting || selection || joining || adding || !compare || skipped ? undefined : (pieces.find((g) => g.key === againKey) ?? open.find((g) => g.key === askKey) ?? open[0]);
@@ -413,6 +425,13 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     const pin = wireNamed(circuit, d.name)?.pins[0];
     if (pin && volts !== undefined) edit(connectSupply(nameWire(circuit, pin), pin, volts));
     noteAnswered(d.note);
+    if (volts === undefined) onReading?.({ unsure: { ...unsure, wires: [...(unsure?.wires ?? []), d.name] } });
+  };
+  // What the chips on no supply run from. Not known, they stay as they are, and the checks say so.
+  const pickPower = (ask: PowerAsk, choice?: PowerChoice) => {
+    setAnswers((n) => n + 1);
+    if (choice) edit(givePower(circuit, catalog, ask, choice));
+    else onReading?.({ unsure: { ...unsure, refs: [...(unsure?.refs ?? []), ...ask.refs] } });
   };
   const leftDealt = (text: string) => {
     setLeftDone([...leftDone, text]);
@@ -572,6 +591,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
             onPart={pickPart}
             onNear={(take) => question.kind === 'near' && pickNear(question.near, take)}
             onVolts={(v) => (question.kind === 'volts' ? v !== undefined && pickVolts(question.volts, v) : question.kind === 'bare' && giveVolts(question.bare, v))}
+            onPower={(choice) => question.kind === 'power' && pickPower(question.power, choice)}
           />
         )}
 

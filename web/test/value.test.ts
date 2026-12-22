@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { meantValue, parseVolts, valueProblem } from '../src/check/value.ts';
+import { meantValue, parsePower, parseVolts, valueProblem } from '../src/check/value.ts';
 
 test('a value that reads as something else is asked about, with the one most likely meant', () => {
   assert.equal(valueProblem('resistor', '1m'), '1m means milliohms, far too small for a resistor. Did you mean 1M?');
@@ -31,4 +31,11 @@ test('a voltage is read the way it is written', () => {
   assert.equal(parseVolts('3,3'), 3.3);
   assert.equal(parseVolts('\u221212v'), -12);
   assert.equal(parseVolts('100'), undefined);
+});
+
+test('what a chip runs from can be typed as one voltage, or as plus and minus', () => {
+  assert.deepEqual(parsePower('15'), { volts: 15, both: false });
+  for (const both of ['\u00b115', '+-15 V', '+/-15', '+ \u221215v']) assert.deepEqual(parsePower(both), { volts: 15, both: true }, both);
+  assert.deepEqual(parsePower('-12'), { volts: 12, both: false });
+  for (const no of ['', '0', 'nine', '\u00b1', '400']) assert.equal(parsePower(no), undefined, no);
 });
