@@ -241,7 +241,6 @@ html:has(.app[data-page]) { overflow-y: scroll; }
   /* In the lab the phone lies next to the board: Back and Next stay under the thumb. */
   .actions { position: sticky; bottom: 0; background: var(--card); padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
   .btn { padding: 14px; font-size: 16px; }
-  :is(.actions, .ask-done-build) .find-mistakes { padding: 14px 16px; font-size: 15px; }
 }
 
 /* The stages in the top bar, joined by a line that turns green as they are done. */
@@ -336,10 +335,6 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .check-actions .share { position: static; }
 .check-actions .share-button { flex: 1; padding: 10px 14px 10px 11px; }
 .check-actions .share-panel { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 2; }
-/* Find mistakes beside the build button, as tall as it and no wider than its words. */
-.actions:has(.find-mistakes), .ask-done-build:has(.find-mistakes) { align-items: flex-end; }
-.find-mistakes { flex: none; align-self: stretch; justify-content: center; padding: 10px 16px; white-space: nowrap; }
-.actions:has(.field-error) .find-mistakes, .ask-done-build:has(.field-error) .find-mistakes { align-self: flex-end; }
 .sch :is(.sch-part, .sch-hitable) :is(path, polyline, circle), .sch .sch-dot { transition: stroke 0.25s, fill 0.25s; }
 @media (prefers-reduced-motion: reduce) { .sch :is(.sch-part, .sch-hitable) :is(path, polyline, circle), .sch .sch-dot { transition: none; } }
 
@@ -397,7 +392,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .sch-zoom button:disabled { color: var(--off); cursor: default; }
 .sch-zoom button:not(:disabled):hover { background: var(--bg); color: var(--text); }
 /* What changes the drawing is at the drawing. The panel next to it asks the questions. */
-.sch-skip, .sch-find { display: none; }
+.sch-skip { display: none; }
 .sch-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
 .sch-hint { align-self: center; padding: 4px 12px; border-radius: 999px; font-size: 13px; color: var(--text-2); text-align: center; }
 .sch-hint[data-now] { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
@@ -434,11 +429,12 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .ask-done-head span { font-size: 14px; color: var(--text-2); }
 .ask-done .finish-track { stroke: var(--accent-line); }
 /* What the checks found, on a card: a tap brings it into view above the card. Its line is as high as
-   "Ready to build." and easier to hit than it looks. */
+   "No mistakes found." and easier to hit than it looks. */
 .card-says { position: relative; padding: 0; border: 0; background: none; color: var(--text); font-size: 14px; line-height: inherit; font-weight: 600; text-align: left; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .card-says::after { content: ''; position: absolute; inset: -10px 0; }
 .card-says[data-tone='danger'], .card-says[data-tone='problem'] { color: var(--error); }
 .card-says[data-tone='warning'] { color: var(--warn-text); }
+.card-says[data-tone='unchecked'] { color: var(--text-2); }
 .says-full { display: none; }
 .ask-done-head .card-says span { font-size: inherit; color: inherit; }
 /* On a phone it is at the bottom of the screen and takes the button with it. */
@@ -551,10 +547,6 @@ html:has(.app[data-page]) { overflow-y: scroll; }
   .main.check:not(.drawing):has(.ask, .editor:not(.add-part)) .edit-tools, .main.check:has(.ask) .undo { display: none; }
   .main.check:not(.drawing):has(.ask, .editor:not(.add-part)) .sch[data-zoomed] ~ .sch-zoom button[aria-label] { display: none; }
   .sch-skip { display: block; min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--text-2); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
-  /* While a part is asked about, the row with the build button is under the question: Find
-     mistakes comes up beside Skip and build. */
-  .sch-bar .sch-find { display: flex; align-self: center; margin-left: auto; min-height: 40px; padding: 6px 14px; }
-  .main.check:has(.sch-find) .actions .find-mistakes { display: none; }
   .ask, .ask-done, .editor { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; padding: 12px var(--side) calc(12px + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px -12px rgba(22, 25, 29, 0.35); }
   .ask .pin-list { gap: 1px; line-height: 1.4; }
   .ask-body { min-height: 60px; max-height: 28vh; overflow-y: auto; }
@@ -565,7 +557,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
   .editor > .next { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 10px 0 16px var(--card); }
   .editor-more, .editor-note { position: relative; z-index: 1; }
   .main.check:has(.ask, .ask-done, .editor) { padding-bottom: max(262px, calc(var(--ask, 183px) + 12px)); }
-  .main.check:not(.drawing) :is(.checks li, .values, .issues) { scroll-margin: calc(var(--top-h) + 12px) 0 calc(var(--ask, 183px) + 12px); }
+  .main.check:not(.drawing) :is(.found, .checks li, .values, .issues) { scroll-margin: calc(var(--top-h) + 12px) 0 calc(var(--ask, 183px) + 12px); }
   .main.check:has(.ask, .editor) .actions { position: static; }
   .main.check:has(.ask-done) .actions { display: none; }
   .ask-done-build { display: flex; gap: 8px; margin-top: 12px; }
@@ -592,9 +584,11 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .kinds button { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 4px 11px; font-size: 13px; color: var(--text-2); }
 .kinds button:hover { border-color: var(--accent); color: var(--text); }
 .kinds button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+div.found { display: flex; flex-direction: column; gap: 8px; }
 .checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .checks button { width: 100%; text-align: left; border: 1px solid; border-radius: 10px; padding: 9px 11px; font-size: 13px; line-height: 1.4; }
 .checks .warning button { background: var(--warn-soft); border-color: var(--warn-line); color: var(--warn-text); }
+.checks .unchecked button { background: var(--bg); border-color: var(--line); color: var(--text-2); }
 .checks .danger button { background: var(--error-soft); border-color: var(--error-line); color: var(--error); }
 
 /* Flat-pack manual style for the build steps. */

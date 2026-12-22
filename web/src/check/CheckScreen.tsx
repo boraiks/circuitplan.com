@@ -6,7 +6,7 @@ import { wireNamed } from '../../../core/src/compare.ts';
 import { pinsInWords } from '../../../core/src/describe.ts';
 import { addPart, connectSupply, moveLegs, nameWire, setSupplyVolts, splitNet, swapLegs } from '../../../core/src/edit.ts';
 import { isMainsNote } from '../../../core/src/files.ts';
-import { findingsOf } from '../../../core/src/findings.ts';
+import { findingsOf, notChecked } from '../../../core/src/findings.ts';
 import type { FileKind } from '../../../core/src/import.ts';
 import { listed } from '../../../core/src/naming.ts';
 import { circuitsIn, only } from '../../../core/src/split.ts';
@@ -30,7 +30,7 @@ import { Questions } from './Questions.tsx';
 import { WireIcon } from './PartIcon.tsx';
 import { PartSteps, PhotoSheet } from './PhotoSheet.tsx';
 import type { Look, Photo } from './PhotoSheet.tsx';
-import { cardSays } from './says.ts';
+import { cardSays, flaggedBy, saidNow } from './says.ts';
 import { ringReach } from './schematic.ts';
 import type { PartGeo } from './schematic.ts';
 import { Schematic } from './Schematic.tsx';
@@ -344,6 +344,12 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     edit(away && net ? splitNet(settled, net.name, away) : settled);
   };
 
+  // While parts are being checked, everything the checks found is said, and how many on every card; what
+  // stops the build and what could not be checked come when every part is done or Build is pressed.
+  // While the reading is still asked about, nothing of it is (says.ts).
+  const unchecked = useMemo(() => notChecked(circuit, catalog, issues), [circuit, issues]);
+  const said = saidNow({ checks, issues, unchecked, questions: questions.length, leftOut: leftOut.length, end: allSame || skipped || !!blocked });
+
   // The button asks for a second press, with the danger in sight: on the card where that is fixed over
   // the page, and in the list where the card is above it in the panel.
   const arm = () => {
@@ -378,9 +384,9 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     onBuild();
   };
 
-  // What the card speaks of, brought above it (scroll-margin in styles.css): what stops the build, or
-  // the first finding of the list. After the list is drawn, where it only now is.
-  const showFound = (what = issues.length && !checks.some((x) => x.severity === 'danger') ? '.values, .issues' : '.checks li') => {
+  // What the card speaks of, brought above it (scroll-margin in styles.css): what stops the build, once
+  // that is said, or the list of what was found. After the list is drawn, where it only now is.
+  const showFound = (what = said.issues.length && !checks.some((x) => x.severity === 'danger') ? '.values, .issues' : '.found') => {
     setTimeout(() => main.current?.querySelector(what)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
   };
 
@@ -445,35 +451,24 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   // What can be done in the drawing right now: while a wire is on its way, and until the first
   // part is answered. After that it would only be one more thing to read.
   const hint = joining ? ed.wiringHint : Object.keys(same).length === 0 && !editing ? 'Tap anything to change it. Drag a part to move it.' : '';
-  // While parts are being checked, only what could burn a part is said; the rest of the
-  // checks, and what stops the build, come when every part is done or Build is pressed.
   // Checking only, everything is said at once, sorted by what it means: what is about the reading
   // is asked as it is when building, and the rest is the findings.
   const found = check ? findingsOf(circuit, catalog, checks, issues, { unknownSupplies: bare.map((d) => d.name) }) : undefined;
-  const shownChecks = found ? found.reading.filter((x): x is CheckResult => 'severity' in x) : checks.filter((x) => x.severity === 'danger' || allSame || skipped);
-  const shownIssues = found ? found.reading.filter((x): x is Issue => !('severity' in x)) : allSame || skipped || blocked ? issues : [];
-  const flagged = found ? flaggedOf(found) : undefined;
+  const shownChecks = found ? found.reading.filter((x): x is CheckResult => 'severity' in x) : said.checks;
+  const shownIssues = found ? found.reading.filter((x): x is Issue => !('severity' in x)) : said.issues;
+  const shownUnchecked = found ? [] : said.unchecked;
+  const flagged = found ? flaggedOf(found) : flaggedBy(said.checks);
   const dangers = checks.filter((x) => x.severity === 'danger').map((x) => x.message);
-  const says = cardSays({ dangers, warnings: checks.length - dangers.length, issues: issues.length, armed });
-  // While parts and questions are gone through, a danger stays in sight on their cards.
-  const dangerSaid = !check && dangers.length ? cardSays({ dangers, warnings: 0, issues: 0, armed }) : undefined;
+  const says = cardSays({ dangers, warnings: checks.length - dangers.length, issues: issues.length, armed, unchecked: said.unchecked.length });
+  // While the parts are gone through, how much was found stays in sight on their cards.
+  const saidOnCards = !check && said.checks.length ? cardSays({ dangers, warnings: checks.length - dangers.length, issues: 0, armed }) : undefined;
+  // It was read from a photo, and there are still parts to compare with it.
+  const misread = !check && mayBeMisread({ aiRead, found: said.checks.length, open: open.length });
   // From checking to building: on through the same steps as Build it, a danger asked about twice.
   const breadboard = () => {
     onGoal?.('build');
     build(false);
   };
-  // From building to checking, on this screen: what was said about the build goes.
-  const turnToCheck = () => {
-    setBlocked('');
-    setDangerOk(false);
-    setSkipped(false);
-    onGoal?.('check');
-  };
-  const findMistakes = onGoal && (
-    <button className="share-button find-mistakes" onClick={turnToCheck}>
-      Find mistakes
-    </button>
-  );
   const connections = circuit.nets.filter((n) => n.pins.length > 0).length;
 
   const shownViews = photo ? views : 'drawing';
@@ -509,12 +504,6 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           {asked && !check && (
             <button className="sch-skip" onClick={() => build()}>
               Skip and build
-            </button>
-          )}
-          {/* Beside it, where the photo's views leave room. */}
-          {asked && !check && !photo && onGoal && (
-            <button className="share-button find-mistakes sch-find" onClick={turnToCheck}>
-              Find mistakes
             </button>
           )}
           {photo && (
@@ -602,8 +591,6 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
             pinLabel={ed.pinLabel}
             onDoubt={resolve}
             onPart={pickPart}
-            danger={dangerSaid}
-            onDanger={() => showFound()}
             onNear={(take) => question.kind === 'near' && pickNear(question.near, take)}
             onVolts={(v) => (question.kind === 'volts' ? v !== undefined && pickVolts(question.volts, v) : question.kind === 'bare' && giveVolts(question.bare, v))}
           />
@@ -630,7 +617,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
         ))}
 
         {asked ? (
-          <AskCard name={nameOf(asked)} pins={textOf(asked)} at={pieces.indexOf(asked)} done={pieces.length - open.length} total={pieces.length} compare={!example} board={!!asked.part.part && catalog.entry(asked.part.part)?.family === 'controller'} onSame={() => markSame(asked)} onFix={() => fix(asked)} onBack={goBack} danger={dangerSaid} onDanger={() => showFound()} />
+          <AskCard name={nameOf(asked)} pins={textOf(asked)} at={pieces.indexOf(asked)} done={pieces.length - open.length} total={pieces.length} compare={!example} board={!!asked.part.part && catalog.entry(asked.part.part)?.family === 'controller'} onSame={() => markSame(asked)} onFix={() => fix(asked)} onBack={goBack} found={saidOnCards} onFound={() => showFound()} />
         ) : (
           done && (
             <div className="ask-done" role="status">
@@ -642,10 +629,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
                 </div>
                 {goBack && <BackButton onBack={goBack} />}
               </div>
-              <div className="ask-done-build">
-                {buildButton(true)}
-                {findMistakes}
-              </div>
+              <div className="ask-done-build">{buildButton(true)}</div>
             </div>
           )
         )}
@@ -694,15 +678,18 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
         )}
 
         {shownChecks.length > 0 && (
-          <ul className="checks">
-            {shownChecks.map((x) => (
-              <li key={x.message} className={x.severity}>
-                <button onClick={() => x.refs[0] && select({ kind: 'part', ref: x.refs[0] })}>
-                  <strong>{x.severity === 'danger' ? 'Danger' : 'Check'}</strong> {x.message}
-                </button>
-              </li>
-            ))}
-          </ul>
+          <div className="found">
+            {misread && <p className="how-we-check">We may have misread your photo. Compare it first.</p>}
+            <ul className="checks">
+              {shownChecks.map((x) => (
+                <li key={x.message} className={x.severity}>
+                  <button onClick={() => x.refs[0] && select({ kind: 'part', ref: x.refs[0] })}>
+                    <strong>{x.severity === 'danger' ? 'Danger' : 'Check'}</strong> {x.message}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
 
         {shownIssues.length > 0 && <MissingValues circuit={circuit} issues={shownIssues} onValue={setValue} onTyping={setTyping} />}
@@ -715,13 +702,22 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           </ul>
         )}
 
+        {shownUnchecked.length > 0 && (
+          <ul className="checks found">
+            {shownUnchecked.map((u) => (
+              <li key={u.message} className="unchecked">
+                <button onClick={() => u.ref && select({ kind: 'part', ref: u.ref })}>
+                  <strong>Not checked</strong> {u.message}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
         {found && <FindingList findings={found} onPick={(ref) => select({ kind: 'part', ref })} />}
 
         {!editing && (check ? <CheckFoot circuit={circuit} onBreadboard={breadboard} blocked={blocked} /> : (
-            <div className="actions">
-              {buildButton(false)}
-              {findMistakes}
-            </div>
+            <div className="actions">{buildButton(false)}</div>
           ))}
       </section>
     </main>

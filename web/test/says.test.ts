@@ -3,21 +3,34 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { cardSays, shortly } from '../src/check/says.ts';
+import { createCatalog } from '../../core/src/catalog.ts';
+import { electricalChecks } from '../../core/src/checks.ts';
+import { CIRCUIT_FORMAT } from '../../core/src/circuit.ts';
+import type { Circuit } from '../../core/src/circuit.ts';
+import { splitNet } from '../../core/src/edit.ts';
+import { notChecked } from '../../core/src/findings.ts';
+import { supplyIssues, validateCircuit } from '../../core/src/validate.ts';
+import { loadCatalogEntries } from '../../core/test/helpers.ts';
+import { questionsOf, readQuestions } from '../src/check/asks.ts';
+import { cardSays, flaggedBy, saidNow, shortly } from '../src/check/says.ts';
 
 const LED = 'D1 has no resistor. Add one in series.';
 const MAINS = 'Mains can kill ("230V AC"). Keep it off the breadboard.';
 
-test('only a circuit with nothing found is ready to build', () => {
-  assert.deepEqual(cardSays({ dangers: [], warnings: 0, issues: 0 }), { tone: 'ready', line: 'Ready to build.' });
+test('only a circuit with nothing found, and nothing left unchecked, is said to have no mistakes', () => {
+  assert.deepEqual(cardSays({ dangers: [], warnings: 0, issues: 0 }), { tone: 'clear', line: 'No mistakes found.' });
+  assert.deepEqual(cardSays({ dangers: [], warnings: 0, issues: 0, unchecked: 0 }), { tone: 'clear', line: 'No mistakes found.' });
+  assert.deepEqual(cardSays({ dangers: [], warnings: 0, issues: 0, unchecked: 1 }), { tone: 'unchecked', line: 'Not all of it was checked.' });
   for (const dangers of [[], [LED], [LED, MAINS]]) {
     for (const warnings of [0, 1, 3]) {
       for (const issues of [0, 1, 2]) {
         for (const armed of [false, true]) {
           if (!dangers.length && !warnings && !issues) continue;
           const says = cardSays({ dangers, warnings, issues, armed });
-          assert.notEqual(says.tone, 'ready');
-          assert.doesNotMatch(says.line, /ready/i);
+          assert.notEqual(says.tone, 'clear');
+          assert.doesNotMatch(says.line, /ready|no mistakes/i);
+          // What was found is said before what was not checked.
+          assert.deepEqual(cardSays({ dangers, warnings, issues, armed, unchecked: 2 }), says);
           // A danger is always called one, whatever else there is.
           if (dangers.length) assert.match(says.line, /danger/i);
         }
@@ -66,4 +79,88 @@ test('which of the two is shown goes by the same styles that fix the card', () =
   assert.deepEqual(says, fixes);
   // Everywhere else the card only counts.
   assert.match(css, /^\.says-full \{ display: none; \}$/m);
+});
+
+const some = { checks: ['danger', 'warning'], issues: [{ ref: 'R1' }], unchecked: [{ ref: 'R1' }, { ref: 'D2' }, {}] };
+const nothing = { checks: [], issues: [], unchecked: [] };
+
+test('from the first part on everything found is said; what stops the build and what was not checked come at the end', () => {
+  assert.deepEqual(saidNow({ ...some, questions: 0, leftOut: 0, end: false }), { ...nothing, checks: some.checks });
+  // R1 stops the build: it is not said to be unchecked as well, nor is the whole circuit yet.
+  assert.deepEqual(saidNow({ ...some, questions: 0, leftOut: 0, end: true }), { checks: some.checks, issues: some.issues, unchecked: [{ ref: 'D2' }] });
+  assert.deepEqual(saidNow({ ...some, issues: [], questions: 0, leftOut: 0, end: true }).unchecked, some.unchecked);
+});
+
+test('nothing is said of the design while the reading is still asked about, or a part of the file is missing', () => {
+  for (const end of [false, true]) {
+    assert.deepEqual(saidNow({ ...some, questions: 1, leftOut: 0, end }), nothing);
+    assert.deepEqual(saidNow({ ...some, questions: 0, leftOut: 1, end }), nothing);
+  }
+});
+
+// A battery charger as read from a photo: one read alone saw a wire from the battery's plus to the low
+// end of the divider. With it R3, 1 ohm, is straight across 12 V; without it R3 only measures the current.
+const charger: Circuit = {
+  format: CIRCUIT_FORMAT,
+  title: 'Battery charger',
+  supplies: [],
+  parts: [
+    { ref: 'BT1', kind: 'battery', value: '12V' },
+    { ref: 'R1', kind: 'resistor', value: '1M' },
+    { ref: 'R2', kind: 'resistor', value: '2.2k' },
+    { ref: 'R3', kind: 'resistor', value: '1' },
+  ],
+  nets: [
+    { name: 'V+', pins: ['BT1.+', 'R1.1', 'R2.2', 'R3.1'] },
+    { name: 'N1', pins: ['R1.2', 'R2.1'] },
+    { name: 'V-', pins: ['BT1.-', 'R3.2'] },
+  ],
+  doubts: [{ pins: ['BT1.+', 'R2.2'], note: 'Only one of the three reads saw this wire.', away: ['R2.2', 'R3.1'] }],
+};
+
+test('a danger that rests on a wire the student is still asked about is not said until it is answered', () => {
+  const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
+  const now = (c: Circuit) => {
+    const issues = [...validateCircuit(c, catalog), ...supplyIssues(c, catalog)];
+    const questions = questionsOf(c.doubts ?? [], readQuestions(c, []), []);
+    return { questions, said: saidNow({ checks: electricalChecks(c, catalog), issues, unchecked: notChecked(c, catalog, issues), questions: questions.length, leftOut: 0, end: false }) };
+  };
+  // The checks do see one, and the screen asks about the wire first.
+  assert.deepEqual(electricalChecks(charger, catalog).map((x) => [x.severity, x.code, x.refs]), [['danger', 'RESISTOR_HOT', ['R3']]]);
+  const asked = now(charger);
+  assert.deepEqual(asked.questions.map((q) => q.kind), ['wire']);
+  assert.deepEqual(asked.said, nothing);
+  // No: the wire goes, and the danger with it.
+  const { doubts: _, ...settled } = charger;
+  const no = now(splitNet(settled, 'V+', charger.doubts![0].away!));
+  assert.deepEqual([no.questions, no.said], [[], nothing]);
+  // Yes: it is said from the first part on.
+  const yes = now(settled);
+  assert.deepEqual([yes.questions.length, yes.said.checks.map((x) => x.code)], [0, ['RESISTOR_HOT']]);
+});
+
+test('a filter with no supply is said not to be checked all the way, and only at the end', () => {
+  const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
+  const filter: Circuit = {
+    format: CIRCUIT_FORMAT,
+    title: 'RC filter',
+    supplies: [{ net: 'GND', volts: 0 }],
+    parts: [{ ref: 'R1', kind: 'resistor', value: '1k' }, { ref: 'C1', kind: 'capacitor', value: '100n' }],
+    nets: [{ name: 'OUT', pins: ['R1.2', 'C1.1'] }, { name: 'GND', pins: ['C1.2'] }],
+    terminals: [{ name: 'IN', pin: 'R1.1' }],
+  };
+  const issues = [...validateCircuit(filter, catalog), ...supplyIssues(filter, catalog)];
+  assert.deepEqual(issues, []);
+  const at = (end: boolean) => saidNow({ checks: electricalChecks(filter, catalog), issues, unchecked: notChecked(filter, catalog, issues), questions: 0, leftOut: 0, end });
+  assert.deepEqual(at(false), nothing);
+  assert.deepEqual(at(true), { ...nothing, unchecked: [{ message: 'The circuit has no supply voltage.' }] });
+  // Every line is one short sentence.
+  for (const line of ['No mistakes found.', 'Not all of it was checked.', ...at(true).unchecked.map((u) => `Not checked ${u.message}`)]) assert.ok(line.length <= 90 && !/[.!?] /.test(line), line);
+});
+
+test('the marks on the drawing go by what the list says, a danger over something to check', () => {
+  const x = (severity: 'danger' | 'warning', refs: string[]) => ({ severity, refs });
+  assert.deepEqual(flaggedBy([]), {});
+  assert.deepEqual(flaggedBy([x('danger', ['D1', 'R1']), x('warning', ['R1', 'U1'])]), { D1: 'fix', R1: 'fix', U1: 'look' });
+  assert.deepEqual(flaggedBy([x('warning', ['U1']), x('danger', ['U1'])]), { U1: 'fix' });
 });

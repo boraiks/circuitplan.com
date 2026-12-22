@@ -3,6 +3,10 @@
 // the student is asked to press the build button a second time, the card there says the danger itself.
 // Where the card is in the panel, the list is right below it and it goes on saying how many; which of
 // the two is shown is up to the styles that fix the card (.says-full in styles.css).
+//
+// And when any of it is said at all: saidNow.
+
+import type { CheckResult } from '../../../core/src/checks.ts';
 
 export interface Found {
   // The dangers in the order they are listed, as the list says them.
@@ -12,11 +16,13 @@ export interface Found {
   issues: number;
   // The build button now asks to build it anyway.
   armed?: boolean;
+  // What the checks could not look at.
+  unchecked?: number;
 }
 
 export interface Says {
-  // Nothing found: only this is ever "Ready to build."
-  tone: 'ready' | 'warning' | 'danger' | 'problem';
+  // clear: nothing found, and nothing that could not be checked. Only this is said with no list to open.
+  tone: 'clear' | 'unchecked' | 'warning' | 'danger' | 'problem';
   // How many there are.
   line: string;
   // The first danger's own sentence, and how many more there are, for the card that is fixed.
@@ -25,13 +31,42 @@ export interface Says {
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-export function cardSays({ dangers, warnings, issues, armed }: Found): Says {
+export function cardSays({ dangers, warnings, issues, armed, unchecked }: Found): Says {
   if (issues && dangers.length) return { tone: 'danger', line: `${count(dangers.length, 'danger', 'dangers')}, ${count(issues, 'problem', 'problems')} to fix` };
   if (issues) return { tone: 'problem', line: `Fix ${count(issues, 'problem', 'problems')}, then build it.` };
   const said = [...(dangers.length ? [count(dangers.length, 'danger', 'dangers')] : []), ...(warnings ? [count(warnings, 'thing to check', 'things to check')] : [])];
-  if (!said.length) return { tone: 'ready', line: 'Ready to build.' };
+  if (!said.length) return unchecked ? { tone: 'unchecked', line: 'Not all of it was checked.' } : { tone: 'clear', line: 'No mistakes found.' };
   const more = dangers.length > 1 ? ` And ${count(dangers.length - 1, 'more danger', 'more dangers')}.` : '';
   return { tone: dangers.length ? 'danger' : 'warning', line: said.join(', '), ...(armed && dangers.length ? { full: `Danger: ${shortly(dangers[0])}${more}` } : {}) };
+}
+
+export interface Everything<C, I, U> {
+  checks: C[];
+  issues: I[];
+  unchecked: U[];
+  // How many questions about the reading are open, and how many parts of a file were left out.
+  questions: number;
+  leftOut: number;
+  // Every part is checked, or the rest are skipped.
+  end: boolean;
+}
+
+// What is said now of all there is. While the reading itself is still asked about, nothing: a danger may
+// rest on the very wire the question is about, and nobody builds before it is answered. From the first
+// part's card on, everything the checks found. What stops the build, and what could not be checked, waits
+// for the end. A part that stops the build is not said to be unchecked as well; and that the circuit as a
+// whole is, which may only be a battery's missing voltage, once nothing stops it.
+export function saidNow<C, I extends { ref?: string }, U extends { ref?: string }>({ checks, issues, unchecked, questions, leftOut, end }: Everything<C, I, U>): { checks: C[]; issues: I[]; unchecked: U[] } {
+  if (questions || leftOut) return { checks: [], issues: [], unchecked: [] };
+  if (!end) return { checks, issues: [], unchecked: [] };
+  return { checks, issues, unchecked: unchecked.filter((u) => (u.ref ? !issues.some((i) => i.ref === u.ref) : !issues.length)) };
+}
+
+// The parts the list is about, for the marks on the drawing: a danger wins over something to check.
+export function flaggedBy(checks: Pick<CheckResult, 'severity' | 'refs'>[]): Record<string, 'fix' | 'look'> {
+  const out: Record<string, 'fix' | 'look'> = {};
+  for (const x of checks) for (const r of x.refs) if (out[r] !== 'fix') out[r] = x.severity === 'danger' ? 'fix' : 'look';
+  return out;
 }
 
 // A danger as the list says it. None the checks say is longer than this (core/test/messages.test.ts);

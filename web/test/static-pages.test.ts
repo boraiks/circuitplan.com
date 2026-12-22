@@ -186,7 +186,7 @@ test('the schematic checker page lists exactly the rules the app checks by, and 
   assert.ok(html.includes('<h1>Check a schematic for mistakes</h1>'));
   // The app has no checker page of its own: a schematic is checked from the Check screen.
   assert.ok(html.includes('href="/">Check yours</a>'));
-  assert.ok(html.includes('<p>Open your schematic, then press Find mistakes on the Check screen.</p>'));
+  assert.ok(html.includes('<p>Open your schematic and the Check screen lists what we find.</p>'));
   for (const p of pages) assert.ok(!p.html.includes('#/checker'), p.path);
   const what = /<h2>What we check<\/h2>\s*<ul>([\s\S]*?)<\/ul>/.exec(html)![1];
   const listed = [...what.matchAll(/<li>([^<]+)<\/li>/g)].map((m) => m[1]);

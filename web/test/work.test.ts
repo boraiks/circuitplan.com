@@ -97,7 +97,7 @@ test('the goal travels with the work, and work kept from before there was a goal
   assert.equal(keptWork(catalog)?.goal, 'build');
 });
 
-test('Find mistakes on the Check screen changes only the goal of the work, and a refresh keeps it', () => {
+test('from checking only to building changes only the goal of the work, and a refresh keeps it', () => {
   const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
   const { doubts: _, ...circuit } = loadFixture('first-light');
   stored.clear();

@@ -294,7 +294,7 @@ export function checkerPage(rules: { title: string }[], mistakes: { name: string
   const body = [
     `      <h1>Check a schematic for mistakes</h1>`,
     `      <p class="lead">${esc(CHECKER_DESCRIPTION)}</p>`,
-    `      <p>Open your schematic, then press Find mistakes on the Check screen.</p>`,
+    `      <p>Open your schematic and the Check screen lists what we find.</p>`,
     `      <a class="open" href="/">Check yours</a>`,
     `      <h2>Try an example</h2>`,
     `      <ul>${mistakes.map((m) => `<li><a href="/#/c/${esc(m.share)}/check">${esc(m.name)}</a></li>`).join('')}</ul>`,

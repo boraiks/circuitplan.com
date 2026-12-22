@@ -4,10 +4,8 @@ import { voltsName } from '../../../core/src/edit.ts';
 import { isVoltRange, listed } from '../../../core/src/naming.ts';
 import { describeChoice } from '../../../core/src/stand-in.ts';
 import type { Missing } from '../../../core/src/stand-in.ts';
-import { SaysLine } from './AskCard.tsx';
 import { countOf, noNumber } from './asks.ts';
 import type { Question } from './asks.ts';
-import type { Says } from './says.ts';
 import { parseVolts } from './value.ts';
 
 const USUAL_VOLTS = [5, 9, 12];
@@ -24,14 +22,11 @@ interface Props {
   onPart: (m: Missing, id: string) => void;
   onNear: (take: boolean) => void;
   onVolts: (volts?: number) => void;
-  // A danger the checks found, kept in sight while the questions are answered.
-  danger?: Says;
-  onDanger?: () => void;
 }
 
 // The questions about the reading that the parts' own cards don't cover, one at a time: one short
 // line about the schematic and the answers as small buttons.
-export function Questions({ question: q, answered, left, pinLabel, onDoubt, onPart, onNear, onVolts, danger, onDanger }: Props) {
+export function Questions({ question: q, answered, left, pinLabel, onDoubt, onPart, onNear, onVolts }: Props) {
   const { at, total } = countOf(answered, left);
   const box = useRef<HTMLDivElement>(null);
   // Answered from the keyboard, the next question's first answer takes the focus.
@@ -133,7 +128,6 @@ export function Questions({ question: q, answered, left, pinLabel, onDoubt, onPa
         </form>
       )}
       {wrong && <div className="field-error">Enter a voltage like 5, 9 or -12.</div>}
-      {danger && onDanger && <SaysLine says={danger} onShow={onDanger} />}
     </div>
   );
 }
