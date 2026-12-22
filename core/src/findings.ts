@@ -75,6 +75,7 @@ export const CHECK_RULES: Record<CheckResult['code'], Rule> = {
   DISCHARGE_ON_SUPPLY: { group: 'fix', title: "A 555's discharge pin straight on the supply" },
   SWITCH_INPUT_FLOATING: { group: 'look', title: 'A switch that leaves a chip input with no wire' },
   MAINS: { group: 'fix', title: 'A circuit that runs from mains' },
+  HIGH_VOLTAGE: { group: 'fix', title: 'A supply of more than 60 V' },
 };
 
 export const ISSUE_RULES: Record<IssueCode, Rule> = {

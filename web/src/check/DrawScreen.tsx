@@ -240,7 +240,8 @@ export function DrawScreen({ circuit, onChange, onBuild, goal = 'build', onGoal 
     }
     if (checks.some((x) => x.severity === 'danger') && !dangerOk) {
       setDangerOk(true);
-      return setBlocked('This could damage a part when the power goes on.');
+      const first = checks[0];
+      return setBlocked(first.code === 'MAINS' || first.code === 'HIGH_VOLTAGE' ? first.message : 'This could damage a part when the power goes on.');
     }
     onBuild();
   };
@@ -394,7 +395,7 @@ export function DrawScreen({ circuit, onChange, onBuild, goal = 'build', onGoal 
           <ul className="checks">
             {checks.map((x) => (
               <li key={x.message} className={x.severity}>
-                <button onClick={() => select({ kind: 'part', ref: x.refs[0] })}>
+                <button onClick={() => x.refs[0] && select({ kind: 'part', ref: x.refs[0] })}>
                   <strong>{x.severity === 'danger' ? 'Danger' : 'Check'}</strong> {x.message}
                 </button>
               </li>

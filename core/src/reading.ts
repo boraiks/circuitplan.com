@@ -16,6 +16,7 @@ import { isPower } from './chip-units.ts';
 import { isUnnamed, resolveDevices, symbolOf } from './devices.ts';
 import type { DeviceSymbol, Drawn } from './devices.ts';
 import { isLogicChip, isObject, isVoltRange, labelAgrees, labelNames, listed, markedPart, matchPart, nearNote, nearPart, normCode, normNet, normRef, otherName, sameName, shortFor, text, usualChip } from './naming.ts';
+import { powerOf, powerSaid } from './mains.ts';
 import { firstPlaces, legsOf, onGrid, scaleFor, sideCounts, straighten, tighter, wiresOf } from './places.ts';
 import type { Legs, Piece, Room } from './places.ts';
 import { powerFor } from './power.ts';
@@ -450,7 +451,8 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
     notes.push(text);
     unclear++;
   };
-  const asDrawn = logicHigh(offBoard(arrowsTo(checkShape(raw), (t) => notes.push(t)), catalog, (t) => notes.push(t)), catalog, flag);
+  const whole = checkShape(raw);
+  const asDrawn = logicHigh(offBoard(arrowsTo(whole, (t) => notes.push(t)), catalog, (t) => notes.push(t)), catalog, flag);
 
   // Transistors, buttons and the like become their catalog parts, and gates and op-amps drawn
   // one by one the chips they are part of.
@@ -946,17 +948,19 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
   const keptPins = new Set(kept.flatMap((n) => n.pins));
   const keptDoubts = doubts.filter((d) => d.pins.every((p) => keptPins.has(p)));
 
+  const circuit: Circuit = {
+    format: CIRCUIT_FORMAT,
+    title: asDrawn.title || 'Your circuit',
+    supplies,
+    parts,
+    nets: kept,
+    ...(terminals.length ? { terminals } : {}),
+    layout: layoutFrom([...read.values()], entries, shape.units, devices.symbols, photo ? photo.height / photo.width : 1, kept, supplies),
+    ...(keptDoubts.length ? { doubts: keptDoubts } : {}),
+  };
+  const runsOn = powerOf(circuit) ? undefined : powerSaid(whole);
   return {
-    circuit: {
-      format: CIRCUIT_FORMAT,
-      title: asDrawn.title || 'Your circuit',
-      supplies,
-      parts,
-      nets: kept,
-      ...(terminals.length ? { terminals } : {}),
-      layout: layoutFrom([...read.values()], entries, shape.units, devices.symbols, photo ? photo.height / photo.width : 1, kept, supplies),
-      ...(keptDoubts.length ? { doubts: keptDoubts } : {}),
-    },
+    circuit: runsOn ? { ...circuit, runsOn } : circuit,
     notes,
     unclear,
     ...(unmarkedRefs.length ? { unmarked: unmarkedRefs } : {}),

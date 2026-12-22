@@ -10,9 +10,10 @@
 // it becomes, is decided by checkReading() as for a photo.
 
 import type { ReadNet, ReadPart, ReadPin, ReadSupply } from './reading.ts';
-import { mainsNote, MODEL_FILES, NETLIST_FILES } from './files.ts';
+import { MODEL_FILES, NETLIST_FILES } from './files.ts';
 import { capacitance, spiceValue } from './values.ts';
-import { acAmplitude, dcVolts, ImportError, mainsSource, opampEnds, saysMains, supplyName, voltagesFrom } from './wires.ts';
+import type { Power } from './circuit.ts';
+import { acAmplitude, dcVolts, ImportError, opampEnds, sourcePower, supplyName, voltagesFrom } from './wires.ts';
 import type { DcSource, FileReading } from './wires.ts';
 
 export interface SpiceFile {
@@ -341,7 +342,7 @@ export function readSpice(files: SpiceFile[], stem: string): FileReading {
   const bodies: string[] = [];
   const short: string[] = [];
   const unread: string[] = [];
-  let mainsAt: string | undefined;
+  let runsOn: Power | undefined;
 
   for (const { words, legs: legNames } of main.cards) {
     const name = words[0];
@@ -448,7 +449,7 @@ export function readSpice(files: SpiceFile[], stem: string): FileReading {
         const [plus, minus] = [node(plain[0]), node(plain[1])];
         const spec = args.slice(2).join(' ');
         const source = letter === 'V' ? sourceOf(spec, params) : { what: 'current source' };
-        if (letter === 'V') mainsAt ??= mainsSource(spec, params);
+        if (letter === 'V') runsOn ??= sourcePower(spec, params);
         if (source.volts === 0) {
           nets.join(plus, minus);
           notes.push(`The 0 V source ${ref} measures a current in the simulation. On the board it is a plain wire.`);
@@ -465,7 +466,6 @@ export function readSpice(files: SpiceFile[], stem: string): FileReading {
     }
   }
 
-  if (mainsAt && !saysMains(mains[0].file.text)) flags.unshift(mainsNote(mainsAt));
   if (unread.length && parts.length === 0) throw new ImportError("This doesn't look like a SPICE netlist: its lines aren't parts.");
   if (unread.length) flags.push(`${unread.length} ${s(unread.length, "line isn't a part", "lines aren't parts")} CircuitPlan can read, and ${s(unread.length, 'was', 'were')} left out.`);
   if (renamed.length) notes.push(`The part ${s(renamed.length, 'name', 'names')} ${list(renamed)} in the file can't name a pin, so ${s(renamed.length, 'that part was', 'those parts were')} numbered here.`);
@@ -555,7 +555,7 @@ export function readSpice(files: SpiceFile[], stem: string): FileReading {
   );
   // A program's own title says nothing a student wrote.
   const title = main.title && !/[\\/]|^kicad schematic$|netlist/i.test(main.title) ? main.title : stem;
-  return { reading: { title, parts: parts.map((p) => p.part), nets: readNets, supplies }, flags, notes, left, size: { width: 1000, height: 1000 }, grounded: hasGround };
+  return { reading: { title, parts: parts.map((p) => p.part), nets: readNets, supplies }, flags, notes, left, size: { width: 1000, height: 1000 }, grounded: hasGround, runsOn };
 }
 
 // Where each part is drawn. A netlist has no drawing, so parts that share a wire go next to each

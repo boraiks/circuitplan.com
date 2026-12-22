@@ -75,6 +75,15 @@ export interface Doubt {
   legs?: { label: string; take: Record<string, string> }[];
 }
 
+// The most that is safe to touch, by IEC 62368-1 (energy source class 1, ES1): 60 V DC, or 30 V AC
+// (rms, 42.4 V at its peak).
+export const SAFE_VOLTS = { dc: 60, ac: 30 };
+// Mains, or a voltage too high to touch, and the words on the schematic that say so ("230V AC").
+export interface Power {
+  is: 'mains' | 'high';
+  words: string;
+}
+
 export interface Circuit {
   format: typeof CIRCUIT_FORMAT;
   title: string;
@@ -85,6 +94,9 @@ export interface Circuit {
   terminals?: { name: string; pin: string }[];
   layout?: SchematicLayout;
   doubts?: Doubt[];
+  // What it runs from, where only the schematic said so and nothing above does: a note on a file's
+  // sheet, a generator drawn in a photo (mains.ts).
+  runsOn?: Power;
 }
 
 // Pins of generic parts. These are terminal names, not package pin numbers:

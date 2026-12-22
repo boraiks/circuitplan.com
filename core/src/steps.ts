@@ -20,6 +20,7 @@ import { expected } from './expect.ts';
 import type { LedBehaviour } from './expect.ts';
 import { leadEnds, reachOf } from './leads.ts';
 import type { LeadEnd } from './leads.ts';
+import { powerOf, powerReminder } from './mains.ts';
 import { compareRefs, MOUNTS } from './mounting.ts';
 import { listed } from './naming.ts';
 import { bodyOf } from './packages.ts';
@@ -539,7 +540,9 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
   if (!feetDone) partSteps.push(...fixedFeet);
   steps.push(...(flatWires ? [...wireSteps, ...partSteps] : [...partSteps, ...wireSteps]), ...boardSteps);
 
+  const power = powerOf(drawn);
   const checklist = [
+    ...(power ? [powerReminder(power)] : []),
     ...(bench.length ? ['The supply is switched off.'] : []),
     ...(cellLeads.length ? [`The ${batteryWord} ${batteries.length === 1 ? 'is' : 'are'} not clipped on yet.`] : []),
     ...(boards.length ? ['The USB cable is unplugged.'] : []),

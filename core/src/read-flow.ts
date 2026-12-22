@@ -28,6 +28,7 @@
 import { groundToMinus } from './battery.ts';
 import { askCommon, askReversed, askVolts, compareReadings, needsSecondRead, takeUsual } from './compare.ts';
 import type { Catalog } from './catalog.ts';
+import { powerOf } from './mains.ts';
 import { checkReading, NotSchematicError, ReadingError } from './reading.ts';
 import type { ReadingResult, Turn } from './reading.ts';
 
@@ -154,7 +155,10 @@ function agreed(a: ReadingResult, b: ReadingResult, catalog: Catalog): ReadingRe
   const both = compareReadings(a, b, catalog);
   if (needsSecondRead(both, catalog) || (a.unclear > 0 && b.unclear > 0)) return undefined;
   // One read alone, if it is clear and has every supply the two saw between them, and no other.
-  return [a, b].find((r) => !needsSecondRead(r, catalog) && r.circuit.supplies.length === both.circuit.supplies.length) ?? both;
+  const alone = [a, b].find((r) => !needsSecondRead(r, catalog) && r.circuit.supplies.length === both.circuit.supplies.length);
+  if (!alone) return both;
+  const power = powerOf(alone.circuit) ? undefined : both.circuit.runsOn;
+  return power ? { ...alone, circuit: { ...alone.circuit, runsOn: power } } : alone;
 }
 
 // Which way the quick look says the page lies. One that fails or says upright leaves it as it is.

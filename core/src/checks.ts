@@ -10,6 +10,7 @@ import { GENERIC_PINS } from './circuit.ts';
 import type { Circuit, PartKind } from './circuit.ts';
 import type { Catalog, CatalogEntry, Family } from './catalog.ts';
 import { unnamedFamily } from './devices.ts';
+import { powerOf, powerWarning } from './mains.ts';
 import { listed } from './naming.ts';
 import { GATE_NAME } from './symbols.ts';
 import { formatOhms, parseValue } from './values.ts';
@@ -58,8 +59,9 @@ export interface CheckResult {
     | 'TIMER_RESET_LOW'
     | 'DISCHARGE_ON_SUPPLY'
     | 'SWITCH_INPUT_FLOATING'
-    // Said by the Check screen of a file that runs from mains (import.ts), not by the checks here.
-    | 'MAINS';
+    // It runs from the wall socket, or from a voltage too high to touch (mains.ts).
+    | 'MAINS'
+    | 'HIGH_VOLTAGE';
   message: string;
   refs: string[];
   // False where the mistake may not be there: what decides it, such as a transistor that may be
@@ -414,6 +416,9 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
   // A wire joined to a controller board's 5 V or ground pin is a supply, drawn as one or not.
   const c = withBoardPower(drawn, catalog);
   const out: CheckResult[] = [];
+  // Said first: a danger to the student, not to a part.
+  const power = powerOf(drawn);
+  if (power) out.push({ severity: 'danger', code: power.is === 'mains' ? 'MAINS' : 'HIGH_VOLTAGE', message: powerWarning(power), refs: [] });
   const netOf = netsByPin(c);
   const parts = partsByRef(c);
   const { made, joined } = regulatorOutputs(c, catalog, netOf);

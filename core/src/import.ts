@@ -11,7 +11,8 @@ import { checkReading, fileLayout, ReadingError } from './reading.ts';
 import type { ReadingResult } from './reading.ts';
 import { isModelFile, isNetlistFile, readSpice } from './spice.ts';
 import { mainsNote } from './files.ts';
-import { ImportError, mainsWord } from './wires.ts';
+import { mainsAmong } from './mains.ts';
+import { ImportError } from './wires.ts';
 import type { FileReading } from './wires.ts';
 
 export { ImportError };
@@ -52,8 +53,8 @@ export function importSchematic(files: OpenedFile[], catalog: Catalog): ReadingR
   else read = readLtspice(file.text, stem(file.name), Object.fromEntries(files.filter((f) => /\.asy$/i.test(f.name)).map((f) => [f.name, f.text])));
 
   read = withoutIdleParts(read);
-  const mains = mainsIn(from === 'SPICE' ? spice.filter((f) => isNetlistFile(f.name)).map((f) => f.text).join('\n') : file.text);
-  if (mains) read = { ...read, flags: [mainsNote(mains), ...read.flags] };
+  const runsOn = mainsAmong(from === 'SPICE' ? spice.filter((f) => isNetlistFile(f.name)).flatMap((f) => commentsOf(f.text)) : from === 'KiCad' ? sheetTexts(file.text) : sheetLines(file.text)) ?? read.runsOn;
+  if (runsOn?.is === 'mains') read = { ...read, flags: [mainsNote(runsOn.words), ...read.flags] };
   const left = read.left ?? [];
   let result: ReadingResult;
   try {
@@ -76,6 +77,8 @@ export function importSchematic(files: OpenedFile[], catalog: Catalog): ReadingR
     const { scale: _, ...layout } = result.circuit.layout;
     result = { ...result, circuit: { ...result.circuit, layout } };
   }
+  // Kept with the circuit, so that a link to it and its build steps warn too.
+  if (runsOn) result = { ...result, circuit: { ...result.circuit, runsOn } };
   return {
     ...result,
     notes: [...read.flags, ...read.notes, ...result.notes],
@@ -87,10 +90,12 @@ export function importSchematic(files: OpenedFile[], catalog: Catalog): ReadingR
 
 // Mains: a schematic that says it runs from the wall socket, or switches a load on it. The app can't
 // tell which part of it carries mains, so it says so plainly, and the build waits for a second press.
+// Looked for in what each kind of file shows on its sheet.
 
-// The words a file shows on its sheet: in KiCad, not those of the symbol libraries it carries a copy
-// of, where a relay's description says what it can switch.
-function mainsIn(text: string): string | undefined {
+// KiCad: its texts, labels and values, not those of the symbol libraries it carries a copy of, nor the
+// description of a part, where a relay's says what it can switch.
+const ABOUT_A_PART = /\(property\s+"(?:Description|Datasheet|Footprint|ki_\w+)"\s+"(?:[^"\\]|\\.)*"/g;
+function sheetTexts(text: string): string[] {
   let shown = text;
   const lib = text.indexOf('(lib_symbols');
   if (lib >= 0) {
@@ -102,8 +107,16 @@ function mainsIn(text: string): string | undefined {
     }
     shown = text.slice(0, lib) + text.slice(end + 1);
   }
-  return mainsWord(shown);
+  return [...shown.replace(ABOUT_A_PART, '').matchAll(/"((?:[^"\\]|\\.)*)"/g)].flatMap((m) => m[1].split('\\n'));
 }
+
+// LTspice: its lines without what is before the words themselves ("FLAG 304 240 VDD", "TEXT 0 96 Left 2 ;").
+const BEFORE = /^(?:SYMATTR\s+\w+\s+|\w+(?:\s+-?\d+)+\s+(?:V?(?:Left|Right|Center|Top|Bottom)\s+\d+\s+[;!]?)?)/;
+const sheetLines = (text: string): string[] => text.split(/\r?\n/).flatMap((line) => line.replace(BEFORE, '').split('\\n'));
+
+// A netlist: its title, its comments and its commands. The lines of its parts are numbers of nodes, and
+// its sources are read as such.
+const commentsOf = (text: string): string[] => text.split(/\r?\n/).flatMap((line, i) => (i === 0 || /^\s*[*.]/.test(line) ? [line.replace(/^[\s*]+/, '')] : (/(?<=;).*/.exec(line) ?? [])));
 
 // Two-legged parts that do nothing when both legs are on one wire, as a capacitor drawn from
 // ground to ground. A photo's reading that gives one leg twice has misread it, and checkReading()

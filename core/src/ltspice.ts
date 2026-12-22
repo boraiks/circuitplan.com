@@ -7,9 +7,9 @@
 // what a part is, and which catalog part it becomes, is decided by checkReading() as for a photo.
 
 import type { ReadNet, ReadPart, ReadPin, ReadSupply } from './reading.ts';
-import { mainsNote } from './files.ts';
 import { capacitance, spiceValue } from './values.ts';
-import { acAmplitude, dcVolts, ImportError, joinWires, keyOf, mainsSource, opampEnd, opampEnds, rotationOf, saysMains, spreadOver, supplyName, voltagesFrom } from './wires.ts';
+import type { Power } from './circuit.ts';
+import { acAmplitude, dcVolts, ImportError, joinWires, keyOf, opampEnd, opampEnds, rotationOf, sourcePower, spreadOver, supplyName, voltagesFrom } from './wires.ts';
 import type { DcSource, FileReading, Point, Segment } from './wires.ts';
 
 interface SymbolPin {
@@ -355,7 +355,7 @@ export function readLtspice(text: string, title: string, symbolFiles: Record<str
   // whatever its steady voltage, as in a netlist.
   const dc: (DcSource & { place: Placed })[] = [];
   const signals: { ref: string; plus: Point; minus: Point; what: string }[] = [];
-  let mains: string | undefined;
+  let runsOn: Power | undefined;
   for (const p of placed) {
     if (!p.def) continue;
     const role = roleOf(p.symbol, p.def);
@@ -370,7 +370,7 @@ export function readLtspice(text: string, title: string, symbolFiles: Record<str
     const ac = acAmplitude(`${value} ${p.attrs.Value2 ?? ''}`, params);
     const sweep = ac !== undefined && ac !== 0;
     const volts = role.is === 'voltage' && !sweep ? dcVolts(value) : undefined;
-    if (role.is === 'voltage') mains ??= mainsSource(value, params);
+    if (role.is === 'voltage') runsOn ??= sourcePower(value, params);
     if (volts === 0) {
       joins.join(netOf(p.at(plus)), netOf(p.at(minus)));
       notes.push(`The 0 V source ${ref} is how LTspice measures a current. On the board it is a plain wire.`);
@@ -385,7 +385,6 @@ export function readLtspice(text: string, title: string, symbolFiles: Record<str
       else if (what === 'source') flagsOut.push(`The source ${ref} has no voltage in the file, so it is shown as an open end. If it is a supply, set its voltage.`);
     }
   }
-  if (mains && !saysMains(text)) flagsOut.unshift(mainsNote(mains));
 
   // Nets, now that every join is known: their names, and the voltage of each supply.
   const root = (key: string) => joins.find(key);
@@ -552,7 +551,7 @@ export function readLtspice(text: string, title: string, symbolFiles: Record<str
   }
   if (parts.length === 0) throw new ImportError(flagsOut.length + left.length ? [...flagsOut, ...left].join(' ') : 'None of the parts in this schematic can be built.');
 
-  return { reading: { title, parts, nets, supplies }, flags: flagsOut, notes, left, size: spread.size, grounded: ground.length > 0 };
+  return { reading: { title, parts, nets, supplies }, flags: flagsOut, notes, left, size: spread.size, grounded: ground.length > 0, runsOn };
 }
 
 // Which side of a box each pin is drawn on, top to bottom and left to right.

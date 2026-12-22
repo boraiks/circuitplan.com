@@ -6,6 +6,8 @@
 // wire. Two wires that only cross are not joined: in every schematic program a crossing needs
 // a dot, and the dot is a point lying on both.
 
+import { SAFE_VOLTS } from './circuit.ts';
+import type { Power } from './circuit.ts';
 import type { Reading } from './reading.ts';
 
 export interface Point {
@@ -147,19 +149,20 @@ export function opampEnds(pins: string[]): string[] | undefined {
 }
 
 // A source at the voltage of the wall socket: a sine of 100 V or more at 50 or 60 Hz, as files
-// draw the mains (SINE(0 325 50)), or 100 V or more for an AC sweep. Gives the source's words to
-// quote. `params` are the file's .param values by name in lower case.
-export function mainsSource(spec: string, params: Map<string, string> = new Map()): string | undefined {
-  const sine = /\bsine?\s*\(([^)]*)\)/i.exec(spec);
-  if (sine) {
-    const [, amplitude, hertz] = sine[1].trim().split(/[\s,]+/);
-    const a = amount(amplitude, params);
-    const f = amount(hertz, params);
-    if (a !== undefined && Math.abs(a) >= 100 && (f === undefined || (f >= 40 && f <= 70))) return sine[0];
-  }
+// draw the mains (SINE(0 325 50)), or 100 V or more for an AC sweep. Any other sine or pulse that
+// goes over SAFE_VOLTS is too high to touch (mains.ts). Gives the source's words to quote. `params` are
+// the file's .param values by name in lower case.
+export function sourcePower(spec: string, params: Map<string, string> = new Map()): Power | undefined {
+  const quoted = (words: string) => words.replace(/\s+/g, ' ').slice(0, 40);
+  const wave = /\b(sine?|pulse)\s*\(([^)]*)\)/i.exec(spec);
+  const [one, two, three] = (wave?.[2].trim().split(/[\s,]+/) ?? []).map((w) => amount(w, params));
+  const sine = /^s/i.test(wave?.[1] ?? '');
+  if (wave && sine && two !== undefined && Math.abs(two) >= 100 && (three === undefined || (three >= 40 && three <= 70))) return { is: 'mains', words: quoted(wave[0]) };
   const ac = /\bac\s*=?\s*(\S+)/i.exec(spec);
   const a = amount(ac?.[1], params);
-  return ac && a !== undefined && Math.abs(a) >= 100 ? ac[0] : undefined;
+  if (ac && a !== undefined && Math.abs(a) >= 100) return { is: 'mains', words: quoted(ac[0]) };
+  const most = sine ? Math.abs(one ?? 0) + Math.abs(two ?? 0) : Math.max(Math.abs(one ?? 0), Math.abs(two ?? 0));
+  return wave && most > SAFE_VOLTS.dc ? { is: 'high', words: quoted(wave[0]) } : undefined;
 }
 
 // The amplitude a source has for an AC sweep ("AC 1", "ac=0.5", "AC {amp}"): 0 when "AC 0", as
@@ -176,13 +179,6 @@ function amount(word: string | undefined, params: Map<string, string>): number |
   const m = /^([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)(meg|[tgkmuµnpf])?/i.exec((name ? params.get(name[1].toLowerCase()) : word) ?? '');
   return m ? Number(m[1]) * SCALE[(m[2] ?? '').toLowerCase()] : undefined;
 }
-
-// The file's own words for mains, which import.ts finds and warns about itself: then a source at
-// mains voltage needs no second warning.
-// Words that say a schematic runs from mains or switches it: the first one in the text, if any.
-const MAINS_WORDS = /\b(mains|trans?fo?r?merless|(?:110|115|117|120|220|230|240)\s?v(?:\s?ac)?)(?![\w.])/i;
-export const mainsWord = (text: string): string | undefined => MAINS_WORDS.exec(text)?.[1];
-export const saysMains = (text: string): boolean => mainsWord(text) !== undefined;
 
 const SCALE: Record<string, number> = { '': 1, t: 1e12, g: 1e9, meg: 1e6, k: 1e3, m: 1e-3, u: 1e-6, µ: 1e-6, n: 1e-9, p: 1e-12, f: 1e-15 };
 
@@ -240,6 +236,8 @@ export interface FileReading {
   size: { width: number; height: number };
   // The file has a ground (a ground symbol, a 0 flag, node 0), whether or not a part is on it.
   grounded?: boolean;
+  // A source at mains voltage, or too high to touch.
+  runsOn?: Power;
 }
 
 // The message is written for the student to read.

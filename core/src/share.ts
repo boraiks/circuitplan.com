@@ -8,7 +8,7 @@
 import { GATES } from './catalog.ts';
 import type { Gate } from './catalog.ts';
 import { CIRCUIT_FORMAT, PART_KINDS } from './circuit.ts';
-import type { Circuit, SchematicLayout } from './circuit.ts';
+import type { Circuit, Power, SchematicLayout } from './circuit.ts';
 import { DEVICE_SYMBOLS } from './devices.ts';
 import { pack, unpack } from './pack.ts';
 import { validateCircuit } from './validate.ts';
@@ -121,6 +121,8 @@ function circuitOf(x: unknown): Circuit {
     nets: list(c.nets, MOST_PINS).map((n) => ({ name: word(object(n).name), pins: list(object(n).pins, MOST_PINS).map((p) => word(p, 80)) })),
     ...(c.terminals === undefined ? {} : { terminals: list(c.terminals, 100).map((t) => ({ name: word(object(t).name), pin: word(object(t).pin, 80) })) }),
     ...(c.layout === undefined ? {} : { layout: layoutOf(c.layout, refs) }),
+    // Not in a packed link: a circuit with it is written as JSON.
+    ...(c.runsOn === undefined ? {} : { runsOn: { is: oneOf<Power['is']>(object(c.runsOn).is, ['mains', 'high']), words: word(object(c.runsOn).words, 60) } }),
   };
 }
 

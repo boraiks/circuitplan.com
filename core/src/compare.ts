@@ -23,6 +23,7 @@ import { hasController } from './boards.ts';
 import { unlitLeds } from './checks.ts';
 import { isThreeLegged, isUnnamed, SAME_LEGS } from './devices.ts';
 import { supplyNamed } from './draw.ts';
+import { powerOf } from './mains.ts';
 import { isVoltRange, listed, saysVolts } from './naming.ts';
 import { fiveVoltOnly } from './power.ts';
 import { DOUBT_CROSSING, DOUBT_TWO_WIRES, DOUBT_UNSURE } from './reading.ts';
@@ -1101,6 +1102,9 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
       ? 'The two reads agree on every wire.'
       : `The two reads disagree on ${disagreements} wire${disagreements === 1 ? '' : 's'}; decide on ${disagreements === 1 ? 'it' : 'each one'} below.`,
   );
+  // Mains that only the other read saw is still warned about.
+  const theirs = a.runsOn || powerOf(a) ? undefined : powerOf(b);
+  const runsOn = a.runsOn ?? (theirs?.words ? theirs : undefined);
   return {
     circuit: {
       format: CIRCUIT_FORMAT,
@@ -1111,6 +1115,7 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
       ...(a.terminals ? { terminals: a.terminals } : {}),
       layout,
       ...(doubts.length ? { doubts } : {}),
+      ...(runsOn ? { runsOn } : {}),
     },
     notes: [...notes, ...main.notes.filter((n) => !notes.includes(n))],
     unclear: unclear + disagreements,

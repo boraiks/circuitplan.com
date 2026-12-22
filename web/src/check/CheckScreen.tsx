@@ -144,10 +144,12 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const missing = allMissing.filter((m) => !nears.some((d) => d.refs.some((r) => m.refs.includes(r))));
   const adapters = useMemo(() => needsAdapter(circuit, catalog), [circuit]).filter((a) => !onAdapter.includes(a.chip.id));
   const issues = useMemo(() => [...validateCircuit(circuit, catalog), ...supplyIssues(circuit, catalog)], [circuit]);
-  // A schematic that runs from mains is a danger whatever its parts are: said first, and the build
-  // waits for a second press.
+  // Mains is said by the checks. A file opened before the circuit itself kept it has it in its notes.
   const mains = (notes ?? []).find(isMainsNote);
-  const checks = useMemo((): CheckResult[] => dangersFirst([...(mains ? [{ severity: 'danger' as const, code: 'MAINS' as const, message: mains, refs: [] }] : []), ...electricalChecks(circuit, catalog)]), [circuit, mains]);
+  const checks = useMemo((): CheckResult[] => {
+    const found = electricalChecks(circuit, catalog);
+    return dangersFirst(!mains || found.some((x) => x.code === 'MAINS') ? found : [{ severity: 'danger', code: 'MAINS', message: mains, refs: [] }, ...found]);
+  }, [circuit, mains]);
   const [askKey, setAskKey] = useState<string>();
   // A part that is looked at again.
   const [againKey, setAgainKey] = useState<string>();
@@ -344,7 +346,8 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     // Danger means a part could be damaged at power on: ask once more before building.
     if (checks.some((x) => x.severity === 'danger') && !dangerOk) {
       setDangerOk(true);
-      return setBlocked(mains && !checks.some((x) => x.severity === 'danger' && x.code !== 'MAINS') ? 'Mains can kill. Build only the low-voltage part.' : 'This could damage a part when the power goes on.');
+      const first = checks[0];
+      return setBlocked(first.code === 'MAINS' || first.code === 'HIGH_VOLTAGE' ? first.message : 'This could damage a part when the power goes on.');
     }
     onBuild();
   };
