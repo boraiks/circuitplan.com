@@ -3,7 +3,9 @@
 // made before that hold the circuit as JSON, pressed ("1") or written out ("0"), and still open.
 //
 // A link can come from anyone. What is read from one is built up again field by field, within
-// limits, and goes through the Check screen like any other circuit.
+// limits, and goes through the Check screen like any other circuit. The limits only keep nonsense
+// out: they are far past what a schematic has, and may be raised but never lowered, as a link once
+// sent must open for good.
 
 import { GATES } from './catalog.ts';
 import type { Gate } from './catalog.ts';
@@ -17,9 +19,17 @@ import type { IssueCode, PinCatalog } from './validate.ts';
 const SIDES = ['left', 'right', 'top', 'bottom'] as const;
 const TURNS = [0, 90, 180, 270] as const;
 
-// Far more than a breadboard holds.
-const MOST_PARTS = 200;
-const MOST_PINS = 600;
+// Far more than a breadboard holds: a large schematic file can be shared from the Check screen.
+const MOST_PARTS = 1000;
+const MOST_SUPPLIES = 100;
+const MOST_NETS = 5000;
+const MOST_PINS = 5000;
+const MOST_NAMES = 1000;
+const MOST_VOLTS = 1e6;
+// In letters: a title, and any other text of a circuit (a ref, a value, a part number, a name).
+const MOST_TITLE = 200;
+const MOST_LETTERS = 1000;
+// And a whole link, and what it unpacks to.
 const MOST_CODE = 20_000;
 const MOST_TEXT = 200_000;
 
@@ -72,7 +82,11 @@ async function through(bytes: Uint8Array<ArrayBuffer>, pass: CompressionStream |
 type Obj = Record<string, unknown>;
 const object = (x: unknown): Obj => (typeof x === 'object' && x !== null && !Array.isArray(x) ? (x as Obj) : broken());
 const list = (x: unknown, most: number): unknown[] => (Array.isArray(x) && x.length <= most ? x : broken());
-const word = (x: unknown, most = 40): string => (typeof x === 'string' && x.length > 0 && x.length <= most && !/\p{Cc}/u.test(x) ? x : broken());
+const titleOf = (x: unknown): string => (typeof x === 'string' && x.length > 0 && x.length <= MOST_TITLE && !/\p{Cc}/u.test(x) ? x : broken());
+// Whatever it says, as it is: it is only ever shown as text.
+const word = (x: unknown, most = MOST_LETTERS): string => (typeof x === 'string' && x.length <= most ? x : broken());
+// A ref, a point and the pin's name.
+const pinOf = (x: unknown): string => word(x, 2 * MOST_LETTERS + 1);
 const number = (x: unknown, most: number): number => (typeof x === 'number' && Number.isFinite(x) && Math.abs(x) <= most ? x : broken());
 const oneOf = <T>(x: unknown, from: readonly T[]): T => (from.includes(x as T) ? (x as T) : broken());
 
@@ -115,14 +129,14 @@ function circuitOf(x: unknown): Circuit {
   const refs = new Set(parts.map((p) => p.ref));
   return {
     format: CIRCUIT_FORMAT,
-    title: word(c.title, 200),
-    supplies: list(c.supplies, 20).map((s) => ({ net: word(object(s).net), volts: number(object(s).volts, 1000) })),
+    title: titleOf(c.title),
+    supplies: list(c.supplies, MOST_SUPPLIES).map((s) => ({ net: word(object(s).net), volts: number(object(s).volts, MOST_VOLTS) })),
     parts,
-    nets: list(c.nets, MOST_PINS).map((n) => ({ name: word(object(n).name), pins: list(object(n).pins, MOST_PINS).map((p) => word(p, 80)) })),
-    ...(c.terminals === undefined ? {} : { terminals: list(c.terminals, 100).map((t) => ({ name: word(object(t).name), pin: word(object(t).pin, 80) })) }),
+    nets: list(c.nets, MOST_NETS).map((n) => ({ name: word(object(n).name), pins: list(object(n).pins, MOST_PINS).map(pinOf) })),
+    ...(c.terminals === undefined ? {} : { terminals: list(c.terminals, MOST_NAMES).map((t) => ({ name: word(object(t).name), pin: pinOf(object(t).pin) })) }),
     ...(c.layout === undefined ? {} : { layout: layoutOf(c.layout, refs) }),
     // Not in a packed link: a circuit with it is written as JSON.
-    ...(c.runsOn === undefined ? {} : { runsOn: { is: oneOf<Power['is']>(object(c.runsOn).is, ['mains', 'high']), words: word(object(c.runsOn).words, 60) } }),
+    ...(c.runsOn === undefined ? {} : { runsOn: { is: oneOf<Power['is']>(object(c.runsOn).is, ['mains', 'high']), words: word(object(c.runsOn).words) } }),
   };
 }
 

@@ -262,6 +262,42 @@ test('nonsense inside a well formed link is refused', async () => {
   for (const x of bad) await refused(pressed(x));
 });
 
+// Resistors and LEDs from one supply to ground, two parts at a time.
+const rowOf = (pairs: number): Circuit => ({
+  format: CIRCUIT_FORMAT,
+  title: 'A row of LEDs',
+  supplies: [{ net: 'VCC', volts: 5 }, { net: 'GND', volts: 0 }],
+  parts: Array.from({ length: pairs }, (_, i) => [{ ref: `R${i + 1}`, kind: 'resistor' as const, value: '330' }, { ref: `D${i + 1}`, kind: 'led' as const, value: 'red' }]).flat(),
+  nets: [
+    { name: 'VCC', pins: Array.from({ length: pairs }, (_, i) => `R${i + 1}.1`) },
+    ...Array.from({ length: pairs }, (_, i) => ({ name: `N${i + 2}`, pins: [`R${i + 1}.2`, `D${i + 1}.A`] })),
+    { name: 'GND', pins: Array.from({ length: pairs }, (_, i) => `D${i + 1}.K`) },
+  ],
+});
+
+test('a link opens with whatever a schematic can say: long names and values, high voltages, many parts', async () => {
+  const base = rowOf(1);
+  const [r, d] = base.parts;
+  const long: Circuit[] = [
+    { ...base, parts: [{ ...r, value: '330 ohm quarter watt carbon film, orange orange brown' }, d] },
+    { ...base, parts: [{ ...r, value: '' }, d] },
+    { ...base, parts: [r, d, { ref: 'U1', kind: 'ic', part: 'XR2206 MONOLITHIC FUNCTION GENERATOR WAVEFORM CHIP' }] },
+    { ...base, supplies: [{ net: 'VCC', volts: 1500 }, base.supplies[1]] },
+    { ...base, terminals: [{ name: 'OUTPUT TO THE OSCILLOSCOPE, CHANNEL ONE, PROBE TIP', pin: 'R1.2' }] },
+    { ...base, terminals: Array.from({ length: 120 }, (_, i) => ({ name: `T${i}`, pin: 'R1.2' })) },
+    rowOf(120),
+    rowOf(500),
+  ];
+  for (const c of long) {
+    assert.deepEqual(await fromShareCode(pressed(c), catalog), c);
+    assert.deepEqual(await fromShareCode(await toShareCode(c), catalog), c);
+  }
+  // Nonsense stays out.
+  await refused(pressed({ ...base, parts: [{ ...r, value: 'x'.repeat(1001) }, d] }));
+  await refused(pressed({ ...base, supplies: [{ net: 'VCC', volts: 2e6 }, base.supplies[1]] }));
+  await refused(pressed(rowOf(501)));
+});
+
 test('a drawing cannot reach into other objects', async () => {
   const text = JSON.stringify(loadFixture('first-light')).replace('"layout":{"parts":{', '"layout":{"parts":{"__proto__":{"x":1,"y":1},"constructor":{"x":1,"y":1},');
   const back = await fromShareCode(pressed(text), catalog);
