@@ -727,10 +727,13 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 @media (prefers-reduced-motion: no-preference) { .stage-step { animation: stage-step 0.3s ease-out; } }
 @keyframes stage-step { from { opacity: 0; transform: translateY(4px); } }
 /* A dog-eared sheet: the corner is cut off and its back shows as a small triangle. */
-.sheet { --ear: 34px; display: flex; flex-direction: column; border-radius: 6px; background: radial-gradient(circle, var(--dot) 1px, transparent 1.3px) 9px 9px / 18px 18px, var(--sheet); clip-path: polygon(0 0, calc(100% - var(--ear)) 0, 100% var(--ear), 100% 100%, 0 100%); }
+.sheet { --ear: 34px; scroll-margin: calc(var(--top-h) + 8px) 0 8px; display: flex; flex-direction: column; border-radius: 6px; background: radial-gradient(circle, var(--dot) 1px, transparent 1.3px) 9px 9px / 18px 18px, var(--sheet); clip-path: polygon(0 0, calc(100% - var(--ear)) 0, 100% var(--ear), 100% 100%, 0 100%); }
 .sheet::after { content: ''; position: absolute; top: 0; right: 0; width: var(--ear); height: var(--ear); background: var(--fold); border-bottom-left-radius: 6px; }
 .sheet-drawing { position: relative; flex: 1; min-height: 0; padding: 28px 44px 0; overflow: hidden; }
 .sheet-scan { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--accent); box-shadow: 0 0 18px 6px rgba(14, 122, 98, 0.3); }
+/* A long one scrolls, so that the button under it stays on the sheet. */
+.sheet-error { flex: none; padding: 0 18px; text-align: center; }
+.sheet-error p { display: inline-block; max-width: 100%; max-height: 82px; margin: 8px 0 0; padding: 8px 14px; border-radius: 10px; background: var(--error-soft); color: var(--error); font-size: 15px; line-height: 1.4; text-align: left; overflow-y: auto; vertical-align: top; }
 .sheet-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; padding: 18px 18px 24px; }
 .sheet-go { display: inline-flex; align-items: center; gap: 11px; border: 0; border-radius: 999px; background: var(--accent); color: var(--on-accent); padding: 11px 22px; font-size: 16px; font-weight: 600; }
 .sheet-hint { border: 0; background: none; padding: 4px; font-size: 15px; color: var(--text-2); }

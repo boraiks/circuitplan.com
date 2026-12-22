@@ -214,6 +214,12 @@ export function App({ saved }: { saved: Work | null }) {
     else window.scrollTo(0, scrolledTo());
   }, [screen, route.part]);
 
+  // A message about a file or a link that couldn't be opened is about that try: it is gone once
+  // the student has moved on to another screen, and doesn't come back with the start page.
+  useEffect(() => {
+    if (screen !== 'start' && screen !== 'snap' && screen !== 'paste') setImageError('');
+  }, [screen]);
+
   const openExample = (example: Circuit) => {
     forgetStep(example);
     openCircuit(asExample(example), null);

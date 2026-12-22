@@ -1,4 +1,4 @@
-import { Suspense, useRef } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import type { ReactNode, Ref } from 'react';
 import { lazily } from './lazily.ts';
 import { OPEN_ACCEPT, useFileDrop } from './read/drop.ts';
@@ -6,9 +6,11 @@ import { OPEN_ACCEPT, useFileDrop } from './read/drop.ts';
 // Phones get a camera button; on a computer it would only open the same file picker.
 const touch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
-interface Props {
+export interface Props {
   onFiles: (files: File[]) => void;
   onDraw: () => void;
+  // Why the last file, picture or link did not open.
+  error: string;
 }
 
 // The drawing on the paper and the board building it need the catalog and the 3D (PaperToBoardLive),
@@ -24,10 +26,15 @@ export function PaperToBoard(props: Props) {
 }
 
 // Left: a sheet of paper, which is also where your own schematic goes. Right: the board.
-export function Stage({ onFiles, onDraw, drawing, board, box }: Props & { drawing?: ReactNode; board?: ReactNode; box?: Ref<HTMLDivElement> }) {
+export function Stage({ onFiles, onDraw, error, drawing, board, box }: Props & { drawing?: ReactNode; board?: ReactNode; box?: Ref<HTMLDivElement> }) {
   const camera = useRef<HTMLInputElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const drop = useFileDrop(onFiles);
+  // A picture pasted from further down the page: the sheet comes back into view, with what it says.
+  const sheet = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error) sheet.current?.scrollIntoView({ block: 'nearest' });
+  }, [error]);
 
   const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = [...(e.target.files ?? [])];
@@ -38,9 +45,14 @@ export function Stage({ onFiles, onDraw, drawing, board, box }: Props & { drawin
   return (
     <div className="stage" ref={box}>
       <div className="sheet-wrap">
-      <div className={`sheet${drop.over ? ' over' : ''}`} {...drop.handlers}>
+      <div ref={sheet} className={`sheet${drop.over ? ' over' : ''}`} {...drop.handlers}>
         <div className="sheet-drawing" aria-hidden="true">
           {drawing}
+        </div>
+        {/* Right above the button just pressed. The drawing gives up the room, so nothing else moves.
+            Always there, as a screen reader says what appears in it. */}
+        <div className="sheet-error" role="alert">
+          {error && <p>{error}</p>}
         </div>
         <div className="sheet-actions">
           <button className="sheet-go" onClick={() => (touch ? camera : picker).current?.click()}>

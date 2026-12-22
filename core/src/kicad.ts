@@ -20,7 +20,7 @@ import type { DcSource, FileReading, Point, Segment } from './wires.ts';
 type Sx = string | Sx[];
 
 const UNREADABLE = "This .kicad_sch file couldn't be read.";
-export const KICAD5 = 'This is a schematic from KiCad 5 or older. Open it in a newer KiCad, save it, and open the .kicad_sch it makes.';
+export const KICAD5 = 'This is from KiCad 5 or older. Save it in a newer KiCad and open that.';
 
 export function parseSexpr(text: string): Sx {
   const stack: Sx[][] = [[]];

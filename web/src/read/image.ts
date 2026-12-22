@@ -64,7 +64,7 @@ export async function forReading(image: PreparedImage): Promise<Blob> {
 }
 
 export async function prepareImage(file: Blob): Promise<PreparedImage> {
-  if (!file.type.startsWith('image/')) throw new ImageError('That file is not an image. Use a photo or a screenshot (JPG, PNG or WebP), or an LTspice (.asc), KiCad (.kicad_sch) or SPICE netlist (.cir, .net, .sp) file.');
+  if (!file.type.startsWith('image/')) throw new ImageError('That file is not a picture or a schematic. Try a photo or a screenshot.');
   if (file.size > MAX_BYTES) throw new ImageError('That image is over 30 MB. Try a smaller photo or a screenshot.');
 
   let bitmap: ImageBitmap;
@@ -73,7 +73,7 @@ export async function prepareImage(file: Blob): Promise<PreparedImage> {
   } catch {
     throw new ImageError(
       /hei[cf]/i.test(file.type)
-        ? "HEIC photos can't be opened in this browser. Take a screenshot of the photo, or set the camera to JPG (Most Compatible)."
+        ? "This browser can't open HEIC photos. Take a screenshot of it and open that."
         : "That image couldn't be opened. Try a JPG or PNG.",
     );
   }
@@ -81,7 +81,7 @@ export async function prepareImage(file: Blob): Promise<PreparedImage> {
   const { width, height } = bitmap;
   if (Math.min(width, height) < MIN_SIDE) {
     bitmap.close();
-    throw new ImageError('That image is too small to read. Use a photo or a screenshot of at least a few hundred pixels.');
+    throw new ImageError('That image is too small to read. Try a bigger one.');
   }
   const scale = Math.min(1, MAX_SIDE / Math.max(width, height));
   const w = Math.round(width * scale);

@@ -42,7 +42,7 @@ export function importSchematic(files: OpenedFile[], catalog: Catalog): ReadingR
   // KiCad 5 and older saved .sch files, which a newer KiCad turns into .kicad_sch.
   if (main.length === 0 && files.some((f) => /\.sch$/i.test(f.name) && /^\uFEFF?\s*EESchema/.test(f.text))) throw new ImportError(KICAD5);
   if (main.length === 0 && spice.length === 0) {
-    throw new ImportError(files.some((f) => /\.asy$/i.test(f.name)) ? 'An .asy file is only a symbol. Open it together with the .asc schematic that uses it.' : 'Open an LTspice .asc, a KiCad .kicad_sch or a SPICE netlist (.cir, .net or .sp).');
+    throw new ImportError(files.some((f) => /\.asy$/i.test(f.name)) ? 'An .asy file is only a symbol. Open it with the .asc that uses it.' : 'Open an LTspice .asc, a KiCad .kicad_sch or a SPICE netlist (.cir, .net or .sp).');
   }
   if (main.length > 1) throw new ImportError('Open one schematic at a time.');
   const [file] = main;

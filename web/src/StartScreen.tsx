@@ -41,12 +41,7 @@ export function StartScreen({ onExample, onFiles, onDraw, onHow, onParts, imageE
             Your lab schematic becomes a <span className="nowrap">step-by-step</span> breadboard guide that never guesses a pin.
           </p>
         </div>
-        <PaperToBoard onFiles={onFiles} onDraw={onDraw} />
-        {imageError && (
-          <div className="field-error" role="alert">
-            {imageError}
-          </div>
-        )}
+        <PaperToBoard onFiles={onFiles} onDraw={onDraw} error={imageError} />
         <div className="try">
           <span>Or try</span>
           {examples.map((e) => (

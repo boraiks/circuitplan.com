@@ -283,13 +283,13 @@ type Leg = { node: string; pin: ReadPin };
 
 export function readSpice(files: SpiceFile[], stem: string): FileReading {
   const kicadPcb = files.find((f) => isNetlistFile(f.name) && /^\s*\(export\b/.test(f.text));
-  if (kicadPcb) throw new ImportError('This is a KiCad netlist for a circuit board, not a SPICE netlist. Open the .kicad_sch schematic instead.');
+  if (kicadPcb) throw new ImportError('This netlist is for a circuit board. Open the .kicad_sch schematic instead.');
   const parsed = files.map((f) => ({ file: f, parsed: parse(f.text, isNetlistFile(f.name)) }));
   const mains = parsed.filter((p) => isNetlistFile(p.file.name) && p.parsed.cards.length);
   if (mains.length === 0) {
-    if (!files.some((f) => isNetlistFile(f.name))) throw new ImportError('A model file (.lib, .sub, .mod) holds only models. Open it together with the netlist (.cir, .net or .sp) that uses it.');
+    if (!files.some((f) => isNetlistFile(f.name))) throw new ImportError('This file holds only models. Open it together with the netlist that uses it.');
     // A netlist file can hold nothing but models too, as one that an LTspice schematic includes.
-    if (parsed.some((p) => p.parsed.subckts.length || p.parsed.models.size)) throw new ImportError('This file holds only models (.subckt or .model), no circuit. Open it together with the netlist that uses it.');
+    if (parsed.some((p) => p.parsed.subckts.length || p.parsed.models.size)) throw new ImportError('This file holds only models. Open it together with the netlist that uses it.');
     throw new ImportError("This doesn't look like a SPICE netlist: there are no parts in it.");
   }
   if (mains.length > 1) throw new ImportError('Open one netlist at a time, with any model files it needs.');
