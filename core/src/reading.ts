@@ -10,7 +10,7 @@
 import { bandsValue } from './bands.ts';
 import { CIRCUIT_FORMAT, GENERIC_PINS, PART_KINDS } from './circuit.ts';
 import type { Circuit, Doubt, Net, Part, PartKind, SchematicLayout, Supply } from './circuit.ts';
-import { drawnAs, GATES } from './catalog.ts';
+import { drawnAs } from './catalog.ts';
 import type { Catalog, CatalogEntry, CatalogPin, Gate, PinType } from './catalog.ts';
 import { isPower } from './chip-units.ts';
 import { isUnnamed, resolveDevices, symbolOf } from './devices.ts';
@@ -24,8 +24,6 @@ import { regulatorBox } from './stand-in.ts';
 import { groupSymbols, isGateName } from './symbols.ts';
 import type { DrawnUnit } from './symbols.ts';
 import { capacitorValue, DECIMAL_COMMA, parseValue, resistorValue, UNIT } from './values.ts';
-
-export const READING_FORMAT = 'circuitplan/reading@0';
 
 export type Side = 'left' | 'right' | 'top' | 'bottom';
 

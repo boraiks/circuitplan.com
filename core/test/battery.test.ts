@@ -5,7 +5,7 @@ import { createCatalog } from '../src/catalog.ts';
 import type { Circuit } from '../src/circuit.ts';
 import { electricalChecks } from '../src/checks.ts';
 import { emptyCircuit, stillToDo } from '../src/draw.ts';
-import { addPart, connectPins, connectSupply, disconnectPin, nameWire, splitNet } from '../src/edit.ts';
+import { addPart, connectPins, connectSupply, nameWire, splitNet } from '../src/edit.ts';
 import { placeCircuit } from '../src/place.ts';
 import { checkReading } from '../src/reading.ts';
 import type { Reading } from '../src/reading.ts';

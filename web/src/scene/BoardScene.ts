@@ -1302,10 +1302,6 @@ export class BoardScene {
     return this.kit.canvasTexture(w, h, draw);
   }
 
-  private printedLabel(text: string, width: number, height: number, color: string, materials: THREE.MeshStandardMaterial[]): THREE.Mesh {
-    return this.kit.printedLabel(text, width, height, color, materials);
-  }
-
   private mat(color: number, opts: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
     return this.kit.mat(color, opts);
   }
@@ -1627,8 +1623,8 @@ export class BoardScene {
     };
     const [a, pinA, maleA] = end(j.from);
     const [b, pinB, maleB] = end(j.to);
-    const [ax, ay, az] = [a.x, a.y, a.z];
-    const [bx, by, bz] = [b.x, b.y, b.z];
+    const [ax, az] = [a.x, a.z];
+    const [bx, bz] = [b.x, b.z];
     const len = Math.hypot(bx - ax, bz - az);
     const out = Math.min(0.35, len / 5);
     const under: Obstacle[] = [];

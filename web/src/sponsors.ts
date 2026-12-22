@@ -3,8 +3,6 @@
 // A logo is a file in web/public/sponsors/, served from circuitplan.com, so showing it tells the
 // sponsor nothing about who is looking. A sponsor's link opens in a new tab and sends no referrer.
 
-import { SOURCE_URL } from './repo.ts';
-
 export interface Sponsor {
   name: string;
   // Their site, https only.

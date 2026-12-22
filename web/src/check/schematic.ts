@@ -1723,7 +1723,6 @@ function drawWith(circuit: Circuit, catalog: Catalog, drawn: boolean, { power = 
   }
   for (const g of parts) if (g.chip) g.labels = chipLabels(g);
   const pinAt = new Map(parts.flatMap((g) => g.pins.map((p) => [p.id, p] as const)));
-  const boxes = parts.map((g) => g.box);
   const supplyOf = new Map(circuit.supplies.map((s) => [s.net, s]));
 
   const wires: Wire[] = [];
