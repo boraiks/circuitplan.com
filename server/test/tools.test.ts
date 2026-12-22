@@ -253,6 +253,16 @@ test('plan_breadboard leaves out a drawing the site could not read, and keeps th
   assert.equal(opened.layout, undefined);
 });
 
+test('plan_breadboard gives a link that opens whatever the title says', async () => {
+  for (const title of ['Fig 3\n\tLED test', 'x'.repeat(260), '🎛️ '.repeat(80), '"<b>" 100% #1 / + & ?', '\u0000']) {
+    const circuit = { ...LED({ a: 'D1.A', k: 'D1.K' }), title };
+    const plan = await call('plan_breadboard', { circuit });
+    const opened = await fromShareCode(/#\/c\/(.+)$/.exec(plan.link)![1], library.catalog);
+    assert.deepEqual([opened.parts, opened.nets, opened.supplies], [circuit.parts, circuit.nets, circuit.supplies]);
+    assert.ok(opened.title.length > 0 && opened.title.length <= 200);
+  }
+});
+
 test('plan_breadboard takes no circuit with issues or doubts', async () => {
   assert.match(await refused('plan_breadboard', { circuit: circuitOf('ne555-blinker') }), /still has a doubt/);
   assert.match(await refused('plan_breadboard', { circuit: LED({ a: 'D1.A', k: 'D1.X' }) }), /issues to fix first.*D1 has no pin "X"/);

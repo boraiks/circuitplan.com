@@ -133,13 +133,14 @@ export async function handleLink(request: Request, { db, catalog, take, now = ne
   // Only a circuit that opens is kept, written again the way this version writes it, so that a
   // circuit shared from an older page gets the same link.
   let circuit;
+  let plain;
   try {
     circuit = await fromShareCode(code, await catalog());
+    plain = await toShareCode(circuit);
   } catch {
     return answer({ error: 'broken' }, 400);
   }
   if (!(await take())) return answer({ error: 'limit' }, 429);
-  const plain = await toShareCode(circuit);
   await ready(db);
   const long = await nameOf(plain);
   for (let size = SHORTEST; size <= LONGEST; size++) {

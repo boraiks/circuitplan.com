@@ -12,6 +12,7 @@ import type { Gate } from './catalog.ts';
 import { CIRCUIT_FORMAT, PART_KINDS } from './circuit.ts';
 import type { Circuit, Power, SchematicLayout } from './circuit.ts';
 import { DEVICE_SYMBOLS } from './devices.ts';
+import { text as oneLine } from './naming.ts';
 import { pack, unpack } from './pack.ts';
 import { validateCircuit } from './validate.ts';
 import type { IssueCode, PinCatalog } from './validate.ts';
@@ -145,34 +146,59 @@ function circuitOf(x: unknown): Circuit {
 // Doubts stay behind: a circuit is shared once they are settled. So does where things were in the
 // photo, which isn't sent.
 //
-// A packed link is read back before it is given out, and must hold the circuit as a link written
-// as JSON would: if it doesn't, the link is written as JSON.
+// No link is given out that wouldn't open. Each is opened here first, as whoever gets it will, and
+// must hold this circuit: a packed one, or else one written as JSON, which has room for longer text.
+// A title is cut to what a link takes. Nothing else is ever changed: only a drawing no link can hold
+// is left out, and is made afresh where the link is opened. A circuit that is nonsense or far too big
+// gets no link, but a ShareError that says so to the student.
 export async function toShareCode(circuit: Circuit): Promise<string> {
   const { doubts: _, ...settled } = circuit;
-  if (settled.layout) settled.layout = { ...settled.layout, seen: undefined };
-  const text = JSON.stringify(settled);
-  try {
-    const plain = circuitOf(JSON.parse(text));
-    const code = `2${pack(plain)}`;
-    if (same(circuitOf(unpack(code.slice(1))), plain)) return code;
-  } catch {
-    // Written as JSON below.
+  const whole = { ...settled, title: fitTitle(settled.title), ...(settled.layout ? { layout: { ...settled.layout, seen: undefined } } : {}) };
+  const { layout, ...undrawn } = whole;
+  for (const sent of layout ? [whole, undrawn] : [undrawn]) {
+    const text = JSON.stringify(sent);
+    for (const write of [packed, pressed, written]) {
+      try {
+        const code = await write(text);
+        if (same(await open(code, NO_CATALOG), circuitOf(JSON.parse(text)))) return code;
+      } catch {
+        // The next way, if there is one.
+      }
+    }
   }
-  // Ending in a letter or a digit: chats, markdown and social sites leave a - or _ at the end of a
-  // link they find in a text out of the link. Spaces after the circuit, which change nothing in it,
-  // move the end.
+  throw new ShareError("This circuit can't be shared yet.");
+}
+
+// Checked without the parts catalog, which is the stricter way: what opens like this opens whatever
+// parts the site has by then.
+const NO_CATALOG: PinCatalog = { pins: () => undefined };
+
+// Whole letters only, never half an emoji. One with a tab or a new line in it, kept from before those
+// were cleaned where text comes in, is cleaned here.
+function fitTitle(title: string): string {
+  let fit = '';
+  for (const letter of /\p{Cc}/u.test(title) ? oneLine(title) : title) {
+    if (fit.length + letter.length > MOST_TITLE) break;
+    fit += letter;
+  }
+  return fit || 'Your circuit';
+}
+
+const packed = (text: string): string => `2${pack(circuitOf(JSON.parse(text)))}`;
+const written = (text: string): Promise<string> => endingWell(text, async (bytes) => `0${toBase64Url(bytes)}`);
+// A browser without CompressionStream fails here, and the circuit is written out.
+const pressed = (text: string): Promise<string> => endingWell(text, async (bytes) => `1${toBase64Url(await through(bytes, new CompressionStream('deflate-raw'), Infinity))}`);
+
+// Ending in a letter or a digit: chats, markdown and social sites leave a - or _ at the end of a
+// link they find in a text out of the link. Spaces after the circuit, which change nothing in it,
+// move the end.
+async function endingWell(text: string, write: (bytes: Uint8Array<ArrayBuffer>) => Promise<string>): Promise<string> {
   let code = '';
   for (let spaces = 0; spaces < 16; spaces++) {
-    code = await press(text + ' '.repeat(spaces));
+    code = await write(new TextEncoder().encode(text + ' '.repeat(spaces)));
     if (/[A-Za-z0-9]$/.test(code)) break;
   }
   return code;
-}
-
-async function press(text: string): Promise<string> {
-  const bytes = new TextEncoder().encode(text);
-  if (typeof CompressionStream === 'undefined') return `0${toBase64Url(bytes)}`;
-  return `1${toBase64Url(await through(bytes, new CompressionStream('deflate-raw'), Infinity))}`;
 }
 
 // The same fields with the same values, in any order.

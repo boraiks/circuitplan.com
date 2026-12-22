@@ -20,7 +20,7 @@ import type { Placement } from '../core/src/place.ts';
 import { READING_PROMPT, READING_SCHEMA } from '../core/src/reading-prompt.ts';
 import { checkReading, ReadingError } from '../core/src/reading.ts';
 import type { ReadingResult } from '../core/src/reading.ts';
-import { fromShareCode, toShareCode } from '../core/src/share.ts';
+import { toShareCode } from '../core/src/share.ts';
 import { buildSteps } from '../core/src/steps.ts';
 import type { BuildStep, KitItem } from '../core/src/steps.ts';
 import { supplyIssues, validateCircuit } from '../core/src/validate.ts';
@@ -561,21 +561,14 @@ function rowsSaid(lettering: Lettering, given: boolean): string {
   return `No "lettering" was given, so it is assumed. ${said} Boards are lettered both ways, and on the other kind these names point to the mirror image of the layout: ask the user whether row a or row j is at the top of theirs, and if it is j, plan again with "lettering": "j-top".`;
 }
 
-// The link that opens the circuit on the site, with flat wires if the board has them. The site
-// reads a link carefully and turns away any it can't; then the drawing of the schematic is left
-// out, and it is drawn afresh.
-async function linkTo(circuit: Circuit, site: string, catalog: Catalog, flat = false): Promise<string | undefined> {
-  const { layout: _, ...plain } = circuit;
-  for (const c of circuit.layout ? [circuit, plain] : [plain]) {
-    try {
-      const code = await toShareCode(c);
-      await fromShareCode(code, catalog);
-      return `${site}/#/c/${code}${flat ? '/flat' : ''}`;
-    } catch {
-      // Try without the drawing.
-    }
+// The link that opens the circuit on the site, with flat wires if the board has them; none if no
+// link can hold it (share.ts).
+async function linkTo(circuit: Circuit, site: string, flat = false): Promise<string | undefined> {
+  try {
+    return `${site}/#/c/${await toShareCode(circuit)}${flat ? '/flat' : ''}`;
+  } catch {
+    return undefined;
   }
-  return undefined;
 }
 
 async function planBreadboard(args: Obj, { library: { catalog }, site }: ToolContext) {
@@ -600,7 +593,7 @@ async function planBreadboard(args: Obj, { library: { catalog }, site }: ToolCon
   if (wrong.length) refuse(`The layout did not pass its second check: ${wrong[0].message}`);
   const steps = buildSteps(circuit, catalog, placement, undefined, lettering);
   const hole = (h: Hole) => printedHole(h, lettering);
-  const link = await linkTo(circuit, site, catalog, flat);
+  const link = await linkTo(circuit, site, flat);
   return {
     title: circuit.title,
     board: placement.board.name,

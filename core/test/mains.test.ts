@@ -163,10 +163,11 @@ test('a file, a link to it and its steps say the same', async () => {
     const { circuit: long } = importSchematic([{ name: 'lamp.cir', text: `${line}\nR1 a b 1k\nR2 b 0 1k\n.end\n` }], catalog);
     assert.equal(powerOf(await fromShareCode(await toShareCode(long), catalog))?.is, 'mains');
   }
-  // A link without it is as it was, and one that says nonsense is turned away.
+  // A link without it is as it was. One that says nonsense is not given out, and is turned away.
   assert.equal((await toShareCode(circuit()))[0], '2');
-  const odd = await toShareCode({ ...circuit(), runsOn: { is: 'steam', words: 'x' } } as unknown as Circuit);
-  await assert.rejects(fromShareCode(odd, catalog));
+  const odd = { ...circuit(), runsOn: { is: 'steam', words: 'x' } } as unknown as Circuit;
+  await assert.rejects(toShareCode(odd));
+  await assert.rejects(fromShareCode(`0${Buffer.from(JSON.stringify(odd)).toString('base64url')}`, catalog));
 });
 
 test('files: a relay that could switch mains is not mains, a high source is too high, places on the sheet are not volts', () => {
