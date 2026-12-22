@@ -2,8 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CIRCUIT_FORMAT } from '../../core/src/circuit.ts';
 import type { Circuit, Doubt, Part } from '../../core/src/circuit.ts';
+import { createCatalog } from '../../core/src/catalog.ts';
 import { DOUBT_STRONG_ONLY } from '../../core/src/compare.ts';
+import { missingChips } from '../../core/src/stand-in.ts';
+import { loadCatalogEntries, loadFixture } from '../../core/test/helpers.ts';
 import { countOf, coveredByCard, forPartCards, mayBeMisread, questionsOf, readQuestions, refOf } from '../src/check/asks.ts';
+import { asExample } from '../src/check/cards.ts';
+import { EXAMPLES } from '../src/examples.ts';
 
 const wire: Doubt = { pins: ['C1.2', 'C4.1'], note: DOUBT_STRONG_ONLY };
 const turn: Doubt = { pins: ['D1.A', 'D1.K'], note: 'The two reads saw D1 the other way round.', turn: true };
@@ -122,4 +127,16 @@ test('what was found carries a word about misreading only while there is somethi
   assert.equal(mayBeMisread({ aiRead: true, found: 0, open: 3 }), false);
   assert.equal(mayBeMisread({ aiRead: true, found: 2, open: 0 }), false);
   assert.equal(mayBeMisread({ aiRead: false, found: 2, open: 3 }), false);
+});
+
+test('one of our own circuits is opened with nothing to ask, its wires as it has them', () => {
+  const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
+  const asked = (c: Circuit) => questionsOf(c.doubts ?? [], readQuestions(c, []), missingChips(c, catalog)).map((q) => q.kind);
+  for (const { file } of EXAMPLES) {
+    const { doubts: _, ...circuit } = loadFixture(file);
+    assert.deepEqual(asExample(loadFixture(file)), circuit, file);
+    assert.deepEqual(asked(asExample(loadFixture(file))), [], file);
+  }
+  // The blinker has a wire in doubt, to try the reading's question with.
+  assert.deepEqual(asked(loadFixture('ne555-blinker')), ['wire']);
 });

@@ -40,6 +40,10 @@ export function cardSays({ dangers, warnings, issues, armed, unchecked }: Found)
   return { tone: dangers.length ? 'danger' : 'warning', line: said.join(', '), ...(armed && dangers.length ? { full: `Danger: ${shortly(dangers[0])}${more}` } : {}) };
 }
 
+// Whether there is a schematic to compare the parts with, one by one. There is none for one of our own
+// circuits, nor for one someone else sent: those open on the last card, with all there is to say.
+export const toCompare = ({ example, shared }: { example?: boolean; shared?: boolean }): boolean => !example && !shared;
+
 export interface Everything<C, I, U> {
   checks: C[];
   issues: I[];
@@ -47,7 +51,7 @@ export interface Everything<C, I, U> {
   // How many questions about the reading are open, and how many parts of a file were left out.
   questions: number;
   leftOut: number;
-  // Every part is checked, or the rest are skipped.
+  // Every part is checked, or the rest are skipped, or there is nothing to compare them with.
   end: boolean;
 }
 

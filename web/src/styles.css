@@ -428,6 +428,10 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .ask-done-head strong { display: block; font-size: 19px; line-height: 1.25; }
 .ask-done-head span { font-size: 14px; color: var(--text-2); }
 .ask-done .finish-track { stroke: var(--accent-line); }
+/* With no parts to have checked, what was found is all it says, as big as the line it has otherwise. */
+.ask-done-head[data-alone] :is(.card-says, div > span) { font-size: 19px; font-weight: 600; line-height: 1.25; }
+.ask-done-head[data-alone] div > span { color: var(--text); }
+.ask-done-head[data-alone] .says-full { font-size: 16px; }
 /* What the checks found, on a card: a tap brings it into view above the card. Its line is as high as
    "No mistakes found." and easier to hit than it looks. */
 .card-says { position: relative; padding: 0; border: 0; background: none; color: var(--text); font-size: 14px; line-height: inherit; font-weight: 600; text-align: left; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }

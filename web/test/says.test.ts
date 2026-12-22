@@ -12,7 +12,7 @@ import { notChecked } from '../../core/src/findings.ts';
 import { supplyIssues, validateCircuit } from '../../core/src/validate.ts';
 import { loadCatalogEntries } from '../../core/test/helpers.ts';
 import { questionsOf, readQuestions } from '../src/check/asks.ts';
-import { cardSays, flaggedBy, saidNow, shortly } from '../src/check/says.ts';
+import { cardSays, flaggedBy, saidNow, shortly, toCompare } from '../src/check/says.ts';
 
 const LED = 'D1 has no resistor. Add one in series.';
 const MAINS = 'Mains can kill ("230V AC"). Keep it off the breadboard.';
@@ -89,6 +89,18 @@ test('from the first part on everything found is said; what stops the build and 
   // R1 stops the build: it is not said to be unchecked as well, nor is the whole circuit yet.
   assert.deepEqual(saidNow({ ...some, questions: 0, leftOut: 0, end: true }), { checks: some.checks, issues: some.issues, unchecked: [{ ref: 'D2' }] });
   assert.deepEqual(saidNow({ ...some, issues: [], questions: 0, leftOut: 0, end: true }).unchecked, some.unchecked);
+});
+
+test('a photo or a file has its parts compared; a link and an example open at the end, with all there is to say', () => {
+  assert.equal(toCompare({ example: false }), true);
+  assert.equal(toCompare({ example: false, shared: false }), true);
+  assert.equal(toCompare({ example: false, shared: true }), false);
+  assert.equal(toCompare({ example: true }), false);
+  // As the screen opens: no part checked, nothing skipped.
+  const opened = (from: { example?: boolean; shared?: boolean }) => saidNow({ ...some, issues: [], questions: 0, leftOut: 0, end: !toCompare(from) });
+  assert.deepEqual(opened({ shared: true }), { checks: some.checks, issues: [], unchecked: some.unchecked });
+  assert.deepEqual(opened({ example: true }), opened({ shared: true }));
+  assert.deepEqual(opened({}), { ...nothing, checks: some.checks });
 });
 
 test('nothing is said of the design while the reading is still asked about, or a part of the file is missing', () => {

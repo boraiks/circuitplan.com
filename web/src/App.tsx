@@ -21,7 +21,7 @@ import { has3D } from './scene/has3d.ts';
 import { Stages } from './Stages.tsx';
 import { currentRoute, scrolledTo, useRoute } from './route.ts';
 import type { Screen } from './route.ts';
-import { forPartCards } from './check/cards.ts';
+import { asExample, forPartCards } from './check/cards.ts';
 import { keepAnswer, keepDrawing, keepGiven, keepPhoto, keepWires, keepWork, keptDrawing, keptPhoto } from './work.ts';
 import type { Goal, Work } from './work.ts';
 
@@ -221,7 +221,7 @@ export function App({ saved }: { saved: Work | null }) {
 
   const openExample = (example: Circuit) => {
     forgetStep(example);
-    openCircuit(example, null);
+    openCircuit(asExample(example), null);
     counted('example');
     go({ screen: 'check' });
   };

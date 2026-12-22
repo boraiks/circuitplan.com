@@ -11,8 +11,6 @@ interface Props {
   at: number;
   done: number;
   total: number;
-  // Whether there is a schematic to compare it with.
-  compare: boolean;
   // A board, an Arduino or an ESP32, most of whose pins have no wire.
   board?: boolean;
   onSame: () => void;
@@ -81,7 +79,7 @@ const PinTag = ({ p }: { p: PinWords }) => (
 );
 
 // One part at a time, ringed in both pictures: is it the same on the student's schematic?
-export function AskCard({ name, pins, at, done, total, compare, board, onSame, onFix, onBack, found, onFound }: Props) {
+export function AskCard({ name, pins, at, done, total, board, onSame, onFix, onBack, found, onFound }: Props) {
   // On a keyboard: Enter when it is the same, F to fix it. Not while typing; on a button, Enter
   // presses that button instead.
   useEffect(() => {
@@ -99,7 +97,7 @@ export function AskCard({ name, pins, at, done, total, compare, board, onSame, o
   return (
     <div className="ask" role="group" aria-label="One part at a time">
       <div className="ask-head">
-        <span>{compare ? 'Same on your schematic?' : 'One part at a time'}</span>
+        <span>Same on your schematic?</span>
         <span className="ask-at">
           {onBack && <BackButton onBack={onBack} />}
           {at + 1} of {total}
@@ -116,7 +114,7 @@ export function AskCard({ name, pins, at, done, total, compare, board, onSame, o
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M3 8.6L6.4 12L13 4.6" />
           </svg>
-          {compare ? 'Same as mine' : 'Looks right'}
+          Same as mine
         </button>
         <button className="btn" title="F" onClick={onFix}>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">

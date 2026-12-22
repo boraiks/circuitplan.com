@@ -30,7 +30,7 @@ import { Questions } from './Questions.tsx';
 import { WireIcon } from './PartIcon.tsx';
 import { PartSteps, PhotoSheet } from './PhotoSheet.tsx';
 import type { Look, Photo } from './PhotoSheet.tsx';
-import { cardSays, flaggedBy, saidNow } from './says.ts';
+import { cardSays, flaggedBy, saidNow, toCompare } from './says.ts';
 import { ringReach } from './schematic.ts';
 import type { PartGeo } from './schematic.ts';
 import { Schematic } from './Schematic.tsx';
@@ -51,7 +51,7 @@ interface Props {
   // The parts found the same as on the schematic, each with what it was joined to then.
   same: Record<string, string>;
   onSame: (same: Record<string, string>) => void;
-  // One of our own circuits: there is no schematic to compare it with.
+  // One of our own circuits.
   example?: boolean;
   // What the reading step changed or couldn't use, and whether it was the demo reader.
   notes?: string[];
@@ -101,6 +101,7 @@ const VIEWS: { id: Views; label: string }[] = [
 export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, example, notes, demo, shared, file, left, onReading, goal = 'build', onGoal, aiRead = false }: Props) {
   // Only to have the schematic checked: what only matters on a breadboard waits for Build.
   const check = goal === 'check';
+  const compare = toCompare({ example, shared });
   const [views, setViews] = useState<Views>('both');
   const [dangerOk, setDangerOk] = useState(false);
   const [blocked, setBlocked] = useState('');
@@ -179,13 +180,13 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const waiting = questions.length > 0 || leftOut.length > 0 || (!check && ((separate.length > 1 && !both) || adapters.length > 0));
   // Checking only, the parts are confirmed one by one where they were read by AI: nothing else can
   // be misread.
-  const asked = waiting || selection || joining || adding || (check && !aiRead) || (skipped && !check) ? undefined : (pieces.find((g) => g.key === againKey) ?? open.find((g) => g.key === askKey) ?? open[0]);
+  const asked = waiting || selection || joining || adding || !compare || (check && !aiRead) || (skipped && !check) ? undefined : (pieces.find((g) => g.key === againKey) ?? open.find((g) => g.key === askKey) ?? open[0]);
   // The part a question is about is shown like one asked about.
   const questionRef = question && refOf(question);
   const turningKey = questionRef ? pieces.find((g) => g.part.ref === questionRef)?.key : undefined;
   // The one before it, or the last one when all are done.
   const before = pieces[(asked ? pieces.indexOf(asked) : pieces.length) - 1];
-  const goBack = skipped ? () => setSkipped(false) : before && (() => setAgainKey(before.key));
+  const goBack = !compare ? undefined : skipped ? () => setSkipped(false) : before && (() => setAgainKey(before.key));
   const markSame = (g: PartGeo, c = circuit) => {
     onSame({ ...same, [g.key]: stateOf(g, c) });
     const at = open.indexOf(g);
@@ -212,6 +213,8 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     ed.setFixing(g.key);
   };
   const allSame = !waiting && open.length === 0 && pieces.length > 0;
+  // No part is asked about any more.
+  const end = !compare || allSame || skipped;
   // The tick is drawn once, when the last part is done: not for a circuit that was done already.
   const celebrated = useRef(allSame);
   useEffect(() => {
@@ -285,8 +288,8 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const main = useRef<HTMLElement>(null);
   const below = asked ? 'question' : selection ? selection.kind : joining ? 'wire' : adding ? undefined : question?.key;
   // A part, or a wire's start, picked after another is a new card: the old one, gone, would measure 0.
-  // The card once every part is checked, or the rest are skipped: what the checks found goes above it.
-  const done = !check && !waiting && !selection && !joining && !adding && !asked && pieces.length > 0 && (allSame || skipped);
+  // The card at the end: what the checks found goes above it.
+  const done = !check && !waiting && !selection && !joining && !adding && !asked && pieces.length > 0 && end;
   const card = done ? 'done' : below && `${below} ${ed.part?.ref ?? ''} ${joining?.from ?? ''}`;
   useLayoutEffect(() => {
     const el = card && main.current?.querySelector<HTMLElement>('.ask, .ask-done, .editor');
@@ -348,7 +351,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   // stops the build and what could not be checked come when every part is done or Build is pressed.
   // While the reading is still asked about, nothing of it is (says.ts).
   const unchecked = useMemo(() => notChecked(circuit, catalog, issues), [circuit, issues]);
-  const said = saidNow({ checks, issues, unchecked, questions: questions.length, leftOut: leftOut.length, end: allSame || skipped || !!blocked });
+  const said = saidNow({ checks, issues, unchecked, questions: questions.length, leftOut: leftOut.length, end: end || !!blocked });
 
   // The button asks for a second press, with the danger in sight: on the card where that is fixed over
   // the page, and in the list where the card is above it in the panel.
@@ -363,7 +366,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
 
   // `skip`: with parts still to check, what was found is said on the card first, and the button on it
   // builds.
-  const build = (skip = !allSame && !skipped) => {
+  const build = (skip = !end) => {
     if (questions.length) return setBlocked('Answer the question first.');
     if (leftOut.length) return setBlocked('Add what was left out first, or choose to build without it.');
     if (skip && (checks.length || issues.length)) {
@@ -443,8 +446,8 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   const buildButton = (onCard: boolean) => (
     <div style={{ flex: 1 }}>
       {blocked && !onCard && <div className="field-error">{blocked}</div>}
-      <button className={armed ? 'btn sure' : allSame && !asked ? 'btn next' : 'btn skip'} style={{ width: '100%' }} onClick={() => build()}>
-        {armed ? 'Yes, build it anyway' : allSame || skipped ? 'Build it' : 'Skip and build'}
+      <button className={armed ? 'btn sure' : (allSame || (!compare && !waiting)) && !asked ? 'btn next' : 'btn skip'} style={{ width: '100%' }} onClick={() => build()}>
+        {armed ? 'Yes, build it anyway' : end ? 'Build it' : 'Skip and build'}
       </button>
     </div>
   );
@@ -617,14 +620,14 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
         ))}
 
         {asked ? (
-          <AskCard name={nameOf(asked)} pins={textOf(asked)} at={pieces.indexOf(asked)} done={pieces.length - open.length} total={pieces.length} compare={!example} board={!!asked.part.part && catalog.entry(asked.part.part)?.family === 'controller'} onSame={() => markSame(asked)} onFix={() => fix(asked)} onBack={goBack} found={saidOnCards} onFound={() => showFound()} />
+          <AskCard name={nameOf(asked)} pins={textOf(asked)} at={pieces.indexOf(asked)} done={pieces.length - open.length} total={pieces.length} board={!!asked.part.part && catalog.entry(asked.part.part)?.family === 'controller'} onSame={() => markSame(asked)} onFix={() => fix(asked)} onBack={goBack} found={saidOnCards} onFound={() => showFound()} />
         ) : (
           done && (
             <div className="ask-done" role="status">
-              <div className="ask-done-head">
+              <div className="ask-done-head" data-alone={compare ? undefined : ''}>
                 {allSame && <FinishTick still={celebrated.current} />}
                 <div>
-                  <strong>{!allSame ? `${pieces.length - open.length} of ${pieces.length} parts checked` : pieces.length === 1 ? 'Checked' : `All ${pieces.length} parts checked`}</strong>
+                  {compare && <strong>{!allSame ? `${pieces.length - open.length} of ${pieces.length} parts checked` : pieces.length === 1 ? 'Checked' : `All ${pieces.length} parts checked`}</strong>}
                   <SaysLine says={says} onShow={() => showFound()} />
                 </div>
                 {goBack && <BackButton onBack={goBack} />}

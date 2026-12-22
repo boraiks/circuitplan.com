@@ -12,3 +12,7 @@ export function forPartCards(c: Circuit): Circuit {
   const doubts = c.doubts?.filter((d) => !aboutPart(d));
   return doubts?.length === c.doubts?.length ? c : { ...c, doubts: doubts?.length ? doubts : undefined };
 }
+
+// One of our own circuits as it is opened: there is no schematic behind it to ask about, so its wires are
+// as it has them.
+export const asExample = ({ doubts: _, ...circuit }: Circuit): Circuit => circuit;
