@@ -15,6 +15,7 @@ import { supplyIssues, validateCircuit } from '../../../core/src/validate.ts';
 import { catalog } from '../data.ts';
 import { FinishTick } from '../FinishTick.tsx';
 import { isUpright } from '../phone.ts';
+import { ShareButton } from '../ShareButton.tsx';
 import { AddPart } from './AddPart.tsx';
 import type { NewPart } from './AddPart.tsx';
 import { AskCard, BackButton, SaysLine } from './AskCard.tsx';
@@ -28,7 +29,7 @@ import { Questions } from './Questions.tsx';
 import { WireIcon } from './PartIcon.tsx';
 import { PartSteps, PhotoSheet } from './PhotoSheet.tsx';
 import type { Look, Photo } from './PhotoSheet.tsx';
-import { cardSays, flaggedBy, saidNow, toCompare } from './says.ts';
+import { cardSays, flaggedBy, saidNow, settled, toCompare } from './says.ts';
 import { ringReach } from './schematic.ts';
 import type { PartGeo } from './schematic.ts';
 import { Schematic } from './Schematic.tsx';
@@ -64,6 +65,8 @@ interface Props {
   onReading?: (change: { notes?: string[]; left?: string[] }) => void;
   // It was read by AI, from a photo or a pasted answer: a finding may come from a misreading.
   aiRead?: boolean;
+  // Whether it can be shared as it is now, for the menu of a phone, which has the button there.
+  onSharable?: (sharable: boolean) => void;
 }
 
 const NUMBER: Record<number, string> = { 2: 'Two', 3: 'Three', 4: 'Four' };
@@ -93,7 +96,7 @@ const VIEWS: { id: Views; label: string }[] = [
   { id: 'photo', label: 'Photo' },
 ];
 
-export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, example, notes, demo, shared, file, left, onReading, aiRead = false }: Props) {
+export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, example, notes, demo, shared, file, left, onReading, aiRead = false, onSharable }: Props) {
   const compare = toCompare({ example, shared });
   const [views, setViews] = useState<Views>('both');
   const [dangerOk, setDangerOk] = useState(false);
@@ -338,6 +341,9 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   // While the reading is still asked about, nothing of it is (says.ts).
   const unchecked = useMemo(() => notChecked(circuit, catalog, issues), [circuit, issues]);
   const said = saidNow({ checks, issues, unchecked, questions: questions.length, leftOut: leftOut.length, end: end || !!blocked });
+
+  const sharable = pieces.length > 0 && settled({ questions: questions.length, leftOut: leftOut.length });
+  useEffect(() => onSharable?.(sharable), [sharable, onSharable]);
 
   // The button asks for a second press, with the danger in sight: on the card where that is fixed over
   // the page, and in the list where the card is above it in the panel.
@@ -673,7 +679,12 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           </div>
         )}
 
-        {!editing && <div className="actions">{buildButton(false)}</div>}
+        {!editing && (
+          <div className="actions check-actions">
+            {buildButton(false)}
+            {sharable && <ShareButton circuit={circuit} community={false} />}
+          </div>
+        )}
       </section>
     </main>
   );

@@ -9,10 +9,11 @@ import { CIRCUIT_FORMAT } from '../../core/src/circuit.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
 import { splitNet } from '../../core/src/edit.ts';
 import { notChecked } from '../../core/src/findings.ts';
+import { fromShareCode, toShareCode } from '../../core/src/share.ts';
 import { supplyIssues, validateCircuit } from '../../core/src/validate.ts';
 import { loadCatalogEntries } from '../../core/test/helpers.ts';
 import { questionsOf, readQuestions } from '../src/check/asks.ts';
-import { CALLED, cardSays, flaggedBy, saidNow, shortly, toCompare } from '../src/check/says.ts';
+import { CALLED, cardSays, flaggedBy, saidNow, settled, shortly, toCompare } from '../src/check/says.ts';
 
 const LED = 'D1 has no resistor. Add one in series.';
 const MAINS = 'Mains can kill ("230V AC"). Keep it off the breadboard.';
@@ -108,6 +109,16 @@ test('nothing is said of the design while the reading is still asked about, or a
     assert.deepEqual(saidNow({ ...some, questions: 1, leftOut: 0, end }), nothing);
     assert.deepEqual(saidNow({ ...some, questions: 0, leftOut: 1, end }), nothing);
   }
+});
+
+test('a circuit is shared only once nothing about its reading is open, as a link does not keep that', async () => {
+  assert.equal(settled({ questions: 0, leftOut: 0 }), true);
+  assert.equal(settled({ questions: 1, leftOut: 0 }), false);
+  assert.equal(settled({ questions: 0, leftOut: 1 }), false);
+  // What a link keeps of a circuit with a wire in doubt: the wire, and not that it is in doubt.
+  const opened = await fromShareCode(await toShareCode(charger), createCatalog(loadCatalogEntries(), { minReviews: 2 }));
+  assert.equal(opened.doubts, undefined);
+  assert.deepEqual(opened.nets.map((n) => n.pins.length), charger.nets.map((n) => n.pins.length));
 });
 
 // A battery charger as read from a photo: one read alone saw a wire from the battery's plus to the low

@@ -17,8 +17,9 @@ const hasSheet = () => 'share' in navigator && window.matchMedia('(pointer: coar
 type Sent = 'copied' | 'shared' | 'by-hand';
 
 // A link that opens this circuit. The circuit is in the long link itself; the short one is kept on
-// the site's server, only once the student shares it. Then it can be posted to the community too.
-function useShare(circuit: Circuit) {
+// the site's server, only once the student shares it. Then it can be posted to the community too, but
+// not from the Check screen, where it may still have mistakes in it.
+function useShare(circuit: Circuit, community: boolean) {
   // The long link is made ahead, because a browser only copies right on the click. The short one is
   // asked for on the click, and copied when it comes.
   const [code, setCode] = useState('');
@@ -72,7 +73,7 @@ function useShare(circuit: Circuit) {
     setSent(done ? 'copied' : 'by-hand');
   };
 
-  const box = sent && <SharePanel key={code} circuit={circuit} code={code} link={shown} sent={sent} onClose={() => setSent(undefined)} />;
+  const box = sent && <SharePanel key={code} circuit={circuit} code={code} link={shown} sent={sent} community={community} onClose={() => setSent(undefined)} />;
   return { share, box, ready: !!code, copied };
 }
 
@@ -85,7 +86,7 @@ const WHY: Record<string, string> = {
 };
 
 // The link, and a way to put the circuit on the community page.
-function SharePanel({ circuit, code, link, sent, onClose }: { circuit: Circuit; code: string; link: string; sent: Sent; onClose: () => void }) {
+function SharePanel({ circuit, code, link, sent, community, onClose }: { circuit: Circuit; code: string; link: string; sent: Sent; community: boolean; onClose: () => void }) {
   const [step, setStep] = useState<'link' | 'form' | 'posting' | 'posted'>('link');
   const [title, setTitle] = useState(circuit.title);
   const [topics, setTopics] = useState<Topic[]>(() => topicsFor(circuit, catalog));
@@ -121,7 +122,7 @@ function SharePanel({ circuit, code, link, sent, onClose }: { circuit: Circuit; 
         </button>
       </div>
       <input readOnly value={posted || link} aria-label="Link" autoFocus={sent === 'by-hand'} onFocus={(e) => e.target.select()} />
-      {step === 'link' && (
+      {step === 'link' && community && (
         <button className="share-post" onClick={() => setStep('form')}>
           Post it in the community
         </button>
@@ -171,8 +172,8 @@ export const ShareIcon = ({ done }: { done: boolean }) => (
   </svg>
 );
 
-export function ShareButton({ circuit }: { circuit: Circuit }) {
-  const { share, box, ready, copied } = useShare(circuit);
+export function ShareButton({ circuit, community = true }: { circuit: Circuit; community?: boolean }) {
+  const { share, box, ready, copied } = useShare(circuit, community);
   return (
     <div className="share">
       <button className="share-button" onClick={share} disabled={!ready} title="A link that opens this circuit">
@@ -185,8 +186,8 @@ export function ShareButton({ circuit }: { circuit: Circuit }) {
 }
 
 // The same in a phone's menu, where a finger on the board can't press it by accident.
-export function ShareItem({ circuit }: { circuit: Circuit }) {
-  const { share, box, ready, copied } = useShare(circuit);
+export function ShareItem({ circuit, community = true }: { circuit: Circuit; community?: boolean }) {
+  const { share, box, ready, copied } = useShare(circuit, community);
   return (
     <>
       <button className="menu-item" onClick={share} disabled={!ready}>

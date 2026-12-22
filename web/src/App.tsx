@@ -95,6 +95,8 @@ export function App({ saved }: { saved: Work | null }) {
   const [passed, setPassed] = useState(saved?.passed ?? false);
   const [reading, setReading] = useState<Work['reading']>(saved?.reading ?? null);
   const [same, setSame] = useState<Record<string, string>>(saved?.same ?? {});
+  // The Check screen asks nothing more about it: it can be shared from there.
+  const [sharable, setSharable] = useState(false);
   const [photo, setPhoto] = useState<PreparedImage | null>(keptPhoto);
   const [imageError, setImageError] = useState('');
   const opening = useRef(0);
@@ -313,7 +315,7 @@ export function App({ saved }: { saved: Work | null }) {
         <Menu
           at={screen === 'start' || screen === 'draw' || screen === 'community' ? screen : screen === 'parts' || screen === 'part' ? 'parts' : undefined}
           circuit={circuit?.parts.length && screen !== 'check' && screen !== 'draw' && screen !== 'build' ? circuit.title : undefined}
-          building={circuit && screen === 'build' ? circuit : undefined}
+          sharing={circuit && (screen === 'build' || (screen === 'check' && sharable)) ? { circuit, community: screen === 'build' } : undefined}
           onCircuit={() => go({ screen: ready ? 'build' : before })}
           onNew={openStart}
           onDraw={openDrawing}
@@ -427,6 +429,7 @@ export function App({ saved }: { saved: Work | null }) {
             onReading={(change) => setReading((r) => r && { ...r, ...change })}
             onBuild={openBuild}
             aiRead={!!reading && !reading.shared && !reading.file && !reading.drawn}
+            onSharable={setSharable}
           />
         ) : screen === 'draw' ? (
           <DrawScreen circuit={circuit} onChange={changeCircuit} onBuild={openBuild} />

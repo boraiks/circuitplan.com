@@ -325,6 +325,11 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .sch .sch-flag[data-group='warning'] { fill: var(--unsure); }
 /* Over the list of what was found, while a photo may still be misread. */
 .misread { margin: 0; font-size: 12px; color: var(--text-2); }
+/* Share beside the build button, its link opening above the two. */
+.check-actions { position: relative; align-items: flex-end; }
+.check-actions .share { position: static; }
+.check-actions .share-button { padding: 10px 14px 10px 11px; }
+.check-actions .share-panel { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 2; }
 .sch :is(.sch-part, .sch-hitable) :is(path, polyline, circle), .sch .sch-dot { transition: stroke 0.25s, fill 0.25s; }
 @media (prefers-reduced-motion: reduce) { .sch :is(.sch-part, .sch-hitable) :is(path, polyline, circle), .sch .sch-dot { transition: none; } }
 
@@ -1455,7 +1460,7 @@ html:has(.menu[open]) { overflow: hidden; }
   .todo-row > * { flex: none; }
 
   /* A step is one screen: what to do with a picture of the part, where it goes, then the buttons. */
-  .main.build .share { display: none; }
+  .main:is(.build, .check) .share { display: none; }
   .main.build .views { top: 10px; bottom: auto; left: 10px; }
   /* Away from the thumb on Next. */
   .main.build .fast { top: 10px; bottom: auto; right: 10px; width: 46px; height: 46px; }

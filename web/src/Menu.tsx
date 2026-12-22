@@ -10,7 +10,7 @@ import { Logo } from './Logo.tsx';
 import { lazily } from './lazily.ts';
 import { ThemeItem } from './ThemeButton.tsx';
 
-// Sharing is offered while a circuit is built, and loads with it.
+// Sharing is offered while a circuit is checked or built, and loads with it.
 const ShareItem = lazily(() => import('./ShareButton.tsx').then((m) => m.ShareItem));
 
 const icon = { width: 14, height: 14, viewBox: '0 0 14 14', 'aria-hidden': true, fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
@@ -60,8 +60,9 @@ interface Props {
   at?: 'start' | 'draw' | 'parts' | 'community';
   // The circuit being worked on, while another page is open.
   circuit?: string;
-  // The circuit being built, while its board is on screen.
-  building?: Circuit;
+  // The circuit on screen, while it is checked or built and can be shared; and whether it can be posted
+  // to the community from there.
+  sharing?: { circuit: Circuit; community: boolean };
   onCircuit: () => void;
   onNew: () => void;
   onDraw: () => void;
@@ -70,7 +71,7 @@ interface Props {
   onCommunity: () => void;
 }
 
-export function Menu({ at, circuit, building, onCircuit, onNew, onDraw, onHow, onParts, onCommunity }: Props) {
+export function Menu({ at, circuit, sharing, onCircuit, onNew, onDraw, onHow, onParts, onCommunity }: Props) {
   const drawer = useRef<HTMLDialogElement>(null);
   const close = () => drawer.current?.close();
   const item = (mark: ReactNode, text: ReactNode, open: () => void, current = false) => (
@@ -115,9 +116,9 @@ export function Menu({ at, circuit, building, onCircuit, onNew, onDraw, onHow, o
                 </>,
                 onCircuit,
               )}
-            {building && (
+            {sharing && (
               <Suspense fallback={null}>
-                <ShareItem circuit={building} />
+                <ShareItem circuit={sharing.circuit} community={sharing.community} />
               </Suspense>
             )}
             {item(<NewIcon />, 'New schematic', onNew, at === 'start')}

@@ -58,13 +58,17 @@ export interface Everything<C, I, U> {
   end: boolean;
 }
 
+// Whether the reading is settled: no question about it is open, and no part of the file is missing. A link
+// keeps neither, so whoever opened it would take the circuit as it is: only a settled one is shared.
+export const settled = ({ questions, leftOut }: { questions: number; leftOut: number }): boolean => questions === 0 && leftOut === 0;
+
 // What is said now of all there is. While the reading itself is still asked about, nothing: a danger may
 // rest on the very wire the question is about, and nobody builds before it is answered. From the first
 // part's card on, everything the checks found. What stops the build, and what could not be checked, waits
 // for the end. A part that stops the build is not said to be unchecked as well; and that the circuit as a
 // whole is, which may only be a battery's missing voltage, once nothing stops it.
 export function saidNow<C, I extends { ref?: string }, U extends { ref?: string }>({ checks, issues, unchecked, questions, leftOut, end }: Everything<C, I, U>): { checks: C[]; issues: I[]; unchecked: U[] } {
-  if (questions || leftOut) return { checks: [], issues: [], unchecked: [] };
+  if (!settled({ questions, leftOut })) return { checks: [], issues: [], unchecked: [] };
   if (!end) return { checks, issues: [], unchecked: [] };
   return { checks, issues, unchecked: unchecked.filter((u) => (u.ref ? !issues.some((i) => i.ref === u.ref) : !issues.length)) };
 }
