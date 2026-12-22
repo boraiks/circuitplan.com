@@ -769,3 +769,28 @@ test('a display whose wires all go to ends no 7-segment display has is an instru
   // One wire to a segment, and it is a display.
   assert.ok(counter(['a', 'COM']).circuit.parts.some((p) => p.ref === 'U2'));
 });
+
+test('a tab, a new line or anything else that prints nothing never gets from a reading into the circuit', () => {
+  const odd = (s: string) => `\u0007${s.slice(0, 1)}${s.slice(1)}\r\n\tof lab\u0085two\u0000`;
+  const read = checkReading(
+    {
+      title: 'Fig 3\n\tLED\u000btest',
+      parts: [
+        { ref: 'R\t1', kind: 'resistor', value: '330\n', x: 200, y: 300 },
+        { ref: 'D1\n', kind: 'led', value: 'red\t', x: 500, y: 300 },
+        { ref: 'D2', kind: 'zener', value: odd('5V1'), x: 500, y: 600 },
+        { ref: 'U1', kind: 'ic', partNumber: odd('XR2206'), x: 800, y: 300 },
+      ],
+      nets: [
+        { label: '+5V\n', pins: [{ ref: 'R 1', number: 1 }, { ref: 'U1', number: 4 }] },
+        { label: odd('OUT'), pins: [{ ref: 'R1', number: 2 }, { ref: 'D1', label: 'A\t' }, { ref: 'D2', label: '\nK' }] },
+        { label: 'GND', pins: [{ ref: 'D1', label: 'K' }, { ref: 'D2', label: 'A' }], marks: [odd('scope')] },
+      ],
+      supplies: [{ label: '+5V\n', volts: 5 }],
+    } as unknown as Reading,
+    catalog,
+  ).circuit;
+  assert.doesNotMatch(JSON.stringify(read, (_, v) => (typeof v === 'string' ? v.replace(/\p{Cc}/gu, 'CONTROL') : v)), /CONTROL/);
+  assert.equal(read.title, 'Fig 3 LED test');
+  assert.deepEqual(read.parts.map((p) => p.ref), ['R1', 'D1', 'D2', 'U1']);
+});

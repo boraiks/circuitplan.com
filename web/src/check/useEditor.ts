@@ -7,6 +7,7 @@ import { NEEDS_VALUE } from '../../../core/src/validate.ts';
 import { wouldShortSupplies } from '../../../core/src/checks.ts';
 import { pinInFull, pinsInWords } from '../../../core/src/describe.ts';
 import { connectPins, connectSupply, setSupplyVolts, voltsName } from '../../../core/src/edit.ts';
+import { text } from '../../../core/src/naming.ts';
 import { catalog } from '../data.ts';
 import { joinTouching, keepSwaps, moveParts, swapsIn } from './arrange.ts';
 import { parseVolts, valueProblem } from './value.ts';
@@ -203,7 +204,7 @@ export function useEditor({ circuit, onChange, drawn = false, tidy, onShown, onW
   const hasValue = part && part.kind !== 'led' && (part.kind !== 'ic' || family === 'potentiometer');
   // The circuit with the value that was typed, or nothing if it can't be used.
   const withValue = (): Circuit | undefined => {
-    const value = draft.trim();
+    const value = text(draft);
     if (!part || !hasValue || value === (part.value ?? '')) return circuit;
     const problem = valueProblem(part.kind, value, entry);
     if (problem) return void setError(problem);

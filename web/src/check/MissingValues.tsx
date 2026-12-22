@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Circuit } from '../../../core/src/circuit.ts';
+import { text as cleaned } from '../../../core/src/naming.ts';
 import type { Issue } from '../../../core/src/validate.ts';
 import { catalog } from '../data.ts';
 import { valueProblem } from './value.ts';
@@ -97,7 +98,7 @@ function ValueRow({ circuit, partRef, done, field, onValue, onNext, onTyping }: 
 
   // Keeps what was typed if it can be used; says what is wrong if it can't.
   const keep = (): boolean => {
-    const value = text.trim();
+    const value = cleaned(text);
     if (value === (part.value ?? '')) return done;
     if (!value) return false;
     const problem = valueProblem(part.kind, value, entry);

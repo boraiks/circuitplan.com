@@ -13,7 +13,7 @@ import { CIRCUIT_FORMAT, PART_KINDS } from '../core/src/circuit.ts';
 import type { Circuit, Doubt, PartKind } from '../core/src/circuit.ts';
 import { askUnusual } from '../core/src/compare.ts';
 import { ImportError, importSchematic, LARGEST_FILE } from '../core/src/import.ts';
-import { matchPart } from '../core/src/naming.ts';
+import { matchPart, text as cleaned } from '../core/src/naming.ts';
 import { isModelFile, isNetlistFile } from '../core/src/spice.ts';
 import { placeCircuit, PlacementError } from '../core/src/place.ts';
 import type { Placement } from '../core/src/place.ts';
@@ -404,9 +404,9 @@ const MOST_PINS = 600;
 
 function text(x: unknown, what: string, most = 80): string {
   if (typeof x === 'number' && Number.isFinite(x)) return String(x);
-  if (typeof x !== 'string' || !x.trim()) return refuse(`${what} must be text.`);
+  if (typeof x !== 'string' || !cleaned(x)) return refuse(`${what} must be text.`);
   if (x.length > most) return refuse(`${what} is too long.`);
-  return x.trim();
+  return cleaned(x);
 }
 
 function list(x: unknown, what: string, most: number): unknown[] {
@@ -473,7 +473,7 @@ function circuitFrom(raw: unknown): Circuit {
   });
   return {
     format: CIRCUIT_FORMAT,
-    title: typeof c.title === 'string' && c.title.trim() ? c.title.trim().slice(0, 200) : 'My circuit',
+    title: cleaned(c.title).slice(0, 200) || 'My circuit',
     supplies,
     parts,
     nets,

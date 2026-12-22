@@ -4,7 +4,9 @@
 import type { Catalog, CatalogEntry, CatalogPin } from './catalog.ts';
 
 export const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-export const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+// A piece of text from a file, a reading or a field, as one line: a tab, a new line or any other
+// character that prints nothing is a space.
+export const text = (v: unknown) => (typeof v === 'string' ? v.replace(/\p{Cc}+/gu, ' ').trim() : '');
 export const normRef = (v: unknown) => text(v).toUpperCase().replace(/\s+/g, '');
 // "-" at the end is part of the name ("IN-", "V-"); anywhere else it only separates.
 export const normCode = (v: string) =>
