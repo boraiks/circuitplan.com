@@ -4,7 +4,7 @@ import type { Circuit } from '../../core/src/circuit.ts';
 import { toShareCode } from '../../core/src/share.ts';
 import { MAX_TOPICS, TITLE_LENGTH, TOPICS, titleOf } from '../../server/protocol.ts';
 import type { Topic } from '../../server/protocol.ts';
-import { postCircuit, topicsFor } from './community.ts';
+import { postCircuit, topicsFor } from './community/community.ts';
 import { catalog } from './data.ts';
 import { copyTextLater } from './read/clipboard.ts';
 import { linkTo } from './route.ts';

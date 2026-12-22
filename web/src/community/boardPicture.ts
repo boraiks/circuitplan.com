@@ -2,13 +2,13 @@
 // them one after another, and each picture is kept for the rest of the visit: a live 3D view per
 // card would be far too heavy, and a browser allows only a few at once. Nothing is sent anywhere.
 
-import type { Lettering } from '../../core/src/board.ts';
-import type { Circuit } from '../../core/src/circuit.ts';
-import { askFor, prepare } from './data.ts';
-import type { Laid, Prepared } from './data.ts';
-import type { BoardScene } from './scene/BoardScene.ts';
-import { has3D } from './scene/has3d.ts';
-import { keptLettering } from './work.ts';
+import type { Lettering } from '../../../core/src/board.ts';
+import type { Circuit } from '../../../core/src/circuit.ts';
+import { askFor, prepare } from '../data.ts';
+import type { Laid, Prepared } from '../data.ts';
+import type { BoardScene } from '../scene/BoardScene.ts';
+import { has3D } from '../scene/has3d.ts';
+import { keptLettering } from '../work.ts';
 
 // The picture's size on the page, about a card's, drawn sharp on a fine screen.
 const WIDTH = 360;
@@ -24,7 +24,7 @@ let flat: Worker | null | undefined;
 function flatLaid(circuit: Circuit): Promise<Prepared | null> {
   if (flat === undefined) {
     try {
-      flat = new Worker(new URL('./build/layout.worker.ts', import.meta.url), { type: 'module' });
+      flat = new Worker(new URL('../build/layout.worker.ts', import.meta.url), { type: 'module' });
     } catch {
       flat = null;
     }
@@ -53,7 +53,7 @@ async function paint(circuit: Circuit, lettering: Lettering | undefined): Promis
     return null;
   }
   if (!painter) {
-    const { BoardScene } = await import('./scene/BoardScene.ts');
+    const { BoardScene } = await import('../scene/BoardScene.ts');
     const host = document.createElement('div');
     host.setAttribute('aria-hidden', 'true');
     host.style.cssText = `position: fixed; left: -10000px; top: 0; width: ${WIDTH}px; height: ${HEIGHT}px; pointer-events: none;`;

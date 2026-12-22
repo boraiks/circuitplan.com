@@ -32,7 +32,7 @@ const SnapScreen = lazily(() => import('./read/SnapScreen.tsx').then((m) => m.Sn
 const BuildScreen = lazily(() => import('./build/BuildScreen.tsx').then((m) => m.BuildScreen));
 const PartRoute = lazily(() => import('./parts/PartRoute.tsx').then((m) => m.PartRoute));
 const PartsCatalog = lazily(() => import('./parts/PartsCatalog.tsx').then((m) => m.PartsCatalog));
-const CommunityPage = lazily(() => import('./CommunityPage.tsx').then((m) => m.CommunityPage));
+const CommunityPage = lazily(() => import('./community/CommunityPage.tsx').then((m) => m.CommunityPage));
 const ReviewScreen = lazily(() => import('./ReviewScreen.tsx').then((m) => m.ReviewScreen));
 const SCREENS = [CheckScreen, SnapScreen, BuildScreen, DrawScreen, PartsCatalog, PartRoute, CommunityPage];
 

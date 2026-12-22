@@ -1,10 +1,10 @@
 // The site's server keeps the circuits people post (server/links.ts). Here: posting one, reading
 // them a page at a time, and what a circuit is about by its parts.
 
-import type { Catalog, CatalogEntry } from '../../core/src/catalog.ts';
-import type { Circuit, Part } from '../../core/src/circuit.ts';
-import type { CommunityAnswer, LinkAnswer, MarkAnswer, MarkRequest, Sort, Topic } from '../../server/protocol.ts';
-import { MAX_TOPICS } from '../../server/protocol.ts';
+import type { Catalog, CatalogEntry } from '../../../core/src/catalog.ts';
+import type { Circuit, Part } from '../../../core/src/circuit.ts';
+import type { CommunityAnswer, LinkAnswer, MarkAnswer, MarkRequest, Sort, Topic } from '../../../server/protocol.ts';
+import { MAX_TOPICS } from '../../../server/protocol.ts';
 
 // In milliseconds.
 const WAIT = 8000;

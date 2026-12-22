@@ -6,19 +6,19 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
-import type { Circuit } from '../../core/src/circuit.ts';
-import { fromShareCode } from '../../core/src/share.ts';
-import { TOPICS } from '../../server/protocol.ts';
-import type { Counts, Posted, Sort, Topic } from '../../server/protocol.ts';
+import type { Circuit } from '../../../core/src/circuit.ts';
+import { fromShareCode } from '../../../core/src/share.ts';
+import { TOPICS } from '../../../server/protocol.ts';
+import type { Counts, Posted, Sort, Topic } from '../../../server/protocol.ts';
 import { boardPicture, letGo } from './boardPicture.ts';
-import { MiniSchematic } from './check/MiniSchematic.tsx';
-import { LitLogo } from './Logo.tsx';
-import { Icon } from './parts/KindIcon.tsx';
+import { MiniSchematic } from '../check/MiniSchematic.tsx';
+import { LitLogo } from '../Logo.tsx';
+import { Icon } from '../parts/KindIcon.tsx';
 import { communityPage, isMarked, markCircuit, partsLine, unmarkCircuit } from './community.ts';
-import { catalog } from './data.ts';
-import { copyText } from './read/clipboard.ts';
-import { has3D } from './scene/has3d.ts';
-import { ShareIcon } from './ShareButton.tsx';
+import { catalog } from '../data.ts';
+import { copyText } from '../read/clipboard.ts';
+import { has3D } from '../scene/has3d.ts';
+import { ShareIcon } from '../ShareButton.tsx';
 import { useSwipe } from './swipe.ts';
 
 

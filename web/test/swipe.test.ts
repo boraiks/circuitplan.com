@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FAR, REACH, SLOP, strokeAxis, strokeShift, strokeTurns } from '../src/swipe.ts';
+import { FAR, REACH, SLOP, strokeAxis, strokeShift, strokeTurns } from '../src/community/swipe.ts';
 
 test('a stroke is sideways or up and down only once it has gone past the slop', () => {
   assert.equal(strokeAxis(SLOP - 2, 1), undefined);

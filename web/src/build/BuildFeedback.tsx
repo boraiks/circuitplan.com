@@ -12,7 +12,7 @@ import type { Circuit } from '../../../core/src/circuit.ts';
 import { toShareCode } from '../../../core/src/share.ts';
 import { SOURCE_URL, TO_GITHUB } from '../Footer.tsx';
 import { GitHubStar } from '../GitHubStar.tsx';
-import { markCircuit } from '../community.ts';
+import { markCircuit } from '../community/community.ts';
 import { copyText } from '../read/clipboard.ts';
 import { rowsDown } from './RailPicker.tsx';
 import { linkTo } from '../route.ts';
