@@ -1429,6 +1429,7 @@ html:has(.menu[open]) { overflow: hidden; }
 .todo-text strong { font-size: 15px; color: var(--accent-text); }
 /* Whole, but with something the checks found: how much, and a tap shows it. */
 .main .todo[data-ready][data-found='danger'] { background: var(--error-soft); color: var(--error); }
+.main .todo[data-ready][data-found='unchecked'] { border-color: var(--line); background: var(--bg); color: var(--text-2); }
 .main .todo[data-ready][data-found='warning'] { background: var(--warn-soft); color: var(--warn-text); }
 .todo .todo-found { display: flex; flex-direction: column; align-items: flex-start; width: 100%; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font-size: 13px; line-height: 1.35; text-align: left; white-space: normal; }
 .todo-found strong { font-size: 15px; }

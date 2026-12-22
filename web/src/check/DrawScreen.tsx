@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { electricalChecks } from '../../../core/src/checks.ts';
+import { isPowered, notChecked } from '../../../core/src/findings.ts';
 import type { Circuit } from '../../../core/src/circuit.ts';
 import { emptyCircuit, stillToDo, withoutIdleSupplies } from '../../../core/src/draw.ts';
 import type { ToDo } from '../../../core/src/draw.ts';
@@ -16,7 +17,7 @@ import { FindingList } from './Findings.tsx';
 import { byNumber, kindInWords } from './PartEditor.tsx';
 import type { Paper } from './paper.ts';
 import { PartIcon, WireIcon } from './PartIcon.tsx';
-import { cardSays } from './says.ts';
+import { cardSays, flaggedBy, wholeSays } from './says.ts';
 import { drawSchematic } from './schematic.ts';
 import type { Pt } from './schematic.ts';
 import { Schematic } from './Schematic.tsx';
@@ -87,6 +88,8 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
   // Half of a circuit always looks wrong. What could burn a part is said at once.
   const every = useMemo(() => electricalChecks(circuit, catalog).sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'danger' ? -1 : 1)), [circuit]);
   const checks = every.filter((x) => x.severity === 'danger' || todo.length === 0);
+  // What they could not look at is said once the drawing is whole, as on the Check screen's last card.
+  const unchecked = useMemo(() => (todo.length === 0 ? notChecked(circuit, catalog, []) : []), [circuit, todo]);
   const empty = circuit.parts.length === 0;
   const plus = circuit.supplies.some((s) => s.volts > 0);
   const volts = plus ? ed.volts : [...new Set([...USUAL_VOLTS, ...ed.volts])].sort((a, b) => b - a);
@@ -252,9 +255,11 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
   // listed right above the card, which goes on saying how many there are.
   const armed = dangerOk && checks.some((x) => x.severity === 'danger');
   const dangers = checks.filter((x) => x.severity === 'danger').map((x) => x.message);
-  const says = cardSays({ dangers, warnings: checks.length - dangers.length, issues: 0 });
+  const says = cardSays({ dangers, warnings: checks.length - dangers.length, issues: 0, unchecked: unchecked.length });
+  const anything = checks.length + unchecked.length > 0;
+  const whole = wholeSays(isPowered(circuit, catalog));
   const showFound = () => panel.current?.querySelector('.checks li')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  const listed = isPhone() ? todo : todo.slice(0, MOST_TODO);
+  const shownTodo = isPhone() ? todo : todo.slice(0, MOST_TODO);
   const phone = isPhone();
   const hint =
     joining ? ed.wiringHint
@@ -318,6 +323,7 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
             connecting={!!joining}
             connectFrom={joining?.from}
             asked={ringed && drawing.parts.find((g) => g.part.ref === ringed)?.key}
+            flagged={flaggedBy(checks)}
             badges={ed.partPins.length === 2 && ed.partPins.every((p) => !p.name) ? ed.partPins.map((p) => p.pin) : undefined}
             onSelect={select}
             onPickPin={pickPin}
@@ -381,13 +387,13 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
           list
         )}
 
-        {!editing && checks.length > 0 && <FindingList checks={checks} onPick={(ref) => select({ kind: 'part', ref })} />}
+        {!editing && anything && <FindingList checks={checks} unchecked={unchecked} onPick={(ref) => select({ kind: 'part', ref })} />}
         {!editing && !empty && (
-          <div className="todo" data-ready={ready ? '' : undefined} data-found={ready && checks.length ? says.tone : undefined} role="group" aria-label="Still to do">
-            {ready && checks.length ? (
+          <div className="todo" data-ready={ready ? '' : undefined} data-found={ready && anything ? says.tone : undefined} role="group" aria-label="Still to do">
+            {ready && anything ? (
               <button className="todo-found" onClick={showFound}>
                 <strong>{says.line}</strong>
-                Every part has its wires, and it has power.
+                {whole}
               </button>
             ) : ready ? (
               <>
@@ -398,7 +404,7 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
                 </span>
                 <span className="todo-text">
                   <strong>Ready to build</strong>
-                  Every part has its wires, and it has power.
+                  {whole}
                 </span>
               </>
             ) : (
@@ -408,12 +414,12 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
                   <span className="todo-head">
                     Still to do <b className="todo-n">{todo.length}</b>
                   </span>
-                  {listed.map((t) => (
+                  {shownTodo.map((t) => (
                     <button key={t.text} data-wrong={t.wrong ? '' : undefined} aria-pressed={told === t.text} title={t.text} onClick={() => tell(t)}>
                       {t.words}
                     </button>
                   ))}
-                  {todo.length > listed.length && <span>and {todo.length - listed.length} more</span>}
+                  {todo.length > shownTodo.length && <span>and {todo.length - shownTodo.length} more</span>}
                 </div>
                 {/* Always there, so that the list does not move when it says something. */}
                 <span className="todo-say" role="status" data-told={toldText ? '' : undefined}>

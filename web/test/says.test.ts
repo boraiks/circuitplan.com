@@ -13,7 +13,7 @@ import { fromShareCode, toShareCode } from '../../core/src/share.ts';
 import { supplyIssues, validateCircuit } from '../../core/src/validate.ts';
 import { loadCatalogEntries } from '../../core/test/helpers.ts';
 import { questionsOf, readQuestions } from '../src/check/asks.ts';
-import { CALLED, cardSays, flaggedBy, saidNow, settled, shortly, toCompare } from '../src/check/says.ts';
+import { CALLED, cardSays, flaggedBy, saidNow, settled, shortly, toCompare, wholeSays } from '../src/check/says.ts';
 
 const LED = 'D1 has no resistor. Add one in series.';
 const MAINS = 'Mains can kill ("230V AC"). Keep it off the breadboard.';
@@ -179,6 +179,11 @@ test('a filter with no supply is said not to be checked all the way, and only at
   assert.deepEqual(at(true), { ...nothing, unchecked: [{ message: 'The circuit has no supply voltage.' }] });
   // Every line is one short sentence.
   for (const line of ['No mistakes found.', 'Not all of it was checked.', ...at(true).unchecked.map((u) => `Not checked ${u.message}`)]) assert.ok(line.length <= 90 && !/[.!?] /.test(line), line);
+});
+
+test('a drawing with no supply is not said to have power', () => {
+  assert.equal(wholeSays(true), 'Every part has its wires, and it has power.');
+  assert.equal(wholeSays(false), 'Every part has its wires.');
 });
 
 test('the marks on the drawing go by what the list says, a danger over something to check', () => {

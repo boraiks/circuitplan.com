@@ -73,6 +73,9 @@ export function saidNow<C, I extends { ref?: string }, U extends { ref?: string 
   return { checks, issues, unchecked: unchecked.filter((u) => (u.ref ? !issues.some((i) => i.ref === u.ref) : !issues.length)) };
 }
 
+// What the Draw screen says under its last line, once no leg is left without a wire.
+export const wholeSays = (powered: boolean): string => (powered ? 'Every part has its wires, and it has power.' : 'Every part has its wires.');
+
 // The parts the list is about, for the marks on the drawing: a danger wins over something to check.
 export function flaggedBy(checks: Pick<CheckResult, 'severity' | 'refs'>[]): Record<string, CheckResult['severity']> {
   const out: Record<string, CheckResult['severity']> = {};

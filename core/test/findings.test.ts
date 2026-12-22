@@ -5,7 +5,7 @@ import { createCatalog } from '../src/catalog.ts';
 import type { Circuit } from '../src/circuit.ts';
 import { electricalChecks } from '../src/checks.ts';
 import { expected } from '../src/expect.ts';
-import { CHECK_RULES, ISSUE_RULES, notChecked, rulesChecked } from '../src/findings.ts';
+import { CHECK_RULES, isPowered, ISSUE_RULES, notChecked, rulesChecked } from '../src/findings.ts';
 import { supplyIssues, validateCircuit } from '../src/validate.ts';
 import { loadCatalogEntries, loadFixture } from './helpers.ts';
 
@@ -104,6 +104,17 @@ test('A2: a circuit powered by a controller board is not said to have no supply 
   // A circuit with nothing that gives it a voltage still says so.
   const none = small({ GND: 0 }, ['R1 resistor 330', 'D1 led red'], { L: 'R1.2 D1.A', GND: 'D1.K R1.1' });
   assert.deepEqual(notChecked(none, catalog, []).map((u) => u.message), ['The circuit has no supply voltage.']);
+});
+
+test('a circuit has power from a supply, a battery with a voltage or a wired board, and not from ground alone', () => {
+  const lines = ['R1 resistor 330', 'D1 led red'];
+  const nets = { L: 'R1.2 D1.A' };
+  assert.equal(isPowered(small({ VCC: 5, GND: 0 }, lines, { ...nets, VCC: 'R1.1', GND: 'D1.K' }), catalog), true);
+  assert.equal(isPowered(small({ VEE: -9, GND: 0 }, lines, { ...nets, VEE: 'D1.K', GND: 'R1.1' }), catalog), true);
+  assert.equal(isPowered(small({}, [...lines, 'B1 battery 9V'], { ...nets, P: 'B1.+ R1.1', N: 'B1.- D1.K' }), catalog), true);
+  assert.equal(isPowered(small({}, [...lines, 'B1 battery'], { ...nets, P: 'B1.+ R1.1', N: 'B1.- D1.K' }), catalog), false);
+  assert.equal(isPowered(loadFixture('arduino-blink'), catalog), true);
+  assert.equal(isPowered(small({ GND: 0 }, lines, { ...nets, GND: 'D1.K' }, { terminals: [{ name: 'IN', pin: 'R1.1' }] }), catalog), false);
 });
 
 test('A3: a board powered from a supply a little below its own voltage is something to check, a short a danger', () => {
