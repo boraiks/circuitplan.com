@@ -69,11 +69,19 @@ test("where a row of chips fills the board, a flat wire goes round its end over 
 });
 
 test("with flat wires, an Arduino's wires are jumper wires and go in last, after the parts", () => {
-  const circuit = all.find(([n]) => n === 'arduino-blink.json')![1];
-  const placement = flat.get('arduino-blink.json')!;
+  // With a second LED, so that the ground is on a rail and flat wires go to it.
+  const blink = all.find(([n]) => n === 'arduino-blink.json')![1];
+  const ground = blink.nets.find((n) => n.pins.includes('U1.GND'))!;
+  const circuit: Circuit = {
+    ...blink,
+    layout: undefined,
+    parts: [...blink.parts, { ref: 'R2', kind: 'resistor', value: '330' }, { ref: 'D2', kind: 'led', value: 'green' }],
+    nets: [...blink.nets.map((n) => (n === ground ? { ...n, pins: [...n.pins, 'D2.K'] } : n)), { name: 'D12', pins: ['U1.D12', 'R2.1'] }, { name: 'M2', pins: ['R2.2', 'D2.A'] }],
+  };
+  const placement = placeCircuit(circuit, catalog, FULL_830, { wires: 'flat' });
   assert.equal(placement.wires, 'flat');
   const fromBoard = placement.jumpers.filter((j) => j.purpose === 'board');
-  assert.equal(fromBoard.length, 2);
+  assert.equal(fromBoard.length, 3);
   assert.ok(fromBoard.every((j) => !j.path));
   assert.ok(placement.jumpers.some((j) => j.path));
   const steps = buildSteps(circuit, catalog, placement);

@@ -55,7 +55,7 @@ test('a circuit with a battery and no ground is built, with the battery clipped 
   assert.ok(!kit.some((k) => k.startsWith('Bench supply')), kit.join(', '));
   const power = steps.find((s) => s.title === 'Power on')!;
   assert.equal(power.detail, 'Battery');
-  assert.deepEqual(power.at, ['BT1 plus to top red rail', 'BT1 minus to top blue rail']);
+  assert.deepEqual(power.at, ['BT1 plus to bottom red rail', 'BT1 minus to bottom blue rail']);
   assert.ok(steps.find((s) => s.title === 'Before you power on')!.checklist!.includes('The battery is not clipped on yet.'));
 });
 

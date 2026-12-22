@@ -39,7 +39,8 @@ export function groupOrder(steps: BuildStep[]): readonly StepGroup[] {
   const parts = steps.findIndex((s) => s.group === 'Parts');
   const wires = steps.findIndex((s) => s.group === 'Wires');
   const order: readonly StepGroup[] = parts >= 0 && wires >= 0 && parts < wires ? ['Kit', 'Power', 'Chips', 'Parts', 'Wires', 'Check'] : STEP_GROUPS;
-  return steps.some((s) => s.group === 'Jumpers') ? [...order.slice(0, -1), 'Jumpers', 'Check'] : order;
+  // Only those with a step in them: many boards need no wire between their rails.
+  return [...order.slice(0, -1), 'Jumpers' as const, 'Check' as const].filter((g) => steps.some((s) => s.group === g));
 }
 
 // One line of the parts list: what it is, how many, and enough to draw it.
@@ -613,12 +614,15 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     return spot ? [{ name, spot }] : [];
   });
   if (ends.length) {
+    // By its name: the blue rail on the other side may have nothing in it.
+    const ground = placement.supplies.find((s) => s.volts === 0);
+    const rail = ground ? railLabel(ground.rail, placement).split(' (')[0] : 'ground rail';
     steps.push({
       group: 'Check',
       title: 'Connect your signals',
       detail: 'Switches, signal and meter',
       at: ends.map((e) => `${e.name}: ${name(e.spot)}`),
-      notes: ['Use the ground rail as the ground of your signal and meter.', ...(power ? [] : ['Keep a signal source off until the power is on.'])],
+      notes: [`Use the ${rail} as the ground of your signal and meter.`, ...(power ? [] : ['Keep a signal source off until the power is on.'])],
       targets: ends.map((e) => e.spot),
     });
   }

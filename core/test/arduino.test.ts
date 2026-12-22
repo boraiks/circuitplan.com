@@ -79,7 +79,7 @@ test('a reading of an Arduino drawn as a box, its pins named as boards print the
   assert.deepEqual(labels.map((_, i) => at(i)), ['5V', '3V3', 'D1', 'D0', 'D3', 'D13', 'A4', 'A5', 'AREF', 'RESET', 'GND', 'VIN'].map((n) => `U1.${n}`));
 });
 
-test('a Nano powers its own circuit over USB: no bench supply, its ground pin feeds the rail', () => {
+test('a Nano powers its own circuit over USB: no bench supply, its ground pin wired to the LED', () => {
   const c = blink();
   assert.deepEqual(stillToDo(c, catalog), []);
   assert.deepEqual(electricalChecks(c, catalog), []);
@@ -87,9 +87,10 @@ test('a Nano powers its own circuit over USB: no bench supply, its ground pin fe
   assert.deepEqual(placement.supplies, [{ net: 'N3', volts: 0, rail: 'bottom-', by: 'U1' }]);
   // The board goes in first, at the left end.
   assert.deepEqual([placement.ics[0].ref, placement.ics[0].startCol], ['U1', 1]);
-  // Its GND pin's strip has a wire to a blue rail.
+  // Its GND pin's strip has one wire, straight to the LED's: no rail between the two.
   const gnd = placement.ics[0].pins.find((p) => p.name === 'GND')!.hole;
-  assert.ok(placement.jumpers.some((j) => j.purpose === 'rail-tap' && [j.from, j.to].some((p) => p.kind === 'hole' && p.col === gnd.col)));
+  assert.deepEqual(placement.jumpers.filter((j) => j.net === 'N3').map((j) => j.purpose), ['link']);
+  assert.ok(placement.jumpers.some((j) => j.net === 'N3' && [j.from, j.to].some((p) => p.kind === 'hole' && p.col === gnd.col)));
 
   const kit = steps[0].kit!.map((k) => k.label);
   assert.ok(kit.includes('Arduino Nano') && kit.includes('USB cable, Mini-B'), kit.join(', '));
@@ -301,8 +302,9 @@ test('a Uno blink: the board beside the breadboard, a wire from each socket it u
   const { placement, steps } = build(c);
   assert.deepEqual(placement.beside.map((b) => b.ref), ['U1']);
   assert.deepEqual(placement.ics, []);
-  // Its GND is next to the bottom rails, so it feeds a bottom blue one.
-  assert.deepEqual(placement.supplies, [{ net: 'GND', volts: 0, rail: 'bottom-', by: 'U1' }]);
+  // Its GND gives the ground, straight to the LED, with nothing in a rail.
+  assert.deepEqual(placement.supplies.map((s) => [s.net, s.volts, s.by]), [['GND', 0, 'U1']]);
+  assert.ok(placement.jumpers.every((j) => j.from.kind !== 'rail' && j.to.kind !== 'rail'));
   const wires = placement.jumpers.filter((j) => j.purpose === 'board');
   assert.deepEqual(wires.map((j) => (j.from.kind === 'socket' ? j.from.pin : '')).sort(), ['D13', 'GND']);
   const d13 = wires.find((j) => j.net === 'N1')!;
@@ -326,7 +328,7 @@ test('a Uno blink: the board beside the breadboard, a wire from each socket it u
   assert.ok(checklist.includes('U1 lies to the left of the breadboard, with its USB socket at the far left.'), checklist.join(' / '));
 });
 
-test("the Uno's 5V and GND feed the bottom rails, and an analog pin's part sits in the bottom half", () => {
+test("the Uno's 5V and GND each go straight to the one strip they are for, and an analog pin's part sits in the bottom half", () => {
   const c = uno(
     [
       { name: 'P5', pins: ['U1.5V', 'R2.1'] },
@@ -338,10 +340,10 @@ test("the Uno's 5V and GND feed the bottom rails, and an analog pin's part sits 
   );
   assert.deepEqual(electricalChecks(c, catalog), []);
   const { placement } = build(c);
-  assert.deepEqual(placement.supplies, [
-    { net: 'P5', volts: 5, rail: 'bottom+', by: 'U1' },
-    { net: 'GND', volts: 0, rail: 'bottom-', by: 'U1' },
-  ]);
+  assert.deepEqual(placement.supplies.map((s) => [s.net, s.volts, s.by]), [['P5', 5, 'U1'], ['GND', 0, 'U1']]);
+  // Three wires, one from each of its pins, none to a rail.
+  assert.deepEqual(placement.jumpers.map((j) => j.purpose), ['board', 'board', 'board']);
+  assert.ok(placement.jumpers.every((j) => j.to.kind === 'hole'));
   const a0 = placement.jumpers.find((j) => j.from.kind === 'socket' && j.from.pin === 'A0')!;
   assert.ok(a0.to.kind === 'hole' && a0.to.row >= 'f', JSON.stringify(a0.to));
 });

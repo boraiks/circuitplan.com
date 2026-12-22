@@ -1,12 +1,13 @@
 // The placer: turns a checked circuit into holes on a breadboard.
 //
 // Deterministic (the same circuit always gives the same board). One layout pass:
-//   1. supplies go to the rails,
+//   1. supplies go to the rails, their leads together on the side the circuit uses (leadsFor),
 //   2. chips straddle the center channel, pins positioned only through dipPinPosition,
 //   3. two-legged parts go wherever they need the fewest extra wires (a capacitor across a chip's
 //      supply right at that chip's supply pins, before anything else), then each is lifted
 //      and put back where it fits best now that all the others are down,
-//   4. jumpers join each net's strips, and tie supply strips to their rail.
+//   4. jumpers join each net's strips, and tie supply strips to their rail: never by way of a rail
+//      where one short wire does (loneStrip, straight).
 // A board too big for the breadboard (an Arduino Uno) lies beside it instead (beside.ts), and a
 // wire runs from each of its sockets that is used to a strip or a rail of that pin's net.
 // That pass runs under a handful of strategies (chip position, part order, preferred rows),
@@ -211,7 +212,7 @@ const TIGHTEST_GAP = 1;
 const W = { jumper: 10, length: 1.5, diagonal: 4, overChip: 6, overPart: 3, overBody: 4, overTall: 1000, span: 1, width: 0.5, crowd: 3, bend: 3, manyBends: 6, cross: 6, notFlat: 30, overEmpty: 0.15, overUsed: 1.5, tangle: 1000, reach: 1 };
 const REACH_MOST = 60;
 // The longest wire, and the most bends of a flat one, that joins such a capacitor's strip straight
-// to the chip's pin across the channel (joinPin).
+// to the chip's pin across the channel (joinShort).
 const PIN_LINK = { length: 6, bends: 2 };
 const EASY_BENDS = 3;
 
@@ -423,7 +424,8 @@ export function supplyCapacitors(circuit: Circuit, catalog: Catalog): Map<string
 }
 
 // The top red rail takes the highest positive supply, the bottom one the negative supply or a
-// second positive one. Both blue rails are ground. A lower positive supply that a controller
+// second positive one. Both blue rails are ground. Which of its rails a supply's lead clips onto is
+// settled once the wires are laid (leadsFor). A lower positive supply that a controller
 // board gives (an Arduino's 3.3 V next to its 5 V) gets no rail: it goes to a part or two, and
 // the board's pin is wired to them like any other pin.
 function assignRails(circuit: Circuit, fed: Map<string, string>): { rails: Record<RailName, string | null>; supplies: SupplyLead[] } {
@@ -951,15 +953,23 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
     const power = ic.pins.filter((p) => ['supply', 'negative-supply', 'ground'].includes(types.get(p.name)!));
     atPins.set(part, netsOf(part).map((net) => power.filter((p) => netOfPin.get(`${ic.ref}.${p.name}`) === net).map((p) => p.hole)));
   }
-  const leadHalf = railHalf(supplies.find((s) => s.volts !== 0)?.rail ?? 'top+');
+  // The leads go where most of what is on the supplies is (leadsFor), unless a supply has only one
+  // rail or a board gives it.
+  const source = supplies.find((s) => s.volts !== 0);
+  const leadHalf = (): Half => {
+    if (!source) return 'top';
+    if (source.by || !railFor(source.net, 'top') || !railFor(source.net, 'bottom')) return railHalf(source.rail);
+    const strips = [...supplyNets].flatMap((net) => state.strips(net));
+    return strips.filter((k) => parseStrip(k).half === 'bottom').length * 2 > strips.length ? 'bottom' : 'top';
+  };
   // About how far the legs are from those pins along what will conduct between them: nothing in a
   // pin's own strip; from a strip of their own, a wire to the rail, along it and a wire back in the
-  // same half, or a short wire straight across the channel to a pin facing it (joinPin); from the
+  // same half, or a short wire straight across the channel to a pin facing it (joinShort); from the
   // other half, round by the bridges between the rails at the end of the board. From where the
   // supply comes in: the columns back from the right end of what is down so far, and three more in
   // the other half.
   const bridgeCol = ended ? board.columns : board.railStart;
-  const offLead = (legs: Hole[]): number => Math.max(0, state.maxCol - Math.max(legs[0].col, legs[1].col)) + (halfOf(legs[0].row) === leadHalf ? 0 : 3);
+  const offLead = (legs: Hole[]): number => Math.max(0, state.maxCol - Math.max(legs[0].col, legs[1].col)) + (halfOf(legs[0].row) === leadHalf() ? 0 : 3);
   const offPin = (pins: Hole[], leg: Hole): number => {
     if (!pins.length) return 0;
     return Math.min(
@@ -1336,8 +1346,9 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
   // channel gets a wire to that pin's strip instead, if a short one goes there clear of the chip
   // and the parts: one wire either way, and the capacitor is then right at both pins, not at one
   // and round by the rails at the other.
-  const joinPin = (net: string, key: string, pin: string): boolean => {
-    const pairs = freeHoles(key).flatMap((from) => freeHoles(pin).map((to) => ({ from, to })));
+  // The same for any strip, to whichever of these others the best short wire goes to.
+  const joinShort = (net: string, key: string, others: string[]): boolean => {
+    const pairs = freeHoles(key).flatMap((from) => others.flatMap(freeHoles).map((to) => ({ from, to })));
     if (flat) {
       const found = flatBest(pairs);
       if (found && found.route.bends <= PIN_LINK.bends && found.route.length <= PIN_LINK.length) {
@@ -1356,20 +1367,79 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
     if (pick) addJumper(net, 'link', pick.from, pick.to);
     return !!pick;
   };
+  // A supply with a single strip on one side of the channel and the rest on the other: by the rails,
+  // that strip takes a wire to its rail and another that brings the supply to that rail. One short
+  // wire straight across to a strip that faces it, or a column off, does for both; one on more of a
+  // slant is harder to follow than the rails. With a single strip on each side, the one that stays
+  // on its rail is on the side of the other supplies.
+  const loneStrip = (net: string): { key: string; facing: string[] } | undefined => {
+    if (!railFor(net, 'top') || !railFor(net, 'bottom')) return undefined;
+    const on = (half: Half) => state.strips(net).filter((k) => parseStrip(k).half === half && !toPin.has(k));
+    const [top, bottom] = [on('top'), on('bottom')];
+    if (!top.length || !bottom.length || Math.min(top.length, bottom.length) > 1) return undefined;
+    const others = [...supplyNets].filter((n) => n !== net).flatMap((n) => state.strips(n));
+    const low = others.filter((k) => parseStrip(k).half === 'bottom').length;
+    const topGoes = top.length === bottom.length ? low > others.length - low : top.length === 1;
+    const [key, across] = topGoes ? [top[0], bottom] : [bottom[0], top];
+    return { key, facing: across.filter((k) => Math.abs(parseStrip(k).col - parseStrip(key).col) <= 1) };
+  };
+  // The side of the break in the middle of a rail that everything else of its net is on, the bridge
+  // at the left end too. Undefined on a board with no break, or when both sides are in use.
+  const restOn = (net: string, rail: RailName, key: string): RailSide | undefined => {
+    if (!board.splitRails) return undefined;
+    const others = state.strips(net).filter((k) => k !== key && !toPin.has(k)).map(parseStrip);
+    const sides = new Set(others.filter((o) => (railFor(net, o.half) ?? rail) === rail).map((o) => railSide(board, o.col)));
+    if (!ended && others.some((o) => (railFor(net, o.half) ?? rail) !== rail)) sides.add('left');
+    return sides.size === 1 ? [...sides][0] : undefined;
+  };
+  // A supply that a controller board gives to a single strip: the board's own wire goes straight
+  // there (boardWires), or a short wire from its pin's strip, not to a rail and from the rail on.
+  // Never the ground of a circuit with signals to connect: the student's leads go on its rail.
+  const giverOf = (net: string): string | undefined =>
+    supplies.find((s) => s.net === net && !(s.volts === 0 && circuit.terminals?.length))?.by;
+  const straight = new Set(
+    [...supplyNets].filter((net) => {
+      const giver = beside.find((b) => b.ref === giverOf(net));
+      const strips = state.strips(net);
+      if (!giver || strips.length !== 1) return false;
+      // Pins joined inside the board need only one wire between them (boardWires), from the first.
+      const joinedTo = new Map(catalog.entry(giver.part)!.pins.map((p) => [p.name, p.joined ?? p.name]));
+      const pins = giver.pins.filter((p) => netOfPin.get(`${giver.ref}.${p.name}`) === net);
+      if (new Set(pins.map((p) => joinedTo.get(p.name))).size !== 1) return false;
+      const from = pins[0].socket;
+      return freeHoles(strips[0]).some((to) => !crossesChip(from, to, ics) && !bodyCost(from, to, state.partBodies));
+    }),
+  );
   const tapNet = (net: string) => {
+    if (straight.has(net)) return;
+    const [one, two, ...more] = state.strips(net);
+    if (two && !more.length && ics.some((ic) => ic.ref === giverOf(net)) && joinShort(net, one, [two])) return;
+    const lone = loneStrip(net);
     for (const key of state.strips(net)) {
       const pin = toPin.get(key);
-      if (pin && joinPin(net, key, pin)) continue;
+      if (pin && joinShort(net, key, [pin])) continue;
+      if (lone && key === lone.key && joinShort(net, key, lone.facing)) continue;
       const { half, col: c } = parseStrip(key);
       const rail = railFor(net, half) ?? railFor(net, half === 'top' ? 'bottom' : 'top')!;
+      // The only wire past the break in the middle of the rail also tries the holes before it: one that
+      // leans back to there does without the wire across the break.
+      const rest = restOn(net, rail, key);
       // A flat wire: from any free hole of the strip to one of the nearest free rail holes, out of
       // the columns kept for the bridges.
       if (flat) {
-        const near: Point[] = [];
-        for (let d = 0; d < board.columns && near.length < 6; d++) {
-          for (const rc of d ? [c - d, c + d] : [c]) if (rc >= firstCol && state.isFree(railHole(rail, rc))) near.push(railHole(rail, rc));
+        const nearest = (on?: RailSide): Point[] => {
+          const near: Point[] = [];
+          for (let d = 0; d < board.columns && near.length < 6; d++) {
+            for (const rc of d ? [c - d, c + d] : [c]) if (rc >= firstCol && (!on || railSide(board, rc) === on) && state.isFree(railHole(rail, rc))) near.push(railHole(rail, rc));
+          }
+          return near;
+        };
+        const wayTo = (near: Point[]) => flatBest(needHoles(key, net).flatMap((from) => near.map((to) => ({ from, to }))));
+        let found = wayTo(nearest());
+        if (rest && (!found || railSide(board, found.pair.to.col) !== rest)) {
+          const back = wayTo(nearest(rest));
+          if (back && (!found || back.route.cost < found.route.cost + W.jumper)) found = back;
         }
-        const found = flatBest(needHoles(key, net).flatMap((from) => near.map((to) => ({ from, to }))));
         if (found) {
           addJumper(net, 'rail-tap', found.pair.from, found.pair.to, found.route);
           usedRails.set(net, (usedRails.get(net) ?? new Set()).add(rail));
@@ -1378,18 +1448,25 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
         throw new NoFlatWay(net);
       }
       // Every free hole of the strip against the nearest free rail hole; keep the cheapest wire.
+      const nearest = (on?: RailSide): Point | undefined => {
+        for (let d = 0; d < board.columns; d++) {
+          for (const rc of [c - d, c + d]) if ((!on || railSide(board, rc) === on) && state.isFree(railHole(rail, rc))) return railHole(rail, rc);
+        }
+        return undefined;
+      };
+      const near = nearest();
+      if (!near) throw new PlacementError('NO_ROOM', `The ${railInWords(rail)} has no free hole left for the wire from ${stripInWords(key)}. ${whatToDo(board)}`);
+      const back = rest && railSide(board, near.col) !== rest ? nearest(rest) : undefined;
       let pick: [Hole, Point] | undefined;
       let bestCost = Infinity;
       for (const from of needHoles(key, net)) {
-        let to: Point | undefined;
-        for (let d = 0; d < board.columns && !to; d++) {
-          for (const rc of [c - d, c + d]) if (!to && state.isFree(railHole(rail, rc))) to = railHole(rail, rc);
-        }
-        if (!to) throw new PlacementError('NO_ROOM', `The ${railInWords(rail)} has no free hole left for the wire from ${stripInWords(key)}. ${whatToDo(board)}`);
-        const cost = wireCost(from, to, ics, isTaken, state.partBodies, jumpers, bestCost);
-        if (cost < bestCost) {
-          bestCost = cost;
-          pick = [from, to];
+        for (const to of back ? [back, near] : [near]) {
+          const more = back && to === near ? W.jumper : 0;
+          const cost = wireCost(from, to, ics, isTaken, state.partBodies, jumpers, bestCost - more) + more;
+          if (cost < bestCost) {
+            bestCost = cost;
+            pick = [from, to];
+          }
         }
       }
       addJumper(net, 'rail-tap', pick![0], pick![1]);
@@ -1484,8 +1561,11 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
         if (!pick || cost < pick.cost) pick = { to, cost };
       };
       const own = (Object.keys(rails) as RailName[]).filter((r) => rails[r] === net);
-      if (supplyNets.has(net) && own.length) {
-        for (const rail of own) {
+      if (supplyNets.has(net) && own.length && !straight.has(net)) {
+        // To a rail that something else of the net is on: from any other it takes one more wire.
+        const used = (flat ? railsToCome() : usedRails).get(net);
+        const shared = own.filter((r) => used?.has(r));
+        for (const rail of shared.length ? shared : own) {
           for (let c = firstCol; c <= board.columns; c++) {
             if (state.isFree(railHole(rail, c))) {
               consider(railHole(rail, c));
@@ -1513,23 +1593,38 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
   }
   };
 
-  // The supply leads clip onto one rail; bridge to any other rail of the same net that is used.
+  // The plus and ground leads of a supply clip on side by side, into the red and the blue rail of one
+  // side, as students are taught, even where one on each side would save a wire. That side is the one
+  // that needs the fewest bridges to the rails in use, then the one with the most on it, then the
+  // top. The one ground lead goes with the first supply that has leads (the highest plus); a second
+  // supply has only one rail, and its lead goes there. A supply that a board gives has no lead: it
+  // is where that board's wire is. Laid: the nets whose bridge is in already, if no more can be.
+  const leadsFor = (used: ReadonlyMap<string, Set<RailName>>, laid?: ReadonlySet<string>): SupplyLead[] => {
+    const main = supplies.find((s) => !s.by && s.volts !== 0);
+    const pair = supplies.filter((s) => s === main || (!s.by && s.volts === 0));
+    const bridged = (half: Half) => pair.filter((s) => [...(used.get(s.net) ?? [])].some((r) => railHalf(r) !== half));
+    const on = (half: Half) => [...supplyNets].flatMap((net) => state.strips(net)).filter((k) => parseStrip(k).half === half).length;
+    const cost = (half: Half) => [bridged(half).length, -on(half)];
+    const sides = (['top', 'bottom'] as const).filter((half) => pair.every((s) => railFor(s.net, half)) && (!laid || bridged(half).every((s) => laid.has(s.net))));
+    const side = sides.length === 2 && lessThan(cost('bottom'), cost('top')) ? 'bottom' : (sides[0] ?? 'top');
+    return supplies.map((s) => {
+      if (pair.includes(s)) return { ...s, rail: railFor(s.net, side) ?? s.rail };
+      const on = used.get(s.net);
+      return !on?.size || on.has(s.rail) ? s : { ...s, rail: [...on][0] };
+    });
+  };
+
+  // The supply leads clip onto one rail; bridge to the other rail of the same net if that is used.
   // Each bridge gets its own column at the left edge, so the long wires don't lie on each other.
   // With a controller board there, the columns past the circuit come first; on a board that is full
   // to its other end, the one where the wire passes over the least.
   const bridges = (used = usedRails) => {
+    supplies = leadsFor(used);
     const bridgeCols = new Set<number>();
     const all = Array.from({ length: board.columns }, (_, i) => i + 1);
     const past = Math.max(state.maxCol, ...jumpers.flatMap((j) => [j.from.col, j.to.col]), ...state.bodies.map((b) => bodyEnds(b)[1] + ROOMY));
     const over = (c: number) => wireCost(railHole('top+', c), railHole('bottom+', c), ics, isTaken, state.partBodies);
     const columns = ended ? [...all.filter((c) => c > past), ...all.filter((c) => c <= past).sort((a, b) => over(a) - over(b) || b - a)] : all;
-    // The power pins of a Nano are on the near side: when the bottom rails need fewer bridges, the
-    // supply's leads go there.
-    if (ended) {
-      const below = supplies.map((s) => (s.by ? s : { ...s, rail: railFor(s.net, 'bottom') ?? s.rail }));
-      const needed = (leads: SupplyLead[]) => leads.reduce((n, s) => n + [...(usedRails.get(s.net) ?? [])].filter((r) => r !== s.rail).length, 0);
-      if (needed(below) < needed(supplies)) supplies = below;
-    }
     for (const lead of supplies) {
       for (const rail of used.get(lead.net) ?? []) {
         if (rail === lead.rail) continue;
@@ -1564,11 +1659,12 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
   // With flat wires the board's wires take their holes first, so that no flat wire lies over one.
   // With flat wires the bridges at the left end go in first, to the rails the supply strips will be
   // wired to: a wire that has to go round the end of a full row then crosses them, which it can, and
-  // is not in their way. One not needed after all (a strip wired to its chip's pin instead, joinPin)
+  // is not in their way. One not needed after all (a strip wired to its chip's pin instead, joinShort)
   // is left out, and the bridges are counted after the other wires, as always.
   const railsToCome = (): Map<string, Set<RailName>> => {
     const used = new Map([...usedRails].map(([net, set]) => [net, new Set(set)]));
     for (const net of supplyNets) {
+      if (straight.has(net)) continue;
       for (const key of state.strips(net)) {
         const { half } = parseStrip(key);
         const rail = railFor(net, half) ?? railFor(net, half === 'top' ? 'bottom' : 'top');
@@ -1587,7 +1683,12 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
     }
     if (!flat) boardWires();
     if (early) {
-      const needed = jumpers.filter((j) => j.purpose === 'rail-bridge' && j.to.kind === 'rail' && usedRails.get(j.net)?.has(j.to.rail));
+      const laid = jumpers.filter((j) => j.purpose === 'rail-bridge');
+      supplies = leadsFor(usedRails, new Set(laid.map((j) => j.net)));
+      // From the rail the lead is on, as the steps say it, to the other one if that is used.
+      const needed = laid
+        .map((j) => (supplies.some((s) => j.to.kind === 'rail' && s.rail === j.to.rail) ? { ...j, from: j.to, to: j.from } : j))
+        .filter((j) => j.to.kind === 'rail' && usedRails.get(j.net)?.has(j.to.rail));
       const others = jumpers.filter((j) => j.purpose !== 'rail-bridge');
       jumpers.splice(0, jumpers.length, ...others, ...needed);
       jumpers.forEach((j, i) => (j.id = `W${i + 1}`));

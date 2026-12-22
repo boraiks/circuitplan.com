@@ -96,7 +96,7 @@ test('signal leads go in before the checks and the power, and are checked too', 
   const last = (c: typeof circuit) => stepsOf(c).slice(-4);
   const [signals, check, power, done] = last(withNames('R1.1', 'R2.1'));
   assert.deepEqual([signals, check, power, done].map((s) => s.title), ['Connect your signals', 'Before you power on', 'Power on', "It's built!"]);
-  assert.deepEqual(signals.notes, ['Use the ground rail as the ground of your signal and meter.', 'Keep a signal source off until the power is on.']);
+  assert.deepEqual(signals.notes, ['Use the top blue rail as the ground of your signal and meter.', 'Keep a signal source off until the power is on.']);
   assert.ok(check.checklist!.includes('Every signal lead is in the hole its step says.'));
   assert.ok(last(withNames('R1.1'))[1].checklist!.includes('The signal lead is in the hole its step says.'));
   // A circuit with no names at its wires has no such step, and no such line.
@@ -104,7 +104,7 @@ test('signal leads go in before the checks and the power, and are checked too', 
   // On mains nothing more is said about its source.
   const mains = last({ ...withNames('R1.1', 'R2.1'), runsOn: { is: 'mains', words: '230V AC' } });
   assert.equal(mains[0].title, 'Connect your signals');
-  assert.deepEqual(mains[0].notes, ['Use the ground rail as the ground of your signal and meter.']);
+  assert.deepEqual(mains[0].notes, ['Use the top blue rail as the ground of your signal and meter.']);
   assert.ok(!mains[1].checklist!.some((l) => /signal/.test(l)));
 });
 

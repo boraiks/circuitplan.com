@@ -26,7 +26,7 @@ const WIRE_BUDGET: Record<string, number> = {
   // Four of these join the two halves of its rails.
   'clock-module.json': 45,
   'crowded-node.json': 5,
-  'decoupled-chips.json': 14,
+  'decoupled-chips.json': 13,
   'decoupling.json': 10,
   'parallel-resistors.json': 2,
   'rc-same-pins.json': 3,
