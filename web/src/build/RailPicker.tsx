@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { ALL_ROWS, DEFAULT_RAIL_ORDER, FULL_830, isRailHoleColumn, LETTERINGS, printedRow, RAIL_ORDERS, railLines } from '../../core/src/board.ts';
-import type { Half, Lettering, RailOrder, RowLetter } from '../../core/src/board.ts';
+import { ALL_ROWS, DEFAULT_RAIL_ORDER, FULL_830, isRailHoleColumn, LETTERINGS, printedRow, RAIL_ORDERS, railLines } from '../../../core/src/board.ts';
+import type { Half, Lettering, RailOrder, RowLetter } from '../../../core/src/board.ts';
 
 type Colour = 'red' | 'blue';
 type Edges = Partial<Record<Half, Colour>>;

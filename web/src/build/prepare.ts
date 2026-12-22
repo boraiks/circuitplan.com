@@ -1,14 +1,14 @@
 // The step from a checked circuit to a placement and build steps. The catalog comes from the
 // caller (data.ts gives the app's), so that a test can run it in node as the worker does.
 
-import type { BoardProfile, Point } from '../../core/src/board.ts';
-import { createCatalog } from '../../core/src/catalog.ts';
-import type { Catalog, CatalogEntry } from '../../core/src/catalog.ts';
-import type { Circuit } from '../../core/src/circuit.ts';
-import { PlacementError, placeCircuit } from '../../core/src/place.ts';
-import type { Placement, PlacementErrorCode, WireStyle } from '../../core/src/place.ts';
-import { buildSteps } from '../../core/src/steps.ts';
-import { verifyPlacement } from '../../core/src/verify.ts';
+import type { BoardProfile, Point } from '../../../core/src/board.ts';
+import { createCatalog } from '../../../core/src/catalog.ts';
+import type { Catalog, CatalogEntry } from '../../../core/src/catalog.ts';
+import type { Circuit } from '../../../core/src/circuit.ts';
+import { PlacementError, placeCircuit } from '../../../core/src/place.ts';
+import type { Placement, PlacementErrorCode, WireStyle } from '../../../core/src/place.ts';
+import { buildSteps } from '../../../core/src/steps.ts';
+import { verifyPlacement } from '../../../core/src/verify.ts';
 
 export type Prepared = ReturnType<typeof prepareWith>;
 // The second check of a layout: verifyPlacement, unless a test stands in for it.

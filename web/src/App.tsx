@@ -29,7 +29,7 @@ import type { Work } from './work.ts';
 const CheckScreen = lazily(() => import('./check/CheckScreen.tsx').then((m) => m.CheckScreen));
 const DrawScreen = lazily(() => import('./check/DrawScreen.tsx').then((m) => m.DrawScreen));
 const SnapScreen = lazily(() => import('./read/SnapScreen.tsx').then((m) => m.SnapScreen));
-const BuildScreen = lazily(() => import('./BuildScreen.tsx').then((m) => m.BuildScreen));
+const BuildScreen = lazily(() => import('./build/BuildScreen.tsx').then((m) => m.BuildScreen));
 const PartRoute = lazily(() => import('./parts/PartRoute.tsx').then((m) => m.PartRoute));
 const PartsCatalog = lazily(() => import('./parts/PartsCatalog.tsx').then((m) => m.PartsCatalog));
 const CommunityPage = lazily(() => import('./CommunityPage.tsx').then((m) => m.CommunityPage));
@@ -186,7 +186,7 @@ export function App({ saved }: { saved: Work | null }) {
   // A student on Check is about to build: the worker that lays their board out (aside.ts) loads
   // meanwhile, so that a small board shows at once.
   useEffect(() => {
-    if (screen === 'check' || screen === 'draw') whenIdle(() => void import('./aside.ts').then((a) => a.warmUp(), () => {}));
+    if (screen === 'check' || screen === 'draw') whenIdle(() => void import('./build/aside.ts').then((a) => a.warmUp(), () => {}));
   }, [screen]);
 
   const openStart = () => {

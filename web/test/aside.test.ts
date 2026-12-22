@@ -4,10 +4,10 @@ import { test } from 'node:test';
 import { createCatalog } from '../../core/src/catalog.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
 import type { WireStyle } from '../../core/src/place.ts';
-import { runAside } from '../src/aside.ts';
-import type { Thread } from '../src/aside.ts';
-import { answerTo as here, askWith, layOutWith, prepareWith } from '../src/prepare.ts';
-import type { Ask, Laid } from '../src/prepare.ts';
+import { runAside } from '../src/build/aside.ts';
+import type { Thread } from '../src/build/aside.ts';
+import { answerTo as here, askWith, layOutWith, prepareWith } from '../src/build/prepare.ts';
+import type { Ask, Laid } from '../src/build/prepare.ts';
 
 const root = new URL('../../', import.meta.url);
 const catalog = createCatalog(

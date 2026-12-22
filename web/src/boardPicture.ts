@@ -24,7 +24,7 @@ let flat: Worker | null | undefined;
 function flatLaid(circuit: Circuit): Promise<Prepared | null> {
   if (flat === undefined) {
     try {
-      flat = new Worker(new URL('./layout.worker.ts', import.meta.url), { type: 'module' });
+      flat = new Worker(new URL('./build/layout.worker.ts', import.meta.url), { type: 'module' });
     } catch {
       flat = null;
     }

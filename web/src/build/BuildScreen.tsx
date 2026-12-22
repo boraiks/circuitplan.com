@@ -1,27 +1,27 @@
 // The Build screen: the board in 3D and the step card beside it. Loaded when a circuit is built.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { Circuit } from '../../core/src/circuit.ts';
-import type { Placement, WireStyle } from '../../core/src/place.ts';
-import { buildSteps } from '../../core/src/steps.ts';
-import type { BuildStep } from '../../core/src/steps.ts';
+import type { Circuit } from '../../../core/src/circuit.ts';
+import type { Placement, WireStyle } from '../../../core/src/place.ts';
+import { buildSteps } from '../../../core/src/steps.ts';
+import type { BuildStep } from '../../../core/src/steps.ts';
 import { layOutAside } from './aside.ts';
 import { BuildFeedback } from './BuildFeedback.tsx';
-import { askFor, catalog } from './data.ts';
-import type { FlatFit, Laid } from './data.ts';
-import { SOURCE_URL, TO_GITHUB } from './Footer.tsx';
-import { LitLogo } from './Logo.tsx';
-import { isPhone, isUpright } from './phone.ts';
-import { SceneView } from './SceneView.tsx';
-import type { ViewMode } from './scene/BoardScene.ts';
-import { FINISH_MS } from './scene/finish.ts';
-import { has3D } from './scene/has3d.ts';
-import { SLIDE_MS } from './scene/motion.ts';
+import { askFor, catalog } from '../data.ts';
+import type { FlatFit, Laid } from '../data.ts';
+import { SOURCE_URL, TO_GITHUB } from '../Footer.tsx';
+import { LitLogo } from '../Logo.tsx';
+import { isPhone, isUpright } from '../phone.ts';
+import { SceneView } from '../SceneView.tsx';
+import type { ViewMode } from '../scene/BoardScene.ts';
+import { FINISH_MS } from '../scene/finish.ts';
+import { has3D } from '../scene/has3d.ts';
+import { SLIDE_MS } from '../scene/motion.ts';
 import type { BoardLook } from './RailPicker.tsx';
-import { ShareButton } from './ShareButton.tsx';
+import { ShareButton } from '../ShareButton.tsx';
 import { StepCard } from './StepCard.tsx';
-import { counted } from './usage.ts';
-import { keepLettering, keepRails, keepWires, keptLettering, keptRails, keptWires } from './work.ts';
+import { counted } from '../usage.ts';
+import { keepLettering, keepRails, keepWires, keptLettering, keptRails, keptWires } from '../work.ts';
 
 const VIEWS: { id: ViewMode; label: string }[] = [
   { id: 'top', label: 'Top' },

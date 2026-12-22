@@ -8,8 +8,8 @@ import type { WireStyle } from '../../core/src/place.ts';
 import type { PartKind } from '../../core/src/circuit.ts';
 import basicsFile from '../../catalog/basics.json';
 import plannedFile from '../../catalog/planned.json';
-import { askWith, prepareWith } from './prepare.ts';
-import type { Ask, Laid } from './prepare.ts';
+import { askWith, prepareWith } from './build/prepare.ts';
+import type { Ask, Laid } from './build/prepare.ts';
 
 const catalogFiles = import.meta.glob('../../catalog/parts/*.json', { eager: true, import: 'default' });
 
@@ -37,7 +37,7 @@ export interface Basic {
 export const basics = basicsFile as Basic[];
 export const planned: { id: string; name: string; why: string; needs: string }[] = plannedFile;
 
-export type { Laid, Prepared } from './prepare.ts';
+export type { Laid, Prepared } from './build/prepare.ts';
 
 // The circuit laid out with this catalog (prepare.ts), for a picture of it, centred on the board it
 // is shown on; and what to ask a worker for, to have it laid out there (aside.ts).

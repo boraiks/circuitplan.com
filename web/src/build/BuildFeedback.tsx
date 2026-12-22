@@ -7,15 +7,15 @@
 // which the holes it names depend on.
 
 import { useEffect, useState } from 'react';
-import type { Lettering } from '../../core/src/board.ts';
-import type { Circuit } from '../../core/src/circuit.ts';
-import { toShareCode } from '../../core/src/share.ts';
-import { SOURCE_URL, TO_GITHUB } from './Footer.tsx';
-import { GitHubStar } from './GitHubStar.tsx';
-import { markCircuit } from './community.ts';
-import { copyText } from './read/clipboard.ts';
+import type { Lettering } from '../../../core/src/board.ts';
+import type { Circuit } from '../../../core/src/circuit.ts';
+import { toShareCode } from '../../../core/src/share.ts';
+import { SOURCE_URL, TO_GITHUB } from '../Footer.tsx';
+import { GitHubStar } from '../GitHubStar.tsx';
+import { markCircuit } from '../community.ts';
+import { copyText } from '../read/clipboard.ts';
 import { rowsDown } from './RailPicker.tsx';
-import { linkTo } from './route.ts';
+import { linkTo } from '../route.ts';
 
 const KINDS = ['A part goes in the wrong holes', 'A wire is wrong or missing', 'It read my schematic wrong', 'Something else'] as const;
 const MAX = 1000;

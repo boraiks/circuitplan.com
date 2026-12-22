@@ -1,14 +1,14 @@
 import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { groupOrder, sheetName } from '../../core/src/steps.ts';
-import type { BuildStep, KitItem } from '../../core/src/steps.ts';
-import { FinishTick } from './FinishTick.tsx';
+import { groupOrder, sheetName } from '../../../core/src/steps.ts';
+import type { BuildStep, KitItem } from '../../../core/src/steps.ts';
+import { FinishTick } from '../FinishTick.tsx';
 import { PartIcon } from './PartIcon.tsx';
-import { useUpright } from './phone.ts';
+import { useUpright } from '../phone.ts';
 import { edgesOf, RailPicker, rowsDown } from './RailPicker.tsx';
 import type { BoardLook } from './RailPicker.tsx';
 import { WirePicker } from './WirePicker.tsx';
-import type { WireStyle } from '../../core/src/place.ts';
+import type { WireStyle } from '../../../core/src/place.ts';
 import type { FlatChoice } from './WirePicker.tsx';
 
 interface Props {

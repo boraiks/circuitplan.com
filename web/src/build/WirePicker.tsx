@@ -1,4 +1,4 @@
-import type { WireStyle } from '../../core/src/place.ts';
+import type { WireStyle } from '../../../core/src/place.ts';
 
 // Whether flat wires fit the circuit: still being worked out, yes, or no and why.
 export type FlatChoice = { kind: 'checking' } | { kind: 'fits' } | { kind: 'no'; reason: string };

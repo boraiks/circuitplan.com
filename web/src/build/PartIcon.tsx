@@ -1,7 +1,7 @@
 // Small line drawings of parts, in the spirit of a flat-pack manual: outline first,
 // colour only where it carries meaning (resistor bands, LED colour, wire colour, rails).
 
-import type { KitItem } from '../../core/src/steps.ts';
+import type { KitItem } from '../../../core/src/steps.ts';
 
 const BAND: Record<string, string> = {
   black: '#1b1b1b', brown: '#7a4a1e', red: '#d22f27', orange: '#f28c28', yellow: '#f5d327', green: '#3c9a3c',
