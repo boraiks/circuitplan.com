@@ -553,8 +553,9 @@ const parseStrip = (key: string): { half: Half; col: number } => {
   return strip;
 };
 
-const lessThan = (a: number[], b: number[]): boolean => {
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i];
+// In order, the first that differs deciding; of the first `count` only, if given.
+const lessThan = (a: number[], b: number[], count = a.length): boolean => {
+  for (let i = 0; i < count; i++) if (a[i] !== b[i]) return a[i] < b[i];
   return false;
 };
 
@@ -959,24 +960,17 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
   // supply comes in: the columns back from the right end of what is down so far, and three more in
   // the other half.
   const bridgeCol = ended ? board.columns : board.railStart;
-  const offPins = (part: Part, legs: Hole[]): number => {
-    if (atLeads.has(part)) return Math.max(0, state.maxCol - Math.max(legs[0].col, legs[1].col)) + (halfOf(legs[0].row) === leadHalf ? 0 : 3);
-    const pins = atPins.get(part);
-    if (!pins) return 0;
-    let off = 0;
-    for (let i = 0; i < 2; i++) {
-      if (!pins[i].length) continue;
-      const leg = legs[i];
-      off += Math.min(
-        ...pins[i].map((h) => {
-          const along = Math.abs(h.col - leg.col);
-          if (stripKey(h) === stripKey(leg)) return 0;
-          if (halfOf(h.row) === halfOf(leg.row) || along <= 1) return 4 + along;
-          return 16 + Math.abs(h.col - bridgeCol) + Math.abs(leg.col - bridgeCol);
-        }),
-      );
-    }
-    return off;
+  const offLead = (legs: Hole[]): number => Math.max(0, state.maxCol - Math.max(legs[0].col, legs[1].col)) + (halfOf(legs[0].row) === leadHalf ? 0 : 3);
+  const offPin = (pins: Hole[], leg: Hole): number => {
+    if (!pins.length) return 0;
+    return Math.min(
+      ...pins.map((h) => {
+        const along = Math.abs(h.col - leg.col);
+        if (stripKey(h) === stripKey(leg)) return 0;
+        if (halfOf(h.row) === halfOf(leg.row) || along <= 1) return 4 + along;
+        return 16 + Math.abs(h.col - bridgeCol) + Math.abs(leg.col - bridgeCol);
+      }),
+    );
   };
 
   // A net with many legs fills its strips one after another. Legs packed into a strip until it is
@@ -1018,77 +1012,87 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
   // What putting the part's legs (in pin order) into these holes costs: for a capacitor across a
   // chip's supply or from a chip's pin to ground, how far it is from those pins first; then extra
   // wires, then a comfortable span, room around it, the side of its chip it is drawn on, short
-  // wires, and staying to the left. Worked out
-  // in two steps, so a spot that already needs more wires than the best one so far is
-  // dropped before its body is checked against every other body.
+  // wires, and staying to the left. What a leg adds depends only on the strip it is in, and a strip
+  // is shared by many spots, so that is worked out once for each strip (legsOf). Checking a body
+  // against every other body takes longest, so a spot that would lose to the best one so far even
+  // with all the room in the world is dropped before that.
 
-  // The extra wires the legs' strips will need, or undefined if a strip belongs to another net.
-  const wiresFor = (nets: string[], legs: Hole[], keys = legs.map(stripKey)): number | undefined => {
-    let wires = 0;
-    for (let i = 0; i < 2; i++) {
-      const owner = state.stripNet.get(keys[i]);
-      if (owner !== undefined) {
-        if (owner !== nets[i]) return undefined;
-        continue;
-      }
-      // A fresh strip for this net: it will need a wire to the rail or to the net's other strips.
-      if (supplyNets.has(nets[i])) wires += railFor(nets[i], halfOf(legs[i].row)) ? 1 : 3;
-      else if (state.strips(nets[i]).length > 0) wires += 1;
+  // A leg in a strip: how far it is from its chip's pins, the extra wires the strip will need, and
+  // roughly how long they are. Undefined if the strip belongs to another net.
+  interface Leg {
+    off: number;
+    wires: number;
+    spread: number;
+  }
+  const legIn = (net: string, leg: Hole, pins: Hole[]): Leg | undefined => {
+    const key = stripKey(leg);
+    const owner = state.stripNet.get(key);
+    if (owner !== undefined && owner !== net) return undefined;
+    const off = offPin(pins, leg);
+    if (owner !== undefined) return { off, wires: 0, spread: 0 };
+    // A fresh strip for this net: it will need a wire to the rail or to the net's other strips.
+    const half = halfOf(leg.row);
+    const wires = supplyNets.has(net) ? (railFor(net, half) ? 1 : 3) : state.strips(net).length > 0 ? 1 : 0;
+    // Across the channel costs extra, and more again if the way across is over a chip.
+    let nearest = Infinity;
+    for (const other of state.strips(net)) {
+      const s = parseStrip(other);
+      const across = s.half !== half;
+      const overChip = across && ics.some((ic) => s.col >= ic.startCol && s.col < ic.startCol + columnsOf(ic.package));
+      nearest = Math.min(nearest, Math.abs(s.col - leg.col) + (across ? 3 : 0) + (overChip ? 4 : 0));
     }
-    return wires;
+    if (nearest === Infinity) {
+      for (const s of netSockets.get(net) ?? []) {
+        const across = (s.y < (rowY('e') + rowY('f')) / 2 ? 'top' : 'bottom') !== half;
+        nearest = Math.min(nearest, leg.col - s.col + (across ? 3 : 0));
+      }
+    }
+    return { off, wires, spread: nearest < Infinity ? nearest : 0 };
   };
-
-  // Rough length of the wires those fresh strips will need: across the channel costs extra,
-  // and more again if the way across is over a chip.
-  const spreadFor = (nets: string[], legs: Hole[], keys = legs.map(stripKey)): number => {
-    let spread = 0;
-    for (let i = 0; i < 2; i++) {
-      if (state.stripNet.has(keys[i])) continue;
-      const half = halfOf(legs[i].row);
-      let nearest = Infinity;
-      for (const key of state.strips(nets[i])) {
-        const s = parseStrip(key);
-        const across = s.half !== half;
-        const overChip = across && ics.some((ic) => s.col >= ic.startCol && s.col < ic.startCol + columnsOf(ic.package));
-        nearest = Math.min(nearest, Math.abs(s.col - legs[i].col) + (across ? 3 : 0) + (overChip ? 4 : 0));
-      }
-      if (nearest === Infinity) {
-        for (const s of netSockets.get(nets[i]) ?? []) {
-          const across = (s.y < (rowY('e') + rowY('f')) / 2 ? 'top' : 'bottom') !== half;
-          nearest = Math.min(nearest, legs[i].col - s.col + (across ? 3 : 0));
-        }
-      }
-      if (nearest < Infinity) spread += nearest;
-    }
-    return spread;
+  // The same for either leg of a part and any hole, while nothing on the board changes.
+  const legsOf = (part: Part): ((k: number, leg: Hole) => Leg | undefined) => {
+    const nets = netsOf(part);
+    const pins = atPins.get(part);
+    const known: (Leg | undefined)[][] = [[], []];
+    return (k, leg) => {
+      const strip = leg.col * 2 + (halfOf(leg.row) === 'top' ? 0 : 1);
+      if (!(strip in known[k])) known[k][strip] = legIn(nets[k], leg, pins?.[k] ?? []);
+      return known[k][strip];
+    };
   };
 
   // The drawing has a part left or right of each chip it is wired to: on the board too, so that the
   // signal runs the same way on both. How many chips it is on the other side of.
   const drawn = (ref: string): number | undefined => circuit.layout?.parts[ref]?.x;
+  const sidesOfChips = new Map<Part, { left: boolean; start: number; end: number }[]>();
   const wrongSide = (part: Part, legs: Hole[]): number => {
-    const x = drawn(part.ref);
-    if (x === undefined) return 0;
-    const nets = netsOf(part).filter((n) => !supplyNets.has(n));
-    const at = (legs[0].col + legs[1].col) / 2;
-    let wrong = 0;
-    for (const ic of ics) {
-      const chipX = drawn(ic.ref);
-      if (chipX === undefined || chipX === x || !ic.pins.some((p) => nets.includes(netOfPin.get(`${ic.ref}.${p.name}`)!))) continue;
-      const end = ic.startCol + columnsOf(ic.package) - 1;
-      if ((x < chipX && at > end) || (x > chipX && at < ic.startCol)) wrong++;
+    let sides = sidesOfChips.get(part);
+    if (!sides) {
+      const x = drawn(part.ref);
+      const nets = netsOf(part).filter((n) => !supplyNets.has(n));
+      sides = ics.flatMap((ic) => {
+        const chipX = drawn(ic.ref);
+        if (x === undefined || chipX === undefined || chipX === x || !ic.pins.some((p) => nets.includes(netOfPin.get(`${ic.ref}.${p.name}`)!))) return [];
+        return [{ left: x < chipX, start: ic.startCol, end: ic.startCol + columnsOf(ic.package) - 1 }];
+      });
+      sidesOfChips.set(part, sides);
     }
-    return wrong;
+    const at = (legs[0].col + legs[1].col) / 2;
+    return sides.reduce((wrong, { left, start, end }) => wrong + ((left ? at > end : at < start) ? 1 : 0), 0);
   };
 
-  const spanCost = (part: Part, legs: Hole[]) => Math.abs(holeDistance(legs[0], legs[1]) - mountOf(part).preferred);
+  const spanCost = (mount: Mount, legs: Hole[]) => Math.abs(holeDistance(legs[0], legs[1]) - mount.preferred);
 
-  const legCost = (part: Part, legs: Hole[], crowd: number): number[] | undefined => {
-    const nets = netsOf(part);
-    const wires = wiresFor(nets, legs);
-    if (wires === undefined) return undefined;
-    return [offPins(part, legs), wires, spanCost(part, legs), crowd, wrongSide(part, legs), spreadFor(nets, legs), Math.min(legs[0].col, legs[1].col), rows.indexOf(legs[0].row)];
+  // The whole cost, for a part with this much crowding it. Undefined if a strip belongs to another net.
+  const legCost = (part: Part, legs: Hole[], crowd: number, legAt = legsOf(part), span = spanCost(mountOf(part), legs)): number[] | undefined => {
+    const [a, b] = [legAt(0, legs[0]), legAt(1, legs[1])];
+    if (!a || !b) return undefined;
+    const off = atLeads.has(part) ? offLead(legs) : a.off + b.off;
+    return [off, a.wires + b.wires, span, crowd, wrongSide(part, legs), a.spread + b.spread, Math.min(legs[0].col, legs[1].col), rows.indexOf(legs[0].row)];
   };
+
+  // Where in a cost the bodies it would crowd are counted: after all that needs no look at them.
+  const CROWD = 3;
 
   interface Spot {
     cost: number[];
@@ -1099,61 +1103,55 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
   // Every pair of holes a part could go into, in both leg orders. Parts go near what is
   // already on the board: a few columns past the rightmost lead is always enough, and
   // searching the whole board would only slow every strategy down.
-  // Each with the strips its two holes are in.
   interface Candidate {
-    legs: Hole[];
-    keys: string[];
+    // In both orders.
+    legs: [Hole[], Hole[]];
+    span: number;
+    // The column furthest right.
+    last: number;
   }
-  const candidateLists = new Map<string, Candidate[]>();
+  const candidateLists = new Map<Mount, Candidate[]>();
   const candidatesFor = (mount: Mount): Candidate[] => {
-    const lastCol = Math.min(board.columns, state.maxCol + 8);
-    const id = `${mount.style}:${mount.spans.join(',')}:${lastCol}`;
-    let list = candidateLists.get(id);
+    let list = candidateLists.get(mount);
     if (list) return list;
     list = [];
-    const add = (a: Hole, b: Hole) => {
-      const [ka, kb] = [stripKey(a), stripKey(b)];
-      list!.push({ legs: [a, b], keys: [ka, kb] }, { legs: [b, a], keys: [kb, ka] });
-    };
+    const add = (a: Hole, b: Hole) => list!.push({ legs: [[a, b], [b, a]], span: spanCost(mount, [a, b]), last: Math.max(a.col, b.col) });
     for (const row of rows) {
-      for (let c = firstCol; c <= lastCol; c++) {
+      for (let c = firstCol; c <= board.columns; c++) {
         for (const span of mount.spans) {
-          if (c + span <= lastCol) add(hole(c, row), hole(c + span, row));
+          if (c + span <= board.columns) add(hole(c, row), hole(c + span, row));
         }
       }
     }
     if (mount.style === 'axial') {
-      for (let c = firstCol; c <= lastCol; c++) {
+      for (let c = firstCol; c <= board.columns; c++) {
         for (const [top, bottom] of [['e', 'f'], ['d', 'g']] as [RowLetter, RowLetter][]) {
           if (mount.spans.includes(holeDistance(hole(c, top), hole(c, bottom)))) add(hole(c, top), hole(c, bottom));
         }
       }
     }
-    candidateLists.set(id, list);
+    candidateLists.set(mount, list);
     return list;
   };
 
   const bestSpot = (part: Part): Spot | undefined => {
-    const nets = netsOf(part);
-    const candidates = candidatesFor(mountOf(part));
+    const lastCol = Math.min(board.columns, state.maxCol + 8);
+    const legAt = legsOf(part);
     let best: Spot | undefined;
-    // Both leg orders of a pair sit next to each other, so the fit is worked out once, and
-    // only for a pair that could beat the best spot so far.
-    for (let i = 0; i < candidates.length; i += 2) {
-      let fit: { covers: Hole[]; crowd: number } | null | undefined;
-      for (let k = i; k < i + 2; k++) {
-        const { legs, keys } = candidates[k];
-        const wires = wiresFor(nets, legs, keys);
-        if (wires === undefined) continue;
-        const off = offPins(part, legs);
-        const span = spanCost(part, legs);
-        if (best) {
-          const [o, w, s] = best.cost;
-          if (o < off || (o === off && (w < wires || (w === wires && s < span)))) continue;
-        }
-        if (fit === undefined) fit = fits(part, legs) ?? null;
-        if (fit === null) break;
-        const cost = [off, wires, span, fit.crowd, wrongSide(part, legs), spreadFor(nets, legs, keys), Math.min(legs[0].col, legs[1].col), rows.indexOf(legs[0].row)];
+    for (const { legs: orders, span, last } of candidatesFor(mountOf(part))) {
+      if (last > lastCol) continue;
+      // Worked out once for both orders of its legs, for the first that isn't worse than the best so
+      // far before its body is looked at.
+      let first: Hole[] | undefined;
+      let fit: { covers: Hole[]; crowd: number } | undefined;
+      for (const legs of orders) {
+        const cost = legCost(part, legs, 0, legAt, span);
+        if (!cost || (best && lessThan(best.cost, cost, CROWD))) continue;
+        first ??= legs;
+        if (best && !lessThan(cost, best.cost)) continue;
+        fit ??= fits(part, first);
+        if (!fit) break;
+        cost[CROWD] = fit.crowd;
         if (!best || lessThan(cost, best.cost)) best = { cost, legs, covers: fit.covers };
       }
     }
