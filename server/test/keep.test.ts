@@ -51,6 +51,13 @@ test('anything else is turned away, and nothing of it is kept', async () => {
   assert.equal(bucket.files.size, 1);
 });
 
+test('a circuit that says it is too big is turned away before it is read', async () => {
+  const bucket = bucketOf();
+  const request = new Request('https://circuitplan.com/api/keep', { method: 'POST', headers: { 'content-type': 'application/json', 'content-length': String(MAX_CIRCUIT + 1) }, body: '{}' });
+  assert.equal((await handleKeep(request, { bucket, take: async () => true, now })).status, 413);
+  assert.equal(request.bodyUsed, false);
+});
+
 test('it never grows past what is free', () => {
   // The last day before a night's cleaning, too.
   assert.ok(KEEP_CAPS.everyone * (MAX_PHOTO + 2 * MAX_CIRCUIT) * (KEEP_DAYS + 2) < 10e9);

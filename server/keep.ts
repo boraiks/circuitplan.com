@@ -45,6 +45,7 @@ async function photo(request: Request, bucket: Bucket, { take, now = new Date() 
 }
 
 async function circuit(request: Request, bucket: Bucket): Promise<Response> {
+  if (Number(request.headers.get('content-length') ?? 0) > MAX_CIRCUIT) return no(413);
   const text = await request.text();
   if (new TextEncoder().encode(text).length > MAX_CIRCUIT) return no(413);
   let body: { name?: unknown; at?: unknown; circuit?: { parts?: unknown } | null };
