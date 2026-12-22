@@ -163,9 +163,10 @@ test('an inverting amplifier: inputs by sign, power by what is drawn', () => {
   assert.deepEqual(validateCircuit(circuit, catalog), []);
   assert.deepEqual(verifyPlacement(circuit, catalog, placeCircuit(circuit, catalog)), []);
 
-  // The last step says which hole the signal goes into: on the strip of R1's free leg.
+  // The step before the checks and the power says which hole the signal goes into: on the strip of
+  // R1's free leg.
   const placement = placeCircuit(circuit, catalog);
-  const step = buildSteps(circuit, catalog, placement).at(-2)!;
+  const step = buildSteps(circuit, catalog, placement).at(-4)!;
   const leg = placement.parts.find((p) => p.ref === 'R1')!.legs.find((l) => l.pin === '1')!.hole;
   const [vin] = step.targets;
   assert.equal(step.title, 'Connect your signals');

@@ -540,7 +540,28 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
   if (!feetDone) partSteps.push(...fixedFeet);
   steps.push(...(flatWires ? [...wireSteps, ...partSteps] : [...partSteps, ...wireSteps]), ...boardSteps);
 
+  // Names printed on the schematic: where to connect a switch, a signal or a meter. Before the power
+  // goes on, so that nobody pushes a lead into a board that is live. Not said of a circuit on mains
+  // or a voltage too high to touch when to switch its source on.
   const power = powerOf(drawn);
+  const given = new Set<string>();
+  const ends = (circuit.terminals ?? []).flatMap(({ name, pin }) => {
+    // Each gets a hole of its own while the strip has any left.
+    const spot = freeHole(pin, placement, given) ?? freeHole(pin, placement);
+    if (spot) given.add(pointKey(spot));
+    return spot ? [{ name, spot }] : [];
+  });
+  if (ends.length) {
+    steps.push({
+      group: 'Check',
+      title: 'Connect your signals',
+      detail: 'Switches, signal and meter',
+      at: ends.map((e) => `${e.name}: ${name(e.spot)}`),
+      notes: ['Use the ground rail as the ground of your signal and meter.', ...(power ? [] : ['Keep a signal source off until the power is on.'])],
+      targets: ends.map((e) => e.spot),
+    });
+  }
+
   const checklist = [
     ...(power ? [powerReminder(power)] : []),
     ...(bench.length ? ['The supply is switched off.'] : []),
@@ -569,6 +590,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     return volts !== undefined ? [{ rail, volts }] : [];
   });
   for (const { rail, volts } of minusRails) checklist.push(minusWords(rail, placement, volts));
+  if (ends.length && !power) checklist.push(`${ends.length === 1 ? 'The signal lead is' : 'Every signal lead is'} in the hole its step says.`);
   for (const s of bench.filter((x) => x.volts !== 0)) checklist.push(`The supply is set to ${s.volts > 0 ? '+' : ''}${s.volts} V.`);
   steps.push({
     group: 'Check',
@@ -605,25 +627,6 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     power: { leads, usb: boards.map((ic) => ic.ref) },
     need: bench.length ? { kind: 'supply', label: `Bench supply, ${supplyText}`, count: 1 } : cellLeads.length ? batteryItem(batteries[0].value) : usb(boards[0]),
   });
-
-  // Names printed on the schematic: where to connect a switch, a signal or a meter.
-  const given = new Set<string>();
-  const ends = (circuit.terminals ?? []).flatMap(({ name, pin }) => {
-    // Each gets a hole of its own while the strip has any left.
-    const spot = freeHole(pin, placement, given) ?? freeHole(pin, placement);
-    if (spot) given.add(pointKey(spot));
-    return spot ? [{ name, spot }] : [];
-  });
-  if (ends.length) {
-    steps.push({
-      group: 'Check',
-      title: 'Connect your signals',
-      detail: 'Switches, signal and meter',
-      at: ends.map((e) => `${e.name}: ${name(e.spot)}`),
-      notes: ['Use the ground rail as the ground of your signal and meter.'],
-      targets: ends.map((e) => e.spot),
-    });
-  }
 
   const { leds, sentences } = expected(circuit);
   const look = [bench.length ? 'Switch the supply off first.' : cellLeads.length ? `Take the ${batteryWord} off first.` : 'Unplug the USB cable first.'];
