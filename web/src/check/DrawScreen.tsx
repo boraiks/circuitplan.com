@@ -18,6 +18,7 @@ import { CheckFoot, FindingList, flaggedOf, Verdict } from './Findings.tsx';
 import { byNumber, kindInWords } from './PartEditor.tsx';
 import type { Paper } from './paper.ts';
 import { PartIcon, WireIcon } from './PartIcon.tsx';
+import { cardSays } from './says.ts';
 import { drawSchematic } from './schematic.ts';
 import type { Pt } from './schematic.ts';
 import { Schematic } from './Schematic.tsx';
@@ -240,8 +241,7 @@ export function DrawScreen({ circuit, onChange, onBuild, goal = 'build', onGoal 
     }
     if (checks.some((x) => x.severity === 'danger') && !dangerOk) {
       setDangerOk(true);
-      const first = checks[0];
-      return setBlocked(first.code === 'MAINS' || first.code === 'HIGH_VOLTAGE' ? first.message : 'This could damage a part when the power goes on.');
+      return setBlocked('');
     }
     onBuild();
   };
@@ -254,6 +254,12 @@ export function DrawScreen({ circuit, onChange, onBuild, goal = 'build', onGoal 
 
   const editing = !!(ed.selection || joining || adding);
   const ready = !empty && todo.length === 0;
+  // After the warning about a danger, the button itself asks for the second press, and the card says
+  // the danger.
+  const armed = dangerOk && checks.some((x) => x.severity === 'danger');
+  const dangers = checks.filter((x) => x.severity === 'danger').map((x) => x.message);
+  const says = cardSays({ dangers, warnings: checks.length - dangers.length, issues: 0, armed });
+  const showFound = () => panel.current?.querySelector('.checks li')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   // Checking only, the findings come once the drawing is whole, as the warnings do when building.
   const found = check && ready ? findingsOf(circuit, catalog, every, [...validateCircuit(circuit, catalog), ...supplyIssues(circuit, catalog)]) : undefined;
   const breadboard = () => {
@@ -403,8 +409,13 @@ export function DrawScreen({ circuit, onChange, onBuild, goal = 'build', onGoal 
           </ul>
         )}
         {!editing && !empty && !found && (
-          <div className="todo" data-ready={ready ? '' : undefined} role="group" aria-label="Still to do">
-            {ready ? (
+          <div className="todo" data-ready={ready ? '' : undefined} data-found={ready && checks.length ? says.tone : undefined} role="group" aria-label="Still to do">
+            {ready && checks.length ? (
+              <button className="todo-found" onClick={showFound}>
+                <strong>{says.line}</strong>
+                {armed ? says.more : 'Every part has its wires, and it has power.'}
+              </button>
+            ) : ready ? (
               <>
                 <span className="todo-tick" aria-hidden="true">
                   <svg viewBox="0 0 16 16">
@@ -459,8 +470,8 @@ export function DrawScreen({ circuit, onChange, onBuild, goal = 'build', onGoal 
               </button>
             )}
             {!(upright && empty) && (
-              <button className={dangerOk && checks.some((x) => x.severity === 'danger') ? 'btn sure' : ready ? 'btn next' : 'btn skip'} disabled={empty} onClick={build}>
-                {dangerOk && checks.some((x) => x.severity === 'danger') ? 'Yes, build it anyway' : 'Build it'}
+              <button className={armed ? 'btn sure' : ready ? 'btn next' : 'btn skip'} disabled={empty} onClick={build}>
+                {armed ? 'Yes, build it anyway' : 'Build it'}
               </button>
             )}
           </div>

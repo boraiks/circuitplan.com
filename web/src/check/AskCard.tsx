@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import type { PinWords } from '../../../core/src/describe.ts';
 import { listed } from '../../../core/src/naming.ts';
+import type { Says } from './says.ts';
 
 interface Props {
   // "R1, 220"
@@ -18,7 +19,21 @@ interface Props {
   onFix: () => void;
   // To the one before it, if there is one.
   onBack?: () => void;
+  // A danger the checks found, kept in sight while the parts are gone through.
+  danger?: Says;
+  onDanger?: () => void;
 }
+
+// What the checks found, on a card: a tap brings it into view above the card.
+export const SaysLine = ({ says, onShow }: { says: Says; onShow: () => void }) =>
+  says.tone === 'ready' ? (
+    <span>{says.line}</span>
+  ) : (
+    <button className="card-says" data-tone={says.tone} data-full={says.full && ''} onClick={onShow}>
+      {says.line}
+      {says.more && <span> {says.more}</span>}
+    </button>
+  );
 
 export const BackButton = ({ onBack }: { onBack: () => void }) => (
   <button className="ask-back" onClick={onBack}>
@@ -66,7 +81,7 @@ const PinTag = ({ p }: { p: PinWords }) => (
 );
 
 // One part at a time, ringed in both pictures: is it the same on the student's schematic?
-export function AskCard({ name, pins, at, done, total, compare, board, onSame, onFix, onBack }: Props) {
+export function AskCard({ name, pins, at, done, total, compare, board, onSame, onFix, onBack, danger, onDanger }: Props) {
   // On a keyboard: Enter when it is the same, F to fix it. Not while typing; on a button, Enter
   // presses that button instead.
   useEffect(() => {
@@ -95,6 +110,7 @@ export function AskCard({ name, pins, at, done, total, compare, board, onSame, o
         <strong>{name}</strong>
         <PinList pins={pins} board={board} />
       </div>
+      {danger && onDanger && <SaysLine says={danger} onShow={onDanger} />}
       <div className="doubt-actions">
         <button className="btn next" title="Enter" onClick={onSame}>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
