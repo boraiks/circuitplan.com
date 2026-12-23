@@ -13,7 +13,7 @@
 
 **[circuitplan.com](https://circuitplan.com)** · 無料・登録不要 · オープンソース · [スポンサー募集中](#スポンサー募集中)
 
-<a href="https://news.ycombinator.com/item?id=50818495"><img src="../hacker-news.svg" width="280" height="56" alt="Hacker News のトップページに掲載、105ポイント（2026年12月11日）"></a><br>
+<a href="https://news.ycombinator.com/item?id=50818495"><img src="../hacker-news.svg" width="280" height="56" alt="Hacker News のトップページに掲載、108ポイント（2026年12月11日）"></a>&nbsp;
 <a href="https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/"><img src="../fabscene.svg" width="280" height="56" alt="FabScene で紹介（2026年12月6日）"></a>
 
 [English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · 日本語 · [简体中文](README.zh-CN.md)
@@ -41,12 +41,6 @@
 </table>
 
 ファイルはAIを使わず、ブラウザー内で読み込みます。写真の読み取りにはAIを使います。組み立てを始める前に、部品を1つずつ写真と見比べて確認できます。
-
-## スポンサー募集中
-
-CircuitPlanは無料で、広告もありません。個人で開発していて、まだスポンサーがいないため、写真の読み取りにかかる費用は自費でまかなっています。電子回路の実験を始めたばかりの学生、先生方、電子工作を楽しむ方のためのサービスです。こうした方々に部品やボード、工具を販売している企業やショップは、サイトの全ページとこのページにロゴを掲載できます。
-
-**[スポンサー特典の詳細（英語）](../sponsors.md)** · **[hello@circuitplan.com](mailto:hello@circuitplan.com)**
 
 ## 主な機能
 
@@ -101,6 +95,12 @@ LTspiceやKiCadのファイル、ネットリストがブラウザーの外に�
 ## フィードバック
 
 組み立て方に間違いを見つけたら、回路図を添えて[Issue](https://github.com/boraiks/circuitplan.com/issues)でお知らせください。
+
+## スポンサー募集中
+
+CircuitPlanは無料で、広告もありません。電子回路の実験を始めたばかりの学生、先生方、電子工作を楽しむ方のためのサービスです。こうした方々に部品やボード、工具を販売している企業やショップは、サイトの全ページとこのページにロゴを掲載できます。
+
+**[スポンサー特典の詳細（英語）](../sponsors.md)** · **[hello@circuitplan.com](mailto:hello@circuitplan.com)**
 
 ## ライセンス
 

@@ -13,7 +13,7 @@ Vous guide pas à pas pour monter votre schéma sur une plaque d'essai.
 
 **[circuitplan.com](https://circuitplan.com)** · gratuit, sans compte · open source · [je cherche des sponsors](#je-cherche-des-sponsors)
 
-<a href="https://news.ycombinator.com/item?id=50818495"><img src="../hacker-news.svg" width="280" height="56" alt="À la une de Hacker News, 105 points, 11 décembre 2026"></a><br>
+<a href="https://news.ycombinator.com/item?id=50818495"><img src="../hacker-news.svg" width="280" height="56" alt="À la une de Hacker News, 108 points, 11 décembre 2026"></a>&nbsp;
 <a href="https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/"><img src="../fabscene.svg" width="280" height="56" alt="Présenté sur FabScene, Japon, 6 décembre 2026"></a>
 
 [English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · Français · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
@@ -42,16 +42,6 @@ Vous guide pas à pas pour monter votre schéma sur une plaque d'essai.
 
 Les fichiers sont lus directement dans votre navigateur, sans IA. Les photos, elles, sont lues par une IA, et
 vous comparez chaque composant à votre photo avant de passer au montage.
-
-## Je cherche des sponsors
-
-CircuitPlan est gratuit et sans publicité. Je développe ce projet en solo, encore sans sponsor : la lecture
-des photos est donc entièrement à mes frais. Il s'adresse aux élèves et étudiants qui débutent en TP
-d'électronique, à leurs enseignants et aux makers. Vous leur vendez des composants, des cartes ou des outils ?
-Votre logo peut figurer sur toutes les pages du site, et ici.
-
-**[Ce que reçoivent les sponsors (en anglais)](../sponsors.md)** ·
-**[hello@circuitplan.com](mailto:hello@circuitplan.com)**
 
 ## Ce que propose CircuitPlan
 
@@ -115,6 +105,15 @@ cochez la case prévue. Rien de ce que vous partagez n'indique qui vous êtes. T
 
 Le montage proposé est faux ? [Ouvrez une issue](https://github.com/boraiks/circuitplan.com/issues) et joignez
 le schéma.
+
+## Je cherche des sponsors
+
+CircuitPlan est gratuit et sans publicité. Il s'adresse aux élèves et étudiants qui débutent en TP
+d'électronique, à leurs enseignants et aux makers. Vous leur vendez des composants, des cartes ou des outils ?
+Votre logo peut figurer sur toutes les pages du site, et ici.
+
+**[Ce que reçoivent les sponsors (en anglais)](../sponsors.md)** ·
+**[hello@circuitplan.com](mailto:hello@circuitplan.com)**
 
 ## Licence
 

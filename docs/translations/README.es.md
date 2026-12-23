@@ -13,7 +13,7 @@ Te guía paso a paso para armar tu esquema en una protoboard.
 
 **[circuitplan.com](https://circuitplan.com)** · gratis, sin cuenta · código abierto · [busco patrocinadores](#busco-patrocinadores)
 
-<a href="https://news.ycombinator.com/item?id=50818495"><img src="../hacker-news.svg" width="280" height="56" alt="En la portada de Hacker News, 105 puntos, 11 de diciembre de 2026"></a><br>
+<a href="https://news.ycombinator.com/item?id=50818495"><img src="../hacker-news.svg" width="280" height="56" alt="En la portada de Hacker News, 108 puntos, 11 de diciembre de 2026"></a>&nbsp;
 <a href="https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/"><img src="../fabscene.svg" width="280" height="56" alt="Reseñado en FabScene, Japón, 6 de diciembre de 2026"></a>
 
 [English](../../README.md) · [Deutsch](README.de.md) · Español · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
@@ -42,16 +42,6 @@ Te guía paso a paso para armar tu esquema en una protoboard.
 
 Los archivos se leen en tu propio navegador, sin IA. Las fotos las lee una IA y, antes de empezar a armar,
 comparas cada componente con tu foto.
-
-## Busco patrocinadores
-
-CircuitPlan es gratis y no tiene publicidad. Es un proyecto que desarrollo en solitario y todavía sin
-patrocinadores, así que la lectura de las fotos la pago de mi bolsillo. Está pensado para quienes dan sus
-primeros pasos en el laboratorio de electrónica, para sus docentes y para makers. Si les vendes componentes,
-placas o herramientas, tu logo puede aparecer en todas las páginas del sitio y también aquí.
-
-**[Qué incluye el patrocinio (en inglés)](../sponsors.md)** ·
-**[hello@circuitplan.com](mailto:hello@circuitplan.com)**
 
 ## Qué ofrece
 
@@ -114,6 +104,15 @@ que compartes no revela quién eres. Todos los detalles (en inglés): [docs/priv
 
 ¿El montaje salió mal? [Abre un issue](https://github.com/boraiks/circuitplan.com/issues) y adjunta el
 esquema.
+
+## Busco patrocinadores
+
+CircuitPlan es gratis y no tiene publicidad. Está pensado para quienes dan sus primeros pasos en el laboratorio
+de electrónica, para sus docentes y para makers. Si les vendes componentes, placas o herramientas, tu logo puede
+aparecer en todas las páginas del sitio y también aquí.
+
+**[Qué incluye el patrocinio (en inglés)](../sponsors.md)** ·
+**[hello@circuitplan.com](mailto:hello@circuitplan.com)**
 
 ## Licencia
 

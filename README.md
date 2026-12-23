@@ -13,7 +13,7 @@ Turns a schematic into a breadboard layout you can build one step at a time.
 
 **[circuitplan.com](https://circuitplan.com)** · free, no account · open source · [looking for sponsors](#sponsors-wanted)
 
-<a href="https://news.ycombinator.com/item?id=50818495"><img src="docs/hacker-news.svg" width="280" height="56" alt="Featured on Hacker News: front page, 105 points, 11 December 2026"></a><br>
+<a href="https://news.ycombinator.com/item?id=50818495"><img src="docs/hacker-news.svg" width="280" height="56" alt="Featured on Hacker News: front page, 108 points, 11 December 2026"></a>&nbsp;
 <a href="https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/"><img src="docs/fabscene.svg" width="280" height="56" alt="Featured on FabScene, Japan, 6 December 2026"></a>
 
 English · [Deutsch](docs/translations/README.de.md) · [Español](docs/translations/README.es.md) · [Français](docs/translations/README.fr.md) · [Português](docs/translations/README.pt-BR.md) · [Türkçe](docs/translations/README.tr.md) · [日本語](docs/translations/README.ja.md) · [简体中文](docs/translations/README.zh-CN.md)
@@ -42,14 +42,6 @@ English · [Deutsch](docs/translations/README.de.md) · [Español](docs/translat
 
 Files are read in your browser, without AI. Photos are read with AI, and you check each part against your
 photo before you build.
-
-## Sponsors wanted
-
-CircuitPlan is free and has no ads. It is a solo project with no sponsors yet, so I pay myself for every photo
-it reads. It is made for students in their first electronics labs, their teachers and makers. If you sell parts,
-boards or tools to them, your logo can be on every page of the site and here.
-
-**[What sponsors get](docs/sponsors.md)** · **[hello@circuitplan.com](mailto:hello@circuitplan.com)**
 
 ## What it knows
 
@@ -134,6 +126,13 @@ details: [docs/privacy.md](docs/privacy.md).
 
 Got a wrong build? [Open an issue](https://github.com/boraiks/circuitplan.com/issues) with the schematic.
 Missing a part? Open one with its part number.
+
+## Sponsors wanted
+
+CircuitPlan is free and has no ads. It is made for students in their first electronics labs, their teachers and
+makers. If you sell parts, boards or tools to them, your logo can be on every page of the site and here.
+
+**[What sponsors get](docs/sponsors.md)** · **[hello@circuitplan.com](mailto:hello@circuitplan.com)**
 
 ## License
 

@@ -13,7 +13,7 @@
 
 **[circuitplan.com](https://circuitplan.com)** · 免费，无需注册 · 开源 · [寻求赞助](#寻求赞助)
 
-<a href="https://news.ycombinator.com/item?id=50818495"><img src="../hacker-news.svg" width="280" height="56" alt="登上 Hacker News 首页，105 分（2026 年 12 月 11 日）"></a><br>
+<a href="https://news.ycombinator.com/item?id=50818495"><img src="../hacker-news.svg" width="280" height="56" alt="登上 Hacker News 首页，108 分（2026 年 12 月 11 日）"></a>&nbsp;
 <a href="https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/"><img src="../fabscene.svg" width="280" height="56" alt="日本网站 FabScene 报道（2026 年 12 月 6 日）"></a>
 
 [English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · 简体中文
@@ -41,12 +41,6 @@
 </table>
 
 文件直接在浏览器里读取，不用 AI。照片由 AI 识别，动手搭建之前，你可以对照照片逐个核对元件。
-
-## 寻求赞助
-
-CircuitPlan 免费，没有广告。这个项目由我一个人开发，目前还没有赞助商，识别照片的费用都由我自掏腰包。CircuitPlan 面向刚开始上电子实验课的学生、他们的老师和创客。如果你向这些人销售元件、开发板或工具，你的标志可以出现在网站的每个页面和这里。
-
-**[赞助权益（英文）](../sponsors.md)** · **[hello@circuitplan.com](mailto:hello@circuitplan.com)**
 
 ## 主要功能
 
@@ -90,6 +84,12 @@ LTspice、KiCad 和网表文件不会离开你的浏览器。只有在你按下�
 ## 反馈
 
 搭建步骤有错？请[提交 Issue](https://github.com/boraiks/circuitplan.com/issues)，并附上电路图。
+
+## 寻求赞助
+
+CircuitPlan 免费，没有广告。CircuitPlan 面向刚开始上电子实验课的学生、他们的老师和创客。如果你向这些人销售元件、开发板或工具，你的标志可以出现在网站的每个页面和这里。
+
+**[赞助权益（英文）](../sponsors.md)** · **[hello@circuitplan.com](mailto:hello@circuitplan.com)**
 
 ## 许可证
 

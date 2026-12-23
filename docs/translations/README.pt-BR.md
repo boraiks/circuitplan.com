@@ -13,7 +13,7 @@ Mostra passo a passo como montar o seu esquema na protoboard.
 
 **[circuitplan.com](https://circuitplan.com)** · grátis, sem cadastro · código aberto · [procuro patrocinadores](#procuro-patrocinadores)
 
-<a href="https://news.ycombinator.com/item?id=50818495"><img src="../hacker-news.svg" width="280" height="56" alt="Na página principal do Hacker News, 105 pontos, 11 de dezembro de 2026"></a><br>
+<a href="https://news.ycombinator.com/item?id=50818495"><img src="../hacker-news.svg" width="280" height="56" alt="Na página principal do Hacker News, 108 pontos, 11 de dezembro de 2026"></a>&nbsp;
 <a href="https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/"><img src="../fabscene.svg" width="280" height="56" alt="Destaque no FabScene, do Japão, 6 de dezembro de 2026"></a>
 
 [English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · Português · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
@@ -42,16 +42,6 @@ Mostra passo a passo como montar o seu esquema na protoboard.
 
 Os arquivos são lidos no seu próprio navegador, sem IA. Já as fotos são lidas por uma IA, e você compara cada
 componente com a sua foto antes de começar a montar.
-
-## Procuro patrocinadores
-
-O CircuitPlan é gratuito e não tem anúncios. Desenvolvo o projeto por conta própria, ainda sem patrocinadores,
-e pago a leitura das fotos do meu bolso. A ideia é ajudar quem está começando no laboratório de eletrônica,
-além de professores e makers. Se você vende componentes, placas ou ferramentas para esse público, o seu logo
-pode aparecer em todas as páginas do site e aqui também.
-
-**[O que o patrocínio inclui (em inglês)](../sponsors.md)** ·
-**[hello@circuitplan.com](mailto:hello@circuitplan.com)**
 
 ## O que ele oferece
 
@@ -112,6 +102,15 @@ que você compartilha mostra quem você é. Todos os detalhes (em inglês): [doc
 ## Feedback
 
 A montagem saiu errada? [Abra uma issue](https://github.com/boraiks/circuitplan.com/issues) e anexe o esquema.
+
+## Procuro patrocinadores
+
+O CircuitPlan é gratuito e não tem anúncios. A ideia é ajudar quem está começando no laboratório de eletrônica,
+além de professores e makers. Se você vende componentes, placas ou ferramentas para esse público, o seu logo
+pode aparecer em todas as páginas do site e aqui também.
+
+**[O que o patrocínio inclui (em inglês)](../sponsors.md)** ·
+**[hello@circuitplan.com](mailto:hello@circuitplan.com)**
 
 ## Licença
 
