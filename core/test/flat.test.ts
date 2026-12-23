@@ -1,14 +1,15 @@
 import { strict as assert } from 'node:assert';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
-import { FULL_830, HALF_400, flatLine, hole, pointKey, railHole } from '../src/board.ts';
-import type { Point } from '../src/board.ts';
+import { FULL_830, HALF_400, flatLine, hole, pointKey, railHole, rowY, stripKey } from '../src/board.ts';
+import type { Hole, RailName } from '../src/board.ts';
 import { createCatalog } from '../src/catalog.ts';
 import type { Circuit } from '../src/circuit.ts';
-import { FlatRouter } from '../src/flat.ts';
+import { FlatRouter, MOST_BENDS } from '../src/flat.ts';
+import type { FlatRoute } from '../src/flat.ts';
 import { placeCircuit } from '../src/place.ts';
 import type { Placement } from '../src/place.ts';
-import { buildSteps, groupOrder } from '../src/steps.ts';
+import { buildSteps, groupOrder, wireOrder } from '../src/steps.ts';
 import { verifyPlacement } from '../src/verify.ts';
 import { loadCatalogEntries, loadFixture } from './helpers.ts';
 
@@ -27,8 +28,19 @@ const all: [string, Circuit][] = [
 // Each test circuit laid out for flat wires, once.
 const flat = new Map(all.map(([name, circuit]) => [name, placeCircuit(circuit, catalog, FULL_830, { wires: 'flat' })]));
 
-// An empty board, for the router on its own: nothing taken, no bodies.
-const emptyRouter = (taken: Set<string> = new Set()) => new FlatRouter(FULL_830, (p: Point) => (taken.has(pointKey(p)) ? undefined : 0.15), []);
+// An empty board, for the router on its own: nothing taken, no bodies. The wire between two places
+// is asked for by a hole of each strip, the only one of it left free, or by a rail.
+type Bodies = ConstructorParameters<typeof FlatRouter>[3];
+type Lying = ConstructorParameters<typeof FlatRouter>[4];
+const emptyRouter = (taken: Set<string> = new Set(), bodies: Bodies = [], lying: Lying = []) => {
+  let ends = new Set<string>();
+  const router = new FlatRouter(FULL_830, (p) => !taken.has(pointKey(p)) && (p.kind === 'rail' || ends.has(pointKey(p))), (p) => (taken.has(pointKey(p)) ? undefined : 0.15), bodies, lying);
+  const route = (from: Hole, to: Hole | RailName, more: { within?: number } = {}) => {
+    ends = new Set([from, ...(typeof to === 'string' ? [] : [to])].map(pointKey));
+    return router.join({ from: new Set([stripKey(from)]), to: new Set([typeof to === 'string' ? to : stripKey(to)]), ...more });
+  };
+  return { route, lay: (r: FlatRoute) => router.lay(r) };
+};
 
 test('a board asked for with flat wires has flat wires on the breadboard, or only jumper wires and says why', () => {
   for (const [name, circuit] of all) {
@@ -59,7 +71,7 @@ test("where a row of chips fills the board, a flat wire goes round its end over 
   const placement = flat.get('stress/clock-module.json')!;
   assert.equal(placement.wires, 'flat');
   const bridges = placement.jumpers.filter((j) => j.purpose === 'rail-bridge');
-  assert.deepEqual(bridges.map((j) => j.from.col), [3, 4]);
+  assert.deepEqual(bridges.map((j) => j.from.col).sort(), [3, 4]);
   const round = placement.jumpers.filter((j) => j.purpose === 'link' && flatLine(j.from, j.path!, j.to).some((c) => c.col < 3));
   assert.ok(round.length > 0);
   // The bridges still go straight from rail to rail, and come after the other wires.
@@ -88,7 +100,8 @@ test("with flat wires, an Arduino's wires are jumper wires and go in last, after
   const groups = steps.map((s) => s.group);
   assert.ok(groups.lastIndexOf('Wires') < groups.indexOf('Parts'));
   assert.ok(groups.lastIndexOf('Parts') < groups.indexOf('Jumpers'));
-  assert.deepEqual(groupOrder(steps), ['Kit', 'Power', 'Chips', 'Wires', 'Parts', 'Jumpers', 'Check']);
+  // Its ground and the flat wires share a rail, so none has to be joined to it.
+  assert.deepEqual(groupOrder(steps), ['Kit', 'Chips', 'Wires', 'Parts', 'Jumpers', 'Check']);
   const d13 = steps.find((s) => s.title === 'Wire U1 pin D13')!;
   assert.equal(d13.group, 'Jumpers');
   assert.match(d13.detail, /^Jumper wire/);
@@ -158,71 +171,87 @@ test('the same circuit always gets the same flat wires', () => {
 test('the router goes straight along a row when it can, and around a taken hole when not', () => {
   const straight = emptyRouter().route(hole(5, 'c'), hole(10, 'c'))!;
   assert.deepEqual(straight.corners, []);
-  assert.equal(straight.length, 5);
   assert.deepEqual(
     straight.under.map(pointKey),
     ['c6', 'c7', 'c8', 'c9'],
   );
+  // Any length: the wire is cut to it.
+  assert.deepEqual(emptyRouter().route(hole(5, 'c'), hole(18, 'c'))!.corners, []);
 
   const around = emptyRouter(new Set(['c7'])).route(hole(5, 'c'), hole(10, 'c'))!;
   assert.ok(around.corners.length >= 2, 'it bends to get round');
   assert.ok(!around.under.some((p) => pointKey(p) === 'c7'), 'never over the taken hole');
 });
 
+test('one wire turns a corner, where two straight ones would need a strip to meet in', () => {
+  const corner = emptyRouter().route(hole(5, 'b'), hole(9, 'h'))!;
+  assert.equal(corner.corners.length, 1);
+  assert.deepEqual([pointKey(corner.from), pointKey(corner.to)], ['b5', 'h9']);
+});
+
 test('the router uses the lanes between the rails and the rows, and comes straight out of a rail', () => {
-  const tap = emptyRouter().route(hole(5, 'a'), railHole('top+', 5))!;
+  const tap = emptyRouter().route(hole(5, 'a'), 'top+')!;
   assert.deepEqual(tap.corners, []);
+  assert.equal(pointKey(tap.to), 'top+:5');
   // It passes over the other rail's hole in that column.
   assert.deepEqual(tap.under.map(pointKey), ['top-:5']);
-  // Columns 8 and 1 have no rail hole next to them.
-  assert.equal(emptyRouter().route(hole(8, 'a'), railHole('top+', 8)), undefined);
-  assert.equal(emptyRouter().route(hole(1, 'a'), railHole('top+', 1)), undefined);
+  // Column 8 has no rail hole next to it: along the lane to one that has.
+  const beside = emptyRouter().route(hole(8, 'a'), 'top+')!;
+  assert.ok([7, 9].includes(beside.to.col));
+  assert.ok(beside.corners.length > 0, 'it bends to get there');
   // Along row a would cover its holes; the lane above it is free.
-  const link = emptyRouter().route(hole(3, 'a'), hole(9, 'a'))!;
-  assert.deepEqual(link.corners, []);
-  const busy = emptyRouter(new Set(['a5'])).route(hole(3, 'a'), hole(9, 'a'))!;
-  assert.deepEqual(busy.corners, [
+  assert.deepEqual(emptyRouter().route(hole(3, 'a'), hole(9, 'a'))!.corners, []);
+  assert.deepEqual(emptyRouter(new Set(['a5'])).route(hole(3, 'a'), hole(9, 'a'))!.corners, [
     { col: 3, y: -1 },
     { col: 9, y: -1 },
   ]);
 });
 
-test('a flat wire can cross another one, but never lie along it or bend on it', () => {
+test('a flat wire goes round another one, and crosses it only where that is much longer or there is no other way', () => {
   const router = emptyRouter();
-  const down = router.route(hole(8, 'a'), hole(8, 'e'))!;
-  router.lay(down);
-  const across = router.route(hole(5, 'c'), hole(11, 'c'))!;
-  assert.equal(across.crossings, 1);
-  assert.deepEqual(across.corners, []);
-  router.lay(across);
-  // A third one can't go through where two already cross.
-  const third = router.route(hole(7, 'b'), hole(9, 'd'));
-  assert.ok(third, 'it finds another way');
-  assert.ok(!third!.under.some((p) => pointKey(p) === 'c8'), 'not through the crossing');
+  router.lay(router.route(hole(8, 'a'), hole(8, 'e'))!);
+  const round = router.route(hole(5, 'c'), hole(11, 'c'))!;
+  assert.equal(round.crossings, 0);
+  assert.ok(round.corners.length >= 2);
+
+  // One all the way along the board, with nothing round its ends.
+  const wall = emptyRouter();
+  wall.lay(wall.route(hole(1, 'c'), hole(63, 'c'))!);
+  const over = wall.route(hole(30, 'a'), hole(30, 'h'))!;
+  assert.equal(over.crossings, 1);
+  assert.deepEqual(over.corners, []);
+  wall.lay(over);
+  // Never through where two already cross, nor along one, nor bending on it.
+  const third = wall.route(hole(29, 'a'), hole(31, 'h'))!;
+  assert.ok(!third.under.some((p) => pointKey(p) === 'c30'), 'not through the crossing');
+  assert.ok(third.corners.every((c) => c.y !== rowY('c')), 'no bend on the wire along row c');
 });
 
-test('the router passes straight under a lying part, but never along it or bending there', () => {
+test('the router passes straight under a lying part only as a last resort, and never along it or bending there', () => {
   // A resistor lying along row d from d4 to d8: its legs are in d4 and d8.
   const legs = new Set(['d4', 'd8']);
-  const router = new FlatRouter(FULL_830, (p: Point) => (legs.has(pointKey(p)) ? undefined : 0.15), [], [[hole(4, 'd'), hole(8, 'd')]]);
-  const across = router.route(hole(6, 'c'), hole(6, 'e'))!;
-  assert.deepEqual(across.corners, [], 'straight down under it');
-  // From c5 to e7 it can't bend under the part, so it bends above or below it.
-  const corner = router.route(hole(5, 'c'), hole(7, 'e'))!;
-  assert.ok(corner.corners.every((c) => c.y !== 3), JSON.stringify(corner.corners));
-  // Along row d, between the legs, it goes round instead.
-  const along = router.route(hole(5, 'd'), hole(7, 'd'));
-  assert.ok(!along || along.corners.length > 0);
-  assert.ok(!along || !along.under.some((p) => pointKey(p) === 'd6'));
+  const lying: [Hole, Hole][] = [[hole(4, 'd'), hole(8, 'd')]];
+  const beside = emptyRouter(legs, [], lying).route(hole(6, 'c'), hole(9, 'h'))!;
+  assert.ok(!beside.under.some((p) => ['d5', 'd6', 'd7'].includes(pointKey(p))), 'past its end, not under it');
+  // With row c blocked on both sides there is only the way under it, straight down.
+  const shut = new Set([...legs, 'c5', 'c7', 'b6']);
+  const across = emptyRouter(shut, [], lying).route(hole(6, 'c'), hole(6, 'g'))!;
+  assert.deepEqual(across.corners, []);
+  assert.ok(across.under.some((p) => pointKey(p) === 'd6'));
+  const corner = emptyRouter(shut, [], lying).route(hole(6, 'c'), hole(9, 'g'))!;
+  assert.ok(corner.corners.every((c) => c.y !== rowY('d')), JSON.stringify(corner.corners));
+});
+
+test('a flat wire asked to be short is no longer than that', () => {
+  assert.equal(emptyRouter().route(hole(5, 'e'), hole(5, 'f'), { within: 6 })!.corners.length, 0);
+  assert.equal(emptyRouter().route(hole(5, 'e'), hole(12, 'f'), { within: 6 }), undefined);
 });
 
 test('a flat wire that ends at the rim of a standing part leaves from under it at once', () => {
   // A lamp over d18 and d20 stands over c19 as well. A wire from c19 can't run on along row c
   // under its rim: it leaves up the column.
   const lamp = { shape: 'circle', x: 19, z: 3, r: 1.1 } as const;
-  const legs = new Set(['d18', 'd20']);
-  const router = new FlatRouter(FULL_830, (p: Point) => (legs.has(pointKey(p)) ? undefined : 0.15), [lamp]);
-  const route = router.route(hole(19, 'c'), hole(22, 'c'))!;
+  const route = emptyRouter(new Set(['d18', 'd20']), [lamp]).route(hole(19, 'c'), hole(22, 'c'))!;
   assert.deepEqual(route.corners.slice(0, 1), [{ col: 19, y: 1 }], JSON.stringify(route.corners));
 
   // On a board: a lamp, and a microphone, whose body covers the holes round its legs.
@@ -322,7 +351,7 @@ test('no flat wire on the test boards winds', () => {
   // laid first: with a bend at a pitch and a half and the nets in their order, the counter had a
   // wire with six bends.
   const most = Math.max(...[...flat.values()].flatMap((p) => p.jumpers.map((j) => j.path?.length ?? 0)));
-  assert.ok(most <= 4, `a flat wire bends ${most} times`);
+  assert.ok(most <= MOST_BENDS, `a flat wire bends ${most} times`);
 });
 
 // A flat placement with one thing made wrong.
@@ -356,6 +385,51 @@ test('the second check finds a flat wire on a slant, and two lying along each ot
 
   const twice = verifyPlacement(circuit, catalog, { ...placement, jumpers: [...placement.jumpers, { ...tap, id: 'W99' }] });
   assert.ok(twice.some((i) => i.code === 'FLAT_WIRE' && i.message.includes('lie along each other')));
+});
+
+test('the second check finds a flat wire that winds, and one that bends or ends on another', () => {
+  const { circuit, placement } = firstLight();
+  const wire = (id: string, from: Hole, to: Hole, path: { col: number; y: number }[] = []) => ({ id, net: 'X', purpose: 'link' as const, from, to, path });
+  const found = (...more: ReturnType<typeof wire>[]) => verifyPlacement(circuit, catalog, { ...placement, jumpers: [...placement.jumpers, ...more] }).filter((i) => i.code === 'FLAT_WIRE').map((i) => i.message).join(' ');
+  // Out of the way of the circuit, one along row c. Straight over it is right.
+  const along = wire('W8', hole(40, 'c'), hole(50, 'c'));
+  assert.equal(found(along, wire('W9', hole(45, 'a'), hole(45, 'e'))), '');
+  assert.match(found(along, wire('W9', hole(45, 'a'), hole(48, 'e'), [{ col: 45, y: 2 }, { col: 48, y: 2 }])), /W8 and W9 (lie along each other|meet)/);
+  // One that turns back where it meets it.
+  assert.match(found(along, wire('W9', hole(45, 'a'), hole(52, 'a'), [{ col: 45, y: 1 }, { col: 50, y: 1 }, { col: 50, y: 2 }, { col: 52, y: 2 }])), /W8 and W9 (lie along each other|meet)/);
+  const winding = [{ col: 41, y: 7 }, { col: 41, y: 8 }, { col: 42, y: 8 }, { col: 42, y: 9 }, { col: 43, y: 9 }];
+  assert.match(found(wire('W9', hole(40, 'f'), hole(43, 'i'), winding)), /W9 bends 5 times/);
+});
+
+test('no flat wire on the test boards lies over a pin, a leg or a chip, and where two cross the later step is the one on top', () => {
+  let crossed = 0;
+  for (const [name, circuit] of all) {
+    const placement = flat.get(name)!;
+    const leads = new Set([...placement.ics.flatMap((ic) => ic.pins.map((p) => p.hole)), ...placement.parts.flatMap((p) => p.legs.map((l) => l.hole))].map((h) => `${h.col} ${rowY(h.row)}`));
+    const cells = new Map<string, string[]>();
+    for (const j of placement.jumpers.filter((x) => x.path && x.purpose !== 'rail-join')) {
+      const line = flatLine(j.from, j.path!, j.to);
+      for (let i = 1; i < line.length; i++) {
+        const [a, b] = [line[i - 1], line[i]];
+        const length = Math.abs(a.col - b.col) + Math.abs(a.y - b.y);
+        for (let t = 0.5; t < length; t += 0.5) {
+          const at = `${a.col + Math.sign(b.col - a.col) * t} ${a.y + Math.sign(b.y - a.y) * t}`;
+          assert.ok(!leads.has(at), `${name}: ${j.id} lies over ${at}`);
+          cells.set(at, [...(cells.get(at) ?? []), j.id]);
+        }
+      }
+    }
+    const order = wireOrder(placement.jumpers).map((j) => j.id);
+    const steps = buildSteps(circuit, catalog, placement).flatMap((s) => (s.item?.type === 'jumper' ? [s.item.id] : []));
+    for (const ids of cells.values()) {
+      if (ids.length < 2) continue;
+      crossed++;
+      assert.equal(new Set(ids).size, 2, `${name}: ${ids.join()}`);
+      // The 3D view humps a wire over those before it in wireOrder; the steps go the same way.
+      assert.equal(Math.sign(order.indexOf(ids[0]) - order.indexOf(ids[1])), Math.sign(steps.indexOf(ids[0]) - steps.indexOf(ids[1])), name);
+    }
+  }
+  assert.ok(crossed > 0);
 });
 
 test('the steps name flat wires, their length and their bends', () => {

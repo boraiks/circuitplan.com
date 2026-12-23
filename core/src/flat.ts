@@ -1,10 +1,12 @@
-// Flat wires: wires cut to length that lie flat on the breadboard, as on breadboard computers,
-// running along the rows and columns with square bends. This finds the way for one, around what
-// is already on the board: it never lies over a hole with something in it, over a part or a chip,
-// or along another flat wire, and it crosses one only where it has to.
+// Flat wires: hook-up wire cut to length that lies flat on the breadboard, as on breadboard
+// computers, running along the rows and columns with square bends, around the chips. This finds the
+// way for one, from anywhere a net is on the board to anywhere it has to reach: never over a hole
+// with something in it, over a part or a chip, or along another flat wire. It crosses one only where
+// there is no other way, or only a much longer one: it then lies on top of it.
 //
 // Parts that lie flat (resistors, diodes) go in after the wires, over them: a flat wire may pass
-// under one, straight across it, but not along it, bend there or cross another wire there.
+// under one, straight across it, but not along it, bend there or cross another wire there. A part
+// sits better on the board than on a wire, so that is a last resort too.
 //
 // A flat wire lies on the board's own grid (the scale of rowY, in hole pitches): along a row or a
 // column of holes, which it then covers, or in a lane with no holes, between the rails and the
@@ -13,8 +15,8 @@
 
 import { lineCrosses } from './bodies.ts';
 import type { Footprint } from './bodies.ts';
-import { hole, isRailHoleColumn, railHalf, railHole, railY } from './board.ts';
-import type { BoardProfile, Corner, Hole, Point, RailName, RowLetter } from './board.ts';
+import { BOTTOM_ROWS, TOP_ROWS, hole, isRailHoleColumn, railHalf, railHole, railY, stripKey } from './board.ts';
+import type { BoardProfile, Corner, Hole, Point, RailHole, RailName, RowLetter } from './board.ts';
 
 // The levels a flat wire lies along: the lane between the top rails and row a, rows a-e, the
 // middle of the channel, rows f-j, and the lane above the bottom rails.
@@ -34,13 +36,15 @@ const ROW_AT = new Map<number, RowLetter>([
 const TOP_LANE = 0;
 const BOTTOM_LANE = LANES.length - 1;
 
-// What a way costs, in pitches of wire: a bend as much as three pitches, since it has to be
-// bent and lies less neatly, and crossing another wire most, since one then lies on the other.
-// Lying over a hole costs what the placer says (nothing can go into it after).
+// What a way costs, in pitches of wire: a bend as much as three pitches, since it has to be bent
+// and lies less neatly. Crossing another wire costs as much as a long way round, since one then lies
+// on the other, and passing under a lying part, which then sits on the wire, half of that. Lying over
+// a hole costs what the placer says (nothing can go into it after).
 const BEND = 3;
-const CROSS = 4;
-// Passing under a lying part: the part then sits on the wire, so a short way round is better.
-const UNDER = 2;
+const CROSS = 30;
+const UNDER = 15;
+// No wire bends more often than this: it would be hard to bend to shape and to follow.
+export const MOST_BENDS = 4;
 // Half a wire's thickness and a little room, for keeping off bodies.
 const MARGIN = 0.2;
 // Between two grid nodes a wire is looked at as the second check looks at it (verify.ts): every
@@ -54,25 +58,38 @@ const UNDER_PAST_FIRST = 2;
 const UNDER_PAST_SECOND = 4;
 const UNDER_PAST_BOTH = 8;
 
+// What a wire's end is in: a strip, by its key, or a rail, by its name.
+export const placeOf = (p: Hole | RailHole): string => (p.kind === 'hole' ? stripKey(p) : p.rail);
+export const isStrip = (place: string): boolean => place.includes(':');
+
 export interface FlatRoute {
+  from: Hole | RailHole;
+  to: Hole | RailHole;
   // The bends between the two ends, in order from `from`.
   corners: Corner[];
-  // The whole length lying on the board, ends to ends, in pitches.
-  length: number;
-  bends: number;
   crossings: number;
   // Holes under the wire, and a rail's hole it passes over to reach its own rail: nothing can go
   // into them afterwards.
   under: Point[];
   cost: number;
-  // The grid nodes it goes through, for laying it down, and which of its ends are in a rail.
+  // The grid nodes it goes through, for laying it down.
   nodes: number[];
-  railEnds: [boolean, boolean];
 }
 
-// Where an end meets the grid, on the rows' scale. A rail's y depends on the order of the rails on
-// the student's board, so the way to a rail is worked out only to the lane next to it.
-const laneY = (p: Point): number => (p.kind === 'hole' ? LANES[laneOfRow(p.row)] : p.kind === 'rail' ? LANES[railHalf(p.rail) === 'top' ? TOP_LANE : BOTTOM_LANE] : p.y);
+export interface FlatAsk {
+  // The places it can start from and those it has to reach one of, by placeOf.
+  from: ReadonlySet<string>;
+  to: ReadonlySet<string>;
+  // The first column it may lie in: the bridges between the rails keep those before it to themselves.
+  minCol?: number;
+  // What a wire from strip to strip costs more.
+  offRails?: number;
+  // What an end in this hole of a rail costs more.
+  railCost?: (p: RailHole) => number;
+  // No wire longer than this, in pitches.
+  within?: number;
+}
+
 const laneOfRow = (row: RowLetter): number => LANES.findIndex((y) => ROW_AT.get(y) === row);
 
 type Dir = 0 | 1 | 2 | 3; // along +col, -col, down (+y), up (-y)
@@ -163,6 +180,8 @@ export class FlatRouter {
   // row, so a wire crosses it down the column; 'v' across the channel.
   private readonly underPart: Uint8Array;
 
+  // Whether a wire's end can go into a hole.
+  private readonly free: (p: Point) => boolean;
   // What lying over a hole or a rail's hole costs, or undefined if nothing can lie over it:
   // something is in it, or a body lies over it, or it is a hole that a wire still needs.
   private readonly over: (p: Point) => number | undefined;
@@ -178,7 +197,8 @@ export class FlatRouter {
 
   // bodies: what no wire lies under (chips, standing parts); lying: the legs of the parts lying
   // flat, which a wire may pass under.
-  constructor(board: BoardProfile, over: (p: Point) => number | undefined, bodies: Footprint[], lying: readonly (readonly [Hole, Hole])[] = []) {
+  constructor(board: BoardProfile, free: (p: Point) => boolean, over: (p: Point) => number | undefined, bodies: Footprint[], lying: readonly (readonly [Hole, Hole])[] = []) {
+    this.free = free;
     this.over = over;
     this.board = board;
     this.cols = board.columns;
@@ -187,8 +207,7 @@ export class FlatRouter {
     this.overHole = new Float64Array(LANES.length * (this.cols + 1)).fill(NaN);
     this.used = new Uint8Array(LANES.length * (this.cols + 1));
     this.underPart = new Uint8Array(LANES.length * (this.cols + 1));
-    // One more way: in the rail at the far end.
-    const states = LANES.length * (this.cols + 1) * 4 + 1;
+    const states = LANES.length * (this.cols + 1) * 4;
     this.best = new Float64Array(states);
     this.came = new Int32Array(states);
     this.searched = new Uint32Array(states);
@@ -260,182 +279,195 @@ export class FlatRouter {
     return row ? hole(this.colOf(n), row) : undefined;
   }
 
-  // Where a wire's end meets the grid, and the way it has to leave it: a rail's wire comes
-  // straight out of the rail into the lane next to it.
-  private endOf(p: Point): { node: number; dir?: Dir } | undefined {
-    if (p.kind === 'hole') return { node: this.node(p.col, laneOfRow(p.row)) };
-    if (p.kind === 'rail') {
-      if (!isRailHoleColumn(this.board, p.col)) return undefined;
-      return railHalf(p.rail) === 'top' ? { node: this.node(p.col, TOP_LANE), dir: 2 } : { node: this.node(p.col, BOTTOM_LANE), dir: 3 };
+  // Where a wire's end in a rail meets the grid: it comes straight out of the rail into the lane next
+  // to it, over the other rail's hole in its column, which has to be empty.
+  private railEnds(rail: RailName, minCol: number): { p: RailHole; node: number }[] {
+    const top = railHalf(rail) === 'top';
+    const out: { p: RailHole; node: number }[] = [];
+    for (let col = minCol; col <= this.cols; col++) {
+      const p = railHole(rail, col);
+      const node = this.node(col, top ? TOP_LANE : BOTTOM_LANE);
+      if (!isRailHoleColumn(this.board, col) || this.underBody[node] || !this.free(p) || this.over(railHole(otherRail(rail), col)) === undefined) continue;
+      out.push({ p, node });
     }
-    return undefined;
+    return out;
   }
 
-  // The least a way between these ends could cost, for trying the likeliest ends first.
-  bound(from: Point, to: Point): number {
-    return Math.abs(from.col - to.col) + Math.abs(laneY(from) - laneY(to));
+  private stripEnds(strip: string): { p: Hole; node: number }[] {
+    const [half, col] = strip.split(':');
+    return (half === 'top' ? TOP_ROWS : BOTTOM_ROWS)
+      .map((row) => ({ p: hole(Number(col), row), node: this.node(Number(col), laneOfRow(row)) }))
+      .filter(({ p, node }) => !this.used[node] && this.free(p));
   }
 
-  // The best way from one point to the other, or none. Wires into the first columns are only for
-  // the bridges between the rails, which keep those columns to themselves: minCol keeps the rest
-  // out of them.
-  route(from: Point, to: Point, minCol = 1): FlatRoute | undefined {
-    const a = this.endOf(from);
-    const b = this.endOf(to);
-    if (!a || !b || a.node === b.node) return undefined;
-    // Out of a rail there is no hole of its own in the lane: nothing of it lies under a body.
-    if (from.kind !== 'hole' && this.underBody[a.node]) return undefined;
-    // A rail's wire passes over the other rail's hole in its column: it has to be empty.
-    for (const p of [from, to]) if (p.kind === 'rail' && this.over(railHole(otherRail(p.rail), p.col)) === undefined) return undefined;
-    // An end in a hole is the wire's own. One in the lane next to a rail lies across that lane,
-    // over a wire lying along it if there is one, but nothing else.
-    for (const [end, p] of [
-      [a, from],
-      [b, to],
-    ] as const) {
-      const use = this.used[end.node];
-      if (p.kind === 'hole' ? use : use && use !== H) return undefined;
-    }
-
-    // Into a rail, the wire leaves the lane the way it came out of the rail at the other end.
-    const exit = b.dir === undefined ? undefined : ((b.dir ^ 1) as Dir);
-    const gx = this.colOf(b.node);
-    const gy = LANES[this.laneOf(b.node)];
-    const h = (n: number) => Math.abs(this.colOf(n) - gx) + Math.abs(LANES[this.laneOf(n)] - gy);
-    const GOAL = this.best.length - 1;
+  // The best wire from one of these places to one of those, or none.
+  join({ from, to, minCol = 1, offRails = 0, railCost, within = Infinity }: FlatAsk): FlatRoute | undefined {
     const search = ++this.search;
-    const { searched } = this;
-    const best = this.best;
-    const came = this.came;
-    // Not reached yet in this search: Infinity, from nowhere.
-    const reach = (t: number) => {
-      if (searched[t] !== search) {
-        searched[t] = search;
-        best[t] = Infinity;
-        came[t] = -1;
-      }
-    };
-    reach(GOAL);
+    const { searched, best, came } = this;
     const heap = new Heap();
-    const seed = (dir: Dir) => {
-      const s = a.node * 4 + dir;
-      reach(s);
-      best[s] = 0;
-      heap.push(h(a.node), s);
+    // Where it can end: in holes, and out of the lane next to a rail into it.
+    const holes = new Map<number, Hole>();
+    const rails = new Map<number, { p: RailHole; more: number }[]>();
+    const cols: number[] = [];
+    let anyRail = false;
+    for (const place of to) {
+      if (isStrip(place)) {
+        for (const { p, node } of this.stripEnds(place)) holes.set(node, p);
+        cols.push(Number(place.slice(place.indexOf(':') + 1)));
+      } else {
+        for (const { p, node } of this.railEnds(place as RailName, minCol)) rails.set(node, [...(rails.get(node) ?? []), { p, more: (railCost?.(p) ?? 0) + this.stub(p) }]);
+        anyRail = true;
+      }
+    }
+    // The least that is left: along the row to the nearest column it can end in.
+    const left = Array.from({ length: this.cols + 1 }, (_, x) => (anyRail ? 0 : Math.min(...cols.map((c) => Math.abs(c - x)))));
+    const starts = new Map<number, Hole | RailHole>();
+    const seed = (p: Hole | RailHole, node: number, dir: Dir, cost: number) => {
+      const s = node * 4 + dir;
+      if (searched[s] === search && best[s] <= cost) return;
+      searched[s] = search;
+      best[s] = cost;
+      came[s] = -1;
+      starts.set(s, p);
+      heap.push(cost + left[this.colOf(node)], s);
     };
-    if (a.dir !== undefined) seed(a.dir);
-    else for (const d of [0, 1, 2, 3] as Dir[]) seed(d);
+    for (const place of from) {
+      if (isStrip(place)) for (const { p, node } of this.stripEnds(place)) for (const d of [0, 1, 2, 3] as Dir[]) seed(p, node, d, 0);
+      else for (const { p, node } of this.railEnds(place as RailName, minCol)) if (!this.used[node] || this.used[node] === H) seed(p, node, railHalf(p.rail) === 'top' ? 2 : 3, this.stub(p) + (railCost?.(p) ?? 0) + (this.used[node] ? CROSS : 0));
+    }
 
-    let done = false;
+    // The best end so far: the way there, the hole, and for one in a hole the last step into it.
+    let end: { cost: number; s: number; p: Hole | RailHole; node?: number; dir: Dir } | undefined;
     while (heap.size) {
       heap.pop();
       const f = heap.cost;
       const s = heap.value;
-      if (s === GOAL) {
-        done = true;
-        break;
-      }
+      if (end && f >= end.cost) break;
       const n = s >> 2;
       const dir = (s & 3) as Dir;
       const g = best[s];
-      if (f - h(n) > g + 1e-9) continue;
+      if (f - left[this.colOf(n)] > g + 1e-9) continue;
+      const start = came[s] === -1 ? starts.get(s) : undefined;
       const here = this.used[n];
-      if (n === b.node) {
-        if (exit === undefined) {
-          done = true;
-          came[GOAL] = s;
-          best[GOAL] = g;
-          break;
-        }
+      const fromStrip = start?.kind === 'hole';
+      for (const { p, more } of rails.get(n) ?? []) {
         // On out into the rail: a bend if it came along the lane, which can't be on another wire.
-        if (dir === exit || !here) {
-          const cost = g + (dir === exit ? 0 : BEND);
-          if (cost < best[GOAL]) {
-            best[GOAL] = cost;
-            came[GOAL] = s;
-            heap.push(cost, GOAL);
-          }
-        }
+        const exit: Dir = railHalf(p.rail) === 'top' ? 3 : 2;
+        if (dir === (exit ^ 1) || (dir !== exit && here)) continue;
+        const cost = g + more + (dir === exit ? 0 : BEND);
+        if (!end || cost < end.cost) end = { cost, s, p, dir: exit };
       }
-      for (let d = 0; d < 4; d++) {
+      for (let d = 0 as Dir; d < 4; d++) {
         if (d === (dir ^ 1)) continue;
+        // Out of a hole it can go any way at once; each is a start of its own.
         const turning = d !== dir;
-        // No bend on a node another wire goes through, or under a part.
-        if (turning && (here || this.underPart[n])) continue;
+        if (turning && (fromStrip || here || this.underPart[n])) continue;
         const col = this.colOf(n) + STEP[d][0];
         const lane = this.laneOf(n) + STEP[d][1];
         if (col < minCol || col > this.cols || lane < 0 || lane >= LANES.length) continue;
         const m = this.node(col, lane);
-        // Not on under a body between the two nodes, but for the half pitch next to its own end.
         const forward = d === 0 || d === 2;
         const stretch = this.stretchUnder[(forward ? n : m) * 2 + (d < 2 ? 0 : 1)];
-        if (stretch) {
-          const ownN = n === a.node && from.kind === 'hole';
-          const ownM = m === b.node && to.kind === 'hole';
+        const step = g + Math.abs(LANES[lane] - LANES[this.laneOf(n)]) + Math.abs(STEP[d][0]) + (turning ? BEND : 0);
+        // Not on under a body between the two nodes, but for the half pitch next to its own end.
+        const blocked = (ownN: boolean, ownM: boolean): boolean => {
+          if (!stretch) return false;
           const [first, second] = forward ? [ownN, ownM] : [ownM, ownN];
-          if (stretch & (first && second ? UNDER_PAST_BOTH : first ? UNDER_PAST_FIRST : second ? UNDER_PAST_SECOND : UNDER_ANY)) continue;
+          return !!(stretch & (first && second ? UNDER_PAST_BOTH : first ? UNDER_PAST_FIRST : second ? UNDER_PAST_SECOND : UNDER_ANY));
+        };
+        // Its own end in a hole is free, even under the rim of a standing part.
+        const goal = holes.get(m);
+        if (goal && !blocked(fromStrip, true)) {
+          const cost = step + (this.offRail(s, starts) ? offRails : 0);
+          if (!end || cost < end.cost) end = { cost, s, p: goal, node: m, dir: d as Dir };
         }
-        let cost = g + Math.abs(LANES[lane] - LANES[this.laneOf(n)]) + Math.abs(STEP[d][0]) + (turning ? BEND : 0);
-        // Its own end in a hole is free, even under the rim of a standing part; nothing else is.
-        if (!(m === b.node && to.kind === 'hole')) {
-          if (this.underBody[m]) continue;
-          const use = this.used[m];
-          if (use === X || use === across(d)) continue;
-          // Under a lying part only straight across it, and over no other wire.
-          const part = this.underPart[m];
-          if (part && (part === across(d) || use)) continue;
-          if (part) cost += UNDER;
-          let extra = this.overHole[m];
-          if (Number.isNaN(extra)) {
-            const at = this.holeAt(m);
-            extra = this.overHole[m] = at ? (this.over(at) ?? -1) : 0;
-          }
-          if (extra < 0) continue;
-          cost += extra;
-          if (use) cost += CROSS;
+        if (blocked(fromStrip, false) || this.underBody[m]) continue;
+        const use = this.used[m];
+        if (use === X || use === across(d)) continue;
+        // Under a lying part only straight across it, and over no other wire.
+        const part = this.underPart[m];
+        if (part && (part === across(d) || use)) continue;
+        let extra = this.overHole[m];
+        if (Number.isNaN(extra)) {
+          const at = this.holeAt(m);
+          extra = this.overHole[m] = at ? (this.over(at) ?? -1) : 0;
         }
+        if (extra < 0) continue;
+        const cost = step + extra + (part ? UNDER : 0) + (use ? CROSS : 0);
         const t = m * 4 + d;
-        reach(t);
+        if (searched[t] !== search) {
+          searched[t] = search;
+          best[t] = Infinity;
+        }
         if (cost < best[t] - 1e-9) {
           best[t] = cost;
           came[t] = s;
-          heap.push(cost + h(m), t);
+          heap.push(cost + left[col], t);
         }
       }
     }
-    if (!done) return undefined;
+    if (!end) return undefined;
 
     // Back from the end: the nodes and the bends.
     const path: number[] = [];
-    for (let s = came[GOAL]; s >= 0; s = came[s]) path.push(s);
+    for (let s = end.s; s >= 0; s = came[s]) path.push(s);
     path.reverse();
+    const first = starts.get(path[0])!;
     const nodes = path.map((s) => s >> 2);
-    const dirs = path.map((s) => s & 3);
+    const dirs = path.map((s) => (s & 3) as Dir);
+    if (end.node !== undefined) nodes.push(end.node);
+    dirs.push(end.dir);
     const corners: Corner[] = [];
-    const corner = (n: number) => corners.push({ col: this.colOf(n), y: LANES[this.laneOf(n)] });
-    // Out of a rail it can bend at once, in the lane.
-    if (a.dir !== undefined && nodes.length > 1 && dirs[1] !== a.dir) corner(nodes[0]);
-    for (let i = 1; i < nodes.length - 1; i++) if (dirs[i + 1] !== dirs[i]) corner(nodes[i]);
-    if (exit !== undefined && dirs[dirs.length - 1] !== exit) corner(b.node);
-    // Lane nodes at a rail's end count as crossed too, if a wire lies along the lane there.
-    const crossings = nodes.filter((n, i) => this.used[n] && !((i === 0 && from.kind === 'hole') || (i === nodes.length - 1 && to.kind === 'hole'))).length;
+    // The way into each node, and the way on from it: where they differ, it bends.
+    for (let i = 0; i < nodes.length; i++) {
+      if (i === nodes.length - 1 && end.node !== undefined) break;
+      if (i === 0 && first.kind === 'hole') continue;
+      if (dirs[i + 1] !== dirs[i]) corners.push({ col: this.colOf(nodes[i]), y: LANES[this.laneOf(nodes[i])] });
+    }
+    const crossings = nodes.filter((n) => this.used[n]).length;
+    const under: Point[] = nodes.slice(first.kind === 'hole' ? 1 : 0, end.node === undefined ? undefined : -1).flatMap((n) => this.holeAt(n) ?? []);
+    for (const p of [first, end.p]) if (p.kind === 'rail') under.push(railHole(otherRail(p.rail), p.col));
+    const route: FlatRoute = { from: first, to: end.p, corners, crossings, under, cost: end.cost, nodes };
+    return corners.length > MOST_BENDS || this.lengthOf(route) > within ? undefined : route;
+  }
+
+  // How far a rail lies from the lane next to it.
+  private stub(p: RailHole): number {
+    return Math.abs(railY(p.rail) - LANES[railHalf(p.rail) === 'top' ? TOP_LANE : BOTTOM_LANE]);
+  }
+
+  // Whether this way came out of a hole, not out of a rail.
+  private offRail(s: number, starts: ReadonlyMap<number, Hole | RailHole>): boolean {
+    let at = s;
+    while (this.came[at] >= 0) at = this.came[at];
+    return starts.get(at)!.kind === 'hole';
+  }
+
+  private lengthOf({ from, to, nodes }: FlatRoute): number {
     let length = 0;
     for (let i = 1; i < nodes.length; i++) length += Math.abs(this.colOf(nodes[i]) - this.colOf(nodes[i - 1])) + Math.abs(LANES[this.laneOf(nodes[i])] - LANES[this.laneOf(nodes[i - 1])]);
-    for (const [p, n] of [
-      [from, nodes[0]],
-      [to, nodes[nodes.length - 1]],
-    ] as const) {
-      if (p.kind === 'rail') length += Math.abs(railY(p.rail) - LANES[this.laneOf(n)]);
-    }
-    const under: Point[] = nodes.slice(1, -1).flatMap((n) => this.holeAt(n) ?? []);
-    for (const p of [from, to]) if (p.kind === 'rail') under.push(railHole(otherRail(p.rail), p.col));
-    return { corners, length, bends: corners.length, crossings, under, cost: best[GOAL], nodes, railEnds: [from.kind === 'rail', to.kind === 'rail'] };
+    for (const p of [from, to]) if (p.kind === 'rail') length += this.stub(p);
+    return length;
+  }
+
+  // The straight wire down a column from a rail of one side to one of the other, over no wire or
+  // part, or none.
+  bridge(from: RailHole, to: RailHole): FlatRoute | undefined {
+    const nodes = LANES.map((_, lane) => this.node(from.col, lane));
+    const clear = nodes.every((n) => {
+      const at = this.holeAt(n);
+      return !this.used[n] && !this.underBody[n] && !this.underPart[n] && !this.stretchUnder[n * 2 + 1] && (!at || this.over(at) !== undefined);
+    });
+    if (!clear || ![from, to].every((p) => this.free(p) && this.over(railHole(otherRail(p.rail), p.col)) !== undefined)) return undefined;
+    const under: Point[] = [...nodes.flatMap((n) => this.holeAt(n) ?? []), ...[from, to].map((p) => railHole(otherRail(p.rail), p.col))];
+    return { from, to, corners: [], crossings: 0, under, cost: 0, nodes: railHalf(from.rail) === 'top' ? nodes : nodes.reverse() };
   }
 
   // Lays a wire down: nothing can go along it or bend on it any more, and only across it. An end
   // in a hole takes its node; one out of a rail lies across the lane there.
   lay(route: FlatRoute): void {
-    const { nodes, railEnds } = route;
+    const { nodes } = route;
+    const railEnds = [route.from.kind === 'rail', route.to.kind === 'rail'];
     const isCorner = new Set(route.corners.map((c) => this.node(c.col, LANES.indexOf(c.y))));
     nodes.forEach((n, i) => {
       const end = i === 0 || i === nodes.length - 1;

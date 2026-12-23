@@ -280,6 +280,8 @@ export function verifyPlacement(drawn: Circuit, catalog: Catalog, placement: Pla
     for (const c of j.path) {
       if (!Number.isInteger(c.col) || c.col < 1 || c.col > board.columns || !(rowAt.has(c.y) || LANE_YS.has(c.y))) add('FLAT_WIRE', `${label} bends off the holes and lanes of the board.`);
     }
+    // Bent by hand, and followed by eye: no more than four times.
+    if (j.path.length > 4) add('FLAT_WIRE', `${label} bends ${j.path.length} times.`);
     const line = flatLine(j.from, j.path, j.to);
     const along = j.from.kind === 'rail' && j.to.kind === 'rail' && j.from.rail === j.to.rail && !j.path.length;
     if (along && j.from.kind === 'rail') {
@@ -345,14 +347,20 @@ export function verifyPlacement(drawn: Circuit, catalog: Catalog, placement: Pla
       else if (over && !(lyingAxis.has(over) && way !== 'x' && way !== lyingAxis.get(over))) add('FLAT_WIRE', `${label} lies over ${key}, under ${over}.`);
     }
   }
-  // Two flat wires can cross, one on the other, but never lie along each other. (Two can't cross
+  // Two flat wires can cross, one on the other, but never lie along each other, and neither bends
+  // where they cross. (Two can't cross
   // under a lying part: one of them would lie along it.)
   for (let i = 0; i < pieces.length; i++) {
     for (let k = i + 1; k < pieces.length; k++) {
       const [p, q] = [pieces[i], pieces[k]];
       if (p.id === q.id) continue;
       const flatP = p.a.y === p.b.y;
-      if (flatP !== (q.a.y === q.b.y)) continue;
+      if (flatP !== (q.a.y === q.b.y)) {
+        const on = (c: Corner, { a, b }: { a: Corner; b: Corner }) =>
+          c.col >= Math.min(a.col, b.col) && c.col <= Math.max(a.col, b.col) && c.y >= Math.min(a.y, b.y) && c.y <= Math.max(a.y, b.y);
+        if ([p.a, p.b].some((c) => on(c, q)) || [q.a, q.b].some((c) => on(c, p))) add('FLAT_WIRE', `flat wires ${p.id} and ${q.id} meet where one of them bends or ends.`);
+        continue;
+      }
       const [lineP, lineQ] = flatP ? [p.a.y, q.a.y] : [p.a.col, q.a.col];
       if (lineP !== lineQ) continue;
       const span = (c: Corner, d: Corner) => (flatP ? [Math.min(c.col, d.col), Math.max(c.col, d.col)] : [Math.min(c.y, d.y), Math.max(c.y, d.y)]);
