@@ -3,25 +3,33 @@
 // by the client's own model and checked here like any other reading, and every circuit goes through
 // the same checks and the same placer as on the site.
 
+import { askGround } from '../core/src/ask-ground.ts';
+import { askPower } from '../core/src/ask-power.ts';
+import type { PowerAsk, PowerChoice } from '../core/src/ask-power.ts';
+import { groundToMinus } from '../core/src/battery.ts';
+import { malePins } from '../core/src/beside.ts';
 import { printedHole, printedRow } from '../core/src/board.ts';
 import type { Hole, Lettering, Point, RowLetter } from '../core/src/board.ts';
 import { checkedBy, createCatalog } from '../core/src/catalog.ts';
 import type { Catalog, CatalogEntry } from '../core/src/catalog.ts';
 import { electricalChecks } from '../core/src/checks.ts';
 import type { CheckResult } from '../core/src/checks.ts';
-import { CIRCUIT_FORMAT, PART_KINDS } from '../core/src/circuit.ts';
-import type { Circuit, Doubt, PartKind } from '../core/src/circuit.ts';
-import { askUnusual } from '../core/src/compare.ts';
+import { CIRCUIT_FORMAT, mayStayOpen, PART_KINDS } from '../core/src/circuit.ts';
+import type { Circuit, Doubt, PartKind, Power } from '../core/src/circuit.ts';
+import { askCommon, askReversed, askUnusual, askVolts } from '../core/src/compare.ts';
+import { voltsName } from '../core/src/edit.ts';
+import { notChecked } from '../core/src/findings.ts';
+import type { Unchecked } from '../core/src/findings.ts';
 import { ImportError, importSchematic, LARGEST_FILE } from '../core/src/import.ts';
-import { matchPart, text as cleaned } from '../core/src/naming.ts';
+import { few, matchPart, text as cleaned } from '../core/src/naming.ts';
 import { isModelFile, isNetlistFile } from '../core/src/spice.ts';
 import { placeCircuit, PlacementError } from '../core/src/place.ts';
-import type { Placement } from '../core/src/place.ts';
+import type { Placement, SupplyLead } from '../core/src/place.ts';
 import { READING_PROMPT, READING_SCHEMA } from '../core/src/reading-prompt.ts';
 import { checkReading, ReadingError } from '../core/src/reading.ts';
 import type { ReadingResult } from '../core/src/reading.ts';
 import { toShareCode } from '../core/src/share.ts';
-import { buildSteps } from '../core/src/steps.ts';
+import { buildSteps, sheetName } from '../core/src/steps.ts';
 import type { BuildStep, KitItem } from '../core/src/steps.ts';
 import { supplyIssues, validateCircuit } from '../core/src/validate.ts';
 import type { Issue } from '../core/src/validate.ts';
@@ -79,11 +87,14 @@ Leave out pins with no wire.`;
 const CIRCUIT_IN_WORDS = `The circuit format ("circuitplan/circuit@0"):
 - parts: one entry per part: ref as printed (R1, C2, D1, U1, Q1), kind, value, and for kind "ic" the catalog id in "part".
   kind is ${KINDS_IN_WORDS}
-  value: resistors, capacitors and inductors need one, as printed ("4k7", "10u", "100n", "1m"). For an LED, its colour.
+  value: resistors, capacitors and inductors need one, as printed ("4k7", "10u", "100n", "1m"). For an LED, its colour; for a zener, its voltage ("5V1").
 - nets: one entry per electrical node, every pin joined by lines, dots or the same net label: { "name", "pins" }. ${PINS_IN_WORDS}
   Every net joins at least two pins, except the net of a supply.
 - supplies: every bench supply, { "net", "volts" }, ground included as 0 V. Each one's net is in nets. A battery is a part (kind "battery"),
   not a supply: CircuitPlan works out the voltages it gives, and without a ground its minus is ground.
+- open: legs the schematic leaves with no wire, once the user has said so: ["R5.2"]. For one leg of a two-legged part; without it that leg is an issue.
+- runsOn: only where a note on the schematic, and nothing above, says it runs from mains or a voltage too high to touch (over 60 V DC or 30 V AC):
+  {"is":"mains","words":"230V AC"} or {"is":"high","words":"100 V"}. Keep what import_schematic gave: the danger warning comes from it.
 Example: {"format":"circuitplan/circuit@0","title":"First light","supplies":[{"net":"VCC","volts":5},{"net":"GND","volts":0}],"parts":[{"ref":"R1","kind":"resistor","value":"330"},{"ref":"D1","kind":"led","value":"green"}],"nets":[{"name":"VCC","pins":["R1.1"]},{"name":"LED","pins":["R1.2","D1.A"]},{"name":"GND","pins":["D1.K"]}]}
 From a photo or screenshot of a schematic, don't write the circuit yourself: read it into import_schematic's "reading", and the catalog decides which pin each printed
 number is.`;
@@ -134,12 +145,28 @@ const CIRCUIT_SCHEMA = {
       description: 'Names printed at the end of a wire (VIN, A, OUT), each with a pin on that wire. Optional.',
       items: { type: 'object', required: ['name', 'pin'], properties: { name: { type: 'string' }, pin: { type: 'string' } } },
     },
+    open: { type: 'array', items: { type: 'string' }, description: 'Legs the schematic leaves with no wire on purpose, as the user confirmed ("R5.2"). Optional.' },
+    runsOn: {
+      type: 'object',
+      description: 'What it runs from, where only a note on the schematic says so: mains, or a voltage too high to touch. Keep it as import_schematic gave it. Optional.',
+      required: ['is', 'words'],
+      properties: { is: { type: 'string', enum: ['mains', 'high'] }, words: { type: 'string', description: 'The words on the schematic that say so: "230V AC".' } },
+    },
     doubts: {
       type: 'array',
-      description: 'Connections import_schematic was not sure about. Settle each one, then leave it out: plan_breadboard takes no circuit with doubts.',
-      items: { type: 'object', properties: { pins: { type: 'array', items: { type: 'string' } }, note: { type: 'string' }, away: { type: 'array', items: { type: 'string' } } } },
+      description: 'What import_schematic was not sure about: a connection, which way round a part goes ("turn"), or where its legs go ("legs"). Settle each one, then leave it out: plan_breadboard takes no circuit with doubts.',
+      items: {
+        type: 'object',
+        properties: {
+          pins: { type: 'array', items: { type: 'string' } },
+          note: { type: 'string' },
+          away: { type: 'array', items: { type: 'string' } },
+          turn: { type: 'boolean' },
+          legs: { type: 'array', items: { type: 'object', properties: { label: { type: 'string' }, take: { type: 'object', additionalProperties: { type: 'string' } } } } },
+        },
+      },
     },
-    layout: { type: 'object', description: 'Where each part sat on the schematic, as import_schematic gave it. Keep it as it came; it only changes how circuitplan.com draws the schematic.' },
+    layout: { type: 'object', description: 'Where each part sat on the schematic, as import_schematic gave it. Keep it as it came: circuitplan.com draws the schematic from it.' },
   },
 } as const;
 
@@ -179,8 +206,10 @@ A part that isn't found can't be built with CircuitPlan yet: say so, and never m
     name: 'check_circuit',
     title: 'Check a circuit',
     description: `Check a circuit before anything is built, as circuitplan.com does: parts that aren't in the catalog, pins a part doesn't have, missing values, a pin on two nets,
-a reversed LED or electrolytic capacitor, an LED without a resistor, a chip with no power or too much voltage, and more. "issues" must be fixed before plan_breadboard.
-"checks" are about what happens when power goes on: danger means a part is likely to be damaged, warning that the circuit likely won't work. Tell the user about both.
+a reversed LED or electrolytic capacitor, an LED without a resistor, a chip with no power or too much voltage, mains or a high voltage, and more. "issues" must be fixed
+before plan_breadboard. "checks" are what the site's Check screen finds, dangers first: danger means it can damage a part or hurt someone, warning that something needs a look.
+"unchecked" is what could not be checked. "questions", if any, are what only the user knows: which wire is ground, what a chip runs from. Tell the user about all of them, in
+the words given.
 
 ${CIRCUIT_IN_WORDS}`,
     inputSchema: { type: 'object', required: ['circuit'], properties: { circuit: CIRCUIT_SCHEMA } },
@@ -190,11 +219,13 @@ ${CIRCUIT_IN_WORDS}`,
     name: 'plan_breadboard',
     title: 'Plan the breadboard',
     description: `Lay a circuit out on a full-size solderless breadboard (830 holes). The same circuit always gives the same board, and a second, separate check goes over it: a
-layout that fails it is never given. "checks" repeats check_circuit's dangers and warnings. Gives the hole of
-every leg and every wire, the build steps in order (parts list, rails, chips, parts, wires, a check before power and what the circuit should do), and a circuitplan.com link
-that opens the circuit, its check and the 3D build step by step. The circuit must have no issues and no doubts left in check_circuit; it uses the same format.
-Jumper wires unless "wires" is "flat": wires cut to length that lie on the board along its rows and columns, each step giving its length and shape. A circuit too crowded
-for flat wires comes with jumper wires, and "note" says so. On many full-size boards each rail stops in the middle: a rail used on both sides of the middle gets a wire
+layout that fails it is never given. "checks" and "unchecked" are as in check_circuit. Gives the hole of
+every leg and every wire, the build steps in order (parts list, rails, chips, parts and wires, a check before power, what the circuit should do and what to look at if it
+doesn't), and a circuitplan.com link that opens the circuit, its check and the 3D build step by step. The circuit must have no issues and no doubts left in check_circuit;
+it uses the same format.
+Jumper wires unless "wires" is "flat": wires cut to length that lie on the board along its rows and columns, each step giving its length and shape ("lengths" says for
+which board). The wires from a board beside the breadboard are jumper wires all the same. A circuit too crowded for flat wires comes with jumper wires only, and "note"
+says so: tell the user. On many full-size boards each rail stops in the middle: a rail used on both sides of the middle gets a wire
 from one half to the other, and its "note" in "wires" says so.
 Breadboards are lettered two ways: held so that its numbers grow from left to right, a board has rows a to e above the center channel and f to j below it, or j to f
 above and e to a below. Ask the user whether row a or row j is at the top, and give it as "lettering": every hole is named the way their board prints it, and "rows"
@@ -220,7 +251,7 @@ says which lettering was used.`,
     description: `Turn a schematic into a circuit for check_circuit and plan_breadboard. Give either a file, an LTspice .asc (with any .asy symbol files it uses), a KiCad
 .kicad_sch or a SPICE netlist (.cir, .net, .sp, with any model files it uses), which is read without AI, or a "reading" of a photo or screenshot of a schematic that you
 made yourself. Chips are matched to the verified catalog by the part number printed on them, and printed pin numbers become pin names there. What doesn't line up comes
-back as notes, and connections that are unsure as doubts.
+back as notes, and what is unsure, a connection or which way round a part goes, as doubts.
 To read a photo or screenshot, follow the rules in the description of "reading" exactly: report only what is printed, and never a pin number from your own knowledge of a
 chip.`,
     inputSchema: {
@@ -263,6 +294,8 @@ export interface ToolContext {
   library: Library;
   // Where the site is, for its links: https://circuitplan.com, or the dev server.
   site: string;
+  // The second check of a layout: verifyPlacement, unless a test stands in for it.
+  check?: typeof verifyPlacement;
 }
 
 export async function callTool(name: string, args: Record<string, unknown>, context: ToolContext): Promise<Outcome> {
@@ -401,8 +434,14 @@ function findPart(args: Obj, { catalog, basics }: Library) {
 
 const MOST_PARTS = 200;
 const MOST_PINS = 600;
+// As much as a link takes (share.ts): a schematic file has names of any length, and what
+// import_schematic gives must go into the other tools.
+const MOST_LETTERS = 1000;
+const MOST_VOLTS = 1e6;
+// Of the words that say what it runs from: they are quoted in a finding.
+const MOST_WORDS = 40;
 
-function text(x: unknown, what: string, most = 80): string {
+function text(x: unknown, what: string, most = MOST_LETTERS): string {
   if (typeof x === 'number' && Number.isFinite(x)) return String(x);
   if (typeof x !== 'string' || !cleaned(x)) return refuse(`${what} must be text.`);
   if (x.length > most) return refuse(`${what} is too long.`);
@@ -415,10 +454,27 @@ function list(x: unknown, what: string, most: number): unknown[] {
   return x;
 }
 
+// A ref, a point and the pin's name.
+const pinText = (x: unknown, what: string): string => text(x, what, 2 * MOST_LETTERS + 1);
+
 const entry = (x: unknown, what: string): Obj => (isObj(x) ? x : refuse(`${what} must be an object.`));
 
 const NOT_A_KIND = (kind: string) =>
   `"${kind}" is not a kind of part. Use one of ${PART_KINDS.join(', ')}. A chip, transistor, potentiometer, button, switch, relay, display or board is kind "ic", with its catalog id from find_part in "part".`;
+
+// One of the ways the legs of a part may go, of a doubt about them.
+function legsFrom(x: unknown, i: number): { label: string; take: Record<string, string> } {
+  const way = entry(x, `A choice of doubt ${i + 1}`);
+  const take = Object.entries(entry(way.take, `"take" in doubt ${i + 1}`)).map(([leg, to]) => [leg, text(to, `A leg of doubt ${i + 1}`)] as const);
+  return { label: text(way.label, `The label of a choice of doubt ${i + 1}`), take: Object.fromEntries(take) };
+}
+
+// Never dropped without a word: the warning about mains comes from it.
+function powerFrom(x: unknown): Power {
+  const p = entry(x, 'runsOn');
+  if (p.is !== 'mains' && p.is !== 'high') return refuse('"is" in runsOn must be "mains" or "high".');
+  return { is: p.is, words: cleaned(p.words).slice(0, MOST_WORDS).trim() };
+}
 
 // Built up again field by field: whatever else was sent is left behind, apart from the layout, which
 // only goes into the link (and is left out of it if the site can't read it).
@@ -435,42 +491,46 @@ function circuitFrom(raw: unknown): Circuit {
   if (c.format !== undefined && c.format !== CIRCUIT_FORMAT) refuse(`The circuit's format must be "${CIRCUIT_FORMAT}".`);
   const parts = list(c.parts, 'parts', MOST_PARTS).map((y, i) => {
     const p = entry(y, `Part ${i + 1}`);
-    const ref = text(p.ref, `The ref of part ${i + 1}`, 40);
-    const kind = text(p.kind, `The kind of ${ref}`, 40);
+    const ref = text(p.ref, `The ref of part ${i + 1}`);
+    const kind = text(p.kind, `The kind of ${ref}`);
     if (!(PART_KINDS as readonly string[]).includes(kind)) refuse(`${ref}: ${NOT_A_KIND(kind)}`);
     return {
       ref,
       kind: kind as PartKind,
-      ...(p.value === undefined || p.value === '' ? {} : { value: text(p.value, `The value of ${ref}`, 40) }),
-      ...(p.part === undefined || p.part === '' ? {} : { part: text(p.part, `The part of ${ref}`, 40) }),
+      ...(p.value === undefined || p.value === '' ? {} : { value: text(p.value, `The value of ${ref}`) }),
+      ...(p.part === undefined || p.part === '' ? {} : { part: text(p.part, `The part of ${ref}`) }),
     };
   });
   if (!parts.length) refuse('The circuit has no parts.');
   const nets = list(c.nets, 'nets', MOST_PINS).map((y, i) => {
     const n = entry(y, `Net ${i + 1}`);
-    const name = text(n.name, `The name of net ${i + 1}`, 40);
-    return { name, pins: list(n.pins, `The pins of net ${name}`, MOST_PINS).map((p) => text(p, `A pin of net ${name}`)) };
+    const name = text(n.name, `The name of net ${i + 1}`);
+    return { name, pins: list(n.pins, `The pins of net ${name}`, MOST_PINS).map((p) => pinText(p, `A pin of net ${name}`)) };
   });
   const supplies = list(c.supplies ?? [], 'supplies', 20).map((y, i) => {
     const s = entry(y, `Supply ${i + 1}`);
-    const net = text(s.net, `The net of supply ${i + 1}`, 40);
-    if (typeof s.volts !== 'number' || !Number.isFinite(s.volts) || Math.abs(s.volts) > 1000) refuse(`Supply ${net} needs its voltage in "volts", as a number.`);
-    return { net, volts: s.volts as number };
+    const net = text(s.net, `The net of supply ${i + 1}`);
+    if (typeof s.volts !== 'number' || !Number.isFinite(s.volts)) return refuse(`Supply ${net} needs its voltage in "volts", as a number.`);
+    if (Math.abs(s.volts) > MOST_VOLTS) refuse(`Supply ${net} has more volts than a circuit can have.`);
+    return { net, volts: s.volts };
   });
   const terminals = c.terminals === undefined ? undefined : list(c.terminals, 'terminals', 100).map((y, i) => {
     const t = entry(y, `Terminal ${i + 1}`);
-    return { name: text(t.name, `The name of terminal ${i + 1}`, 40), pin: text(t.pin, `The pin of terminal ${i + 1}`) };
+    return { name: text(t.name, `The name of terminal ${i + 1}`), pin: pinText(t.pin, `The pin of terminal ${i + 1}`) };
   });
   const doubts = c.doubts === undefined ? undefined : list(c.doubts, 'doubts', MOST_PINS).map((y, i): Doubt => {
     const d = entry(y, `Doubt ${i + 1}`);
-    const pins = list(d.pins, `The pins of doubt ${i + 1}`, 2).map((p) => text(p, `A pin of doubt ${i + 1}`));
+    const pins = list(d.pins, `The pins of doubt ${i + 1}`, 2).map((p) => pinText(p, `A pin of doubt ${i + 1}`));
     if (pins.length !== 2) refuse(`Doubt ${i + 1} must name two pins.`);
     return {
       pins: [pins[0], pins[1]],
       note: typeof d.note === 'string' ? d.note.slice(0, 300) : '',
-      ...(d.away === undefined ? {} : { away: list(d.away, `The pins of doubt ${i + 1}`, MOST_PINS).map((p) => text(p, `A pin of doubt ${i + 1}`)) }),
+      ...(d.away === undefined ? {} : { away: list(d.away, `The pins of doubt ${i + 1}`, MOST_PINS).map((p) => pinText(p, `A pin of doubt ${i + 1}`)) }),
+      ...(d.turn === true ? { turn: true as const } : {}),
+      ...(d.legs === undefined ? {} : { legs: list(d.legs, `The legs of doubt ${i + 1}`, 10).map((x) => legsFrom(x, i)) }),
     };
   });
+  const open = c.open === undefined ? undefined : list(c.open, 'open', MOST_PINS).map((p) => pinText(p, 'A leg in open'));
   return {
     format: CIRCUIT_FORMAT,
     title: cleaned(c.title).slice(0, 200) || 'My circuit',
@@ -478,6 +538,8 @@ function circuitFrom(raw: unknown): Circuit {
     parts,
     nets,
     ...(terminals ? { terminals } : {}),
+    ...(open?.length ? { open } : {}),
+    ...(c.runsOn === undefined ? {} : { runsOn: powerFrom(c.runsOn) }),
     ...(isObj(c.layout) ? { layout: c.layout as unknown as Circuit['layout'] } : {}),
     ...(doubts?.length ? { doubts } : {}),
   };
@@ -487,32 +549,90 @@ function circuitFrom(raw: unknown): Circuit {
 
 const issueOut = ({ code, message, ref, pin, net }: Issue) => ({ code, message, ...(ref ? { ref } : {}), ...(pin ? { pin } : {}), ...(net ? { net } : {}) });
 
-const SETTLE = 'Settle each doubt by looking at the schematic again or asking the user. To keep the connection, take the doubt out of "doubts". To remove it, take the pins in its "away" list (or else its second pin) out of that net, into a net of their own, and take the doubt out.';
+// What to do about the doubts there are: one about a wire, about a part that may be the other way
+// round, or about where the legs of a part go, as the site's own answers to them do (CheckScreen.tsx).
+function settle(doubts: Doubt[]): string {
+  const wires = doubts.some((d) => !d.turn && !d.legs);
+  return [
+    'Settle each doubt by looking at the schematic again or asking the user, then take it out of "doubts".',
+    ...(wires ? ['To keep a connection, change nothing else. To remove it, take the pins in its "away" list (or else its second pin) out of that net, into a new net of their own; a single pin goes into no net.'] : []),
+    ...(doubts.some((d) => d.turn) ? ['With "turn", the part may be the other way round: if it is, swap its two pins in the nets.'] : []),
+    ...(doubts.some((d) => d.legs) ? ['With "legs", pick the choice the schematic shows and rename the legs of that part in the nets as its "take" says, all at once: {"1":"COM","COM":"1"} swaps the two.'] : []),
+  ].join(' ');
+}
 
 // A circuit too broken to say anything about its electricity (a pin of a part that isn't there) is
 // left at its issues.
-function checksOf(circuit: Circuit, catalog: Catalog): CheckResult[] {
+function whereItCan<T>(look: () => T, none: T): T {
   try {
-    return electricalChecks(circuit, catalog);
+    return look();
   } catch {
-    return [];
+    return none;
   }
+}
+
+// What the Check screen lists, dangers first.
+const checksOf = (circuit: Circuit, catalog: Catalog): CheckResult[] => whereItCan(() => electricalChecks(circuit, catalog), []);
+
+// And under "Not checked". A part that has an issue is not said to be unchecked as well, and that the
+// circuit as a whole is, only once there are no issues, as on the site (saidNow in says.ts).
+const uncheckedOf = (circuit: Circuit, catalog: Catalog, issues: Issue[]): Unchecked[] =>
+  whereItCan(() => notChecked(circuit, catalog, issues), []).filter((u) => (u.ref ? !issues.some((i) => i.ref === u.ref) : !issues.length));
+
+// What the site asks because the schematic doesn't say it, in the same words, with its answers.
+interface Question {
+  ask: string;
+  choices: (string | { pin: string; wire: string })[];
+  pins?: PowerAsk['pins'];
+  answer: string;
+}
+
+const powerLine = ({ refs, pins, way }: PowerAsk): string =>
+  way !== 'minus' ? `What ${refs.length > 1 ? 'do' : 'does'} ${few(refs)} run from?` : pins.length > 1 ? `What do the minus pins of ${few(refs)} go to?` : `What does ${pins[0].pin.replace('.', ' ')} go to?`;
+const powerChoice = (way: PowerAsk['way'], { plus, minus }: PowerChoice): string =>
+  way === 'plus' ? voltsName(plus) : way === 'minus' ? voltsName(minus) : minus === -plus ? `\u00b1${plus} V` : `${voltsName(plus)} and ${voltsName(minus)}`;
+
+function questionsOf(circuit: Circuit, catalog: Catalog): Question[] {
+  const ground = whereItCan(() => askGround(circuit, catalog), undefined);
+  const power = whereItCan(() => askPower(circuit, catalog), undefined);
+  return [
+    ...(ground ? [{ ask: 'Which wire is ground?', choices: ground.wires.map(({ pin, words }) => ({ pin, wire: words })), answer: 'Give the net of that pin a supply of 0 V.' }] : []),
+    ...(power
+      ? [{ ask: powerLine(power), choices: power.choices.map((x) => powerChoice(power.way, x)), pins: power.pins, answer: 'Another voltage is fine too. Join each pin, with any wire it has, to the net of its supply, added to supplies if it is new: "plus", "minus" or "ground" as "to" says.' }]
+      : []),
+  ];
 }
 
 function checkCircuit(args: Obj, catalog: Catalog) {
   const circuit = circuitFrom(args.circuit);
   const issues = [...validateCircuit(circuit, catalog), ...supplyIssues(circuit, catalog)];
   const checks = checksOf(circuit, catalog);
+  const unchecked = uncheckedOf(circuit, catalog, issues);
+  const questions = questionsOf(circuit, catalog);
   const doubts = circuit.doubts ?? [];
   const danger = checks.some((c) => c.severity === 'danger');
+  // As the site's "Leave open".
+  const mayOpen = issues.some((i) => i.code === 'UNCONNECTED_PIN' && circuit.parts.some((p) => p.ref === i.ref && mayStayOpen(circuit, p).includes(`${i.ref}.${i.pin}`)));
   const next = issues.length
-    ? 'Fix the issues, then check again. find_part gives the right ids and pin names.'
+    ? `${questions.length ? 'Ask the user the questions. ' : ''}Fix the issues, then check again. find_part gives the right ids and pin names.${mayOpen ? ' If the schematic shows no wire at an unconnected leg either, and the user says so, put that leg in "open".' : ''}`
     : doubts.length
-      ? SETTLE
-      : danger
-        ? 'It can be laid out, but tell the user about the dangers first: power on as it is and a part is likely to be damaged.'
-        : 'Ready for plan_breadboard.';
-  return { ok: !issues.length && !doubts.length && !danger, issues: issues.map(issueOut), doubts, checks, next };
+      ? settle(doubts)
+      : questions.length
+        ? 'Ask the user the questions, put the answers into the circuit, then check again. If the user is not sure, it can be laid out as it is: tell them what the checks say.'
+        : danger
+          ? 'Tell the user about each danger first: it can damage a part or hurt someone. Plan it only if they still want to build it.'
+          : checks.length || unchecked.length
+            ? 'Ready for plan_breadboard. Tell the user what was found first.'
+            : 'Ready for plan_breadboard.';
+  return {
+    ok: !issues.length && !doubts.length && !questions.length && !danger,
+    issues: issues.map(issueOut),
+    doubts,
+    ...(questions.length ? { questions } : {}),
+    checks,
+    unchecked,
+    next,
+  };
 }
 
 // --- plan_breadboard ---
@@ -533,10 +653,16 @@ function stepLine(s: BuildStep, i: number): string {
   parts.push(...s.notes.map(sentence));
   if (s.kit) parts.push(sentence(s.kit.map(kitLine).join('; ')));
   // A list to tick off, line by line, as on the site.
-  if (s.checklist) parts.push(...s.checklist.map((line) => `[ ] ${sentence(line)}`));
+  for (const line of s.checklist ?? []) {
+    parts.push(`[ ] ${sentence(line)}`);
+    // The datasheets the line is about, open at their pins.
+    if (line === s.compare?.line) parts.push(...s.compare.sheets.map((sheet) => `${sheetName(sheet)}: ${sheet.url}`));
+  }
   if (s.finish) {
-    parts.push(...s.finish.see.map(sentence));
-    if (s.finish.look.length) parts.push(`If it doesn't: ${s.finish.look.map(sentence).join(' ')}`);
+    const { see, checks } = s.finish;
+    parts.push(...(see.length ? see.map(sentence) : ['Compare it with what your lab sheet says.']));
+    // Each with the step that put it in, which the site shows on the board.
+    if (checks.length) parts.push(see.length ? "It doesn't do that?" : "It doesn't work?", ...checks.map((c) => `[ ] ${sentence(c.text)}${c.step === undefined ? '' : ` (step ${c.step + 1})`}`));
   }
   return parts.join(' ');
 }
@@ -550,8 +676,23 @@ function railName(rail: string, placement: Placement): string {
 // What a wire from one half of a rail to the other is for.
 const JOIN_NOTE = 'Joins the two halves of a rail: on many full-size boards each rail stops in the middle, where its red or blue line has a gap. On a board whose lines run on without a gap it can be left out.';
 
+// Whether the wires of a board beside the breadboard go onto its pins, or into sockets as an Uno's do.
+const hasPins = (ref: string, placement: Placement): boolean => placement.beside.some((b) => b.ref === ref && malePins(b.package.type));
+
 const where = (p: Point, placement: Placement, lettering: Lettering): string =>
-  p.kind === 'hole' ? printedHole(p, lettering) : p.kind === 'rail' ? `${railName(p.rail, placement)} by column ${p.col}` : `${p.ref} socket ${p.mark}`;
+  p.kind === 'hole' ? printedHole(p, lettering) : p.kind === 'rail' ? `${railName(p.rail, placement)} by column ${p.col}` : `${p.ref} ${hasPins(p.ref, placement) ? 'pin' : 'socket'} ${p.mark}`;
+
+// The rail a supply is on. A bench supply's or a battery's lead clips onto it; what a controller board
+// gives may go straight to where it is used, with no wire to a rail.
+function railOf(s: SupplyLead, placement: Placement): string | undefined {
+  const wired = placement.jumpers.flatMap((j) => [j.from, j.to]).flatMap((p) => (p.kind === 'rail' && placement.rails[p.rail] === s.net ? [p.rail] : []));
+  const rail = !s.by || wired.includes(s.rail) ? s.rail : wired[0];
+  return rail && railName(rail, placement);
+}
+
+// How long a flat wire to a rail is depends on where the student's board has that rail (board.ts:
+// DEFAULT_RAIL_ORDER). The site asks.
+const LENGTHS = 'Lengths are for a board with each red rail above its blue rail. If a pair is the other way round, a wire to it is a few mm longer or shorter: the link asks, and gives the right lengths.';
 
 // Which lettering the holes are named in, and whether it was asked for or assumed.
 function rowsSaid(lettering: Lettering, given: boolean): string {
@@ -571,11 +712,11 @@ async function linkTo(circuit: Circuit, site: string, flat = false): Promise<str
   }
 }
 
-async function planBreadboard(args: Obj, { library: { catalog }, site }: ToolContext) {
+async function planBreadboard(args: Obj, { library: { catalog }, site, check = verifyPlacement }: ToolContext) {
   const circuit = circuitFrom(args.circuit);
   const issues = [...validateCircuit(circuit, catalog), ...supplyIssues(circuit, catalog)];
   if (issues.length) refuse(`The circuit has issues to fix first (check_circuit lists them): ${issues.map((i) => i.message).join(' ')}`);
-  if (circuit.doubts?.length) refuse(`The circuit still has ${circuit.doubts.length === 1 ? 'a doubt' : `${circuit.doubts.length} doubts`}. ${SETTLE}`);
+  if (circuit.doubts?.length) refuse(`The circuit still has ${circuit.doubts.length === 1 ? 'a doubt' : `${circuit.doubts.length} doubts`}. ${settle(circuit.doubts)}`);
 
   const asked = args.wires ?? 'jumper';
   if (asked !== 'jumper' && asked !== 'flat') refuse('"wires" must be "jumper" or "flat".');
@@ -589,11 +730,12 @@ async function planBreadboard(args: Obj, { library: { catalog }, site }: ToolCon
   const placement = placeCircuit(circuit, catalog, undefined, { wires: asked });
   const flat = placement.wires === 'flat';
   // The separate check: a board it finds anything wrong with is never given.
-  const wrong = verifyPlacement(circuit, catalog, placement);
-  if (wrong.length) refuse(`The layout did not pass its second check: ${wrong[0].message}`);
+  const wrong = check(circuit, catalog, placement);
+  if (wrong.length) refuse(`This is a mistake in CircuitPlan, not in the circuit: its board failed the second check, so it is not given. A small change to the circuit may work. Detail: ${wrong[0].message}`);
   const steps = buildSteps(circuit, catalog, placement, undefined, lettering);
   const hole = (h: Hole) => printedHole(h, lettering);
   const link = await linkTo(circuit, site, flat);
+  const unchecked = uncheckedOf(circuit, catalog, issues);
   return {
     title: circuit.title,
     board: placement.board.name,
@@ -601,10 +743,14 @@ async function planBreadboard(args: Obj, { library: { catalog }, site }: ToolCon
     lettering,
     rows: rowsSaid(lettering, given !== undefined),
     ...(placement.noFlat ? { note: `${placement.noFlat} This board has jumper wires.` } : {}),
-    supplies: placement.supplies.map((s) => ({ net: s.net, volts: s.volts, rail: railName(s.rail, placement), ...(s.by ? { from: `${s.by}, over USB` } : {}) })),
+    ...(flat ? { lengths: LENGTHS } : {}),
+    supplies: placement.supplies.map((s) => {
+      const rail = railOf(s, placement);
+      return { net: s.net, volts: s.volts, ...(rail ? { rail } : {}), ...(s.by ? { from: `${s.by}, over USB` } : {}) };
+    }),
     chips: placement.ics.map((ic) => ({ ref: ic.ref, part: ic.part, pins: ic.pins.map((p) => ({ number: p.number, name: p.name, hole: hole(p.hole) })) })),
     parts: placement.parts.map((p) => ({ ref: p.ref, kind: p.kind, ...(p.value ? { value: p.value } : {}), legs: p.legs.map((l) => ({ pin: l.pin, hole: hole(l.hole) })) })),
-    ...(placement.beside.length ? { beside: placement.beside.map((b) => ({ ref: b.ref, part: b.part, note: 'Lies on the table beside the breadboard; its wires go onto its header pins.' })) } : {}),
+    ...(placement.beside.length ? { beside: placement.beside.map((b) => ({ ref: b.ref, part: b.part, note: `Lies on the table beside the breadboard; its wires go ${malePins(b.package.type) ? 'onto its pins' : 'into its sockets'}.` })) } : {}),
     wires: placement.jumpers.map((j) => ({
       id: j.id,
       net: j.net,
@@ -615,11 +761,16 @@ async function planBreadboard(args: Obj, { library: { catalog }, site }: ToolCon
     })),
     steps: steps.map(stepLine),
     checks: checksOf(circuit, catalog),
+    ...(unchecked.length ? { unchecked } : {}),
     ...(link ? { link } : {}),
   };
 }
 
 // --- import_schematic ---
+
+// A file's notes speak of the Check screen, which comes next on the site: "Type the value on the next
+// screen." Here the circuit itself is what is changed.
+const here = (note: string): string => note.replaceAll('on the next screen', 'in the circuit');
 
 // A reading's notes and doubts, and what to do next.
 function imported(from: string, result: ReadingResult, left: string[] = []) {
@@ -627,14 +778,23 @@ function imported(from: string, result: ReadingResult, left: string[] = []) {
   return {
     from,
     circuit: result.circuit,
-    notes: result.notes,
-    ...(left.length ? { left } : {}),
+    notes: result.notes.map(here),
+    ...(left.length ? { left: left.map(here) } : {}),
     next: left.length
       ? 'Parts of the file were left out (see left), so the circuit is not complete. Tell the user, and add them or have the user decide to build without them, before plan_breadboard.'
       : doubts
-        ? `Check it with check_circuit. ${SETTLE}`
+        ? `Check it with check_circuit, and show the user the notes. ${settle(result.circuit.doubts!)}`
         : 'Check it with check_circuit, and show the user the notes.',
   };
+}
+
+// What the site asks about its own reading of a photo (read-flow.ts), in the same order. Only a
+// capacitor's unusual value is left as read, with a note (askUnusual).
+function asSiteReads(read: ReadingResult, raw: unknown, catalog: Catalog): ReadingResult {
+  const result = askVolts(askCommon(askReversed(askUnusual({ ...read, circuit: groundToMinus(read.circuit) }), catalog), catalog), catalog);
+  // The site turns such a page upright and reads it again. Here only the client can.
+  const turn = isObj(raw) && (raw.turn === 90 || raw.turn === 180 || raw.turn === 270) ? raw.turn : undefined;
+  return turn ? { ...result, notes: [`The page lies turned in the picture. If you can, turn it ${turn} degrees clockwise and read it again: read turned, legs are easily mixed up.`, ...result.notes] } : result;
 }
 
 function importOne(args: Obj, catalog: Catalog) {
@@ -648,11 +808,12 @@ function importOne(args: Obj, catalog: Catalog) {
         refuse('The reading must be a JSON object.');
       }
     }
-    return imported('photo', askUnusual(checkReading(reading, catalog)));
+    return imported('photo', asSiteReads(checkReading(reading, catalog), reading, catalog));
   }
   if (typeof args.text !== 'string' || !args.text.trim()) refuse('Give the schematic file in "text" and its name in "name", or a reading of a photo in "reading".');
   const name = typeof args.name === 'string' && args.name.trim() ? args.name.trim() : guessName(args.text as string);
-  if (!/\.(asc|kicad_sch)$/i.test(name) && !isNetlistFile(name)) refuse('The file must be an LTspice .asc, a KiCad .kicad_sch or a SPICE netlist (.cir, .net or .sp).');
+  // A .sch is told by importSchematic what to do: KiCad 5 and older saved those.
+  if (!/\.(asc|kicad_sch|sch)$/i.test(name) && !isNetlistFile(name)) refuse('The file must be an LTspice .asc, a KiCad .kicad_sch or a SPICE netlist (.cir, .net or .sp).');
   const extra = (key: 'symbols' | 'models', what: string, fits: (file: string) => boolean, not: string) =>
     args[key] === undefined
       ? []
@@ -676,8 +837,10 @@ function importOne(args: Obj, catalog: Catalog) {
 const guessName = (text: string) =>
   /^\s*\(kicad_sch\b/.test(text)
     ? 'schematic.kicad_sch'
-    : /^\s*Version\s+4/.test(text)
-      ? 'schematic.asc'
-      : /^\s*\.(end|tran|op|ac|dc|subckt|model|include|lib|title)\b/im.test(text) || (text.match(/^\s*[RCLDQMVX]\w*\s+\S+\s+\S+/gim)?.length ?? 0) >= 2
-        ? 'schematic.cir'
-        : '';
+    : /^\s*EESchema\b/.test(text)
+      ? 'schematic.sch'
+      : /^\s*Version\s+4/.test(text)
+        ? 'schematic.asc'
+        : /^\s*\.(end|tran|op|ac|dc|subckt|model|include|lib|title)\b/im.test(text) || (text.match(/^\s*[RCLDQMVX]\w*\s+\S+\s+\S+/gim)?.length ?? 0) >= 2
+          ? 'schematic.cir'
+          : '';

@@ -17,6 +17,6 @@ under the AGPL, for anyone who wants to run it on their own computer from this r
 | Tool | What it does |
 | --- | --- |
 | `find_part` | Looks a part up in the catalog: its pins by number and name, and the datasheet page they come from. |
-| `import_schematic` | Turns an LTspice or KiCad file, or the chat's own reading of a photo, into a circuit. |
+| `import_schematic` | Turns an LTspice or KiCad file, a SPICE netlist, or the chat's own reading of a photo, into a circuit. |
 | `check_circuit` | Runs CircuitPlan's checks: unknown parts and pins, a reversed LED, a chip with no power. |
 | `plan_breadboard` | Gives the hole of every leg, the build steps, and a link that opens the 3D build at circuitplan.com. |

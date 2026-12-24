@@ -11,7 +11,7 @@ export { OLDER, PROTOCOL } from './rpc.ts';
 export const MAX_BODY = MAX_MESSAGE;
 
 // Tool calls a day. Nothing here costs money, but every call takes the Worker's time, and a board
-// can take a fifth of a second to lay out.
+// takes a fifth of a second to lay out, a crowded one with flat wires a few seconds.
 export const MCP_CAPS = { network: 500, everyone: 20_000 };
 
 export type McpOptions = Omit<RpcOptions, 'site'>;
