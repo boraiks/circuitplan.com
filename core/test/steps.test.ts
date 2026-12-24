@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resistorBands } from '../src/bands.ts';
 import { flatLine, holeName, railY } from '../src/board.ts';
 import type { RailOrder } from '../src/board.ts';
 import { createCatalog } from '../src/catalog.ts';
 import { CIRCUIT_FORMAT } from '../src/circuit.ts';
 import type { Circuit } from '../src/circuit.ts';
+import { MOST_CHECKS } from '../src/faults.ts';
 import type { PlacedJumper } from '../src/place.ts';
 import { placeCircuit } from '../src/place.ts';
 import { buildSteps, groupOrder, STEP_GROUPS, wireOrder } from '../src/steps.ts';
@@ -263,7 +264,13 @@ test('a minus supply on a red rail is said to be minus, in its wire step, the ch
   // The diode's stripe is checked before power on too.
   const d1 = placement.parts.find((p) => p.ref === 'D1')!;
   assert.ok(check.checklist!.includes(`D1 stripe (cathode) is in ${holeName(d1.legs.find((l) => l.pin === 'K')!.hole)}.`));
-  assert.ok(!done.finish!.look.some((l) => l.includes('tall capacitor')));
+  // And after it, with each lead of the supply on a rail of its own.
+  assert.deepEqual(done.finish!.look.slice(0, 3), [
+    'Switch the supply off first.',
+    'Supply set to +12 V: plus to top red rail, ground to top blue rail.',
+    'Supply set to -12 V: minus to bottom red rail.',
+  ]);
+  assert.ok(done.finish!.look.includes(`D1: stripe (cathode) in ${holeName(d1.legs.find((l) => l.pin === 'K')!.hole)}.`));
 });
 
 test('a battery that gives the minus supply is said to go on the red rail too', () => {
@@ -288,7 +295,124 @@ test('a battery that gives the minus supply is said to go on the red rail too', 
   assert.ok(power.notes.includes('The -9 V lead goes to the bottom red rail, not to the blue rail next to it: on this board that red rail is the minus supply.'));
 });
 
-test('the last look at an electrolytic points at the hole its step says', () => {
-  const look = steps().at(-1)!.finish!.look;
-  assert.ok(look.includes('The stripe of each tall capacitor is on its minus leg, in the hole its step says.'));
+// What to check when it doesn't work (faults.ts).
+const root = new URL('../../fixtures/', import.meta.url);
+const fixtures = ['circuits', 'stress', 'mistakes'].flatMap((dir) =>
+  readdirSync(new URL(`${dir}/`, root)).map((file): { file: string; circuit: Circuit } => ({ file, circuit: JSON.parse(readFileSync(new URL(`${dir}/${file}`, root), 'utf8')) })),
+);
+
+test('the checks for a circuit that does not work name its own parts and holes, the likeliest fault first', () => {
+  const circuit = loadFixture('ne555-blinker');
+  const placement = placeCircuit(circuit, catalog);
+  const all = buildSteps(circuit, catalog, placement);
+  const at = (ref: string, pin: string) => holeName(placement.parts.find((p) => p.ref === ref)!.legs.find((l) => l.pin === pin)!.hole);
+  const pin1 = holeName(placement.ics[0].pins.find((p) => p.number === 1)!.hole);
+  const { checks, look } = all.at(-1)!.finish!;
+  assert.deepEqual(
+    checks.map((c) => [c.text, c.step === undefined ? undefined : all[c.step].title]),
+    [
+      ['Switch the supply off first.', undefined],
+      ['Supply set to +9 V: plus to top red rail, ground to top blue rail.', 'Power on'],
+      ['Wire: top red rail to bottom red rail.', 'Join the red rails'],
+      ['Wire: top blue rail to bottom blue rail.', 'Join the blue rails'],
+      [`D1: long leg in ${at('D1', 'A')}, short leg in ${at('D1', 'K')}.`, 'Place D1 (red)'],
+      [`C1: stripe (minus) in ${at('C1', '-')}, plus in ${at('C1', '+')}.`, 'Place C1 (10u)'],
+      [`U1: notch faces left, pin 1 in ${pin1}.`, 'Place U1 (NE555P)'],
+      ['Every wire is pushed all the way in, and in the right hole.', undefined],
+    ],
+  );
+  assert.deepEqual(look, checks.map((c) => c.text));
+});
+
+test('a small circuit has each of its wires in the checks, and a board its program', () => {
+  const circuit = loadFixture('arduino-blink');
+  const all = buildSteps(circuit, catalog, placeCircuit(circuit, catalog));
+  const { look, checks } = all.at(-1)!.finish!;
+  assert.deepEqual(look.slice(0, 2), ['Unplug the USB cable first.', 'U1: your program is uploaded.']);
+  assert.match(look[2], /^D1: long leg in [a-j]\d+, short leg in [a-j]\d+\.$/);
+  assert.match(look[3], /^Wire: U1 pin GND to [a-j]\d+\.$/);
+  assert.match(look[4], /^Wire: U1 pin 13 to [a-j]\d+\.$/);
+  assert.deepEqual(look.slice(5), ['Every wire is pushed all the way in.']);
+  // Each points at the step that says the same holes.
+  for (const c of checks.slice(2, 5)) for (const hole of c.text.match(/\b[a-j]\d+\b/g)!) assert.ok(all[c.step!].at.includes(hole), c.text);
+});
+
+test('the checks stay short: few lines, none long, each once', () => {
+  for (const { file, circuit } of fixtures) {
+    if (file === 'shorted-part.json') continue; // It is never placed.
+    for (const wires of ['jumper', 'flat'] as const) {
+      const placement = placeCircuit(circuit, catalog, undefined, { wires });
+      for (const lettering of ['a-top', 'j-top'] as const) {
+        const all = buildSteps(circuit, catalog, placement, undefined, lettering);
+        const { checks, look } = all.at(-1)!.finish!;
+        assert.ok(checks.length >= 3 && checks.length <= MOST_CHECKS, `${file}: ${checks.length} checks`);
+        assert.equal(new Set(look).size, look.length, file);
+        for (const c of checks) {
+          assert.ok(c.text.length <= 80, `${file}: "${c.text}" is ${c.text.length} long`);
+          assert.match(c.text, /^[A-Z][^!\u2012-\u2015]*[^.]\.$/, file);
+          if (c.step !== undefined) assert.ok(all[c.step].item || all[c.step].power, `${file}: ${c.text}`);
+        }
+      }
+    }
+  }
+});
+
+test('parts of a kind that do not fit in the checks share one line, and name no single step', () => {
+  const circuit = fixtures.find((f) => f.file === 'clock-module.json')!.circuit;
+  const { checks } = buildSteps(circuit, catalog, placeCircuit(circuit, catalog)).at(-1)!.finish!;
+  assert.equal(checks.length, MOST_CHECKS);
+  for (const text of ['Each rail with a gap in the middle has a wire across it.', 'C1 and C3: each stripe (minus) is in the hole its step says.', 'U1 to U6: each notch faces left.']) {
+    assert.deepEqual(checks.find((c) => c.text === text), { text });
+  }
+});
+
+test('each kind of part with a way round is checked by its own mark, however long its name', () => {
+  const supplies = [
+    { net: 'V', volts: 5 },
+    { net: 'GND', volts: 0 },
+  ];
+  const only = (part: Circuit['parts'][number], pins: [string, string]): string[] => {
+    const circuit: Circuit = {
+      format: CIRCUIT_FORMAT,
+      title: 'One part',
+      supplies,
+      parts: [part, { ref: 'R1', kind: 'resistor', value: '1k' }],
+      nets: [
+        { name: 'V', pins: ['R1.1'] },
+        { name: 'N', pins: ['R1.2', `${part.ref}.${pins[0]}`] },
+        { name: 'GND', pins: [`${part.ref}.${pins[1]}`] },
+      ],
+    };
+    return buildSteps(circuit, catalog, placeCircuit(circuit, catalog)).at(-1)!.finish!.look;
+  };
+  const has = (look: string[], line: RegExp) => assert.ok(look.some((l) => line.test(l)), look.join(' '));
+  has(only({ ref: 'D1', kind: 'photodiode' }, ['K', 'A']), /^D1: short leg \(flat side\) in \w+, long leg in \w+\.$/);
+  has(only({ ref: 'Q1', kind: 'phototransistor' }, ['C', 'E']), /^Q1: short leg \(flat side\) in \w+, long leg in \w+\.$/);
+  has(only({ ref: 'MK1', kind: 'microphone' }, ['+', '-']), /^MK1: pin joined to the metal case in \w+, the other in \w+\.$/);
+  has(only({ ref: 'Q1', kind: 'ic', part: '2N3904' }, ['C', 'E']), /^Q1: flat side faces you, legs in \w+, \w+, \w+\.$/);
+  has(only({ ref: 'Q1', kind: 'ic', part: 'IRFZ44N' }, ['D', 'S']), /^Q1: printed side faces you, metal tab at the back, legs in \w+, \w+, \w+\.$/);
+  has(only({ ref: 'K1', kind: 'ic', part: 'G5V-2' }, ['COIL1', 'COIL2']), /^K1: coil end \(pins further apart\) on the left, in \w+ and \w+\.$/);
+  const long = only({ ref: 'LAMP'.repeat(20), kind: 'led' }, ['A', 'K']);
+  has(long, /^LEDs: each long leg is in the hole its step says\.$/);
+  assert.ok(long.every((l) => l.length <= 80));
+});
+
+test('a battery is checked by its own leads', () => {
+  const circuit: Circuit = {
+    format: CIRCUIT_FORMAT,
+    title: 'LED on a battery',
+    supplies: [],
+    parts: [
+      { ref: 'BT1', kind: 'battery', value: '9V' },
+      { ref: 'R1', kind: 'resistor', value: '1k' },
+      { ref: 'D1', kind: 'led', value: 'red' },
+    ],
+    nets: [
+      { name: 'P', pins: ['BT1.+', 'R1.1'] },
+      { name: 'N', pins: ['R1.2', 'D1.A'] },
+      { name: 'M', pins: ['D1.K', 'BT1.-'] },
+    ],
+  };
+  const { look } = buildSteps(circuit, catalog, placeCircuit(circuit, catalog)).at(-1)!.finish!;
+  assert.deepEqual(look.slice(0, 2), ['Take the battery off first.', 'BT1: plus to top red rail, minus to top blue rail.']);
 });

@@ -662,6 +662,11 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .finish-see { margin: 0; font-size: 20px; line-height: 1.35; font-weight: 600; }
 .finish summary { cursor: pointer; color: var(--text-2); }
 .finish details[open] summary { margin-bottom: 10px; }
+.faults[open] { align-self: stretch; }
+.fault { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.fault .btn { padding-block: 3px; }
+.fault .btn[aria-pressed='true'] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.faults-done { margin: 10px 0 0; font-weight: 600; }
 .finish-picture { border: 0; background: none; padding: 0; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
 .finish-picture:hover { color: var(--accent); }
 /* Did it work? Asked at the end, under everything else. */
@@ -1574,6 +1579,8 @@ html:has(.menu[open]) { overflow: hidden; }
   .drawing .joining .kinds button { flex: none; }
   .draw-hint { font-size: 15px; color: var(--text-2); }
   .step-card { position: absolute; inset: auto 0 0; min-height: var(--step); max-height: calc(100% - 120px); border-width: 1px 0 0; border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px -12px rgba(22, 25, 29, 0.35); overflow-y: auto; }
+  /* Enough of the board stays in sight for the parts the list of what to check shows on it. */
+  .step-card:has(.faults[open]) { max-height: 60%; }
   /* Before anything goes on the board, the first step has the screen to itself. */
   .step-card[data-first] { inset: 0; max-height: none; border-radius: 0; box-shadow: none; gap: 14px; }
   .main.build:has(.step-card[data-first]) .views { display: none; }
@@ -1657,6 +1664,9 @@ html:has(.menu[open]) { overflow: hidden; }
   .foot-made a { position: relative; }
   .foot-made a::after { content: ''; position: absolute; inset: -12px -8px; }
   .checklist { gap: 0; }
+  .faults .checklist { gap: 12px; margin-bottom: 8px; }
+  .faults .checklist label { flex: 1; min-height: 44px; padding: 0; align-items: center; }
+  .faults .checklist input { margin-top: 0; }
   .checklist label { padding: 10px 0; font-size: 15px; }
   .checklist input { width: 22px; height: 22px; margin: 0; flex: none; }
   .datasheets { margin: -10px 0 0 32px; font-size: 15px; }

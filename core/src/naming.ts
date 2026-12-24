@@ -2,6 +2,7 @@
 // in the catalog.
 
 import type { Catalog, CatalogEntry, CatalogPin } from './catalog.ts';
+import { compareRefs } from './mounting.ts';
 
 export const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 // A piece of text from a file, a reading or a field, as one line: a tab, a new line or any other
@@ -297,3 +298,13 @@ export const isLogicChip = (e: CatalogEntry): boolean => /^74|^4[05]\d{2}$/.test
 export const listed = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 // The same for a short sentence: past `most` of them, the first and how many more. "D1, D2 and 6 more".
 export const few = (items: string[], most = 3) => listed(items.length > most ? [...items.slice(0, Math.max(1, most - 1)), `${items.length - Math.max(1, most - 1)} more`] : items);
+// "U1, U2 and Q1", and three or more in a row as "U1 to U5".
+export function refRanges(refs: string[]): string {
+  const runs: string[][] = [];
+  for (const ref of [...refs].sort(compareRefs)) {
+    const last = runs.at(-1)?.at(-1)?.match(/^(\D+)(\d+)$/);
+    if (last && ref === `${last[1]}${Number(last[2]) + 1}`) runs.at(-1)!.push(ref);
+    else runs.push([ref]);
+  }
+  return listed(runs.flatMap((run) => (run.length > 2 ? [`${run[0]} to ${run.at(-1)}`] : run)));
+}

@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import { createCatalog } from '../src/catalog.ts';
 import type { Circuit } from '../src/circuit.ts';
 import { placeCircuit } from '../src/place.ts';
-import { buildSteps, refRanges, sheetName } from '../src/steps.ts';
+import { refRanges } from '../src/naming.ts';
+import { buildSteps, sheetName } from '../src/steps.ts';
 import { loadCatalogEntries, loadFixture } from './helpers.ts';
 
 const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });

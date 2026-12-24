@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Circuit } from '../../../core/src/circuit.ts';
+import type { FaultCheck } from '../../../core/src/faults.ts';
 import type { Placement, WireStyle } from '../../../core/src/place.ts';
 import { buildSteps } from '../../../core/src/steps.ts';
 import type { BuildStep } from '../../../core/src/steps.ts';
@@ -260,6 +261,9 @@ function BuildBoard({ circuit, shared, placement, steps: laid, wires, onWires, f
   // hole is named as their board prints it.
   const steps = useMemo(() => (rails && lettering ? buildSteps(circuit, catalog, placement, rails, lettering) : laid), [circuit, placement, laid, rails, lettering]);
   const shot = useRef<(() => string) | null>(null);
+  // The line of the list on the last step that the board shows the part of.
+  const [pointed, setPointed] = useState<FaultCheck>();
+  const unpoint = useCallback(() => setPointed(undefined), []);
   useScreenAwake();
 
   // No further than the first step until the student has said what their board looks like.
@@ -314,7 +318,7 @@ function BuildBoard({ circuit, shared, placement, steps: laid, wires, onWires, f
   return (
     <main className="main build">
       <section className="panel scene-panel" aria-label="Breadboard">
-        <SceneView placement={placement} steps={steps} index={shown} view={view} rails={rails} lettering={lettering} under={under} passing={running} shot={shot} />
+        <SceneView placement={placement} steps={steps} index={shown} view={view} pointed={steps[shown].finish && pointed?.step} onPicked={unpoint} rails={rails} lettering={lettering} under={under} passing={running} shot={shot} />
         <ShareButton circuit={circuit} />
         {has3D && (
           <div className="views" role="group" aria-label="View">
@@ -344,6 +348,8 @@ function BuildBoard({ circuit, shared, placement, steps: laid, wires, onWires, f
         wires={wires}
         onWires={onWires}
         flat={flat}
+        pointed={pointed}
+        onPoint={has3D ? setPointed : undefined}
         onPicture={has3D ? () => savePicture(shot.current, circuit.title) : undefined}
         feedback={<BuildFeedback circuit={circuit} shared={shared} lettering={lettering} />}
         onNew={startOver}

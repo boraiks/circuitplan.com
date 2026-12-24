@@ -360,11 +360,15 @@ export class BoardScene {
 
   // Called with what is under the pointer (null when nothing).
   onHover: (hit: { tip: Tip; x: number; y: number } | null) => void = () => {};
+  // Called on a tap on the board, which takes the place of what the list picked.
+  onPicked: () => void = () => {};
   private ledTimers: number[] = [];
   private glows: { sprite: THREE.Sprite; key: string }[] = [];
   // What this step shows, and the item the student tapped to look at on its own.
   private showing: { current?: string; all: boolean; leaving: Set<string> } = { all: false, leaving: new Set() };
   private alone: string | undefined;
+  // On the finished board: the step whose part is picked from the list of what to check.
+  private pointed: BuildStep | undefined;
   private steps: BuildStep[] = [];
   private haloMap?: THREE.Texture;
   // The last look around: where the camera stands from what it looks at when that is over, and how
@@ -639,6 +643,8 @@ export class BoardScene {
     if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) return;
     const hit = this.pick(e.clientX, e.clientY);
     if (!this.demo) {
+      this.pointed = undefined;
+      this.onPicked();
       this.alone = hit && hit.key !== this.alone ? hit.key : undefined;
       this.paint();
       this.mark(this.alone ? this.steps.find((s) => keyOf(s) === this.alone) : this.steps[this.lastIndex]);
@@ -652,7 +658,7 @@ export class BoardScene {
   // Full colour for what matters now, see-through for the rest.
   private paint(): void {
     const { current, all, leaving } = this.showing;
-    const dimmed = (key: string) => (this.alone ? key !== this.alone : !all && key !== current && !leaving.has(key) && this.dimDone && !this.passing && !this.boards.has(key));
+    const dimmed = (key: string) => (this.alone ? key !== this.alone && !(this.pointed && this.boards.has(key)) : !all && key !== current && !leaving.has(key) && this.dimDone && !this.passing && !this.boards.has(key));
     // The wire picked or wired in this step has its female ends green, with the pins under them.
     const picked = this.alone ?? (all ? undefined : current);
     for (const [key, item] of this.items) {
@@ -841,7 +847,7 @@ export class BoardScene {
   // The holes and sockets this step uses. Getting the parts ready, the last look and the finished
   // board use none: they are about all of it.
   private stepHoles(): THREE.Vector3[] {
-    const step = this.steps[this.lastIndex];
+    const step = this.pointed ?? this.steps[this.lastIndex];
     if (!step || step.finish) return [];
     if (step.power) return this.powerUsed;
     return step.targets.map((p) => new THREE.Vector3(...this.xzVec(p)));
@@ -910,7 +916,7 @@ export class BoardScene {
     this.lastIndex = index;
 
     this.showing = { current, all: showAll, leaving };
-    this.alone = undefined;
+    this.alone = this.pointed = undefined;
     this.onHover(null);
     const on = (key: string) => (showAll && key !== POWER) || key === current || done.has(key) || leaving.has(key);
     for (const [key, item] of this.items) item.group.visible = on(key);
@@ -950,6 +956,21 @@ export class BoardScene {
       else if (this.around) this.lookBack();
       else if (this.askew && this.view === 'tilted') this.setView(this.view);
     }
+    this.requestRender();
+  }
+
+  // On the finished board: what one step put in, with its holes named as on that step and everything
+  // else see-through. Without a step, all of it again.
+  point(index: number | undefined): void {
+    const step = index === undefined ? undefined : this.steps[index];
+    if (step === this.pointed) return;
+    this.pointed = step;
+    this.alone = keyOf(step);
+    this.onHover(null);
+    if (this.around) this.lookBack();
+    this.paint();
+    this.mark(step ?? this.steps[this.lastIndex]);
+    if (this.onPhone()) this.reframe(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
     this.requestRender();
   }
 

@@ -11,7 +11,6 @@ import { leftOpen } from './circuit.ts';
 import type { Circuit, PartKind } from './circuit.ts';
 import { checkedBy } from './catalog.ts';
 import type { Catalog, CatalogEntry, Family } from './catalog.ts';
-import { isThreeLegged } from './devices.ts';
 import { BOTTOM_ROWS, DEFAULT_RAIL_ORDER, flatLine, halfOf, hole, pointKey, printedHole, printedRow, railHalf, rowY, TOP_ROWS } from './board.ts';
 import type { Hole, Lettering, Point, RailName, RailOrder, RowLetter } from './board.ts';
 import { resistorBands } from './bands.ts';
@@ -19,15 +18,17 @@ import type { BandColor } from './bands.ts';
 import { lineCrosses, partFootprint } from './bodies.ts';
 import { expected } from './expect.ts';
 import type { LedBehaviour } from './expect.ts';
+import { faultChecks } from './faults.ts';
+import type { FaultCheck } from './faults.ts';
 import { leadEnds, reachOf } from './leads.ts';
 import type { LeadEnd } from './leads.ts';
 import { powerOf, powerReminder } from './mains.ts';
 import { compareRefs, MOUNTS } from './mounting.ts';
-import { listed } from './naming.ts';
+import { listed, refRanges } from './naming.ts';
 import { bodyOf } from './packages.ts';
 import type { BesidePackage, PackageType } from './packages.ts';
 import { joinsRails } from './place.ts';
-import type { Placement, PlacedJumper } from './place.ts';
+import type { Placement, PlacedJumper, SupplyLead } from './place.ts';
 import { capacitance, formatFarads, formatHenries, formatOhms, parseValue } from './values.ts';
 
 // Jumpers: with flat wires, the jumper wires from a board beside the breadboard, after the parts.
@@ -80,7 +81,8 @@ export interface BuildStep {
   kit?: KitItem[];
   need?: KitItem;
   // The last step: what the finished circuit does, and what to look at if it doesn't.
-  finish?: { leds: Record<string, LedBehaviour>; see: string[]; look: string[] };
+  // Look: the words of the checks alone.
+  finish?: { leds: Record<string, LedBehaviour>; see: string[]; look: string[]; checks: FaultCheck[] };
 }
 
 // The parts a wrong pin can burn, and what the checklist calls them: never by a part number, which
@@ -99,17 +101,6 @@ const COMPARED: Partial<Record<Family, string>> = {
   sensor: 'sensor',
   relay: 'relay',
 };
-
-// "U1, U2 and Q1", and three or more in a row as "U1 to U5".
-export function refRanges(refs: string[]): string {
-  const runs: string[][] = [];
-  for (const ref of [...refs].sort(compareRefs)) {
-    const last = runs.at(-1)?.at(-1)?.match(/^(\D+)(\d+)$/);
-    if (last && ref === `${last[1]}${Number(last[2]) + 1}`) runs.at(-1)!.push(ref);
-    else runs.push([ref]);
-  }
-  return listed(runs.flatMap((run) => (run.length > 2 ? [`${run[0]} to ${run.at(-1)}`] : run)));
-}
 
 // What a link to one says: "U1 and U2 chip datasheet".
 export const sheetName = (s: Datasheet): string => `${refRanges(s.refs)} ${s.kind} datasheet`;
@@ -695,25 +686,29 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
   });
 
   const { leds, sentences } = expected(circuit);
-  const look = [bench.length ? 'Switch the supply off first.' : cellLeads.length ? `Take the ${batteryWord} off first.` : 'Unplug the USB cable first.'];
-  const families = new Set(placement.ics.map((ic) => catalog.entry(ic.part)!.family ?? 'chip'));
-  const flat = placement.ics.map((ic) => catalog.entry(ic.part)!).filter((e) => e.package.type === 'TO-92');
-  const chips = placement.ics.filter((ic) => !catalog.entry(ic.part)!.family).length;
-  if (chips) look.push(chips === 1 ? "The chip's notch faces left." : "Every chip's notch faces left.");
-  for (const ic of boards) {
-    look.push(besideRefs.has(ic.ref) ? `Each wire from ${ic.ref} is in its socket, and the program on it is the one you want.` : `${ic.ref} has its USB socket to the left, and the program on it is the one you want.`);
-  }
-  if (flat.length) look.push(`The flat side of each ${flat.every((e) => isThreeLegged(e.family)) ? 'transistor' : 'small part with three legs'} faces you.`);
-  if (placement.ics.some((ic) => ic.package.type === 'TO-220' || ic.package.type === 'TO-225')) look.push('The printed side of each power part faces you, with the metal at the back.');
-  if (placement.ics.some((ic) => ic.package.type === 'TO-18')) look.push('The tab on the rim of each metal can points left.');
-  if (families.has('buzzer')) look.push('The longer pin of the buzzer is on the left.');
-  if (families.has('relay')) look.push('The coil end of each relay, where its pins are further apart, is on the left.');
-  if (families.has('dipswitch')) look.push('Each DIP switch has its side marked ON away from you, and each of its switches is set the way you want it.');
-  if (placement.parts.some((p) => p.kind === 'led')) look.push('The long leg of each LED is where its step says.');
-  if (placement.parts.some((p) => p.kind === 'photodiode' || p.kind === 'phototransistor')) look.push('The flat side of each light sensor is where its step says.');
-  if (placement.parts.some((p) => p.kind === 'capacitor-polarized')) look.push('The stripe of each tall capacitor is on its minus leg, in the hole its step says.');
-  if (placement.jumpers.some((j) => j.purpose === 'rail-join')) look.push('Where the red and blue lines have a gap in the middle, a wire joins their two halves.');
-  look.push('Every wire is pushed all the way in, and in the right hole.');
+  // The leads as the step "Power on" says them.
+  const to = (s: SupplyLead) => `to ${railLabel(s.rail, placement).split(' (')[0]}`;
+  const ground = bench.find((s) => s.volts === 0);
+  const live = bench.filter((s) => s.volts !== 0);
+  const supply = [
+    ...live.map((s, i) => `Supply set to ${s.volts > 0 ? '+' : ''}${s.volts} V: ${s.volts > 0 ? 'plus' : 'minus'} ${to(s)}${ground && i === 0 ? `, ground ${to(ground)}` : ''}.`),
+    ...(ground && !live.length ? [`Supply: ground ${to(ground)}.`] : []),
+    // One battery in one line, several by the rail they go to.
+    ...(cellLeads.length && batteries.length === 1
+      ? [`${batteries[0].ref}: ${cellLeads.map((s) => `${cells.leads.get(s.net)![0].split(' ').at(-1)} ${to(s)}`).join(', ')}.`]
+      : cellLeads.map((s) => `${listed(cells.leads.get(s.net)!)} ${to(s)}.`)),
+    ...cells.joins.map((legs) => `${listed(legs)} are joined.`),
+  ];
+  const checks = faultChecks({
+    placement,
+    catalog,
+    steps,
+    name,
+    faces: (type) => faces(type, rows),
+    first: bench.length ? 'Switch the supply off first.' : cellLeads.length ? `Take the ${batteryWord} off first.` : 'Unplug the USB cable first.',
+    supply,
+    boards: boards.map((b) => b.ref),
+  });
   steps.push({
     group: 'Check',
     title: "It's built!",
@@ -721,7 +716,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     at: [],
     notes: [],
     targets: [],
-    finish: { leds, see: sentences, look },
+    finish: { leds, see: sentences, look: checks.map((c) => c.text), checks },
   });
 
   return steps;

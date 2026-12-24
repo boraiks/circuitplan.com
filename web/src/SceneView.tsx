@@ -12,6 +12,10 @@ interface Props {
   steps: BuildStep[];
   index: number;
   view: ViewMode;
+  // On the last step: the step (its index) whose part to show, and what to do when a tap on the
+  // board picks something else.
+  pointed?: number;
+  onPicked?: () => void;
   // Which rail is which colour on the student's board, and which letters it prints by its rows:
   // no row letters are printed on the board until that is known.
   rails?: RailOrder;
@@ -35,7 +39,7 @@ export function SceneView(props: Props) {
   return <No3D>{!props.demo && 'You can still build: every step names its holes.'}</No3D>;
 }
 
-function Scene({ placement, steps, index, view, rails, lettering, under = 0, passing = false, demo = false, shot, onFail }: Props & { onFail: () => void }) {
+function Scene({ placement, steps, index, view, pointed, onPicked, rails, lettering, under = 0, passing = false, demo = false, shot, onFail }: Props & { onFail: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<BoardScene | null>(null);
   const [hover, setHover] = useState<{ tip: Tip; x: number; y: number } | null>(null);
@@ -83,6 +87,15 @@ function Scene({ placement, steps, index, view, rails, lettering, under = 0, pas
   useEffect(() => {
     scene.current?.showStep(steps, index);
   }, [steps, index, ready]);
+
+  // After those two, which show the whole board again.
+  useEffect(() => {
+    scene.current?.point(pointed);
+  }, [pointed, placement, rails, lettering, steps, index, ready]);
+
+  useEffect(() => {
+    if (scene.current) scene.current.onPicked = onPicked ?? (() => {});
+  }, [onPicked, ready]);
 
   useEffect(() => {
     scene.current?.setUnder(under);

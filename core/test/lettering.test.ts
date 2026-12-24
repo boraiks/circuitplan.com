@@ -63,12 +63,12 @@ test('the lettering changes only the names: the placement and what each step poi
     const jTop = buildSteps(circuit, catalog, placement, undefined, 'j-top');
     assert.deepEqual(placement, laid);
     assert.deepEqual(placeCircuit(circuit, catalog, undefined, { wires }), laid);
-    const pointsAt = (s: BuildStep) => ({ group: s.group, title: s.title, detail: s.detail, item: s.item, targets: s.targets, kit: s.kit, need: s.need, finish: s.finish });
+    const pointsAt = (s: BuildStep) => ({ group: s.group, title: s.title, detail: s.detail, item: s.item, targets: s.targets, kit: s.kit, need: s.need, leds: s.finish?.leds, see: s.finish?.see, shows: s.finish?.checks.map((c) => c.step) });
     assert.deepEqual(jTop.map(pointsAt), aTop.map(pointsAt));
     // The default is the board the app draws, with row a at the top.
     assert.deepEqual(buildSteps(circuit, catalog, placement), aTop);
-    // Every hole a note or the checklist names is the same hole, by the other letter.
-    const words = (s: BuildStep) => [...s.notes, ...(s.checklist ?? [])];
+    // Every hole a note, the checklist or the last checks name is the same hole, by the other letter.
+    const words = (s: BuildStep) => [...s.notes, ...(s.checklist ?? []), ...(s.finish?.look ?? [])];
     assert.deepEqual(jTop.map(words), aTop.map((s) => words(s).map(mirrored)));
     assert.ok(jTop.some((s, i) => words(s).join() !== words(aTop[i]).join()));
     // And the same holes where each step goes.
@@ -96,11 +96,11 @@ test('a long circuit with j at the top: its rails joined in the middle by their 
       assert.ok(s.notes.includes('No gap in the line on your board? Then you can leave this wire out.'));
     }
     assert.ok(jTop.find((s) => s.title === 'Power on')!.notes.includes('Any hole along the same rail works.'));
-    assert.ok(jTop.at(-1)!.finish!.look.includes('Where the red and blue lines have a gap in the middle, a wire joins their two halves.'));
+    assert.ok(jTop.at(-1)!.finish!.look.includes('Each rail with a gap in the middle has a wire across it.'));
     // Everything else as on a short circuit: the same steps, each hole by its other letter.
-    const pointsAt = (s: BuildStep) => ({ group: s.group, title: s.title, detail: s.detail, item: s.item, targets: s.targets, kit: s.kit, need: s.need, finish: s.finish });
+    const pointsAt = (s: BuildStep) => ({ group: s.group, title: s.title, detail: s.detail, item: s.item, targets: s.targets, kit: s.kit, need: s.need, leds: s.finish?.leds, see: s.finish?.see, shows: s.finish?.checks.map((c) => c.step) });
     assert.deepEqual(jTop.map(pointsAt), aTop.map(pointsAt));
-    const words = (s: BuildStep) => [...s.notes, ...(s.checklist ?? [])];
+    const words = (s: BuildStep) => [...s.notes, ...(s.checklist ?? []), ...(s.finish?.look ?? [])];
     assert.deepEqual(jTop.map(words), aTop.map((s) => words(s).map(mirrored)));
     const holes = (s: BuildStep) => s.at.flatMap((a) => a.match(/\b[a-j]\d+\b/g) ?? []).sort();
     assert.deepEqual(jTop.map(holes), aTop.map((s) => holes(s).map(mirrored).sort()));

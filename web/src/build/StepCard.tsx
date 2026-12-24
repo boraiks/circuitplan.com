@@ -1,8 +1,10 @@
 import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import type { FaultCheck } from '../../../core/src/faults.ts';
 import { groupOrder, sheetName } from '../../../core/src/steps.ts';
 import type { BuildStep, KitItem } from '../../../core/src/steps.ts';
 import { FinishTick } from '../FinishTick.tsx';
+import { FaultList } from './FaultList.tsx';
 import { PartIcon } from './PartIcon.tsx';
 import { useUpright } from '../phone.ts';
 import { edgesOf, RailPicker, rowsDown } from './RailPicker.tsx';
@@ -26,7 +28,10 @@ interface Props {
   wires: WireStyle;
   onWires: (wires: WireStyle) => void;
   flat: FlatChoice;
-  // Not there when the board can't be shown.
+  // On the last step: the line of the list of what to check that the board shows the part of.
+  pointed?: FaultCheck;
+  // Neither is there when the board can't be shown.
+  onPoint?: (check: FaultCheck | undefined) => void;
   onPicture?: () => void;
   // Asked on the last step: did it work?
   feedback?: ReactNode;
@@ -43,7 +48,7 @@ const kitLabel = (k: KitItem) => (k.kind !== 'wire' ? k.label : `${colourOf(k)} 
 
 // One step, read the way a flat-pack manual is read: the big number, the part you need
 // in your hand, where it goes, and as few words as possible.
-export function StepCard({ steps, index, onBack, onNext, passing = false, board, onBoard, wires, onWires, flat, onPicture, feedback, onNew }: Props) {
+export function StepCard({ steps, index, onBack, onNext, passing = false, board, onBoard, wires, onWires, flat, pointed, onPoint, onPicture, feedback, onNew }: Props) {
   const step = steps[index];
   const { rails, lettering } = board;
   const ready = !!rails && !!lettering;
@@ -183,14 +188,14 @@ export function StepCard({ steps, index, onBack, onNext, passing = false, board,
       {step.finish && (
         <div className="finish">
           {step.finish.see.length > 0 ? step.finish.see.map((x) => <p key={x} className="finish-see">{x}</p>) : <p className="finish-see">Compare it with what your lab sheet says.</p>}
-          <details>
-            <summary>{step.finish.see.length > 0 ? "It doesn't do that?" : "It doesn't work?"}</summary>
-            <ul className="notes">
-              {step.finish.look.map((x) => (
-                <li key={x}>{x}</li>
-              ))}
-            </ul>
-          </details>
+          <FaultList
+            title={step.finish.see.length > 0 ? "It doesn't do that?" : "It doesn't work?"}
+            checks={step.finish.checks}
+            checked={checked}
+            onCheck={(text, on) => setChecked({ ...checked, [text]: on })}
+            pointed={pointed}
+            onPoint={onPoint}
+          />
           {onPicture && (
             <button className="finish-picture" onClick={onPicture}>
               Save a picture of the board
