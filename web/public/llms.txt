@@ -4,13 +4,15 @@
 
 How it works: Snap (take a photo of the schematic or open a file), Check (see what was read next to the photo, one part at a time, and fix anything read wrong), Build (every leg gets a hole, the parts go in one by one in 3D, and a checklist comes before the power goes on). Photos are read with Claude (Anthropic); files are read in the browser without AI.
 
-It knows 466 parts, from resistors and 555 timers to logic chips, op-amps and MOSFETs, with every pin taken from the maker's datasheet and read at least twice. It places the Arduino Uno, two ESP32 boards, the Arduino Nano and the Raspberry Pi Pico, lays jumper or flat wires, and warns about the mistakes that burn parts or leave a lab circuit dead. It is not a simulator, and it uses full-size (830-hole) breadboards only for now.
+No schematic? Open Connect at https://circuitplan.com/#/connect and pick a microcontroller board and modules. It shows which wire goes where, without AI, and then the breadboard build.
+
+It knows 466 parts, from resistors and 555 timers to logic chips, op-amps and MOSFETs, with every pin taken from the maker's datasheet and read at least twice. It also knows 36 modules from starter kits and robotics, such as the HC-SR04: their pins go by the labels on your own board, a servo's wires by their colours. It places the Arduino Uno, two ESP32 boards, the Arduino Nano and the Raspberry Pi Pico, lays jumper or flat wires, and warns about the mistakes that burn parts or leave a lab circuit dead. It is not a simulator, and it uses full-size (830-hole) breadboards only for now.
 
 ## Pages
 
 - [CircuitPlan](https://circuitplan.com/): the app
 - [About CircuitPlan](https://circuitplan.com/about): what it does, its limits, privacy and common questions
-- [Parts](https://circuitplan.com/parts): every part it knows, each on a page of its own with its pins, from the maker's datasheet
+- [Parts](https://circuitplan.com/parts): every part and module it knows, each on a page of its own with its pins and where they come from
 - [First light](https://circuitplan.com/examples/first-light): an LED and a resistor, step by step on a breadboard
 - [LED blinker](https://circuitplan.com/examples/led-blinker): a 555 timer that blinks an LED, step by step
 - [Two-LED flasher](https://circuitplan.com/examples/two-led-flasher): a 555 timer that flashes two LEDs in turn, step by step
@@ -20,5 +22,5 @@ It knows 466 parts, from resistors and 555 timers to logic chips, op-amps and MO
 
 - [Source code](https://github.com/boraiks/circuitplan.com): AGPL-3.0
 - [README](https://github.com/boraiks/circuitplan.com/blob/main/README.md)
-- [Parts catalog](https://github.com/boraiks/circuitplan.com/tree/main/catalog): every part with its pins and the datasheet they come from
+- [Parts catalog](https://github.com/boraiks/circuitplan.com/tree/main/catalog): every part and module with its pins and where they come from
 - [How CircuitPlan draws schematics](https://github.com/boraiks/circuitplan.com/blob/main/docs/schematic-standard.md)

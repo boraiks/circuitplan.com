@@ -47,9 +47,14 @@ photo before you build.
 
 - **466 parts**, every pin from the maker's datasheet and read at least twice. The list is in
   [`catalog/`](catalog/).
+- **36 modules** from starter kits and robotics, such as the HC-SR04, a servo and a motor driver. Their pins go by
+  the labels on your own board, a servo's wires by their colours.
+- **[Connect](https://circuitplan.com/#/connect).** No schematic? Pick your board and modules, and see which wire
+  goes where. No AI. Then build it on the breadboard.
 - **Microcontroller boards:** Arduino Uno and Nano, Raspberry Pi Pico and two ESP32 boards.
 - **Jumper or flat wires.** For a flat wire, each step says how long to cut it, in mm.
-- **Checks before power:** a reversed LED or electrolytic, an LED without a resistor, a chip with no power.
+- **Checks before power:** a reversed LED or electrolytic, an LED without a resistor, a chip with no power,
+  a 5 V signal into a 3.3 V board, a motor fed from the board.
 - **Sharing.** A short link opens the whole circuit, and on the
   [community page](https://circuitplan.com/#/community) you can open, check and build what others posted.
 
@@ -98,14 +103,16 @@ it doesn't make up pins. Nothing to install and no account.
   ```
 
 Then ask, for example, "Build this on a breadboard" with a photo of a schematic. The chat reads the photo with
-its own model; the catalog decides which pin each number is.
+its own model; the catalog decides which pin each number is. Or say what you have:
+"I have an Uno and an HC-SR04. How do I wire them?"
 
 | Tool | What it does |
 | --- | --- |
-| `find_part` | Looks a part up in the catalog: its pins by number and name, and the datasheet page they come from. |
+| `find_part` | Looks a part up in the catalog: its pins by number and name, and the datasheet page they come from. For a module, the labels printed on it. |
 | `import_schematic` | Turns an LTspice or KiCad file, a SPICE netlist, or the chat's own reading of a photo, into a circuit. |
 | `check_circuit` | Runs the checks of the Check screen: unknown parts and pins, a reversed LED, a chip with no power. |
 | `plan_breadboard` | Gives the hole of every leg, the build steps, and a link that opens the 3D build. |
+| `connect_parts` | Works out the wires between a microcontroller board and modules, without a schematic. |
 
 </details>
 

@@ -47,10 +47,15 @@ anfängst, vergleichst du jedes Bauteil mit deinem Foto.
 
 - **466 Bauteile.** Jede Pinbelegung stammt aus dem Datenblatt des Herstellers und ist mindestens zweimal
   geprüft. Die Liste liegt in [`catalog/`](../../catalog/).
+- **36 Module** aus Starter-Kits und der Robotik, zum Beispiel der HC-SR04, ein Servo und ein Motortreiber. Ihre
+  Pins richten sich nach der Beschriftung auf deinem eigenen Modul, beim Servo nach den Kabelfarben.
+- **[Connect](https://circuitplan.com/#/connect).** Kein Schaltplan? Wähl dein Board und deine Module aus und sieh, welches Kabel wohin kommt. Ganz ohne
+  KI. Danach baust du alles auf dem Steckbrett auf.
 - **Mikrocontroller-Boards:** Arduino Uno und Nano, Raspberry Pi Pico und zwei ESP32-Boards.
 - **Jumperkabel oder Drahtbrücken.** Bei Drahtbrücken steht in jedem Schritt, auf wie viele Millimeter du den
   Draht kürzt.
-- **Prüfung vor dem Einschalten:** LED oder Elko verpolt, LED ohne Vorwiderstand, IC ohne Versorgungsspannung.
+- **Prüfung vor dem Einschalten:** LED oder Elko verpolt, LED ohne Vorwiderstand, IC ohne Versorgungsspannung,
+  5-V-Signal an einem 3,3-V-Board, Motor direkt vom Board versorgt.
 - **Teilen.** Ein Kurzlink öffnet die komplette Schaltung. Auf der
   [Community-Seite](https://circuitplan.com/#/community) findest du Schaltungen von anderen, die du prüfen und
   nachbauen kannst.

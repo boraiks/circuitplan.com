@@ -47,10 +47,14 @@ componente com a sua foto antes de começar a montar.
 
 - **466 componentes.** A pinagem de todos vem do datasheet do fabricante e foi conferida pelo menos duas
   vezes. A lista está em [`catalog/`](../../catalog/).
+- **36 módulos** de kits para iniciantes e de robótica, como o HC-SR04, um servo e um driver de motores. Os pinos
+  são identificados pelo que está impresso na sua própria placa; os fios de um servo, pelas cores.
+- **[Connect](https://circuitplan.com/#/connect).** Não tem esquema? Escolha sua placa e seus módulos e veja onde vai cada fio. Sem IA. Depois é só montar na
+  protoboard.
 - **Placas com microcontrolador:** Arduino Uno e Nano, Raspberry Pi Pico e duas placas ESP32.
 - **Jumpers ou fios rígidos.** Com fios rígidos, cada passo mostra em quantos milímetros cortar.
 - **Verificação antes de ligar:** LED ou capacitor eletrolítico invertido, LED sem resistor, CI sem
-  alimentação.
+  alimentação, sinal de 5 V em uma placa de 3,3 V, motor alimentado pela placa.
 - **Compartilhamento.** Um link curto abre o circuito completo. Na [página da
   comunidade](https://circuitplan.com/#/community), dá para abrir, conferir e montar circuitos de outras
   pessoas.

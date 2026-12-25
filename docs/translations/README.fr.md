@@ -47,10 +47,14 @@ vous comparez chaque composant à votre photo avant de passer au montage.
 
 - **466 composants.** Tous les brochages viennent de la datasheet du fabricant et ont été vérifiés au moins
   deux fois. La liste est dans [`catalog/`](../../catalog/).
+- **36 modules** de kits de démarrage et de robotique, comme le HC-SR04, un servo et un driver de moteurs. Leurs
+  broches sont repérées par les inscriptions de votre propre carte, les fils d'un servo par leurs couleurs.
+- **[Connect](https://circuitplan.com/#/connect).** Pas de schéma ? Choisissez votre carte et vos modules, et voyez où va chaque fil. Sans IA. Ensuite,
+  vous montez le tout sur la plaque d'essai.
 - **Cartes à microcontrôleur :** Arduino Uno et Nano, Raspberry Pi Pico et deux cartes ESP32.
 - **Câbles jumper ou fils rigides.** Avec des fils rigides, chaque étape indique la longueur à couper, en mm.
 - **Vérifications avant la mise sous tension :** LED ou condensateur électrolytique à l'envers, LED sans
-  résistance, circuit intégré non alimenté.
+  résistance, circuit intégré non alimenté, signal de 5 V sur une carte 3,3 V, moteur alimenté par la carte.
 - **Partage.** Un lien court ouvre le circuit complet. Sur la [page
   Communauté](https://circuitplan.com/#/community), vous pouvez ouvrir les circuits publiés par d'autres, les
   vérifier et les monter.

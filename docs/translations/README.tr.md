@@ -47,11 +47,15 @@ geçmeden önce her parçayı fotoğrafınızla karşılaştırırsınız.
 
 - **466 parça.** Pin bilgilerinin tamamı üreticinin datasheet'inden alındı ve en az iki kez kontrol edildi.
   Liste [`catalog/`](../../catalog/) klasöründe.
+- **36 modül.** Başlangıç kitlerinden ve robotik setlerden: HC-SR04, servo, motor sürücü gibi. Pinler kendi
+  modülünüzün üzerinde yazan etiketlere göre, servonun kabloları renklerine göre belirtilir.
+- **[Connect](https://circuitplan.com/#/connect).** Şemanız yok mu? Kartınızı ve modüllerinizi seçin, hangi kablonun nereye gideceğini görün. Yapay zekâ
+  kullanılmaz. Sonra breadboard üzerinde kurun.
 - **Mikrodenetleyici kartları:** Arduino Uno ve Nano, Raspberry Pi Pico ve iki ESP32 kartı.
 - **Jumper kablo ya da tek damarlı tel.** Tek damarlı tel kullanırsanız her adımda telin kaç mm kesileceği
   yazar.
 - **Güç vermeden önce kontrol:** ters takılmış LED ya da elektrolitik kondansatör, dirençsiz LED, beslemesi
-  bağlanmamış entegre.
+  bağlanmamış entegre, 3,3 V'luk karta giren 5 V sinyal, karttan beslenen motor.
 - **Paylaşım.** Kısa bir link devrenin tamamını açar. [Topluluk
   sayfasında](https://circuitplan.com/#/community) başkalarının paylaştığı devreleri de inceleyip
   kurabilirsiniz.
