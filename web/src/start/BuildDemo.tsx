@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { HALF_400 } from '../../../core/src/board.ts';
-import { examples, prepare } from '../data.ts';
+import { namesOf } from '../../../core/src/called.ts';
+import { catalog, examples, prepare } from '../data.ts';
 import { SceneView } from '../SceneView.tsx';
 import { has3D } from '../scene/has3d.ts';
-import { BuildUI } from './StepArt.tsx';
+import { moduleCircuit } from './module-circuit.ts';
+import { BuildUI, WiresUI } from './StepArt.tsx';
 
 // How long each step stays: the empty board briefly, a part long enough to see it land,
 // the finished board with its LED on longest.
@@ -14,18 +16,32 @@ const DONE_MS = 3800;
 // A hole as it is, a rail by its colour alone: the card is small.
 const short = (at: string) => at.replace(/(?:top|bottom) (red|blue) rail.*$/, '$1 rail');
 
-// How it works, step 3, in the real 3D guide: the first example built part by part, each
-// one landing on its green rings, with the step card beside it as the guide shows it. The
-// scene starts only when the card comes near the screen, and the build pauses out of view.
+// The first example: the empty board, every step that puts something on it, and the finished
+// board; not the checks before power.
+const schematic = () => {
+  const { placement, steps } = prepare(examples[0].circuit, { board: HALF_400, centred: true });
+  const shown = steps.flatMap((s, i) => (i === 0 || s.item || s.power || s.finish ? [i] : []));
+  return { placement, steps, shown, still: Math.max(0, shown.findIndex((i) => steps[i].item?.type === 'part')), names: undefined };
+};
+// The sensor and the Uno picked in the steps before: from the sensor lying down, wire by wire.
+const modules = () => {
+  const { placement, steps } = prepare(moduleCircuit, { board: HALF_400, centred: true });
+  const from = steps.findIndex((s) => s.item?.id === 'U2');
+  const shown = steps.flatMap((s, i) => (i >= from && (s.item || s.finish) ? [i] : []));
+  return { placement, steps, shown, still: shown.findIndex((i) => steps[i].title.endsWith('Trig')), names: namesOf(moduleCircuit, catalog) };
+};
+
+// How it works, step 3, in the real 3D guide: a circuit built part by part, the first example
+// or, for modules, the sensor on its Uno. Each part lands on its green rings, with the step card
+// beside it as the guide shows it. The scene starts only when the card comes near the screen, and the build pauses out of view.
 // With reduced motion it stays on one part and its rings; without 3D it is the drawing.
 // It is a board, not the visitor's: rows a to j from the top, as its steps name the holes.
-export function BuildDemo() {
-  const { placement, steps } = useMemo(() => prepare(examples[0].circuit, { board: HALF_400, centred: true }), []);
-  // The empty board, every step that puts something on it, and the finished board; not the
-  // checks before power.
-  const shown = useMemo(() => steps.flatMap((s, i) => (i === 0 || s.item || s.power || s.finish ? [i] : [])), [steps]);
+export function BuildDemo({ way }: { way: 'schematic' | 'modules' }) {
+  const { placement, steps, shown, still, names } = useMemo(() => (way === 'modules' ? modules() : schematic()), [way]);
   const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const [at, setAt] = useState(() => (reduce ? Math.max(0, shown.findIndex((i) => steps[i].item?.type === 'part')) : 0));
+  // Each way starts at its own beginning.
+  const [now, setNow] = useState({ way, at: 0 });
+  const at = reduce ? still : now.way === way ? now.at : 0;
   const [near, setNear] = useState(false);
   const [visible, setVisible] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -52,17 +68,17 @@ export function BuildDemo() {
   useEffect(() => {
     if (reduce || !visible || !near) return;
     const delay = index === 0 ? EMPTY_MS : steps[index].finish ? DONE_MS : STEP_MS;
-    const t = window.setTimeout(() => setAt((a) => (a + 1) % shown.length), delay);
+    const t = window.setTimeout(() => setNow({ way, at: (at + 1) % shown.length }), delay);
     return () => clearTimeout(t);
-  }, [index, visible, near, reduce, steps, shown.length]);
+  }, [way, at, index, visible, near, reduce, steps, shown.length]);
 
-  if (!has3D) return <BuildUI />;
+  if (!has3D) return way === 'modules' ? <WiresUI /> : <BuildUI />;
   const step = steps[index];
   const finish = step.finish;
 
   return (
-    <div className="b3" ref={box} role="img" aria-label="The 3D guide builds a circuit one part at a time; green rings show where each part goes">
-      <div className="b3-scene">{near && <SceneView placement={placement} steps={steps} index={index} view="tilted" lettering="a-top" demo="close" />}</div>
+    <div className="b3" data-way={way} ref={box} role="img" aria-label="The 3D guide builds a circuit one part at a time; green rings show where each part goes">
+      <div className="b3-scene">{near && <SceneView placement={placement} steps={steps} names={names} index={index} view="tilted" lettering="a-top" demo="close" />}</div>
       <div className="b3-card" aria-hidden="true">
         <div key={index} className="b3-step">
           {finish ? (
@@ -78,7 +94,7 @@ export function BuildDemo() {
             </span>
           )}
           <span className="b3-title">{step.title}</span>
-          {finish ? <span className="b3-see">{finish.see[0]}</span> : step.at.length > 0 && <span className="b3-at">{step.at.map(short).join(step.power ? ' · ' : ' → ')}</span>}
+          {finish ? finish.see.length > 0 && <span className="b3-see">{finish.see[0]}</span> : step.at.length > 0 && <span className="b3-at">{step.at.map(short).join(step.power ? ' · ' : ' → ')}</span>}
         </div>
         <span className="b3-track">
           <i style={{ width: `${((index + 1) / steps.length) * 100}%` }} />

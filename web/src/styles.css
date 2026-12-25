@@ -896,10 +896,15 @@ a:active > .heart { transform: scale(1.5); }
 .b3-track i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 0.4s ease-out; }
 .b3-next { margin-top: 9px; padding: 4px 0; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 600; text-align: center; }
 @media (prefers-reduced-motion: no-preference) { .b3-step { animation: stage-step 0.3s ease-out; } }
+/* For modules the picture is larger than its panel, cut to the sensor and the end of the Uno its
+   wires come from. The sensor is at its right end, so it ends where the step card starts. */
+.b3[data-way='modules'] .b3-scene { right: 124px; -webkit-mask-image: linear-gradient(to left, transparent, #000 20px); mask-image: linear-gradient(to left, transparent, #000 20px); }
+.b3[data-way='modules'] .scene-host { inset: -14% 0 auto auto; height: 148%; aspect-ratio: 1.36; }
 /* A narrow card (three across on a small laptop): a smaller step card, without the button. */
 .how-art:has(.b3) { container-type: inline-size; }
 @container (max-width: 330px) {
   .b3-scene { right: 76px; }
+  .b3[data-way='modules'] .b3-scene { right: 102px; }
   .b3-card { right: 12px; width: 98px; padding: 10px; border-radius: 11px; }
   .b3-step { min-height: 64px; }
   .b3-n { font-size: 20px; }

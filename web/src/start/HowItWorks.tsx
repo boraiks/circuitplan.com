@@ -13,13 +13,13 @@ interface Step {
   art: ReactNode;
 }
 
-// The build is the same from either start, so its card, and the 3D in it, stays when the other two change.
-const BUILD: Step = { t: 'Build', d: 'Place one part at a time. Green rings show where.', art: (
+// The last card, and the 3D in it, stays when the way is changed, and builds what the two before it show.
+const build = (way: 'schematic' | 'modules'): Step => ({ t: 'Build', d: 'Place one part at a time. Green rings show where.', art: (
     <Suspense fallback={null}>
-      <BuildDemo />
+      <BuildDemo way={way} />
     </Suspense>
   ),
-};
+});
 
 const WAYS: { name: string; line: string; steps: Step[] }[] = [
   {
@@ -28,7 +28,7 @@ const WAYS: { name: string; line: string; steps: Step[] }[] = [
     steps: [
       { t: 'Snap', d: 'Take a photo of the schematic, use a screenshot, or open an LTspice, KiCad or SPICE netlist file.', art: <SnapUI /> },
       { t: 'Check', d: 'Tap anything that was read wrong and fix it.', art: <CheckUI /> },
-      BUILD,
+      build('schematic'),
     ],
   },
   {
@@ -37,7 +37,7 @@ const WAYS: { name: string; line: string; steps: Step[] }[] = [
     steps: [
       { t: 'Pick', d: 'Choose the board and the modules you have.', art: <PickUI /> },
       { t: 'Connect', d: 'See which wire goes where, by the printed labels.', art: <WiresUI /> },
-      BUILD,
+      build('modules'),
     ],
   },
 ];
@@ -93,7 +93,7 @@ export function HowItWorks({ onConnect }: { onConnect: () => void }) {
                 </span>
                 {s.t}
               </h3>
-              {s === BUILD ? <p>{s.d}</p> : <Words of={WAYS.map((w) => w.steps[i].d)} at={at} />}
+              {s.t === 'Build' ? <p>{s.d}</p> : <Words of={WAYS.map((w) => w.steps[i].d)} at={at} />}
             </div>
           </li>
         ))}
