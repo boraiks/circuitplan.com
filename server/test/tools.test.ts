@@ -3,11 +3,13 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { electricalChecks } from '../../core/src/checks.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
+import { createCatalog } from '../../core/src/catalog.ts';
 import { notChecked } from '../../core/src/findings.ts';
 import { readSchematic } from '../../core/src/read-flow.ts';
 import { fromShareCode } from '../../core/src/share.ts';
 import { supplyIssues, validateCircuit } from '../../core/src/validate.ts';
 import { catalogInBuild, readCatalogFiles } from '../catalog-files.ts';
+import { DUMMIES, stepper, withFive } from '../../core/test/robot-parts.ts';
 import { CATALOG_FILE, callTool, libraryFrom, TOOLS } from '../tools.ts';
 
 const files = readCatalogFiles();
@@ -15,6 +17,7 @@ const library = libraryFrom(files);
 const root = new URL('../../', import.meta.url);
 const fixture = (path: string) => readFileSync(new URL(`fixtures/${path}`, root), 'utf8');
 const circuitOf = (name: string): Circuit => JSON.parse(fixture(`circuits/${name}.json`));
+const waitingOf = (name: string): Circuit => JSON.parse(fixture(`waiting/${name}.json`));
 
 async function call(name: string, args: Record<string, unknown>): Promise<any> {
   const outcome = await callTool(name, args, { library, site: 'https://circuitplan.com' });
@@ -512,6 +515,208 @@ test('a wire goes into a socket of an Uno, and onto a pin of an ESP32 board', as
   assert.ok(plan.wires.some((w: { from: string }) => /^U1 pin /.test(w.from)));
 });
 
+test('a module is found by what it does, with labels instead of pin numbers, and no datasheet', async () => {
+  for (const query of ['HC-SR04', 'HCSR04', 'ultrasonic distance']) {
+    const { parts } = await call('find_part', { query });
+    assert.equal(parts[0].id, 'HC-SR04', query);
+    assert.deepEqual(parts[0].inCircuit, { kind: 'ic', part: 'HC-SR04' });
+    assert.deepEqual(parts[0].pins, [
+      { name: 'VCC', label: 'VCC', type: 'supply' },
+      { name: 'Trig', label: 'Trig', type: 'input' },
+      { name: 'Echo', label: 'Echo', type: 'output' },
+      { name: 'GND', label: 'GND', type: 'ground' },
+    ]);
+    assert.equal(parts[0].datasheet, undefined);
+    assert.match(parts[0].guide.url, /^https:/);
+    assert.equal(parts[0].labelsSeenOn.length, 3);
+  }
+});
+
+test('the other modules are found by everyday words, checked and planned', async () => {
+  const words: Record<string, string[]> = { 'KY-023': ['joystick', 'KY-023'], 'HC-SR501': ['pir', 'motion', 'motion sensor'], 'FC-51': ['obstacle', 'obstacle sensor'], 'WATER-LEVEL': ['water', 'water level'], 'KY-040': ['encoder', 'rotary encoder', 'knob'] };
+  for (const [id, queries] of Object.entries(words)) for (const query of queries) assert.equal((await call('find_part', { query })).parts[0]?.id, id, query);
+  const [pir] = (await call('find_part', { query: 'pir' })).parts;
+  assert.equal(pir.tell, 'Lift the white dome to read the labels.');
+  assert.equal('page' in pir.guide, false);
+  assert.equal((await call('find_part', { query: 'joystick' })).parts[0].pins.at(-1).needsPullUp, true);
+  for (const name of ['joystick-arduino', 'pir-arduino', 'ir-obstacle-arduino', 'water-level-arduino', 'rotary-encoder-arduino', 'six-modules-arduino']) {
+    const circuit = circuitOf(name);
+    const checked = await call('check_circuit', { circuit });
+    assert.deepEqual([checked.ok, checked.checks], [true, []], name);
+    const plan = await call('plan_breadboard', { circuit });
+    assert.equal(plan.beside.length, circuit.parts.length, name);
+    assert.deepEqual((await openedFrom(plan)).nets, circuit.nets, name);
+  }
+});
+
+test('a module whose boards print different labels: which are on this one is asked, and is in the plan', async () => {
+  const [found] = (await call('find_part', { query: 'flame sensor' })).parts;
+  const sets = [{ id: 'ao-g-plus-do', labels: 'AO G + DO' }, { id: 'vcc-gnd-do-ao', labels: 'VCC GND DO AO' }];
+  assert.deepEqual([found.id, found.labelSets], ['KY-026', sets]);
+  assert.deepEqual(found.pins.map((p: { name: string; labels: string[] }) => [p.name, p.labels]), [['AO', ['AO']], ['G', ['G', 'GND']], ['+', ['+', 'VCC']], ['DO', ['DO']]]);
+  const flame = circuitOf('flame-arduino');
+  const on = (labels?: string) => ({ ...flame, parts: flame.parts.map(({ labels: _, ...p }) => (p.ref === 'U2' && labels ? { ...p, labels } : p)) });
+
+  const open = await call('check_circuit', { circuit: on() });
+  assert.equal(open.ok, false);
+  assert.deepEqual(open.questions, [
+    {
+      ask: 'Which labels are on your board?',
+      ref: 'U2',
+      choices: [...sets.map((s) => ({ labels: s.id, printed: s.labels })), { labels: 'other', printed: 'Other' }],
+      answer: 'Any order is fine. Give U2 in parts the "labels" of the choice the user picks.',
+    },
+  ]);
+  assert.match(open.next, /^Ask the user the questions\./);
+  assert.match((await callTool('plan_breadboard', { circuit: on() }, { library, site: 'https://circuitplan.com' }) as any).error, /Say which labels are on U2 first\./);
+
+  const other = await call('check_circuit', { circuit: on('other') });
+  assert.deepEqual([other.ok, other.questions, other.issues], [false, undefined, [{ code: 'LABELS_NOT_KNOWN', message: "We can't wire U2 safely yet. Its labels are not ones we know.", ref: 'U2' }]]);
+  assert.match((await callTool('plan_breadboard', { circuit: on('other') }, { library, site: 'https://circuitplan.com' }) as any).error, /We can't wire U2 safely yet\./);
+
+  for (const [labels, ground] of [['ao-g-plus-do', 'G'], ['vcc-gnd-do-ao', 'GND'], ['GND, VCC, AO, DO', 'GND']]) {
+    // By the labels themselves too, at the pins as well.
+    const circuit = { ...on(labels), nets: flame.nets.map((n) => ({ ...n, pins: n.pins.map((p) => (p === 'U2.G' ? `U2.${ground}` : p)) })) };
+    assert.equal((await call('check_circuit', { circuit })).ok, true, labels);
+    const plan = await call('plan_breadboard', { circuit });
+    assert.ok(plan.steps.some((s: string) => s.includes(`The female end goes onto the pin marked ${ground} on U2.`)), labels);
+    assert.ok(plan.wires.some((w: { from: string }) => w.from === `U2 pin ${ground}`));
+    assert.equal((await fromShareCode(/#\/c\/([^/]+)/.exec(plan.link)![1], library.catalog)).parts[1].labels, ground === 'G' ? 'ao-g-plus-do' : 'vcc-gnd-do-ao');
+  }
+});
+
+// With those that wait for their second reading.
+const waiting = { ...library, catalog: createCatalog(files.parts, { minReviews: 1 }) };
+const early = (name: string, args: Record<string, unknown>) => callTool(name, args, { library: waiting, site: 'https://circuitplan.com' }) as Promise<any>;
+
+test('the flame and sound sensors are found, checked and planned', async () => {
+  for (const [id, queries] of Object.entries({ 'KY-037': ['sound sensor', 'KY-038'], 'KY-026': ['flame', 'fire'] })) for (const query of queries) assert.equal((await call('find_part', { query })).parts[0]?.id, id, query);
+  for (const name of ['sound-arduino', 'flame-arduino', 'flame-esp32', 'eight-modules-arduino']) {
+    const circuit = circuitOf(name);
+    const result = await call('check_circuit', { circuit });
+    assert.deepEqual([result.ok, result.checks], [true, []], name);
+    assert.equal((await call('plan_breadboard', { circuit })).beside.length, circuit.parts.filter((p) => p.kind === 'ic').length, name);
+  }
+  // With the digit 0 for the letter O.
+  const sound = circuitOf('sound-arduino');
+  const digits = { ...sound, nets: sound.nets.map((n) => ({ ...n, pins: n.pins.map((p) => ({ 'U2.AO': 'U2.A0', 'U2.DO': 'U2.D0' })[p] ?? p) })) };
+  assert.equal((await call('check_circuit', { circuit: digits })).ok, true);
+  assert.deepEqual((await openedFrom(await call('plan_breadboard', { circuit: digits }))).nets, sound.nets);
+});
+
+test('the MQ-2 is not offered while it waits for its second reading, and works once it has it', async () => {
+  for (const query of ['MQ-2', 'MQ2', 'gas', 'gas sensor', 'smoke']) assert.ok(!(await call('find_part', { query })).parts.some((p: { id: string }) => p.id === 'MQ-2'), query);
+  assert.equal((await call('check_circuit', { circuit: waitingOf('gas-arduino') })).ok, false);
+
+  for (const query of ['gas', 'smoke', 'MQ2']) assert.equal((await early('find_part', { query })).result.parts[0]?.id, 'MQ-2', query);
+  const [gas] = (await early('find_part', { query: 'MQ-2' })).result.parts;
+  assert.equal(gas.tell, 'The labels are on the underside. The metal can gets hot: do not touch it. Its first warm-up can take up to 48 hours.');
+  for (const name of ['gas-arduino', 'gas-esp32', 'nine-modules-arduino', 'fourteen-modules-arduino']) {
+    const circuit = waitingOf(name);
+    const { result } = await early('check_circuit', { circuit });
+    assert.deepEqual([result.ok, result.checks], [true, []], name);
+    assert.equal((await early('plan_breadboard', { circuit })).result.beside.length, circuit.parts.filter((p) => p.kind === 'ic').length, name);
+  }
+});
+
+test('so is the soil sensor', async () => {
+  for (const query of ['soil', 'moisture', 'plant']) {
+    assert.ok(!(await call('find_part', { query })).parts.some((p: { id: string }) => p.id === 'SOIL-MOISTURE'), query);
+    assert.equal((await early('find_part', { query })).result.parts[0]?.id, 'SOIL-MOISTURE', query);
+  }
+  const [soil] = (await early('find_part', { query: 'soil' })).result.parts;
+  assert.equal(soil.tell, 'Two wires join the fork to the other two pins, either way round. The labels may be under the pins.');
+  for (const name of ['soil-moisture-arduino', 'soil-moisture-esp32']) {
+    const circuit = waitingOf(name);
+    assert.equal((await call('check_circuit', { circuit })).ok, false, name);
+    const { result } = await early('check_circuit', { circuit });
+    assert.deepEqual([result.ok, result.checks], [true, []], name);
+    const { result: plan } = await early('plan_breadboard', { circuit });
+    assert.equal(plan.beside.length, 2, name);
+    assert.deepEqual((await fromShareCode(/#\/c\/([^/]+)/.exec(plan.link)![1], waiting.catalog)).parts[1], circuit.parts[1], name);
+  }
+});
+
+test('the displays, the clock, the gyroscope, the line and the touch sensor are found, checked and planned', async () => {
+  const words: Record<string, string[]> = { 'LCD1602-I2C': ['lcd', 'LCD 1602'], 'OLED-SSD1306': ['oled', 'SSD1306'], TM1637: ['TM1637'], DS3231: ['rtc', 'real time clock', 'DS3231'], 'MPU-6050': ['gyro', 'accelerometer', 'GY-521'], 'LINE-SENSOR': ['line sensor', 'TCRT5000'], TTP223: ['touch', 'touch sensor'] };
+  for (const [id, queries] of Object.entries(words)) for (const query of queries) assert.equal((await call('find_part', { query })).parts[0]?.id, id, query);
+  const part = async (query: string) => (await call('find_part', { query })).parts[0];
+  const clock = await part('DS3231');
+  assert.deepEqual(clock.pins.map((p: { name: string; optional?: true; goesTo?: string }) => [p.name, p.optional ?? p.goesTo]), [['32K', true], ['SQW', true], ['SCL', 'SCL'], ['SDA', 'SDA'], ['VCC', undefined], ['GND', undefined]]);
+  assert.equal(clock.tell, 'It may charge its battery: fit a rechargeable LIR2032, not a CR2032.');
+  // All but one guide of it allow 5 V too, and none more than 5.5 V.
+  assert.deepEqual(clock.limits, { supplyVolts: { min: 3.3, max: 5 }, absoluteMaxSupplyVolts: 5.5 });
+  // What holds for one kind of board alone goes with its labels.
+  assert.deepEqual((await part('line sensor')).labelSets, [
+    { id: 'vcc-gnd-do-ao', labels: 'VCC GND DO AO', tell: 'The labels are on the side with the sensor.' },
+    { id: 's-vplus-g', labels: 'S V+ G' },
+  ]);
+  for (const name of ['lcd-arduino', 'oled-esp32', 'four-digits-arduino', 'clock-pico', 'gyro-arduino', 'line-arduino', 'line-three-arduino', 'touch-arduino', 'oled-clock-arduino']) {
+    const circuit = circuitOf(name);
+    const result = await call('check_circuit', { circuit });
+    assert.deepEqual([result.ok, result.checks], [true, []], name);
+    const plan = await call('plan_breadboard', { circuit });
+    assert.equal(plan.beside.length, circuit.parts.filter((p) => p.part !== 'RPI-PICO').length, name);
+    assert.deepEqual((await fromShareCode(/#\/c\/([^/]+)/.exec(plan.link)![1], library.catalog)).parts, circuit.parts, name);
+  }
+  // By the labels on the board, and AD0 as many boards seem to print it.
+  const three = circuitOf('line-three-arduino');
+  const printed = { ...three, parts: [three.parts[0], { ...three.parts[1], labels: 'G V+ S' }], nets: three.nets.map((n) => ({ ...n, pins: n.pins.map((p) => ({ 'U2.VCC': 'U2.V+', 'U2.DO': 'U2.S', 'U2.GND': 'U2.G' })[p] ?? p) })) };
+  assert.equal((await call('check_circuit', { circuit: printed })).ok, true);
+  const gyro = circuitOf('gyro-arduino');
+  const address = { ...gyro, nets: gyro.nets.map((n) => (n.name === 'GND' ? { ...n, pins: [...n.pins, 'U2.ADO'] } : n)) };
+  const checked = await call('check_circuit', { circuit: address });
+  assert.deepEqual([checked.ok, checked.checks], [true, []]);
+  const wrong = { ...gyro, nets: gyro.nets.map((n) => ({ ...n, pins: n.pins.map((p) => (p === 'U1.A4' ? 'U1.D7' : p)) })) };
+  assert.deepEqual((await call('check_circuit', { circuit: wrong })).checks.map((c: { message: string }) => c.message), ['U2 SDA is on U1 pin D7. Move it to SDA (A4).']);
+});
+
+test('the DHT11 is asked about with one set of labels, as boards with others are known', async () => {
+  for (const query of ['dht11', 'humidity']) assert.equal((await call('find_part', { query })).parts[0]?.id, 'DHT11', query);
+  assert.ok((await call('find_part', { query: 'temperature' })).parts.some((p: { id: string }) => p.id === 'DHT11'));
+  const [found] = (await call('find_part', { query: 'dht11' })).parts;
+  assert.deepEqual(found.labelSets, [{ id: 'plus-out-minus', labels: '+ out -' }]);
+  for (const name of ['dht11-arduino', 'dht11-esp32']) {
+    const circuit = circuitOf(name);
+    const result = await call('check_circuit', { circuit });
+    assert.deepEqual([result.ok, result.checks], [true, []], name);
+    const plan = await call('plan_breadboard', { circuit });
+    assert.ok(plan.steps.some((s: string) => s.includes('The female end goes onto the pin marked out on U2.')), name);
+    // Its labels go along in the link.
+    assert.deepEqual((await fromShareCode(/#\/c\/([^/]+)/.exec(plan.link)![1], library.catalog)).parts[1], circuit.parts[1], name);
+  }
+  const dht = circuitOf('dht11-arduino');
+  const on = (labels?: string) => ({ ...dht, parts: dht.parts.map(({ labels: _, ...p }) => (p.ref === 'U2' && labels ? { ...p, labels } : p)) });
+  const open = await call('check_circuit', { circuit: on() });
+  assert.equal(open.ok, false);
+  assert.deepEqual(open.questions[0].choices.map((c: { printed: string }) => c.printed), ['+ out -', 'Other']);
+  const plan = (labels?: string) => callTool('plan_breadboard', { circuit: on(labels) }, { library, site: 'https://circuitplan.com' }) as Promise<any>;
+  assert.match((await plan()).error, /Say which labels are on U2 first\./);
+  assert.match((await plan('other')).error, /We can't wire U2 safely yet\./);
+});
+
+test('check_circuit and plan_breadboard take a module by its labels', async () => {
+  const circuit = circuitOf('hcsr04-arduino');
+  assert.deepEqual([(await call('check_circuit', { circuit })).ok, (await call('check_circuit', { circuit })).checks], [true, []]);
+  const plan = await call('plan_breadboard', { circuit });
+  assert.deepEqual(plan.chips, []);
+  assert.deepEqual(plan.beside.map((b: { ref: string; note: string }) => [b.ref, b.note]).at(-1), ['U2', 'Lies flat above the breadboard; its wires go onto its pins, by the label printed at each.']);
+  assert.deepEqual(
+    plan.wires.filter((w: { from: string }) => w.from.startsWith('U2')).map((w: { from: string }) => w.from).sort(),
+    ['U2 pin Echo', 'U2 pin GND', 'U2 pin Trig', 'U2 pin VCC'],
+  );
+  assert.ok(plan.steps.some((s: string) => s.includes('The female end goes onto the pin marked Trig on U2.')));
+  assert.ok(plan.steps.some((s: string) => s.includes('[ ] On U2, VCC goes to + and GND to -.')));
+  assert.ok(plan.steps.at(-1).includes('U2: VCC wire on +, GND wire on -.'));
+  assert.deepEqual((await openedFrom(plan)).nets, circuit.nets);
+  // Echo straight into a 3.3 V board.
+  const esp = circuitOf('hcsr04-esp32');
+  const straight = { ...esp, parts: esp.parts.slice(0, 2), nets: [...esp.nets.slice(0, 2), { name: 'ECHO', pins: ['U2.Echo', 'U1.GPIO18'] }, { name: 'GND', pins: ['U2.GND', 'U1.GND'] }] };
+  const checked = await call('check_circuit', { circuit: straight });
+  assert.equal(checked.ok, false);
+  assert.deepEqual(checked.checks.map((c: { message: string }) => c.message), ['U2 Echo gives 5 V, too much for U1 pin GPIO18. Add a divider.']);
+});
+
 test('a circuit too crowded for flat wires comes with jumper wires, and says so', async () => {
   // Two chips with every pin of one joined to another place on the other.
   const pins = library.catalog.entry('CD4017BE')!.pins.map((p) => p.name);
@@ -616,4 +821,151 @@ test('the circuit format in the descriptions names every field, and its example 
   for (const field of ['parts', 'nets', 'supplies', 'open', 'runsOn']) assert.match(check.description, new RegExp(`^- ${field}: `, 'm'));
   const example = /^Example: (.+)$/m.exec(check.description)![1];
   assert.equal((await call('check_circuit', { circuit: JSON.parse(example) })).ok, true);
+});
+
+test('connect_parts gives the wires between a board and its modules, what is asked, and a circuit that can be planned', async () => {
+  const tool = TOOLS.find((t) => t.name === 'connect_parts')!;
+  assert.ok(tool.description.length < 4096);
+  const first = await call('connect_parts', { board: 'Uno', parts: ['HC-SR04', 'SG90', 'OLED display'] });
+  const row = (r: { wires: { ref: string; wires: { label: string; to: string }[] }[] }, ref: string) => r.wires.find((g) => g.ref === ref)!.wires.map((w) => `${w.label} -> ${w.to}`);
+  assert.deepEqual(row(first, 'U2'), ['VCC -> 5V', 'GND -> GND', 'Trig -> 7', 'Echo -> 8']);
+  assert.deepEqual([row(first, 'M1'), row(first, 'U3')], [[], []]);
+  assert.deepEqual(first.questions.map((q: { ref: string; ask: string }) => [q.ref, q.ask]), [['M1', 'Which colours are its wires?'], ['U3', 'Which labels are on your board?']]);
+  assert.match(first.next, /Ask the user the questions/);
+
+  // With the answers, one by its id and one as it is printed there.
+  const parts = [{ part: 'HC-SR04', ref: 'U2' }, { part: 'SG90', ref: 'M1', labels: first.questions[0].choices[0].labels }, { part: 'OLED-SSD1306', ref: 'U3', labels: 'GND VCC SCL SDA' }];
+  const result = await call('connect_parts', { board: 'ARDUINO-UNO', parts });
+  assert.deepEqual([row(result, 'U2'), row(result, 'M1')], [row(first, 'U2'), ['red -> BT1 +', 'brown -> GND', 'orange -> 9']]);
+  assert.deepEqual([result.problems, result.checks, result.questions, result.added], [[], [], undefined, [{ ref: 'BT1', kind: 'battery', value: '6V' }]]);
+  assert.equal(result.pins, 'const int TRIG_PIN = 7;\nconst int ECHO_PIN = 8;\nconst int SERVO_PIN = 9;\n// SDA is A4, SCL is A5');
+  assert.equal((await call('check_circuit', { circuit: result.circuit })).ok, true);
+  assert.doesNotMatch(JSON.stringify(await call('plan_breadboard', { circuit: result.circuit })), /undefined/);
+  assert.deepEqual(await openedFrom(result), result.circuit);
+
+  // Without the first part, the others stay where they were.
+  const less = await call('connect_parts', { board: 'Uno', parts: parts.slice(1), kept: result.kept, pins: { 'M1.PWM': 'D9' } });
+  assert.deepEqual([row(less, 'M1'), row(less, 'U3')], [row(result, 'M1'), row(result, 'U3')]);
+});
+
+test('connect_parts says what it can not wire, and refuses what is no list of parts', async () => {
+  const esp = await call('connect_parts', { board: 'ESP32-DEVKITC', parts: ['HC-SR04'] });
+  assert.deepEqual(esp.wires[0].wires.find((w: { label: string }) => w.label === 'Echo').through, ['R1 (1k)', 'R2 (2k)']);
+  const said = async (args: Record<string, unknown>) => (await call('connect_parts', args)).problems.map((p: { message: string }) => p.message);
+  assert.deepEqual(await said({ board: 'ESP32 DevKit V1', parts: ['HC-SR04'] }), ['U2 needs 5 V, which no pin of this board gives.']);
+  assert.deepEqual(await said({ board: 'toaster', parts: ['HC-SR04'] }), ['Connect needs a board, such as an Uno.']);
+  assert.deepEqual(await said({ board: 'Pico', parts: ['frobnicator'] }), ['We don\'t know "frobnicator" yet.']);
+  assert.deepEqual(await said({ board: 'Uno', parts: ['HC-SR04'], pins: { 'U2.Trig': 'D0' } }), ['Pin 0 is for the USB cable. Pick another pin.']);
+  // Nothing is built yet, so the wires may go where all the parts fit.
+  const full = await call('connect_parts', { board: 'Uno', parts: ['LCD1602-I2C', { part: 'DS3231', labels: '32k-sqw-scl-sda-vcc-gnd' }] });
+  assert.ok(full.wires.every((g: { wires: unknown[] }) => g.wires.length) && !full.canMove);
+  assert.match(await refused('connect_parts', { parts: ['HC-SR04'] }), /board must be text/);
+  assert.match(await refused('connect_parts', { board: 'Uno', parts: 'HC-SR04' }), /parts must be a list/);
+  assert.match(await refused('connect_parts', { board: 'Uno', parts: [] }), /at least one part/);
+  assert.match(await refused('connect_parts', { board: 'Uno', parts: [7] }), /Part 1 must be an object/);
+  assert.match(await refused('connect_parts', { board: 'Uno', parts: ['HC-SR04'], kept: 3 }), /kept must be an object/);
+});
+
+test('motors, servos and their drivers are found by everyday words, asked about, checked and planned', async () => {
+  const words: Record<string, string[]> = { SG90: ['SG90', 'MG90S', 'micro servo'], 'TT-MOTOR': ['DC motor', 'TT motor', 'gear motor'], L298N: ['L298N'], L9110S: ['L9110S'], 'ULN2003-BOARD': ['stepper driver'], '28BYJ-48': ['28BYJ-48'], 'HC-05': ['HC-05'], 'HC-06': ['HC-06'], 'SPEED-SENSOR': ['speed sensor', 'HC-020K'], PCA9685: ['PCA9685', 'servo driver'] };
+  for (const [id, queries] of Object.entries(words)) for (const query of queries) assert.equal((await call('find_part', { query })).parts[0]?.id, id, query);
+  assert.ok((await call('find_part', { query: 'bluetooth' })).parts.some((p: { id: string }) => p.id === 'HC-05'));
+  const [driver] = (await call('find_part', { query: 'L298N' })).parts;
+  const pin = (p: { pins: { name: string }[] }, name: string) => p.pins.find((x) => x.name === name);
+  assert.deepEqual(pin(driver, 'ENA'), { name: 'ENA', labels: ['ENA'], type: 'terminal', optional: true, neverWired: 'its jumper stays on it' });
+  assert.deepEqual(pin((await call('find_part', { query: 'HC-06' })).parts[0], 'RXD'), { name: 'RXD', label: 'RXD', type: 'input', maxVolts: 3.3 });
+
+  for (const name of ['motors-l298n-arduino', 'motors-l9110s-arduino', 'servo-arduino', 'stepper-arduino', 'bluetooth-arduino', 'bluetooth-esp32', 'bluetooth-hc06-arduino', 'speed-arduino', 'speed-esp32', 'servos-pca9685-arduino', 'robot-car-arduino']) {
+    const circuit = circuitOf(name);
+    const result = await call('check_circuit', { circuit });
+    assert.equal(result.ok, true, name);
+    const plan = await call('plan_breadboard', { circuit });
+    assert.doesNotMatch(JSON.stringify(plan), /undefined/, name);
+    const back = await fromShareCode(/#\/c\/([^/]+)/.exec(plan.link)![1], library.catalog);
+    assert.deepEqual([back.parts, back.nets], [circuit.parts, circuit.nets], name);
+  }
+
+  const l298n = circuitOf('motors-l298n-arduino');
+  const open = await call('check_circuit', { circuit: { ...l298n, parts: l298n.parts.map(({ labels: _, ...p }) => p) } });
+  assert.deepEqual(open.questions.map((q: { ref: string; choices: { printed: string }[]; answer: string }) => [q.ref, q.choices.map((c) => c.printed), q.answer]), [['U2', ['+12V GND +5V', 'Other'], 'Look on the underside. Any order is fine. Give U2 in parts the "labels" of the choice the user picks.']]);
+  const plan = await call('plan_breadboard', { circuit: l298n });
+  assert.deepEqual(plan.straight.map((d: { joins: { from: string; to: string }[] }) => [d.joins[0].from, d.joins[0].to]).slice(-2), [['BT1 red wire', 'U2 terminal +12V'], ['BT1 black wire', 'U2 terminal GND']]);
+  const servos = await call('plan_breadboard', { circuit: circuitOf('servos-pca9685-arduino') });
+  const plug = servos.straight.find((d: { joins: unknown[] }) => d.joins.length === 3);
+  assert.deepEqual([plug.joins.map((j: { from: string; to: string }) => [j.from, j.to]), plug.note], [[['M1 orange wire', 'U2 number 0, row PWM'], ['M1 red wire', 'U2 number 0, row V+'], ['M1 brown wire', 'U2 number 0, row GND']], 'The plug of M1 goes onto the three pins of number 0 on U2 as a whole.']);
+});
+
+test('the relay, the buzzer, the lamps, the reader, the matrix and the switches are found, checked and planned', async () => {
+  const words: Record<string, string[]> = {
+    'RELAY-MODULE': ['relay module'], 'BUZZER-MODULE': ['buzzer module'], 'WS2812-STRIP': ['led strip', 'neopixel', 'WS2812B'], RC522: ['rfid', 'RC522', 'nfc'], 'MAX7219-MATRIX': ['matrix', 'MAX7219', '8x8'],
+    'RGB-LED': ['rgb led', 'KY-016', 'KY-009'], 'SW-420': ['vibration', 'SW-420', 'shake'], DS1302: ['DS1302'], 'IR-RECEIVER': ['ir receiver', 'KY-022', 'remote control'], 'KY-020': ['tilt', 'tilt switch', 'KY-020'],
+  };
+  for (const [id, queries] of Object.entries(words)) for (const query of queries) assert.ok((await call('find_part', { query })).parts.slice(0, 2).some((p: { id: string }) => p.id === id), query);
+  for (const name of ['relay-arduino', 'buzzer-esp32', 'led-strip-arduino', 'rfid-esp32', 'matrix-arduino', 'rgb-led-arduino', 'vibration-arduino', 'ds1302-pico', 'ir-receiver-esp32', 'tilt-arduino']) {
+    const circuit = circuitOf(name);
+    const result = await call('check_circuit', { circuit });
+    assert.deepEqual([result.ok, result.checks], [true, []], name);
+    const plan = await call('plan_breadboard', { circuit });
+    assert.doesNotMatch(JSON.stringify(plan), /undefined/, name);
+    assert.deepEqual((await openedFrom(plan)).nets, circuit.nets, name);
+  }
+  // A pin by the symbol printed at it, and one with nothing: in the question, at the pin and in the plan.
+  const tilt = circuitOf('tilt-arduino');
+  const open = await call('check_circuit', { circuit: { ...tilt, parts: tilt.parts.map(({ labels: _, ...p }) => p) } });
+  assert.deepEqual(open.questions[0].choices.map((c: { printed: string }) => c.printed), ['S - and one blank', 'Other']);
+  const plan = await call('plan_breadboard', { circuit: { ...tilt, parts: tilt.parts.map((p) => (p.ref === 'U2' ? { ...p, labels: 'S - and one blank' } : p)) } });
+  assert.ok(plan.wires.some((w: { from: string }) => w.from === 'U2 pin with no label'));
+  assert.ok(plan.steps.some((s: string) => s.includes('The female end goes onto the pin with no label on U2.')));
+  assert.deepEqual((await call('connect_parts', { board: 'Uno', parts: ['RC522'] })).problems.map((p: { message: string }) => p.message), ["We can't pick the pins for U2 yet. Draw its wires instead."]);
+});
+
+// Test dummies of robotics parts (core/test/robot-parts.ts), which the server never has.
+const robotics = { ...library, catalog: createCatalog([...files.parts, ...DUMMIES], { minReviews: 2 }) };
+const robot = (name: string, args: Record<string, unknown>) => callTool(name, args, { library: robotics, site: 'https://circuitplan.com' }) as Promise<any>;
+
+test('a servo is asked about by its colours, a motor driver by its jumper, and the plan has the answers', async () => {
+  const [servo] = (await robot('find_part', { query: 'test servo' })).result.parts;
+  assert.deepEqual(servo.pins, [
+    { name: 'GND', colours: ['brown', 'black'], type: 'ground', end: 'wire with a contact at its end' },
+    { name: 'VCC', colours: ['red'], type: 'supply', end: 'wire with a contact at its end' },
+    { name: 'PWM', colours: ['orange', 'white'], type: 'input', end: 'wire with a contact at its end' },
+  ]);
+  const [driver] = (await robot('find_part', { query: 'test motor driver' })).result.parts;
+  assert.deepEqual(driver.pins.find((p: { name: string }) => p.name === 'VS'), { name: 'VS', label: 'VS', type: 'supply', end: 'screw terminal', takes: { min: 5, max: 12 } });
+  assert.equal(driver.jumpers[0].id, '5v-en');
+
+  const servoToo = { ...withFive(), parts: [...withFive().parts, { ref: 'M3', kind: 'ic' as const, part: 'TEST-SERVO' }], nets: withFive().nets.map((n) => ({ ...n, pins: [...n.pins, ...({ GND: ['M3.GND'], '5V': ['M3.VCC'], IN1: ['M3.PWM'] }[n.name] ?? [])] })) };
+  const open = (await robot('check_circuit', { circuit: servoToo })).result;
+  assert.equal(open.ok, false);
+  assert.deepEqual(open.questions, [
+    {
+      ask: 'Which colours are its wires?',
+      ref: 'M3',
+      choices: [{ labels: 'brown-red-orange', printed: 'brown red orange' }, { labels: 'black-red-white', printed: 'black red white' }, { labels: 'other', printed: 'Other' }],
+      answer: 'Any order is fine. Give M3 in parts the "labels" of the choice the user picks.',
+    },
+    {
+      ask: 'Is the 5V-EN jumper on U2 in place?',
+      ref: 'U2',
+      choices: [{ place: 'on', says: 'In place' }, { place: 'off', says: 'Taken off' }],
+      answer: 'Give U2 in parts "jumpers": { "5v-en": the "place" of the choice the user picks }.',
+    },
+  ]);
+  assert.match((await robot('plan_breadboard', { circuit: servoToo })).error, /Say which colours the wires of M3 are first\. Say where the 5V-EN jumper on U2 is first\./);
+
+  const said = { ...servoToo, parts: servoToo.parts.map((p) => (p.ref === 'M3' ? { ...p, labels: 'black red white' } : p.ref === 'U2' ? { ...p, jumpers: { '5v-en': 'off' } } : p)) };
+  assert.deepEqual((await robot('check_circuit', { circuit: said })).result.checks, []);
+  const plan = (await robot('plan_breadboard', { circuit: said })).result;
+  assert.deepEqual(plan.straight.map((d: { joins: { from: string; to: string }[] }) => d.joins.map((j) => [j.from, j.to])), [[['M1 wire 1', 'U2 terminal OUT1']], [['M1 wire 2', 'U2 terminal OUT2']], [['BT1 red wire', 'U2 terminal VS']]]);
+  assert.ok(plan.wires.some((w: { from: string }) => w.from === 'M3 white wire') && plan.wires.some((w: { from: string }) => w.from === 'U2 terminal GND'));
+  assert.ok(plan.supplies.every((s: { from?: string }) => s.from === 'U1, over USB'));
+  assert.ok(plan.steps.some((s: string) => s.includes('Plug in the USB cable first, then put the batteries in BT1.')));
+  const back = await fromShareCode(/#\/c\/([^/]+)/.exec(plan.link)![1], robotics.catalog);
+  assert.deepEqual([back.parts.find((p) => p.ref === 'M3')!.labels, back.parts.find((p) => p.ref === 'U2')!.jumpers], ['black-red-white', { '5v-en': 'off' }]);
+  // In place, the two 5 V would meet.
+  const on = { ...said, parts: said.parts.map((p) => (p.ref === 'U2' ? { ...p, jumpers: { '5v-en': 'on' } } : p)) };
+  assert.deepEqual((await robot('check_circuit', { circuit: on })).result.checks.map((c: { severity: string; message: string }) => [c.severity, c.message]), [['danger', 'U2 5V and U1 5V both feed one wire. Take the 5V-EN jumper off.']]);
+
+  const plug = (await robot('plan_breadboard', { circuit: stepper() })).result;
+  assert.deepEqual([plug.straight.length, plug.straight[0].joins.length, plug.straight[0].note], [1, 5, 'The plug of M1 goes into the socket on U2 as a whole.']);
 });

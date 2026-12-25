@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-export type Screen = 'start' | 'parts' | 'part' | 'review' | 'community' | 'snap' | 'paste' | 'check' | 'draw' | 'build' | 'shared';
+export type Screen = 'start' | 'parts' | 'part' | 'review' | 'community' | 'snap' | 'paste' | 'check' | 'draw' | 'connect' | 'build' | 'shared';
 
 export interface Route {
   screen: Screen;
@@ -12,6 +12,8 @@ export interface Route {
   code?: string;
   // The sender's board has flat wires: the link ends in /flat.
   flat?: boolean;
+  // What to start Connect with, or to add there: ids of a board and modules, as in connect?have=ARDUINO-UNO,SG90.
+  have?: string[];
 }
 
 const PATHS: Record<Exclude<Screen, 'part' | 'shared'>, string> = {
@@ -23,11 +25,12 @@ const PATHS: Record<Exclude<Screen, 'part' | 'shared'>, string> = {
   paste: 'photo/chat',
   check: 'check',
   draw: 'draw',
+  connect: 'connect',
   build: 'build',
 };
 
 export const hashOf = (r: Route): string => {
-  const path = r.screen === 'part' ? `parts/${encodeURIComponent(r.part ?? '')}` : r.screen === 'shared' ? `c/${r.code ?? ''}${r.flat ? '/flat' : ''}` : PATHS[r.screen];
+  const path = r.screen === 'part' ? `parts/${encodeURIComponent(r.part ?? '')}` : r.screen === 'shared' ? `c/${r.code ?? ''}${r.flat ? '/flat' : ''}` : PATHS[r.screen] + (r.screen === 'connect' && r.have?.length ? `?have=${r.have.map(encodeURIComponent).join(',')}` : '');
   return path ? `#/${path}` : '';
 };
 
@@ -44,6 +47,15 @@ export function routeOf(hash: string): Route {
   // Links to a checked schematic used to end in /check: they open like any other.
   const shared = /^c\/(.*?)(\/flat)?(?:\/check)?$/.exec(path);
   if (shared) return { screen: 'shared', code: shared[1], ...(shared[2] ? { flat: true } : {}) };
+  const have = /^connect\?have=(.*)$/.exec(path)?.[1];
+  if (have !== undefined) {
+    try {
+      const ids = have.split(',').map(decodeURIComponent).filter(Boolean);
+      return { screen: 'connect', ...(ids.length ? { have: ids } : {}) };
+    } catch {
+      return { screen: 'connect' };
+    }
+  }
   const found = Object.entries(PATHS).find(([, p]) => p === path);
   return { screen: found ? (found[0] as Screen) : 'start' };
 }

@@ -4,6 +4,7 @@
 import { Suspense, useRef } from 'react';
 import type { ReactNode } from 'react';
 import type { Circuit } from '../../core/src/circuit.ts';
+import { ConnectIcon } from './connect/ConnectIcon.tsx';
 import { SOURCE_URL, TO_GITHUB } from './Footer.tsx';
 import { GitHubMark } from './GitHubStar.tsx';
 import { Logo } from './Logo.tsx';
@@ -57,7 +58,7 @@ const BackIcon = () => (
 
 interface Props {
   // The page on screen, if it is one of these.
-  at?: 'start' | 'draw' | 'parts' | 'community';
+  at?: 'start' | 'draw' | 'connect' | 'parts' | 'community';
   // The circuit being worked on, while another page is open.
   circuit?: string;
   // The circuit on screen, while it is checked or built and can be shared; and whether it can be posted
@@ -66,12 +67,13 @@ interface Props {
   onCircuit: () => void;
   onNew: () => void;
   onDraw: () => void;
+  onConnect: () => void;
   onHow: () => void;
   onParts: () => void;
   onCommunity: () => void;
 }
 
-export function Menu({ at, circuit, sharing, onCircuit, onNew, onDraw, onHow, onParts, onCommunity }: Props) {
+export function Menu({ at, circuit, sharing, onCircuit, onNew, onDraw, onConnect, onHow, onParts, onCommunity }: Props) {
   const drawer = useRef<HTMLDialogElement>(null);
   const close = () => drawer.current?.close();
   const item = (mark: ReactNode, text: ReactNode, open: () => void, current = false) => (
@@ -122,6 +124,7 @@ export function Menu({ at, circuit, sharing, onCircuit, onNew, onDraw, onHow, on
               </Suspense>
             )}
             {item(<NewIcon />, 'New schematic', onNew, at === 'start')}
+            {item(<ConnectIcon />, 'Connect', onConnect, at === 'connect')}
             {item(<DrawIcon />, 'Draw a circuit', onDraw, at === 'draw')}
             {item(<HowIcon />, 'How it works', onHow)}
             {item(<PartsIcon />, 'Parts', onParts, at === 'parts')}

@@ -37,7 +37,7 @@ const SERVER_EVENTS = [
 export type PageEvent = (typeof PAGE_EVENTS)[number];
 // What a page event may say about itself: where a build started, which kind of file was opened.
 export const DETAILS: Partial<Record<PageEvent, readonly string[]>> = {
-  build: ['photo', 'file', 'draw', 'link', 'example'],
+  build: ['photo', 'file', 'draw', 'connect', 'link', 'example'],
   file: ['ltspice', 'kicad', 'spice'],
 };
 export type UsageEvent = PageEvent | (typeof SERVER_EVENTS)[number];

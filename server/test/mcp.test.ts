@@ -49,11 +49,11 @@ test('a 2025 client is greeted in its own revision, and gets no session to keep'
   assert.equal((await send(post({ jsonrpc: '2.0', method: 'notifications/initialized' }))).status, 202);
 });
 
-test('the four tools are listed, each with an object schema and nothing it would change', async () => {
+test('the five tools are listed, each with an object schema and nothing it would change', async () => {
   const { json } = await send(legacy('tools/list'));
   assert.deepEqual(
     json.result.tools.map((t: { name: string }) => t.name),
-    ['find_part', 'check_circuit', 'plan_breadboard', 'import_schematic'],
+    ['find_part', 'check_circuit', 'plan_breadboard', 'import_schematic', 'connect_parts'],
   );
   for (const tool of json.result.tools) {
     assert.equal(tool.inputSchema.type, 'object');
@@ -77,7 +77,7 @@ test('a 2026-07-28 client finds out what is there without a handshake', async ()
   assert.ok(json.result.ttlMs > 0);
   assert.equal(json.result._meta['io.modelcontextprotocol/serverInfo'].name, 'circuitplan');
   const list = await send(modern('tools/list'));
-  assert.equal(list.json.result.tools.length, 4);
+  assert.equal(list.json.result.tools.length, 5);
   assert.equal(list.json.result.cacheScope, 'public');
   const call = await send(modern('tools/call', { name: 'find_part', arguments: { query: 'NE555' } }));
   assert.equal(call.json.result.resultType, 'complete');
@@ -170,5 +170,5 @@ test('a catalog that cannot be loaded is said so, and nothing else breaks', asyn
   const { json } = await send(legacy('tools/call', { name: 'find_part', arguments: { query: 'NE555' } }), given);
   assert.equal(json.result.isError, true);
   assert.match(json.result.content[0].text, /catalog could not be loaded/);
-  assert.equal((await send(legacy('tools/list'), given)).json.result.tools.length, 4);
+  assert.equal((await send(legacy('tools/list'), given)).json.result.tools.length, 5);
 });

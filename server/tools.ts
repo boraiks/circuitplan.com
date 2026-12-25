@@ -1,21 +1,28 @@
-// The four tools of the MCP server (mcp.ts): what an AI client can ask of CircuitPlan. Nothing here
+// The five tools of the MCP server (mcp.ts): what an AI client can ask of CircuitPlan. Nothing here
 // guesses a pin. A catalog part only ever gets its pins from the verified catalog, a photo is read
 // by the client's own model and checked here like any other reading, and every circuit goes through
 // the same checks and the same placer as on the site.
 
 import { askGround } from '../core/src/ask-ground.ts';
+import { askJumpers } from '../core/src/ask-jumpers.ts';
+import type { JumperAsk } from '../core/src/ask-jumpers.ts';
+import { asInCatalog, askLabels, besidesAsked, labelsAsked, setsOf } from '../core/src/ask-labels.ts';
+import type { LabelsAsk } from '../core/src/ask-labels.ts';
 import { askPower } from '../core/src/ask-power.ts';
 import type { PowerAsk, PowerChoice } from '../core/src/ask-power.ts';
 import { groundToMinus } from '../core/src/battery.ts';
 import { malePins } from '../core/src/beside.ts';
 import { printedHole, printedRow } from '../core/src/board.ts';
 import type { Hole, Lettering, Point, RowLetter } from '../core/src/board.ts';
-import { checkedBy, createCatalog } from '../core/src/catalog.ts';
+import { asksLabels, checkedBy, createCatalog, labelOn, OTHER_LABELS, pinLabelled } from '../core/src/catalog.ts';
 import type { Catalog, CatalogEntry } from '../core/src/catalog.ts';
+import type { PinEnd } from '../core/src/module-board.ts';
 import { electricalChecks } from '../core/src/checks.ts';
 import type { CheckResult } from '../core/src/checks.ts';
 import { CIRCUIT_FORMAT, mayStayOpen, PART_KINDS } from '../core/src/circuit.ts';
 import type { Circuit, Doubt, PartKind, Power } from '../core/src/circuit.ts';
+import { connect, pinBlock, rearrange } from '../core/src/connect.ts';
+import type { ConnectAsk, ConnectResult } from '../core/src/connect.ts';
 import { askCommon, askReversed, askUnusual, askVolts } from '../core/src/compare.ts';
 import { voltsName } from '../core/src/edit.ts';
 import { notChecked } from '../core/src/findings.ts';
@@ -72,7 +79,7 @@ export function libraryFrom(files: CatalogFiles): Library {
 const KINDS_IN_WORDS = `resistor, capacitor (non-polarized), capacitor-polarized (electrolytic, a + mark or a curved plate), inductor, led (a diode with arrows pointing out), diode, zener,
 photoresistor (LDR), thermistor, diac, photodiode (a diode with arrows pointing in), phototransistor (two legs), microphone, battery, lamp, or ic. Every other part is kind "ic" with its
 catalog id in "part": chips, op-amps, regulators, sensors, transistors, MOSFETs, JFETs, SCRs, triacs, potentiometers, buttons, switches, relays, 7-segment displays, buzzers,
-speakers and boards such as an Arduino.`;
+speakers, boards such as an Arduino, and modules such as an HC-SR04.`;
 
 const PINS_IN_WORDS = `Each pin is "REF.PIN".
 - resistor, capacitor, inductor, photoresistor, thermistor, diac, lamp: "1" and "2" (either way round).
@@ -82,10 +89,12 @@ const PINS_IN_WORDS = `Each pin is "REF.PIN".
 - phototransistor: "C" and "E" (the arrow is on E).
 - kind "ic": the pin names find_part gives for that part ("U1.TRIG", "Q1.B", "RV1.W"). Never work out a pin from your own knowledge of the part: when a schematic
   prints pin numbers, find_part says which name each number is.
+- a module (family "module"): the labels printed on its board. They have no numbers, and their order differs from board to board: never tell the user where a pin is.
 Leave out pins with no wire.`;
 
 const CIRCUIT_IN_WORDS = `The circuit format ("circuitplan/circuit@0"):
-- parts: one entry per part: ref as printed (R1, C2, D1, U1, Q1), kind, value, and for kind "ic" the catalog id in "part".
+- parts: one entry per part: ref as printed (R1, C2, D1, U1, Q1), kind, value, and for kind "ic" the catalog id in "part". Where find_part gives
+  "labelSets", also "labels": the id of the set on the user's own board, or "other". Ask, never guess.
   kind is ${KINDS_IN_WORDS}
   value: resistors, capacitors and inductors need one, as printed ("4k7", "10u", "100n", "1m"). For an LED, its colour; for a zener, its voltage ("5V1").
 - nets: one entry per electrical node, every pin joined by lines, dots or the same net label: { "name", "pins" }. ${PINS_IN_WORDS}
@@ -125,6 +134,8 @@ const CIRCUIT_SCHEMA = {
           kind: { type: 'string', enum: PART_KINDS, description: 'Kind "ic" is every part from the catalog: chips, transistors, regulators, potentiometers, buttons, switches, relays, displays, boards.' },
           value: { type: 'string', description: 'As printed ("4k7", "10u", "100n", "1m"). Resistors, capacitors and inductors need one. For an LED, its colour.' },
           part: { type: 'string', description: 'Kind "ic" only: the catalog id that find_part gives ("NE555P", "2N3904", "LM741CN"). Never made up.' },
+            labels: { type: 'string', description: 'Only for a module that find_part gives "labelSets" for: the id of the set of labels printed on the user\'s own board, or "other" for none of them. Ask the user.' },
+          jumpers: { type: 'object', additionalProperties: { type: 'string' }, description: 'Only where check_circuit asks where a jumper on this module is: the id of the jumper, and the answer of the user ({ "5v-en": "on" }).' },
         },
       },
     },
@@ -136,7 +147,7 @@ const CIRCUIT_SCHEMA = {
         required: ['name', 'pins'],
         properties: {
           name: { type: 'string', description: 'The net label if one is printed (VCC, GND, OUT), else any name.' },
-          pins: { type: 'array', items: { type: 'string' }, description: '"REF.PIN": "R1.1", "C1.+", "D1.A", "Q1.B", "U1.TRIG". For kind "ic", only the pin names find_part gives.' },
+          pins: { type: 'array', items: { type: 'string' }, description: '"REF.PIN": "R1.1", "C1.+", "D1.A", "Q1.B", "U1.TRIG". For kind "ic", only the pin names find_part gives. A part with wires of its own, such as a servo, has the colours of its wires there; "end" says what else is no header pin: a screw terminal, a contact of a socket or a plug.' },
         },
       },
     },
@@ -185,7 +196,8 @@ export const TOOLS: Tool[] = [
     name: 'find_part',
     title: 'Find a part',
     description: `Look a part up in CircuitPlan's verified catalog, where every pinout was read from the maker's datasheet twice ("checkedBy" says whether by AI only or
-by a person too). Gives the catalog id to use as "part" in a circuit,
+by a person too). A module, a little board such as an HC-SR04, has no maker's datasheet: its pins are the labels printed on it, seen on real boards, and its voltages are from
+the guide in "guide". Gives the catalog id to use as "part" in a circuit,
 each pin's number and name, and the datasheet page the pinout comes from. Use it before putting any chip, transistor, regulator, potentiometer, button, switch, relay,
 display or board into a circuit, and to find which pin name a number printed on a schematic is. A basic part (resistor, LED, diode, capacitor) gives the names of its legs.
 A part that isn't found can't be built with CircuitPlan yet: say so, and never make up its pins.`,
@@ -208,7 +220,7 @@ A part that isn't found can't be built with CircuitPlan yet: say so, and never m
     description: `Check a circuit before anything is built, as circuitplan.com does: parts that aren't in the catalog, pins a part doesn't have, missing values, a pin on two nets,
 a reversed LED or electrolytic capacitor, an LED without a resistor, a chip with no power or too much voltage, mains or a high voltage, and more. "issues" must be fixed
 before plan_breadboard. "checks" are what the site's Check screen finds, dangers first: danger means it can damage a part or hurt someone, warning that something needs a look.
-"unchecked" is what could not be checked. "questions", if any, are what only the user knows: which wire is ground, what a chip runs from. Tell the user about all of them, in
+"unchecked" is what could not be checked. "questions", if any, are what only the user knows: which wire is ground, what a chip runs from, which labels are on their module, where a jumper is. Tell the user about all of them, in
 the words given.
 
 ${CIRCUIT_IN_WORDS}`,
@@ -220,7 +232,7 @@ ${CIRCUIT_IN_WORDS}`,
     title: 'Plan the breadboard',
     description: `Lay a circuit out on a full-size solderless breadboard (830 holes). The same circuit always gives the same board, and a second, separate check goes over it: a
 layout that fails it is never given. "checks" and "unchecked" are as in check_circuit. Gives the hole of
-every leg and every wire, the build steps in order (parts list, rails, chips, parts and wires, a check before power, what the circuit should do and what to look at if it
+every leg and every wire ("straight" are those that go from part to part and take no hole), the build steps in order (parts list, rails, chips, parts and wires, a check before power, what the circuit should do and what to look at if it
 doesn't), and a circuitplan.com link that opens the circuit, its check and the 3D build step by step. The circuit must have no issues and no doubts left in check_circuit;
 it uses the same format.
 Jumper wires unless "wires" is "flat": wires cut to length that lie on the board along its rows and columns, each step giving its length and shape ("lengths" says for
@@ -278,6 +290,50 @@ chip.`,
     },
     annotations: HANDS_OFF,
   },
+  {
+    name: 'connect_parts',
+    title: 'Connect parts',
+    description: `Work out the wires for a user who says which microcontroller board and which modules they have ("I have an Uno, an HC-SR04 and a servo"): distance, motion, sound
+and line sensors, displays, clocks, joysticks, Bluetooth, servos, motors and their drivers. No AI and no guessing: which pin of the board suits which signal comes from the
+verified catalog, and the same parts always get the same wires. Boards: Arduino Uno and Nano, ESP32-DevKitC V4, ESP32 DevKit V1 (30 pins), Raspberry Pi Pico. Not for chips,
+LEDs or resistors: write a circuit with those for check_circuit.
+Gives "wires", for each part the label printed at its pin and the pin of the board it goes to, with "why" in a few words, and "through" where two resistors go between;
+"circuit", for plan_breadboard as it is; "added", what the user needs besides their parts, such as a battery for motors or two resistors; "pins", lines for the user's own
+program; and "link", which opens the circuit on circuitplan.com. "problems" are what could not be wired, and why: tell the user each of them. "questions" are what only
+the user knows, such as which labels are printed on their module: ask them, never guess, then call again with the answers in "parts". A part that is asked about has no wires
+until then; the others have theirs. "checks" are as in check_circuit.
+To add or remove a part later without moving a wire the user may have built, call again with all the parts, each with its "ref", and the "kept" of the last answer.
+Tell the user where a wire goes by the label printed on the module, never by where the pin is: that differs from board to board.`,
+    inputSchema: {
+      type: 'object',
+      required: ['board', 'parts'],
+      properties: {
+        board: { type: 'string', description: 'The microcontroller board: its catalog id, or its name ("Uno", "Arduino Nano", "ESP32-DEVKITC", "ESP32 DevKit V1", "Pico").' },
+        parts: {
+          type: 'array',
+          description: 'The modules, motors and servos the user has, one entry for each one: two motors are two entries. Either the catalog id or name alone ("HC-SR04"), or an object.',
+          items: {
+            anyOf: [
+              { type: 'string' },
+              {
+                type: 'object',
+                required: ['part'],
+                properties: {
+                  part: { type: 'string', description: 'Its catalog id from find_part, or its name.' },
+                  ref: { type: 'string', description: 'What an earlier answer called it (U2, M1). Left out, it gets a name.' },
+                  labels: { type: 'string', description: 'The answer to the question which labels are on it, or which colours its wires have: the "labels" of the choice the user picked.' },
+                  jumpers: { type: 'object', additionalProperties: { type: 'string' }, description: 'The answer to the question where a jumper on it is: { "5v": "on" }.' },
+                },
+              },
+            ],
+          },
+        },
+        pins: { type: 'object', additionalProperties: { type: 'string' }, description: 'Only where the user wants a certain pin of the board for a signal: { "U2.Trig": "D9" }. One that can\'t do it is refused in "problems".' },
+        kept: { type: 'object', description: 'The "kept" of an earlier answer, as it came, so that the wires of those parts stay where they are.', properties: { pins: { type: 'object' }, volts: { type: 'object' } } },
+      },
+    },
+    annotations: HANDS_OFF,
+  },
 ];
 
 // --- answers ---
@@ -304,6 +360,7 @@ export async function callTool(name: string, args: Record<string, unknown>, cont
     if (name === 'check_circuit') return { result: checkCircuit(args, context.library.catalog) };
     if (name === 'plan_breadboard') return { result: await planBreadboard(args, context) };
     if (name === 'import_schematic') return { result: importOne(args, context.library.catalog) };
+    if (name === 'connect_parts') return { result: await connectParts(args, context) };
   } catch (e) {
     if (e instanceof Refused || e instanceof ImportError || e instanceof ReadingError || e instanceof PlacementError) return { error: e.message };
     throw e;
@@ -317,6 +374,16 @@ type Obj = Record<string, unknown>;
 const isObj = (x: unknown): x is Obj => typeof x === 'object' && x !== null && !Array.isArray(x);
 const code = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
 const words = (s: string) => s.toLowerCase().match(/[a-z0-9+-]+/g) ?? [];
+
+// The sets of labels to pick from, each with what holds for that kind of board alone.
+const labelSetsOf = (e: CatalogEntry) =>
+  setsOf(e).map((s) => {
+    const { limits, tell } = e.module!.sets.find((x) => x.id === s.id)!;
+    return { ...s, ...(limits ? { limits } : {}), ...(tell ? { tell: tell.join(' ') } : {}) };
+  });
+
+// What a pin of a module is, where a wire's female end doesn't go onto it.
+const ENDS: Record<PinEnd, string> = { screw: 'screw terminal', female: 'wire with a contact at its end', bare: 'wire with a bare end', socket: 'contact of a socket', plug: 'contact of a plug', column: 'three pins in a row, for the plug of a servo' };
 
 function partInFull(e: CatalogEntry) {
   const { title, document, revision, url, pinoutPage, pinoutView, pinoutReference } = e.source;
@@ -333,19 +400,31 @@ function partInFull(e: CatalogEntry) {
     package: e.package.type === 'DIP' || e.package.type === 'SOIC' ? `${e.package.type}-${e.package.pins}` : e.package.type,
     inCircuit: { kind: 'ic', part: e.id },
     pins: e.pins.map((p) => ({
-      number: p.number,
+      // A module's pins have labels, and no numbers.
+      ...(e.module ? {} : { number: p.number }),
       name: p.name,
+      // What it prints there, or all that boards of its name do.
+      ...(e.module ? (!p.labels ? {} : e.module.wires === 'colours' ? { colours: p.labels } : asksLabels(e) ? { labels: p.labels } : { label: labelOn(e, p.name) }) : {}),
       type: p.type,
+      ...(p.end ? { end: ENDS[p.end] } : {}),
+      ...(p.takes ? { takes: p.takes } : {}),
+      ...(p.maxVolts && p.maxVolts < 5 ? { maxVolts: p.maxVolts } : {}),
+      ...(p.series ? { needsResistor: p.series } : {}),
+      ...(p.leave ? { neverWired: p.leave === 'jumper' ? 'its jumper stays on it' : 'it stays empty' } : {}),
       ...(p.unit !== undefined ? { unit: p.unit } : {}),
       ...(p.optional ? { optional: true } : {}),
       ...(p.volts !== undefined ? { volts: p.volts } : {}),
       ...(p.joined ? { joined: p.joined } : {}),
       ...(p.reserved ? { reserved: true } : {}),
+      ...(p.pullUp ? { needsPullUp: true } : {}),
+      ...(p.i2c ? { goesTo: p.i2c === 'data' ? 'SDA' : 'SCL' } : {}),
     })),
     ...(e.printedAs ? { printedAs: e.printedAs } : {}),
     ...(e.note ? { note: e.note } : {}),
     ...(e.limits ? { limits: e.limits } : {}),
-    datasheet: { title, document, revision, url, page: pinoutPage, view: pinoutView, where: pinoutReference },
+    ...(e.module
+      ? { does: e.module.does, ...(e.module.tell ? { tell: e.module.tell.join(' ') } : {}), ...(asksLabels(e) ? { labelSets: labelSetsOf(e) } : {}), ...(e.module.jumpers ? { jumpers: e.module.jumpers } : {}), labelsSeenOn: e.module.sets.flatMap((s) => s.seen), guide: { title, document, revision, url, ...(pinoutPage === undefined ? {} : { page: pinoutPage }), where: pinoutReference } }
+      : { datasheet: { title, document, revision, url, page: pinoutPage, view: pinoutView, where: pinoutReference } }),
     // Whether a person has compared the pinout with the datasheet yet, or only AI has (twice).
     checkedBy: checkedBy(e),
   };
@@ -404,7 +483,7 @@ function findPart(args: Obj, { catalog, basics }: Library) {
     const names = [e.id, e.partNumber, ...(e.printedAs ?? [])].map(code);
     if (e === printed) return 1000;
     if (names.includes(wanted)) return 900;
-    const text = [e.id, e.partNumber, ...(e.printedAs ?? []), e.description, e.manufacturer, e.family ?? '', e.gate ?? '', e.polarity ?? '', e.common ? `common ${e.common}` : '', e.package.type]
+    const text = [e.id, e.partNumber, ...(e.printedAs ?? []), e.description, e.manufacturer, e.family ?? '', e.gate ?? '', e.polarity ?? '', e.common ? `common ${e.common}` : '', e.package.type, e.module?.does ?? '', e.module?.words ?? '']
       .join(' ')
       .toLowerCase();
     const bare = text.replaceAll('-', '');
@@ -440,6 +519,7 @@ const MOST_LETTERS = 1000;
 const MOST_VOLTS = 1e6;
 // Of the words that say what it runs from: they are quoted in a finding.
 const MOST_WORDS = 40;
+const MOST_JUMPERS = 20;
 
 function text(x: unknown, what: string, most = MOST_LETTERS): string {
   if (typeof x === 'number' && Number.isFinite(x)) return String(x);
@@ -499,6 +579,8 @@ function circuitFrom(raw: unknown): Circuit {
       kind: kind as PartKind,
       ...(p.value === undefined || p.value === '' ? {} : { value: text(p.value, `The value of ${ref}`) }),
       ...(p.part === undefined || p.part === '' ? {} : { part: text(p.part, `The part of ${ref}`) }),
+      ...(p.labels === undefined || p.labels === '' ? {} : { labels: text(p.labels, `The labels of ${ref}`) }),
+      ...(p.jumpers === undefined ? {} : { jumpers: Object.fromEntries(Object.entries(entry(p.jumpers, `The jumpers of ${ref}`)).slice(0, MOST_JUMPERS).map(([id, place]) => [id.slice(0, MOST_WORDS), text(place, `The place of a jumper of ${ref}`)])) }),
     };
   });
   if (!parts.length) refuse('The circuit has no parts.');
@@ -582,7 +664,9 @@ const uncheckedOf = (circuit: Circuit, catalog: Catalog, issues: Issue[]): Unche
 // What the site asks because the schematic doesn't say it, in the same words, with its answers.
 interface Question {
   ask: string;
-  choices: (string | { pin: string; wire: string })[];
+  choices: (string | { pin: string; wire: string } | { labels: string; printed: string } | { place: string; says: string })[];
+  // The module it is about.
+  ref?: string;
   pins?: PowerAsk['pins'];
   answer: string;
 }
@@ -600,11 +684,30 @@ function questionsOf(circuit: Circuit, catalog: Catalog): Question[] {
     ...(power
       ? [{ ask: powerLine(power), choices: power.choices.map((x) => powerChoice(power.way, x)), pins: power.pins, answer: 'Another voltage is fine too. Join each pin, with any wire it has, to the net of its supply, added to supplies if it is new: "plus", "minus" or "ground" as "to" says.' }]
       : []),
+    ...ofModules(whereItCan(() => askLabels(circuit, catalog), []), whereItCan(() => askJumpers(circuit, catalog), [])),
   ];
 }
 
+// What only the user can see on their modules: the labels, and where a jumper is.
+const ofModules = (labels: LabelsAsk[], jumpers: JumperAsk[]): Question[] => [
+  ...labels
+    .filter((x) => !x.other)
+    .map((x) => ({
+      ask: labelsAsked(x),
+      ref: x.ref,
+      choices: [...x.sets.map((s) => ({ labels: s.id, printed: s.labels })), { labels: OTHER_LABELS, printed: 'Other' }],
+      answer: `${besidesAsked(x)} Give ${x.ref} in parts the "labels" of the choice the user picks.`,
+    })),
+  ...jumpers.map((x) => ({
+    ask: x.ask,
+    ref: x.ref,
+    choices: x.places.map(({ id, says }) => ({ place: id, says })),
+    answer: `Give ${x.ref} in parts "jumpers": { "${x.jumper}": the "place" of the choice the user picks }.`,
+  })),
+];
+
 function checkCircuit(args: Obj, catalog: Catalog) {
-  const circuit = circuitFrom(args.circuit);
+  const circuit = asInCatalog(circuitFrom(args.circuit), catalog);
   const issues = [...validateCircuit(circuit, catalog), ...supplyIssues(circuit, catalog)];
   const checks = checksOf(circuit, catalog);
   const unchecked = uncheckedOf(circuit, catalog, issues);
@@ -679,8 +782,24 @@ const JOIN_NOTE = 'Joins the two halves of a rail: on many full-size boards each
 // Whether the wires of a board beside the breadboard go onto its pins, or into sockets as an Uno's do.
 const hasPins = (ref: string, placement: Placement): boolean => placement.beside.some((b) => b.ref === ref && malePins(b.package.type));
 
+// Where one of them lies, and what its wires do. A module's pins are told by their labels alone.
+const besideNote = (b: Placement['beside'][number]): string =>
+  b.package.spots
+    ? `Lies ${b.lies.side} the breadboard. ${b.package.board!.header === 'none' ? 'It has wires of its own.' : 'Its wires go to its pins and screw terminals, by the label printed at each.'}`
+    : b.package.type === 'MODULE'
+    ? `Lies flat ${b.lies.side} the breadboard; its wires go onto its pins, by the label printed at each.`
+    : `Lies on the table beside the breadboard; its wires go ${malePins(b.package.type) ? 'onto its pins' : 'into its sockets'}.`;
+
 const where = (p: Point, placement: Placement, lettering: Lettering): string =>
-  p.kind === 'hole' ? printedHole(p, lettering) : p.kind === 'rail' ? `${railName(p.rail, placement)} by column ${p.col}` : `${p.ref} ${hasPins(p.ref, placement) ? 'pin' : 'socket'} ${p.mark}`;
+  p.kind === 'hole' ? printedHole(p, lettering) : p.kind === 'rail' ? `${railName(p.rail, placement)} by column ${p.col}` : `${p.ref} ${endNamed(p, placement) ?? (hasPins(p.ref, placement) ? pinLabelled(p.mark) : `socket ${p.mark}`)}`;
+
+// A pin that is no header pin: "terminal OUT1", "red wire", "wire".
+function endNamed(p: Extract<Point, { kind: 'socket' }>, placement: Placement): string | undefined {
+  const b = placement.beside.find((x) => x.ref === p.ref);
+  const end = b?.package.spots?.pins[b.pins.find((x) => x.name === p.pin)!.number].end;
+  if (end === 'column') return `number ${p.mark}, row ${['PWM', 'V+', 'GND'][p.row ?? 0]}`;
+  return !end ? undefined : end === 'screw' ? `terminal ${p.mark}` : end === 'female' || end === 'bare' ? (p.mark === 'wire' ? `wire ${b!.pins.findIndex((x) => x.name === p.pin) + 1}` : `${p.mark} wire`) : `${end} ${p.mark}`;
+}
 
 // The rail a supply is on. A bench supply's or a battery's lead clips onto it; what a controller board
 // gives may go straight to where it is used, with no wire to a rail.
@@ -713,7 +832,7 @@ async function linkTo(circuit: Circuit, site: string, flat = false): Promise<str
 }
 
 async function planBreadboard(args: Obj, { library: { catalog }, site, check = verifyPlacement }: ToolContext) {
-  const circuit = circuitFrom(args.circuit);
+  const circuit = asInCatalog(circuitFrom(args.circuit), catalog);
   const issues = [...validateCircuit(circuit, catalog), ...supplyIssues(circuit, catalog)];
   if (issues.length) refuse(`The circuit has issues to fix first (check_circuit lists them): ${issues.map((i) => i.message).join(' ')}`);
   if (circuit.doubts?.length) refuse(`The circuit still has ${circuit.doubts.length === 1 ? 'a doubt' : `${circuit.doubts.length} doubts`}. ${settle(circuit.doubts)}`);
@@ -746,11 +865,11 @@ async function planBreadboard(args: Obj, { library: { catalog }, site, check = v
     ...(flat ? { lengths: LENGTHS } : {}),
     supplies: placement.supplies.map((s) => {
       const rail = railOf(s, placement);
-      return { net: s.net, volts: s.volts, ...(rail ? { rail } : {}), ...(s.by ? { from: `${s.by}, over USB` } : {}) };
+      return { net: s.net, volts: s.volts, ...(rail ? { rail } : {}), ...(s.by ? { from: placement.beside.some((b) => b.ref === s.by && b.package.type === 'MODULE') ? s.by : `${s.by}, over USB` } : {}) };
     }),
     chips: placement.ics.map((ic) => ({ ref: ic.ref, part: ic.part, pins: ic.pins.map((p) => ({ number: p.number, name: p.name, hole: hole(p.hole) })) })),
     parts: placement.parts.map((p) => ({ ref: p.ref, kind: p.kind, ...(p.value ? { value: p.value } : {}), legs: p.legs.map((l) => ({ pin: l.pin, hole: hole(l.hole) })) })),
-    ...(placement.beside.length ? { beside: placement.beside.map((b) => ({ ref: b.ref, part: b.part, note: `Lies on the table beside the breadboard; its wires go ${malePins(b.package.type) ? 'onto its pins' : 'into its sockets'}.` })) } : {}),
+    ...(placement.beside.length ? { beside: placement.beside.map((b) => ({ ref: b.ref, part: b.part, note: besideNote(b) })) } : {}),
     wires: placement.jumpers.map((j) => ({
       id: j.id,
       net: j.net,
@@ -758,11 +877,99 @@ async function planBreadboard(args: Obj, { library: { catalog }, site, check = v
       from: where(j.from, placement, lettering),
       to: where(j.to, placement, lettering),
       ...(j.purpose === 'rail-join' ? { note: JOIN_NOTE } : {}),
+      ...(j.own && j.from.kind === 'socket' ? { note: `The wire of ${j.from.ref} itself, no jumper wire.` } : {}),
     })),
+    // What goes from part to part, and takes no hole.
+    ...(placement.direct
+      ? {
+          straight: placement.direct.map((d) => ({
+            id: d.id,
+            joins: d.joins.map((j) => ({ net: j.net, from: where(j.from, placement, lettering), to: where(j.to, placement, lettering) })),
+            note: d.joins.some((j) => j.to.row) ? `The plug of ${d.joins[0].from.ref} goes onto the three pins of number ${d.joins[0].to.mark} on ${d.joins[0].to.ref} as a whole.` : d.shared ? `The wire of ${d.joins[0].from.ref} itself goes into the screw terminal, next to a jumper wire.` : d.plug ? `The plug of ${d.joins[0].from.ref} goes into the socket on ${d.joins[0].to.ref} as a whole.` : `The wire of ${d.joins[0].from.ref} itself goes into the screw terminal.`,
+          })),
+        }
+      : {}),
     steps: steps.map(stepLine),
     checks: checksOf(circuit, catalog),
     ...(unchecked.length ? { unchecked } : {}),
     ...(link ? { link } : {}),
+  };
+}
+
+// --- connect_parts ---
+
+const MOST_MODULES = 40;
+
+// A plain object of text by name, as "pins" is.
+const named = (x: unknown, what: string): Record<string, string> =>
+  x === undefined ? {} : Object.fromEntries(Object.entries(entry(x, what)).slice(0, MOST_PINS).map(([key, v]) => [key.slice(0, MOST_LETTERS), text(v, `${key.slice(0, MOST_WORDS)} in ${what}`)]));
+
+function connectAsk(args: Obj, catalog: Catalog): ConnectAsk {
+  const board = text(args.board, 'board');
+  // By the name it has in the app, where that is no name on a drawing: "DC motor".
+  const called = (name: string) => catalog.entries().find((e) => e.partNumber.toLowerCase() === name.trim().toLowerCase())?.id;
+  const parts = list(args.parts, 'parts', MOST_MODULES).map((y, i) => {
+    const p: Obj = typeof y === 'string' ? { part: y } : entry(y, `Part ${i + 1}`);
+    const part = text(p.part, `Part ${i + 1}`);
+    return {
+      part: matchPart(part, catalog).entry?.id ?? called(part) ?? part,
+      ...(p.ref === undefined || p.ref === '' ? {} : { ref: text(p.ref, `The ref of part ${i + 1}`) }),
+      ...(p.labels === undefined || p.labels === '' ? {} : { labels: text(p.labels, `The labels of part ${i + 1}`) }),
+      ...(p.jumpers === undefined ? {} : { jumpers: named(p.jumpers, `the jumpers of part ${i + 1}`) }),
+    };
+  });
+  if (!parts.length) refuse('Give at least one part in "parts".');
+  const kept = args.kept === undefined ? undefined : entry(args.kept, 'kept');
+  const volts = kept?.volts === undefined ? {} : Object.fromEntries(Object.entries(entry(kept.volts, 'volts in kept')).filter((x): x is [string, number] => typeof x[1] === 'number' && Number.isFinite(x[1])));
+  const ask: ConnectAsk = {
+    board: matchPart(board, catalog).entry?.id ?? board,
+    parts: parts.map(({ part, ref }) => ({ part, ...(ref ? { ref } : {}) })),
+    pins: named(args.pins, 'pins'),
+    ...(kept ? { kept: { pins: named(kept.pins, 'pins in kept'), volts } } : {}),
+  };
+  // Each part's answers go by its name, which it may only get now. The labels can be given as they are printed.
+  const refs = connect({ board: ask.board, parts: ask.parts }, catalog).refs;
+  const said = asInCatalog({ format: CIRCUIT_FORMAT, title: '', supplies: [], nets: [], parts: parts.map(({ part, labels }, i) => ({ ref: refs[i], kind: 'ic' as const, part, ...(labels ? { labels } : {}) })) }, catalog).parts;
+  return { ...ask, parts: parts.map(({ part }, i) => ({ part, ref: refs[i] })), answers: Object.fromEntries(parts.map(({ jumpers }, i) => [refs[i], { ...(said[i].labels ? { labels: said[i].labels } : {}), ...(jumpers ? { jumpers } : {}) }])) };
+}
+
+async function connectParts(args: Obj, { library: { catalog }, site }: ToolContext) {
+  const ask = connectAsk(args, catalog);
+  const first = connect(ask, catalog);
+  // Nothing is built yet where no wires were to be kept: then the search over all the parts at once is as good.
+  const result: ConnectResult = first.canMove && !ask.kept ? rearrange(ask, catalog) : first;
+  const { circuit, wires, reasons, problems, added, kept } = result;
+  const wired = circuit.nets.length > 0;
+  const questions = ofModules(result.questions.filter((q): q is LabelsAsk => 'sets' in q), result.questions.filter((q): q is JumperAsk => 'places' in q));
+  const checks = wired ? checksOf(circuit, catalog) : [];
+  const link = wired ? await linkTo(circuit, site) : undefined;
+  const resistor = (ref: string) => `${ref} (${circuit.parts.find((p) => p.ref === ref)?.value})`;
+  const pins = pinBlock(result);
+  return {
+    wires: wires.map((g) => ({
+      ref: g.ref,
+      part: g.part,
+      name: g.name,
+      wires: g.rows.map((r) => {
+        const why = reasons.filter((x) => x.pin === `${g.ref}.${r.pin}`).map((x) => x.text);
+        return { label: r.label, to: r.at, pin: r.to, ...(r.by ? { through: r.by.map(resistor) } : {}), ...(why.length ? { why: why.join(' ') } : {}) };
+      }),
+      ...(g.asks ? { waits: 'for the answer to its question' } : {}),
+    })),
+    problems: problems.map(({ code, refs, message }) => ({ code, message, ...(refs.length ? { refs } : {}) })),
+    ...(questions.length ? { questions } : {}),
+    ...(added.length ? { added: added.map((p) => ({ ref: p.ref, kind: p.kind, value: p.value })) } : {}),
+    ...(pins ? { pins } : {}),
+    checks,
+    circuit,
+    kept,
+    ...(result.canMove ? { canMove: 'More of the parts can be wired if other wires move: call again without "kept", once the user agrees to rebuild.' } : {}),
+    ...(link ? { link } : {}),
+    next: questions.length
+      ? 'Ask the user the questions, then call connect_parts again with all the parts, each with its "ref", and the answers.'
+      : problems.length
+        ? 'Tell the user about each problem. What is wired can go into plan_breadboard as it is.'
+        : 'Give "circuit" to plan_breadboard for the holes and the steps, or give the user the link.',
   };
 }
 

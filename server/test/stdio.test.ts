@@ -28,7 +28,7 @@ async function exchange(lines: string[]) {
 
 const ask = (id: number, method: string, params: Record<string, unknown> = {}) => JSON.stringify({ jsonrpc: '2.0', id, method, params });
 
-test('a client is greeted, gets the four tools, and finds a part, one answer a line', async () => {
+test('a client is greeted, gets the five tools, and finds a part, one answer a line', async () => {
   const original = globalThis.fetch;
   let fetched = 0;
   globalThis.fetch = async () => {

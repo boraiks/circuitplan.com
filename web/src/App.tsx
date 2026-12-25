@@ -13,6 +13,7 @@ import type { PreparedImage } from './read/image.ts';
 import { ThemeButton } from './ThemeButton.tsx';
 import { ToTop, useScrolledPast } from './ToTop.tsx';
 import { StartScreen } from './start/StartScreen.tsx';
+import { ConnectIcon } from './connect/ConnectIcon.tsx';
 import { Logo } from './Logo.tsx';
 import { CommunityIcon, DrawIcon, HowIcon, Menu, PartsIcon } from './Menu.tsx';
 import { ALL } from './parts/KindIcon.tsx';
@@ -32,9 +33,10 @@ const SnapScreen = lazily(() => import('./read/SnapScreen.tsx').then((m) => m.Sn
 const BuildScreen = lazily(() => import('./build/BuildScreen.tsx').then((m) => m.BuildScreen));
 const PartRoute = lazily(() => import('./parts/PartRoute.tsx').then((m) => m.PartRoute));
 const PartsCatalog = lazily(() => import('./parts/PartsCatalog.tsx').then((m) => m.PartsCatalog));
+const ConnectScreen = lazily(() => import('./connect/ConnectScreen.tsx').then((m) => m.ConnectScreen));
 const CommunityPage = lazily(() => import('./community/CommunityPage.tsx').then((m) => m.CommunityPage));
 const ReviewScreen = lazily(() => import('./ReviewScreen.tsx').then((m) => m.ReviewScreen));
-const SCREENS = [CheckScreen, SnapScreen, BuildScreen, DrawScreen, PartsCatalog, PartRoute, CommunityPage];
+const SCREENS = [CheckScreen, SnapScreen, BuildScreen, DrawScreen, ConnectScreen, PartsCatalog, PartRoute, CommunityPage];
 
 // Once the page and its board have loaded (the catalog, and the 3D where there is 3D), while the
 // browser has nothing else to do: on a slow network, nothing fetched ahead holds the board up.
@@ -53,7 +55,7 @@ const DebugScreen = lazy(() => import('./DebugScreen.tsx').then((m) => ({ defaul
 const START_TITLE = 'CircuitPlan: Schematic to Breadboard, Step by Step';
 
 // The pages around a build; the other screens are its stages.
-const PAGES = new Set<Screen>(['start', 'parts', 'part', 'review', 'community']);
+const PAGES = new Set<Screen>(['start', 'connect', 'parts', 'part', 'review', 'community']);
 
 // The review page used to be opened with ?review, and links to it still are.
 if (new URLSearchParams(window.location.search).has('review')) window.history.replaceState(null, '', `${window.location.pathname}#/review`);
@@ -112,6 +114,8 @@ export function App({ saved }: { saved: Work | null }) {
   const ready = !!circuit && passed;
   // A circuit of the student's own is drawn where others are checked.
   const drawn = !!reading?.drawn;
+  // And one put together on the Connect screen goes back there.
+  const connected = !!reading?.connected;
   const before: Screen = drawn ? 'draw' : 'check';
   useEffect(() => {
     if (drawn && circuit) keepDrawing(circuit);
@@ -178,7 +182,7 @@ export function App({ saved }: { saved: Work | null }) {
   // A part's page names itself.
   useEffect(() => {
     if (screen === 'part') return;
-    const on = screen === 'parts' ? 'Parts' : screen === 'community' ? 'Community' : screen === 'draw' ? 'Draw' : screen === 'check' || screen === 'build' ? circuit?.title : undefined;
+    const on = screen === 'parts' ? 'Parts' : screen === 'community' ? 'Community' : screen === 'draw' ? 'Draw' : screen === 'connect' ? 'Connect' : screen === 'check' || screen === 'build' ? circuit?.title : undefined;
     document.title = on ? `${on} · CircuitPlan` : screen === 'start' ? START_TITLE : 'CircuitPlan';
   }, [screen, circuit?.title]);
 
@@ -194,6 +198,7 @@ export function App({ saved }: { saved: Work | null }) {
     go({ screen: 'start' });
   };
   const openDrawing = () => go({ screen: 'draw' });
+  const openConnect = (have?: string[]) => go({ screen: 'connect', have });
   const openParts = () => go({ screen: 'parts' });
   const openCommunity = () => go({ screen: 'community' });
   const openPart = (id: string, picture: HTMLElement | null) => flyInto('part-stage', picture, () => go({ screen: 'part', part: id }));
@@ -226,6 +231,20 @@ export function App({ saved }: { saved: Work | null }) {
     go({ screen: 'check' });
   };
 
+  // What was put together on the Connect screen. The same circuit again is where it was left.
+  const takeConnected = (c: Circuit) => {
+    if (connected && JSON.stringify(c) === JSON.stringify(circuit)) return;
+    forgetStep(c);
+    openCircuit(c, { notes: [], demo: false, connected: true });
+  };
+  // The Connect screen has checked it, and said all there was to say.
+  const buildConnected = (c: Circuit) => {
+    takeConnected(c);
+    counted('build', 'connect');
+    setPassed(true);
+    go({ screen: 'build' });
+  };
+
   const changeCircuit = (c: Circuit) => {
     setCircuit(c);
     setPassed(false);
@@ -233,8 +252,8 @@ export function App({ saved }: { saved: Work | null }) {
   const openBuild = () => {
     // A circuit that was changed starts its build from the first step.
     if (circuit && !passed) forgetStep(circuit);
-    if (circuit && reading && !reading.demo && !reading.shared && !reading.drawn && !reading.file) giveBuilt(circuit);
-    counted('build', !reading ? 'example' : reading.shared ? 'link' : reading.drawn ? 'draw' : reading.file ? 'file' : reading.demo ? 'example' : 'photo');
+    if (circuit && reading && !reading.demo && !reading.shared && !reading.drawn && !reading.connected && !reading.file) giveBuilt(circuit);
+    counted('build', !reading ? 'example' : reading.shared ? 'link' : reading.drawn ? 'draw' : reading.connected ? 'connect' : reading.file ? 'file' : reading.demo ? 'example' : 'photo');
     setPassed(true);
     go({ screen: 'build' });
   };
@@ -318,10 +337,11 @@ export function App({ saved }: { saved: Work | null }) {
     <div className="app" data-page={PAGES.has(screen) ? '' : undefined}>
       <header className="topbar" data-scrolled={scrolled || undefined}>
         <Menu
-          at={screen === 'start' || screen === 'draw' || screen === 'community' ? screen : screen === 'parts' || screen === 'part' ? 'parts' : undefined}
-          circuit={circuit?.parts.length && screen !== 'check' && screen !== 'draw' && screen !== 'build' ? circuit.title : undefined}
+          at={screen === 'start' || screen === 'draw' || screen === 'connect' || screen === 'community' ? screen : screen === 'parts' || screen === 'part' ? 'parts' : undefined}
+          circuit={circuit?.parts.length && screen !== 'check' && screen !== 'draw' && screen !== 'build' && !(screen === 'connect' && connected) ? circuit.title : undefined}
           sharing={circuit && (screen === 'build' || (screen === 'check' && sharable)) ? { circuit, community: screen === 'build' } : undefined}
           onCircuit={() => go({ screen: ready ? 'build' : before })}
+          onConnect={() => openConnect()}
           onNew={openStart}
           onDraw={openDrawing}
           onHow={openHow}
@@ -339,6 +359,12 @@ export function App({ saved }: { saved: Work | null }) {
                 <HowIcon />
               </span>
               How it works
+            </button>
+            <button className="nav-link" aria-current={screen === 'connect' ? 'page' : undefined} onClick={() => openConnect()}>
+              <span className="nav-dot">
+                <ConnectIcon />
+              </span>
+              Connect
             </button>
             <button className="nav-link" onClick={openDrawing}>
               <span className="nav-dot">
@@ -364,6 +390,8 @@ export function App({ saved }: { saved: Work | null }) {
         {!PAGES.has(screen) && (
           screen === 'draw' || (screen === 'build' && drawn) ? (
             <Stages names={['Draw', 'Build']} at={screen === 'build' ? 1 : 0} open={[true, ready]} onOpen={(i) => go({ screen: i === 1 ? 'build' : 'draw' })} />
+          ) : connected ? (
+            <Stages names={['Connect', 'Check', 'Build']} at={screen === 'build' ? 2 : 1} open={[true, true, ready]} onOpen={(i) => go({ screen: i === 2 ? 'build' : i === 1 ? 'check' : 'connect' })} />
           ) : (
             <Stages
               names={['Snap', 'Check', 'Build']}
@@ -393,7 +421,18 @@ export function App({ saved }: { saved: Work | null }) {
         ) : screen === 'shared' ? (
           loading
         ) : screen === 'part' ? (
-          <PartRoute key={route.part} id={route.part ?? ''} onMissing={() => go({ screen: 'parts' }, true)} onBack={() => goBack({ screen: 'parts' })} onReview={() => go({ screen: 'review' })} />
+          <PartRoute key={route.part} id={route.part ?? ''} onMissing={() => go({ screen: 'parts' }, true)} onBack={() => goBack({ screen: 'parts' })} onReview={() => go({ screen: 'review' })} onConnect={(id) => openConnect([id])} />
+        ) : screen === 'connect' ? (
+          <ConnectScreen
+            have={route.have}
+            onTaken={() => go({ screen: 'connect' }, true)}
+            onBuild={buildConnected}
+            onCheck={(c) => {
+              takeConnected(c);
+              go({ screen: 'check' });
+            }}
+            onDraw={openDrawing}
+          />
         ) : screen === 'community' ? (
           <CommunityPage onOpen={(code) => go({ screen: 'shared', code })} />
         ) : screen === 'parts' ? (
@@ -414,6 +453,7 @@ export function App({ saved }: { saved: Work | null }) {
             onExample={openExample}
             onFiles={openFiles}
             onDraw={openDrawing}
+            onConnect={openConnect}
             onHow={openHow}
             onParts={openParts}
             imageError={imageError}
@@ -422,10 +462,10 @@ export function App({ saved }: { saved: Work | null }) {
           <CheckScreen
             circuit={circuit}
             onChange={changeCircuit}
-            photo={reading && !reading.shared && !reading.file && !drawn ? (photo ?? undefined) : undefined}
+            photo={reading && !reading.shared && !reading.file && !drawn && !connected ? (photo ?? undefined) : undefined}
             same={same}
             onSame={setSame}
-            example={!reading}
+            example={!reading || connected}
             notes={reading?.notes}
             demo={reading?.demo}
             shared={reading?.shared}
@@ -434,16 +474,16 @@ export function App({ saved }: { saved: Work | null }) {
             unsure={reading?.unsure}
             onReading={(change) => setReading((r) => r && { ...r, ...change })}
             onBuild={openBuild}
-            aiRead={!!reading && !reading.shared && !reading.file && !reading.drawn}
+            aiRead={!!reading && !reading.shared && !reading.file && !reading.drawn && !connected}
             onSharable={setSharable}
           />
         ) : screen === 'draw' ? (
           <DrawScreen circuit={circuit} onChange={changeCircuit} onBuild={openBuild} />
         ) : (
-          <BuildScreen circuit={circuit} from={drawn ? 'your drawing' : 'Check'} shared={!!reading?.shared} onBack={() => goBack({ screen: before })} onNew={() => go({ screen: 'start' })} />
+          <BuildScreen circuit={circuit} from={drawn ? 'your drawing' : connected ? 'Connect' : 'Check'} shared={!!reading?.shared} onBack={() => goBack({ screen: connected ? 'connect' : before })} onNew={() => go({ screen: 'start' })} />
         )}
       </Suspense>
-      {PAGES.has(screen) && <ToTop />}
+      {PAGES.has(screen) && screen !== 'connect' && <ToTop />}
     </div>
   );
 }

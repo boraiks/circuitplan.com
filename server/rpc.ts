@@ -1,7 +1,8 @@
 // What CircuitPlan's MCP server answers to one JSON-RPC message, whatever carried it: HTTP at /mcp on
 // the site (mcp.ts), or standard input and output on one's own computer (stdio.ts, run from the
 // repository by mcp/cli.ts). Its tools (tools.ts) look parts up in the verified catalog, check a circuit,
-// lay it out on a breadboard and import a schematic file or a reading of a photo.
+// lay it out on a breadboard, import a schematic file or a reading of a photo, and work out the wires between a
+// board and its modules.
 //
 // Each message is answered on its own and nothing is kept between them. It never calls an AI: a
 // client that reads a photo does so with its own model. Clients of the 2026-07-28 revision say on
@@ -22,11 +23,12 @@ const HOUR = 60 * 60 * 1000;
 
 const SERVER = { name: 'circuitplan', title: 'CircuitPlan', version: pkg.version };
 
-const INSTRUCTIONS = `CircuitPlan turns a schematic into a breadboard layout, step by step, from a catalog of parts whose pinouts were read from the makers' datasheets.
+const INSTRUCTIONS = `CircuitPlan turns a schematic into a breadboard layout, step by step, from a catalog of parts. Chip pinouts were read from the makers' datasheets; a module's pins go by the labels printed on its board.
 Never make up a part's pins: find_part gives them. From a photo or screenshot of a schematic, read it into import_schematic's "reading"; a schematic file goes to
 import_schematic as it is. Then check_circuit: ask the user its questions, and tell them about every issue, doubt, danger and warning, and what was not checked. When nothing
 is left to fix, plan_breadboard gives the holes, the build steps and a circuitplan.com link to the 3D build: give the user the link. Ask the user first whether row a or
-row j is at the top of their breadboard, held so that its numbers grow from left to right, for its "lettering".`;
+row j is at the top of their breadboard, held so that its numbers grow from left to right, for its "lettering".
+For a user who has a microcontroller board and modules but no schematic, connect_parts works out the wires.`;
 
 export interface RpcOptions {
   library: () => Promise<Library>;
