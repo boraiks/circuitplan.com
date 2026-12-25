@@ -1,0 +1,124 @@
+{
+  "id": "DS3231",
+  "kind": "ic",
+  "description": "Real-time clock module with 6 pins, ZS-042 type",
+  "manufacturer": "several makers",
+  "partNumber": "DS3231",
+  "printedAs": ["ZS-042", "DS3231 RTC", "RTC DS3231", "DS3231 module"],
+  "note": "You can leave 32K and SQW without a wire.",
+  "usual": true,
+  "family": "module",
+  "module": {
+    "does": "Keeps the time and the date.",
+    "words": "clock rtc real time real-time date calendar alarm i2c iic at24c32",
+    "tell": ["It may charge its battery: fit a rechargeable LIR2032, not a CR2032."],
+    "connect": [["SDA", "SCL"]],
+    "feed": 3.3,
+    "facts": "seller-guide",
+    "others": true,
+    "look": "Look on both sides.",
+    "sets": [
+      {
+        "id": "32k-sqw-scl-sda-vcc-gnd",
+        "labels": { "32K": "32K", "SQW": "SQW", "SCL": "SCL", "SDA": "SDA", "VCC": "VCC", "GND": "GND" },
+        "seen": [
+          {
+            "by": "ProtoSupplies",
+            "url": "https://protosupplies.com/product/ds3231s-module/",
+            "seen": "A blue board, the side with the chips: 32K, SQW, SCL, SDA, VCC and GND, all six readable"
+          },
+          {
+            "by": "ShillehTek",
+            "url": "https://shillehtek.com/products/ds3231-at24c32-iic-module-precision-rtc-module-with-cr2032-battery",
+            "seen": "A board marked ZS-042, the side with the chips: the same six labels readable"
+          },
+          {
+            "by": "Envistia",
+            "url": "https://envistiamall.com/products/ds3231-at24c32-rtc-real-time-clock-module",
+            "seen": "A board marked MH, the side with the battery: the same six labels readable"
+          },
+          {
+            "by": "Robocraze",
+            "url": "https://robocraze.com/products/ds3231-real-time-clock-memory-module",
+            "seen": "A board marked MH, the side with the battery: the same six labels readable"
+          },
+          {
+            "by": "OpenELAB",
+            "url": "https://openelab.io/products/real-time-clock",
+            "seen": "A board marked MH, the side with the chips: the same six labels readable"
+          },
+          {
+            "by": "Last Minute Engineers",
+            "url": "https://lastminuteengineers.com/ds3231-rtc-arduino-tutorial/",
+            "seen": "A board marked MH, the side with the chips: the same six labels readable"
+          },
+          {
+            "by": "Random Nerd Tutorials",
+            "url": "https://randomnerdtutorials.com/esp32-ds3231-real-time-clock-arduino/",
+            "seen": "An HW-084 board, the side with the chips: the same six labels readable"
+          },
+          {
+            "by": "Components101",
+            "url": "https://components101.com/modules/ds3231-rtc-module-pinout-circuit-datasheet",
+            "seen": "A board marked MH, both sides: the same six labels readable"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 6,
+    "board": {
+      "across": 22,
+      "deep": 38,
+      "header": "angled",
+      "holes": [
+        { "x": 2.3, "y": 2.3, "across": 2.2, "ring": "metal" },
+        { "x": 19.7, "y": 2.3, "across": 2.2, "ring": "metal" },
+        { "x": 2.3, "y": 30.2, "across": 2.2, "ring": "metal" },
+        { "x": 19.7, "y": 30.2, "across": 2.2, "ring": "metal" }
+      ],
+      "print": [
+        { "draw": "pads", "x": 11, "y": 2.1, "across": 9.3, "deep": 1.7, "count": 4 },
+        { "draw": "frame", "x": 11, "y": 2.1, "across": 10.6, "deep": 2.7 }
+      ],
+      "holds": [
+        { "shape": "cell", "x": 11, "y": 16.6, "across": 21.6, "high": 5.2 }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "32K", "type": "output", "optional": true, "drive": "supply", "labels": ["32K"] },
+    { "name": "SQW", "type": "output", "optional": true, "drive": "supply", "labels": ["SQW"] },
+    { "name": "SCL", "type": "input", "i2c": "clock", "drive": "supply", "labels": ["SCL"] },
+    { "name": "SDA", "type": "input-output", "i2c": "data", "drive": "supply", "labels": ["SDA"] },
+    { "name": "VCC", "type": "supply", "labels": ["VCC"] },
+    { "name": "GND", "type": "ground", "labels": ["GND"] }
+  ],
+  "limits": { "supplyVolts": { "min": 3.3, "max": 5 }, "absoluteMaxSupplyVolts": 5.5 },
+  "source": {
+    "title": "DS3231S real-time clock module",
+    "document": "ProtoSupplies' page on the board it sells",
+    "revision": "web page, read 24 December 2026",
+    "url": "https://protosupplies.com/product/ds3231s-module/",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "VCC = supply, GND = ground, SDA = data, SCL = clock, SQW = square wave or alarm out, 32K = 32 kHz out. Four holes at its other end repeat SCL, SDA, VCC and GND. The small board for a Raspberry Pi (+, D, C, NC, -) is another kind: only one publisher shows all its labels, so it is no set here",
+    "needsReference": "SDA and SCL are all it needs besides power; 32K and SQW are not needed to tell the time (both readings). Every page allows 3.3 V. Its address, 0x68, is in the second reading alone, so it is not entered",
+    "openPinsReference": "SQW and 32K are not needed to tell the time",
+    "limitsReference": "Every page that gives a supply allows 3.3 V, and all but one 5 V too, with 5.5 V the most: OpenELAB alone gives 3.3 V and no more, ProtoSupplies, Last Minute Engineers and Components101 2.3 to 5.5 V, Envistia 3.3 to 5.5 V, Robocraze 3.3 to 5.5 V and 2.7 to 5.5 V, and Random Nerd Tutorials 3.3 or 5 V. SDA, SCL, SQW and 32K are pulled up to VCC by 4.7K (ProtoSupplies), so on a 3.3 V board, power it from 3.3 V. It has a charging circuit made for a rechargeable LIR2032: with a non-rechargeable CR2032 its resistor must come off first (ProtoSupplies, Last Minute Engineers, Random Nerd Tutorials), or the battery may leak or explode (Last Minute Engineers). The other pages do not speak of it, and a board can have had that resistor taken off, so the step says it may charge. Components101: above 5 V may damage it",
+    "packageReference": "ProtoSupplies' and Envistia's pages on the board give 38 x 22 mm, OpenELAB's 34 x 23 mm. The battery holder and its height are estimated. Drawn with the battery up"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read once: every label on the photos named in module, enlarged where needed, and the supply, the pull-ups and the charging circuit in the text of the guides."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read again from photos and pages by another AI model that had not seen the first reading. 32K, SQW, SCL, SDA, VCC and GND were the same on all eight publishers named in module. No supply range is allowed by every page, so the one given before was taken out."
+    }
+  ]
+}

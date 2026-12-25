@@ -1,8 +1,9 @@
 // What each pin of a part is joined to, in words, so that the student can compare it with the
 // schematic on paper.
 
-import { isBox } from './catalog.ts';
+import { afterRef, isBox, labelOn, labelsPicked, pinSaid } from './catalog.ts';
 import type { Catalog } from './catalog.ts';
+import { isLoose } from './module-board.ts';
 import { leftOpen, SAME_ENDS } from './circuit.ts';
 import type { Circuit } from './circuit.ts';
 import { voltsName } from './edit.ts';
@@ -40,7 +41,10 @@ function pinName(c: Circuit, catalog: Catalog, pin: string): string {
   const [ref, name] = split(pin);
   const part = c.parts.find((p) => p.ref === ref);
   if (part?.kind !== 'ic') return LEG[name] ?? (name === '+' ? 'plus leg' : name === '-' ? 'minus leg' : `leg ${name}`);
-  const family = part.part ? catalog.entry(part.part)?.family : undefined;
+  const entry = part.part ? catalog.entry(part.part) : undefined;
+  // By what is printed at it on the student's board.
+  if (entry?.module) return isLoose(entry.pins.find((p) => p.name === name)?.end) && labelsPicked(entry, part.labels) && entry.pins.find((p) => p.name === name)!.end !== 'plug' ? pinSaid(entry, entry.pins.find((p) => p.name === name)!, part.labels) : afterRef(labelOn(entry, name, part.labels));
+  const family = entry?.family;
   if (family === 'buzzer') return name === '+' ? 'plus leg' : 'minus leg';
   if (family === 'dipswitch') return `pin ${name}`;
   return (family && DEVICE_LEG[family]?.[name]) ?? name;
@@ -80,8 +84,8 @@ export function pinsInWords(c: Circuit, catalog: Catalog, pins: string[]): PinWo
     const [ref] = split(pin);
     const part = c.parts.find((p) => p.ref === ref);
     const entry = part?.part ? catalog.entry(part.part) : undefined;
-    // Only boxes have their pin numbers on a schematic.
-    const number = !isBox(entry) ? undefined : entry?.pins.find((p) => `${ref}.${p.name}` === pin)?.number;
+    // Only boxes have their pin numbers on a schematic, and a module's pins have none.
+    const number = !isBox(entry) || entry?.module ? undefined : entry?.pins.find((p) => `${ref}.${p.name}` === pin)?.number;
     const net = c.nets.find((n) => n.pins.includes(pin));
     const supply = c.supplies.find((s) => s.net === net?.name);
     const named = (c.terminals ?? []).filter((t) => (net ? net.pins.includes(t.pin) : t.pin === pin)).map((t) => t.name);

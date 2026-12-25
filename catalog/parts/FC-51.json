@@ -1,0 +1,102 @@
+{
+  "id": "FC-51",
+  "kind": "ic",
+  "description": "Infrared obstacle sensor module, FC-51 type",
+  "manufacturer": "several makers",
+  "partNumber": "IR obstacle sensor",
+  "printedAs": ["FC-51"],
+  "note": "Try it first: see what OUT does when something is near.",
+  "family": "module",
+  "module": {
+    "does": "Tells when something is close in front of it, by infrared light.",
+    "words": "ir obstacle avoidance proximity line robot detector",
+    "connect": [["OUT"]],
+    "facts": "seller-guide",
+    "others": true,
+    "sets": [
+      {
+        "id": "vcc-gnd-out",
+        "labels": { "VCC": "VCC", "GND": "GND", "OUT": "OUT" },
+        "seen": [
+          {
+            "by": "SunFounder",
+            "url": "https://docs.sunfounder.com/projects/umsk/en/latest/01_components_basic/08-component_ir_obstacle.html",
+            "seen": "A blue MH-B board, the front from above: VCC, GND and OUT, all three clear"
+          },
+          {
+            "by": "Microcontrollers Lab",
+            "url": "https://microcontrollerslab.com/infrared-sensor-interfacing-arduino/",
+            "seen": "A blue board, two photos of the front: the same three labels clear"
+          },
+          {
+            "by": "ShillehTek",
+            "url": "https://shillehtek.com/products/ir-infrared-obstacle-avoidance-sensor-module-for-arduino-robot",
+            "seen": "Blue boards, marked MH-B and FC-51: the same three labels readable"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 3,
+    "board": {
+      "across": 14,
+      "deep": 33,
+      "header": "angled",
+      "holes": [
+        { "x": 7, "y": 23.6, "across": 3, "ring": "metal" }
+      ],
+      "print": [
+        { "draw": "frame", "x": 3.6, "y": 3, "across": 5.2, "deep": 2.7 },
+        { "draw": "frame", "x": 10.4, "y": 3, "across": 5.2, "deep": 2.7 }
+      ],
+      "holds": [
+        { "shape": "led", "x": 3.6, "y": 3, "across": 5, "deep": 8.6, "high": 5, "tone": "clear" },
+        { "shape": "led", "x": 10.4, "y": 3, "across": 5, "deep": 8.6, "high": 5, "tone": "dark" },
+        { "shape": "trimmer", "x": 10, "y": 15.4, "across": 6.6, "deep": 6.6, "high": 4.8, "tone": "blue", "dial": "white" },
+        { "shape": "chip", "x": 3.6, "y": 15.4, "across": 4.9, "deep": 3.9, "high": 1.6, "legs": 8, "text": "LM393" },
+        { "shape": "smd", "x": 2.2, "y": 9, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 4.6, "y": 9, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 7, "y": 9, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 9.4, "y": 9, "across": 1.25, "deep": 2, "high": 0.8, "tone": "tan" },
+        { "shape": "smd", "x": 11.8, "y": 9, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 3.6, "y": 20.4, "across": 2, "deep": 1.25, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 10.4, "y": 20.8, "across": 2, "deep": 1.25, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 2.2, "y": 24.4, "across": 1.25, "deep": 2, "high": 0.8, "tone": "amber" },
+        { "shape": "smd", "x": 11.8, "y": 24.4, "across": 1.25, "deep": 2, "high": 0.8, "tone": "amber" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "VCC", "type": "supply", "labels": ["VCC"] },
+    { "name": "GND", "type": "ground", "labels": ["GND"] },
+    { "name": "OUT", "type": "output", "drive": "supply", "labels": ["OUT"], "needs": "digital-in" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3.3, "max": 5 }
+  },
+  "source": {
+    "title": "IR Obstacle Avoidance Sensor Module",
+    "document": "SunFounder's page on the board in its sensor kit",
+    "revision": "web page, read 24 December 2026",
+    "url": "https://docs.sunfounder.com/projects/umsk/en/latest/01_components_basic/08-component_ir_obstacle.html",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "VCC = supply, GND = ground, OUT = digital output. Many boards carry another name than FC-51, such as MH-B. The KY-032, sold under the same words, is another module: it prints GND, +, OUT and EN",
+    "needsReference": "OUT is a digital output (both readings)",
+    "limitsReference": "Supply 3.3 to 5 V (SunFounder, Microcontrollers Lab); ShillehTek gives none. OUT is low when something is in front (all three), though Microcontrollers Lab also says once that the output of its comparator goes high then. So nothing is said of what it does. None says how high OUT goes, so it is listed as going by the supply, to be safe: on a 3.3 V board, power it from 3.3 V",
+    "packageReference": "Measured on SunFounder's photo of the board from above, by its pins 2.54 mm apart, so estimated: about 14 x 33 mm. The parts on it by the same photo, their heights by eye. The pins are bent over and stick out past the edge"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read once: every label on the photos named in module, enlarged where needed, and the supply range and the output in the text of the guides."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read again from the pages named in module by another AI model that had not seen the first reading. VCC, GND and OUT were the same on all three pages, and so were 3.3 to 5 V where a supply is given and OUT going low when something is in front."
+    }
+  ]
+}

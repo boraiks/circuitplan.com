@@ -2,6 +2,7 @@
 // so this picks one that is easy to see and to reach: past the end of the circuit, with two leads
 // in the same pair of rails a few holes apart.
 
+import { boxOf } from './beside.ts';
 import { nearBreak, railColumn, railColumns, railHalf, railHole, railSide } from './board.ts';
 import type { Half, Point, RailHole, RailName } from './board.ts';
 import type { Placement, SupplyLead } from './place.ts';
@@ -50,6 +51,9 @@ export function leadEnds(placement: Placement, bench: readonly SupplyLead[], bat
   for (const part of placement.parts) part.legs.forEach((l) => note(l.hole));
   for (const ic of placement.ics) ic.pins.forEach((p) => note(p.hole));
   const next = Math.max(0, ...used) + PAST;
+  // A lead goes out over the edge of the breadboard, where a module may lie.
+  const modules = placement.beside.filter((b) => b.lies.side !== 'left').map((b) => ({ half: b.lies.side === 'above' ? 'top' : 'bottom', box: boxOf(b.package, b.lies) }));
+  const clear = (half: Half) => (col: number) => !modules.some((m) => m.half === half && col > m.box.minX - PAST && col < m.box.maxX + PAST);
   const reach = new Map(supplies.map((s) => [s.rail, reachOf(placement, s.rail)]));
 
   // The columns of the leads in one half: the first free one past the circuit, then one every APART.
@@ -67,8 +71,9 @@ export function leadEnds(placement: Placement, bench: readonly SupplyLead[], bat
       }
       return [row];
     });
+    const open = rows.filter((row) => row.every(clear(half)));
     const room = (row: number[]) => Math.min(...row.flatMap((c) => wired[half].map((w) => Math.abs(w - c))), columns.length);
-    return rows.find((row) => row[0] >= next) ?? rows.reduce((a, b) => (room(b) >= room(a) ? b : a), free.slice(0, leads.length));
+    return open.find((row) => row[0] >= next) ?? rows.find((row) => row[0] >= next) ?? rows.reduce((a, b) => (room(b) >= room(a) ? b : a), free.slice(0, leads.length));
   };
 
   // Plus, then ground, then minus, from left to right.

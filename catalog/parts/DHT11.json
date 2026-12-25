@@ -1,0 +1,94 @@
+{
+  "id": "DHT11",
+  "kind": "ic",
+  "description": "Temperature and humidity sensor module with 3 pins, DHT11 type",
+  "manufacturer": "several makers",
+  "partNumber": "DHT11",
+  "printedAs": ["DHT11 module"],
+  "note": "Wait a second or more between readings.",
+  "family": "module",
+  "module": {
+    "does": "Measures how warm and how humid the air is.",
+    "words": "temperature humidity weather climate heat dht",
+    "connect": [["out"]],
+    "facts": "seller-guide",
+    "others": true,
+    "sets": [
+      {
+        "id": "plus-out-minus",
+        "labels": { "+": "+", "out": "out", "-": "-" },
+        "seen": [
+          {
+            "by": "Last Minute Engineers",
+            "url": "https://lastminuteengineers.com/dht11-module-arduino-tutorial/",
+            "seen": "The front and the back of a board: +, out and - on both"
+          },
+          {
+            "by": "SunFounder",
+            "url": "https://docs.sunfounder.com/projects/vincent-kit/en/latest/components/component_humiture_module.html",
+            "seen": "The front from above: the same three labels clear"
+          },
+          {
+            "by": "Components101",
+            "url": "https://components101.com/sensors/dht11-temperature-sensor",
+            "seen": "The photo of a board inside the pinout picture: the same three labels on the board itself"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 3,
+    "board": {
+      "across": 13,
+      "deep": 28,
+      "colour": "black",
+      "header": "angled",
+      "holes": [
+        { "x": 6.5, "y": 20.5, "across": 2.6, "ring": "metal" }
+      ],
+      "print": [
+        { "draw": "frame", "x": 6.5, "y": 17.3, "across": 11.6, "deep": 2.7 },
+        { "draw": "pads", "x": 6.5, "y": 17.3, "across": 9.3, "deep": 1.7, "count": 4 }
+      ],
+      "holds": [
+        { "shape": "grille", "x": 6.5, "y": 8, "across": 12.3, "deep": 15.7, "high": 5.5, "tone": "sky" },
+        { "shape": "smd", "x": 1.8, "y": 6, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark", "under": true },
+        { "shape": "smd", "x": 11.2, "y": 6, "across": 1.25, "deep": 2, "high": 0.8, "tone": "tan", "under": true }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "+", "type": "supply", "labels": ["+"] },
+    { "name": "out", "type": "input-output", "drive": "supply", "labels": ["out"], "also": ["DATA", "DOUT", "DAT", "S"], "needs": "digital" },
+    { "name": "-", "type": "ground", "labels": ["-"] }
+  ],
+  "limits": {
+    "supplyVolts": { "max": 5 }
+  },
+  "source": {
+    "title": "DHT11 Humidity and Temp Sensor Module",
+    "document": "ProtoSupplies' page on the board it sells",
+    "revision": "web page, read 24 December 2026",
+    "url": "https://protosupplies.com/product/dht11-humidity-and-temp-sensor-module/",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "+ = supply, out = data, - = ground. A blue board prints VCC, DATA and GND, as on the page named here (ProtoSupplies): the second reading saw all three whole from that publisher only, so it is not entered. The board of many 37 in 1 kits prints only S and - and nothing at its middle pin (SunFounder, arduinomodules.info), so no step could name that pin: it is not entered, and its owner picks Other. Nor are two other sets, shown by one publisher each: DOUT, GND, VCC (OpenELAB) and S, V, G (Keyestudio Ks0034)",
+    "needsReference": "One data wire that both ends drive: single-wire and bi-directional (SunFounder), digital on every page of the second reading. So it is listed as in and out, and a pin that can only read is no pin for it",
+    "alsoReference": "Other boards print DATA (the page named here), DOUT (openelab.io/products/dht11-temperature-humidity-sensor) or S (wiki.keyestudio.com/Ks0034_keyestudio_DHT11_Temperature_and_Humidity_Sensor) at the data pin, and SunFounder's second photo reads DAT, its last letter hidden (docs.sunfounder.com/projects/umsk, 19-component_dht11). Schematics may too",
+    "limitsReference": "5 V at most, which every page allows. They do not agree on the least: SunFounder, ProtoSupplies, Last Minute Engineers and arduinomodules.info say 3.3 V, Components101 3.5 V, and Keyestudio names only 5 V for its own board, so none is given. The data line rests at the supply through a resistor on the board, so on a 3.3 V board, power it from 3.3 V. That resistor is on the board on every page that speaks of it (10k in Last Minute Engineers, 1k in arduinomodules.info), so no step asks for one. Read it no faster than once a second (ProtoSupplies, Last Minute Engineers)",
+    "packageReference": "The board measured on Last Minute Engineers' photo of its front, by its pins 2.54 mm apart, so estimated: about 13 x 28 mm. What is on it by the same photo and the one of its back, the heights by eye. Drawn as the long black board that has these labels"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read once: every label on the photos named in module, enlarged where needed, and the supply range, the data line and the time between readings in the text of the guides."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read again from photos and pages by another AI model that had not seen the first reading. +, out and - were the same on all three publishers named in module. VCC, DATA and GND were whole on one publisher only, so that set was taken out. The pages do not agree on the least supply, so only the most is given."
+    }
+  ]
+}

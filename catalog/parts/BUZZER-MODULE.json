@@ -1,0 +1,101 @@
+{
+  "id": "BUZZER-MODULE",
+  "kind": "ic",
+  "description": "Buzzer module with 3 pins",
+  "manufacturer": "several makers",
+  "partNumber": "Buzzer module",
+  "printedAs": ["Active buzzer module", "Passive buzzer module"],
+  "note": "If it gives no steady beep, send it a changing signal.",
+  "family": "module",
+  "module": {
+    "does": "Beeps or plays tones.",
+    "words": "buzzer beep beeper alarm sound tone piezo active passive ky-012 ky-006 mh-fmd",
+    "tell": ["A board marked low level sounds while I/O is low."],
+    "connect": [["I/O"]],
+    "facts": "seller-guide",
+    "others": true,
+    "sets": [
+      {
+        "id": "gnd-io-vcc",
+        "labels": { "GND": "GND", "I/O": "I/O", "VCC": "VCC" },
+        "seen": [
+          {
+            "by": "ProtoSupplies",
+            "url": "https://protosupplies.com/product/buzzer-alarm-with-driver-module/",
+            "seen": "A blue board from above: GND, I/O and VCC, all three clear, and High Level"
+          },
+          {
+            "by": "QuartzComponents",
+            "url": "https://quartzcomponents.com/products/active-buzzer-module",
+            "seen": "Two blue boards with the same print, this one sold as active and one as passive (quartzcomponents.com/products/passive-buzzer-module): the same three labels"
+          },
+          {
+            "by": "Robocraze",
+            "url": "https://robocraze.com/products/passive-buzzer-module",
+            "seen": "A blue board, sold as passive: the same three labels"
+          },
+          {
+            "by": "SunFounder",
+            "url": "https://docs.sunfounder.com/projects/umsk/en/latest/01_components_basic/32-component_buzzer.html",
+            "seen": "A blue board, passive by its page: the same three labels"
+          },
+          {
+            "by": "OpenELAB",
+            "url": "https://openelab.io/products/activebuzzermodule",
+            "seen": "Two blue boards, sold as active: the same three labels on both"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 3,
+    "board": {
+      "across": 13,
+      "deep": 32,
+      "header": "angled",
+      "holes": [
+        { "x": 6.5, "y": 17.6, "across": 3, "ring": "metal" }
+      ],
+      "print": [
+        { "draw": "ring", "x": 6.5, "y": 6.7, "across": 12.7 }
+      ],
+      "holds": [
+        { "shape": "buzzer", "x": 6.5, "y": 6.7, "across": 12, "high": 9.5, "tone": "dark" },
+        { "shape": "chip", "x": 4, "y": 23, "across": 2.9, "deep": 1.4, "high": 1.1, "legs": 3 },
+        { "shape": "smd", "x": 9.2, "y": 22.8, "across": 2, "deep": 1.25, "high": 0.6, "tone": "dark" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "GND", "type": "ground", "labels": ["GND"] },
+    { "name": "I/O", "type": "input", "maxVolts": 5, "labels": ["I/O"], "also": ["IO", "S", "SIG"], "needs": "digital-out" },
+    { "name": "VCC", "type": "supply", "labels": ["VCC"] }
+  ],
+  "limits": { "supplyVolts": { "max": 5 } },
+  "source": {
+    "title": "Buzzer alarm with driver module",
+    "document": "ProtoSupplies' page on the board it sells",
+    "revision": "web page, read 25 December 2026",
+    "url": "https://protosupplies.com/product/buzzer-alarm-with-driver-module/",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "VCC = supply, GND = ground, I/O = its input. Nothing on the board tells an active buzzer, which beeps by itself, from a passive one, which needs a changing signal: the same board is sold as both (both readings), and the sticker on some tells nothing where it is missing. So nothing here goes by the kind. Some boards sound while I/O is high and some while it is low, which is printed on them. The black boards that print S and - and nothing at the middle pin are not entered: a passive one needs a resistor before it (ProtoSupplies), and they can not be told apart. Nor are S, + and - (Keyestudio) and S, V and G (OpenELAB), one publisher each",
+    "needsReference": "I/O is a signal the board sends: a steady one for an active buzzer, a changing one for a passive one (both readings). Any pin that sends a signal is given",
+    "alsoReference": "Black boards print S at the input (ProtoSupplies, arduinomodules.info), and schematics may print that, IO or SIG",
+    "limitsReference": "Only the most is given here: all that give a supply take 5 V, but they do not agree on the least. 3.3 to 5 V in ProtoSupplies, Robocraze, OpenELAB and QuartzComponents for the active one, 4 to 8 V in QuartzComponents for the passive one. About 25 mA (ProtoSupplies)",
+    "packageReference": "ProtoSupplies' page on the board gives 32 x 13 mm, and QuartzComponents' 32 x 12 mm. What stands on it by ProtoSupplies' photo, the heights by eye"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read once: every label on the photos of the pages named in module, enlarged where needed, and the supply, the signal and the kind of buzzer in their text."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. GND, I/O and VCC were the same on all five publishers named in module, on boards sold as active and as passive."
+    }
+  ]
+}

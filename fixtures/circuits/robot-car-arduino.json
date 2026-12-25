@@ -1,0 +1,41 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "Robot car",
+  "supplies": [],
+  "parts": [
+    { "ref": "U1", "kind": "ic", "part": "ARDUINO-UNO" },
+    { "ref": "U2", "kind": "ic", "part": "L9110S", "labels": "b-1a-b-2a" },
+    { "ref": "U3", "kind": "ic", "part": "HC-SR04" },
+    { "ref": "M1", "kind": "ic", "part": "TT-MOTOR" },
+    { "ref": "M2", "kind": "ic", "part": "TT-MOTOR" },
+    { "ref": "M3", "kind": "ic", "part": "SG90", "labels": "brown-red-orange" },
+    { "ref": "BT1", "kind": "battery", "value": "6V" }
+  ],
+  "nets": [
+    { "name": "5V", "pins": ["U1.5V", "U3.VCC", "M3.VCC"] },
+    { "name": "AIN1", "pins": ["U1.D5", "U2.A-1A"] },
+    { "name": "AIN2", "pins": ["U1.D6", "U2.A-1B"] },
+    { "name": "BIN1", "pins": ["U1.D9", "U2.B-1A"] },
+    { "name": "BIN2", "pins": ["U1.D10", "U2.B-1B"] },
+    { "name": "PWM", "pins": ["U1.D3", "M3.PWM"] },
+    { "name": "TRIG", "pins": ["U1.D11", "U3.Trig"] },
+    { "name": "ECHO", "pins": ["U1.D12", "U3.Echo"] },
+    { "name": "A1", "pins": ["U2.MOTOR A 1", "M1.1"] },
+    { "name": "A2", "pins": ["U2.MOTOR A 2", "M1.2"] },
+    { "name": "B1", "pins": ["U2.MOTOR B 1", "M2.1"] },
+    { "name": "B2", "pins": ["U2.MOTOR B 2", "M2.2"] },
+    { "name": "VM", "pins": ["BT1.+", "U2.VCC"] },
+    { "name": "GND", "pins": ["BT1.-", "U1.GND", "U2.GND", "U3.GND", "M3.GND"] }
+  ],
+  "layout": {
+    "parts": {
+      "U1": { "x": 200, "y": 340 },
+      "U2": { "x": 580, "y": 200 },
+      "U3": { "x": 580, "y": 520 },
+      "M1": { "x": 880, "y": 100 },
+      "M2": { "x": 880, "y": 300 },
+      "M3": { "x": 880, "y": 520 },
+      "BT1": { "x": 580, "y": 700 }
+    }
+  }
+}

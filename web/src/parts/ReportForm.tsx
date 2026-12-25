@@ -2,6 +2,7 @@
 // opens it as a ready-filled issue on GitHub and sends it there.
 
 import { useState } from 'react';
+import { atPage } from '../../../core/src/catalog.ts';
 import { SOURCE_URL, TO_GITHUB } from '../Footer.tsx';
 import { copyText } from '../read/clipboard.ts';
 import type { LibraryItem, LibraryLeg } from './library.ts';
@@ -18,13 +19,13 @@ export function ReportForm({ item, leg, onClose }: { item: LibraryItem; leg?: Li
   const kinds = KINDS.filter((k) => item.chip || k !== 'A voltage limit is wrong');
   const chip = item.chip?.source;
   const basic = item.basic?.source;
-  const source = chip ? `${chip.document}, ${chip.revision}, page ${chip.pinoutPage}` : basic ? `${basic.maker} ${basic.document}, ${basic.revision}, page ${basic.page}` : '';
-  const legName = leg && (item.chip ? `pin ${leg.number}, ${leg.name}${leg.alias ? ` (${leg.alias})` : ''}` : leg.name);
+  const source = chip ? `${chip.document}, ${chip.revision}${atPage(chip.pinoutPage)}` : basic ? `${basic.maker} ${basic.document}, ${basic.revision}, page ${basic.page}` : '';
+  const legName = leg && (item.chip ? `pin ${item.chip.module ? '' : `${leg.number}, `}${leg.name}${leg.alias ? ` (${leg.alias})` : ''}` : leg.name);
   const report = [
     `Part: ${item.name}${item.chip ? ` (${item.chip.manufacturer})` : ''}`,
     `Problem: ${kind}`,
     ...(legName && kind === KINDS[0] ? [`Leg: ${legName}`] : []),
-    ...(source ? [`Datasheet used: ${source}`] : []),
+    ...(source ? [`${item.chip?.module ? 'Guide' : 'Datasheet'} used: ${source}`] : []),
     '',
     text.trim(),
   ].join('\n');

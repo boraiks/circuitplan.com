@@ -1,0 +1,20 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "IR obstacle sensor on D7",
+  "supplies": [],
+  "parts": [
+    { "ref": "U1", "kind": "ic", "part": "ARDUINO-UNO" },
+    { "ref": "U2", "kind": "ic", "part": "FC-51", "labels": "vcc-gnd-out" }
+  ],
+  "nets": [
+    { "name": "5V", "pins": ["U1.5V", "U2.VCC"] },
+    { "name": "NEAR", "pins": ["U2.OUT", "U1.D7"] },
+    { "name": "GND", "pins": ["U2.GND", "U1.GND"] }
+  ],
+  "layout": {
+    "parts": {
+      "U1": { "x": 320, "y": 200 },
+      "U2": { "x": 70, "y": 200 }
+    }
+  }
+}

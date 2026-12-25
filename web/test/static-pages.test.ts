@@ -25,7 +25,8 @@ const SERVED = new Set(['', ...readdirSync(new URL('../public/', import.meta.url
 const linksIn = (html: string) => [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, '&'));
 
 test('every part and every example has a page of its own, at an address no other page has', () => {
-  const catalogParts = loadCatalogEntries().length;
+  const usable = createCatalog(loadCatalogEntries(), { minReviews: 2 });
+  const catalogParts = usable.entries().length;
   const basics = JSON.parse(repoFile('catalog/basics.json')).length;
   const paths = pages.map((p) => p.path);
   assert.equal(new Set(paths).size, paths.length);
@@ -36,6 +37,11 @@ test('every part and every example has a page of its own, at an address no other
   );
   for (const p of paths) assert.match(p, /^((parts|examples)(\/[a-z0-9]+(-[a-z0-9]+)*)?|schematic-checker)$/, p);
   assert.ok(paths.includes('schematic-checker'));
+  // A part that waits for its second reading has none, and is named on no page.
+  assert.deepEqual(usable.awaitingReview(), ['MQ-2', 'SOIL-MOISTURE']);
+  for (const id of ['ky-026', 'dht11', 'ds3231', 'lcd1602-i2c', 'line-sensor', 'mpu-6050', 'oled-ssd1306', 'tm1637', 'ttp223']) assert.ok(paths.includes(`parts/${id}`), id);
+  for (const id of ['mq-2', 'soil-moisture']) assert.ok(!paths.includes(`parts/${id}`) && !sitemap.includes(id), id);
+  for (const p of pages) assert.doesNotMatch(p.html, /\bMQ-2\b|soil moisture/i, p.path);
 });
 
 test('the schematic checker page links each circuit with a mistake, as a circuit someone shared', async () => {
@@ -141,9 +147,21 @@ test('every link from one page to another lands on a page, and the sitemap lists
 
 test('the parts list names every part and how many there are', () => {
   const html = page('parts');
-  const count = pages.filter((p) => p.path.startsWith('parts/')).length;
-  assert.ok(plain(html).includes(`${count} in all`));
+  const modules = createCatalog(loadCatalogEntries(), { minReviews: 2 }).entries().filter((e) => e.module).length;
+  const count = pages.filter((p) => p.path.startsWith('parts/')).length - modules;
+  assert.ok(plain(html).includes(`${count} parts and ${modules} module`));
   for (const p of pages.filter((x) => x.path.startsWith('parts/'))) assert.ok(html.includes(`href="/${p.path}"`), p.path);
+});
+
+test('the README, the About page and llms.txt say how many modules there are', () => {
+  const modules = createCatalog(loadCatalogEntries(), { minReviews: 2 }).entries().filter((e) => e.module).length;
+  for (const file of ['README.md', 'web/public/about.html', 'web/public/llms.txt']) {
+    for (const said of repoFile(file).match(/\b\d+ modules\b/g) ?? ['none']) assert.equal(said, `${modules} modules`, file);
+  }
+  // In other languages it is said in their own words, in bold.
+  for (const file of readdirSync(new URL('../../docs/translations/', import.meta.url)).filter((f) => /^README\.[\w-]+\.md$/.test(f))) {
+    assert.match(repoFile(`docs/translations/${file}`), new RegExp(`\\*\\*${modules} ?\\D`), file);
+  }
 });
 
 test('every footer links to the sponsor page and our address, and sponsors show only once there are some, from our own files', () => {

@@ -2,6 +2,11 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { mayStayOpen } from '../../../core/src/circuit.ts';
 import type { Circuit } from '../../../core/src/circuit.ts';
 import { askGround, markGround } from '../../../core/src/ask-ground.ts';
+import { askJumpers, giveJumper } from '../../../core/src/ask-jumpers.ts';
+import type { JumperAsk } from '../../../core/src/ask-jumpers.ts';
+import { askLabels, giveLabels } from '../../../core/src/ask-labels.ts';
+import type { LabelsAsk } from '../../../core/src/ask-labels.ts';
+import { OTHER_LABELS } from '../../../core/src/catalog.ts';
 import { askPower, givePower } from '../../../core/src/ask-power.ts';
 import type { PowerAsk, PowerChoice } from '../../../core/src/ask-power.ts';
 import { electricalChecks } from '../../../core/src/checks.ts';
@@ -181,8 +186,14 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     return askPower(circuit, catalog, { wires, refs: unsure?.refs });
   }, [circuit, compare, bare.map((d) => d.name).join(), unsure]);
   const ground = useMemo(() => (compare && !unsure?.ground ? askGround(circuit, catalog) : undefined), [circuit, compare, unsure]);
+  // Which labels a module has: about the student's own board, so it is asked of one of our own circuits
+  // and of one someone sent too. That it can't be wired with other ones is said once.
+  const [otherSaid, setOtherSaid] = useState<string[]>([]);
+  const labels = useMemo(() => askLabels(circuit, catalog).filter((x) => !x.other || !otherSaid.includes(x.ref)), [circuit, otherSaid]);
+  // And where a jumper on it is.
+  const jumpers = useMemo(() => askJumpers(circuit, catalog), [circuit]);
   // A question about what is being built at all comes first.
-  const questions = questionsOf(doubts, { volts, nears, bare }, missing, { ground, power });
+  const questions = questionsOf(doubts, { volts, nears, bare }, missing, { ground, power, labels, jumpers });
   const question: Question | undefined = questions[0];
   const waiting = questions.length > 0 || leftOut.length > 0 || (separate.length > 1 && !both) || adapters.length > 0;
   // The list of missing values, opened from a part's card.
@@ -235,11 +246,12 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     return () => clearTimeout(timer);
   }, [allSame]);
   const nameOf = (g: PartGeo) => {
-    const family = g.part.part ? catalog.entry(g.part.part)?.family : undefined;
+    const entry = g.part.part ? catalog.entry(g.part.part) : undefined;
+    const family = entry?.family;
     const kind = kindInWords(family ?? g.part.kind);
     // A board by its name as people write it, not as the parts list files it: Arduino UNO.
     const board = family === 'controller' && g.part.part ? g.part.part.split('-').map((w) => (/^[A-Z]{4,}$/.test(w) ? w[0] + w.slice(1).toLowerCase() : w)).join(' ') : undefined;
-    const what = g.part.kind === 'led' ? `${g.part.value ?? ''} LED`.trim() : family && !byNumber(family) ? `${g.part.value ?? ''} ${kind}`.trim() : (board ?? g.part.value ?? g.part.part ?? kind);
+    const what = g.part.kind === 'led' ? `${g.part.value ?? ''} LED`.trim() : family && !byNumber(family) ? `${g.part.value ?? ''} ${kind}`.trim() : (board ?? (entry?.module ? entry.partNumber : g.part.value ?? g.part.part ?? kind));
     return `${g.name} (${what})`;
   };
   // Where in the photo to look: at the part whose value is being typed, the one asked about, the one
@@ -445,6 +457,19 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     if (pick) edit(markGround(circuit, pick.pin));
     else onReading?.({ unsure: { ...unsure, ground: true } });
   };
+  const pickLabels = ({ ref }: LabelsAsk, id?: string) => {
+    if (id !== undefined && id !== OTHER_LABELS) setAnswers((n) => n + 1);
+    setOtherSaid(otherSaid.filter((r) => r !== ref));
+    edit(giveLabels(circuit, ref, id));
+  };
+  const passOther = ({ ref }: LabelsAsk) => {
+    setAnswers((n) => n + 1);
+    setOtherSaid([...otherSaid, ref]);
+  };
+  const pickJumper = ({ ref, jumper }: JumperAsk, place: string) => {
+    setAnswers((n) => n + 1);
+    edit(giveJumper(circuit, ref, jumper, place));
+  };
   // A leg with no wire on the schematic either. The part is as it was, so one found the same stays so.
   const openLeg = (pin: string) => edit(leaveOpen(circuit, pin));
   const mayOpen = (ref: string): string[] => {
@@ -615,6 +640,9 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
             onVolts={(v) => (question.kind === 'volts' ? v !== undefined && pickVolts(question.volts, v) : question.kind === 'bare' && giveVolts(question.bare, v))}
             onGround={pickGround}
             onPower={(choice) => question.kind === 'power' && pickPower(question.power, choice)}
+            onLabels={(id) => question.kind === 'labels' && pickLabels(question.labels, id)}
+            onOther={() => question.kind === 'labels' && passOther(question.labels)}
+            onJumper={(place) => question.kind === 'jumper' && pickJumper(question.jumper, place)}
           />
         )}
 

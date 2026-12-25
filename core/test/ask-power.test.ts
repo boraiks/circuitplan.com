@@ -72,7 +72,7 @@ test('only voltages the chip takes are offered', () => {
     const ask = askPower(c, catalog);
     const range = entry.limits?.supplyVolts;
     for (const x of ask?.choices ?? []) {
-      if (range) assert.ok(x.plus - x.minus >= range.min && x.plus - x.minus <= range.max, `${entry.id} ${x.plus}/${x.minus}`);
+      if (range) assert.ok(x.plus - x.minus >= (range.min ?? 0) && x.plus - x.minus <= range.max, `${entry.id} ${x.plus}/${x.minus}`);
       const given = givePower(c, catalog, ask!, x);
       assert.deepEqual(electricalChecks(given, catalog).filter((y) => /^CHIP_(OVER|UNDER|SUPPLY_REV)/.test(y.code)), [], entry.id);
       assert.equal(askPower(given, catalog), undefined, entry.id);

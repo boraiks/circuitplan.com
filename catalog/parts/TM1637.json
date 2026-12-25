@@ -1,0 +1,96 @@
+{
+  "id": "TM1637",
+  "kind": "ic",
+  "description": "4-digit 7-segment display module with 4 pins (TM1637)",
+  "manufacturer": "several makers",
+  "partNumber": "4-digit display",
+  "printedAs": ["TM1637", "TM1637 display", "4 digit display"],
+  "note": "DIO and CLK are not SDA and SCL.",
+  "family": "module",
+  "module": {
+    "does": "Shows four digits, such as the time.",
+    "words": "screen number numbers digit digits 7 segment seven segment led clock time counter score",
+    "tell": ["On most boards the labels are on the back."],
+    "connect": [["CLK", "DIO"]],
+    "facts": "web-guide",
+    "sets": [
+      {
+        "labels": { "CLK": "CLK", "DIO": "DIO", "VCC": "VCC", "GND": "GND" },
+        "seen": [
+          {
+            "by": "ShillehTek",
+            "url": "https://shillehtek.com/products/4-bits-tm1637-red-led-display-module-clock",
+            "seen": "A Catalex board, front and back: CLK, DIO, VCC and GND readable on the back, no names on the front"
+          },
+          {
+            "by": "Robocraze",
+            "url": "https://robocraze.com/products/tm1637-4-digit-7-segment-led-display",
+            "seen": "An HW-069 board and one like it, front and back: the same four labels readable on the back, none seen on the front"
+          },
+          {
+            "by": "Last Minute Engineers",
+            "url": "https://lastminuteengineers.com/tm1637-arduino-tutorial/",
+            "seen": "Front and back: the same four labels readable on both"
+          },
+          {
+            "by": "Random Nerd Tutorials",
+            "url": "https://randomnerdtutorials.com/esp32-tm1637-4-digit-7-segment-display-arduino/",
+            "seen": "Front and back: the same four labels readable on the back, none seen on the front"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 4,
+    "board": {
+      "across": 24,
+      "deep": 42,
+      "header": "angled-under",
+      "hidden": true,
+      "holes": [
+        { "x": 2.3, "y": 2.3, "across": 2.2, "ring": "metal" },
+        { "x": 21.7, "y": 2.3, "across": 2.2, "ring": "metal" },
+        { "x": 2.3, "y": 39.7, "across": 2.2, "ring": "metal" },
+        { "x": 21.7, "y": 39.7, "across": 2.2, "ring": "metal" }
+      ],
+      "holds": [
+        { "shape": "digits", "x": 12, "y": 19.5, "across": 14.2, "deep": 30.2, "high": 7, "count": 4 },
+        { "shape": "chip", "x": 12, "y": 18, "across": 12.8, "deep": 7.5, "high": 2.4, "legs": 20, "under": true }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "CLK", "type": "input", "maxVolts": 5, "labels": ["CLK"], "needs": "digital-out" },
+    { "name": "DIO", "type": "input-output", "drive": "supply", "labels": ["DIO"], "needs": "digital" },
+    { "name": "VCC", "type": "supply", "labels": ["VCC"] },
+    { "name": "GND", "type": "ground", "labels": ["GND"] }
+  ],
+  "limits": {
+    "supplyVolts": { "max": 5 }
+  },
+  "source": {
+    "title": "TM1637 4-digit display with an Arduino",
+    "document": "Last Minute Engineers' guide to the TM1637 display",
+    "revision": "web page, read 24 December 2026",
+    "url": "https://lastminuteengineers.com/tm1637-arduino-tutorial/",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "CLK = clock in, DIO = data in and out on one wire, VCC = supply, GND = ground. It has two signal wires, but DIO is no SDA. Most boards print the names on the back alone. Components101 and Keyestudio show the front alone, with no names to be seen there",
+    "needsReference": "CLK is the clock the board gives and DIO data both ways (first reading), each on a digital pin of the board (second reading, Random Nerd Tutorials and Keyestudio)",
+    "limitsReference": "Every page that names a supply allows 5 V. They do not agree on the least: 3.3 V in Last Minute Engineers and Components101, 3.3 V and 3.7 V on one page of Robocraze, and Keyestudio names only 5 V for its own board, so none is given. More than 5 V can damage it (Components101). It takes about 80 mA with every segment at full brightness (Last Minute Engineers), so VCC goes to a power pin. No page says what DIO is pulled up to, so it is listed as going by the supply, to be safe",
+    "packageReference": "Last Minute Engineers' page on the board gives 42 x 24 mm and 12 mm high. The digits are estimated. Its pins at a short side, so the digits read away from them"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read once: every label on the photos named in module, enlarged where needed, and the supply, the current and what each pin does in the text of the guides."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read again from photos and pages by another AI model that had not seen the first reading. CLK, DIO, VCC and GND were the same on all four publishers named in module. Every page that names a supply allows 5 V, and they do not agree on the least, so only the most is given."
+    }
+  ]
+}

@@ -318,7 +318,7 @@ function BuildBoard({ circuit, shared, placement, steps: laid, wires, onWires, f
   return (
     <main className="main build">
       <section className="panel scene-panel" aria-label="Breadboard">
-        <SceneView placement={placement} steps={steps} index={shown} view={view} pointed={steps[shown].finish && pointed?.step} onPicked={unpoint} rails={rails} lettering={lettering} under={under} passing={running} shot={shot} />
+        <SceneView placement={placement} steps={steps} index={shown} view={view} pointed={steps[shown].finish && pointed} onPicked={unpoint} rails={rails} lettering={lettering} under={under} passing={running} shot={shot} />
         <ShareButton circuit={circuit} />
         {has3D && (
           <div className="views" role="group" aria-label="View">

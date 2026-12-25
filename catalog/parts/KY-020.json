@@ -1,0 +1,94 @@
+{
+  "id": "KY-020",
+  "kind": "ic",
+  "description": "Tilt switch module (KY-020)",
+  "manufacturer": "several makers",
+  "partNumber": "Tilt switch",
+  "printedAs": ["KY-020", "KY-020 module", "Tilt sensor module"],
+  "note": "Try it first: see what S does when you tilt it.",
+  "family": "module",
+  "module": {
+    "does": "Tells when it is tilted.",
+    "words": "tilt ball switch lean angle position sensor ky-020 sw-520d",
+    "tell": ["One pin has no label: it is the supply."],
+    "connect": [["S"]],
+    "facts": "board-maker",
+    "others": true,
+    "blank": true,
+    "sets": [
+      {
+        "id": "s-blank-minus",
+        "labels": { "S": "S", "VCC": "no label", "-": "-" },
+        "seen": [
+          {
+            "by": "Joy-IT",
+            "url": "https://sensorkit.joy-it.net/en/sensors/ky-020",
+            "seen": "A black board from above: S and - at the outer pins, nothing at the third"
+          },
+          {
+            "by": "ProtoSupplies",
+            "url": "https://protosupplies.com/product/tilt-ball-switch-module/",
+            "seen": "A black board from above: the same"
+          },
+          {
+            "by": "QuartzComponents",
+            "url": "https://quartzcomponents.com/products/ky020-tilt-switch-sensor-module",
+            "seen": "A black board, both sides: the same, no print at the pins on the underside"
+          },
+          {
+            "by": "arduinomodules.info",
+            "url": "https://arduinomodules.info/",
+            "seen": "Its page on the KY-020: the same in the first reading; in the second a pin covers part of the S"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 3,
+    "board": {
+      "across": 15,
+      "deep": 19,
+      "colour": "black",
+      "header": "angled",
+      "print": [
+        { "draw": "frame", "x": 2.6, "y": 11.2, "across": 2, "deep": 2.9 }
+      ],
+      "holds": [
+        { "shape": "tube", "x": 7.5, "y": 6, "across": 5, "deep": 9, "high": 5.6, "tone": "metal" },
+        { "shape": "smd", "x": 2.6, "y": 11.2, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "S", "type": "output", "drive": "supply", "labels": ["S"], "also": ["OUT", "DO", "SIG"], "needs": "digital-in" },
+    { "name": "VCC", "type": "supply", "labels": ["no label"], "also": ["+", "V", "+V"] },
+    { "name": "-", "type": "ground", "labels": ["-"], "also": ["GND"] }
+  ],
+  "limits": { "supplyVolts": { "min": 3.3, "max": 5 } },
+  "source": {
+    "title": "KY-020",
+    "document": "Joy-IT's page on the board it makes",
+    "revision": "web page, read 25 December 2026",
+    "url": "https://sensorkit.joy-it.net/en/sensors/ky-020",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "S = signal out, - = ground, and the one pin with no label = supply: ProtoSupplies, arduinomodules.info and Joy-IT all say so, and no page says otherwise (both readings). Other boards print S, + and - (Keyestudio) or S, V and G (OpenELAB), and a blue one with a knob DO, GND and VCC (Robocraze): one publisher each or another kind, so they are no sets here. Which way S goes when tilted is told by one page alone",
+    "needsReference": "S is a digital output (both readings)",
+    "alsoReference": "Other boards print DO at the signal, + or V at the supply and GND at the ground (Robocraze, Keyestudio, OpenELAB)",
+    "limitsReference": "3.3 to 5 V on every page that gives a supply (Joy-IT, ProtoSupplies, arduinomodules.info). S is held up to the supply by a resistor on the board (ProtoSupplies, arduinomodules.info), so on a 3.3 V board, power it from 3.3 V",
+    "packageReference": "Joy-IT's page on the KY-020 gives 19 x 15 mm, and ProtoSupplies' 19 x 16 mm. The parts on it and their heights are estimated"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read once: every label on the photos of four publishers, enlarged where needed, what the pin without one is, and the supply in their text."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. S and -, with nothing at the third pin, were the same on Joy-IT, ProtoSupplies and QuartzComponents. Every page that says what that pin is calls it the supply."
+    }
+  ]
+}

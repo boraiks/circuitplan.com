@@ -105,6 +105,12 @@ export function PartView3D({ item, view, leg, onLeg }: Props) {
     if (crowding > 0) scene.current?.fitLabels(crowding);
   }, [crowding]);
 
+  // A module's are one row under it. Where it is shown small and they would touch, they stand a little
+  // further apart than its pins.
+  const below = item.chip?.module ? spots.filter((s) => s.side === 'down').map((s) => s.x) : [];
+  const middle = below.reduce((sum, x) => sum + x, 0) / below.length;
+  const spread = below.length ? Math.min(Math.max(1, crowding), 2) : 1;
+
   if (failed) return <No3D />;
   return (
     <>
@@ -115,7 +121,7 @@ export function PartView3D({ item, view, leg, onLeg }: Props) {
         // On a narrow screen a long name beside a leg moves inwards rather than off the edge.
         const width = host.current?.clientWidth ?? 0;
         const room = Math.min(width < 420 ? MAX_NAME : Infinity, l.name.length * 8) + 42;
-        const x = s.side === 'left' ? Math.max(s.x, room) : s.side === 'right' ? Math.min(s.x, width - room) : s.x;
+        const x = s.side === 'left' ? Math.max(s.x, room) : s.side === 'right' ? Math.min(s.x, width - room) : s.side === 'down' && spread > 1 ? middle + (s.x - middle) * spread : s.x;
         return (
           <button
             key={s.number}

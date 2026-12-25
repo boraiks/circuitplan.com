@@ -1,0 +1,22 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "DS1302 clock on an Arduino",
+  "supplies": [],
+  "parts": [
+    { "ref": "U1", "kind": "ic", "part": "ARDUINO-UNO" },
+    { "ref": "U2", "kind": "ic", "part": "DS1302", "labels": "vcc-gnd-clk-dat-rst" }
+  ],
+  "nets": [
+    { "name": "5V", "pins": ["U1.5V", "U2.VCC"] },
+    { "name": "CLK", "pins": ["U2.CLK", "U1.D7"] },
+    { "name": "DAT", "pins": ["U2.DAT", "U1.D8"] },
+    { "name": "RST", "pins": ["U2.RST", "U1.D4"] },
+    { "name": "GND", "pins": ["U1.GND", "U2.GND"] }
+  ],
+  "layout": {
+    "parts": {
+      "U1": { "x": 200, "y": 340 },
+      "U2": { "x": 640, "y": 120 }
+    }
+  }
+}

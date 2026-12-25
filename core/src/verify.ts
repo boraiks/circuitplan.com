@@ -5,18 +5,23 @@
 // reach. It does not trust the placer. If it finds nothing, the board built exactly as
 // placed is electrically the circuit that was confirmed on the Check screen. A board beside the
 // breadboard counts too: its sockets are where its maker's drawing has them, and pins it joins
-// inside are one node.
+// inside are one node. So does a module: clear of the breadboard and of everything else on the table,
+// each of its pins by the label printed at it. What goes straight from one part to another, a bare wire into a
+// screw terminal or a plug into its socket, joins those two, and nothing else goes there.
 
-import { socketOf } from './beside.ts';
-import { boardFed, withBoardPower } from './boards.ts';
+import { boardLies, boxOf, markOf, rowOf, socketIn } from './beside.ts';
 import { GENERIC_PINS } from './circuit.ts';
 import type { Circuit } from './circuit.ts';
-import type { Catalog } from './catalog.ts';
+import { labelOn, labelsPicked } from './catalog.ts';
+import type { Catalog, CatalogPin } from './catalog.ts';
 import { bodyOf, coveredHoles, isBeside, pinHole } from './packages.ts';
+import type { BesidePack } from './packages.ts';
 import { MOUNTS } from './mounting.ts';
 import { footprintGap, lineCrosses, partFootprint } from './bodies.ts';
-import { ALL_ROWS, flatLine, halfOf, hole, holeDistance, holeName, holesBetween, inBounds, isRailHoleColumn, pointKey, RAILS, RAIL_BREAK, railEnd, railHole, railSide, rowY } from './board.ts';
+import { ALL_ROWS, BOARD_EDGE, boardEnds, flatLine, halfOf, hole, holeDistance, holeName, holesBetween, inBounds, isRailHoleColumn, pointKey, RAILS, RAIL_BREAK, railEnd, railHole, railSide, rowY } from './board.ts';
 import type { Corner, Point, RailName } from './board.ts';
+import { askJumpers } from './ask-jumpers.ts';
+import { besideEntry, onTable } from './table.ts';
 import type { Placement } from './place.ts';
 
 export type PlacementIssueCode =
@@ -37,6 +42,7 @@ export type PlacementIssueCode =
   | 'UNEXPECTED_CONNECTION'
   | 'RAIL_MISMATCH'
   | 'NOT_FED'
+  | 'WRONG_END'
   | 'FLAT_WIRE';
 
 export interface PlacementIssue {
@@ -67,7 +73,8 @@ class UnionFind {
 
 export function verifyPlacement(drawn: Circuit, catalog: Catalog, placement: Placement): PlacementIssue[] {
   // A wire joined to a controller board's 5 V or ground pin is a supply, drawn as one or not.
-  const circuit = withBoardPower(drawn, catalog);
+  // A battery in its holder beside the breadboard is a part of it.
+  const { circuit, fed: fedBy, places } = onTable(drawn, catalog);
   const issues: PlacementIssue[] = [];
   const add = (code: PlacementIssueCode, message: string) => issues.push({ code, message });
   const board = placement.board;
@@ -75,7 +82,7 @@ export function verifyPlacement(drawn: Circuit, catalog: Catalog, placement: Pla
   // a rail is a node of its own, as on the boards whose rails stop in the middle: what is right
   // there is right on a board whose rails run on.
   const nodeOf = (p: Point): string =>
-    p.kind === 'hole' ? `strip:${halfOf(p.row)}:${p.col}` : p.kind === 'rail' ? `rail:${p.rail}:${railSide(board, p.col)}` : `socket:${p.ref}.${p.pin}`;
+    p.kind === 'hole' ? `strip:${halfOf(p.row)}:${p.col}` : p.kind === 'rail' ? `rail:${p.rail}:${railSide(board, p.col)}` : `socket:${p.ref}.${p.pin}${p.row ? ` ${p.row}` : ''}`;
 
   // Every inserted lead, wire end and chip pin, with a label for messages.
   const inserted: { point: Point; label: string }[] = [];
@@ -137,13 +144,27 @@ export function verifyPlacement(drawn: Circuit, catalog: Catalog, placement: Pla
   // A board beside the breadboard: every socket where the drawing of the board has it. Pins it
   // joins inside are one node.
   const sockets = new Map<string, Point>();
+  // What each of those pins is, where it is no pin of a header, and which contact of a socket or a plug.
+  const pinAt = new Map<string, CatalogPin & { fits?: string }>();
+  const ends = boardEnds(board);
+  const lying = [{ ref: 'the breadboard', box: { minX: ends.left, maxX: ends.right, minZ: BOARD_EDGE.top, maxZ: BOARD_EDGE.bottom } }];
   for (const b of placement.beside) {
-    const entry = catalog.entry(b.part);
-    if (!entry || !isBeside(entry.package.type)) {
+    const part = circuit.parts.find((p) => p.ref === b.ref);
+    const labels = part?.labels;
+    const entry = besideEntry(part, catalog, places);
+    if (!entry || entry.id !== b.part || !isBeside(entry.package.type)) {
       add('WRONG_PINS', `${b.ref} (${b.part}) is not a board that goes beside the breadboard.`);
       continue;
     }
-    const type = entry.package.type;
+    const pack = entry.package as BesidePack;
+    if (entry.module && !labelsPicked(entry, labels)) add('WRONG_PINS', `${b.ref} is laid out, but which labels are on its board is not known.`);
+    const box = boxOf(pack, b.lies);
+    for (const o of lying) if (box.minX < o.box.maxX && box.maxX > o.box.minX && box.minZ < o.box.maxZ && box.maxZ > o.box.minZ) add('BODIES_COLLIDE', `${b.ref} would lie on ${o.ref}.`);
+    lying.push({ ref: b.ref, box });
+    // A microcontroller board has one place; a module any that is clear, its pins towards the breadboard.
+    const lies = pack.type === 'MODULE' ? b.lies : boardLies(pack.type);
+    if (pack.type === 'MODULE' && (b.lies.side === 'above' ? box.maxZ > BOARD_EDGE.top : b.lies.side !== 'below' || box.minZ < BOARD_EDGE.bottom)) add('BODIES_COLLIDE', `${b.ref} is not ${b.lies.side} the breadboard.`);
+    const at = (p: CatalogPin) => socketIn(pack, lies, b.ref, { number: p.number, name: p.name, mark: pack.type === 'MODULE' ? labelOn(entry, p.name, labels) : markOf(pack.type, p) });
     if (b.pins.length !== entry.package.pins || new Set(b.pins.map((p) => p.number)).size !== entry.package.pins) {
       add('WRONG_PINS', `${b.ref} should have ${entry.package.pins} distinct pins.`);
     }
@@ -153,19 +174,30 @@ export function verifyPlacement(drawn: Circuit, catalog: Catalog, placement: Pla
         add('WRONG_PINS', `${b.ref} pin ${p.number} is labelled ${p.name}, the catalog says ${cat?.name ?? 'nothing'}.`);
         continue;
       }
-      const expected = socketOf(type, b.ref, cat);
-      const at = p.socket;
-      if (at.kind !== 'socket' || at.ref !== b.ref || at.pin !== cat.name || at.col !== expected.col || at.y !== expected.y) {
+      const expected = at(cat);
+      const is = p.socket;
+      if (is.kind !== 'socket' || is.ref !== b.ref || is.pin !== cat.name || is.col !== expected.col || is.y !== expected.y) {
         add('IC_PIN_MISPLACED', `${b.ref} pin ${p.number} (${p.name}) is drawn in the wrong place.`);
       }
+      if (is.mark !== expected.mark) add('WRONG_PINS', `${b.ref} pin ${p.name} is said to be marked ${is.mark}, its board prints ${expected.mark}.`);
       sockets.set(nodeOf(expected), expected);
+      pinAt.set(nodeOf(expected), { ...cat, fits: entry.module?.fits });
+      // The two other pins of a column, which the board joins to its supply and its ground.
+      for (const [row, to] of cat.end === 'column' ? ([[1, entry.module!.columns!.supply], [2, entry.module!.columns!.ground]] as const) : []) {
+        const more = rowOf(expected, pack, lies, row);
+        sockets.set(nodeOf(more), more);
+        pinAt.set(nodeOf(more), cat);
+        joins.push([nodeOf(more), nodeOf(at(entry.pins.find((c) => c.name === to)!))]);
+      }
       pinPoint.set(`${b.ref}.${p.name}`, expected);
       if (cat.joined) {
-        joins.push([nodeOf(expected), nodeOf(socketOf(type, b.ref, entry.pins.find((c) => c.name === cat.joined)!))]);
+        joins.push([nodeOf(expected), nodeOf(at(entry.pins.find((c) => c.name === cat.joined)!))]);
         joinedNames.add(`${b.ref}.${cat.name}`).add(`${b.ref}.${cat.joined}`);
       }
     }
   }
+
+  for (const ask of askJumpers(drawn, catalog)) add('WRONG_PINS', `Where the ${ask.printed} jumper on ${ask.ref} is, is not known.`);
 
   // Two-legged parts: right pins, reachable span, straight if they lie flat.
   const coveredBy = new Map<string, string>();
@@ -244,7 +276,34 @@ export function verifyPlacement(drawn: Circuit, catalog: Catalog, placement: Pla
       const prev = plugged.get(node);
       if (prev) add('HOLE_TAKEN', `jumper ${j.id} and ${prev} both go into ${end.ref} ${end.pin}.`);
       plugged.set(node, `jumper ${j.id}`);
+      const is = pinAt.get(node)?.end;
+      if (is === 'socket' || is === 'plug') add('WRONG_END', `jumper ${j.id} goes to ${end.ref} ${end.pin}, a contact of a ${is}, which goes in as a whole.`);
+      if (is === 'column') add('WRONG_END', `jumper ${j.id} goes to ${end.ref} ${end.pin}, which the plug of a servo goes onto as a whole.`);
+      if (pinAt.get(node)?.leave) add('WRONG_END', `jumper ${j.id} goes to ${end.ref} ${end.pin}, which is never wired.`);
+      if ((is === 'bare') !== !!j.own) add('WRONG_END', `${j.id} is ${j.own ? "said to be the part's own wire, and is not" : 'a jumper wire on a bare wire, which goes in itself'}: ${end.ref} ${end.pin}.`);
     }
+  }
+  // From part to part: a bare wire into a screw terminal, or every contact of a plug onto the one of the
+  // socket that it meets. Each on its own, with no jumper wire there.
+  for (const d of placement.direct ?? []) {
+    const ends = d.joins.map((j) => [j.from, j.to].map((p) => {
+      const node = nodeOf(p);
+      const real = sockets.get(node);
+      if (!real || real.col !== p.col || real.kind !== 'socket' || real.y !== p.y) add('OUT_OF_BOUNDS', `${d.id} goes to ${p.ref} ${p.pin}, which is not there.`);
+      const prev = plugged.get(node);
+      // One jumper wire and a battery's own can share a terminal that is made for two.
+      if (prev && !(d.shared && p === j.to && pinAt.get(node)?.holds === 2 && prev.startsWith('jumper '))) add('HOLE_TAKEN', `${d.id} and ${prev} both go into ${p.ref} ${p.pin}.`);
+      plugged.set(node, d.id);
+      return pinAt.get(node);
+    }));
+    const fit = d.plug && ends[0][1]?.end === 'column'
+      ? d.joins.length === 3 && ends.every(([a, b], i) => a?.end === 'female' && a.type === (['input', 'supply', 'ground'] as const)[i] && b?.name === ends[0][1]!.name && (d.joins[i].to.row ?? 0) === i) && new Set(d.joins.map((j) => j.from.ref)).size === 1 && new Set(d.joins.map((j) => j.to.ref)).size === 1
+      : d.plug
+      ? ends.every(([a, b]) => a?.end === 'plug' && b?.end === 'socket' && a.slot === b.slot && !!a.fits && a.fits === b.fits) &&
+        new Set(d.joins.flatMap((j) => [`from ${j.from.ref}`, `to ${j.to.ref}`])).size === 2 &&
+        [...pinAt].filter(([node, p]) => p.end === 'plug' && node.startsWith(`socket:${d.joins[0].from.ref}.`)).length === d.joins.length
+      : d.joins.length === 1 && ends[0][0]?.end === 'bare' && ends[0][1]?.end === 'screw' && d.joins[0].from.ref !== d.joins[0].to.ref;
+    if (!fit) add('WRONG_END', `${d.id} can't go in from ${d.joins[0].from.ref} to ${d.joins[0].to.ref}.`);
   }
 
   // Physical: on the board, one thing per hole, nothing pushed in under a lying part.
@@ -379,7 +438,6 @@ export function verifyPlacement(drawn: Circuit, catalog: Catalog, placement: Pla
   // A supply a controller board gives comes out of the board's own pin: nothing clips onto a rail,
   // so the pin's wires have to reach every other pin of the net, and the net check below sees
   // to that. Every other supply needs a lead of the bench supply.
-  const fedBy = boardFed(circuit, catalog);
   for (const lead of placement.supplies) {
     if (lead.by && fedBy.get(lead.net) !== lead.by) add('NOT_FED', `${lead.by} is said to give ${lead.net}, but no pin of it gives that.`);
     // The bench supply's ground and the board's ground are one, as they must be.
@@ -392,6 +450,7 @@ export function verifyPlacement(drawn: Circuit, catalog: Catalog, placement: Pla
   // Electrical: strips and rails are nodes; jumpers and supply leads join them.
   const uf = new UnionFind();
   for (const j of placement.jumpers) uf.union(nodeOf(j.from), nodeOf(j.to));
+  for (const j of (placement.direct ?? []).flatMap((d) => d.joins)) uf.union(nodeOf(j.from), nodeOf(j.to));
   for (const [a, b] of joins) uf.union(a, b);
   if (!board.splitRails) for (const rail of RAILS) uf.union(nodeOf(railHole(rail, board.railStart)), nodeOf(railHole(rail, railEnd(board))));
   // A lead clips onto its rail on a side where there is a wire in it. With wires on both sides, one

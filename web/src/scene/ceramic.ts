@@ -61,6 +61,11 @@ function make(s: Dipped): Made {
   for (let k = 0; k < nz; k++)
     for (let j = 0; j < ny; j++)
       for (let i = 0; i < nx; i++) {
+        // Nearly all cells are wholly inside or outside.
+        const from = value[id(i, j, k)] < 0;
+        let through = false;
+        for (let a = 1; a < 8 && !through; a++) through = value[id(i + (a & 1), j + ((a >> 1) & 1), k + ((a >> 2) & 1))] < 0 !== from;
+        if (!through) continue;
         const sum = [0, 0, 0];
         let cuts = 0;
         for (let a = 0; a < 8; a++)

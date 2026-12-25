@@ -10,6 +10,7 @@ import type { Hole, RowLetter } from './board.ts';
 import { chipFootprint } from './bodies.ts';
 import type { Footprint } from './bodies.ts';
 import { dipPinPosition } from './dip.ts';
+import type { ModuleBoard, Spots } from './module-board.ts';
 
 export const PACKAGES = {
   // A chip with two rows of legs, 7.62 mm apart; a wide one (Package.wide) has them 15.24 mm apart.
@@ -74,15 +75,25 @@ export const PACKAGES = {
   // A DOIT ESP32 DevKit V1, 51 x 28 mm, beside the breadboard too: two rows of fifteen pins,
   // 25.4 mm apart, J1 1-15 as 1-15 and J2 1-15 as 16-30, numbered as its schematic numbers them.
   'DEVKIT-V1': { pins: 30 },
+  // A module: a little board from a starter kit, such as an HC-SR04. It lies flat beside the
+  // breadboard with its row of pins towards it, and a wire goes from each pin. How big it is, its
+  // catalog entry says (Package.board). Which pin is which, only the labels printed on it say.
+  MODULE: { pins: undefined },
 } as const;
 
 export type PackageType = keyof typeof PACKAGES;
+
 export interface Package {
   type: PackageType;
   pins: number;
   // A DIP whose two rows are 15.24 mm (0.6 inch) apart, as most chips with 24 or more pins are.
   // It still goes over the channel, its legs in rows c and g.
   wide?: true;
+  // A module only.
+  board?: ModuleBoard;
+  // Where its pins are, for a module with more than a header: worked out from its board (catalog.ts), never
+  // in its file.
+  spots?: Spots;
 }
 
 // The numbers its pins have: 1 to the count, except where the maker left some out.
@@ -101,9 +112,14 @@ const MIDDLE = (rowY('e') + rowY('f')) / 2;
 // Chips, whichever way they get into the board: over the channel, pins numbered as in dip.ts.
 export const isChip = (p: Package): boolean => p.type === 'DIP' || p.type === 'SOIC';
 
-// Boards that don't go on the breadboard at all, but beside it.
-export type BesidePackage = 'UNO' | 'DEVKITC' | 'DEVKIT-V1';
-export const isBeside = (type: PackageType): type is BesidePackage => type === 'UNO' || type === 'DEVKITC' || type === 'DEVKIT-V1';
+// What doesn't go on the breadboard at all, but beside it: a microcontroller board to its left, and
+// modules above and below it (beside.ts).
+export type BoardPackage = 'UNO' | 'DEVKITC' | 'DEVKIT-V1';
+export type BesidePackage = BoardPackage | 'MODULE';
+export const isBoard = (type: PackageType): type is BoardPackage => type === 'UNO' || type === 'DEVKITC' || type === 'DEVKIT-V1';
+export const isBeside = (type: PackageType): type is BesidePackage => type === 'MODULE' || isBoard(type);
+export const isModule = (type: PackageType): boolean => type === 'MODULE';
+export type BesidePack = Package & { type: BesidePackage };
 
 // The others, each with a body of its own on the breadboard.
 export type DevicePackage = Exclude<PackageType, 'DIP' | 'SOIC' | BesidePackage>;

@@ -1,0 +1,104 @@
+{
+  "id": "HC-05",
+  "kind": "ic",
+  "description": "Bluetooth module with 6 pins, HC-05",
+  "manufacturer": "several makers",
+  "partNumber": "HC-05",
+  "printedAs": ["HC05", "HC-05 Bluetooth", "HC-05 module"],
+  "note": "RXD goes to your board's TX pin, and TXD to its RX pin.",
+  "family": "module",
+  "module": {
+    "does": "Talks to a phone or a computer over Bluetooth.",
+    "words": "bluetooth wireless serial radio phone remote bt hc05 robot car",
+    "tell": ["The labels are on the underside."],
+    "look": "Look on the underside.",
+    "connect": [["TXD", "RXD"]],
+    "facts": "seller-guide",
+    "others": true,
+    "sets": [
+      {
+        "id": "state-rxd-txd-gnd-vcc-en",
+        "labels": { "STATE": "STATE", "RXD": "RXD", "TXD": "TXD", "GND": "GND", "VCC": "VCC", "EN": "EN" },
+        "seen": [
+          {
+            "by": "ProtoSupplies",
+            "url": "https://protosupplies.com/product/hc-05-zs-040-bluetooth-module/",
+            "seen": "The underside of a blue ZS-040 board: STATE, RXD, TXD, GND, VCC and EN, all six readable, with LEVEL:3.3V and Power:3.6V--6V"
+          },
+          {
+            "by": "ShillehTek",
+            "url": "https://shillehtek.com/products/hc-05-6pin-bluetooth-module-no-button",
+            "seen": "The underside of a blue ZS-040 board without a button: the same six labels"
+          },
+          {
+            "by": "QuartzComponents",
+            "url": "https://quartzcomponents.com/products/hc-05-bluetooth-module",
+            "seen": "The underside of a blue zs-040 board: the same six labels. An older photo there shows another board, with RX, TX and +5V"
+          },
+          {
+            "by": "Robocraze",
+            "url": "https://robocraze.com/products/smartelex-6-pin-bluetooth-module-hc-05",
+            "seen": "The underside of a black SmartElex board: the same six labels"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 6,
+    "board": {
+      "across": 16,
+      "deep": 37,
+      "header": "angled",
+      "hidden": true,
+      "holds": [
+        { "shape": "radio", "x": 8, "y": 14.6, "across": 12.8, "deep": 26.8, "high": 1, "from": 0.2 },
+        { "shape": "box", "x": 8, "y": 13.6, "across": 7, "deep": 7, "high": 1, "from": 1.2, "tone": "grey" },
+        { "shape": "chip", "x": 7.4, "y": 21.8, "across": 6, "deep": 4, "high": 1, "legs": 12, "from": 1.2 },
+        { "shape": "box", "x": 12, "y": 21.4, "across": 1.6, "deep": 2.6, "high": 0.8, "from": 1.2, "tone": "metal" },
+        { "shape": "smd", "x": 3.6, "y": 11.6, "across": 0.8, "deep": 1.6, "high": 0.6, "tone": "tan", "from": 1.2 },
+        { "shape": "smd", "x": 3.6, "y": 14, "across": 0.8, "deep": 1.6, "high": 0.6, "tone": "tan", "from": 1.2 },
+        { "shape": "smd", "x": 12.6, "y": 14, "across": 0.8, "deep": 1.6, "high": 0.6, "tone": "dark", "from": 1.2 },
+        { "shape": "smd", "x": 3.6, "y": 31.4, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 6.4, "y": 31.4, "across": 1.25, "deep": 2, "high": 0.8, "tone": "tan" },
+        { "shape": "chip", "x": 9.4, "y": 31.4, "across": 2.9, "deep": 1.4, "high": 1.1, "legs": 3 },
+        { "shape": "smd", "x": 12.8, "y": 31.4, "across": 2, "deep": 1.25, "high": 0.8, "tone": "red" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "STATE", "type": "output", "drive": "unsaid", "optional": true, "labels": ["STATE"] },
+    { "name": "RXD", "type": "input", "maxVolts": 3.3, "labels": ["RXD"], "also": ["RX"], "needs": "tx", "divider": ["1k", "2k"] },
+    { "name": "TXD", "type": "output", "gives": 3.3, "labels": ["TXD"], "also": ["TX"], "needs": "rx" },
+    { "name": "GND", "type": "ground", "labels": ["GND"] },
+    { "name": "VCC", "type": "supply", "labels": ["VCC"] },
+    { "name": "EN", "type": "input", "maxVolts": 3.3, "optional": true, "labels": ["EN"], "also": ["KEY"] }
+  ],
+  "limits": { "supplyVolts": { "min": 4, "max": 6 } },
+  "source": {
+    "title": "HC-05 (ZS-040) Bluetooth Module",
+    "document": "ProtoSupplies' page on the board it sells",
+    "revision": "web page, read 24 December 2026",
+    "url": "https://protosupplies.com/product/hc-05-zs-040-bluetooth-module/",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "VCC = supply, GND = ground, TXD = data out, RXD = data in, STATE = an output, of which no page says what it means, EN = its settings mode. The labels are on the underside alone. Another board prints EN, +5V, GND, TX, RX and STATE: Envistia in both readings, and an older photo at QuartzComponents in the second alone, so it is no set here",
+    "needsReference": "RXD goes to a pin that sends serial data and TXD to one that receives it. A divider of 1K and 2K before RXD on a 5 V board (Last Minute Engineers in the first reading, Envistia in the second). STATE and EN can stay empty",
+    "alsoReference": "Envistia's board prints RX and TX (envistiamall.com/products/hc-05-bluetooth-wireless-rs-232-master-slave-rf-transceiver-module), and its text EN/KEY",
+    "openPinsReference": "STATE and EN can stay empty in normal use: EN is for the settings mode (ProtoSupplies, Envistia)",
+    "limitsReference": "4 to 6 V is what every page allows: 3.6 to 6 V printed on the board and given by ProtoSupplies, Last Minute Engineers and Envistia, 4 to 6 V by Components101. QuartzComponents writes both +3.3 V and VCC to the 5V pin, and its board prints 3.6 to 6 V. RXD works at 3.3 V, as the board prints: ProtoSupplies, Last Minute Engineers and Envistia (permanent damage) ask for a divider from a 5 V board, 1K and 2K. Components101 and QuartzComponents wire it without a warning, and none says that it takes 5 V. Its board prints LEVEL:3.3V, so TXD is at that. EN goes to 3.3 V for the settings mode (ProtoSupplies, Envistia). About 30 mA while it looks for a phone",
+    "packageReference": "ProtoSupplies' page on the board gives 37 x 16 mm. What stands on it by its photo, the heights by eye"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read once: every label on the photos of the undersides named in module, enlarged where needed, and the supply and the level at RXD in the text of the guides."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. STATE, RXD, TXD, GND, VCC and EN were the same on all four publishers named in module, and so was a divider at RXD on a 5 V board in every page that speaks of it."
+    }
+  ]
+}

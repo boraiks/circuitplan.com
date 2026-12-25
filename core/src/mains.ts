@@ -57,6 +57,8 @@ const MOST_WORDS = 24;
 // The two wires of a wall socket: L (L1, live, phase) and N (neutral).
 const LIVE = /^(?:L[123]?|LIVE|PHASE)$/;
 const NEUTRAL = /^(?:N|NEUTRAL)$/;
+// One of the two, by its name alone: enough at the terminals of a relay module, which switch whatever is there.
+export const mainsWire = (name: string): boolean => [LIVE, NEUTRAL].some((x) => x.test(name.trim().toUpperCase()));
 function lineAndNeutral(names: string[]): string | undefined {
   const upper = names.map((n) => n.trim().toUpperCase());
   const live = upper.find((n) => LIVE.test(n));

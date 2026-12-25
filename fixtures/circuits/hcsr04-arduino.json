@@ -1,0 +1,21 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "HC-SR04 on D9 and D10",
+  "supplies": [],
+  "parts": [
+    { "ref": "U1", "kind": "ic", "part": "ARDUINO-UNO" },
+    { "ref": "U2", "kind": "ic", "part": "HC-SR04" }
+  ],
+  "nets": [
+    { "name": "5V", "pins": ["U1.5V", "U2.VCC"] },
+    { "name": "TRIG", "pins": ["U2.Trig", "U1.D9"] },
+    { "name": "ECHO", "pins": ["U2.Echo", "U1.D10"] },
+    { "name": "GND", "pins": ["U2.GND", "U1.GND"] }
+  ],
+  "layout": {
+    "parts": {
+      "U1": { "x": 300, "y": 200 },
+      "U2": { "x": 80, "y": 200 }
+    }
+  }
+}

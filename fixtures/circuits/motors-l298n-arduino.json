@@ -1,0 +1,33 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "Two motors on an L298N",
+  "supplies": [],
+  "parts": [
+    { "ref": "U1", "kind": "ic", "part": "ARDUINO-UNO" },
+    { "ref": "U2", "kind": "ic", "part": "L298N", "labels": "plus12v-gnd-plus5v" },
+    { "ref": "M1", "kind": "ic", "part": "TT-MOTOR" },
+    { "ref": "M2", "kind": "ic", "part": "TT-MOTOR" },
+    { "ref": "BT1", "kind": "battery", "value": "7.4V" }
+  ],
+  "nets": [
+    { "name": "IN1", "pins": ["U1.D7", "U2.IN1"] },
+    { "name": "IN2", "pins": ["U1.D8", "U2.IN2"] },
+    { "name": "IN3", "pins": ["U1.D9", "U2.IN3"] },
+    { "name": "IN4", "pins": ["U1.D10", "U2.IN4"] },
+    { "name": "A1", "pins": ["U2.OUT1", "M1.1"] },
+    { "name": "A2", "pins": ["U2.OUT2", "M1.2"] },
+    { "name": "B1", "pins": ["U2.OUT3", "M2.1"] },
+    { "name": "B2", "pins": ["U2.OUT4", "M2.2"] },
+    { "name": "VM", "pins": ["BT1.+", "U2.+12V"] },
+    { "name": "GND", "pins": ["BT1.-", "U2.GND", "U1.GND"] }
+  ],
+  "layout": {
+    "parts": {
+      "U1": { "x": 200, "y": 300 },
+      "U2": { "x": 560, "y": 300 },
+      "M1": { "x": 860, "y": 180 },
+      "M2": { "x": 860, "y": 420 },
+      "BT1": { "x": 560, "y": 560 }
+    }
+  }
+}

@@ -23,7 +23,7 @@ const STEP_MS = 1050;
 // that board stays, and the build starts over when every part lifts off at once. It pauses
 // when scrolled out of view, and stays on the finished board for viewers who prefer less motion.
 // It is a board, not the visitor's: rows a to j from the top, as its steps name the holes.
-export function PaperToBoardLive({ onFiles, onDraw, error }: Props) {
+export function PaperToBoardLive({ onFiles, onDraw, onConnect, error }: Props) {
   const { placement, steps } = useMemo(() => prepare(sampleCircuit, { board: HALF_400, centred: true }), []);
   const last = steps.length - 1;
   const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -64,6 +64,7 @@ export function PaperToBoardLive({ onFiles, onDraw, error }: Props) {
     <Stage
       onFiles={onFiles}
       onDraw={onDraw}
+      onConnect={onConnect}
       error={error}
       box={box}
       drawing={

@@ -17,10 +17,14 @@ test('NE555P matches TI SLFS022K Table 4-1', () => {
   assert.deepEqual(pins, ['1:GND', '2:TRIG', '3:OUT', '4:RESET', '5:CONT', '6:THRES', '7:DISCH', '8:VCC']);
 });
 
-test('every part in the catalog has been read twice and is usable in production', () => {
+// Entered with one reading each, and not in the app until there is a second one.
+const WAITING = ['MQ-2', 'SOIL-MOISTURE'];
+
+test('every part in the catalog but those waiting has been read twice and is usable in production', () => {
   const production = createCatalog(entries, { minReviews: 2 });
   assert.ok(production.pins('NE555P'));
-  assert.deepEqual(production.awaitingReview(), []);
+  assert.deepEqual(production.awaitingReview(), WAITING);
+  for (const id of WAITING) assert.deepEqual([production.entry(id), production.pins(id), production.entries().some((e) => e.id === id)], [undefined, undefined, false], id);
 });
 
 test('a part with fewer reviews than required is not usable', () => {

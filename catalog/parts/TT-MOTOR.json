@@ -1,0 +1,86 @@
+{
+  "id": "TT-MOTOR",
+  "kind": "ic",
+  "description": "Yellow gear motor for a small robot",
+  "manufacturer": "several makers",
+  "partNumber": "DC motor",
+  "printedAs": ["TT motor", "TT gear motor", "BO motor"],
+  "note": "It needs a motor driver: a board's pin can't turn it.",
+  "family": "module",
+  "module": {
+    "does": "Turns the wheel of a small robot.",
+    "words": "motor tt gear gearmotor geared dc yellow wheel robot car hobby drive",
+    "tell": ["Solder a wire to each of its two metal tabs if it has none."],
+    "facts": "seller-guide",
+    "fromBoard": 0,
+    "wires": "alike",
+    "sets": [
+      {
+        "labels": {},
+        "seen": [
+          {
+            "by": "Envistia Mall",
+            "url": "https://envistiamall.com/products/tt-gear-motor-3-6v-diy-smart-car-robot",
+            "seen": "A yellow motor: two bare metal tabs to solder to, no wires, nothing printed at them"
+          },
+          {
+            "by": "Robocraze",
+            "url": "https://robocraze.com/products/100-rpm-straight-single-shaft-bo-motor",
+            "seen": "A yellow motor: the same two bare tabs, nothing printed at them"
+          },
+          {
+            "by": "QuartzComponents",
+            "url": "https://quartzcomponents.com/products/bo-motor-single-shaft-100rpm",
+            "seen": "A yellow motor: the same two bare tabs, nothing printed at them"
+          },
+          {
+            "by": "Joy-IT",
+            "url": "https://joy-it.net/en/products/COM-Motor01",
+            "seen": "A yellow motor with a wheel: the same two bare tabs, nothing printed at them"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 2,
+    "board": {
+      "across": 37,
+      "deep": 70,
+      "header": "none",
+      "bare": true,
+      "wires": { "x": 18.5, "y": 68.9, "high": 6.2 },
+      "holds": [
+        { "shape": "gearmotor", "x": 18.5, "y": 34.8, "across": 37, "deep": 69.4, "high": 22.3, "tone": "yellow" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "1", "type": "terminal", "end": "bare" },
+    { "name": "2", "type": "terminal", "end": "bare" }
+  ],
+  "limits": { "supplyVolts": { "min": 3, "max": 6 }, "stallMilliamps": 1500 },
+  "source": {
+    "title": "DC Gearbox Motor, TT Motor",
+    "document": "Adafruit's page on the motor it sells",
+    "revision": "web page, read 24 December 2026",
+    "url": "https://www.adafruit.com/product/3777",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "Nothing is printed at its two ends. Swapping them turns it the other way (Last Minute Engineers). Adafruit sells it with a red and a black wire on, ending in pins; SunFounder shows the same photo, so that is one publisher",
+    "limitsReference": "3 to 6 V is what every page allows: Adafruit and SunFounder 3 to 6 V, QuartzComponents 3 to 7 V, Joy-IT 3 to 9 V, Robocraze 3 to 12 V, Envistia 3 to 6 V in its title and up to 12 V in its text. Held still it draws 1.1 A at 3 V, 1.2 A at 4.5 V and 1.5 A at 6 V, by Adafruit's own measurement; no other page gives that, and Envistia gives 250 mA as the most at 3 V. A microcontroller can't drive it directly (Adafruit)",
+    "packageReference": "From the drawing on SunFounder's page on the TT motor (docs.sunfounder.com/projects/umsk, component_ttmotor): 69.4 mm long with its tab, 18.7 mm wide and 22.3 mm high as it lies here, a shaft 5.5 mm across, 3.7 mm where it is flat, 9.1 mm out of each side and 11 mm from the end of the gearbox. The motor's own size is estimated"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read once: the two ends of the motor on the photos named in module, and its voltage and current in the text of the guides."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. All four publishers named in module show two bare tabs with nothing printed at them, and every page allows 3 to 6 V."
+    }
+  ]
+}

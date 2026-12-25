@@ -11,6 +11,7 @@ import { ALL, KindIcon } from '../parts/KindIcon.tsx';
 import { groups } from '../parts/list.ts';
 import { isPhone } from '../phone.ts';
 import { mostUsed } from './mostUsed.ts';
+import { PartIcon as SmallPicture } from '../build/PartIcon.tsx';
 import { PartIcon } from './PartIcon.tsx';
 import type { IconName } from './PartIcon.tsx';
 import { parseVolts } from './value.ts';
@@ -63,11 +64,11 @@ const BATTERY: Item = {
   label: 'Battery',
   icon: 'battery',
   title: 'A battery: a part with a plus and a minus leg',
-  find: { id: 'battery', name: 'Battery', words: 'cell power supply AA 9V', common: true },
+  find: { id: 'battery', name: 'Battery', words: 'cell cells power supply AA 4xAA 9V holder box pack robot car', common: true },
   part: { kind: 'battery' },
 };
 
-const iconOf = (e: CatalogEntry): IconName => symbolOf(e) ?? (e.family && e.family !== 'dipswitch' ? 'three' : e.gate ? drawnAs(e.gate) : 'chip');
+const iconOf = (e: CatalogEntry): IconName => symbolOf(e) ?? (e.family && e.family !== 'dipswitch' && e.family !== 'module' ? 'three' : e.gate ? drawnAs(e.gate) : 'chip');
 
 // Everything in the catalog that may be built, in the groups of the parts page.
 const GROUPS: { name: string; items: Item[] }[] = groups
@@ -215,7 +216,13 @@ export function AddPart({ volts, onAdd, onSupply, onCancel, onGrab }: Props) {
           onClick={tap(i)}
           onPointerDown={grab(i)}
         >
-          <PartIcon name={i.icon} />
+          {i.part?.entry?.package.board ? (
+            <span className="tile-pic">
+              <SmallPicture item={{ kind: 'module', board: { ...i.part.entry.package.board, pins: i.part.entry.package.pins } }} size={44} />
+            </span>
+          ) : (
+            <PartIcon name={i.icon} />
+          )}
           <span>
             {breakable(i.label)}
             {said && (i.about ?? i.title) && <small>{i.about ?? i.title}</small>}

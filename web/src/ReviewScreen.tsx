@@ -5,10 +5,11 @@
 
 import { useEffect, useState } from 'react';
 import { rowY } from '../../core/src/board.ts';
+import { pageUrl } from '../../core/src/catalog.ts';
 import type { CatalogEntry } from '../../core/src/catalog.ts';
-import { bodyOf, isBeside, isDevice, pinHole } from '../../core/src/packages.ts';
-import { OUTLINE, socketAt } from '../../core/src/beside.ts';
-import type { BesidePackage, DevicePackage } from '../../core/src/packages.ts';
+import { bodyOf, isBeside, isBoard, isDevice, pinHole } from '../../core/src/packages.ts';
+import { outlineOf, pinOn } from '../../core/src/beside.ts';
+import type { BesidePack, DevicePackage } from '../../core/src/packages.ts';
 import { awaitingPerson } from './data.ts';
 import { copyText } from './read/clipboard.ts';
 
@@ -119,11 +120,12 @@ function DeviceDrawing({ entry }: { entry: CatalogEntry }) {
 }
 
 // A board that lies beside the breadboard, from above, USB socket on the left: its headers or rows
-// of pins along both long edges, each pin's name beside it.
+// of pins along both long edges, each pin's name beside it. A module has one row, and labels only.
 function BesideDrawing({ entry }: { entry: CatalogEntry }) {
-  const type = entry.package.type as BesidePackage;
-  const { length, width, usb, antenna } = OUTLINE[type];
-  const uno = type === 'UNO';
+  const pack = entry.package as BesidePack;
+  const { length, width, usb, antenna } = outlineOf(pack);
+  const uno = pack.type === 'UNO';
+  const module = pack.type === 'MODULE';
   // The USB socket, and on an Uno the power jack; an antenna past the end, 18 mm wide.
   const socket = uno ? { u: -2.6, v: 3.7, length: 6.1, width: 4.5 } : { u: -usb, v: width / 2 - 1.5, length: 2.25, width: 3 };
   const reach = 18 / 2.54;
@@ -133,21 +135,27 @@ function BesideDrawing({ entry }: { entry: CatalogEntry }) {
     <svg className="review-chip" viewBox={`${x0} ${y0} ${x1 - x0} ${y1 - y0}`} role="img" aria-label={`${entry.partNumber} seen from above`}>
       <rect x={0} y={0} width={length * STEP} height={width * STEP} rx={10} {...line} fill="var(--card)" />
       {antenna > 0 && <rect x={length * STEP} y={(width - reach) * STEP / 2} width={antenna * STEP} height={reach * STEP} {...line} fill="var(--bg)" />}
-      <rect x={socket.u * STEP} y={socket.v * STEP} width={socket.length * STEP} height={socket.width * STEP} rx={4} {...line} fill="var(--bg)" />
-      <text x={(socket.u + socket.length / 2) * STEP} y={(socket.v + socket.width / 2) * STEP + 16} fontSize={uno ? 48 : 36} textAnchor="middle" fontWeight="600">
-        USB
-      </text>
+      {!module && (
+        <>
+          <rect x={socket.u * STEP} y={socket.v * STEP} width={socket.length * STEP} height={socket.width * STEP} rx={4} {...line} fill="var(--bg)" />
+          <text x={(socket.u + socket.length / 2) * STEP} y={(socket.v + socket.width / 2) * STEP + 16} fontSize={uno ? 48 : 36} textAnchor="middle" fontWeight="600">
+            USB
+          </text>
+        </>
+      )}
       {uno && <rect x={-1 * STEP} y={16.1 * STEP} width={5.5 * STEP} height={4 * STEP} rx={4} {...line} fill="var(--bg)" />}
       {entry.pins.map((p) => {
-        const { u, v } = socketAt(type, p.number);
+        const { u, v } = pinOn(pack, p.number);
         const [x, y] = [u * STEP, v * STEP];
         const far = v < width / 2;
         return (
           <g key={p.number} fontSize="38" fill={p.type === 'nc' ? 'var(--text-2)' : 'var(--text)'}>
             <rect x={x - 14} y={y - 14} width={28} height={28} fill="var(--text)" />
-            <text x={x} y={far ? -22 : width * STEP + 52} textAnchor="middle" fontSize="32" fontFamily="var(--mono)">
-              {p.number}
-            </text>
+            {!module && (
+              <text x={x} y={far ? -22 : width * STEP + 52} textAnchor="middle" fontSize="32" fontFamily="var(--mono)">
+                {p.number}
+              </text>
+            )}
             <text transform={`translate(${x + 13} ${far ? y + 26 : y - 26}) rotate(-90)`} textAnchor={far ? 'end' : 'start'} fontWeight="600">
               {p.name}
             </text>
@@ -230,8 +238,11 @@ export function ReviewScreen() {
         </div>
         <ol className="paste-steps">
           <li>
-            <span>Open the datasheet at page {entry.source.pinoutPage}.</span>
-            <a className="btn small" href={`${entry.source.url}#page=${entry.source.pinoutPage}`} target="_blank" rel="noreferrer">
+            <span>
+              Open the {entry.module ? 'guide' : 'datasheet'}
+              {entry.source.pinoutPage === undefined ? '' : ` at page ${entry.source.pinoutPage}`}.
+            </span>
+            <a className="btn small" href={pageUrl(entry.source)} target="_blank" rel="noreferrer">
               Open
             </a>
           </li>
@@ -242,8 +253,8 @@ export function ReviewScreen() {
           </li>
           <li>
             <span>
-              Compare every pin number and name with the drawing here.
-              {isDevice(entry.package.type) ? ` ${SEEN[entry.package.type]}` : isBeside(entry.package.type) && ' Seen from the top, the USB socket on the left.'}
+              {entry.module ? 'Compare every label with the drawing here. Their order does not count.' : 'Compare every pin number and name with the drawing here.'}
+              {isDevice(entry.package.type) ? ` ${SEEN[entry.package.type]}` : isBoard(entry.package.type) && ' Seen from the top, the USB socket on the left.'}
             </span>
           </li>
         </ol>

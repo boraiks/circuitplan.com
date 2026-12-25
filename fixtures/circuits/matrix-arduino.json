@@ -1,0 +1,22 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "LED matrix on an Arduino",
+  "supplies": [],
+  "parts": [
+    { "ref": "U1", "kind": "ic", "part": "ARDUINO-UNO" },
+    { "ref": "U2", "kind": "ic", "part": "MAX7219-MATRIX" }
+  ],
+  "nets": [
+    { "name": "5V", "pins": ["U1.5V", "U2.VCC"] },
+    { "name": "DIN", "pins": ["U2.DIN", "U1.D7"] },
+    { "name": "CS", "pins": ["U2.CS", "U1.D8"] },
+    { "name": "CLK", "pins": ["U2.CLK", "U1.D4"] },
+    { "name": "GND", "pins": ["U1.GND", "U2.GND"] }
+  ],
+  "layout": {
+    "parts": {
+      "U1": { "x": 200, "y": 340 },
+      "U2": { "x": 640, "y": 120 }
+    }
+  }
+}

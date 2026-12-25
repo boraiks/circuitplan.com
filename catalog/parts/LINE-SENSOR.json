@@ -1,0 +1,132 @@
+{
+  "id": "LINE-SENSOR",
+  "kind": "ic",
+  "description": "Line tracking sensor module (TCRT5000)",
+  "manufacturer": "several makers",
+  "partNumber": "Line sensor",
+  "printedAs": ["TCRT5000", "TCRT5000 module", "Line tracking sensor", "KY-033"],
+  "note": "What it says on a black line differs between boards.",
+  "family": "module",
+  "module": {
+    "does": "Tells a dark line from a light floor.",
+    "words": "line follower follow tracking tracker robot car reflective infrared ir black white",
+    "connect": [["DO", "AO"], ["DO"], ["AO"]],
+    "facts": "board-maker",
+    "others": true,
+    "look": "Look on both sides.",
+    "sets": [
+      {
+        "id": "vcc-gnd-do-ao",
+        "labels": { "VCC": "VCC", "GND": "GND", "DO": "DO", "AO": "AO" },
+        "seen": [
+          {
+            "by": "ShillehTek",
+            "url": "https://shillehtek.com/products/tcrt5000-ir-reflective-line-follower-sensor-for-arduino-robot",
+            "seen": "A blue board, both sides: VCC, GND, DO and AO readable on the side with the sensor, none on the other"
+          },
+          {
+            "by": "Robocraze",
+            "url": "https://robocraze.com/products/tcrt5000-ir-sensor-module",
+            "seen": "A blue board, both sides: the same four labels readable on the side with the sensor, none on the other"
+          }
+        ],
+        "tell": ["The labels are on the side with the sensor."]
+      },
+      {
+        "id": "s-vplus-g",
+        "labels": { "DO": "S", "VCC": "V+", "GND": "G" },
+        "seen": [
+          {
+            "by": "SunFounder",
+            "url": "https://docs.sunfounder.com/projects/sf-components/en/latest/component_track_module.html",
+            "seen": "A black board, the front: S, V+ and G, all three readable"
+          },
+          {
+            "by": "Pimoroni",
+            "url": "https://shop.pimoroni.com/products/line-tracking-sensor-tcrt5000-module",
+            "seen": "Velleman's white board, front and back: the same three labels readable on the front, none on the back"
+          },
+          {
+            "by": "Keyestudio",
+            "url": "https://wiki.keyestudio.com/Ks0050_keyestudio_Line_Tracking_Sensor",
+            "seen": "A black board, the front: the same three labels readable"
+          }
+        ],
+        "board": {
+          "across": 11,
+          "deep": 36,
+          "colour": "black",
+          "header": "angled",
+          "holes": [
+            { "x": 5.5, "y": 13.4, "across": 3, "ring": "metal" }
+          ],
+          "holds": [
+            { "shape": "box", "x": 5.5, "y": 4.4, "across": 10.2, "deep": 5.8, "high": 6.2, "tone": "dark" },
+            { "shape": "lens", "x": 3.1, "y": 4.4, "across": 4.2, "high": 1.5, "from": 6.2, "tone": "blue" },
+            { "shape": "lens", "x": 7.9, "y": 4.4, "across": 4.2, "high": 1.5, "from": 6.2, "tone": "dark" },
+            { "shape": "smd", "x": 3, "y": 20, "across": 1.25, "deep": 2, "high": 0.8, "tone": "tan" },
+            { "shape": "smd", "x": 5.5, "y": 20, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+            { "shape": "smd", "x": 8, "y": 20, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+            { "shape": "smd", "x": 5.5, "y": 24.6, "across": 2, "deep": 1.25, "high": 0.8, "tone": "amber" }
+          ]
+        }
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 4,
+    "board": {
+      "across": 14,
+      "deep": 32,
+      "header": "angled",
+      "holes": [
+        { "x": 7, "y": 13.4, "across": 3, "ring": "metal" }
+      ],
+      "print": [
+        { "draw": "frame", "x": 7, "y": 4.4, "across": 11.4, "deep": 7 },
+        { "draw": "pads", "x": 7, "y": 19.6, "across": 6.6, "deep": 1.5, "count": 3 }
+      ],
+      "holds": [
+        { "shape": "box", "x": 7, "y": 4.4, "across": 10.2, "deep": 5.8, "high": 6.2, "tone": "dark" },
+        { "shape": "lens", "x": 4.6, "y": 4.4, "across": 4.2, "high": 1.5, "from": 6.2, "tone": "blue" },
+        { "shape": "lens", "x": 9.4, "y": 4.4, "across": 4.2, "high": 1.5, "from": 6.2, "tone": "dark" },
+        { "shape": "trimmer", "x": 7, "y": 18.6, "across": 6.6, "deep": 6.6, "high": 4.8, "tone": "blue", "dial": "white", "under": true },
+        { "shape": "chip", "x": 7, "y": 24.4, "across": 4.9, "deep": 3.9, "high": 1.6, "legs": 8, "under": true }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "VCC", "type": "supply", "labels": ["VCC", "V+"] },
+    { "name": "GND", "type": "ground", "labels": ["GND", "G"] },
+    { "name": "DO", "type": "output", "drive": "supply", "labels": ["DO", "S"], "also": ["D0", "DOUT", "OUT"], "needs": "digital-in" },
+    { "name": "AO", "type": "output", "drive": "supply", "labels": ["AO"], "also": ["A0", "AOUT"], "needs": "analog" }
+  ],
+  "limits": {
+    "supplyVolts": { "max": 5 }
+  },
+  "source": {
+    "title": "Line tracking module",
+    "document": "SunFounder's page on its line tracking module",
+    "revision": "web page, read 24 December 2026",
+    "url": "https://docs.sunfounder.com/projects/sf-components/en/latest/component_track_module.html",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "VCC or V+ = supply, GND or G = ground, DO or S = digital output, AO = analog output. Two kinds of board: one with four pins, one with three and no analog output. Joy-IT's prints S, V and G, the one of arduinomodules.info GND, OUT and VCC, each seen from one publisher alone, and one of Robocraze has no label on the side shown, so none of those is a set here. Sources do not agree on what the output does on a black line (high in SunFounder; by its setting and the board in arduinomodules.info, and low where nothing is reflected in Robocraze), so nothing is said of it",
+    "needsReference": "DO, or S, is a digital output and AO an analog one (both readings). Either tells a line from the floor",
+    "alsoReference": "On most boards the letter O and the digit 0 look the same, so A0 is AO and D0 is DO. arduinomodules.info shows a board that prints OUT, and schematics may print that, AOUT or DOUT too",
+    "limitsReference": "Every page that names a supply allows 5 V. They do not agree on the least, so none is given. For the board with S, V+ and G: 3.3 to 5 V (SunFounder, Pimoroni), 5 V alone (Keyestudio). For the one with VCC, GND, DO and AO: 3.3 to 5 V in the text of Robocraze and 3.5 to 5 V in its table; ShillehTek gives none. Both outputs are listed as going by the supply, to be safe: no page gives their voltage",
+    "packageReference": "Robocraze's page on the board with four pins gives 32 x 14 mm. No size is given for the one with three, about 11 x 36 mm. The parts on them and their heights are estimated. Drawn with the sensor up"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read once: every label on the photos named in module, enlarged where needed, and what each pin does and the supply in the text of the guides."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read again from photos and pages by another AI model that had not seen the first reading. VCC, GND, DO and AO were the same on both publishers named in module, S, V+ and G on all three. Every page that names a supply allows 5 V, and they do not agree on the least, so only the most is given."
+    }
+  ]
+}

@@ -3,10 +3,13 @@
 // only AI so far.
 
 import { useState } from 'react';
+import { ConnectIcon } from '../connect/ConnectIcon.tsx';
 import { No3D } from '../No3D.tsx';
 import { isUpright } from '../phone.ts';
 import { has3D } from '../scene/has3d.ts';
 import type { PartView } from '../scene/PartScene.ts';
+import { atPage, pageUrl } from '../../../core/src/catalog.ts';
+import { factsOf, MODULE_STATE, noDatasheet, pinsCalled, seenOn, supplyOfKinds, supplySaid } from './library.ts';
 import type { LibraryItem } from './library.ts';
 import { PartView3D } from './PartView3D.tsx';
 import { ReportForm } from './ReportForm.tsx';
@@ -33,19 +36,46 @@ function Sources({ item }: { item: LibraryItem }) {
   const chip = item.chip;
   const basic = item.basic?.source;
   if (!chip && !basic) return null;
+  if (chip?.module) {
+    return (
+      <details className="fold">
+        <summary>Where this comes from</summary>
+        <p>{noDatasheet(chip)}</p>
+        <p>
+          The labels were seen on boards from{' '}
+          {seenOn(chip).map((s, i, all) => (
+            <span key={s.url}>
+              {i > 0 && (i === all.length - 1 ? ' and ' : ', ')}
+              <a href={s.url} target="_blank" rel="noreferrer">
+                {s.by}
+              </a>
+            </span>
+          ))}
+          .
+        </p>
+        <p>
+          {factsOf(chip).said}:{' '}
+          <a href={factsOf(chip).url} target="_blank" rel="noreferrer">
+            {factsOf(chip).document}
+          </a>
+          .
+        </p>
+      </details>
+    );
+  }
   return (
     <details className="fold">
       <summary>Where this comes from</summary>
       {chip && (
         <p>
           {chip.manufacturer} {chip.source.document}, {chip.source.revision}.{' '}
-          <a href={`${chip.source.url}#page=${chip.source.pinoutPage}`} target="_blank" rel="noreferrer">
-            Pins, page {chip.source.pinoutPage}
+          <a href={pageUrl(chip.source)} target="_blank" rel="noreferrer">
+            Pins{atPage(chip.source.pinoutPage)}
           </a>
           {chip.source.limitsPage !== undefined && (
             <>
               ,{' '}
-              <a href={`${chip.source.url}#page=${chip.source.limitsPage}`} target="_blank" rel="noreferrer">
+              <a href={pageUrl(chip.source, chip.source.limitsPage)} target="_blank" rel="noreferrer">
                 voltages, page {chip.source.limitsPage}
               </a>
             </>
@@ -66,7 +96,7 @@ function Sources({ item }: { item: LibraryItem }) {
   );
 }
 
-export function PartPage({ item, onBack, onReview }: { item: LibraryItem; onBack: () => void; onReview: () => void }) {
+export function PartPage({ item, onBack, onReview, onConnect }: { item: LibraryItem; onBack: () => void; onReview: () => void; onConnect: (id: string) => void }) {
   const [view, setView] = useState<PartView>(narrow && item.legs.length > 4 ? 'top' : 'tilted');
   const [leg, setLeg] = useState<number | null>(null);
   const [reporting, setReporting] = useState(false);
@@ -81,7 +111,7 @@ export function PartPage({ item, onBack, onReview }: { item: LibraryItem; onBack
       {item.legs.map((l) => (
         <li key={l.number}>
           <button aria-pressed={leg === l.number} onClick={() => setLeg(leg === l.number ? null : l.number)}>
-            {chip && <span className="leg-number">{l.number}</span>}
+            {chip && !chip.module && <span className="leg-number">{l.number}</span>}
             <strong>
               {l.name}
               {l.alias && (
@@ -100,7 +130,7 @@ export function PartPage({ item, onBack, onReview }: { item: LibraryItem; onBack
 
   return (
     <main className="main">
-      <section className="panel scene-panel part-stage" aria-label={`${item.name} in 3D`}>
+      <section className={`panel scene-panel part-stage${chip?.module ? ' of-module' : ''}`} aria-label={`${item.name} in 3D`}>
         {has3D ? (
           <>
             <PartView3D item={item} view={view} leg={leg} onLeg={setLeg} />
@@ -130,6 +160,12 @@ export function PartPage({ item, onBack, onReview }: { item: LibraryItem; onBack
           <h1 className="part-title">{item.name}</h1>
           <p className="part-about">{item.about}</p>
         </div>
+        {(chip?.module || chip?.connect) && (
+          <button className="btn next part-connect" onClick={() => onConnect(chip.id)}>
+            <ConnectIcon />
+            Connect it
+          </button>
+        )}
         {chip?.family === 'controller' ? (
           <p className="part-volts">
             <strong>USB</strong>, {chip.usb}
@@ -142,11 +178,16 @@ export function PartPage({ item, onBack, onReview }: { item: LibraryItem; onBack
         ) : volts && (
           <p className="part-volts">
             <strong>
-              {below ? `-${volts.max} to -${volts.min} V` : `${volts.min} to ${volts.max} V`}
+              {below ? `-${volts.max} to -${volts.min} V` : supplySaid(volts)}
             </strong>
             {chip.family === 'regulator' ? ' at its input' : chip.family === 'relay' ? ' on its coil' : chip.pins.some((p) => p.type === 'negative-supply') ? ' between its two power pins' : ' supply'}
           </p>
         )}
+        {supplyOfKinds(chip).map((k) => (
+          <p key={k.labels} className="part-volts">
+            <strong>{k.volts}</strong> supply for the board marked {k.labels}
+          </p>
+        ))}
         {item.note && <p className="part-note">{item.note}</p>}
         {chip ? (
           <>
@@ -155,18 +196,19 @@ export function PartPage({ item, onBack, onReview }: { item: LibraryItem; onBack
                 {chosen ? (
                   <>
                     <strong>
-                      Pin {chosen.number}, {chosen.name}
+                      {pinsCalled(chip) === 'wires' ? 'Wire' : 'Pin'} {chip.module ? '' : `${chosen.number}, `}
+                      {chosen.name}
                       {chosen.alias && ` (${chosen.alias})`}
                     </strong>
                     : {lowerFirst(chosen.about)}
                   </>
                 ) : (
-                  'Tap a pin to see what it is.'
+                  `Tap a ${pinsCalled(chip) === 'wires' ? 'wire' : 'pin'} to see what it is.`
                 )}
               </p>
             )}
             <details className="fold" open={!has3D}>
-              <summary>All {item.legs.length} pins</summary>
+              <summary>All {item.legs.length} {pinsCalled(chip)}</summary>
               {legList}
               {item.legs.some((l) => l.name.includes("'")) && <p>A ' means the datasheet draws a line over the name.</p>}
             </details>
@@ -181,7 +223,7 @@ export function PartPage({ item, onBack, onReview }: { item: LibraryItem; onBack
           <ReportForm item={item} leg={chosen} onClose={() => setReporting(false)} />
         ) : (
           <div className="part-foot">
-            <span data-state={item.state}>{STATE[item.state]}</span>
+            <span data-state={item.state}>{(chip?.module ? MODULE_STATE : STATE)[item.state]}</span>
             {item.state === 'ai' && <button onClick={onReview}>Check it yourself</button>}
             <button onClick={() => setReporting(true)}>Report a problem</button>
           </div>

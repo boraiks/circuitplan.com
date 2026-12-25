@@ -1,0 +1,22 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "Joystick on an ESP32, on 3.3 V",
+  "supplies": [],
+  "parts": [
+    { "ref": "U1", "kind": "ic", "part": "ESP32-DEVKITC" },
+    { "ref": "U2", "kind": "ic", "part": "KY-023", "labels": "gnd-5v-vrx-vry-sw" }
+  ],
+  "nets": [
+    { "name": "3V3", "pins": ["U1.3V3", "U2.+5V"] },
+    { "name": "X", "pins": ["U2.VRx", "U1.GPIO34"] },
+    { "name": "Y", "pins": ["U2.VRy", "U1.GPIO35"] },
+    { "name": "PRESS", "pins": ["U2.SW", "U1.GPIO25"] },
+    { "name": "GND", "pins": ["U2.GND", "U1.GND"] }
+  ],
+  "layout": {
+    "parts": {
+      "U1": { "x": 320, "y": 200 },
+      "U2": { "x": 70, "y": 200 }
+    }
+  }
+}

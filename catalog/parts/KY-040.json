@@ -1,0 +1,114 @@
+{
+  "id": "KY-040",
+  "kind": "ic",
+  "description": "Rotary encoder module, KY-040 type",
+  "manufacturer": "several makers",
+  "partNumber": "Rotary encoder",
+  "printedAs": ["KY-040"],
+  "note": "If it counts the wrong way, swap CLK and DT.",
+  "family": "module",
+  "module": {
+    "does": "Tells which way its knob is turned, and when it is pressed.",
+    "words": "knob dial turn rotary wheel push",
+    "connect": [["CLK", "DT", "SW"], ["CLK", "DT"]],
+    "facts": "seller-guide",
+    "others": true,
+    "sets": [
+      {
+        "id": "clk-dt-sw-plus-gnd",
+        "labels": { "CLK": "CLK", "DT": "DT", "SW": "SW", "+": "+", "GND": "GND" },
+        "seen": [
+          {
+            "by": "SunFounder",
+            "url": "https://docs.sunfounder.com/projects/umsk/en/latest/01_components_basic/17-component_rotary_encoder.html",
+            "seen": "An HW-040 board, the front: CLK, DT, SW, + and GND, all five clear"
+          },
+          {
+            "by": "ProtoSupplies",
+            "url": "https://protosupplies.com/product/rotary-encoder-module/",
+            "seen": "The front from above: the same five labels clear"
+          },
+          {
+            "by": "Envistia",
+            "url": "https://envistiamall.com/products/rotary-encoder-module-with-pushbutton-switch-ky-040",
+            "seen": "A Keyes board: the same five labels clear"
+          },
+          {
+            "by": "ShillehTek",
+            "url": "https://shillehtek.com/products/ky-040-rotary-encoder-module-for-arduino-with-demo-code",
+            "seen": "The front from above: the same five labels clear. The back has none"
+          },
+          {
+            "by": "Elegoo",
+            "url": "https://www.elegoo.com/products/elegoo-37-in-1-sensor-kit",
+            "seen": "The picture of the kit, enlarged: the same five labels readable"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 5,
+    "board": {
+      "across": 20,
+      "deep": 26,
+      "colour": "black",
+      "header": "angled",
+      "holes": [
+        { "x": 2.9, "y": 4.2, "across": 3, "ring": "metal" },
+        { "x": 2.9, "y": 16.4, "across": 3, "ring": "metal" }
+      ],
+      "print": [
+        { "draw": "frame", "x": 12.4, "y": 9.2, "across": 13.6, "deep": 14.6 },
+        { "draw": "frame", "x": 2.9, "y": 10.3, "across": 2, "deep": 2.9 }
+      ],
+      "holds": [
+        { "shape": "box", "x": 12.4, "y": 9.2, "across": 12.2, "deep": 13.2, "high": 2.4, "tone": "green" },
+        { "shape": "box", "x": 12.4, "y": 9.2, "across": 12.4, "deep": 12, "high": 4.2, "from": 2.3, "tone": "metal" },
+        { "shape": "box", "x": 9.9, "y": 1.9, "across": 1, "deep": 1.6, "high": 1.2, "tone": "metal" },
+        { "shape": "box", "x": 12.4, "y": 1.9, "across": 1, "deep": 1.6, "high": 1.2, "tone": "metal" },
+        { "shape": "box", "x": 14.9, "y": 1.9, "across": 1, "deep": 1.6, "high": 1.2, "tone": "metal" },
+        { "shape": "box", "x": 9.9, "y": 16.5, "across": 1, "deep": 1.6, "high": 1.2, "tone": "metal" },
+        { "shape": "box", "x": 14.9, "y": 16.5, "across": 1, "deep": 1.6, "high": 1.2, "tone": "metal" },
+        { "shape": "post", "x": 12.4, "y": 9.2, "across": 9.4, "high": 0.8, "from": 6.5, "tone": "metal" },
+        { "shape": "post", "x": 12.4, "y": 9.2, "across": 7, "high": 5.7, "from": 7.3, "tone": "steel" },
+        { "shape": "shaft", "x": 12.4, "y": 9.2, "across": 6, "high": 14, "from": 13, "tone": "metal" },
+        { "shape": "smd", "x": 2.9, "y": 10.3, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "CLK", "type": "output", "drive": "supply", "labels": ["CLK"], "needs": "digital-in" },
+    { "name": "DT", "type": "output", "drive": "supply", "labels": ["DT"], "needs": "digital-in" },
+    { "name": "SW", "type": "output", "drive": "supply", "pullUp": true, "labels": ["SW"], "needs": "digital-in" },
+    { "name": "+", "type": "supply", "labels": ["+"] },
+    { "name": "GND", "type": "ground", "labels": ["GND"] }
+  ],
+  "limits": {
+    "supplyVolts": { "max": 5 }
+  },
+  "source": {
+    "title": "Rotary Encoder Module",
+    "document": "ProtoSupplies' page on the board it sells",
+    "revision": "web page, read 24 December 2026",
+    "url": "https://protosupplies.com/product/rotary-encoder-module/",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "CLK and DT = digital outputs that turn with the knob, SW = the switch under the knob, to ground, + = supply, GND = ground. SW needs a pull-up: turn on the one inside the microcontroller. Envistia says its board has one for SW and ProtoSupplies that only some boards do; with both on, SW works the same. If it counts the wrong way, CLK and DT are swapped, with no damage. Power it from the voltage the pins of the microcontroller work at, so CLK and DT are listed as going by its supply, and so is SW, which a pull-up on the board can hold up to it. Keyestudio's board prints + and -, its other three labels partly hidden, and is not entered (Ks0013).",
+    "needsReference": "CLK and DT are digital outputs that turn with the knob, SW a switch to ground (both readings). No page of either reading names an interrupt pin, so none is preferred",
+    "limitsReference": "Only the most is given here: 5 V is accepted by all, and 3.3 V too by ProtoSupplies, Envistia, Last Minute Engineers and Joy-IT, but Keyestudio lists only 5 V for its own board. None says more than 5 V",
+    "packageReference": "ProtoSupplies' page on the board gives 26 x 20 mm, and 30 mm to the top of the shaft. The parts on it by its photo and SunFounder's. The pins are bent over and stick out past the edge on both"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read once: every label on the photos named in module, enlarged where needed, and what each pin does and the supply in the text of the guides."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read again from the pages named in module by another AI model that had not seen the first reading. CLK, DT, SW, + and GND were the same on all five pages. The pages do not agree on whether the board has a pull-up for SW, so the one in the microcontroller is turned on either way."
+    }
+  ]
+}

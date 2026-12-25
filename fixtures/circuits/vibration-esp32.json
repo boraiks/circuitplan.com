@@ -1,0 +1,20 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "Vibration sensor on an ESP32, on 3.3 V",
+  "supplies": [],
+  "parts": [
+    { "ref": "U1", "kind": "ic", "part": "ESP32-DEVKITC" },
+    { "ref": "U2", "kind": "ic", "part": "SW-420", "labels": "vcc-ground-symbol-do" }
+  ],
+  "nets": [
+    { "name": "3V3", "pins": ["U1.3V3", "U2.VCC"] },
+    { "name": "DO", "pins": ["U2.DO", "U1.GPIO18"] },
+    { "name": "GND", "pins": ["U1.GND", "U2.GND"] }
+  ],
+  "layout": {
+    "parts": {
+      "U1": { "x": 200, "y": 340 },
+      "U2": { "x": 640, "y": 120 }
+    }
+  }
+}

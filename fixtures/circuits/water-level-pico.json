@@ -1,0 +1,20 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "Water level sensor on a Pico, on 3.3 V",
+  "supplies": [],
+  "parts": [
+    { "ref": "U1", "kind": "ic", "part": "RPI-PICO" },
+    { "ref": "U2", "kind": "ic", "part": "WATER-LEVEL", "labels": "s-plus-minus" }
+  ],
+  "nets": [
+    { "name": "3V3", "pins": ["U1.3V3", "U2.+"] },
+    { "name": "LEVEL", "pins": ["U2.S", "U1.GP26"] },
+    { "name": "GND", "pins": ["U2.-", "U1.GND"] }
+  ],
+  "layout": {
+    "parts": {
+      "U1": { "x": 320, "y": 200 },
+      "U2": { "x": 70, "y": 200 }
+    }
+  }
+}

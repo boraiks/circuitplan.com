@@ -1,0 +1,33 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "Two motors on an L9110S",
+  "supplies": [],
+  "parts": [
+    { "ref": "U1", "kind": "ic", "part": "ARDUINO-UNO" },
+    { "ref": "U2", "kind": "ic", "part": "L9110S", "labels": "b-1a-b-1b" },
+    { "ref": "M1", "kind": "ic", "part": "TT-MOTOR" },
+    { "ref": "M2", "kind": "ic", "part": "TT-MOTOR" },
+    { "ref": "BT1", "kind": "battery", "value": "6V" }
+  ],
+  "nets": [
+    { "name": "AIN1", "pins": ["U1.D5", "U2.A-1A"] },
+    { "name": "AIN2", "pins": ["U1.D6", "U2.A-1B"] },
+    { "name": "BIN1", "pins": ["U1.D9", "U2.B-1A"] },
+    { "name": "BIN2", "pins": ["U1.D10", "U2.B-1B"] },
+    { "name": "A1", "pins": ["U2.MOTOR A 1", "M1.1"] },
+    { "name": "A2", "pins": ["U2.MOTOR A 2", "M1.2"] },
+    { "name": "B1", "pins": ["U2.MOTOR B 1", "M2.1"] },
+    { "name": "B2", "pins": ["U2.MOTOR B 2", "M2.2"] },
+    { "name": "VM", "pins": ["BT1.+", "U2.VCC"] },
+    { "name": "GND", "pins": ["BT1.-", "U2.GND", "U1.GND"] }
+  ],
+  "layout": {
+    "parts": {
+      "U1": { "x": 200, "y": 300 },
+      "U2": { "x": 560, "y": 300 },
+      "M1": { "x": 860, "y": 180 },
+      "M2": { "x": 860, "y": 420 },
+      "BT1": { "x": 560, "y": 560 }
+    }
+  }
+}

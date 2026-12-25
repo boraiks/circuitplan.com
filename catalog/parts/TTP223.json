@@ -1,0 +1,86 @@
+{
+  "id": "TTP223",
+  "kind": "ic",
+  "description": "Capacitive touch sensor module (TTP223)",
+  "manufacturer": "several makers",
+  "partNumber": "Touch sensor",
+  "printedAs": ["TTP223", "TTP223B", "HW-763"],
+  "note": "I/O is its output, not an input.",
+  "family": "module",
+  "module": {
+    "does": "Senses the touch of a finger.",
+    "words": "touch capacitive finger tap pad button switch",
+    "tell": ["The labels are on the side with the chip."],
+    "connect": [["I/O"]],
+    "facts": "seller-guide",
+    "others": true,
+    "look": "Look on the side with the chip.",
+    "sets": [
+      {
+        "id": "gnd-io-vcc",
+        "labels": { "GND": "GND", "I/O": "I/O", "VCC": "VCC" },
+        "seen": [
+          {
+            "by": "Robocraze",
+            "url": "https://robocraze.com/products/ttp223-touch-switch-module",
+            "seen": "A small red board, both sides: GND, I/O and VCC readable on the side with the chip; the other side prints only TOUCH"
+          },
+          {
+            "by": "OpenELAB",
+            "url": "https://openelab.io/products/ttp223capacitivetouchswitchsensor",
+            "seen": "A panel of small red boards marked HW-763: the same three labels readable"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 3,
+    "board": {
+      "across": 11,
+      "deep": 15,
+      "colour": "red",
+      "header": "upright",
+      "print": [
+        { "draw": "pad", "x": 5.5, "y": 4.9, "across": 6 },
+        { "draw": "text", "text": "TOUCH", "x": 3.4, "y": 1.1, "size": 1.1 }
+      ],
+      "holds": [
+        { "shape": "chip", "x": 5.5, "y": 5.4, "across": 2.9, "deep": 1.6, "high": 1.1, "legs": 6, "under": true }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "GND", "type": "ground", "labels": ["GND"] },
+    { "name": "I/O", "type": "output", "drive": "supply", "labels": ["I/O"], "also": ["IO", "SIG", "OUT"], "needs": "digital-in" },
+    { "name": "VCC", "type": "supply", "labels": ["VCC"] }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3.3, "max": 5 }
+  },
+  "source": {
+    "title": "TTP223 touch switch module",
+    "document": "Robocraze's page on the board it sells",
+    "revision": "web page, read 24 December 2026",
+    "url": "https://robocraze.com/products/ttp223-touch-switch-module",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "GND = ground, I/O = digital output, VCC = supply. The side that is touched shows no pin names. A and B on the board are for solder and change how it behaves; they are no pins. Robocraze's larger board prints SIG, VCC and GND, SunFounder's IO, VCC and GND, Keyestudio's S, + and -, each seen from one publisher alone, so none of those is a set here",
+    "needsReference": "I/O is a digital output (both readings)",
+    "alsoReference": "SunFounder's board prints IO and Robocraze's larger one SIG at the output, and schematics may print those, or OUT, too",
+    "limitsReference": "Every page that gives a range allows 3.3 to 5 V: 2 to 5.5 V in the text of Robocraze and 2.5 to 5 V in its table, 2 to 5.5 V (TinyTronics), 2.5 to 5.5 V (OpenELAB), 3.3 to 5 V (Keyestudio, for its own board). I/O is listed as going by the supply, to be safe: no page gives its voltage",
+    "packageReference": "No source read gives a size, and none was measured on a photo: about 11 x 15 mm, the parts on it and their heights are estimated. Drawn as the red board with the side to touch up, its pins standing up and their names beside them, which the real board has on its other side"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read once: every label on the photos named in module, enlarged where needed, and the supply range and the output in the text of the guides."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read again from photos and pages by another AI model that had not seen the first reading. GND, I/O and VCC were the same on both publishers named in module. Every page that gives a supply range allows 3.3 to 5 V."
+    }
+  ]
+}

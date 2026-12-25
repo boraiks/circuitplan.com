@@ -10,6 +10,8 @@ interface Props {
   onExample: (circuit: Circuit) => void;
   onFiles: (files: File[]) => void;
   onDraw: () => void;
+  // The Connect screen, with these parts picked.
+  onConnect: (have?: string[]) => void;
   onHow: () => void;
   onParts: () => void;
   imageError: string;
@@ -22,7 +24,8 @@ const Heart = () => (
 );
 
 // The first screen is the whole idea: the paper and the board. How it works comes under it.
-export function StartScreen({ onExample, onFiles, onDraw, onHow, onParts, imageError }: Props) {
+export function StartScreen({ onExample, onFiles, onDraw, onConnect, onHow, onParts, imageError }: Props) {
+  const toConnect = () => onConnect();
   return (
     <main className="start">
       <section className="start-screen">
@@ -41,7 +44,7 @@ export function StartScreen({ onExample, onFiles, onDraw, onHow, onParts, imageE
             Your lab schematic becomes a <span className="nowrap">step-by-step</span> breadboard guide that never guesses a pin.
           </p>
         </div>
-        <PaperToBoard onFiles={onFiles} onDraw={onDraw} error={imageError} />
+        <PaperToBoard onFiles={onFiles} onDraw={onDraw} onConnect={toConnect} error={imageError} />
         <div className="try">
           <span>Or try</span>
           {examples.map((e) => (
@@ -49,6 +52,7 @@ export function StartScreen({ onExample, onFiles, onDraw, onHow, onParts, imageE
               {e.name}
             </button>
           ))}
+          <button onClick={() => onConnect(['ARDUINO-UNO', 'HC-SR04'])}>Distance sensor</button>
         </div>
         <div className="start-sponsor">
           <span>CircuitPlan is free and has no ads. Sponsors keep it that way.</span>

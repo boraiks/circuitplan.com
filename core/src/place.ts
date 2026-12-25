@@ -8,8 +8,10 @@
 //      and put back where it fits best now that all the others are down,
 //   4. jumpers join each net's strips, and tie supply strips to their rail: never by way of a rail
 //      where one short wire does (loneStrip, straight).
-// A board too big for the breadboard (an Arduino Uno) lies beside it instead (beside.ts), and a
-// wire runs from each of its sockets that is used to a strip or a rail of that pin's net.
+// A board too big for the breadboard (an Arduino Uno) lies beside it instead, and so does every
+// module, above or below it (beside.ts): a wire runs from each of their pins that is used to a strip
+// or a rail of that pin's net, or the part's own wire does. A motor's wire into a screw terminal and a plug
+// into its socket go straight there, and take no hole (direct.ts, table.ts). Where a module lies is settled once the parts are down (layModules).
 // That pass runs under a handful of strategies (chip position, part order, preferred rows),
 // and the tidiest result wins: fewest and shortest wires, straight rather than diagonal,
 // not over the chip or a part, compact. When none gives a board because the legs of a net filled
@@ -23,15 +25,21 @@
 // The result is checked by verifyPlacement, which shares no logic with this file
 // beyond the board geometry.
 
-import { socketOf } from './beside.ts';
+import { boardLies, layModules, linedUp, markOf, pinOn, rowOf, socketIn, withoutRoom } from './beside.ts';
+import type { Lies, ModuleToLay } from './beside.ts';
 import { FlatRouter, isStrip, placeOf } from './flat.ts';
 import type { FlatAsk, FlatRoute } from './flat.ts';
-import { boardFed, isController, withBoardPower } from './boards.ts';
+import { isController } from './boards.ts';
 import { GENERIC_PINS } from './circuit.ts';
 import type { Circuit, Part, PartKind } from './circuit.ts';
-import type { Catalog } from './catalog.ts';
-import { bodyOf as packageBody, columnsOf, coveredHoles, isBeside, isChip, pinHole } from './packages.ts';
-import type { BesidePackage, Package } from './packages.ts';
+import { labelOn } from './catalog.ts';
+import { askJumpers, jumperMissing } from './ask-jumpers.ts';
+import { askLabels, labelsMissing } from './ask-labels.ts';
+import type { Catalog, CatalogEntry } from './catalog.ts';
+import { plugsAstray } from './direct.ts';
+import type { Direct } from './direct.ts';
+import { bodyOf as packageBody, columnsOf, coveredHoles, isBeside, isBoard, isChip, pinHole } from './packages.ts';
+import type { BesidePack, BoardPackage, Package } from './packages.ts';
 import { MOUNTS, compareRefs } from './mounting.ts';
 import type { Mount } from './mounting.ts';
 import {
@@ -57,10 +65,12 @@ import {
   stripKey,
 } from './board.ts';
 import type { BoardProfile, Corner, Half, Hole, Point, RailHole, RailName, RailSide, RowLetter, Socket } from './board.ts';
-import { validateCircuit } from './validate.ts';
+import { pinsNotThere, validateCircuit } from './validate.ts';
 import { netInWords, pinInFull } from './describe.ts';
 import { voltsName } from './edit.ts';
 import { listed } from './naming.ts';
+import { modulesOf, onTable } from './table.ts';
+import type { OnTheTable, Table } from './table.ts';
 import { archHeight, archRise, footprintGap, lineCrosses, partFootprint, WIRE } from './bodies.ts';
 import type { Footprint } from './bodies.ts';
 
@@ -80,15 +90,16 @@ export interface PlacedPart {
   legs: { pin: string; hole: Hole }[];
 }
 
-// A board beside the breadboard: its pins are header sockets, each one used gets a wire.
+// A board or a module beside the breadboard: a wire goes from each of its pins that is used.
 export interface PlacedBoard {
   ref: string;
   part: string;
-  package: { type: BesidePackage; pins: number };
+  package: BesidePack;
+  lies: Lies;
   pins: { number: number; name: string; socket: Socket }[];
 }
 
-// A board wire runs from a socket of a board beside the breadboard (its `from`) into it.
+// A board wire runs from a pin of a board or a module beside the breadboard (its `from`) into it.
 // A rail-bridge goes from a top rail to a bottom one, a rail-join from one half of a rail to the other.
 export type JumperPurpose = 'rail-bridge' | 'rail-join' | 'rail-tap' | 'link' | 'board';
 
@@ -102,6 +113,18 @@ export interface PlacedJumper {
   to: Point;
   // A flat wire: its bends between its ends, none for a straight one. A jumper wire has none.
   path?: Corner[];
+  // No jumper wire, but a wire of the part itself, whose bare end goes into the breadboard.
+  own?: true;
+}
+
+// What goes straight from one part beside the breadboard to another: a wire of its own into a screw
+// terminal, or a plug into a socket, with a join for each of its contacts.
+export interface PlacedDirect {
+  id: string;
+  joins: { net: string; from: Socket; to: Socket }[];
+  plug?: true;
+  // Into a terminal that a jumper wire goes into too.
+  shared?: true;
 }
 
 // Jumper wires arch over the board from hole to hole; flat wires are cut to length and lie on it.
@@ -113,7 +136,7 @@ export interface SupplyLead {
   volts: number;
   rail: RailName;
   // A controller board (its ref) gives this one out of its own pin, over USB: no lead clips on,
-  // the board's pin is wired to the rail.
+  // the board's pin is wired to the rail. So does a module, or a battery that lies beside the breadboard.
   by?: string;
 }
 
@@ -125,6 +148,8 @@ export interface Placement {
   parts: PlacedPart[];
   jumpers: PlacedJumper[];
   beside: PlacedBoard[];
+  // Left out where nothing goes straight from part to part.
+  direct?: PlacedDirect[];
   // 'flat' when every wire on the breadboard is a flat one. A board is never some of each; the
   // wires from a board beside it are jumper wires all the same, with a pin at each end.
   wires?: WireStyle;
@@ -215,6 +240,9 @@ const REACH_MOST = 60;
 // With flat wires a capacitor further than this from its chip's pins, both legs together, counts
 // FLAT_REACH times as much, and more layouts are tried to find it a nearer place.
 const REACH_NEAR = 14;
+// How many columns further along a module may lie rather than on the other side of the breadboard
+// from the strip its wire goes to.
+const ACROSS = 6;
 const FLAT_REACH = 3;
 // The longest wire that joins such a capacitor's strip straight to the chip's pin across the
 // channel (joinShort). A flat one that goes round the end of the chip instead is a little longer.
@@ -380,7 +408,7 @@ const ORDERS: readonly Strategy['order'][] = ['radial-first', 'chip-nets-first',
 // on top of it. A board that lies on the table to the left has that end already.
 function atTheEnd(circuit: Circuit, catalog: Catalog): boolean {
   const entries = circuit.parts.flatMap((p) => (p.kind === 'ic' && p.part ? (catalog.entry(p.part) ?? []) : []));
-  return entries.some(isController) && !entries.some((e) => isBeside(e.package.type));
+  return entries.some(isController) && !entries.some((e) => isBoard(e.package.type));
 }
 
 // A capacitor straight across a chip's supply, from its supply pin's net to its ground pin's net
@@ -442,35 +470,45 @@ export function supplyCapacitors(circuit: Circuit, catalog: Catalog): Map<string
 // second positive one. Both blue rails are ground. Which of its rails a supply's lead clips onto is
 // settled once the wires are laid (leadsFor). A lower positive supply that a controller
 // board gives (an Arduino's 3.3 V next to its 5 V) gets no rail: it goes to a part or two, and
-// the board's pin is wired to them like any other pin.
-function assignRails(circuit: Circuit, fed: Map<string, string>): { rails: Record<RailName, string | null>; supplies: SupplyLead[] } {
+// the board's pin is wired to them like any other pin. But next to a battery's that lies beside the
+// breadboard, for motors, the board's own 5 V has a rail too: a robot's sensors and servo all go there.
+// `crowded`: that strip had no hole left for all that goes there, as with several modules on the 3.3 V of an
+// ESP32 next to one on its 5 V. Then the supply with the most on it, of those a board gives, has the bottom rail.
+function assignRails(circuit: Circuit, fed: Map<string, string>, groundAside: boolean, crowded = false): { rails: Record<RailName, string | null>; supplies: SupplyLead[] } {
+  const battery = (net: string) => circuit.parts.some((p) => p.kind === 'battery' && p.ref === fed.get(net));
   const pos = circuit.supplies
     .filter((s) => s.volts > 0)
     .sort((a, b) => b.volts - a.volts)
-    .filter((s, i) => i === 0 || !fed.has(s.net));
+    .filter((s, i, all) => i === 0 || !fed.has(s.net) || (i === 1 && battery(all[0].net) !== battery(s.net) && !circuit.supplies.some((x) => x.volts < 0)));
+  if (crowded) {
+    const on = (net: string) => circuit.nets.find((n) => n.name === net)?.pins.length ?? 0;
+    const [most] = circuit.supplies.filter((s) => s.volts > 0 && s !== pos[0] && fed.has(s.net)).sort((a, b) => on(b.net) - on(a.net) || b.volts - a.volts);
+    if (most && pos.slice(1).every((s) => fed.has(s.net)) && !circuit.supplies.some((s) => s.volts < 0)) pos.splice(1, pos.length, most);
+  }
   const gnd = circuit.supplies.filter((s) => s.volts === 0);
   const neg = circuit.supplies.filter((s) => s.volts < 0);
-  if (gnd.length !== 1 || neg.length > 1 || pos.length + neg.length > 2) {
+  // With no ground here it is where a battery's wire goes straight to a screw terminal.
+  if ((gnd.length !== 1 && !groundAside) || neg.length > 1 || pos.length + neg.length > 2) {
     throw new PlacementError(
       'UNSUPPORTED_SUPPLIES',
       'The breadboard takes one ground and at most two other supplies: two plus ones, or one plus and one minus. Change the circuit so it needs no more than that.',
     );
   }
-  const g = gnd[0];
+  const g = gnd[0] as (typeof gnd)[number] | undefined;
   const p = pos[0];
   const second = neg[0] ?? pos[1];
   const rails: Record<RailName, string | null> = {
     'top+': p?.net ?? null,
-    'top-': g.net,
+    'top-': g?.net ?? null,
     'bottom+': second ? second.net : (p?.net ?? null),
-    'bottom-': g.net,
+    'bottom-': g?.net ?? null,
   };
   const lead = (s: { net: string; volts: number }, rail: RailName): SupplyLead => ({ net: s.net, volts: s.volts, rail, ...(fed.has(s.net) ? { by: fed.get(s.net) } : {}) });
   const others = [...(p ? [lead(p, 'top+')] : []), ...(second ? [lead(second, 'bottom+')] : [])];
   // The bench supply's ground goes on whenever one of its leads does: the board's ground is
   // then joined to it on the rail.
-  const ground = others.some((l) => !l.by) ? { net: g.net, volts: 0, rail: 'top-' as const } : lead(g, 'top-');
-  return { rails, supplies: [...others.slice(0, p ? 1 : 0), ground, ...others.slice(p ? 1 : 0)] };
+  const ground = !g ? [] : [others.some((l) => !l.by) ? { net: g.net, volts: 0, rail: 'top-' as const } : lead(g, 'top-')];
+  return { rails, supplies: [...others.slice(0, p ? 1 : 0), ...ground, ...others.slice(p ? 1 : 0)] };
 }
 
 class BoardState {
@@ -758,38 +796,55 @@ interface Given {
   rails: Record<RailName, string | null>;
   supplies: SupplyLead[];
   supplyNets: ReadonlySet<string>;
-  beside: PlacedBoard[];
+  // The microcontroller board to the left of the breadboard, if there is one.
+  boards: PlacedBoard[];
+  // The modules, which get their places once the parts are down, and the nets their pins are on.
+  modules: OnTheTable[];
+  moduleNets: ReadonlySet<string>;
+  directs: Direct[];
   // The nets of the parts with pins of their own, on the breadboard and beside it.
   chipNets: ReadonlySet<string | undefined>;
 }
 
-function givenBy(circuit: Circuit, catalog: Catalog): Given {
+function givenBy(table: Table, catalog: Catalog, board: BoardProfile, crowded = false): Given {
+  const { wired: circuit, directs, fed } = table;
   const netOfPin = new Map<string, string>();
   for (const net of circuit.nets) for (const pin of net.pins) netOfPin.set(pin, net.name);
   // A leg left free for the student's own signal gets a strip to itself.
   for (const part of circuit.parts) {
+    if (part.kind === 'battery') continue;
     for (const pin of GENERIC_PINS[part.kind] ?? []) {
       const id = `${part.ref}.${pin}`;
       if (!netOfPin.has(id)) netOfPin.set(id, `~${id}`);
     }
   }
 
-  const { rails, supplies } = assignRails(circuit, boardFed(circuit, catalog));
+  const { rails, supplies } = assignRails(circuit, fed, table.circuit.supplies.some((s) => s.volts === 0) && !circuit.supplies.some((s) => s.volts === 0), crowded);
 
   // 1b. A board too big for the breadboard, on the table to its left. There is room for one.
-  const besides = circuit.parts.filter((p) => p.kind === 'ic' && isBeside(catalog.entry(p.part!)!.package.type));
+  const besides = circuit.parts.filter((p) => p.kind === 'ic' && isBoard(catalog.entry(p.part!)!.package.type));
   if (besides.length > 1) {
     const named = besides.map((p) => `${p.ref} (${catalog.entry(p.part!)!.partNumber})`);
     throw new PlacementError('NO_ROOM', `${listed(named)} each sit beside the breadboard, and there is room there for one. Remove one of them, or build them as two circuits.`);
   }
-  const beside = besides.map((part) => {
+  const boards = besides.map((part) => {
     const entry = catalog.entry(part.part!)!;
-    const type = entry.package.type as BesidePackage;
-    return { ref: part.ref, part: entry.id, package: { type, pins: entry.package.pins }, pins: entry.pins.map((p) => ({ number: p.number, name: p.name, socket: socketOf(type, part.ref, p) })) };
+    return besideAt(part, entry, boardLies(entry.package.type as BoardPackage));
   });
+  const modules = modulesOf(table, catalog);
+  const [none] = withoutRoom(board, modules.map((m) => m.lay));
+  if (none) throw new PlacementError('NO_ROOM', `There is no room left beside the breadboard for ${none}. Remove a module, or build them as two circuits.`);
+  const moduleNets = new Set(modules.flatMap(({ part, entry }) => entry.pins.flatMap((p) => netOfPin.get(`${part.ref}.${p.name}`) ?? [])));
   const chipNets = new Set(circuit.parts.filter((p) => p.kind === 'ic').flatMap((p) => catalog.entry(p.part!)!.pins.map((pin) => netOfPin.get(`${p.ref}.${pin.name}`))));
-  return { netOfPin, rails, supplies, supplyNets: new Set(supplies.map((s) => s.net)), beside, chipNets };
+  return { netOfPin, rails, supplies, supplyNets: new Set(supplies.map((s) => s.net)), boards, modules, moduleNets, directs, chipNets };
 }
+
+// A board or a module lying there, each of its pins where that puts it, by what is printed at it.
+const besideAt = ({ ref, labels }: Part, entry: CatalogEntry, lies: Lies): PlacedBoard => {
+  const pack = entry.package as BesidePack;
+  const mark = (p: CatalogEntry['pins'][number]) => (pack.type === 'MODULE' ? labelOn(entry, p.name, labels) : markOf(pack.type, p));
+  return { ref, part: entry.id, package: pack, lies, pins: entry.pins.map((p) => ({ number: p.number, name: p.name, socket: socketIn(pack, lies, ref, { number: p.number, name: p.name, mark: mark(p) }) })) };
+};
 
 // What a strategy comes to: the chips from left to right with the column each starts at, and the
 // two-legged parts in the order they are put down. Strategies that come to the same thing give the
@@ -857,7 +912,7 @@ function arrange(circuit: Circuit, catalog: Catalog, board: BoardProfile, strate
     col += columnsOf(pack) + (strategy.gap ?? IC_GAP) + (ended && placed.length === 1 ? strategy.icStart - IC_STARTS[0] : 0);
   }
   const touchesChip = (p: Part) => GENERIC_PINS[p.kind]!.some((pin) => chipNets.has(netOfPin.get(`${p.ref}.${pin}`)));
-  const passives = circuit.parts.filter((p) => p.kind !== 'ic');
+  const passives = circuit.parts.filter((p) => p.kind !== 'ic' && p.kind !== 'battery');
   passives.forEach(mountOf);
   passives.sort((a, b) => {
     const ma = mountOf(a);
@@ -899,7 +954,7 @@ interface FlatTry {
 }
 
 function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, given: Given, { chips, passives }: Arrangement, { rows, spare }: Pick<Strategy, 'rows' | 'spare'>, flatTry?: FlatTry): Placement {
-  const { netOfPin, rails, supplyNets, beside } = given;
+  const { netOfPin, rails, supplyNets, boards, modules, moduleNets, directs } = given;
   // A board beside the breadboard moves the lead of a supply it gives to where its wire goes.
   let supplies = given.supplies;
   const railFor = (net: string, half: Half): RailName | undefined => RAILS.find((r) => rails[r] === net && railHalf(r) === half);
@@ -947,7 +1002,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
   // The sockets of the board beside the breadboard, by net (supplies go to the rails): a net's
   // first strip goes on the side of the breadboard its wire comes from, and near its end.
   const netSockets = new Map<string, Socket[]>();
-  for (const b of beside) {
+  for (const b of boards) {
     for (const p of b.pins) {
       const net = netOfPin.get(`${b.ref}.${p.name}`);
       if (net && !supplyNets.has(net)) netSockets.set(net, [...(netSockets.get(net) ?? []), p.socket]);
@@ -1266,6 +1321,48 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
     flatTry.tried.add(layout);
   }
 
+  // The modules, each over the columns of the strips its signals go to. A signal with nothing on the
+  // breadboard yet gets a strip by the module's pin (boardWires), so it pulls nowhere.
+  const besideModules: PlacedBoard[] = [];
+  if (modules.length) {
+    const lay = modules.map(({ part, entry, lay: own }): ModuleToLay => {
+      const wants = entry.pins.flatMap((p, i) => {
+        const net = netOfPin.get(`${part.ref}.${p.name}`);
+        const strips = net && !supplyNets.has(net) ? state.strips(net).map(parseStrip) : [];
+        return strips.length ? [{ i, strips }] : [];
+      });
+      // How far the pin is from the leftmost of those it is lined up by.
+      const pack = entry.package as BesidePack;
+      const { from, to } = linedUp(pack);
+      const off = (i: number, side: 'above' | 'below') => (!pack.spots ? (side === 'above' ? i : entry.pins.length - 1 - i) : side === 'above' ? pinOn(pack, i + 1).u - from : to - pinOn(pack, i + 1).u);
+      const cost = (first: number, side: 'above' | 'below') =>
+        wants.reduce((sum, { i, strips }) => sum + Math.min(...strips.map((s) => Math.abs(s.col - first - off(i, side)) + ((s.half === 'top') === (side === 'above') ? 0 : ACROSS))), 0);
+      return { ...own, cost };
+    });
+    const lies = layModules(board, lay);
+    for (const { part, entry } of [...modules].sort((a, b) => compareRefs(a.part.ref, b.part.ref))) {
+      besideModules.push(besideAt(part, entry, lies.get(part.ref)!));
+    }
+  }
+  const beside = [...boards, ...besideModules];
+  const pinsOf = new Map([...boards.map((b) => [b.ref, catalog.entry(b.part)!.pins] as const), ...modules.map((m) => [m.part.ref, m.entry.pins] as const)]);
+  const socketOn = (pin: string) => {
+    const dot = pin.indexOf('.');
+    return beside.find((b) => b.ref === pin.slice(0, dot))!.pins.find((p) => p.name === pin.slice(dot + 1))!.socket;
+  };
+  const inRow = (at: Socket, row?: 1 | 2): Socket => {
+    const b = row && beside.find((x) => x.ref === at.ref);
+    return b ? rowOf(at, b.package, b.lies, row) : at;
+  };
+  const direct = directs.map((d, i): PlacedDirect => ({ id: `S${i + 1}`, joins: d.joins.map((j) => ({ net: j.net, from: socketOn(j.from), to: inRow(socketOn(j.to), j.row) })), ...(d.plug ? { plug: true as const } : {}), ...(d.shared ? { shared: true as const } : {}) }));
+  const halfBy = (b: PlacedBoard): Half | undefined => (b.lies.side === 'left' ? undefined : b.lies.side === 'above' ? 'top' : 'bottom');
+  // The rails of a net a wire from it can go to: for a module those on its side, if there are any.
+  const railsFor = (b: PlacedBoard, net: string): RailName[] => {
+    const own = (Object.keys(rails) as RailName[]).filter((r) => rails[r] === net);
+    const near = own.filter((r) => railHalf(r) === halfBy(b));
+    return near.length ? near : own;
+  };
+
   // A leg of a capacitor across a chip's supply that is not in the strip of the chip's pin on its
   // net, but across the channel from it and a column away at most: its strip, and that pin's.
   // Never two strips each joined to the other, with no way to the rail.
@@ -1436,7 +1533,9 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
     supplies.find((s) => s.net === net && !(s.volts === 0 && circuit.terminals?.length))?.by;
   const straight = new Set(
     [...supplyNets].filter((net) => {
-      const giver = beside.find((b) => b.ref === giverOf(net));
+      // A module needs that supply too.
+      if (moduleNets.has(net)) return false;
+      const giver = boards.find((b) => b.ref === giverOf(net));
       const strips = state.strips(net);
       if (!giver || strips.length !== 1) return false;
       // Pins joined inside the board need only one wire between them (boardWires), from the first.
@@ -1450,7 +1549,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
   const tapNet = (net: string) => {
     if (straight.has(net)) return;
     const [one, two, ...more] = state.strips(net);
-    if (two && !more.length && ics.some((ic) => ic.ref === giverOf(net)) && joinShort(net, one, [two])) return;
+    if (two && !more.length && !moduleNets.has(net) && ics.some((ic) => ic.ref === giverOf(net)) && joinShort(net, one, [two])) return;
     const lone = loneStrip(net);
     for (const key of state.strips(net)) {
       const pin = toPin.get(key);
@@ -1538,6 +1637,8 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
   // supply, to the nearest rail that carries it, past the two columns kept for bridges; for
   // anything else, to the strip of its net it reaches with the tidiest wire. A net that has
   // nothing on the breadboard gets a strip of its own, for its sockets to meet in.
+  // The modules' wires first: they go to the rails and to strips right by them, short and straight,
+  // and the wire from the board on the left goes there too.
   const boardWires = () => {
     const boardRail = new Set<string>();
     const freeStrip = (): string | undefined => {
@@ -1547,9 +1648,28 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
       }
       return undefined;
   };
-  for (const side of beside) {
+    // The one nearest a module's pin, on the module's side.
+    const stripBy = (at: Socket, half: Half): string | undefined => {
+      for (let d = 0; d < board.columns; d++) {
+        for (const c of [Math.round(at.col) - d, Math.round(at.col) + d]) {
+          if (c < firstCol || c > board.columns) continue;
+          const key = `${half}:${c}`;
+          if (!state.stripNet.has(key) && (half === 'top' ? TOP_ROWS : BOTTOM_ROWS).every((r) => state.isFree(hole(c, r)))) return key;
+        }
+      }
+      return undefined;
+    };
+    // The free rail hole nearest a column.
+    const railBy = (rail: RailName, col: number): RailHole | undefined => {
+      for (let d = 0; d < board.columns; d++) for (const c of [Math.round(col) - d, Math.round(col) + d]) if (c >= firstCol && state.isFree(railHole(rail, c))) return railHole(rail, c);
+      return undefined;
+    };
+    const underModuleWire = (at: Point) =>
+      jumpers.some((j) => j.from.kind === 'socket' && besideModules.some((b) => j.from.kind === 'socket' && b.ref === j.from.ref) && lineCrosses({ shape: 'circle', x: at.col, z: pointY(at), r: 0.5 }, j.from.col, pointY(j.from), j.to.col, pointY(j.to)));
+  for (const side of [...besideModules, ...boards]) {
+    const half = halfBy(side);
     // Pins joined inside the board need only one wire between them.
-    const joinedTo = new Map(catalog.entry(side.part)!.pins.map((p) => [p.name, p.joined ?? p.name]));
+    const joinedTo = new Map(pinsOf.get(side.ref)!.map((p) => [p.name, p.joined ?? p.name]));
     const wired = new Set<string>();
     for (const pin of side.pins) {
       const net = netOfPin.get(`${side.ref}.${pin.name}`);
@@ -1563,28 +1683,37 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
         const cost = wireCost(from, to, ics, isTaken, state.partBodies);
         if (!pick || cost < pick.cost) pick = { to, cost };
       };
-      const own = (Object.keys(rails) as RailName[]).filter((r) => rails[r] === net);
+      const own = railsFor(side, net);
       if (supplyNets.has(net) && own.length && !straight.has(net)) {
         // To a rail that something else of the net is on: from any other it takes one more wire.
         const used = (flat ? railsToCome() : usedRails).get(net);
         const shared = own.filter((r) => used?.has(r));
-        for (const rail of shared.length ? shared : own) {
+        if (half) for (const rail of own) {
+          const to = railBy(rail, from.col);
+          if (to) consider(to);
+        }
+        else for (const rail of shared.length ? shared : own) {
+          // Not where a module's wire passes over it, which it would have to go up through.
+          let first: RailHole | undefined;
           for (let c = firstCol; c <= board.columns; c++) {
-            if (state.isFree(railHole(rail, c))) {
-              consider(railHole(rail, c));
-              break;
-            }
+            const to = railHole(rail, c);
+            if (!state.isFree(to)) continue;
+            first ??= to;
+            if (underModuleWire(to)) continue;
+            first = to;
+            break;
           }
+          if (first) consider(first);
         }
         if (!pick) throw new PlacementError('NO_ROOM', `The ${voltsName(supplies.find((s) => s.net === net)?.volts ?? 0)} rails have no free hole left for the wire from ${side.ref} pin ${pin.name}. ${whatToDo(board)}`);
         const rail = (pick.to as { rail: RailName }).rail;
         usedRails.set(net, (usedRails.get(net) ?? new Set()).add(rail));
         // The board gives this supply itself: its wire is where the supply comes onto the rails.
         supplies = supplies.map((s) => (s.net === net && s.by === side.ref && !boardRail.has(net) ? { ...s, rail } : s));
-        boardRail.add(net);
+        if (!half) boardRail.add(net);
       } else {
         if (state.strips(net).length === 0) {
-          const key = freeStrip();
+          const key = (half && stripBy(from, half)) ?? freeStrip();
           if (!key) throw new PlacementError('NO_ROOM', `There is no free strip left on the breadboard for the wire from ${side.ref} pin ${pin.name}. ${whatToDo(board)}`);
           state.assignStrip(key, net);
         }
@@ -1592,6 +1721,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
         if (!pick) throw new NoHoleForWire(`There is no free hole left for the wire from ${side.ref} pin ${pin.name}: the strips it could go to are full. ${whatToDo(board)}`);
       }
       addJumper(net, 'board', from, pick.to);
+      if (pinsOf.get(side.ref)!.find((p) => p.name === pin.name)?.end === 'bare') jumpers[jumpers.length - 1].own = true;
     }
   }
   };
@@ -1664,6 +1794,13 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
         if (rail) used.set(net, (used.get(net) ?? new Set()).add(rail));
       }
     }
+    for (const b of besideModules) {
+      for (const p of b.pins) {
+        const net = netOfPin.get(`${b.ref}.${p.name}`);
+        const rail = net && supplyNets.has(net) ? railsFor(b, net)[0] : undefined;
+        if (rail) used.set(net!, (used.get(net!) ?? new Set()).add(rail));
+      }
+    }
     return used;
   };
 
@@ -1722,12 +1859,21 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
       // student's own signals need too.
       const needsRail = !supply.by || strips.length > 2 || (supply.volts === 0 && !!circuit.terminals?.length);
       if (landed.length || (needsRail && !straight.has(net))) {
-        const lead = landed[0] ?? supply.rail;
+        // Where the board on the left brings it in, or else its lead: a module only takes it.
+        const brought = jumpers.find((j) => j.purpose === 'board' && j.net === net && j.to.kind === 'rail' && j.from.kind === 'socket' && !besideModules.some((b) => j.from.kind === 'socket' && b.ref === j.from.ref));
+        const lead = brought?.to.kind === 'rail' ? brought.to.rail : supply.rail;
         start = lead;
         pieceOf(start);
         // Strips on the other side of the channel get the rail on that side, but for a single one that
         // a short wire joins straight to one on this side.
         const near = (k: string) => isStrip(k) && parseStrip(k).half === railHalf(lead);
+        // Rails that the wires of modules on either side of the breadboard, or of the board on its
+        // left, are on.
+        for (const rail of new Set(landed)) {
+          if (pieceOf(lead).has(rail)) continue;
+          if (!flatBridge(net, lead, rail)) throw new NoFlatWay(net);
+          unite([lead, rail]);
+        }
         const facing = strips.filter((k) => ![...pieceOf(k)].some(near));
         const other = railFor(net, railHalf(lead) === 'top' ? 'bottom' : 'top');
         const short = facing.length === 1 && strips.some(near) && lay({ from: new Set(facing), to: new Set(strips.filter(near)), within: PIN_LINK });
@@ -1850,7 +1996,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
     supplies = supplies.map((s) => (s.by && on(s.net).length && !on(s.net).includes(s.rail) ? { ...s, rail: on(s.net)[0] } : s));
   }
 
-  return { board, rails, supplies, ics, parts, jumpers, beside, ...(flat ? { wires: 'flat' as const } : {}) };
+  return { board, rails, supplies, ics, parts, jumpers, beside, ...(direct.length ? { direct } : {}), ...(flat ? { wires: 'flat' as const } : {}) };
 }
 
 // Where the chips and parts are: two ways of placing that give the same layout give the same flat
@@ -1858,11 +2004,20 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
 const layoutKey = (p: Pick<Placement, 'ics' | 'parts'>): string => JSON.stringify([p.ics.map((i) => i.startCol), p.parts.map((x) => x.legs.map((l) => pointKey(l.hole)))]);
 
 export function placeCircuit(drawn: Circuit, catalog: Catalog, board: BoardProfile = FULL_830, { wires = 'jumper' }: { wires?: WireStyle } = {}): Placement {
-  const circuit = withBoardPower(drawn, catalog);
-  const issues = validateCircuit(circuit, catalog);
+  const table = onTable(drawn, catalog);
+  const issues = validateCircuit(table.circuit, catalog);
   if (issues.length > 0) {
     throw new PlacementError('INVALID_CIRCUIT', issues.map((i) => i.message).join(' '));
   }
+  // No wire goes to a module whose labels are not known: they are all a step could say.
+  const [unsaid] = askLabels(table.circuit, catalog);
+  if (unsaid) throw new PlacementError('INVALID_CIRCUIT', labelsMissing(unsaid));
+  const [where] = askJumpers(drawn, catalog);
+  if (where) throw new PlacementError('INVALID_CIRCUIT', jumperMissing(where));
+  const [extra] = [...pinsNotThere(table.circuit, catalog), ...plugsAstray(drawn, catalog)];
+  if (extra) throw new PlacementError('INVALID_CIRCUIT', extra.message);
+  // What goes straight from part to part has nothing to do with the breadboard from here on.
+  const circuit = table.wired;
 
   // The tidiest board, with its capacitors across a chip's supply as close to the chip as they go.
   const tidiness = (p: Placement): number => scorePlacement(p) + W.reach * capacitorReach(circuit, catalog, p);
@@ -1883,14 +2038,22 @@ export function placeCircuit(drawn: Circuit, catalog: Catalog, board: BoardProfi
   // too, the first error is the one told.
   let firstError: PlacementError | undefined;
   let noHole = false;
-  const given = givenBy(circuit, catalog);
+  let given = givenBy(table, catalog, board);
   // Many strategies come to the same arrangement: with no chip to move, all the places to start and
   // all the packings do. Each is laid out once, with what went wrong if it gave no board.
   const came = new Map<string, PlacementError | undefined>();
   const keyOf = ({ chips, passives }: Arrangement, { rows, spare }: Strategy) => JSON.stringify([chips.map((c) => [c.part.ref, c.startCol]), passives.map((p) => p.ref), rows, !!spare]);
-  for (const spare of [false, true]) {
-    if (best || (spare && !noHole)) break;
-    if (spare) [firstError, lastError] = [lastError, undefined];
+  // And last of all, with another of the board's supplies on the bottom rail (assignRails), where that is
+  // another way to have them.
+  for (const { spare, crowded } of [{ spare: false }, { spare: true }, { spare: false, crowded: true }, { spare: true, crowded: true }] as { spare: boolean; crowded?: true }[]) {
+    if (best || ((spare || crowded) && !noHole)) break;
+    if (spare || crowded) [firstError, lastError] = [firstError ?? lastError, undefined];
+    if (crowded && !spare) {
+      const other = givenBy(table, catalog, board, true);
+      if (other.rails['bottom+'] === given.rails['bottom+']) break;
+      given = other;
+      came.clear();
+    }
     for (let i = 0; i < PACKINGS.length && !best; i++) {
       packing = PACKINGS[i];
       // Closed up, the first chip can also go right after the columns of the bridges.

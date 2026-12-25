@@ -4,11 +4,11 @@ import { useEffect } from 'react';
 import { library } from './list.ts';
 import { PartPage } from './PartPage.tsx';
 
-export function PartRoute({ id, onMissing, onBack, onReview }: { id: string; onMissing: () => void; onBack: () => void; onReview: () => void }) {
+export function PartRoute({ id, onMissing, onBack, onReview, onConnect }: { id: string; onMissing: () => void; onBack: () => void; onReview: () => void; onConnect: (id: string) => void }) {
   const part = library.find((i) => i.id === id);
   useEffect(() => {
     if (part) document.title = `${part.name} · CircuitPlan`;
     else onMissing();
   }, [part, onMissing]);
-  return part ? <PartPage item={part} onBack={onBack} onReview={onReview} /> : null;
+  return part ? <PartPage item={part} onBack={onBack} onReview={onReview} onConnect={onConnect} /> : null;
 }

@@ -8,6 +8,7 @@
 // Check screen before anything is built.
 
 import { bandsValue } from './bands.ts';
+import { supplyNamed } from './draw.ts';
 import { CIRCUIT_FORMAT, GENERIC_PINS, PART_KINDS } from './circuit.ts';
 import type { Circuit, Doubt, Net, Part, PartKind, SchematicLayout, Supply } from './circuit.ts';
 import { drawnAs } from './catalog.ts';
@@ -143,12 +144,22 @@ interface PinPlan {
   doubt?: string;
 }
 
+// The power pin of a module drawn with another name than its board prints: VCC or 5V at the pin
+// marked +, GND at the one marked -.
+function powerPin(entry: CatalogEntry, label: string): CatalogPin | undefined {
+  const said = normCode(label);
+  const volts = supplyNamed(said);
+  const type = said === '-' || said === 'G' || volts === 0 ? 'ground' : said === '+' || said === 'V' || volts === 'plus' || (typeof volts === 'number' && volts > 0) ? 'supply' : undefined;
+  return entry.pins.find((p) => p.type === type);
+}
+
 // Which catalog pin a printed number and/or label means. A printed number wins over a
 // label; when the label names another pin of the chip, the connection is kept but doubted. A
 // label that names no pin of it at all (another maker's I1 or O1 for 1B and 1C) says nothing
 // against the number.
+// A module's pins have no numbers, only labels: its number on a schematic is the symbol's own.
 function chipPin(ref: string, entry: CatalogEntry, number: number | undefined, label: string): PinPlan {
-  if (number !== undefined) {
+  if (number !== undefined && !entry.module) {
     const pin = entry.pins.find((p) => p.number === number);
     if (!pin) return { problem: `${ref} has no pin ${number}; a wire to it was left out.` };
     if (pin.type === 'nc') return { problem: `Pin ${number} of ${ref} is not connected inside the chip; a wire to it was left out.` };
@@ -164,13 +175,16 @@ function chipPin(ref: string, entry: CatalogEntry, number: number | undefined, l
     if (same.length === 1) return { pin: same[0].name };
     const hits = pins.filter((p) => labelNames(label, p));
     if (hits.length === 1) return { pin: hits[0].name };
+    const power = entry.module && powerPin(entry, label);
+    if (power) return { pin: power.name };
     // Three legs have so few names that another one for the same leg (VIN for IN) is clear. On a
     // chip another name (RST for RESET), or the name written short (THRS for THRES), only proposes
     // a pin: the wire is kept and asked about, not left out.
-    const other = pins.filter((p) => otherName(label, p));
+    // On a module G is ground, never the enable pin it is on a chip.
+    const other = pins.filter((p) => otherName(label, p) && !(entry.module && p.name === 'G'));
     if (other.length === 1 && entry.family) return { pin: other[0].name };
     const short = other.length ? other : pins.filter((p) => shortFor(label, p.name));
-    if (short.length === 1) return { pin: short[0].name, doubt: `This pin is labelled ${label} on the schematic; it was taken for ${short[0].name}, pin ${short[0].number} of the ${entry.id}.` };
+    if (short.length === 1) return { pin: short[0].name, doubt: `This pin is labelled ${label} on the schematic; it was taken for ${entry.module ? short[0].name : `${short[0].name}, pin ${short[0].number}`} of the ${entry.id}.` };
     return { problem: `Couldn't tell which pin of ${ref} "${label}" is; a wire to it was left out.` };
   }
   return { problem: `A wire to ${ref} had no pin number or label; it was left out.` };
@@ -211,6 +225,7 @@ function regulatorLegs(entry: CatalogEntry, labels: string[], sides: ReadPart['s
 function chipFromPins(ends: { number?: number; label: string }[], catalog: Catalog): CatalogEntry | undefined {
   if (ends.filter((e) => e.label && e.number !== undefined).length < 4) return undefined;
   const fits = (entry: CatalogEntry) =>
+    !entry.module &&
     ends.every((e) => {
       if (e.number === undefined) return !e.label || entry.pins.some((p) => labelAgrees(e.label, p));
       const pin = entry.pins.find((p) => p.number === e.number);
@@ -425,9 +440,12 @@ function logicHigh<T extends { parts: unknown[]; supplies: unknown[] }>(raw: T, 
   for (const p of raw.parts) {
     const printed = isObject(p) ? text(p.partNumber) : '';
     const entry = printed ? (markedPart(printed, catalog).entry ?? usualChip(printed, catalog)) : undefined;
-    if (entry?.limits?.supplyVolts) chips.add(entry);
+    if (entry?.limits?.supplyVolts?.min !== undefined) chips.add(entry);
   }
-  const runOn5 = (e: CatalogEntry) => e.limits!.supplyVolts!.min > 1 && e.limits!.supplyVolts!.min <= 5 && e.limits!.supplyVolts!.max >= 5;
+  const runOn5 = (e: CatalogEntry) => {
+    const { min = 0, max } = e.limits!.supplyVolts!;
+    return min > 1 && min <= 5 && max >= 5;
+  };
   if (![...chips].some(isLogicChip) || ![...chips].every(runOn5)) return raw;
   const supplies = raw.supplies.map((s) => {
     const name = isObject(s) ? normNet(text(s.label)) : '';
@@ -632,7 +650,7 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
         continue;
       }
       const what = u.label ? `This pin is labelled ${u.label} on the schematic` : `This wire to ${ref} has no pin number or label`;
-      const mark = plain ? undefined : `${what}; it was taken for ${pin.name}, pin ${pin.number} of the ${entry.id}.`;
+      const mark = plain ? undefined : `${what}; it was taken for ${entry.module ? pin.name : `${pin.name}, pin ${pin.number}`} of the ${entry.id}.`;
       ends.push({ net: u.net, ref, pin: pin.name, unsure: u.unsure || !plain, mark });
     }
     if (plain && roles.size) {

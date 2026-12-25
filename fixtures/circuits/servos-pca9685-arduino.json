@@ -1,0 +1,30 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "Two servos on a PCA9685",
+  "supplies": [],
+  "parts": [
+    { "ref": "U1", "kind": "ic", "part": "ARDUINO-UNO" },
+    { "ref": "U2", "kind": "ic", "part": "PCA9685", "labels": "gnd-oe-scl-sda-vcc-vplus" },
+    { "ref": "M1", "kind": "ic", "part": "SG90", "labels": "brown-red-orange" },
+    { "ref": "M2", "kind": "ic", "part": "SG90", "labels": "brown-red-orange" },
+    { "ref": "BT1", "kind": "battery", "value": "6V" }
+  ],
+  "nets": [
+    { "name": "5V", "pins": ["U1.5V", "U2.VCC"] },
+    { "name": "SDA", "pins": ["U1.A4", "U2.SDA"] },
+    { "name": "SCL", "pins": ["U1.A5", "U2.SCL"] },
+    { "name": "S0", "pins": ["U2.0", "M1.PWM"] },
+    { "name": "S1", "pins": ["U2.1", "M2.PWM"] },
+    { "name": "VS", "pins": ["BT1.+", "U2.V+", "M1.VCC", "M2.VCC"] },
+    { "name": "GND", "pins": ["BT1.-", "U1.GND", "U2.GND", "U2.GND terminal", "M1.GND", "M2.GND"] }
+  ],
+  "layout": {
+    "parts": {
+      "U1": { "x": 200, "y": 300 },
+      "U2": { "x": 580, "y": 300 },
+      "M1": { "x": 900, "y": 180 },
+      "M2": { "x": 900, "y": 420 },
+      "BT1": { "x": 760, "y": 620 }
+    }
+  }
+}

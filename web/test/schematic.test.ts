@@ -91,7 +91,10 @@ test("a chip's name sits above its box and its value below, clear of its legs", 
         if (label.anchor === 'middle') continue;
         // Outside the box, above or below it, from one of its corners.
         assert.ok(label.y < g.box.minY || label.y > g.box.maxY + 3, `${file} ${text} is outside`);
-        assert.equal(label.x, label.anchor === 'start' ? g.box.minX : g.box.maxX, `${file} ${text} starts at a corner`);
+        // A module's name can be wider than the room on its small box: then it goes from beside its leg past
+        // the corner.
+        const beside = g.pins.every((p) => p.number === undefined) && g.pins.some((p) => p.out.x === 0 && p.at.x === label.x + (label.anchor === 'start' ? -12 : 12));
+        if (!beside) assert.equal(label.x, label.anchor === 'start' ? g.box.minX : g.box.maxX, `${file} ${text} starts at a corner`);
         // No leg on that side runs through it.
         const [from, to] = label.anchor === 'start' ? [label.x, label.x + text.length * 7] : [label.x - text.length * 7, label.x];
         const legs = g.pins.filter((p) => p.out.y === (label.y < g.box.minY ? -1 : 1));

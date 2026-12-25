@@ -1,0 +1,21 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "Sound sensor on A0 and D2",
+  "supplies": [],
+  "parts": [
+    { "ref": "U1", "kind": "ic", "part": "ARDUINO-UNO" },
+    { "ref": "U2", "kind": "ic", "part": "KY-037", "labels": "ao-g-plus-do" }
+  ],
+  "nets": [
+    { "name": "5V", "pins": ["U1.5V", "U2.+"] },
+    { "name": "LOUD", "pins": ["U2.AO", "U1.A0"] },
+    { "name": "CLAP", "pins": ["U2.DO", "U1.D2"] },
+    { "name": "GND", "pins": ["U2.G", "U1.GND"] }
+  ],
+  "layout": {
+    "parts": {
+      "U1": { "x": 320, "y": 200 },
+      "U2": { "x": 70, "y": 200 }
+    }
+  }
+}

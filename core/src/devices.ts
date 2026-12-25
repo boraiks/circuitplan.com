@@ -11,9 +11,9 @@ import { addPower } from './symbols.ts';
 export const DEVICE_SYMBOLS = ['npn', 'pnp', 'nmos', 'pmos', 'njf', 'pjf', 'potentiometer', 'button', 'switch', 'display', 'buzzer', 'scr', 'relay', 'speaker', 'triac', 'put', 'ujt'] as const;
 export type DeviceSymbol = (typeof DEVICE_SYMBOLS)[number];
 
-// The parts with a symbol of their own. Regulators, sensors and controller boards are drawn as
-// boxes, like chips.
-export type Drawn = Exclude<Family, 'regulator' | 'sensor' | 'controller' | 'dipswitch'>;
+// The parts with a symbol of their own. Regulators, sensors, controller boards and modules are drawn
+// as boxes, like chips.
+export type Drawn = Exclude<Family, 'regulator' | 'sensor' | 'controller' | 'dipswitch' | 'module'>;
 // Three legs whose order only the part number tells.
 export const isThreeLegged = (family: Family | undefined): family is 'transistor' | 'mosfet' | 'jfet' => family === 'transistor' || family === 'mosfet' || family === 'jfet';
 // Those, SCRs, triacs, PUTs and UJTs: every type has its own leg order, so it takes the part

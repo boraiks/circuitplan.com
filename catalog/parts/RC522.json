@@ -1,0 +1,116 @@
+{
+  "id": "RC522",
+  "kind": "ic",
+  "description": "RFID reader module (RC522)",
+  "manufacturer": "several makers",
+  "partNumber": "RFID reader",
+  "printedAs": ["RC522", "MFRC522", "RFID-RC522", "HW-126"],
+  "note": "It runs from 3.3 V only: 5 V can destroy it.",
+  "family": "module",
+  "module": {
+    "does": "Reads the number of a card or a key tag held near it.",
+    "words": "rfid nfc card tag key reader writer 13.56 mhz spi access lock",
+    "tell": ["Its 8 pins may come loose: solder them on first.", "Its SDA is not the SDA pin of your board."],
+    "facts": "web-guide",
+    "sets": [
+      {
+        "labels": { "SDA": "SDA", "SCK": "SCK", "MOSI": "MOSI", "MISO": "MISO", "IRQ": "IRQ", "GND": "GND", "RST": "RST", "3.3V": "3.3V" },
+        "seen": [
+          {
+            "by": "QuartzComponents",
+            "url": "https://quartzcomponents.com/products/rc522-rfid-card-reader-module-13-56mhz",
+            "seen": "Two boards from above, one marked HW-126: SDA, SCK, MOSI, MISO, IRQ, GND, RST and 3.3V, all eight readable"
+          },
+          {
+            "by": "OpenELAB",
+            "url": "https://openelab.io/products/rfid-kit-rc522",
+            "seen": "A board marked HW-126 from above: the same eight labels readable"
+          },
+          {
+            "by": "ShillehTek",
+            "url": "https://shillehtek.com/products/rc522-rfid-reader-writer-module-13-56mhz-spi-kit-for-arduino",
+            "seen": "A board from above: the same eight labels readable"
+          },
+          {
+            "by": "Last Minute Engineers",
+            "url": "https://lastminuteengineers.com/how-rfid-works-rc522-arduino-tutorial/",
+            "seen": "A board from above: the same eight labels, the last ones small in the first reading"
+          },
+          {
+            "by": "ProtoSupplies",
+            "url": "https://protosupplies.com/product/mfrc522-rfid-reader-key-card-and-key-ring/",
+            "seen": "A board from above: the same eight labels, in the second reading alone"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 8,
+    "board": {
+      "across": 40,
+      "deep": 60,
+      "header": "angled",
+      "holes": [
+        { "x": 4, "y": 36, "across": 3, "ring": "metal" },
+        { "x": 36, "y": 36, "across": 3, "ring": "metal" },
+        { "x": 4, "y": 55, "across": 2.6, "ring": "metal" },
+        { "x": 36, "y": 55, "across": 2.6, "ring": "metal" }
+      ],
+      "print": [
+        { "draw": "coil", "x": 20, "y": 17.5, "across": 36, "deep": 31, "count": 4 },
+        { "draw": "waves", "x": 20, "y": 14.5, "across": 17, "count": 4 },
+        { "draw": "text", "text": "RFID-RC522", "x": 20, "y": 26, "size": 1.6 }
+      ],
+      "holds": [
+        { "shape": "chip", "x": 16, "y": 43.4, "across": 5, "deep": 5, "high": 1, "legs": 32 },
+        { "shape": "crystal", "x": 27.4, "y": 43.4, "across": 10.6, "deep": 4.2, "high": 3.4 },
+        { "shape": "smd", "x": 8, "y": 41, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 8, "y": 45, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 21.4, "y": 49, "across": 1.25, "deep": 2, "high": 0.8, "tone": "tan" },
+        { "shape": "smd", "x": 18.2, "y": 49, "across": 1.25, "deep": 2, "high": 0.8, "tone": "tan" },
+        { "shape": "smd", "x": 12, "y": 37.6, "across": 2, "deep": 1.25, "high": 0.8, "tone": "tan" },
+        { "shape": "smd", "x": 16, "y": 37.6, "across": 2, "deep": 1.25, "high": 0.8, "tone": "tan" },
+        { "shape": "smd", "x": 24, "y": 37.6, "across": 2, "deep": 1.25, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 28, "y": 37.6, "across": 2, "deep": 1.25, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 29, "y": 49, "across": 2, "deep": 1.25, "high": 0.8, "tone": "red" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "SDA", "type": "input", "maxVolts": 3.3, "disputed": true, "labels": ["SDA"], "also": ["SS", "CS", "NSS"] },
+    { "name": "SCK", "type": "input", "maxVolts": 3.3, "disputed": true, "labels": ["SCK"] },
+    { "name": "MOSI", "type": "input", "maxVolts": 3.3, "disputed": true, "labels": ["MOSI"] },
+    { "name": "MISO", "type": "output", "drive": "supply", "labels": ["MISO"] },
+    { "name": "IRQ", "type": "output", "optional": true, "drive": "supply", "labels": ["IRQ"] },
+    { "name": "GND", "type": "ground", "labels": ["GND"] },
+    { "name": "RST", "type": "input", "maxVolts": 3.3, "disputed": true, "labels": ["RST"] },
+    { "name": "3.3V", "type": "supply", "labels": ["3.3V"], "also": ["VCC", "3V3"] }
+  ],
+  "limits": { "supplyVolts": { "min": 3.3, "max": 3.3 }, "absoluteMaxSupplyVolts": 3.6 },
+  "source": {
+    "title": "How RFID works, RC522 Arduino tutorial",
+    "document": "Last Minute Engineers' guide to the module",
+    "revision": "web page, read 25 December 2026",
+    "url": "https://lastminuteengineers.com/how-rfid-works-rc522-arduino-tutorial/",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "3.3V = supply, GND = ground, SDA = chip select, though it is called like the data pin of another bus, SCK, MOSI and MISO = the three wires of SPI, RST = reset, IRQ = an output that is left open. Guides call the supply pin VCC and SDA also SS, which no board prints. No other set of labels was seen in either reading",
+    "alsoReference": "Guides and schematics write SS, CS or NSS for SDA and VCC for 3.3V (Last Minute Engineers, ShillehTek)",
+    "openPinsReference": "IRQ is left without a wire (first reading)",
+    "limitsReference": "3.3 V is what every page allows: Last Minute Engineers gives 2.5 to 3.3 V, ProtoSupplies 2.5 to 3.6 V, the others 3.3 V alone. 5 V on its supply pin can destroy it (Last Minute Engineers, ShillehTek). Signals of 5 V: Last Minute Engineers says its pins take them, ShillehTek that most boards do, ProtoSupplies asks for a level translator, and playfultechnology (first reading) says that they do not. So on a 5 V board that is said, once. 13 to 26 mA",
+    "packageReference": "ProtoSupplies' and OpenELAB's pages on the board give 40 x 60 mm. The parts on it and their heights are estimated"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read once: every label on the photos of the pages named in module, enlarged where needed, and the supply and the level of the signals in their text."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. All eight labels were the same on five publishers, and so was 3.3 V as the supply. They do not agree on signals of 5 V."
+    }
+  ]
+}

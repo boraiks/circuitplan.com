@@ -1,0 +1,99 @@
+{
+  "id": "SW-420",
+  "kind": "ic",
+  "description": "Vibration sensor module (SW-420)",
+  "manufacturer": "several makers",
+  "partNumber": "Vibration sensor",
+  "printedAs": ["SW-420", "SW420", "SW-420 module"],
+  "note": "Try it first: boards differ in what they send when shaken.",
+  "family": "module",
+  "module": {
+    "does": "Tells when it is shaken.",
+    "words": "vibration shake shock knock tremor switch alarm sw420",
+    "tell": ["The ground pin has a symbol, not a word."],
+    "connect": [["DO"]],
+    "facts": "seller-guide",
+    "others": true,
+    "sets": [
+      {
+        "id": "vcc-ground-symbol-do",
+        "labels": { "VCC": "VCC", "GND": "ground symbol", "DO": "DO" },
+        "seen": [
+          {
+            "by": "SunFounder",
+            "url": "https://docs.sunfounder.com/projects/umsk/en/latest/01_components_basic/",
+            "seen": "Its page 24, vibration: a blue SBX board from above: VCC, the symbol for ground, a line over shorter ones, and DO"
+          },
+          {
+            "by": "ShillehTek",
+            "url": "https://shillehtek.com/products/vibration-sensor-sw-420-arduino-module",
+            "seen": "A blue SBX board from above: the same three"
+          },
+          {
+            "by": "Robocraze",
+            "url": "https://robocraze.com/products/vibration-sensor-module",
+            "seen": "A blue board from above: the same three. The Chinese words beside them belong to the lamps"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 3,
+    "board": {
+      "across": 14,
+      "deep": 32,
+      "header": "angled",
+      "holes": [
+        { "x": 7, "y": 23, "across": 3, "ring": "metal" }
+      ],
+      "print": [
+        { "draw": "frame", "x": 10, "y": 13.6, "across": 7.4, "deep": 7.4, "line": 0.15 }
+      ],
+      "holds": [
+        { "shape": "tube", "x": 7, "y": 3, "across": 11, "deep": 5, "high": 5.4, "tone": "sky" },
+        { "shape": "trimmer", "x": 10, "y": 13.6, "across": 6.6, "deep": 6.6, "high": 4.8, "tone": "blue", "dial": "white" },
+        { "shape": "chip", "x": 3.4, "y": 13.6, "across": 4.9, "deep": 3.9, "high": 1.6, "legs": 8, "text": "LM393" },
+        { "shape": "smd", "x": 2.2, "y": 8, "across": 1.25, "deep": 2, "high": 0.8, "tone": "tan" },
+        { "shape": "smd", "x": 4.6, "y": 8, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 9, "y": 8, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 11.4, "y": 8, "across": 1.25, "deep": 2, "high": 0.8, "tone": "tan" },
+        { "shape": "smd", "x": 2, "y": 18.8, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 12, "y": 19.4, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 2, "y": 23.4, "across": 1.25, "deep": 2, "high": 0.8, "tone": "clear" },
+        { "shape": "smd", "x": 12, "y": 23.4, "across": 1.25, "deep": 2, "high": 0.8, "tone": "clear" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "VCC", "type": "supply", "labels": ["VCC"] },
+    { "name": "GND", "type": "ground", "labels": ["ground symbol"] },
+    { "name": "DO", "type": "output", "drive": "supply", "labels": ["DO"], "also": ["D0", "DOUT", "OUT"], "needs": "digital-in" }
+  ],
+  "limits": { "supplyVolts": { "min": 3.3, "max": 5 } },
+  "source": {
+    "title": "Vibration sensor SW-420",
+    "document": "ShillehTek's page on the module it sells",
+    "revision": "web page, read 25 December 2026",
+    "url": "https://shillehtek.com/products/vibration-sensor-sw-420-arduino-module",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "VCC = supply, the symbol for ground (a line over shorter ones) = ground, DO = digital output. The board of QuartzComponents prints GND in letters, one publisher in both readings, so it is no set here. Sources do not agree on what DO does (high when shaken in SunFounder and Robocraze, low in QuartzComponents, and some boards rest high in ShillehTek), so nothing is said of it",
+    "needsReference": "DO is a digital output (both readings)",
+    "alsoReference": "On most boards the letter O and the digit 0 look the same, so D0 is DO",
+    "limitsReference": "3.3 to 5 V on every page that gives a supply (SunFounder, QuartzComponents, ShillehTek). With 5 V on it, DO is at 5 V, so on a 3.3 V board, power it from 3.3 V (ShillehTek)",
+    "packageReference": "No source read gives a size. Measured on SunFounder's photo of the board from above, by its pins 2.54 mm apart, so estimated: about 14 x 32 mm. The parts on it by the same photo, their heights by eye"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read once: every label on the photos of the pages named in module, enlarged where needed, and the supply and the output in their text."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. VCC, the symbol for ground and DO were the same on all three publishers named in module. They do not agree on what DO does."
+    }
+  ]
+}

@@ -751,6 +751,14 @@ test('a motor or pump drawn in the circuit stays off the breadboard like a conne
   assert.ok(circuit.terminals?.some((t) => t.name === 'M1'));
 });
 
+test('any DC motor of a schematic is a motor, not the small one that kits have', () => {
+  for (const partNumber of ['DC Motor', 'DC MOTOR']) {
+    const { circuit, notes } = checkReading({ parts: [{ ref: 'R1', kind: 'resistor', value: '1k', x: 300, y: 500 }, { ref: 'M1', kind: 'ic', partNumber, x: 700, y: 500 }], nets: [{ pins: [{ ref: 'R1' }, { ref: 'M1' }] }], supplies: [] }, catalog);
+    assert.deepEqual(circuit.parts.map((p) => p.ref), ['R1']);
+    assert.ok(notes.some((n) => n.startsWith(`M1 (${partNumber}) is a motor or pump`)), notes.join(' | '));
+  }
+});
+
 test('a display whose wires all go to ends no 7-segment display has is an instrument drawn on the circuit, and left out', () => {
   const counter = (labels: string[]) =>
     checkReading(

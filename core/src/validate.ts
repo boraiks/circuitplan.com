@@ -2,15 +2,22 @@
 // Every problem here is something a wrong reading or a wrong edit can produce,
 // so each one is reported, never silently fixed.
 
+import { askJumpers, jumperMissing } from './ask-jumpers.ts';
+import { askLabels, labelsMissing } from './ask-labels.ts';
 import { batteryIssues } from './battery.ts';
-import { boardFed, withBoardPower } from './boards.ts';
+import { withoutRoom } from './beside.ts';
+import { FULL_830 } from './board.ts';
+import { withBoardPower } from './boards.ts';
+import { labelOn } from './catalog.ts';
 import type { Catalog } from './catalog.ts';
 import { CIRCUIT_FORMAT, GENERIC_PINS, leftOpen, parsePinRef } from './circuit.ts';
 import type { Circuit, Part } from './circuit.ts';
 import { isGenericName, isUnnamed } from './devices.ts';
+import { plugsAstray, withContacts } from './direct.ts';
 import { few, listed } from './naming.ts';
-import { isBeside } from './packages.ts';
+import { isBoard } from './packages.ts';
 import { isGateName } from './symbols.ts';
+import { modulesOf, onTable } from './table.ts';
 import { parseValue } from './values.ts';
 
 export type IssueCode =
@@ -33,6 +40,13 @@ export type IssueCode =
   | 'NO_GROUND'
   | 'TOO_MANY_SUPPLIES'
   | 'TOO_MANY_BOARDS'
+  | 'TOO_MANY_MODULES'
+  | 'LABELS_NOT_SAID'
+  | 'LABELS_NOT_KNOWN'
+  | 'JUMPER_NOT_SAID'
+  | 'PLUG_ALONE'
+  | 'PIN_NOT_ON_BOARD'
+  | 'PIN_STAYS_FREE'
   | 'BOARD_PINS_JOINED';
 
 export interface Issue {
@@ -192,17 +206,40 @@ export function validateCircuit(circuit: Circuit, catalog: PinCatalog): Issue[] 
   return issues;
 }
 
-// What a controller board allows. There is room for one board beside the breadboard (place.ts):
-// two of them can't be built together. And pins a board joins inside (its GND pins, an Uno's A4
-// and SDA) are one wire whatever is drawn: on two wires the board would join them, and no layout
-// passes its second check (verify.ts). Both are certain, not a judgement, so they stop the build.
+// Wires on a pin the student's kind of module does not have: a line sensor marked S, V+ and G has no AO.
+// And on one that is never wired: the jumper on an L298N's ENA stays there.
+export function pinsNotThere(c: Circuit, catalog: Catalog): Issue[] {
+  return c.parts.flatMap((part): Issue[] => {
+    const [all, own] = [undefined, part.labels].map((labels) => (part.kind === 'ic' && part.part ? catalog.entry(part.part, labels) : undefined));
+    if (!all?.module || !own) return [];
+    const kept = own.pins.filter((p) => p.leave && c.nets.some((n) => n.pins.includes(`${part.ref}.${p.name}`))).map((p): Issue => {
+      const label = labelOn(own, p.name, part.labels);
+      const message = p.leave === 'jumper'
+        ? `The jumper on ${label} of ${part.ref} stays there: take the wire off ${label}.`
+        : own.pins.some((x) => x.end === 'screw' && labelOn(own, x.name, part.labels) === label)
+          ? `Pin ${label} of ${part.ref} stays empty: move its wire to the terminal marked ${label}.`
+          : `Pin ${label} of ${part.ref} stays empty: take its wire off.`;
+      return { code: 'PIN_STAYS_FREE', ref: part.ref, pin: p.name, message };
+    });
+    if (kept.length || own.pins.length === all.pins.length) return kept;
+    const extra = all.pins.filter((p) => !own.pins.some((x) => x.name === p.name) && c.nets.some((n) => n.pins.includes(`${part.ref}.${p.name}`)));
+    return extra.map((p) => ({ code: 'PIN_NOT_ON_BOARD', ref: part.ref, pin: p.name, message: `${part.ref} has no ${p.name} pin with those labels. Take its wire off.` }));
+  });
+}
+
+// What a controller board allows. There is room for one board to the left of the breadboard (place.ts):
+// two of them can't be built together. Modules lie above and below it, as many as fit, and each is wired
+// by the labels on the student's own board: until those are known, not at all. And pins a board joins
+// inside (its GND pins, an Uno's A4 and SDA) are one wire whatever is drawn: on two wires the board
+// would join them, and no layout passes its second check (verify.ts). All of it is certain, not a
+// judgement, so it stops the build.
 function boardIssues(c: Circuit, catalog: Catalog): Issue[] {
   const issues: Issue[] = [];
   const boards = c.parts.flatMap((part) => {
-    const entry = part.kind === 'ic' && part.part ? catalog.entry(part.part) : undefined;
+    const entry = part.kind === 'ic' && part.part ? catalog.entry(part.part, part.labels) : undefined;
     return entry ? [{ part, entry }] : [];
   });
-  const beside = boards.filter((b) => isBeside(b.entry.package.type));
+  const beside = boards.filter((b) => isBoard(b.entry.package.type));
   if (beside.length > 1) {
     issues.push({
       code: 'TOO_MANY_BOARDS',
@@ -210,7 +247,17 @@ function boardIssues(c: Circuit, catalog: Catalog): Issue[] {
       message: `Only one board fits beside the breadboard, not ${few(beside.map((b) => b.part.ref))}. Remove ${beside.length > 2 ? 'the others' : 'one'}.`,
     });
   }
-  const netOf = (pin: string) => c.nets.find((n) => n.pins.includes(pin))?.name;
+  const over = withoutRoom(FULL_830, modulesOf(onTable(c, catalog), catalog).map((m) => m.lay));
+  if (over.length) {
+    issues.push({ code: 'TOO_MANY_MODULES', ref: over[0], message: `There is no room beside the breadboard for ${few(over)}. Remove ${over.length > 1 ? `${over.length} modules` : 'a module'}.` });
+  }
+  for (const ask of askLabels(c, catalog)) issues.push({ code: ask.other ? 'LABELS_NOT_KNOWN' : 'LABELS_NOT_SAID', ref: ask.ref, message: labelsMissing(ask) });
+  for (const ask of askJumpers(c, catalog)) issues.push({ code: 'JUMPER_NOT_SAID', ref: ask.ref, message: jumperMissing(ask) });
+  for (const { ref, message } of plugsAstray(c, catalog)) issues.push({ code: 'PLUG_ALONE', ref, message });
+  issues.push(...pinsNotThere(c, catalog));
+  // A plug's contact alone on a wire is on that of the pin it is joined to (direct.ts).
+  const joinedUp = withContacts(c, catalog);
+  const netOf = (pin: string) => joinedUp.nets.find((n) => n.pins.includes(pin))?.name;
   for (const { part, entry } of boards) {
     // Each set of joined pins, by the pin the others are joined to. GND itself may be left free
     // while two of the others go to two wires.
@@ -245,14 +292,15 @@ export function supplyIssues(drawn: Circuit, catalog: Catalog): Issue[] {
   const boards = boardIssues(drawn, catalog);
   const c = withBoardPower(drawn, catalog);
   if (c.parts.some((p) => p.kind === 'battery')) return boards;
-  const fed = boardFed(c, catalog);
+  // What goes straight from a battery to a screw terminal needs no rail.
+  const { wired, fed } = onTable(drawn, catalog);
   const say = (list: { volts: number }[]) => few(list.map((s) => `${s.volts > 0 ? '+' : ''}${s.volts} V`));
-  const pos = c.supplies
+  const pos = wired.supplies
     .filter((s) => s.volts > 0)
     .sort((a, b) => b.volts - a.volts)
     .filter((s, i) => i === 0 || !fed.has(s.net));
   const gnd = c.supplies.filter((s) => s.volts === 0);
-  const neg = c.supplies.filter((s) => s.volts < 0);
+  const neg = wired.supplies.filter((s) => s.volts < 0);
   const issues: Issue[] = [...boards];
   if (gnd.length === 0) issues.push({ code: 'NO_GROUND', message: 'Nothing goes to ground. Join what is at 0 V to ground.' });
   if (gnd.length > 1) issues.push({ code: 'NO_GROUND', message: `${few(gnd.map((s) => s.net))} are ${gnd.length > 2 ? 'all' : 'both'} ground (0 V). Join them.` });

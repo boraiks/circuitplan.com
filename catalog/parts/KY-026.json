@@ -1,0 +1,129 @@
+{
+  "id": "KY-026",
+  "kind": "ic",
+  "description": "Flame sensor module with 4 pins, KY-026 type",
+  "manufacturer": "several makers",
+  "partNumber": "Flame sensor",
+  "printedAs": ["KY-026"],
+  "note": "AO goes lower when the flame is stronger.",
+  "family": "module",
+  "module": {
+    "does": "Sees a flame by its infrared light.",
+    "words": "fire infrared ir burning candle heat detector",
+    "tell": ["Keep it back from the flame: heat damages it."],
+    "connect": [["AO", "DO"], ["DO"], ["AO"]],
+    "facts": "seller-guide",
+    "others": true,
+    "sets": [
+      {
+        "id": "ao-g-plus-do",
+        "labels": { "AO": "AO", "G": "G", "+": "+", "DO": "DO" },
+        "seen": [
+          {
+            "by": "ProtoSupplies",
+            "url": "https://protosupplies.com/product/flame-sensor-module/",
+            "seen": "A red board, the front from above: AO, G, + and DO, all four clear. In one photo the second character of AO has a mark across it, like a zero; in another it has none"
+          },
+          {
+            "by": "Joy-IT",
+            "url": "https://sensorkit.joy-it.net/en/sensors/ky-026",
+            "seen": "A black board, the front at an angle: the same four labels clear"
+          },
+          {
+            "by": "arduinomodules.info",
+            "url": "https://arduinomodules.info/ky-026-flame-sensor-module/",
+            "seen": "A red Keyes board: the same four labels readable"
+          },
+          {
+            "by": "ShillehTek",
+            "url": "https://shillehtek.com/products/flame-sensor-ky-026-arduino-esp32-raspberry-pi",
+            "seen": "A red board, the front from above: the same four labels clear"
+          },
+          {
+            "by": "Elegoo",
+            "url": "https://www.elegoo.com/products/elegoo-37-in-1-sensor-kit",
+            "seen": "The picture of the kit, enlarged: the same four labels readable"
+          }
+        ]
+      },
+      {
+        "id": "vcc-gnd-do-ao",
+        "labels": { "+": "VCC", "G": "GND", "DO": "DO", "AO": "AO" },
+        "seen": [
+          {
+            "by": "SunFounder",
+            "url": "https://docs.sunfounder.com/projects/umsk/en/latest/01_components_basic/03-component_flame.html",
+            "seen": "A blue board, the front from above: VCC, GND, DO and AO readable, printed with no space between them"
+          },
+          {
+            "by": "Robocraze",
+            "url": "https://robocraze.com/products/heat-flame-sensor",
+            "seen": "The second photo, a blue board: the same four labels readable"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 4,
+    "board": {
+      "across": 15,
+      "deep": 36,
+      "colour": "red",
+      "header": "angled",
+      "holes": [
+        { "x": 7.5, "y": 26, "across": 3, "ring": "metal" }
+      ],
+      "print": [
+        { "draw": "frame", "x": 7.5, "y": 5, "across": 5.4, "deep": 2.8 },
+        { "draw": "frame", "x": 3.4, "y": 17, "across": 5.6, "deep": 10.3 }
+      ],
+      "holds": [
+        { "shape": "led", "x": 7.5, "y": 5, "across": 5, "deep": 8.6, "high": 5, "tone": "dark" },
+        { "shape": "trimmer", "x": 3.4, "y": 17, "across": 4.8, "deep": 9.5, "high": 10, "tone": "blue", "dial": "brass", "screw": true },
+        { "shape": "chip", "x": 11.4, "y": 17.6, "across": 4.9, "deep": 3.9, "high": 1.6, "legs": 8, "text": "LM393" },
+        { "shape": "smd", "x": 3, "y": 9.6, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 9.4, "y": 11.6, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 11.6, "y": 11.6, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 13.4, "y": 5, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 1.6, "y": 5, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 2.4, "y": 26.4, "across": 1.25, "deep": 2, "high": 0.8, "tone": "amber" },
+        { "shape": "smd", "x": 12.6, "y": 26.4, "across": 1.25, "deep": 2, "high": 0.8, "tone": "amber" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "AO", "type": "output", "drive": "supply", "labels": ["AO"], "also": ["A0", "AOUT"], "needs": "analog" },
+    { "name": "G", "type": "ground", "labels": ["G", "GND"] },
+    { "name": "+", "type": "supply", "labels": ["+", "VCC"] },
+    { "name": "DO", "type": "output", "drive": "supply", "labels": ["DO"], "also": ["D0", "DOUT"], "needs": "digital-in" }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3.3, "max": 5 }
+  },
+  "source": {
+    "title": "Flame Sensor Module",
+    "document": "ProtoSupplies' page on the board it sells",
+    "revision": "web page, read 24 December 2026",
+    "url": "https://protosupplies.com/product/flame-sensor-module/",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "AO = analog output, G or GND = ground, + or VCC = supply, DO = digital output. Boards of this kind come with either set of labels. The boards with three pins, some with only the earth symbol at ground, are other modules, and so are Waveshare's (DOUT, AOUT, GND, VCC) and OpenELAB's (G, V, S, A) with other labels",
+    "needsReference": "AO is an analog output and DO a digital one (both readings). Each says by itself that there is a flame",
+    "alsoReference": "On most boards the letter O and the digit 0 look the same, so A0 is AO and D0 is DO. Waveshare's board prints AOUT and DOUT (waveshare.com/flame-sensor.htm), and schematics may too",
+    "limitsReference": "3.3 to 5 V (ProtoSupplies, SunFounder, Robocraze, Keyestudio), which every page allows; arduinomodules.info goes up to 5.5 V in one of its two tables, and Joy-IT gives no range. AO falls when the flame is stronger (ProtoSupplies, SunFounder, Joy-IT, arduinomodules.info) and rests at about half the supply (ProtoSupplies), so it goes by the supply: on a 3.3 V board, power it from 3.3 V. DO is listed so too. Sources do not agree on what DO does at a flame (high in ProtoSupplies, Joy-IT and Robocraze, low in SunFounder and, on most boards, arduinomodules.info), so nothing is said of it. Heat damages it (SunFounder). Sunlight sets it off too (ProtoSupplies)",
+    "packageReference": "ProtoSupplies' page on the board gives 36 x 15 mm, and Robocraze's page on the blue one 32 x 14 mm. The parts on it by ProtoSupplies' photo, their heights by eye. Drawn as the red board"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read once: every label on the photos named in module, enlarged where needed, and the supply range and the outputs in the text of the guides."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read again from the pages named in module by another AI model that had not seen the first reading. AO, G, + and DO were the same on all five pages, VCC, GND, DO and AO on both others, and every page that gives a supply allows 3.3 to 5 V. AO falls at a flame in all that say what it does."
+    }
+  ]
+}

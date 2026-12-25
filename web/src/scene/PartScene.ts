@@ -8,16 +8,20 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { rowY } from '../../../core/src/board.ts';
 import type { PartKind } from '../../../core/src/circuit.ts';
 import { dipPinPosition } from '../../../core/src/dip.ts';
-import { OUTLINE, socketAt } from '../../../core/src/beside.ts';
+import { boxOf, outlineOf, pinOn } from '../../../core/src/beside.ts';
 import { pinHole, pinNumbers } from '../../../core/src/packages.ts';
-import type { BesidePackage, DevicePackage, Package } from '../../../core/src/packages.ts';
+import type { BesidePack, DevicePackage, Package } from '../../../core/src/packages.ts';
 import { ADAPTER_HEIGHT, buildAdapter } from './adapter.ts';
 import { buildChip } from './chip.ts';
 import { buildDevice, DEVICE_HEIGHT } from './device.ts';
 import { ModelKit } from './kit.ts';
 import { LegPaint } from './legs.ts';
+import { buildModule, moduleLift, modulePins, moduleTop, pinPose } from './module.ts';
+import { TONE } from './module-colours.ts';
 import { buildPart } from './part.ts';
+import { holderCells } from './robotics.ts';
 import { buildEsp32, ESP32_LIFT, ESP32_TOP } from './esp32.ts';
+import { keepPage, shadersMade } from './shaders.ts';
 import { buildUno, UNO_SOCKET_TOP, UNO_TOP } from './uno.ts';
 
 export type PartView = 'top' | 'tilted';
@@ -25,7 +29,8 @@ export type PartView = 'top' | 'tilted';
 export type Model =
   | { type: 'chip'; marking: string; pack: Package }
   | { type: 'device'; marking: string; pack: Package & { type: DevicePackage }; names: string[] }
-  | { type: 'board'; pack: { type: BesidePackage; pins: number }; names: string[] }
+  // `cells`: a battery holder with its batteries in it.
+  | { type: 'board'; pack: BesidePack; names: string[]; cells?: true }
   | { type: 'basic'; kind: PartKind; value: string; span: number; legs: string[] };
 
 // Where a leg's label goes: the point it belongs to, and the side of that point it is on.
@@ -177,15 +182,50 @@ function buildDeviceView(kit: ModelKit, model: Extract<Model, { type: 'device' }
 // and its legs go below.
 function buildBoardView(kit: ModelKit, model: Extract<Model, { type: 'board' }>, group: THREE.Group, legs: Map<number, Leg>, paint: LegPaint): Built {
   const type = model.pack.type;
-  const { length, width } = OUTLINE[type];
+  const { length, width } = outlineOf(model.pack);
   const pins = model.names.map((name, i) => ({ number: i + 1, name }));
+  if (type === 'MODULE') {
+    // A module, its pins towards you, with as much of it in front of the middle as behind.
+    const { minZ, maxZ } = boxOf(model.pack, { side: 'above', left: 0, top: 0 });
+    const module = buildModule(kit, model.pack, pins.map((p) => ({ ...p, mark: p.name })), [], paint.material, undefined, paint.housing);
+    module.position.set(-length / 2, 0, -(minZ + maxZ) / 2);
+    group.add(module);
+    const holder = model.cells && model.pack.board!.holds?.find((t) => t.shape === 'holder');
+    if (holder) {
+      const of = (tone: 'dark' | 'brass') => kit.mat(new THREE.Color(TONE[tone]).getHex(), tone === 'brass' ? { metalness: 0.35, roughness: 0.45 } : {});
+      const cells = holderCells(kit, holder.across / 2.54, holder.high / 2.54, holder.deep! / 2.54, holder.count!, { body: of('dark'), plus: of('brass') }, holder.block);
+      cells.position.set(length / 2, moduleLift(model.pack), width / 2);
+      module.add(cells);
+    }
+    const { aside, y } = modulePins(model.pack);
+    const near = (maxZ - minZ) / 2;
+    for (const p of pins) {
+      const u = pinOn(model.pack, p.number).u - length / 2;
+      const { out, end } = pinPose(model.pack, p.number);
+      if (end && out !== 'near') {
+        // At its side, or in a row above it.
+        const v = pinOn(model.pack, p.number).v - (minZ + maxZ) / 2;
+        const label = new THREE.Vector3(u, pinPose(model.pack, p.number).y, v);
+        legs.set(p.number, out === 'far' ? { label, middle: label, edge: { low: label.clone().setZ(-near), high: label.clone().setZ(-near) } } : { label, middle: new THREE.Vector3(0, label.y, v) });
+        continue;
+      }
+      const at = { low: new THREE.Vector3(u, aside ? y : 0, near), high: new THREE.Vector3(u, y, near) };
+      legs.set(p.number, { label: at.low, middle: at.low, edge: at });
+    }
+    const height = moduleTop(model.pack);
+    const low = aside ? 0 : moduleLift(model.pack);
+    // Half of what it takes on screen, from above or tilted, and the names under it, which stay as big
+    // when a long one is shown smaller.
+    const half = Math.max(near, near * 0.77 + (height + low) * 0.32);
+    return { group, legs, paint, height, centre: (height - low) / 2, front: true, wide: length / 2 + near * 0.2 + 0.8, reach: Math.max(half + 2.6, half * 1.3), snug: Math.max(half + 0.5, (length / 2 + 1) * 0.7) };
+  }
   const esp = type !== 'UNO';
   const board = esp ? buildEsp32(kit, type, pins, [], paint.material, undefined, paint.housing) : buildUno(kit, pins, [], paint.material, undefined, paint.housing);
   board.position.set(-length / 2, esp ? -ESP32_LIFT : 0, -width / 2);
   group.add(board);
   const high = esp ? ESP32_TOP - ESP32_LIFT : UNO_SOCKET_TOP;
   for (const p of pins) {
-    const { u, v } = socketAt(type, p.number);
+    const { u, v } = pinOn(model.pack, p.number);
     const edge = v < width / 2 ? -width / 2 : width / 2;
     const at = { low: new THREE.Vector3(u - length / 2, 0, edge), high: new THREE.Vector3(u - length / 2, high, edge) };
     legs.set(p.number, { label: at.low, middle: at.low, edge: at });
@@ -212,25 +252,6 @@ function light(scene: THREE.Scene): void {
   const sun = new THREE.DirectionalLight(0xffffff, 1.6);
   sun.position.set(-20, 40, 30);
   scene.add(sun);
-}
-
-// The renderer's compileAsync, but one that gives up once the part is no longer shown: the
-// renderer's own throws when a material it waits for is disposed first (another part opened, or
-// the page left, before its shaders are made).
-function shadersMade(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, shown: () => boolean): Promise<boolean> {
-  const waiting = renderer.compile(scene, camera);
-  return new Promise((resolve) => {
-    const check = () => {
-      if (!shown()) return resolve(false);
-      for (const material of waiting) {
-        const program = (renderer.properties.get(material) as { currentProgram?: { isReady(): boolean } }).currentProgram;
-        if (!program || program.isReady()) waiting.delete(material);
-      }
-      if (waiting.size === 0) resolve(true);
-      else setTimeout(check, 10);
-    };
-    check();
-  });
 }
 
 export class PartScene {
@@ -262,6 +283,7 @@ export class PartScene {
     this.kit = new ModelKit(this.renderer);
     light(this.scene);
 
+    keepPage(this.renderer.domElement);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = false;
     this.controls.enablePan = false;
@@ -276,7 +298,7 @@ export class PartScene {
 
   setModel(model: Model): void {
     if (this.built) this.scene.remove(this.built.group);
-    this.kit.dispose();
+    this.kit.renew();
     const built = (this.built = build(this.kit, model));
     this.type = model.type;
     this.scene.add(built.group);
@@ -286,6 +308,7 @@ export class PartScene {
     void shadersMade(this.renderer, this.scene, this.camera, () => this.built === built).then((made) => {
       if (!made) return;
       this.ready = true;
+      this.kit.sweep();
       this.requestRender();
     });
   }
@@ -331,6 +354,7 @@ export class PartScene {
     this.controls.dispose();
     this.kit.dispose();
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
   }
 
@@ -391,6 +415,9 @@ export class PartScene {
 // a live 3D view per part would be far too heavy.
 export interface Painter {
   paint(model: Model): string;
+  // A board seen straight from above, its middle in the middle of the picture, so many hole pitches wide:
+  // where each of its pins is follows from that (connect/face.ts).
+  above(model: Model, wide: number): string;
   dispose(): void;
 }
 
@@ -413,6 +440,21 @@ export function createPainter(width: number, height: number): Painter {
       const camera = new THREE.OrthographicCamera(-halfW, halfW, halfH, -halfH, 0.1, 200);
       camera.position.copy(VIEWPOINT[model.type]).setY(VIEWPOINT[model.type].y + centre);
       camera.lookAt(0, centre, 0);
+      renderer.render(scene, camera);
+      const url = renderer.domElement.toDataURL('image/png');
+      // The next one is drawn with the same shaders.
+      kit.renew();
+      return url;
+    },
+    above(model, wide) {
+      const scene = new THREE.Scene();
+      light(scene);
+      scene.add(build(kit, model).group);
+      const [halfW, halfH] = [wide / 2, (wide * height) / width / 2];
+      const camera = new THREE.OrthographicCamera(-halfW, halfW, halfH, -halfH, 0.1, 200);
+      // Not exactly overhead: there the camera would not know which way is up.
+      camera.position.set(0, 60, 0.01);
+      camera.lookAt(0, 0, 0);
       renderer.render(scene, camera);
       const url = renderer.domElement.toDataURL('image/png');
       kit.dispose();

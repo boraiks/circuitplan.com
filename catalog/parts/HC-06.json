@@ -1,0 +1,92 @@
+{
+  "id": "HC-06",
+  "kind": "ic",
+  "description": "Bluetooth module with 4 pins, HC-06",
+  "manufacturer": "several makers",
+  "partNumber": "HC-06",
+  "printedAs": ["HC06", "HC-06 Bluetooth", "HC-06 module"],
+  "note": "RXD goes to your board's TX pin, and TXD to its RX pin.",
+  "family": "module",
+  "module": {
+    "does": "Lets a phone or a computer talk to your board over Bluetooth.",
+    "words": "bluetooth wireless serial radio phone remote bt hc06 robot car",
+    "tell": ["The labels are on the underside.", "STATE and EN are printed there too, but have no pins."],
+    "connect": [["TXD", "RXD"]],
+    "facts": "seller-guide",
+    "sets": [
+      {
+        "labels": { "RXD": "RXD", "TXD": "TXD", "GND": "GND", "VCC": "VCC" },
+        "seen": [
+          {
+            "by": "The Pi Hut",
+            "url": "https://thepihut.com/products/hc-06-bluetooth-module",
+            "seen": "The underside of a blue ZS-040 board: RXD, TXD, GND and VCC at its four pins, STATE and EN at empty holes"
+          },
+          {
+            "by": "QuartzComponents",
+            "url": "https://quartzcomponents.com/products/hc-06-bluetooth-module",
+            "seen": "The underside of a blue zs-040 board: the same labels, STATE and EN at empty holes"
+          },
+          {
+            "by": "Robocraze",
+            "url": "https://robocraze.com/products/hc-06-bluetooth-module",
+            "seen": "The underside of a blue board: the same labels, STATE and EN at empty holes"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 4,
+    "board": {
+      "across": 16,
+      "deep": 37,
+      "header": "angled",
+      "hidden": true,
+      "holds": [
+        { "shape": "radio", "x": 8, "y": 14.6, "across": 12.8, "deep": 26.8, "high": 1, "from": 0.2 },
+        { "shape": "box", "x": 8, "y": 13.6, "across": 7, "deep": 7, "high": 1, "from": 1.2, "tone": "grey" },
+        { "shape": "chip", "x": 7.4, "y": 21.8, "across": 6, "deep": 4, "high": 1, "legs": 12, "from": 1.2 },
+        { "shape": "box", "x": 12, "y": 21.4, "across": 1.6, "deep": 2.6, "high": 0.8, "from": 1.2, "tone": "metal" },
+        { "shape": "smd", "x": 3.6, "y": 11.6, "across": 0.8, "deep": 1.6, "high": 0.6, "tone": "tan", "from": 1.2 },
+        { "shape": "smd", "x": 3.6, "y": 14, "across": 0.8, "deep": 1.6, "high": 0.6, "tone": "tan", "from": 1.2 },
+        { "shape": "smd", "x": 12.6, "y": 14, "across": 0.8, "deep": 1.6, "high": 0.6, "tone": "dark", "from": 1.2 },
+        { "shape": "smd", "x": 3.6, "y": 31.4, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 6.4, "y": 31.4, "across": 1.25, "deep": 2, "high": 0.8, "tone": "tan" },
+        { "shape": "smd", "x": 12.8, "y": 31.4, "across": 2, "deep": 1.25, "high": 0.8, "tone": "green" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "RXD", "type": "input", "maxVolts": 3.3, "labels": ["RXD"], "also": ["RX"], "needs": "tx", "divider": ["1k", "2k"] },
+    { "name": "TXD", "type": "output", "gives": 3.3, "labels": ["TXD"], "also": ["TX"], "needs": "rx" },
+    { "name": "GND", "type": "ground", "labels": ["GND"] },
+    { "name": "VCC", "type": "supply", "labels": ["VCC"] }
+  ],
+  "limits": { "supplyVolts": { "min": 3.6, "max": 5 } },
+  "source": {
+    "title": "HC-06 Bluetooth Module",
+    "document": "The Pi Hut's page on the board it sold",
+    "revision": "web page, read 24 December 2026",
+    "url": "https://thepihut.com/products/hc-06-bluetooth-module",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "VCC = supply, GND = ground, TXD = data out, RXD = data in. The labels are on the underside alone, with STATE and EN at two empty holes",
+    "needsReference": "RXD goes to a pin that sends serial data and TXD to one that receives it. The divider before RXD on a 5 V board is the one of the HC-05, one rule for both in the first reading",
+    "alsoReference": "Schematics print RX and TX for them",
+    "limitsReference": "3.6 to 5 V is what every source allows: The Pi Hut gives 3.3 to 6 V and its board prints 3.6V--6V, QuartzComponents 3.3 to 5 V; Robocraze gives none. It works at 3.3 V: QuartzComponents gives that as its logic level, and the first reading has one rule for the HC-05 and the HC-06, a divider before RXD on a 5 V board. 30 to 40 mA while it looks for a phone",
+    "packageReference": "As the HC-05, which is the same board with fewer pins: 37 x 16 mm on ProtoSupplies' page on that. Robocraze gives 5 x 2 x 1 cm. What stands on it and the heights are estimated"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read once: every label on the photos of the undersides named in module, enlarged where needed, and the supply and the level at RXD in the text of the guides."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. RXD, TXD, GND and VCC at the pins, and STATE and EN at empty holes, were the same on all three publishers."
+    }
+  ]
+}

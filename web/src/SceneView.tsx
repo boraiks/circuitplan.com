@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { Lettering, RailOrder } from '../../core/src/board.ts';
 import type { Placement } from '../../core/src/place.ts';
+import type { FaultCheck } from '../../core/src/faults.ts';
 import type { BuildStep } from '../../core/src/steps.ts';
 import { No3D } from './No3D.tsx';
 import { has3D } from './scene/has3d.ts';
@@ -12,9 +13,9 @@ interface Props {
   steps: BuildStep[];
   index: number;
   view: ViewMode;
-  // On the last step: the step (its index) whose part to show, and what to do when a tap on the
-  // board picks something else.
-  pointed?: number;
+  // On the last step: the line of the list of what to check whose part to show, and what to do when
+  // a tap on the board picks something else.
+  pointed?: FaultCheck;
   onPicked?: () => void;
   // Which rail is which colour on the student's board, and which letters it prints by its rows:
   // no row letters are printed on the board until that is known.
@@ -90,7 +91,7 @@ function Scene({ placement, steps, index, view, pointed, onPicked, rails, letter
 
   // After those two, which show the whole board again.
   useEffect(() => {
-    scene.current?.point(pointed);
+    scene.current?.point(pointed?.step, pointed?.also);
   }, [pointed, placement, rails, lettering, steps, index, ready]);
 
   useEffect(() => {

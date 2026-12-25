@@ -26,6 +26,8 @@ const MOST_SUPPLIES = 100;
 const MOST_NETS = 5000;
 const MOST_PINS = 5000;
 const MOST_NAMES = 1000;
+// On one module.
+const MOST_JUMPERS = 20;
 const MOST_VOLTS = 1e6;
 // In letters: a title, and any other text of a circuit (a ref, a value, a part number, a name).
 const MOST_TITLE = 200;
@@ -124,6 +126,9 @@ function circuitOf(x: unknown): Circuit {
       kind: oneOf(p.kind, PART_KINDS),
       ...(p.value === undefined ? {} : { value: word(p.value) }),
       ...(p.part === undefined ? {} : { part: word(p.part) }),
+      // Not in a packed link either, as open and runsOn below.
+      ...(p.labels === undefined ? {} : { labels: word(p.labels) }),
+      ...(p.jumpers === undefined ? {} : { jumpers: Object.fromEntries(Object.entries(object(p.jumpers)).slice(0, MOST_JUMPERS).map(([id, place]) => [word(id), word(place)])) }),
     };
   });
   if (!parts.length) return broken();

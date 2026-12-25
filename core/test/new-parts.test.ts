@@ -225,15 +225,17 @@ test('a line over a name may be printed in any of the usual ways', () => {
 
 // Every part by itself: its supply pins on supplies, two of the others on resistors.
 function alone(e: CatalogEntry): Circuit {
-  const range = e.limits?.supplyVolts;
+  const range = e.limits?.supplyVolts ?? e.pins.find((p) => p.takes)?.takes;
   const two = e.pins.some((p) => p.type === 'negative-supply') && e.pins.some((p) => p.type === 'supply');
-  const volts = range ? (range.min <= 5 && range.max >= 5 ? 5 : Math.ceil(range.min)) : 10;
+  const least = range?.min ?? 0;
+  const volts = range ? (least <= 5 && range.max >= 5 ? 5 : Math.min(Math.ceil(least), range.max)) : e.module?.wires ? 5 : 10;
   const supplies: Record<string, number> = { GND: 0 };
   const nets: Record<string, string[]> = { GND: [] };
-  const parts: Part[] = [ic('X1', e.id)];
+  const parts: Part[] = [{ ...ic('X1', e.id), ...(e.module?.sets[0].id ? { labels: e.module.sets[0].id } : {}) }];
   for (const p of e.pins) {
     const pin = `X1.${p.name}`;
-    if (p.type === 'nc') continue;
+    // A plug goes in as a whole, some pins are never wired, and what a jumper decides is left to it.
+    if (p.type === 'nc' || p.leave || p.end === 'socket' || p.end === 'column' || e.module?.jumpers?.some((j) => new Set(j.places.map((x) => x.pins[p.name]?.type)).size > 1)) continue;
     if (p.type === 'ground') nets.GND.push(pin);
     else if (p.type === 'supply') {
       supplies.P = two ? volts / 2 : volts;
@@ -252,7 +254,8 @@ function alone(e: CatalogEntry): Circuit {
 }
 
 test('every part in the catalog goes on the board, and its layout passes the second check', () => {
-  for (const e of catalog.entries()) {
+  // A plug alone goes nowhere: the stepper motor is built with its board (robots.test.ts).
+  for (const e of catalog.entries().filter((x) => !x.pins.every((p) => p.end === 'plug'))) {
     const c = alone(e);
     assert.deepEqual(validateCircuit(c, catalog), [], e.id);
     const p = placeCircuit(c, catalog);

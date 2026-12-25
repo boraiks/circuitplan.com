@@ -1,0 +1,104 @@
+{
+  "id": "RGB-LED",
+  "kind": "ic",
+  "description": "RGB LED module with 4 pins",
+  "manufacturer": "several makers",
+  "partNumber": "RGB LED module",
+  "printedAs": ["KY-016", "KY-009"],
+  "note": "On some boards R and G are swapped, which does no harm.",
+  "family": "module",
+  "module": {
+    "does": "Lights in any mix of red, green and blue.",
+    "words": "rgb led colour color red green blue ky-016 ky-009 3 colour full color light",
+    "tell": ["G is green, not ground: ground is the pin marked -."],
+    "connect": [["R", "G", "B"]],
+    "facts": "board-maker",
+    "others": true,
+    "sets": [
+      {
+        "id": "minus-r-g-b",
+        "labels": { "-": "-", "R": "R", "G": "G", "B": "B" },
+        "seen": [
+          {
+            "by": "Joy-IT",
+            "url": "https://sensorkit.joy-it.net/en/sensors/ky-016",
+            "seen": "A round LED, and a flat one on another page (ky-009): -, R, G and B on both"
+          },
+          {
+            "by": "SunFounder",
+            "url": "https://docs.sunfounder.com/projects/umsk/en/latest/01_components_basic/",
+            "seen": "Its page 28, RGB: a round LED: the same four labels"
+          },
+          {
+            "by": "ProtoSupplies",
+            "url": "https://protosupplies.com/product/led-rgb-smd-module/",
+            "seen": "Two boards with a flat LED: the same four labels"
+          },
+          {
+            "by": "arduinomodules.info",
+            "url": "https://arduinomodules.info/",
+            "seen": "Its page on the KY-009: a flat LED: the same four labels"
+          },
+          {
+            "by": "Robocraze",
+            "url": "https://robocraze.com/products/rgb-led-module-for-boards-compatible-with-arduino",
+            "seen": "A flat LED: the same four labels, on the underside too"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 4,
+    "board": {
+      "across": 15,
+      "deep": 20,
+      "colour": "black",
+      "header": "angled",
+      "holes": [
+        { "x": 2.4, "y": 2.4, "across": 2.2, "ring": "metal" },
+        { "x": 12.6, "y": 2.4, "across": 2.2, "ring": "metal" }
+      ],
+      "print": [
+        { "draw": "frame", "x": 7.5, "y": 6.6, "across": 6.4, "deep": 7.4 }
+      ],
+      "holds": [
+        { "shape": "pixel", "x": 7.5, "y": 6.6, "across": 5, "deep": 5, "high": 1.6, "tone": "white" },
+        { "shape": "smd", "x": 4, "y": 12.2, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 7.5, "y": 12.2, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 11, "y": 12.2, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "-", "type": "ground", "labels": ["-"], "also": ["GND"] },
+    { "name": "R", "type": "input", "maxVolts": 5, "series": "330", "labels": ["R"], "also": ["RED"], "needs": "digital-out" },
+    { "name": "G", "type": "input", "maxVolts": 5, "series": "330", "labels": ["G"], "also": ["GREEN"], "needs": "digital-out" },
+    { "name": "B", "type": "input", "maxVolts": 5, "series": "330", "labels": ["B"], "also": ["BLUE"], "needs": "digital-out" }
+  ],
+  "source": {
+    "title": "KY-009",
+    "document": "Joy-IT's page on the board it makes",
+    "revision": "web page, read 25 December 2026",
+    "url": "https://sensorkit.joy-it.net/en/sensors/ky-009",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "- = ground, R = red, G = green, B = blue: each colour lights while its pin is high. Boards that print GND for - were seen from one publisher in the first reading (ProtoSupplies) and two in the second (ProtoSupplies, OpenELAB), so they are no set here. The one of Keyestudio prints V, R, G and B, and its V goes to 5 V: another board. ProtoSupplies and arduinomodules.info warn that R and G are swapped on some boards with a flat LED",
+    "needsReference": "R, G and B are each lit by a high signal that the board sends (ProtoSupplies, both readings). No page of either reading asks for PWM, which only mixes the colours",
+    "alsoReference": "Some boards print GND for - (ProtoSupplies, OpenELAB), and schematics may write the colours out",
+    "limitsReference": "It has no supply pin. Signals of 3.3 to 5 V (both readings). The board with a flat LED (KY-009) has no resistors, by every page that speaks of it, and needs one for each colour (Joy-IT, arduinomodules.info, ProtoSupplies); the one with a round LED (KY-016) has them by arduinomodules.info and ProtoSupplies, while Joy-IT asks for them there too. The labels are the same, so a resistor is asked for on every one. The values given go from 100 to 270 ohm, and 330 ohm is the usual one above all of them",
+    "packageReference": "ProtoSupplies' page on the board gives 20 x 15 mm. What stands on it by its photo, the heights by eye. Drawn with the flat LED"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read once: every label on the photos of the pages named in module, enlarged where needed, and the common pin and the resistors in their text."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. -, R, G and B were the same on five publishers, on boards with a round LED and with a flat one."
+    }
+  ]
+}

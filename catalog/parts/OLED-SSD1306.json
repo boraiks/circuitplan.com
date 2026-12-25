@@ -1,0 +1,102 @@
+{
+  "id": "OLED-SSD1306",
+  "kind": "ic",
+  "description": "Small OLED display, 0.96 inch, with 4 pins (SSD1306, I2C)",
+  "manufacturer": "several makers",
+  "partNumber": "OLED display",
+  "printedAs": ["SSD1306", "SSD1306 OLED", "OLED 0.96", "0.96 OLED", "OLED"],
+  "note": "A display with 7 pins is another kind.",
+  "family": "module",
+  "module": {
+    "does": "Shows text and small pictures.",
+    "words": "oled screen graphic dots pixels 128x64 0.96 inch i2c iic text",
+    "connect": [["SDA", "SCL"]],
+    "feed": 3.3,
+    "facts": "seller-guide",
+    "others": true,
+    "sets": [
+      {
+        "id": "vcc-gnd-scl-sda",
+        "labels": { "VCC": "VCC", "GND": "GND", "SCL": "SCL", "SDA": "SDA" },
+        "seen": [
+          {
+            "by": "ProtoSupplies",
+            "url": "https://protosupplies.com/product/oled-0-96-128x64-i2c-blue-display/",
+            "seen": "A blue board, the front: VCC, GND, SCL and SDA, all four readable"
+          },
+          {
+            "by": "ShillehTek",
+            "url": "https://shillehtek.com/products/0-96-i2c-blue-oled-display-module-4-pin-ssd1306",
+            "seen": "A blue board, the front at an angle: the same four labels readable"
+          },
+          {
+            "by": "Last Minute Engineers",
+            "url": "https://lastminuteengineers.com/oled-display-arduino-tutorial/",
+            "seen": "A board running on a breadboard: the same four labels readable"
+          },
+          {
+            "by": "SunFounder",
+            "url": "https://docs.sunfounder.com/projects/umsk/en/latest/01_components_basic/27-component_oled.html",
+            "seen": "A blue board, the front: the same four labels readable"
+          },
+          {
+            "by": "Random Nerd Tutorials",
+            "url": "https://randomnerdtutorials.com/esp32-ssd1306-oled-display-arduino-ide/",
+            "seen": "A board on a breadboard: the same four labels readable"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 4,
+    "board": {
+      "across": 27.3,
+      "deep": 27.8,
+      "header": "upright",
+      "holes": [
+        { "x": 2.1, "y": 1.9, "across": 2.2, "ring": "metal" },
+        { "x": 25.2, "y": 1.9, "across": 2.2, "ring": "metal" },
+        { "x": 2.1, "y": 25.9, "across": 2.2, "ring": "metal" },
+        { "x": 25.2, "y": 25.9, "across": 2.2, "ring": "metal" }
+      ],
+      "holds": [
+        { "shape": "glass", "x": 13.65, "y": 11.5, "across": 26.7, "deep": 16.8, "high": 1.6 }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "VCC", "type": "supply", "labels": ["VCC"], "also": ["VDD"] },
+    { "name": "GND", "type": "ground", "labels": ["GND"] },
+    { "name": "SCL", "type": "input", "i2c": "clock", "drive": "supply", "labels": ["SCL"], "also": ["SCK"] },
+    { "name": "SDA", "type": "input-output", "i2c": "data", "drive": "supply", "labels": ["SDA"] }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 3.3, "max": 5 }
+  },
+  "source": {
+    "title": "OLED 0.96 inch 128x64 I2C display",
+    "document": "ProtoSupplies' page on the display it sells",
+    "revision": "web page, read 24 December 2026",
+    "url": "https://protosupplies.com/product/oled-0-96-128x64-i2c-blue-display/",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "VCC = supply, GND = ground, SCL = clock, SDA = data. Boards with these four labels differ in which of the two power pins is where, so only the label counts. Robocraze's board prints GND, VDD, SCK and SDA, seen from one publisher alone, so it is no set here. The displays with 7 pins (Components101) are other modules, though they print some of the same labels",
+    "needsReference": "SDA and SCL are all it needs besides power (both readings). Every page that gives a range allows 3.3 V, and The Pi Hut and Random Nerd Tutorials wire it so: on the wires it shares with others, none of those gets more. Its address is in the second reading alone, so it is not entered",
+    "alsoReference": "Robocraze's board prints VDD for VCC and SCK for SCL (robocraze.com/products/0-96in-oled-display-module-4pin), and schematics may too",
+    "limitsReference": "3.3 to 5 V (ProtoSupplies, Last Minute Engineers, Robocraze, OpenELAB), which every page that gives a range allows. The Pi Hut and Random Nerd Tutorials wire it to 3.3 V, and ShillehTek gives none. ProtoSupplies says the board has a 3.3 V regulator. No page says what SDA and SCL are pulled up to, so they are listed as going by the supply, to be safe: on a 3.3 V board, power it from 3.3 V",
+    "packageReference": "ProtoSupplies' page on the board gives 28 x 28 mm, and 21.7 x 10.8 mm for what lights up. The glass and its height are estimated. Drawn as the blue board, its pins standing up, the glass a little shorter to leave room for their labels"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read once: every label on the photos named in module, enlarged where needed, and the supply range in the text of the guides."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read again from photos and pages by another AI model that had not seen the first reading. VCC, GND, SCL and SDA were the same on all five publishers named in module. Every page that gives a supply range allows 3.3 to 5 V."
+    }
+  ]
+}

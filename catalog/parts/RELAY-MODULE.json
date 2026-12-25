@@ -1,0 +1,93 @@
+{
+  "id": "RELAY-MODULE",
+  "kind": "ic",
+  "description": "Relay module, 1 channel, 5 V",
+  "manufacturer": "several makers",
+  "partNumber": "Relay module",
+  "printedAs": ["1-channel relay module", "5V relay module", "Relay module 5V"],
+  "note": "Test it first: boards differ in what turns it on.",
+  "family": "module",
+  "module": {
+    "does": "Switches another circuit on and off.",
+    "words": "relay switch channel songle srd-05vdc ky-019 load lamp pump motor coil",
+    "tell": ["Use it for low voltage only, never for mains.", "COM is joined to NC at rest, and to NO when it is on."],
+    "connect": [["IN"]],
+    "facts": "web-guide",
+    "others": true,
+    "look": "Look at the pins and at the screws.",
+    "sets": [
+      {
+        "id": "in-gnd-vcc-no-com-nc",
+        "labels": { "NO": "NO", "COM": "COM", "NC": "NC", "IN": "IN", "GND": "GND", "VCC": "VCC" },
+        "shows": ["IN", "GND", "VCC", "NO", "COM", "NC"],
+        "seen": [
+          {
+            "by": "QuartzComponents",
+            "url": "https://quartzcomponents.com/products/5v-10a-relay-module",
+            "seen": "Two boards from above, one with green screw terminals: IN, GND and VCC at the pins, NO, COM and NC at the screws, all six readable on each. A third board there has Chinese words at the screws"
+          },
+          {
+            "by": "ProtoSupplies",
+            "url": "https://protosupplies.com/product/relay-module-5v-x-1/",
+            "seen": "Two boards. One from above: IN, GND and VCC at the pins, Chinese words at the screws. The other from its end: NO, COM and NC at the screws, its pins cut off by the edge of the photo"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 6,
+    "board": {
+      "across": 18,
+      "deep": 43,
+      "header": "angled",
+      "print": [
+        { "draw": "frame", "x": 9, "y": 19.8, "across": 16.4, "deep": 19.8, "line": 0.15 }
+      ],
+      "holds": [
+        { "shape": "terminals", "x": 9, "y": 4.2, "across": 15.2, "deep": 7.6, "high": 10, "tone": "blue", "faces": "far", "pins": ["NO", "COM", "NC"] },
+        { "shape": "box", "x": 9, "y": 19.8, "across": 15.4, "deep": 19, "high": 15.5, "tone": "blue", "round": 0.5, "text": "RELAY" },
+        { "shape": "lamp", "x": 3.2, "y": 32.4, "across": 3.8, "high": 5, "tone": "red" },
+        { "shape": "lamp", "x": 14.8, "y": 32.4, "across": 3.8, "high": 5, "tone": "green" },
+        { "shape": "chip", "x": 9, "y": 31.8, "across": 2.9, "deep": 1.4, "high": 1.1, "legs": 3 },
+        { "shape": "smd", "x": 7.6, "y": 35, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 10.4, "y": 35, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "NO", "type": "terminal", "optional": true, "end": "screw", "labels": ["NO"] },
+    { "name": "COM", "type": "terminal", "optional": true, "end": "screw", "labels": ["COM"] },
+    { "name": "NC", "type": "terminal", "optional": true, "end": "screw", "labels": ["NC"] },
+    { "name": "IN", "type": "input", "maxVolts": 5, "wants": 4.2, "labels": ["IN"], "also": ["S", "SIG"], "needs": "digital-out" },
+    { "name": "GND", "type": "ground", "labels": ["GND"] },
+    { "name": "VCC", "type": "supply", "labels": ["VCC"] }
+  ],
+  "limits": { "supplyVolts": { "min": 5, "max": 5 } },
+  "source": {
+    "title": "One channel relay module, Arduino tutorial",
+    "document": "Last Minute Engineers' guide to the relay module",
+    "revision": "web page, read 25 December 2026",
+    "url": "https://lastminuteengineers.com/one-channel-relay-module-arduino-tutorial/",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "VCC = supply, GND = ground, IN = its input. COM = the common contact, NC = joined to it at rest, NO = joined to it while the relay is on. IN, GND and VCC were read whole on boards of five publishers in both readings (Last Minute Engineers, ProtoSupplies, Envistia, QuartzComponents, Robocraze), NO, COM and NC on those of four (ProtoSupplies, QuartzComponents, Joy-IT, SunFounder). All six on one board: QuartzComponents alone. Boards with IN, GND and VCC also come with Chinese words at the screws (ProtoSupplies, Envistia, Robocraze) or with nothing there, and black ones print S, + and - at the pins: none of those is a set here. What turns it on is not told: guides say low for IN, while the underside of a board of Envistia prints High Level Trigger",
+    "needsReference": "IN is a signal the board sends, high or low (both readings)",
+    "alsoReference": "Black boards print S at the input (SunFounder, OpenELAB), and schematics may print that or SIG",
+    "openPinsReference": "What is switched goes on COM and on NO or NC, so one of the two stays empty (roles in the first reading)",
+    "limitsReference": "Supply 5 V on every page. About 70 mA while it is on (Last Minute Engineers, Envistia, SunFounder, arduinomodules.info), 80 mA in ProtoSupplies: from the 5 V pin, never from a signal pin. A signal of 3.3 V: ProtoSupplies measured that high needs about 4.2 V, and Envistia writes that 3.3 V may not switch it, while Robocraze lets 3 to 5 V do, so the student is told to test it first. What it switches: ProtoSupplies asks for 15 V or less, Joy-IT warns of anything over 30 V, and every page that speaks of mains warns of it, so it is for low voltage here",
+    "packageReference": "ProtoSupplies' page on the board gives 43 x 18 mm, 20 mm high. What stands on it by its photo"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read once: the labels at the pins and at the screws on the photos of eleven pages, and the supply, the signal, the current and the warnings in their text."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. IN, GND and VCC were the same on five publishers, and NO, COM and NC on four. They do not agree on what turns it on, so nothing is said of that."
+    }
+  ]
+}

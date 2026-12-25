@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useRef } from 'react';
 import type { ReactNode, Ref } from 'react';
 import { lazily } from '../lazily.ts';
+import { ConnectIcon } from '../connect/ConnectIcon.tsx';
 import { OPEN_ACCEPT, useFileDrop } from '../read/drop.ts';
 
 // Phones get a camera button; on a computer it would only open the same file picker.
@@ -9,6 +10,7 @@ const touch = typeof window !== 'undefined' && window.matchMedia('(pointer: coar
 export interface Props {
   onFiles: (files: File[]) => void;
   onDraw: () => void;
+  onConnect: () => void;
   // Why the last file, picture or link did not open.
   error: string;
 }
@@ -26,7 +28,7 @@ export function PaperToBoard(props: Props) {
 }
 
 // Left: a sheet of paper, which is also where your own schematic goes. Right: the board.
-export function Stage({ onFiles, onDraw, error, drawing, board, box }: Props & { drawing?: ReactNode; board?: ReactNode; box?: Ref<HTMLDivElement> }) {
+export function Stage({ onFiles, onDraw, onConnect, error, drawing, board, box }: Props & { drawing?: ReactNode; board?: ReactNode; box?: Ref<HTMLDivElement> }) {
   const camera = useRef<HTMLInputElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const drop = useFileDrop(onFiles);
@@ -61,6 +63,10 @@ export function Stage({ onFiles, onDraw, error, drawing, board, box }: Props & {
               <circle cx="24" cy="22.5" r="7.5" />
             </svg>
             {touch ? 'Take a photo of yours' : 'Use your schematic'}
+          </button>
+          <button className="sheet-go sheet-connect" onClick={onConnect}>
+            <ConnectIcon />
+            Connect modules
           </button>
           <span className="sheet-hint">
             {touch ? (

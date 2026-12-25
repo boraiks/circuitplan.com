@@ -32,6 +32,7 @@ const SHORT: Record<string, string[]> = {
   'capacitor-polarized': ['cap', 'elco'],
   microphone: ['mic'],
   potentiometer: ['pot'],
+  relay: ['relay'],
 };
 const MORE: Record<string, string> = {
   resistor: 'resistance',
@@ -50,7 +51,7 @@ const MORE: Record<string, string> = {
 const whatOf = (i: LibraryItem): string | undefined => i.basic?.kind ?? i.chip?.family ?? (i.group === 'Timers' && /555|556/.test(i.id) ? 'timer' : undefined);
 
 // Parts that are not marked usual in the catalog but are the ones a beginner means.
-const KNOWN = new Set(['NE555P', 'LM35DZ']);
+const KNOWN = new Set(['NE555P', 'LM35DZ', 'SA56-11EWA', 'SC56-11EWA', 'TT-MOTOR', 'HC-05']);
 
 // A catalog part is also found by its part number and the names schematics print for it.
 const printedNames = (e: CatalogEntry | undefined): string[] | undefined => e && [e.partNumber, ...(e.printedAs ?? [])];

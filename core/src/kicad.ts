@@ -271,7 +271,7 @@ function roleOf(libId: string, value: string, pinCount: number, catalog: Catalog
   const known = (p: string) => matchPart(p, catalog).entry ?? matchPart(partOf(p), catalog).entry;
   const printed = [value, name].find((p) => p && !isParams(p) && known(p));
   const entry = printed ? known(printed) : undefined;
-  if (entry?.family && entry.family !== 'regulator' && entry.family !== 'sensor' && entry.family !== 'controller' && entry.family !== 'dipswitch') {
+  if (entry?.family && entry.family !== 'regulator' && entry.family !== 'sensor' && entry.family !== 'controller' && entry.family !== 'dipswitch' && entry.family !== 'module') {
     return { is: 'part', kind: entry.family, polarity: entry.polarity as ReadPart['polarity'], partNumber: printed };
   }
   if (entry) return { is: 'part', kind: 'ic', partNumber: printed };
@@ -728,14 +728,15 @@ export function readKicad(text: string, title: string, catalog: Catalog = NO_CAT
         if (here && labelAgrees(e.label, here)) agree++;
         else if (entry.pins.some((c) => c.type !== 'nc' && labelAgrees(e.label, c))) against++;
       }
-      const numbersFit = !entry || against === 0 || against < agree;
+      // A module's pins have no numbers: only their names say which is which.
+      const numbersFit = !entry?.module && (!entry || against === 0 || against < agree);
       const opamp = p.lib.units === 1 ? opampEnds(shown, connected) : undefined;
       if (opamp && (!entry || !numbersFit)) {
         // Drawn as an op-amp: its ends are named by what they do, as in a photo's reading.
         gate = true;
         for (const [x, label] of opamp) ends.push({ at: x.at, hiddenPower: false, pin: { ref: p.ref, label } });
       } else {
-        if (!numbersFit) notes.push(`The symbol of ${p.ref} numbers its pins differently from the ${entry!.id}, so its pins were matched by name.`);
+        if (!numbersFit && !entry?.module) notes.push(`The symbol of ${p.ref} numbers its pins differently from the ${entry!.id}, so its pins were matched by name.`);
         // Chips: the pin number and its name, which checkReading() checks against each other.
         for (const { x, number, label } of numbered) {
           const useNumber = numbersFit && number !== undefined;

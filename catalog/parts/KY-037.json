@@ -1,0 +1,110 @@
+{
+  "id": "KY-037",
+  "kind": "ic",
+  "description": "Sound sensor module with 4 pins, KY-037 or KY-038 type",
+  "manufacturer": "several makers",
+  "partNumber": "Sound sensor",
+  "printedAs": ["KY-037", "KY-038"],
+  "note": "On a 3.3 V board, its outputs must stay at 3.3 V or less.",
+  "family": "module",
+  "module": {
+    "does": "Tells how loud it is around it.",
+    "words": "microphone mic noise clap loud voice audio big small",
+    "connect": [["AO", "DO"], ["DO"], ["AO"]],
+    "facts": "seller-guide",
+    "others": true,
+    "sets": [
+      {
+        "id": "ao-g-plus-do",
+        "labels": { "AO": "AO", "G": "G", "+": "+", "DO": "DO" },
+        "seen": [
+          {
+            "by": "Joy-IT",
+            "url": "https://sensorkit.joy-it.net/en/sensors/ky-037",
+            "seen": "A black board, the front at an angle: AO, G, + and DO, all four clear. The same four on its KY-038, with a smaller microphone (sensorkit.joy-it.net/en/sensors/ky-038)"
+          },
+          {
+            "by": "Envistia",
+            "url": "https://envistiamall.com/products/ky-037-microphone-audio-sound-detection-sensor-module",
+            "seen": "A red board, the front from above: the same four labels clear. The back has none"
+          },
+          {
+            "by": "SunFounder",
+            "url": "https://docs.sunfounder.com/projects/vincent-kit/en/latest/components/component_sound_module.html",
+            "seen": "A red board, the front from above: the same four labels clear"
+          },
+          {
+            "by": "ShillehTek",
+            "url": "https://shillehtek.com/products/shillehtek-ky-037-sound-sensor-module",
+            "seen": "A red board: the same four labels readable"
+          },
+          {
+            "by": "Elegoo",
+            "url": "https://www.elegoo.com/products/elegoo-37-in-1-sensor-kit",
+            "seen": "The picture of the kit, enlarged: the same four labels readable on both its big and its small sound sensor"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 4,
+    "board": {
+      "across": 15,
+      "deep": 34,
+      "colour": "red",
+      "header": "angled",
+      "holes": [
+        { "x": 7.5, "y": 24.4, "across": 3, "ring": "metal" }
+      ],
+      "print": [
+        { "draw": "ring", "x": 7.5, "y": 5.3, "across": 10.5 },
+        { "draw": "frame", "x": 3.4, "y": 16.6, "across": 5.6, "deep": 10.3 }
+      ],
+      "holds": [
+        { "shape": "mic", "x": 7.5, "y": 5.3, "across": 9.7, "high": 6.5 },
+        { "shape": "trimmer", "x": 3.4, "y": 16.6, "across": 4.8, "deep": 9.5, "high": 10, "tone": "blue", "dial": "brass", "screw": true },
+        { "shape": "chip", "x": 11.4, "y": 17.4, "across": 4.9, "deep": 3.9, "high": 1.6, "legs": 8, "text": "LM393" },
+        { "shape": "smd", "x": 9.4, "y": 12.6, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 11.4, "y": 12.6, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 13.4, "y": 12.6, "across": 1.25, "deep": 2, "high": 0.8, "tone": "tan" },
+        { "shape": "smd", "x": 2.4, "y": 24.6, "across": 1.25, "deep": 2, "high": 0.8, "tone": "amber" },
+        { "shape": "smd", "x": 12.6, "y": 24.6, "across": 1.25, "deep": 2, "high": 0.8, "tone": "amber" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "AO", "type": "output", "drive": "supply", "labels": ["AO"], "also": ["A0", "AOUT"], "needs": "analog" },
+    { "name": "G", "type": "ground", "labels": ["G"] },
+    { "name": "+", "type": "supply", "labels": ["+"] },
+    { "name": "DO", "type": "output", "drive": "supply", "labels": ["DO"], "also": ["D0", "DOUT"], "needs": "digital-in" }
+  ],
+  "limits": {
+    "supplyVolts": { "max": 5 }
+  },
+  "source": {
+    "title": "KY-037 Microphone sensor module (high sensitivity)",
+    "document": "Joy-IT's page on the board in its sensor kit",
+    "revision": "web page, read 24 December 2026",
+    "url": "https://sensorkit.joy-it.net/en/sensors/ky-037",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "AO = analog output, G = ground, + = supply, DO = digital output. AO and DO are listed as going by its supply: Joy-IT powers it from the voltage the pins of the microcontroller work at. Sources do not agree on what DO does at a loud sound (high in Joy-IT and Envistia, low in Components101), so nothing is said of it. The boards with three pins are other modules. Two boards with four pins and other labels are not entered, each seen from one publisher: DOUT, AOUT, GND, VCC (Waveshare) and G, V, S, A (OpenELAB)",
+    "needsReference": "AO is an analog output and DO a digital one (both readings). Each says by itself that there is a sound",
+    "alsoReference": "On most boards the letter O and the digit 0 look the same, so A0 is AO and D0 is DO. Waveshare's board prints AOUT and DOUT (waveshare.com/sound-sensor.htm), and schematics may too",
+    "limitsReference": "Only the most is given here: all that give a supply take 5 V and none says more, but they do not agree on the least. Envistia lists only 5 V for its board, Components101 gives 3.3 to 5 V, and Joy-IT no range, but wires it to boards of 5 V, 3.3 V and 3 V",
+    "packageReference": "Envistia's page on the board gives 34 x 15 mm, without its microphone and its pins. The parts on it by ShillehTek's photos, their heights by eye. Drawn with the microphone facing up"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read once: every label on the photos named in module, enlarged where needed, and what each pin does and the supply in the text of the guides."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read again from the pages named in module by another AI model that had not seen the first reading. AO, G, + and DO were the same on all five pages, on both of Joy-IT's boards and both of Elegoo's. The pages do not agree on the least supply, so only the most is given."
+    }
+  ]
+}

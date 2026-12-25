@@ -5,6 +5,7 @@
 
 import { halfOf } from './board.ts';
 import type { Hole } from './board.ts';
+import { markedPin, pinLabelled } from './catalog.ts';
 import type { Catalog } from './catalog.ts';
 import { listed, refRanges } from './naming.ts';
 import type { PackageType } from './packages.ts';
@@ -13,9 +14,10 @@ import type { BuildStep } from './steps.ts';
 
 export interface FaultCheck {
   text: string;
-  // The step (its index) that puts this in, so that the board can show it. A line about several
-  // things has none.
+  // The step (its index) that puts this in, so that the board can show it, and the steps of what is
+  // shown with it. A line about several things has none.
   step?: number;
+  also?: number[];
 }
 
 export const MOST_CHECKS = 8;
@@ -43,12 +45,24 @@ export interface FaultInput {
   supply: string[];
   // The microcontroller boards.
   boards: string[];
+  // The modules: for each of their power wires, what is printed at its pin and where it goes.
+  modules: { ref: string; power: { mark: string; to: string; wire: string }[] }[];
+  // With screw terminals or parts that have wires of their own: whether a screw terminal is in use, the
+  // battery holders, where each jumper is, and the parts whose two wires are alike.
+  ends?: { screws: boolean; holders: string[]; jumpers: { ref: string; text: string }[]; alike: string[] };
 }
 
 // The first of these that is short enough, or the last: a name can be of any length.
 const fit = (...said: string[]): string => said.find((s) => s.length <= LONGEST_CHECK) ?? said.at(-1)!;
 
-export function faultChecks({ placement, catalog, steps, name, faces, first, supply, boards }: FaultInput): FaultCheck[] {
+// Where a module prints a sign at a pin, "+ goes to +" would say nothing: pins and rails are named so. And so is
+// a pin with no label, or with a symbol.
+export function signs(power: readonly { mark: string; to: string }[]): { pin: (mark: string) => string; rail: (to: string) => string } {
+  const signed = power.some((p) => p.mark === '+' || p.mark === '-');
+  return { pin: (mark) => (pinLabelled(mark) !== `pin ${mark}` ? markedPin(mark) : signed ? `pin ${mark}` : mark), rail: (to) => (signed && (to === '+' || to === '-') ? `rail ${to}` : to) };
+}
+
+export function faultChecks({ placement, catalog, steps, name, faces, first, supply, boards, modules, ends }: FaultInput): FaultCheck[] {
   const stepOf = (type: 'ic' | 'part' | 'jumper', id: string): number | undefined => {
     const i = steps.findIndex((s) => s.item?.type === type && s.item.id === id);
     return i < 0 ? undefined : i;
@@ -61,7 +75,10 @@ export function faultChecks({ placement, catalog, steps, name, faces, first, sup
   const wireLine = (j: Placement['jumpers'][number]): FaultCheck => {
     const step = stepOf('jumper', j.id)!;
     const [from, to] = steps[step].at.map(short);
-    const start = j.from.kind === 'socket' ? `${j.from.ref} pin ${j.from.mark}` : from;
+    const at = j.from;
+    const board = at.kind === 'socket' ? placement.beside.find((b) => b.ref === at.ref) : undefined;
+    const end = at.kind === 'socket' ? board?.package.spots?.pins[board.pins.find((p) => p.name === at.pin)?.number ?? 0]?.end : undefined;
+    const start = at.kind !== 'socket' ? from : end === 'screw' ? `${at.ref} terminal ${at.mark}` : end ? from : `${at.ref} ${pinLabelled(at.mark)}`;
     return { text: fit(`Wire: ${start} to ${to}.`, 'Wire: both ends are where its step says.'), step };
   };
   // A wire from the pin of a board that feeds a rail: that rail has no other supply.
@@ -117,6 +134,33 @@ export function faultChecks({ placement, catalog, steps, name, faces, first, sup
       all: 'Each rail with a gap in the middle has a wire across it.',
     },
     { lines: boards.map((ref) => ({ text: fit(`${ref}: your program is uploaded.`, 'Your program is uploaded.'), step: powerOn })), all: 'Your program is uploaded to each board.' },
+    // A module with its power the wrong way round or in the wrong rail is dead, or soon is.
+    {
+      lines: [...modules.flatMap(({ ref, power }) => {
+        const steps = power.map((p) => stepOf('jumper', p.wire)!);
+        if (!steps.length) return [];
+        const { pin, rail } = signs(power);
+        return [{ text: fit(`${ref}: ${power.map((p) => `${pin(p.mark)}${pin(p.mark) === p.mark ? ' wire' : ''} on ${rail(p.to)}`).join(', ')}.`, 'Modules: each power wire is where its step says.'), step: steps[0], ...(steps.length > 1 ? { also: steps.slice(1) } : {}) }];
+      }), ...(ends?.jumpers ?? []).map((j) => ({ text: fit(`${j.ref}: ${j.text}.`, 'Modules: each jumper is where its step says.'), step: stepOf('ic', j.ref) }))],
+      all: `Modules: each power wire${ends?.jumpers.length ? ' and jumper' : ''} is where its step says.`,
+    },
+    {
+      lines: (ends?.holders ?? []).map((ref) => ({ text: fit(`${ref}: its batteries are in, each the right way round.`, 'Batteries: each is in, the right way round.'), step: powerOn })),
+      all: 'Batteries: each is in, the right way round.',
+    },
+    {
+      lines: [
+        ...(ends?.screws ? [{ text: 'Screw terminals: each wire is held tight. Pull it gently.' }] : []),
+        ...(placement.direct ?? []).filter((d) => d.plug).map((d) => {
+          const [{ from, to }, , ground] = d.joins;
+          const onPins = ground?.to.row !== undefined;
+          return { text: fit(onPins ? `${from.ref}: its plug is on number ${to.mark} of ${to.ref}, its ${ground.from.mark} wire at GND.` : `${from.ref}: its plug is all the way in the socket on ${to.ref}.`, 'Plugs: each is all the way in its socket.'), step: stepOf('jumper', d.id) };
+        }),
+        // Nothing is wrong with one that turns the other way.
+        ...(ends?.alike.length ? [{ text: fit(ends.alike.length > 1 ? `${refRanges(ends.alike)}: one turns the wrong way? Swap its two wires.` : `${ends.alike[0]}: turns the wrong way? Swap its two wires.`, 'A motor turns the wrong way? Swap its two wires.'), ...(ends.alike.length === 1 ? { step: stepOf('ic', ends.alike[0]) } : {}) }] : []),
+      ],
+      all: 'Screw terminals and plugs hold tight. A motor turns backwards? Swap its wires.',
+    },
     // The parts that work one way round only.
     twoLegged(['led'], 'LEDs', 'each long leg is in the hole its step says', (at) => `long leg in ${at('A')}, short leg in ${at('K')}`),
     twoLegged(['capacitor-polarized'], 'Tall capacitors', 'each stripe (minus) is in the hole its step says', (at) => `stripe (minus) in ${at('-')}, plus in ${at('+')}`),
@@ -138,7 +182,9 @@ export function faultChecks({ placement, catalog, steps, name, faces, first, sup
     placed((ic) => family(ic) === 'dipswitch', 'DIP switches', 'each side marked ON is away from you', (ic) => [`${faces(ic.package.type)}, each switch set as you want it`]),
     placed((ic) => family(ic) === 'display', 'Displays', 'each decimal point is at the bottom right', (ic) => [`${faces(ic.package.type)}, pin 1 in ${pin1(ic)}`]),
   ].filter((k) => k.lines.length);
-  const wires = wiresOf((j) => j.purpose !== 'rail-bridge' && j.purpose !== 'rail-join' && !feeds(j));
+  // A module's power wires have their line already.
+  const inModules = new Set(modules.flatMap((m) => m.power.map((p) => p.wire)));
+  const wires = wiresOf((j) => j.purpose !== 'rail-bridge' && j.purpose !== 'rail-join' && !feeds(j) && !inModules.has(j.id));
 
   // Room for the first line and the last one, which are always there. The power has fewer kinds than
   // there is room for, so only parts ever share a line for being of too many kinds.

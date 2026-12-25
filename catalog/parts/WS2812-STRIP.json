@@ -1,0 +1,112 @@
+{
+  "id": "WS2812-STRIP",
+  "kind": "ic",
+  "description": "LED strip with WS2812 lamps",
+  "manufacturer": "several makers",
+  "partNumber": "LED strip",
+  "printedAs": ["WS2812", "WS2812B", "NeoPixel strip", "WS2812B strip"],
+  "note": "Its wires can have any colour: go by the labels.",
+  "family": "module",
+  "module": {
+    "does": "Lights each of its lamps in any colour.",
+    "words": "led strip neopixel ws2812 ws2812b rgb addressable pixel lamp light stripe",
+    "tell": ["A long strip needs its own 5 V supply.", "Use the end marked DIN: the arrows point away from it.", "Solder a wire to each pad there if it has none."],
+    "connect": [["DIN"]],
+    "facts": "web-guide",
+    "others": true,
+    "wires": "labels",
+    "fromBoard": "short",
+    "look": "Look at the end the arrows point away from.",
+    "sets": [
+      {
+        "id": "plus5v-din-gnd",
+        "labels": { "+5V": "+5V", "DIN": "DIN", "GND": "GND" },
+        "seen": [
+          {
+            "by": "Last Minute Engineers",
+            "url": "https://lastminuteengineers.com/ws2812b-arduino-tutorial/",
+            "seen": "A strip from above: +5V, Din and GND at the pads of one side of a cut line, +5V, DO and GND on the other"
+          },
+          {
+            "by": "QuartzComponents",
+            "url": "https://quartzcomponents.com/products/led-strip-ws2812b-non-waterproof-60led-mtr",
+            "seen": "A strip from above: the same labels, and red, green and white wires at its end"
+          },
+          {
+            "by": "Adafruit",
+            "url": "https://adafruit.com/product/1138",
+            "seen": "A strip close up: +5V, DIN and GND, and DO on the other side. Its other strips print 5V instead of +5V"
+          },
+          {
+            "by": "ProtoSupplies",
+            "url": "https://protosupplies.com/product/ws2812b-addressable-rgb-led-strip-1m-100-leds/",
+            "seen": "A strip from above: +5V, DIN and GND, DO on the other side, in the second reading alone"
+          },
+          {
+            "by": "ShillehTek",
+            "url": "https://shillehtek.com/",
+            "seen": "Its page on the strip that is not waterproof: a strip from above: +5V, Din and GND, DO on the other side, in the first reading alone"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 3,
+    "board": {
+      "across": 12,
+      "deep": 52,
+      "colour": "black",
+      "header": "none",
+      "wires": { "x": 6, "y": 50, "high": 2 },
+      "print": [
+        { "draw": "text", "text": "+5V", "x": 3.46, "y": 47.5, "size": 0.76 },
+        { "draw": "text", "text": "DIN", "x": 6, "y": 47.5, "size": 0.76 },
+        { "draw": "text", "text": "GND", "x": 8.54, "y": 47.5, "size": 0.76 },
+        { "draw": "pads", "x": 6, "y": 50, "across": 7.08, "deep": 2, "count": 3 },
+        { "draw": "pads", "x": 6, "y": 1.6, "across": 7.08, "deep": 2, "count": 3 },
+        { "draw": "text", "text": "▲", "x": 6, "y": 34.6, "size": 1.6 },
+        { "draw": "text", "text": "▲", "x": 6, "y": 17.6, "size": 1.6 }
+      ],
+      "holds": [
+        { "shape": "pixel", "x": 6, "y": 42, "across": 5, "deep": 5, "high": 1.6, "tone": "white" },
+        { "shape": "smd", "x": 10.2, "y": 42, "across": 0.8, "deep": 1.6, "high": 0.6, "tone": "tan" },
+        { "shape": "pixel", "x": 6, "y": 26, "across": 5, "deep": 5, "high": 1.6, "tone": "white" },
+        { "shape": "smd", "x": 10.2, "y": 26, "across": 0.8, "deep": 1.6, "high": 0.6, "tone": "tan" },
+        { "shape": "pixel", "x": 6, "y": 9, "across": 5, "deep": 5, "high": 1.6, "tone": "white" },
+        { "shape": "smd", "x": 10.2, "y": 9, "across": 0.8, "deep": 1.6, "high": 0.6, "tone": "tan" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "+5V", "type": "supply", "end": "female", "labels": ["+5V"], "also": ["5V", "VCC", "VDD", "+"] },
+    { "name": "DIN", "type": "input", "maxVolts": 5, "wants": 5, "end": "female", "labels": ["DIN"], "also": ["DI", "IN", "DATA"], "needs": "digital-out" },
+    { "name": "GND", "type": "ground", "end": "female", "labels": ["GND"] }
+  ],
+  "limits": { "supplyVolts": { "min": 5, "max": 5 }, "absoluteMaxSupplyVolts": 6 },
+  "source": {
+    "title": "WS2812B, Arduino tutorial",
+    "document": "Last Minute Engineers' guide to the strip",
+    "revision": "web page, read 25 December 2026",
+    "url": "https://lastminuteengineers.com/ws2812b-arduino-tutorial/",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "+5V = supply, DIN = data in, GND = ground. DO, at the other side of each cut line, sends the data on to the next piece and is not wired here. Adafruit prints 5V on its other strips, and the sticks and rings print other labels again, a different set at each publisher, so none of those is a set here. The arrows show the way the data runs, away from the microcontroller (Last Minute Engineers). The strip comes with a red, a green and a white wire at QuartzComponents and ProtoSupplies, but colours differ between strips (first reading), so only the labels at the pads are gone by",
+    "needsReference": "DIN takes one data signal that the board sends (both readings)",
+    "alsoReference": "Other strips, sticks and rings print 5V, DI or IN (Adafruit, ProtoSupplies, Robocraze), and schematics may print those, DATA, VCC or VDD",
+    "limitsReference": "5 V is what every page allows: Last Minute Engineers gives 3.3 to 5 V, ProtoSupplies 3.5 to 5.3 V, QuartzComponents and Adafruit 5 V. Over 6 V can destroy it (Adafruit). Up to 60 mA for each lamp at full white (Last Minute Engineers, ProtoSupplies, Adafruit), so not from a microcontroller board but for a few (ProtoSupplies), and not many from its 5 V pin (Last Minute Engineers); no page gives a number. Its data has to be at 5 V when it runs from 5 V (Last Minute Engineers), with a level shifter after a 3.3 V board (ProtoSupplies, Adafruit); ProtoSupplies ran a stick of the same lamps with both at 3.3 V",
+    "packageReference": "No source read gives a size, and none was measured on a photo: a piece of about 12 x 52 mm with three lamps is drawn, its size, colour and heights estimated"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read once: the labels at the pads on the photos of the pages named in module, enlarged where needed, and the supply, the current and the data level in their text."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. +5V, DIN and GND, with DO on the other side, were the same on four publishers, two of them printing Din."
+    }
+  ]
+}

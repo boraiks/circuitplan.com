@@ -4,13 +4,16 @@
 // danger:  likely to damage a part the moment power goes on
 // warning: likely not to work, or worth a second look
 
-import { batteryPower } from './battery.ts';
-import { withBoardPower } from './boards.ts';
+import { batteriesOf, entryOf as onBoard, givesTwice, jumperPlaces, twoWires, withBoardPower } from './boards.ts';
 import { GENERIC_PINS, leftOpen } from './circuit.ts';
 import type { Circuit, PartKind } from './circuit.ts';
+import { isLoose } from './module-board.ts';
+import { afterRef, labelOn, pinSaid, rangeSaid } from './catalog.ts';
 import type { Catalog, CatalogEntry, Family } from './catalog.ts';
 import { unnamedFamily } from './devices.ts';
-import { powerOf, powerWarning } from './mains.ts';
+import { mainsWire, powerOf, powerWarning } from './mains.ts';
+import { directJoins } from './direct.ts';
+import { motorChecks, plugVolts } from './motors.ts';
 import { few } from './naming.ts';
 import { formatOhms, parseValue } from './values.ts';
 
@@ -46,6 +49,18 @@ export interface CheckResult {
     | 'BOARD_VIN'
     | 'BOARD_RESERVED_PIN'
     | 'BOARD_PIN_VOLTAGE'
+    | 'NO_COMMON_GROUND'
+    | 'JUMPER_CLASH'
+    | 'MODULE_PIN_VOLTAGE'
+    | 'MODULE_SIGNAL_LOW'
+    | 'MODULE_NO_RESISTOR'
+    | 'INPUT_ONLY_PIN'
+    | 'OWN_SUPPLY'
+    | 'MOTOR_ON_PIN'
+    | 'MOTOR_VOLTAGE'
+    | 'MOTOR_STALL'
+    | 'SDA_SCL_PINS'
+    | 'SDA_SCL_SWAPPED'
     | 'RELAY_COIL_VOLTAGE'
     | 'RELAY_NO_DIODE'
     | 'TRANSISTOR_ACROSS_SUPPLY'
@@ -416,9 +431,15 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
   const drawn = finiteSupplies(given);
   // A wire joined to a controller board's 5 V or ground pin is a supply, drawn as one or not.
   const c = withBoardPower(drawn, catalog);
+  // A module's pins are what its jumpers make them.
+  const places = jumperPlaces(drawn, catalog);
   const out: CheckResult[] = [];
+  const onDriver = new Set(directJoins(drawn, catalog).filter((d) => d.joins.some((j) => j.row)).map((d) => d.joins[0].from.split('.')[0]));
+  // Modules told to go to a board's lower supply, which is all their guides allow: that they get too much
+  // is said by that.
+  const movedDown = new Set<string>();
   // Said first: a danger to the student, not to a part.
-  const power = powerOf(drawn);
+  const power = powerOf(drawn) ?? mainsAtRelay();
   if (power) out.push({ severity: 'danger', code: power.is === 'mains' ? 'MAINS' : 'HIGH_VOLTAGE', message: powerWarning(power), refs: [] });
   const netOf = netsByPin(c);
   const parts = partsByRef(c);
@@ -484,7 +505,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
   };
   const openEnds = new Set(c.terminals?.map((t) => t.pin));
   // The supplies drawn, batteries among them, not the wires a board's power pins make supplies.
-  const drawnSupplies = new Set(batteryPower(drawn).circuit.supplies.map((s) => s.net));
+  const drawnSupplies = new Set(batteriesOf(drawn, catalog).circuit.supplies.map((s) => s.net));
   // A power pin with no wire at all, with only a name (V+, and nothing there gives it a voltage), or
   // with a wire only to other pins of its own part: "none", "name" or "self". A pin on a wire that
   // goes on somewhere is wired, whatever its voltage: a rail named V+ or VCC with none printed, a
@@ -583,17 +604,14 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
   // `open`: with every switch and button open.
   const reach = (start: string, open = false): number[] | undefined => reachFrom(parts, catalog, netOf, voltsOf, start, undefined, open);
 
-  const entryOf = (pin: string): CatalogEntry | undefined => {
-    const part = partOf(pin);
-    return part?.part ? catalog.entry(part.part) : undefined;
-  };
+  const entryOf = (pin: string): CatalogEntry | undefined => onBoard(partOf(pin), catalog, places);
   const pinOf = (pin: string) => entryOf(pin)?.pins.find((x) => x.name === legOf(pin));
   // A chip's pin as the messages name it: "U1 pin 3 (OUT)". A board's pins by their name alone.
   const chipPin = (pin: string): string => {
     const p = pinOf(pin);
     if (!p) return pin;
     const ref = pin.slice(0, pin.indexOf('.'));
-    return entryOf(pin)?.family === 'controller' ? `${ref} pin ${p.name}` : `${ref} pin ${p.number} (${p.name})`;
+    return entryOf(pin)?.family === 'controller' ? `${ref} pin ${p.name}` : `${ref} ${pinSaid(entryOf(pin)!, p, partOf(pin)?.labels)}`;
   };
   // An input of a chip, which takes no current worth counting.
   const chipInput = (pin: string): boolean => !entryOf(pin)?.family && pinOf(pin)?.type === 'input';
@@ -986,7 +1004,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
       // Which way round it goes holds for any buzzer with a plus leg, the one picked or not.
       if (v < 0) out.push({ severity: 'danger', code: 'BUZZER_REVERSED', message: `${ref} is the wrong way round. Turn it round.`, refs: [ref] });
       else if (v > range.max) out.push({ severity: 'danger', code: 'BUZZER_VOLTAGE', message: `${which} takes at most ${volts(range.max)} V and gets ${volts(v)} V. ${get}`, refs: [ref] });
-      else if (v > 0 && v < range.min) out.push({ severity: 'warning', code: 'BUZZER_VOLTAGE', message: `${which} needs at least ${volts(range.min)} V and gets ${volts(v)} V. ${get}`, refs: [ref] });
+      else if (v > 0 && range.min !== undefined && v < range.min) out.push({ severity: 'warning', code: 'BUZZER_VOLTAGE', message: `${which} needs at least ${volts(range.min)} V and gets ${volts(v)} V. ${get}`, refs: [ref] });
     }
   }
 
@@ -1026,7 +1044,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
       const usual = usualVolts(v);
       const get = usual !== undefined ? `Use a ${volts(usual)} V relay.` : 'Check the supply.';
       if (v > range.max) out.push({ severity: 'danger', code: 'RELAY_COIL_VOLTAGE', message: `${coil} takes at most ${volts(range.max)} V and gets ${volts(v)} V. ${get}`, refs: [ref] });
-      else if (v > 0 && v < range.min) out.push({ severity: 'warning', code: 'RELAY_COIL_VOLTAGE', message: `${coil} needs at least ${volts(range.min)} V and gets ${volts(v)} V. ${get}`, refs: [ref] });
+      else if (v > 0 && range.min !== undefined && v < range.min) out.push({ severity: 'warning', code: 'RELAY_COIL_VOLTAGE', message: `${coil} needs at least ${volts(range.min)} V and gets ${volts(v)} V. ${get}`, refs: [ref] });
     }
     if (!a || !b || a === b) return;
     // A diode that takes the spike: across the coil, or in a row across it with resistors, zeners,
@@ -1179,25 +1197,55 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
     }
   }
 
-  // Too much, too little or the wrong way round between a part's supply pins.
-  function supplyCheck(ref: string, entry: CatalogEntry, exact: number, what: string): void {
+  // What a pin of a module is called after the name of its part: "VCC", "pin with no label".
+  function labelAt(pin: string): string {
+    return afterRef(labelOn(entryOf(pin)!, legOf(pin), partOf(pin)?.labels));
+  }
+
+  // The live or neutral wire of a wall socket on what a relay module switches, named so on one of them alone.
+  function mainsAtRelay(): ReturnType<typeof powerOf> {
+    for (const part of drawn.parts) {
+      const entry = part.part ? catalog.entry(part.part) : undefined;
+      for (const p of entry?.module ? entry.pins.filter((x) => x.end === 'screw' && x.type === 'terminal') : []) {
+        const net = drawn.nets.find((n) => n.pins.includes(`${part.ref}.${p.name}`));
+        const name = [...(net ? [net.name] : []), ...(drawn.terminals ?? []).filter((t) => t.pin === `${part.ref}.${p.name}` || net?.pins.includes(t.pin)).map((t) => t.name)].find(mainsWire);
+        if (name) return { is: 'mains', words: name };
+      }
+    }
+    return undefined;
+  }
+
+  // Too much, too little or the wrong way round between a part's supply pins. Of a module only what its guides
+  // say: where they disagree, what some or most of them allow.
+  function supplyCheck(ref: string, entry: CatalogEntry, exact: number, what: string, range = entry.limits?.supplyVolts): void {
     // 5 V less 3.3 V is 1.7, not 1.7000000000000002.
     const v = Math.round(exact * 1000) / 1000;
-    const range = entry.limits?.supplyVolts;
-    const most = entry.limits?.absoluteMaxSupplyVolts;
-    if (range ? v > range.max : most !== undefined && v > most) {
+    const { absoluteMaxSupplyVolts: most, mostGuides } = entry.limits ?? {};
+    const gets = `${ref} gets ${volts(v)} V${what}`;
+    const over = most !== undefined && v > most;
+    if (over || (range && v > range.max)) {
       out.push({
-        severity: most !== undefined && v > most ? 'danger' : 'warning',
+        severity: over ? 'danger' : 'warning',
         code: 'CHIP_OVERVOLTAGE',
-        message: `${ref} gets ${volts(v)} V${what}. Give it ${range ? `${volts(range.min)} to ${volts(range.max)} V` : `${volts(most!)} V or less`}.`,
+        message: !entry.module
+          ? `${gets}. Give it ${rangeSaid(range ?? { max: most! })}.`
+          : over
+            ? `${gets}, more than any guide allows: ${range ? `give it ${rangeSaid(range)}` : 'use a lower supply'}.`
+            : most !== undefined
+              ? `${gets}, more than some guides allow. ${rangeSaid(range!)} suits them all.`
+              : `${gets}. Give it ${rangeSaid(range!)}.`,
         refs: [ref],
       });
-    } else if (range && v === 0) {
+    } else if (mostGuides && v > mostGuides.max) {
+      out.push({ severity: 'warning', code: 'CHIP_OVERVOLTAGE', message: `${gets}, more than most guides allow: use a lower supply.`, refs: [ref] });
+    } else if (mostGuides?.min !== undefined && v > 0 && v < mostGuides.min) {
+      out.push({ severity: 'warning', code: 'CHIP_UNDERVOLTAGE', message: `${gets}, less than most guides allow: use a higher supply.`, refs: [ref] });
+    } else if ((range || mostGuides || most !== undefined) && v === 0) {
       out.push({ severity: 'warning', code: 'CHIP_UNDERVOLTAGE', message: `${ref} gets 0 V${what}. Check its power pins.`, refs: [ref] });
-    } else if (range && v < range.min) {
+    } else if (range?.min !== undefined && v < range.min) {
       // The datasheet's range is what it recommends, not where it stops: a 741 on one 9 V battery
       // is below it and still works in a lab.
-      out.push({ severity: 'warning', code: 'CHIP_UNDERVOLTAGE', message: `${ref} gets ${volts(v)} V${what}. Its datasheet recommends ${volts(range.min)} V or more.`, refs: [ref] });
+      out.push({ severity: 'warning', code: 'CHIP_UNDERVOLTAGE', message: `${ref} gets ${volts(v)} V${what}. ${entry.module ? 'Its guides agree on' : 'Its datasheet recommends'} ${volts(range.min)} V${range.min === range.max ? '' : ' or more'}.`, refs: [ref] });
     }
   }
 
@@ -1206,7 +1254,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
   function boardChecks(ref: string, entry: CatalogEntry, pin: (name: string) => string): void {
     // The pin that takes power in, without a voltage of its own: VIN, or a Pico's VSYS.
     const vin = entry.pins.find((x) => x.type === 'supply' && x.volts === undefined);
-    const range = entry.limits?.supplyVolts;
+    const range = entry.limits?.supplyVolts as { min: number; max: number } | undefined;
     // A supply drawn on the wire of a pin, or a battery there, not one a board's pin makes.
     const drawnOn = (name: string) => {
       const net = netOf(pin(name));
@@ -1266,10 +1314,111 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
         refs: [ref],
       });
     }
+    // An output whose voltage goes by its own part's supply, as a module's Echo does: 5 V straight into
+    // a pin that takes 3.3 V. Through a divider the pin is on another wire. A module that runs from the
+    // board's own lower supply goes there instead, which is said once however many outputs it has. Where
+    // its guides don't agree on the least it runs from, only what its outputs must not do is certain: not
+    // how to keep them from it, as a divider can be too much for the resistors behind some of them. Nor
+    // does one go on a data or clock wire.
+    const low = Math.max(...entry.pins.flatMap((x) => (x.volts !== undefined && most !== undefined && x.volts <= most ? [x.volts] : [])));
+    const moved = new Set<string>();
+    // The other way round: more than an input of a module takes, as at an HC-05's RXD. Through a divider that
+    // is on another wire. Where guides disagree on it, that is said once for all of a module's inputs. And less
+    // than some guides want there, or no guide says that it is enough: not where the module itself runs from no
+    // more than that.
+    const told = new Set<string>();
+    const once = (key: string, found: CheckResult) => void (told.has(key) || (told.add(key), out.push(found)));
+    const signal = Math.max(...entry.pins.flatMap((x) => (x.volts !== undefined && (most === undefined || x.volts <= most) ? [x.volts] : [])));
+    for (const p of entry.pins.filter((x) => x.type === 'output' || x.type === 'input-output')) {
+      for (const q of netOf(pin(p.name))?.pins ?? []) {
+        const is = pinOf(q);
+        const takes = is?.maxVolts;
+        if (takes === undefined || !Number.isFinite(signal)) continue;
+        const to = q.slice(0, q.indexOf('.'));
+        if (signal > takes) {
+          if (is!.disputed) once(`${to} most`, { severity: 'warning', code: 'MODULE_PIN_VOLTAGE', message: `Guides disagree on ${volts(signal)} V signals at ${to}: a level shifter to ${volts(takes)} V is safest.`, refs: [to, ref] });
+          else out.push({ severity: 'danger', code: 'MODULE_PIN_VOLTAGE', message: `${ref} pin ${p.name} gives ${volts(signal)} V and ${to} ${labelAt(q)} takes ${volts(takes)} V: put a divider between them.`, refs: [to, ref] });
+        }
+        const runs = entryOf(q)!.pins.find((x) => x.type === 'supply');
+        const own = runs && voltsOf(`${to}.${runs.name}`);
+        if (is!.wants === undefined || signal >= (is!.wants === 'unsaid' ? 5 : is!.wants) || (own !== undefined && own <= signal)) continue;
+        once(`${to} least`, {
+          severity: 'warning',
+          code: 'MODULE_SIGNAL_LOW',
+          message: is!.wants === 'unsaid' ? `No guide says if the ${volts(signal)} V of ${ref} is enough for ${to}. Test it first.` : `Some guides want more than the ${volts(signal)} V that ${ref} sends to ${to}. Test it first.`,
+          refs: [to, ref],
+        });
+      }
+    }
+    // A pin that can only read, for what a module has to be sent; and one without a pull-up inside, for a switch
+    // to ground.
+    for (const p of entry.pins) {
+      const deaf = p.type === 'input';
+      const bare = !!p.can && !p.can.includes('digital');
+      if (!deaf && !bare) continue;
+      const net = netOf(pin(p.name));
+      for (const q of net?.pins ?? []) {
+        const is = pinOf(q);
+        if (!entryOf(q)?.module || !is || is.i2c) continue;
+        const to = q.slice(0, q.indexOf('.'));
+        if (deaf && (is.type === 'input' || is.type === 'input-output')) out.push({ severity: 'warning', code: 'INPUT_ONLY_PIN', message: `${to} ${labelAt(q)} is on ${ref} pin ${p.name}, an input only. Move it to another pin.`, refs: [to, ref] });
+        else if (bare && is.pullUp && !net!.pins.some((x) => RESISTORS.has(partOf(x)?.kind))) out.push({ severity: 'warning', code: 'INPUT_ONLY_PIN', message: `${to} ${labelAt(q)} needs a pull-up, and ${ref} pin ${p.name} has none. Move it to another pin.`, refs: [to, ref] });
+      }
+    }
+    for (const p of most === undefined ? [] : entry.pins.filter((x) => x.type === 'input' || x.type === 'input-output')) {
+      if (voltsOf(pin(p.name)) !== undefined) continue;
+      for (const q of netOf(pin(p.name))?.pins ?? []) {
+        const other = entryOf(q);
+        const supply = pinOf(q)?.drive ? supplyOf(other!) : undefined;
+        const from = q.slice(0, q.indexOf('.'));
+        const high = supply && voltsOf(`${from}.${supply.name}`);
+        if (high === undefined || high <= most!) continue;
+        if (pinOf(q)!.drive === 'unsaid') {
+          out.push({ severity: 'warning', code: 'BOARD_PIN_VOLTAGE', message: `No guide says how high ${from} ${labelAt(q)} goes: keep it at ${volts(low)} V or less for ${ref}.`, refs: [from, ref] });
+          continue;
+        }
+        const range = supply!.takes ?? other!.limits?.supplyVolts;
+        const least = range?.min;
+        const lower = least !== undefined && low >= least;
+        if (other!.module && low > 0 && (lower || least === undefined || pinOf(q)!.i2c)) {
+          if (moved.has(from)) continue;
+          moved.add(from);
+          if (lower && range!.max <= low) movedDown.add(from);
+          out.push({
+            severity: 'danger',
+            code: 'BOARD_PIN_VOLTAGE',
+            message:
+              !lower
+                ? `${from} on ${volts(high)} V can send ${ref} too much. Keep its outputs at ${volts(low)} V or less.`
+                : supply!.takes
+                ? `${from} ${labelAt(`${from}.${supply!.name}`)} is on ${volts(high)} V, and ${ref} takes ${volts(low)} V: put it on ${volts(low)} V.`
+                : `${from} is on ${volts(high)} V, and ${ref} takes ${volts(low)} V. Put ${from} on ${volts(low)} V.`,
+            refs: [from, ref],
+          });
+          continue;
+        }
+        out.push({
+          severity: 'danger',
+          code: 'BOARD_PIN_VOLTAGE',
+          message: `${from} ${labelAt(q)} gives ${volts(high)} V, too much for ${ref} pin ${p.name}. Add a divider.`,
+          refs: [from, ref],
+        });
+      }
+    }
     const grounds = entry.pins.filter((x) => x.type === 'ground');
     const wired = entry.pins.some((x) => x.type !== 'ground' && netOf(pin(x.name)));
     if (wired && !grounds.some((x) => voltsOf(pin(x.name)) === 0)) {
-      out.push({ severity: 'warning', code: 'BOARD_NO_GROUND', message: `${ref} pin GND isn't joined to the circuit's ground. Join it.`, refs: [ref] });
+      // A module it sends signals to that has its ground from another supply, as a motor driver has from its
+      // battery: those signals mean nothing to it until the two grounds are one.
+      const other = entry.pins.filter((x) => x.type !== 'supply' && x.type !== 'ground').flatMap((x) => netOf(pin(x.name))?.pins ?? []).flatMap((q) => {
+        const module = entryOf(q)?.module ? q.slice(0, q.indexOf('.')) : undefined;
+        const at = module && entryOf(q)!.pins.find((x) => x.type === 'ground' && voltsOf(`${module}.${x.name}`) === 0);
+        return at ? [{ ref: module, at }] : [];
+      }).sort((x, y) => byName(x.ref, y.ref))[0];
+      if (other) {
+        const label = labelAt(`${other.ref}.${other.at.name}`);
+        out.push({ severity: 'warning', code: 'NO_COMMON_GROUND', message: `${ref} and ${other.ref} share no ground. Join ${ref} GND to ${isLoose(other.at.end) ? `the ${label} wire of ${other.ref}` : `${other.ref} ${label}`}.`, refs: [ref, other.ref] });
+      } else out.push({ severity: 'warning', code: 'BOARD_NO_GROUND', message: `${ref} pin GND isn't joined to the circuit's ground. Join it.`, refs: [ref] });
     }
     const v = vin && voltsOf(pin(vin.name));
     if (vin && range && v !== undefined && v !== 0 && (v < range.min || v > range.max)) {
@@ -1538,10 +1687,10 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
     }
 
     if (part.kind === 'ic' && part.part) {
-      const entry = catalog.entry(part.part);
+      const entry = onBoard(part, catalog, places);
       if (!entry) continue;
       const pin = (name: string) => `${part.ref}.${name}`;
-      if (entry.family && entry.family !== 'sensor') {
+      if (entry.family && entry.family !== 'sensor' && entry.family !== 'module') {
         deviceChecks(part.ref, entry, pin);
         continue;
       }
@@ -1560,7 +1709,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
         out.push({
           severity: 'warning',
           code: 'PIN_OPEN',
-          message: `${part.ref} ${many ? 'pins' : 'pin'} ${few(extra.map((p) => String(p.number)))} ${many ? 'have' : 'has'} no wire. Join ${many ? 'them' : 'it'} to ground too, like pin ${wired.number}.`,
+          message: `${part.ref} ${many ? 'pins' : 'pin'} ${few(extra.map((p) => (entry.module ? labelOn(entry, p.name, part.labels) : String(p.number))))} ${many ? 'have' : 'has'} no wire. Join ${many ? 'them' : 'it'} to ground too, like pin ${entry.module ? labelOn(entry, wired.name, part.labels) : wired.number}.`,
           refs: [part.ref],
         });
       }
@@ -1571,7 +1720,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
         out.push({
           severity: 'warning',
           code: 'CHIP_UNPOWERED',
-          message: noPower(`${part.ref} pin ${p.number} (${p.name})`, loose, where),
+          message: isLoose(p.end) ? `${noWire(part.ref, entry, p, part.labels)} Join it to ${where}.` : noPower(`${part.ref} ${pinSaid(entry, p, part.labels)}`, loose, where),
           refs: [part.ref],
         });
       }
@@ -1591,15 +1740,19 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
         out.push({
           severity: 'danger',
           code: 'CHIP_SUPPLY_REVERSED',
-          message: `${part.ref} pin ${reversed.number} (${reversed.name}) is on ${signed(voltsOf(pin(reversed.name))!)} and pin ${bottom.number} (${bottom.name}) on ${signed(vBottom!)}. Swap them.`,
+          message: `${part.ref} ${pinSaid(entry, reversed, part.labels)} is on ${signed(voltsOf(pin(reversed.name))!)} and ${pinSaid(entry, bottom, part.labels)} on ${signed(vBottom!)}. Swap them.`,
           refs: [part.ref],
         });
       } else if (bottom) {
         const tops = (supplies.length > 1 ? supplies.filter((p) => rated?.pins.includes(p.name)) : supplies).filter(known);
         // The highest of them, as the most any of its parts gets.
         const top = tops.sort((x, y) => voltsOf(pin(y.name))! - voltsOf(pin(x.name))!)[0];
-        if (top) supplyCheck(part.ref, entry, voltsOf(pin(top.name))! - vBottom!, split || supplies.length > 1 ? ` from ${top.name} to ${bottom.name}` : '');
+        // A servo on a servo driver gets what that does, which is said of the driver.
+        if (top && !onDriver.has(part.ref)) supplyCheck(part.ref, entry, voltsOf(pin(top.name))! - vBottom!, split || supplies.length > 1 ? ` from ${top.name} to ${bottom.name}` : '');
+        // A module with several supplies says what each takes: a motor driver's motors, and its logic.
+        for (const p of supplies.filter((x) => x.takes && known(x))) supplyCheck(part.ref, entry, voltsOf(pin(p.name))! - vBottom!, ` at ${labelOn(entry, p.name, part.labels)}`, p.takes);
       }
+      if (entry.module) moduleInputs(part.ref, entry, pin);
       // A gate or op-amp nothing is wired to is simply spare; only its used neighbours count. On a
       // chip drawn gate by gate, only the gates drawn count: the others are spare however it is wired.
       // A 555 timer is spare unless its output, discharge, trigger or threshold pin is wired, and
@@ -1612,22 +1765,24 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
       const timers = timersOf(entry);
       const timerOf = (name: string) => timers.find((t) => /^(DISCH|THRES|TRIG|RESET|CONT|OUT)$/.test(name.slice(t.length)) && name.startsWith(t));
       const idle = (t: string) => !timerUsed(part.ref, entry, t) || timerHeld(part.ref, entry, t);
-      for (const p of entry.pins.filter((x) => x.type === 'input' && !x.optional)) {
+      // Nor does a module do without its data pin, in and out as it is.
+      for (const p of entry.pins.filter((x) => (x.type === 'input' || (entry.module && x.type === 'input-output')) && !x.optional)) {
         if (p.unit !== undefined && (!inUse(p.unit) || (gates && !gates.some((u) => u.unit === p.unit)))) continue;
         if (netOf(pin(p.name)) || named.has(pin(p.name))) continue;
         const t = timerOf(p.name);
         if (t !== undefined && idle(t)) continue;
-        out.push({ severity: 'warning', code: 'INPUT_FLOATING', message: floating(part.ref, entry, p, !!gates), refs: [part.ref] });
+        out.push({ severity: 'warning', code: 'INPUT_FLOATING', message: isLoose(p.end) ? `${noWire(part.ref, entry, p, part.labels)} Join it to ${goesTo()}.` : entry.module ? `${part.ref} ${pinSaid(entry, p, part.labels)} has no wire. Join it to ${goesTo(p.i2c)}.` : floating(part.ref, entry, p, !!gates, part.labels), refs: [part.ref] });
       }
       // Legs that are no inputs but do nothing without a wire: an emitter, a compensation pin. Not
       // the COM pin of a driver with diodes inside, which only a coil on its outputs needs: a relay's
       // is told with the relay (RELAY_NO_DIODE), and a motor's here.
       const used = entry.pins.some((p) => p.type !== 'nc' && netOf(pin(p.name)));
       const coilOn = entry.pins.some((x) => x.type === 'output' && netOf(pin(x.name))?.pins.some((q) => partOf(q)?.kind === 'inductor'));
-      for (const p of entry.pins.filter((x) => x.type === 'terminal' && !x.optional)) {
+      // A plug that is not wired whole is told on its own (plugsAstray).
+      for (const p of entry.pins.filter((x) => x.type === 'terminal' && !x.optional && x.end !== 'plug')) {
         if (!used || netOf(pin(p.name)) || named.has(pin(p.name))) continue;
         if (CLAMPED[entry.id] === p.name && !coilOn) continue;
-        out.push({ severity: 'warning', code: 'PIN_OPEN', message: `${part.ref} pin ${p.number} (${p.name}) has no wire. Check your schematic.`, refs: [part.ref] });
+        out.push({ severity: 'warning', code: 'PIN_OPEN', message: `${noWire(part.ref, entry, p, part.labels)} Check your schematic.`, refs: [part.ref] });
       }
       // An output that only pulls down leaves its wire in the air when it is off.
       if (entry.openOutput) {
@@ -1670,10 +1825,166 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
   timerChecks();
   switchInputChecks();
   collectorChecks();
+  twoWireChecks();
+  out.push(...motorChecks(c, catalog, places, voltsOf, onDriver));
+  for (const { joins } of directJoins(drawn, catalog).filter((d) => d.plug && d.joins[0].row === undefined && entryOf(d.joins[0].from)?.limits)) {
+    const [ref, host] = [joins[0].from, joins[0].to].map((x) => x.slice(0, x.indexOf('.')));
+    // The contact its driver joins to its own supply.
+    const v = joins.map((j) => voltsOf(`${host}.${pinOf(j.to)?.joined ?? legOf(j.to)}`)).find((x) => x !== undefined && x > 0);
+    const wrong = v !== undefined && plugVolts(ref, entryOf(joins[0].from)!, host, v);
+    if (wrong) out.push(wrong);
+  }
+  // A module that gives a voltage onto a wire that has one from elsewhere: a motor driver's 5 V, made by its
+  // own regulator, on an Arduino's.
+  for (const { ref, pin, volts: v, by } of givesTwice(drawn, catalog)) {
+    const entry = entryOf(`${ref}.${pin}`)!;
+    const label = labelAt(`${ref}.${pin}`);
+    const jumper = entry.module!.jumpers?.find((j) => j.places.some((x) => x.pins[pin]?.volts !== undefined));
+    const fix = !jumper ? 'Take one of them off.' : jumper.places.some((x) => x.id === 'off') ? `Take the ${jumper.name} jumper off.` : `Move the ${jumper.name} jumper.`;
+    out.push({ severity: 'danger', code: 'JUMPER_CLASH', message: by ? `${ref} ${label} and ${by} both feed one wire. ${fix}` : `${ref} ${label} gives ${volts(v)} V onto a supply. ${fix}`, refs: [ref, ...(by ? [by.split(' ')[0]] : [])] });
+  }
   // Dangers first; then by the first part named (U2 before U10), and by what is said, so that the
   // order never hangs on the order the circuit lists its parts and wires in.
   const rank = (r: CheckResult) => (r.severity === 'danger' ? 0 : 1);
-  return out.sort((x, y) => rank(x) - rank(y) || byName(x.refs[0] ?? '', y.refs[0] ?? '') || x.code.localeCompare(y.code) || byName(x.message, y.message));
+  // A motor board on a board's 3.3 V pin is told to have a supply of its own, which says it all. So does what is
+  // said of the motor in its socket.
+  const ownSupply = new Set(out.filter((r) => r.code === 'OWN_SUPPLY').flatMap((r) => r.refs));
+  const byPlug = new Set(out.filter((r) => r.code === 'MOTOR_VOLTAGE' && entryOf(`${r.refs[0]}.`)?.pins[0].end === 'plug').map((r) => r.refs[1]));
+  const again = (r: CheckResult) =>
+    (r.code === 'CHIP_OVERVOLTAGE' && r.severity !== 'danger' && (movedDown.has(r.refs[0]) || byPlug.has(r.refs[0]))) ||
+    (r.code === 'CHIP_UNDERVOLTAGE' && ((entryOf(`${r.refs[0]}.`)?.module?.fromBoard !== undefined && ownSupply.has(r.refs[0])) || byPlug.has(r.refs[0])));
+  return out.filter((r) => !again(r)).sort((x, y) => rank(x) - rank(y) || byName(x.refs[0] ?? '', y.refs[0] ?? '') || x.code.localeCompare(y.code) || byName(x.message, y.message));
+
+  // The pin whose voltage a module's outputs go by: its supply, or that of its logic where it has several.
+  function supplyOf(entry: CatalogEntry): CatalogEntry['pins'][number] | undefined {
+    return entry.pins.find((x) => x.type === 'supply');
+  }
+
+  // The inputs of a module on more than they take, straight on a supply or on the output of a chip or another
+  // module: what a board's pins give them is told with the board. Inputs with no resistor, where some boards of
+  // that name have none. And its supply on a pin that sends signals.
+  function moduleInputs(ref: string, entry: CatalogEntry, pin: (name: string) => string): void {
+    const held = new Map<string, { v: number; takes: number; disputed: boolean; pins: string[] }>();
+    const bare: string[] = [];
+    for (const p of entry.pins.filter((x) => x.type === 'input')) {
+      const [net, v] = [netOf(pin(p.name)), voltsOf(pin(p.name))];
+      if (!net) continue;
+      const boards = net.pins.filter((q) => entryOf(q)?.family === 'controller');
+      if (p.series && (v !== undefined ? v !== 0 : boards.length > 0) && !net.pins.some((q) => RESISTORS.has(partOf(q)?.kind))) bare.push(afterRef(labelOn(entry, p.name, parts.get(ref)?.labels)));
+      if (p.maxVolts === undefined) continue;
+      if (v !== undefined) {
+        if (v <= p.maxVolts) continue;
+        const key = `${v} ${p.maxVolts}`;
+        const at = held.get(key) ?? { v, takes: p.maxVolts, disputed: !!p.disputed, pins: [] };
+        at.pins.push(afterRef(labelOn(entry, p.name, parts.get(ref)?.labels)));
+        held.set(key, at);
+        continue;
+      }
+      for (const q of net.pins) {
+        const [other, is, from] = [entryOf(q), pinOf(q), q.slice(0, q.indexOf('.'))];
+        if (from === ref || !other || !is || (is.type !== 'output' && is.type !== 'input-output') || (other.family && other.family !== 'module') || other.openOutput || is.pullUp) continue;
+        const own = supplyOf(other);
+        const high = is.gives ?? (own && voltsOf(`${from}.${own.name}`));
+        if (high === undefined || high <= p.maxVolts) continue;
+        out.push({ severity: p.disputed ? 'warning' : 'danger', code: 'MODULE_PIN_VOLTAGE', message: `${from} can send ${volts(high)} V to ${ref} ${labelAt(pin(p.name))}, which takes ${volts(p.maxVolts)} V: put a divider between.`, refs: [ref, from] });
+      }
+    }
+    for (const { v, takes, disputed, pins } of held.values()) {
+      const many = pins.length > 1;
+      out.push({
+        severity: disputed ? 'warning' : 'danger',
+        code: 'MODULE_PIN_VOLTAGE',
+        message: disputed ? `Guides disagree on ${volts(v)} V at ${ref} ${few(pins)}. Keep ${many ? 'them' : 'it'} at ${volts(takes)} V or less.` : `${ref} ${few(pins)} ${many ? 'are' : 'is'} on ${signed(v)} and ${many ? 'take' : 'takes'} ${volts(takes)} V. Take ${many ? 'them' : 'it'} off that supply.`,
+        refs: [ref],
+      });
+    }
+    if (bare.length) out.push({ severity: 'warning', code: 'MODULE_NO_RESISTOR', message: `Put a resistor on ${ref} ${few(bare)}: some of these boards have none.`, refs: [ref] });
+    if (entry.module!.fromSignal) return;
+    for (const p of entry.pins.filter((x) => x.type === 'supply')) {
+      if (voltsOf(pin(p.name)) !== undefined) continue;
+      const q = netOf(pin(p.name))?.pins.find((x) => entryOf(x)?.family === 'controller' && ['input-output', 'output', 'input'].includes(pinOf(x)?.type ?? ''));
+      if (q) out.push({ severity: 'warning', code: 'CHIP_UNPOWERED', message: `${ref} ${labelAt(pin(p.name))} is on ${q.replace('.', ' pin ')}, which sends signals. Join it to a supply pin.`, refs: [ref, q.slice(0, q.indexOf('.'))] });
+    }
+  }
+
+  // The pin a board has for a module's data or clock, as it prints it: an Uno has a socket marked SDA
+  // too, which is its A4 again.
+  function boardPin(entry: CatalogEntry, name: string): string {
+    const twin = entry.pins.find((p) => p.joined === name);
+    return twin ? `${twin.name} (${name})` : name;
+  }
+
+  // Where a pin of a module that has no wire goes, on the one board there is.
+  function goesTo(as?: 'data' | 'clock'): string {
+    const boards = c.parts.flatMap((p) => {
+      const entry = p.part ? catalog.entry(p.part) : undefined;
+      return entry?.family === 'controller' ? [{ ref: p.ref, entry }] : [];
+    });
+    const wires = as && boards.length === 1 ? twoWires(boards[0].entry) : undefined;
+    return wires ? `${boardPin(boards[0].entry, wires[as!][0])} on ${boards[0].ref}` : as ? `your board's ${as === 'data' ? 'SDA' : 'SCL'} pin` : 'a pin of your board';
+  }
+
+  // The data and clock wires of modules: each on the pin of the board that is made for it, and not the
+  // other way round, where the board's entry says which those are (twoWires). On any other board only a pin
+  // it can't send on is surely wrong: an input only, as four of an ESP32's. Many modules can share the two
+  // wires, which is then said once for all of them. A wire without a pin of a board on it is not looked at.
+  function twoWireChecks(): void {
+    const said = new Map<string, CheckResult>();
+    const modules = [...c.parts].sort((a, b) => byName(a.ref, b.ref)).flatMap((part) => {
+      const entry = onBoard(part, catalog, places);
+      const [data, clock] = (['data', 'clock'] as const).map((as) => entry?.pins.find((p) => p.i2c === as));
+      if (!entry || !data || !clock) return [];
+      const label = (p: { name: string }) => labelOn(entry, p.name, part.labels);
+      return [{ ref: part.ref, data: label(data), clock: label(clock), dataNet: netOf(`${part.ref}.${data.name}`), clockNet: netOf(`${part.ref}.${clock.name}`) }];
+    });
+    const say = (m: (typeof modules)[number], code: 'SDA_SCL_PINS' | 'SDA_SCL_SWAPPED', messages: string[], refs: string[] = []) => {
+      const key = `${m.dataNet?.name}|${m.clockNet?.name}`;
+      const before = said.get(key);
+      if (before) return void (before.refs.includes(m.ref) || before.refs.push(m.ref));
+      const found: CheckResult = { severity: 'warning', code, message: messages.find((x) => x.length <= 90) ?? messages.at(-1)!, refs: [m.ref, ...refs] };
+      said.set(key, found);
+      out.push(found);
+    };
+    for (const m of modules) {
+      const both = `${m.ref} ${m.data} and ${m.clock}`;
+      if (m.dataNet && m.dataNet === m.clockNet) {
+        say(m, 'SDA_SCL_PINS', [`${both} are on one wire. Give each a wire of its own.`]);
+        continue;
+      }
+      const all = [...(m.dataNet?.pins ?? []), ...(m.clockNet?.pins ?? [])];
+      const board = all.find((p) => twoWires(entryOf(p))) ?? all.find((p) => entryOf(p)?.family === 'controller');
+      if (!board) continue;
+      const [entry, ref] = [entryOf(board)!, board.slice(0, board.indexOf('.'))];
+      const wires = twoWires(entry);
+      const on = (net: typeof m.dataNet) => (net?.pins ?? []).filter((p) => p.startsWith(`${ref}.`)).map(legOf);
+      const [data, clock] = [on(m.dataNet), on(m.clockNet)];
+      if (!wires) {
+        const deaf = (pins: string[]) => (pins.every((name) => entry.pins.find((p) => p.name === name)?.type === 'input') ? pins[0] : undefined);
+        const [d, k] = [deaf(data), deaf(clock)];
+        if (d && k) say(m, 'SDA_SCL_PINS', [`${both} are on ${ref} pins ${d} and ${k}, inputs only. Move them to other pins.`], [ref]);
+        else if (d || k) say(m, 'SDA_SCL_PINS', [`${m.ref} ${d ? m.data : m.clock} is on ${ref} pin ${d ?? k}, an input only. Move it to another pin.`], [ref]);
+        continue;
+      }
+      const [dataPin, clockPin] = [wires.data[0], wires.clock[0]];
+      const [dataRight, clockRight] = [data.some((p) => wires.data.includes(p)), clock.some((p) => wires.clock.includes(p))];
+      if (!dataRight && !clockRight && data.some((p) => wires.clock.includes(p)) && clock.some((p) => wires.data.includes(p))) {
+        say(m, 'SDA_SCL_SWAPPED', [`${both} are swapped. Put ${m.data} on ${dataPin} and ${m.clock} on ${clockPin}.`], [ref]);
+        continue;
+      }
+      const [dataWrong, clockWrong] = [data.length > 0 && !dataRight, clock.length > 0 && !clockRight];
+      if (dataWrong && clockWrong) {
+        say(m, 'SDA_SCL_PINS', [[boardPin(entry, dataPin), boardPin(entry, clockPin)], [dataPin, clockPin]].map(([x, y]) => `${both} are on ${ref} pins ${data[0]} and ${clock[0]}. Move them to ${x} and ${y}.`), [ref]);
+      } else if (dataWrong || clockWrong) {
+        say(m, 'SDA_SCL_PINS', [`${m.ref} ${dataWrong ? m.data : m.clock} is on ${ref} pin ${(dataWrong ? data : clock)[0]}. Move it to ${boardPin(entry, dataWrong ? dataPin : clockPin)}.`], [ref]);
+      }
+    }
+    // Without a board to tell which wire is which: the data pin of one on the clock pin of another.
+    for (const m of modules) {
+      const other = modules.find((x) => x !== m && m.dataNet && x.clockNet === m.dataNet);
+      if (!other || [...said.values()].some((r) => r.refs.includes(m.ref) || r.refs.includes(other.ref))) continue;
+      say(m, 'SDA_SCL_SWAPPED', [`${m.ref} ${m.data} and ${other.ref} ${other.clock} are on one wire. Join ${m.data} to ${other.data}, ${m.clock} to ${other.clock}.`, `${m.ref} ${m.data} is on ${other.ref} ${other.clock}. Join each to its own kind.`], [other.ref]);
+    }
+  }
 
   // The current through an LED with its resistor, where it can be worked out: between two supplies,
   // or between a supply and an output, and the LED that can never light because of where it goes.
@@ -2087,10 +2398,17 @@ function turned(refs: string[], leg?: string, at?: number): string {
 type Loose = 'none' | 'name' | 'self';
 const noPower = (at: string, loose: Loose, to: string): string => `${at} ${{ none: 'has no wire', name: 'has only a name', self: 'only joins its own pins' }[loose]}. Join it to ${to}.`;
 
+// A pin that goes nowhere. A wire of the part's own is there, but in nothing.
+function noWire(ref: string, entry: CatalogEntry, p: CatalogEntry['pins'][number], labels?: string): string {
+  if (!isLoose(p.end)) return `${ref} ${pinSaid(entry, p, labels)} has no wire.`;
+  if (p.end === 'plug') return `The plug of ${ref} goes nowhere.`;
+  return entry.module!.wires === 'alike' ? `A wire of ${ref} goes nowhere.` : `The ${labelOn(entry, p.name, labels)} wire of ${ref} goes nowhere.`;
+}
+
 // What to say about a chip's input with no wire, and what to do with it. `drawn`: the chip was drawn
 // gate by gate, so the gate is named as the Check screen draws it (U1A).
-function floating(ref: string, entry: CatalogEntry, pin: CatalogEntry['pins'][number], drawn: boolean): string {
-  const at = `pin ${pin.number} (${pin.name}) has no wire.`;
+function floating(ref: string, entry: CatalogEntry, pin: CatalogEntry['pins'][number], drawn: boolean, labels?: string): string {
+  const at = `${pinSaid(entry, pin, labels)} has no wire.`;
   // A 555's RESET stops it while it is low.
   if (/^\d?RESET$/.test(pin.name) && entry.pins.some((p) => /^\d?DISCH$/.test(p.name))) return `${ref} ${at} Join it to the supply.`;
   const gate = drawn && entry.gate && pin.unit !== undefined;

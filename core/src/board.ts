@@ -21,6 +21,10 @@ const ROW_Y: Record<RowLetter, number> = { a: 0, b: 1, c: 2, d: 3, e: 4, f: 7, g
 export const rowY = (row: RowLetter): number => ROW_Y[row];
 export const halfOf = (row: RowLetter): Half => (ROW_Y[row] <= 4 ? 'top' : 'bottom');
 
+// The board's edges on that scale: its long ones, and its short ones in columns (boardEnds).
+export const BOARD_EDGE = { top: 5.5 - 10.25, bottom: 5.5 + 10.25 } as const;
+export const boardEnds = (board: BoardProfile): { left: number; right: number } => ({ left: -0.5, right: board.columns + 1.5 });
+
 export type RailName = 'top+' | 'top-' | 'bottom+' | 'bottom-';
 export const RAILS: readonly RailName[] = ['top+', 'top-', 'bottom+', 'bottom-'];
 export const railHalf = (rail: RailName): Half => (rail.startsWith('top') ? 'top' : 'bottom');
@@ -61,8 +65,9 @@ export interface RailHole {
 }
 
 // A pin of a board that lies on the table beside the breadboard, where a wire's end goes instead
-// of into a hole: a socket of an Uno's header, or a pin of an ESP32 board, that a wire's female
-// end goes onto. col and y say where it is on the breadboard's own scale, so it is left of column 1.
+// of into a hole: a socket of an Uno's header, or a pin of an ESP32 board or a module, that a wire's
+// female end goes onto. col and y say where it is on the breadboard's own scale: left of column 1,
+// or above or below the rails.
 export interface Socket {
   kind: 'socket';
   ref: string;
@@ -71,6 +76,9 @@ export interface Socket {
   mark: string;
   col: number;
   y: number;
+  // In a column of three pins under one number (module-board.ts): which of the other two it is, counted
+  // out from the first.
+  row?: 1 | 2;
 }
 
 export type Point = Hole | RailHole | Socket;
@@ -81,7 +89,7 @@ export const railHole = (rail: RailName, col: number): RailHole => ({ kind: 'rai
 // A hole by the letter of its row here: the name it is known by in keys and links. What the
 // student reads is printedHole.
 export const holeName = (h: Hole): string => `${h.row}${h.col}`;
-export const pointKey = (p: Point): string => (p.kind === 'hole' ? holeName(p) : p.kind === 'rail' ? `${p.rail}:${p.col}` : `${p.ref}.${p.pin}`);
+export const pointKey = (p: Point): string => (p.kind === 'hole' ? holeName(p) : p.kind === 'rail' ? `${p.rail}:${p.col}` : `${p.ref}.${p.pin}${p.row ? ` ${p.row}` : ''}`);
 export const stripKey = (h: Hole): string => `${halfOf(h.row)}:${h.col}`;
 
 export const holeDistance = (a: Hole, b: Hole): number => Math.hypot(a.col - b.col, rowY(a.row) - rowY(b.row));

@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { createCatalog } from '../../core/src/catalog.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
 import { fromShareCode, ShareError, toShareCode } from '../../core/src/share.ts';
-import { loadCatalogEntries } from '../../core/test/helpers.ts';
+import { loadCatalogEntries, loadFixture } from '../../core/test/helpers.ts';
 import { asSent, oddCircuits } from '../../core/test/odd-circuits.ts';
 import { handleCommunity, handleLink, openLink } from '../../server/links.ts';
 import type { Database } from '../../server/links.ts';
@@ -79,6 +79,18 @@ test('the short link of any circuit is kept, and opens to that circuit', async (
   for (const { name, circuit } of links) {
     const answer = await ask(db, { code: await toShareCode(circuit) });
     assert.ok('name' in answer, `${name}: ${JSON.stringify(answer)}`);
+    assertSame(await opened(await behind(db, answer.name)), circuit, name);
+  }
+});
+
+test('the labels picked for a module are in its long link, its short one and its community post', async () => {
+  const db = d1On(new DatabaseSync(':memory:'));
+  for (const name of ['flame-arduino', 'flame-esp32', 'dht11-arduino']) {
+    const circuit = loadFixture(name);
+    const code = await toShareCode(circuit);
+    assertSame(await opened(`https://circuitplan.com/#/c/${code}`), circuit, name);
+    const answer = await ask(db, { code, post: { title: circuit.title, topics: [] } });
+    assert.ok('name' in answer, JSON.stringify(answer));
     assertSame(await opened(await behind(db, answer.name)), circuit, name);
   }
 });

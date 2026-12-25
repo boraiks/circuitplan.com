@@ -2,6 +2,7 @@
 // with none) can be built with a verified one of the same kind. The student chooses: it is a different part, and
 // the circuit may behave a little differently.
 
+import { rangeSaid } from './catalog.ts';
 import type { Catalog, CatalogEntry, Gate } from './catalog.ts';
 import { inputsOf, isPower, unitsOf } from './chip-units.ts';
 import type { Circuit, Net, Part, SchematicLayout } from './circuit.ts';
@@ -107,7 +108,7 @@ function regulatorsFor(c: Circuit, catalog: Catalog, ref: string, printed: strin
     if ((legPin(e, 'in')!.type === 'negative-supply') !== (vin !== undefined && vin < 0)) return false;
     if (vin === undefined || vin === 0) return true;
     const range = e.limits?.supplyVolts;
-    return (e.outputVolts === undefined || Math.abs(e.outputVolts) < Math.abs(vin)) && (!range || (Math.abs(vin) >= range.min && Math.abs(vin) <= range.max));
+    return (e.outputVolts === undefined || Math.abs(e.outputVolts) < Math.abs(vin)) && (!range || (Math.abs(vin) >= (range.min ?? 0) && Math.abs(vin) <= range.max));
   }).sort((x, y) => common(x) - common(y));
   const made = said ? some.filter((e) => Math.abs(e.outputVolts ?? 0) === Number(said)) : [];
   if (made.length) return made.slice(0, MOST_CHOICES);
@@ -154,7 +155,7 @@ function madeFor(c: Circuit, e: CatalogEntry): boolean {
   const range = e.limits?.supplyVolts;
   const volts = c.supplies.map((s) => s.volts);
   const span = Math.max(0, ...volts) - Math.min(0, ...volts);
-  return !!range && (span === 0 || (span >= range.min && span <= range.max));
+  return !!range && (span === 0 || (span >= (range.min ?? 0) && span <= range.max));
 }
 
 export interface NeedsAdapter {
@@ -287,5 +288,5 @@ const mean = (ns: number[]) => Math.round(ns.reduce((t, n) => t + n, 0) / ns.len
 // What the choice means, in one line each.
 export const describeChoice = (e: CatalogEntry): string => {
   const range = e.limits?.supplyVolts;
-  return `${e.description}${range ? `, ${range.min} to ${range.max} V` : ''}`;
+  return `${e.description}${range ? `, ${rangeSaid(range)}` : ''}`;
 };

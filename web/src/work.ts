@@ -24,9 +24,9 @@ export interface Work {
   passed: boolean;
   // What the reading step had to say, and whether the circuit came from the demo reader, from
   // someone else's link, from an LTspice, KiCad or netlist file, or is drawn by the student.
-  // Nothing for one of our own. Left: what a file had that couldn't be brought in, until the
+  // Nothing for one of our own. Connected: put together on the Connect screen. Left: what a file had that couldn't be brought in, until the
   // student has added it or chosen to build without it. Unsure: what is not asked again.
-  reading: { notes: string[]; demo: boolean; shared?: boolean; drawn?: boolean; file?: FileKind; left?: string[]; unsure?: Unsure } | null;
+  reading: { notes: string[]; demo: boolean; shared?: boolean; drawn?: boolean; connected?: boolean; file?: FileKind; left?: string[]; unsure?: Unsure } | null;
   // The parts found the same as on the student's schematic, and what they were joined to then.
   same?: Record<string, string>;
 }
@@ -41,6 +41,7 @@ const LETTERING = 'circuitplan:lettering';
 const NUMBERING = 'circuitplan:numbering';
 const WIRES = 'circuitplan:wires';
 const GIVEN = 'circuitplan:given';
+const CONNECT = 'circuitplan:connect';
 
 // Storage can be blocked or full. Then the work just isn't kept.
 function keep(key: string, value: unknown): void {
@@ -81,6 +82,11 @@ export function storedDrawing(): Circuit | null {
   const circuit = kept(DRAWING) as Circuit | null;
   return circuit?.format === CIRCUIT_FORMAT ? circuit : null;
 }
+
+// The board and the modules the student said they have, on the Connect screen. Read back there, against the
+// catalog (connect/state.ts).
+export const keepConnect = (said: unknown): void => keep(CONNECT, said);
+export const keptConnect = (): unknown => kept(CONNECT);
 
 interface KeptPhoto {
   data: string;
@@ -152,5 +158,5 @@ export const keepWires = (wires: WireStyle): void => keep(WIRES, wires);
 export const keptWires = (): WireStyle => (kept(WIRES) === 'flat' ? 'flat' : 'jumper');
 
 export function forgetWork(): void {
-  for (const key of [WORK, DRAWING, PHOTO, ANSWER, GIVEN]) keep(key, null);
+  for (const key of [WORK, DRAWING, PHOTO, ANSWER, GIVEN, CONNECT]) keep(key, null);
 }

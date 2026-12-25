@@ -6,7 +6,7 @@ import { CheckUI, SnapUI } from './StepArt.tsx';
 const BuildDemo = lazily(() => import('./BuildDemo.tsx').then((m) => m.BuildDemo));
 
 const STEPS = [
-  { t: 'Snap', d: 'Take a photo of the schematic, use a screenshot, or open an LTspice, KiCad or SPICE netlist file.', art: <SnapUI /> },
+  { t: 'Snap', d: 'Take a photo of the schematic, use a screenshot, or open an LTspice, KiCad or SPICE netlist file. No schematic? Pick your modules in Connect.', art: <SnapUI /> },
   { t: 'Check', d: 'Tap anything that was read wrong and fix it.', art: <CheckUI /> },
   { t: 'Build', d: 'Place one part at a time. Green rings show where.', art: (
       <Suspense fallback={null}>

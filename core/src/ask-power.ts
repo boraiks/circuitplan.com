@@ -4,12 +4,13 @@
 // chip the catalog says too little about is not asked about: the checks name its pins instead.
 
 import { isBattery } from './battery.ts';
-import { withBoardPower } from './boards.ts';
+import { isController, withBoardPower } from './boards.ts';
 import type { Catalog, CatalogEntry, CatalogPin } from './catalog.ts';
 import { isPower } from './chip-units.ts';
 import type { Circuit, PartKind } from './circuit.ts';
 import { supplyNamed } from './draw.ts';
 import { connectPins, connectSupply, nameWire } from './edit.ts';
+import { motorsOn } from './motors.ts';
 import { compareRefs } from './mounting.ts';
 import { supplyIssues } from './validate.ts';
 
@@ -48,6 +49,8 @@ interface Chip {
   // The voltages its supply pin and its lowest pin are on already.
   top?: number;
   low?: number;
+  // A motor driver: what its motors take.
+  motors: { min?: number; max: number }[];
 }
 
 // Whether anything could feed the pin: a wire at a known voltage, or one that goes on to something
@@ -75,8 +78,8 @@ function fed(c: Circuit, catalog: Catalog, pin: string): boolean {
 // regulator is fed at its input.
 function unfed(c: Circuit, catalog: Catalog, not: { wires?: string[]; refs?: string[] }): Chip[] {
   return [...c.parts].sort((a, b) => compareRefs(a.ref, b.ref)).flatMap((p): Chip[] => {
-    const entry = p.part ? catalog.entry(p.part) : undefined;
-    if (!entry || not.refs?.includes(p.ref) || (entry.family && entry.family !== 'sensor' && entry.family !== 'regulator')) return [];
+    const entry = p.part ? catalog.entry(p.part, p.labels) : undefined;
+    if (!entry || not.refs?.includes(p.ref) || (entry.family && entry.family !== 'sensor' && entry.family !== 'module' && entry.family !== 'regulator')) return [];
     const of = (type: CatalogPin['type']) => entry.pins.filter((x) => x.type === type).map((x) => `${p.ref}.${x.name}`);
     const [supply, ground, negative] = [of('supply'), of('ground'), of('negative-supply')];
     if (!supply.length || (supply.length > 1 && !isAmp(entry))) return [];
@@ -91,6 +94,7 @@ function unfed(c: Circuit, catalog: Catalog, not: { wires?: string[]; refs?: str
       {
         ref: p.ref,
         entry,
+        motors: motorsOn(c, catalog, p.ref, entry),
         way: !tops.length ? 'minus' : lows.length ? 'pair' : 'plus',
         pins: [...tops.map((pin) => ({ pin, to: 'plus' as const })), ...lows.map((pin) => ({ pin, to: 'minus' as const })), ...(tops.length ? loose(ground) : []).map((pin) => ({ pin, to: 'ground' as const }))],
         top: voltsAt(supply),
@@ -101,10 +105,12 @@ function unfed(c: Circuit, catalog: Catalog, not: { wires?: string[]; refs?: str
 }
 
 // Whether the chip takes it, from its supply pin to its ground or minus pin.
-function takes({ entry, top, low }: Chip, x: PowerChoice): boolean {
-  const range = entry.limits?.supplyVolts;
+// A module never more than any of its guides allows, or its motors take.
+function takes({ entry, top, low, motors }: Chip, x: PowerChoice): boolean {
+  const { supplyVolts, absoluteMaxSupplyVolts, mostGuides } = entry.limits ?? {};
   const span = (top ?? x.plus) - (low ?? x.minus);
-  return !range || (span >= range.min && span <= range.max);
+  const ranges: ({ min?: number; max: number } | undefined)[] = [supplyVolts, mostGuides, ...motors];
+  return span <= (absoluteMaxSupplyVolts ?? Infinity) && ranges.every((range) => !range || (span >= (range.min ?? 0) && span <= range.max));
 }
 
 // Whether the schematic shows it runs on plus and minus: by the name at its minus pin, or by an
@@ -122,7 +128,7 @@ function askOf(drawn: Circuit, c: Circuit, catalog: Catalog, chips: Chip[]): Pow
   const full = crowded(drawn);
   const fit = (list: PowerChoice[]) => list.filter((x) => chips.every((y) => takes(y, x)) && (full || !crowded(givePower(drawn, catalog, ask, x))));
   // Usual voltages only for a chip whose limits are known, or a kind that works on any of them.
-  const usual = chips.every((x) => x.entry.limits?.supplyVolts || isAmp(x.entry) || x.entry.family === 'regulator');
+  const usual = chips.every((x) => x.entry.limits?.supplyVolts || x.entry.limits?.absoluteMaxSupplyVolts !== undefined || isAmp(x.entry) || x.entry.family === 'regulator');
   const ofUsual = (volts: number[]) => (usual ? volts : []);
   const tops = way === 'minus' ? chips.flatMap((x) => x.top ?? []).slice(0, 1) : plus;
   const one = fit(tops.map((v) => ({ plus: v, minus: 0 })));
@@ -164,8 +170,21 @@ export const givePower = (c: Circuit, catalog: Catalog, { pins }: Pick<PowerAsk,
 
 // A pin and its wire joined to a voltage: to the wire that has it, a battery's or a board's among
 // them, or to a supply of its own.
+// A motor, a servo or its driver gets one of its own rather than a board's pin (motors.ts), and any other module
+// the pin of the one board there is that gives just that.
 function toVolts(drawn: Circuit, catalog: Catalog, pin: string, volts: number): Circuit {
   const c = nameWire(drawn, pin);
+  const part = c.parts.find((p) => pin.startsWith(`${p.ref}.`));
+  const module = part?.part ? catalog.entry(part.part)?.module : undefined;
+  if (module?.fromBoard !== undefined && volts > 0) return connectSupply(c, pin, volts);
+  if (module && volts > 0 && !withBoardPower(c, catalog).supplies.some((s) => s.volts === volts)) {
+    const gives = c.parts.flatMap((p) => {
+      const board = p.part ? catalog.entry(p.part) : undefined;
+      const from = isController(board) ? board!.pins.find((x) => x.volts === volts && !x.joined) : undefined;
+      return from && !netOf(c, `${p.ref}.${from.name}`) ? [`${p.ref}.${from.name}`] : [];
+    });
+    if (gives.length === 1) return connectPins(c, gives[0], pin);
+  }
   const at = c.supplies.some((s) => s.volts === volts) ? undefined : withBoardPower(c, catalog).supplies.find((s) => s.volts === volts);
   const there = at && c.nets.find((n) => n.name === at.net)?.pins.find((p) => p !== pin);
   return there ? connectPins(c, there, pin) : connectSupply(c, pin, volts);

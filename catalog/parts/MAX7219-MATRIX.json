@@ -1,0 +1,110 @@
+{
+  "id": "MAX7219-MATRIX",
+  "kind": "ic",
+  "description": "8x8 LED matrix module with MAX7219",
+  "manufacturer": "several makers",
+  "partNumber": "LED matrix",
+  "printedAs": ["MAX7219 module", "8x8 LED matrix", "MAX7219 dot matrix"],
+  "note": "Some come as a kit: solder it first.",
+  "family": "module",
+  "module": {
+    "does": "Shows small pictures or letters with 64 lamps.",
+    "words": "max7219 dot matrix 8x8 led display fc-16 wcmcu scroll text pixel 64",
+    "tell": ["Use the pins beside DIN, not those beside DOUT.", "Keep it dim: at full brightness it needs its own supply."],
+    "connect": [["DIN", "CS", "CLK"]],
+    "facts": "web-guide",
+    "sets": [
+      {
+        "labels": { "VCC": "VCC", "GND": "GND", "DIN": "DIN", "CS": "CS", "CLK": "CLK" },
+        "seen": [
+          {
+            "by": "ProtoSupplies",
+            "url": "https://protosupplies.com/product/max7219-8x8-dot-matrix-red-display-module-kit/",
+            "seen": "A blue board, both sides: VCC, GND, DIN, CS and CLK at the end marked IN, DOUT for DIN at the end marked OUT"
+          },
+          {
+            "by": "QuartzComponents",
+            "url": "https://quartzcomponents.com/products/max7219-8x8-dot-matrix-module-microcontroller-module-diy-kit",
+            "seen": "An FC-16 board without its display: the same labels at both ends"
+          },
+          {
+            "by": "Last Minute Engineers",
+            "url": "https://lastminuteengineers.com/max7219-dot-matrix-arduino-tutorial/",
+            "seen": "An FC-16 board and a green one: the same labels at the input pins of both"
+          },
+          {
+            "by": "Robocraze",
+            "url": "https://robocraze.com/products/max7219-8x8-led-dot-matrix-display-module",
+            "seen": "A green board: the same labels at its input pins, the other end hidden"
+          },
+          {
+            "by": "ShillehTek",
+            "url": "https://shillehtek.com/",
+            "seen": "Its page on the matrix: the same labels at the input pins, in the first reading alone"
+          },
+          {
+            "by": "SunFounder",
+            "url": "https://docs.sunfounder.com/projects/vincent-kit/en/latest/",
+            "seen": "The page of its Vincent kit on the matrix: a green board: the same labels at its input pins, in the second reading alone"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 5,
+    "board": {
+      "across": 32,
+      "deep": 54,
+      "colour": "green",
+      "header": "angled",
+      "holes": [
+        { "x": 3, "y": 51, "across": 3, "ring": "metal" },
+        { "x": 29, "y": 51, "across": 3, "ring": "metal" }
+      ],
+      "print": [
+        { "draw": "frame", "x": 25.6, "y": 47, "across": 6, "deep": 6, "line": 0.15 }
+      ],
+      "holds": [
+        { "shape": "dots", "x": 16, "y": 17, "across": 32, "deep": 32, "high": 8, "count": 8 },
+        { "shape": "chip", "x": 16, "y": 39.4, "across": 30.4, "deep": 6.6, "high": 3.8, "legs": 24, "text": "MAX7219" },
+        { "shape": "capacitor", "x": 25.6, "y": 47, "across": 5, "high": 6.5, "tone": "dark" },
+        { "shape": "smd", "x": 6.6, "y": 47.4, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 8.8, "y": 47.4, "across": 1.25, "deep": 2, "high": 0.8, "tone": "tan" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "VCC", "type": "supply", "labels": ["VCC"], "also": ["5V"] },
+    { "name": "GND", "type": "ground", "labels": ["GND"] },
+    { "name": "DIN", "type": "input", "maxVolts": 5, "wants": "unsaid", "labels": ["DIN"], "needs": "digital-out" },
+    { "name": "CS", "type": "input", "maxVolts": 5, "wants": "unsaid", "labels": ["CS"], "also": ["LOAD"], "needs": "digital-out" },
+    { "name": "CLK", "type": "input", "maxVolts": 5, "wants": "unsaid", "labels": ["CLK"], "needs": "digital-out" }
+  ],
+  "limits": { "supplyVolts": { "min": 5, "max": 5 }, "absoluteMaxSupplyVolts": 5.3 },
+  "source": {
+    "title": "MAX7219 dot matrix, Arduino tutorial",
+    "document": "Last Minute Engineers' guide to the module",
+    "revision": "web page, read 25 December 2026",
+    "url": "https://lastminuteengineers.com/max7219-dot-matrix-arduino-tutorial/",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "VCC = supply, GND = ground, DIN = data in, CS = select, CLK = clock. The pins at the other end, with DOUT for DIN, send the data on to the next module and are not wired here. On the blue board the display covers the labels on the top, and the underside repeats them (ProtoSupplies, QuartzComponents). OpenELAB has the same labels at two plug sockets instead of pins",
+    "needsReference": "DIN, CS and CLK are three signals that the board sends: data in, select and clock (the 3 wires of both readings). No page asks for pins of a kind",
+    "alsoReference": "CS is sometimes called LOAD (ProtoSupplies)",
+    "limitsReference": "5 V is what every page allows; QuartzComponents gives 3.7 to 5.3 V for one board. Up to 250 mA (ProtoSupplies), 320 mA (QuartzComponents) or 1 A (Last Minute Engineers) at full brightness: kept dim it can run from the microcontroller board, or it needs a supply of its own (ProtoSupplies, Last Minute Engineers). No page says whether signals of 3.3 V are enough, so the student is told to test it first",
+    "packageReference": "ProtoSupplies' page gives 32 x 32 mm for the display. About 32 x 54 mm for the board is measured on Last Minute Engineers' photo by that, so estimated. The parts on it by the same photo, their heights by eye. Drawn as the green board, with the chip beside the display"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read once: every label on the photos of the pages named in module, enlarged where needed, and the supply and the current in their text."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. VCC, GND, DIN, CS and CLK were the same on six publishers, and DOUT for DIN at the other end on four."
+    }
+  ]
+}

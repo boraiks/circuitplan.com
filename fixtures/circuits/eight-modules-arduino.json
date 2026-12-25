@@ -1,0 +1,48 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "Eight modules on one Arduino",
+  "supplies": [],
+  "parts": [
+    { "ref": "U1", "kind": "ic", "part": "ARDUINO-UNO" },
+    { "ref": "U2", "kind": "ic", "part": "HC-SR04" },
+    { "ref": "U3", "kind": "ic", "part": "KY-023", "labels": "gnd-5v-vrx-vry-sw" },
+    { "ref": "U4", "kind": "ic", "part": "HC-SR501", "labels": "vcc-out-gnd" },
+    { "ref": "U5", "kind": "ic", "part": "FC-51", "labels": "vcc-gnd-out" },
+    { "ref": "U6", "kind": "ic", "part": "WATER-LEVEL", "labels": "s-plus-minus" },
+    { "ref": "U7", "kind": "ic", "part": "KY-040", "labels": "clk-dt-sw-plus-gnd" },
+    { "ref": "U8", "kind": "ic", "part": "KY-037", "labels": "ao-g-plus-do" },
+    { "ref": "U9", "kind": "ic", "part": "KY-026", "labels": "ao-g-plus-do" }
+  ],
+  "nets": [
+    { "name": "5V", "pins": ["U1.5V", "U2.VCC", "U3.+5V", "U4.VCC", "U5.VCC", "U6.+", "U7.+", "U8.+", "U9.+"] },
+    { "name": "TRIG", "pins": ["U2.Trig", "U1.D9"] },
+    { "name": "ECHO", "pins": ["U2.Echo", "U1.D10"] },
+    { "name": "X", "pins": ["U3.VRx", "U1.A0"] },
+    { "name": "Y", "pins": ["U3.VRy", "U1.A1"] },
+    { "name": "STICK", "pins": ["U3.SW", "U1.D5"] },
+    { "name": "MOTION", "pins": ["U4.OUT", "U1.D6"] },
+    { "name": "NEAR", "pins": ["U5.OUT", "U1.D7"] },
+    { "name": "LEVEL", "pins": ["U6.S", "U1.A2"] },
+    { "name": "CLK", "pins": ["U7.CLK", "U1.D2"] },
+    { "name": "DT", "pins": ["U7.DT", "U1.D3"] },
+    { "name": "KNOB", "pins": ["U7.SW", "U1.D4"] },
+    { "name": "LOUD", "pins": ["U8.AO", "U1.A3"] },
+    { "name": "CLAP", "pins": ["U8.DO", "U1.D8"] },
+    { "name": "FLAME", "pins": ["U9.AO", "U1.A4"] },
+    { "name": "SEEN", "pins": ["U9.DO", "U1.D11"] },
+    { "name": "GND", "pins": ["U1.GND", "U2.GND", "U3.GND", "U4.GND", "U5.GND", "U6.-", "U7.GND", "U8.G", "U9.G"] }
+  ],
+  "layout": {
+    "parts": {
+      "U1": { "x": 620, "y": 320 },
+      "U2": { "x": 120, "y": 100 },
+      "U3": { "x": 120, "y": 320 },
+      "U4": { "x": 120, "y": 540 },
+      "U5": { "x": 340, "y": 80 },
+      "U6": { "x": 340, "y": 560 },
+      "U7": { "x": 900, "y": 80 },
+      "U8": { "x": 900, "y": 560 },
+      "U9": { "x": 1120, "y": 100 }
+    }
+  }
+}

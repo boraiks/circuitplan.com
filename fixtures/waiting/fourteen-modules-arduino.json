@@ -1,0 +1,61 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "Fourteen modules on one Arduino",
+  "supplies": [],
+  "parts": [
+    { "ref": "U1", "kind": "ic", "part": "ARDUINO-UNO" },
+    { "ref": "U2", "kind": "ic", "part": "LCD1602-I2C" },
+    { "ref": "U3", "kind": "ic", "part": "OLED-SSD1306", "labels": "vcc-gnd-scl-sda" },
+    { "ref": "U4", "kind": "ic", "part": "TM1637" },
+    { "ref": "U5", "kind": "ic", "part": "DS3231", "labels": "32k-sqw-scl-sda-vcc-gnd" },
+    { "ref": "U6", "kind": "ic", "part": "MPU-6050" },
+    { "ref": "U7", "kind": "ic", "part": "LINE-SENSOR", "labels": "vcc-gnd-do-ao" },
+    { "ref": "U8", "kind": "ic", "part": "TTP223", "labels": "gnd-io-vcc" },
+    { "ref": "U9", "kind": "ic", "part": "DHT11", "labels": "plus-out-minus" },
+    { "ref": "U10", "kind": "ic", "part": "KY-040", "labels": "clk-dt-sw-plus-gnd" },
+    { "ref": "U11", "kind": "ic", "part": "KY-026", "labels": "ao-g-plus-do" },
+    { "ref": "U12", "kind": "ic", "part": "WATER-LEVEL", "labels": "s-plus-minus" },
+    { "ref": "U13", "kind": "ic", "part": "KY-037", "labels": "ao-g-plus-do" },
+    { "ref": "U14", "kind": "ic", "part": "SOIL-MOISTURE", "labels": "vcc-gnd-do-ao" },
+    { "ref": "U15", "kind": "ic", "part": "FC-51", "labels": "vcc-gnd-out" }
+  ],
+  "nets": [
+    { "name": "5V", "pins": ["U1.5V", "U2.VCC", "U3.VCC", "U4.VCC", "U7.VCC", "U8.VCC", "U9.+", "U10.+", "U11.+", "U12.+", "U13.+", "U14.VCC", "U15.VCC"] },
+    { "name": "3V3", "pins": ["U1.3V3", "U5.VCC", "U6.VCC"] },
+    { "name": "SDA", "pins": ["U1.A4", "U2.SDA", "U3.SDA", "U5.SDA", "U6.SDA"] },
+    { "name": "SCL", "pins": ["U1.A5", "U2.SCL", "U3.SCL", "U5.SCL", "U6.SCL"] },
+    { "name": "CLK", "pins": ["U4.CLK", "U1.D2"] },
+    { "name": "DIO", "pins": ["U4.DIO", "U1.D3"] },
+    { "name": "LINE", "pins": ["U7.AO", "U1.A0"] },
+    { "name": "TOUCH", "pins": ["U8.I/O", "U1.D4"] },
+    { "name": "WARM", "pins": ["U9.out", "U1.D5"] },
+    { "name": "TURN", "pins": ["U10.CLK", "U1.D6"] },
+    { "name": "WAY", "pins": ["U10.DT", "U1.D7"] },
+    { "name": "PRESS", "pins": ["U10.SW", "U1.D8"] },
+    { "name": "FLAME", "pins": ["U11.AO", "U1.A1"] },
+    { "name": "LEVEL", "pins": ["U12.S", "U1.A2"] },
+    { "name": "CLAP", "pins": ["U13.DO", "U1.D9"] },
+    { "name": "SOIL", "pins": ["U14.AO", "U1.A3"] },
+    { "name": "NEAR", "pins": ["U15.OUT", "U1.D10"] },
+    { "name": "GND", "pins": ["U1.GND", "U2.GND", "U3.GND", "U4.GND", "U5.GND", "U6.GND", "U7.GND", "U8.GND", "U9.-", "U10.GND", "U11.G", "U12.-", "U13.G", "U14.GND", "U15.GND"] }
+  ],
+  "layout": {
+    "parts": {
+      "U1": { "x": 760, "y": 420 },
+      "U2": { "x": 120, "y": 100 },
+      "U3": { "x": 120, "y": 300 },
+      "U4": { "x": 120, "y": 500 },
+      "U5": { "x": 120, "y": 720 },
+      "U6": { "x": 340, "y": 100 },
+      "U7": { "x": 340, "y": 320 },
+      "U8": { "x": 340, "y": 520 },
+      "U9": { "x": 340, "y": 740 },
+      "U10": { "x": 1180, "y": 100 },
+      "U11": { "x": 1180, "y": 300 },
+      "U12": { "x": 1180, "y": 500 },
+      "U13": { "x": 1180, "y": 720 },
+      "U14": { "x": 1400, "y": 100 },
+      "U15": { "x": 1400, "y": 320 }
+    }
+  }
+}

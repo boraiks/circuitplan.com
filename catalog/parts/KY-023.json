@@ -1,0 +1,107 @@
+{
+  "id": "KY-023",
+  "kind": "ic",
+  "description": "Joystick module, KY-023 type",
+  "manufacturer": "several makers",
+  "partNumber": "Joystick",
+  "printedAs": ["KY-023", "Joystick module"],
+  "note": "On a 3.3 V board, its outputs must stay at 3.3 V or less.",
+  "family": "module",
+  "module": {
+    "does": "Tells how far its stick is pushed, and when it is pressed.",
+    "words": "thumb stick thumbstick analog two axis xy game controller",
+    "connect": [["VRx", "VRy", "SW"], ["VRx", "VRy"]],
+    "facts": "seller-guide",
+    "others": true,
+    "sets": [
+      {
+        "id": "gnd-5v-vrx-vry-sw",
+        "labels": { "GND": "GND", "+5V": "+5V", "VRx": "VRx", "VRy": "VRy", "SW": "SW" },
+        "seen": [
+          {
+            "by": "SunFounder",
+            "url": "https://docs.sunfounder.com/projects/umsk/en/latest/01_components_basic/09-component_joystick.html",
+            "seen": "The front from above with the cap off, all five labels clear, printed GND, +5V, VRX, VRY and SW"
+          },
+          {
+            "by": "ProtoSupplies",
+            "url": "https://protosupplies.com/product/joystick-module/",
+            "seen": "The front from above with the cap off, all five labels clear, printed GND, +5V, VRx, VRy and SW"
+          },
+          {
+            "by": "Components101",
+            "url": "https://components101.com/modules/joystick-module",
+            "seen": "The front at an angle with the cap on, all five labels readable, printed GND, +5V, VRX, VRY and SW"
+          },
+          {
+            "by": "Robocraze",
+            "url": "https://robocraze.com/products/joystick-module",
+            "seen": "Two boards at an angle, all five labels readable: one printed VRx and VRy, the other VRX and VRY"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 5,
+    "board": {
+      "across": 26,
+      "deep": 34,
+      "colour": "black",
+      "header": "angled",
+      "holes": [
+        { "x": 2.7, "y": 2.9, "across": 3.2, "ring": "metal" },
+        { "x": 23.2, "y": 2.9, "across": 3.2, "ring": "metal" },
+        { "x": 2.7, "y": 30.6, "across": 3.2, "ring": "metal" },
+        { "x": 23.2, "y": 30.6, "across": 3.2, "ring": "metal" }
+      ],
+      "print": [
+        { "draw": "frame", "x": 11.2, "y": 16.5, "across": 16.2, "deep": 16.2 },
+        { "draw": "frame", "x": 23.3, "y": 8.3, "across": 4.4, "deep": 2.2 },
+        { "draw": "strips", "x": 23.3, "y": 8.3, "across": 3.4, "deep": 1.4, "count": 2, "wide": 1.4 }
+      ],
+      "holds": [
+        { "shape": "box", "x": 11.2, "y": 16.5, "across": 15, "deep": 15, "high": 10, "tone": "metal" },
+        { "shape": "box", "x": 2.3, "y": 16.5, "across": 2.8, "deep": 10.4, "high": 7.5, "tone": "dark" },
+        { "shape": "box", "x": 11.2, "y": 7.6, "across": 10.4, "deep": 2.8, "high": 7.5, "tone": "dark" },
+        { "shape": "box", "x": 21.9, "y": 16.5, "across": 6.4, "deep": 7.4, "high": 3.6, "tone": "dark" },
+        { "shape": "post", "x": 22.7, "y": 16.5, "across": 3.6, "high": 1.6, "from": 3.6, "tone": "white" },
+        { "shape": "cap", "x": 11.2, "y": 16.5, "across": 22, "high": 16.5, "from": 10.2, "tone": "dark" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "GND", "type": "ground", "labels": ["GND"] },
+    { "name": "+5V", "type": "supply", "labels": ["+5V"] },
+    { "name": "VRx", "type": "output", "drive": "supply", "labels": ["VRx"], "needs": "analog" },
+    { "name": "VRy", "type": "output", "drive": "supply", "labels": ["VRy"], "needs": "analog" },
+    { "name": "SW", "type": "output", "pullUp": true, "labels": ["SW"], "needs": "digital-in" }
+  ],
+  "limits": {
+    "supplyVolts": { "max": 5 }
+  },
+  "source": {
+    "title": "Joystick Module",
+    "document": "ProtoSupplies' page on the board it sells",
+    "revision": "web page, read 24 December 2026",
+    "url": "https://protosupplies.com/product/joystick-module/",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "GND = ground, +5V = supply, VRx and VRy = analog outputs, SW = the switch under the stick, to ground. Boards with other labels are not entered: Joy-IT's photo reads GND and VCC, its other three hidden (sensorkit.joy-it.net/en/sensors/ky-023), and Keyestudio's X and +, the rest not read (Ks0008)",
+    "needsReference": "VRx and VRy are analog outputs, and SW is a switch to ground (both readings)",
+    "limitsReference": "Only the most is given here: ProtoSupplies, SunFounder, Keyestudio and Last Minute Engineers give 3.3 to 5 V, and Components101 and Robocraze name only 5 V, so all take 5 V, none says more, and they do not agree on the least. VRx and VRy go from 0 V to the supply voltage. SW needs a pull-up, the one inside the microcontroller is enough, and is low when pressed (ProtoSupplies, SunFounder, Joy-IT, Last Minute Engineers)",
+    "packageReference": "The board measured on SunFounder's photo of it from above, by its pins 2.54 mm apart, so estimated: about 26 x 34 mm. ProtoSupplies gives 40 x 22 mm, which its own photo of the board does not fit. The parts on it by the same photo, their heights by eye. The pins are bent over and stick out past the edge on the photos of both"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read once: every label on the photos named in module, enlarged where needed, and the supply range, the outputs and the switch in the text of the guides."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read again from the pages named in module by another AI model that had not seen the first reading. The same five labels on all four pages, some boards with VRX and VRY for VRx and VRy. That the outputs go up to the supply and that SW needs a pull-up were the same. Two of the pages name only 5 V as the supply, so no range is given."
+    }
+  ]
+}

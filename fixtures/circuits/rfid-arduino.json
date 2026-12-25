@@ -1,0 +1,24 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "RFID reader on an Arduino",
+  "supplies": [],
+  "parts": [
+    { "ref": "U1", "kind": "ic", "part": "ARDUINO-UNO" },
+    { "ref": "U2", "kind": "ic", "part": "RC522" }
+  ],
+  "nets": [
+    { "name": "3V3", "pins": ["U1.3V3", "U2.3.3V"] },
+    { "name": "SDA", "pins": ["U1.D10", "U2.SDA"] },
+    { "name": "SCK", "pins": ["U1.D13", "U2.SCK"] },
+    { "name": "MOSI", "pins": ["U1.D11", "U2.MOSI"] },
+    { "name": "MISO", "pins": ["U1.D12", "U2.MISO"] },
+    { "name": "RST", "pins": ["U1.D9", "U2.RST"] },
+    { "name": "GND", "pins": ["U1.GND", "U2.GND"] }
+  ],
+  "layout": {
+    "parts": {
+      "U1": { "x": 200, "y": 340 },
+      "U2": { "x": 620, "y": 300 }
+    }
+  }
+}

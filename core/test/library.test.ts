@@ -60,8 +60,9 @@ const repoFile = (path: string) => readFileSync(new URL(`../../${path}`, import.
 // Text as a reader sees it: no tags, one space between words.
 const plain = (html: string) => html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
 
-test('the README, the About page and llms.txt say how many parts there are', () => {
-  const parts = json('basics.json').length + readdirSync(new URL('../../catalog/parts/', import.meta.url)).length;
+test('the README, the About page and llms.txt say how many parts there are, the modules not among them', () => {
+  // Every part's pins are from its maker's datasheet; a module has none.
+  const parts = json('basics.json').length + (loadCatalogEntries() as { module?: object }[]).filter((e) => !e.module).length;
   for (const file of ['README.md', 'web/public/about.html', 'web/public/llms.txt']) {
     for (const said of repoFile(file).match(/\b\d+ parts\b/g) ?? ['none']) assert.equal(said, `${parts} parts`, file);
   }

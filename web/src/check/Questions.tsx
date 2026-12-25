@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import type { JumperAsk } from '../../../core/src/ask-jumpers.ts';
+import { besidesAsked, labelsAsked } from '../../../core/src/ask-labels.ts';
+import type { LabelsAsk } from '../../../core/src/ask-labels.ts';
 import type { PowerChoice } from '../../../core/src/ask-power.ts';
+import { OTHER_LABELS } from '../../../core/src/catalog.ts';
 import { bareSide } from '../../../core/src/compare.ts';
 import { voltsName } from '../../../core/src/edit.ts';
 import { isVoltRange, listed } from '../../../core/src/naming.ts';
@@ -27,11 +31,68 @@ interface Props {
   onPower: (choice?: PowerChoice) => void;
   // The wire that is ground, by a pin on it; one to pick in the drawing; or nothing.
   onGround: (pick: { pin: string } | 'drawing' | undefined) => void;
+  // The labels on a module's board: a set by its id, other ones, or nothing, to be asked again. And on
+  // from what is said of other ones.
+  onLabels: (id?: string) => void;
+  onOther: () => void;
+  // Where a jumper on a module is.
+  onJumper: (place: string) => void;
+}
+
+// Which labels are on a module's board, on the screen to draw on: the same card, once the drawing is
+// whole. With other labels it stays, as there is nothing else to do.
+export function LabelsCard({ ask, onLabels }: { ask: LabelsAsk; onLabels: (id?: string) => void }) {
+  return (
+    <div className="ask asks" role="group" aria-label={ask.colours ? 'The colours of its wires' : 'The labels on your board'}>
+      <div className="ask-head">
+        <span>{`${ask.ref} (${ask.name})`}</span>
+      </div>
+      <div className="asks-line" aria-live="polite">
+        {labelsAsked(ask)}
+        {!ask.other && <span className="asks-more">{besidesAsked(ask)}</span>}
+      </div>
+      <div className="asks-pills">
+        {ask.other ? (
+          <button onClick={() => onLabels(undefined)}>Back</button>
+        ) : (
+          <>
+            {ask.sets.map((s) => (
+              <button key={s.id} onClick={() => onLabels(s.id)}>
+                {s.labels}
+              </button>
+            ))}
+            <button onClick={() => onLabels(OTHER_LABELS)}>Other</button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Where a jumper on a module is, on the screen to draw on.
+export function JumperCard({ ask, onJumper }: { ask: JumperAsk; onJumper: (place: string) => void }) {
+  return (
+    <div className="ask asks" role="group" aria-label="A jumper on your board">
+      <div className="ask-head">
+        <span>{`${ask.ref} (${ask.name})`}</span>
+      </div>
+      <div className="asks-line" aria-live="polite">
+        {ask.ask}
+      </div>
+      <div className="asks-pills">
+        {ask.places.map((x) => (
+          <button key={x.id} onClick={() => onJumper(x.id)}>
+            {x.says}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 // The questions about the reading that the parts' own cards don't cover, one at a time: one short
 // line about the schematic and the answers as small buttons.
-export function Questions({ question: q, answered, left, pinLabel, onDoubt, onPart, onNear, onVolts, onPower, onGround }: Props) {
+export function Questions({ question: q, answered, left, pinLabel, onDoubt, onPart, onNear, onVolts, onPower, onGround, onLabels, onOther, onJumper }: Props) {
   const { at, total } = countOf(answered, left);
   const box = useRef<HTMLDivElement>(null);
   // Answered from the keyboard, the next question's first answer takes the focus.
@@ -46,7 +107,7 @@ export function Questions({ question: q, answered, left, pinLabel, onDoubt, onPa
     setTyped(undefined);
     if (keyed.current) box.current?.querySelector<HTMLButtonElement>('.asks-pills button')?.focus();
     keyed.current = false;
-  }, [q.key]);
+  }, [q.key, q.kind === 'labels' && q.labels.other]);
   const answer = (e: React.MouseEvent, then: () => void) => {
     keyed.current = e.detail === 0;
     then();
@@ -92,6 +153,13 @@ export function Questions({ question: q, answered, left, pinLabel, onDoubt, onPa
       pill('Other', () => setTyping(typing === undefined ? '' : undefined), undefined, typing !== undefined),
       pill('Not sure', () => onPower(undefined)),
     ];
+  } else if (q.kind === 'labels') {
+    const { other, sets } = q.labels;
+    line = labelsAsked(q.labels);
+    pills = other ? [pill('Back', () => onLabels(undefined)), pill('OK', onOther)] : [...sets.map((s) => pill(s.labels, () => onLabels(s.id))), pill('Other', () => onLabels(OTHER_LABELS))];
+  } else if (q.kind === 'jumper') {
+    line = q.jumper.ask;
+    pills = q.jumper.places.map((x) => pill(x.says, () => onJumper(x.id)));
   } else {
     const name = q.bare.name;
     const range = isVoltRange(name);
@@ -124,11 +192,13 @@ export function Questions({ question: q, answered, left, pinLabel, onDoubt, onPa
   return (
     <div className="ask asks" role="group" aria-label="Questions about your schematic" ref={box}>
       <div className="ask-head">
-        <span>Check your schematic</span>
+        {/* These are about the student's board, so they say which. */}
+        <span>{q.kind === 'labels' ? `${q.labels.ref} (${q.labels.name})` : q.kind === 'jumper' ? `${q.jumper.ref} (${q.jumper.name})` : 'Check your schematic'}</span>
         {total > 1 && <span className="ask-at">{`${at} of ${total}`}</span>}
       </div>
       <div className="asks-line" aria-live="polite">
         {line}
+        {q.kind === 'labels' && !q.labels.other && <span className="asks-more">{besidesAsked(q.labels)}</span>}
       </div>
       <div className="asks-pills">{pills}</div>
       {typing !== undefined && (

@@ -10,11 +10,11 @@
 
 import * as THREE from 'three';
 import { markOf, OUTLINE, socketAt } from '../../../core/src/beside.ts';
+import { BOARD_THICK as UNO_THICK, canTop, CHIP as CHIP_BLACK, CHIP_PRINT, crystalCan, GOLD, printedBoard, SMALL, TIN } from './board-look.ts';
 import type { ModelKit } from './kit.ts';
 import type { HousingMaterial, LegMaterial } from './legs.ts';
 import { usbSocket } from './usb.ts';
 
-const UNO_THICK = 0.63;
 // Female headers 8.5 mm tall.
 const UNO_HEADER = 3.35;
 // How high the top of a header socket is above the underside of the board.
@@ -82,11 +82,10 @@ export function buildUno(
   };
 
   const top = UNO_THICK;
-  // Without anything shiny around to reflect, metal looks dark: these are lit as matte.
-  const tin = mat(0xc9cdd2, { metalness: 0.35, roughness: 0.4 });
+  const tin = mat(TIN.color, TIN);
   const plastic = mat(PLASTIC, { roughness: 0.8 });
   const black = mat(0x050506, { roughness: 1 });
-  const chipMat = mat(0x232427, { roughness: 0.7 });
+  const chipMat = mat(CHIP_BLACK, { roughness: 0.7 });
 
   // The board, its outline cut at the far end as on the drawing, with its print on top.
   const outline = new THREE.Shape();
@@ -99,15 +98,12 @@ export function buildUno(
     outline.holes.push(hole);
   }
   const px = 64;
-  const print = kit.canvasTexture(
-    length * px,
-    width * px,
-    (ctx, ink) => {
+  const pcb = printedBoard(kit, outline, { length, width, thick: UNO_THICK, px, segments: 24 }, (ctx, ink) => {
     const at = (u: number, v: number) => [u * px, v * px] as const;
     ctx.fillStyle = ink('#0f7f8b');
     ctx.fillRect(0, 0, length * px, width * px);
     // A ring of gold round each mounting hole.
-    ctx.fillStyle = ink('#d2b265');
+    ctx.fillStyle = ink(GOLD);
     for (const [u, v] of HOLES) {
       ctx.beginPath();
       ctx.arc(...at(u, v), 0.82 * px, 0, Math.PI * 2);
@@ -149,19 +145,8 @@ export function buildUno(
     ctx.textAlign = 'left';
     ctx.font = `700 ${Math.round(px * 0.55)}px system-ui, sans-serif`;
     for (const [text, u, v] of [['L', 11.3, 5.5], ['TX', 11.3, 6.6], ['RX', 11.3, 7.7], ['ON', 22.6, 5.3]] as const) ctx.fillText(text, ...at(u, v));
-  },
-    { linear: true },
-  );
-  const face = mat(0xffffff, { map: print, roughness: 0.55 });
-  const edge = mat(0x0c6a74, { roughness: 0.6 });
-  const pcb = new THREE.Mesh(kit.track(new THREE.ExtrudeGeometry(outline, { depth: UNO_THICK, bevelEnabled: false, curveSegments: 24 })), [face, edge]);
-  // The shape is drawn in u and v: lying flat, its y has to point along +z, so it is turned
-  // a quarter about x and its depth then rises from the underside.
-  pcb.rotation.x = Math.PI / 2;
+  }, mat(0xffffff, { roughness: 0.55 }), mat(0x0c6a74, { roughness: 0.6 }));
   pcb.position.y = UNO_THICK;
-  // ExtrudeGeometry maps the texture by u and v in units: scale it to the board.
-  print.repeat.set(1 / length, -1 / width);
-  print.offset.set(0, 1);
   g.add(pcb);
   // The underside: the board's colour with a ring of gold round each mounting hole, and no
   // printing. The board's print is on both its faces; this covers the one below.
@@ -171,7 +156,7 @@ export function buildUno(
     (ctx, ink) => {
       ctx.fillStyle = ink('#0f7f8b');
       ctx.fillRect(0, 0, length * px, width * px);
-      ctx.fillStyle = ink('#d2b265');
+      ctx.fillStyle = ink(GOLD);
       for (const [u, v] of HOLES) {
         ctx.beginPath();
         ctx.arc(u * px, (width - v) * px, 0.82 * px, 0, Math.PI * 2);
@@ -284,7 +269,7 @@ export function buildUno(
   const chipTop = top + 1.002;
   flat(kit.track(new THREE.CircleGeometry(0.42, 24, Math.PI / 2, Math.PI)), black, CHIP.u + CHIP.length / 2, chipTop, CHIP.v);
   flat(kit.track(new THREE.CircleGeometry(0.2, 20)), mat(0x18191b, { roughness: 0.5 }), CHIP.u + CHIP.length / 2 - 0.8, chipTop, CHIP.v + 0.75);
-  const label = kit.printedLabel('ATMEGA328P', 6.4, 0.85, '#c9ccd0', materials);
+  const label = kit.printedLabel('ATMEGA328P', 6.4, 0.85, CHIP_PRINT, materials);
   label.rotation.x = -Math.PI / 2;
   label.position.set(CHIP.u - 0.6, chipTop + 0.002, CHIP.v);
   g.add(label);
@@ -292,37 +277,14 @@ export function buildUno(
   // The USB chip, a small square one.
   box(2.1, 0.14, 2.1, chipMat, 7.8, top, 7.35);
   // The crystal: a flat oval can standing on the board.
-  const oval = new THREE.Shape();
-  oval.absarc(-1.3, 0, 0.88, Math.PI / 2, (3 * Math.PI) / 2, false);
-  oval.absarc(1.3, 0, 0.88, -Math.PI / 2, Math.PI / 2, false);
-  const can = new THREE.Mesh(
-    kit.track(new THREE.ExtrudeGeometry(oval, { depth: 1.1, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.12, bevelSegments: 3, curveSegments: 24 })),
-    mat(0xd9dce0, { metalness: 0.3, roughness: 0.3 }),
-  );
+  const can = new THREE.Mesh(crystalCan(kit, 4.6, 2, 1.34), mat(0xd9dce0, { metalness: 0.3, roughness: 0.3 }));
   can.rotation.x = -Math.PI / 2;
   can.position.set(7.8, top + 0.12, 10.65);
   g.add(can);
 
   // The two electrolytic capacitors by the power jack: a black base, an aluminium can, and on its
   // top the vent and the dark mark on the minus side.
-  const capTop = kit.canvasTexture(256, 256, (ctx) => {
-    ctx.fillStyle = '#d6d9dd';
-    ctx.fillRect(0, 0, 256, 256);
-    ctx.fillStyle = '#25272a';
-    ctx.beginPath();
-    ctx.arc(128, 128, 128, Math.PI * 0.62, Math.PI * 1.38);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#9aa0a6';
-    ctx.lineWidth = 12;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(128, 64);
-    ctx.lineTo(128, 192);
-    ctx.moveTo(64, 128);
-    ctx.lineTo(192, 128);
-    ctx.stroke();
-  });
+  const capTop = canTop(kit);
   const capSide = mat(0xcfd3d7, { metalness: 0.3, roughness: 0.45 });
   const capFace = mat(0xffffff, { map: capTop, metalness: 0.2, roughness: 0.4 });
   const capBase = mat(0x1c1d20, { roughness: 0.8 });
@@ -346,7 +308,7 @@ export function buildUno(
   box(2, 0.98, 3, plastic, 25.5, top, 10);
   for (const u of [25, 26]) for (const v of [9, 10, 11]) box(0.25, 2.4, 0.25, tin, u, top, v);
   // The LEDs: L, TX and RX by the digital header, and ON.
-  const led = mat(0xf2c14e, { roughness: 0.4 });
+  const led = mat(SMALL.lamp, { roughness: 0.4 });
   for (const [u, v] of [[10.7, 5.5], [10.7, 6.6], [10.7, 7.7], [23.7, 6.3]]) box(0.65, 0.25, 0.38, led, u, top, v);
 
   return g;

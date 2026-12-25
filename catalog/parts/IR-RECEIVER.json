@@ -1,0 +1,110 @@
+{
+  "id": "IR-RECEIVER",
+  "kind": "ic",
+  "description": "Infrared receiver module",
+  "manufacturer": "several makers",
+  "partNumber": "IR receiver",
+  "printedAs": ["KY-022", "KY-022 module", "IR receiver module"],
+  "note": "S and - are printed by empty holes too: use the ones at the pins.",
+  "family": "module",
+  "module": {
+    "does": "Hears the buttons of a remote control.",
+    "words": "infrared ir remote control receiver tv 38 khz hx1838 vs1838b tsop ky-022",
+    "tell": ["One pin has no label: it is the supply."],
+    "connect": [["S"]],
+    "facts": "board-maker",
+    "others": true,
+    "blank": true,
+    "sets": [
+      {
+        "id": "s-blank-minus",
+        "labels": { "S": "S", "VCC": "no label", "-": "-" },
+        "seen": [
+          {
+            "by": "Joy-IT",
+            "url": "https://sensorkit.joy-it.net/en/sensors/ky-022",
+            "seen": "A black board from above: S and - at the outer pins, nothing at the third"
+          },
+          {
+            "by": "Robocraze",
+            "url": "https://robocraze.com/products/tsop-module-4-bit-module-with-remote",
+            "seen": "Two boards, one marked Keyes: S and -, and nothing at the third pin of either"
+          },
+          {
+            "by": "QuartzComponents",
+            "url": "https://quartzcomponents.com/products/infrared-ir-sensor-receiver-module-for-arduino",
+            "seen": "A board, both sides: S and -, and nothing at the third pin on either side"
+          },
+          {
+            "by": "arduinomodules.info",
+            "url": "https://arduinomodules.info/ky-022-infrared-receiver-module/",
+            "seen": "The same in the first reading; in the second the receiver covers all but S"
+          },
+          {
+            "by": "ShillehTek",
+            "url": "https://shillehtek.com/products/hx1838-infrared-ir-wireless-remote-control-module-kit-with-battery",
+            "seen": "The same, in the first reading alone"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 3,
+    "board": {
+      "across": 15,
+      "deep": 19,
+      "colour": "black",
+      "header": "angled",
+      "holes": [
+        { "x": 2.3, "y": 2.3, "across": 2.2, "ring": "metal" },
+        { "x": 12.7, "y": 2.3, "across": 2.2, "ring": "metal" }
+      ],
+      "print": [
+        { "draw": "pads", "x": 7.5, "y": 11.3, "across": 6.7, "deep": 1.6, "count": 3 },
+        { "draw": "frame", "x": 2.4, "y": 11.2, "across": 2, "deep": 2.9 },
+        { "draw": "frame", "x": 12.6, "y": 11.2, "across": 2, "deep": 2.9 }
+      ],
+      "holds": [
+        { "shape": "box", "x": 7.5, "y": 5.9, "across": 6, "deep": 7, "high": 4.2, "tone": "dark", "round": 0.4 },
+        { "shape": "lens", "x": 7.5, "y": 5.3, "across": 4.8, "high": 2, "from": 4.1, "tone": "dark" },
+        { "shape": "box", "x": 4.96, "y": 10.4, "across": 0.5, "deep": 2.2, "high": 0.45, "tone": "metal" },
+        { "shape": "box", "x": 7.5, "y": 10.4, "across": 0.5, "deep": 2.2, "high": 0.45, "tone": "metal" },
+        { "shape": "box", "x": 10.04, "y": 10.4, "across": 0.5, "deep": 2.2, "high": 0.45, "tone": "metal" },
+        { "shape": "smd", "x": 2.4, "y": 11.2, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 12.6, "y": 11.2, "across": 1.25, "deep": 2, "high": 0.8, "tone": "clear" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "S", "type": "output", "drive": "supply", "labels": ["S"], "also": ["OUT", "DAT", "SIG", "Y"], "needs": "digital-in" },
+    { "name": "VCC", "type": "supply", "labels": ["no label"], "also": ["+", "V", "+V"] },
+    { "name": "-", "type": "ground", "labels": ["-"], "also": ["GND"] }
+  ],
+  "limits": { "supplyVolts": { "min": 3.3, "max": 5 } },
+  "source": {
+    "title": "KY-022",
+    "document": "Joy-IT's page on the board it makes",
+    "revision": "web page, read 25 December 2026",
+    "url": "https://sensorkit.joy-it.net/en/sensors/ky-022",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "S = signal out, - = ground, and the one pin with no label = supply: arduinomodules.info, ProtoSupplies and Joy-IT all say so, and no page says otherwise (both readings). Boards of one kind can have S and - at either end (arduinomodules.info), so only the labels are gone by. Other boards print S, + and - (Keyestudio), S, V and G (OpenELAB), GND, VCC and OUT (OpenELAB), DAT, VCC and GND (SunFounder), or G, R and Y, where G is ground (ProtoSupplies): one publisher each, so they are no sets here",
+    "needsReference": "S is a digital output (both readings)",
+    "alsoReference": "Other boards print OUT, DAT or Y at the signal, + or V at the supply and GND at the ground (OpenELAB, SunFounder, ProtoSupplies, Keyestudio)",
+    "limitsReference": "3.3 to 5 V on every page about this board that gives a supply: Joy-IT and QuartzComponents 3.3 to 5 V, arduinomodules.info 2.7 to 5.5 V. S is at about 4.5 V with 5 V on it (arduinomodules.info), so on a 3.3 V board, power it from 3.3 V",
+    "packageReference": "No source read gives a size, and none was measured on a photo: about 15 x 19 mm, as the other small boards of its kind, the parts on it and their heights are estimated. Drawn with the receiver lying flat"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read once: every label on the photos of five publishers, enlarged where needed, what the pin without one is, and the supply in their text."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. S and -, with nothing at the third pin, were the same on Joy-IT, Robocraze and QuartzComponents, whose photos show different boards. Every page that says what that pin is calls it the supply."
+    }
+  ]
+}

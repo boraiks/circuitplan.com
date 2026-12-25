@@ -1,0 +1,23 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "OLED display and DS3231 clock on one Arduino",
+  "supplies": [],
+  "parts": [
+    { "ref": "U1", "kind": "ic", "part": "ARDUINO-UNO" },
+    { "ref": "U2", "kind": "ic", "part": "OLED-SSD1306", "labels": "vcc-gnd-scl-sda" },
+    { "ref": "U3", "kind": "ic", "part": "DS3231", "labels": "32k-sqw-scl-sda-vcc-gnd" }
+  ],
+  "nets": [
+    { "name": "3V3", "pins": ["U1.3V3", "U2.VCC", "U3.VCC"] },
+    { "name": "SDA", "pins": ["U1.A4", "U2.SDA", "U3.SDA"] },
+    { "name": "SCL", "pins": ["U1.A5", "U2.SCL", "U3.SCL"] },
+    { "name": "GND", "pins": ["U1.GND", "U2.GND", "U3.GND"] }
+  ],
+  "layout": {
+    "parts": {
+      "U1": { "x": 420, "y": 200 },
+      "U2": { "x": 70, "y": 100 },
+      "U3": { "x": 70, "y": 320 }
+    }
+  }
+}

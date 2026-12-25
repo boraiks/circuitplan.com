@@ -1,0 +1,117 @@
+{
+  "id": "ULN2003-BOARD",
+  "kind": "ic",
+  "description": "Driver board for a 28BYJ-48 stepper motor, ULN2003",
+  "manufacturer": "several makers",
+  "partNumber": "Stepper driver",
+  "printedAs": ["ULN2003 module", "ULN2003 board", "ULN2003 driver board"],
+  "note": "A 28BYJ-48 is a 5 V motor: give the board 5 V.",
+  "family": "module",
+  "module": {
+    "does": "Drives a small stepper motor.",
+    "words": "stepper motor driver uln2003 28byj-48 step robot controller",
+    "tell": ["Keep its jumper in place."],
+    "connect": [["IN1", "IN2", "IN3", "IN4"]],
+    "facts": "web-guide",
+    "others": true,
+    "fits": "28byj-48",
+    "fromBoard": 0,
+    "sets": [
+      {
+        "id": "in1-in4-minus-plus",
+        "labels": { "IN1": "IN1", "IN2": "IN2", "IN3": "IN3", "IN4": "IN4", "-": "-", "+": "+" },
+        "seen": [
+          {
+            "by": "ShillehTek",
+            "url": "https://shillehtek.com/products/shillehtek-5v-4-phase-stepper-motor-with-uln2003-driver",
+            "seen": "A green board from above: IN1 to IN4 at the pins, IN5 to IN7 at empty holes, - and + with 5--12V, a jumper next to them, a white socket with nothing printed at it"
+          },
+          {
+            "by": "QuartzComponents",
+            "url": "https://quartzcomponents.com/products/blue-pcb-board-uln2003-stepper-motor-drive-module",
+            "seen": "A green board from above: the same labels"
+          },
+          {
+            "by": "Last Minute Engineers",
+            "url": "https://lastminuteengineers.com/28byj48-stepper-motor-arduino-tutorial/",
+            "seen": "A green board from above: the same labels"
+          },
+          {
+            "by": "Robocraze",
+            "url": "https://robocraze.com/products/uln2003-stepper-motor-driver-module",
+            "seen": "An olive green board from above: the same labels, but with the digit 1 where the others have an I (1N1 to 1N4)"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 11,
+    "board": {
+      "across": 32,
+      "deep": 35,
+      "colour": "green",
+      "header": "angled",
+      "holes": [
+        { "x": 2.8, "y": 2.8, "across": 3, "ring": "metal" },
+        { "x": 29.2, "y": 2.8, "across": 3, "ring": "metal" },
+        { "x": 2.8, "y": 32.2, "across": 3, "ring": "metal" },
+        { "x": 29.2, "y": 32.2, "across": 3, "ring": "metal" }
+      ],
+      "print": [
+        { "draw": "frame", "x": 13, "y": 20.6, "across": 21.4, "deep": 9 }
+      ],
+      "holds": [
+        { "shape": "socket", "x": 13, "y": 3.8, "across": 15, "deep": 6, "high": 7, "faces": "far", "pins": ["A", "B", "C", "D", "E"] },
+        { "shape": "chip", "x": 13, "y": 20.6, "across": 20, "deep": 6.6, "high": 3.8, "legs": 16, "text": "ULN2003" },
+        { "shape": "lamp", "x": 6.4, "y": 10.8, "across": 3.8, "high": 5, "tone": "clear" },
+        { "shape": "lamp", "x": 10.8, "y": 10.8, "across": 3.8, "high": 5, "tone": "clear" },
+        { "shape": "lamp", "x": 15.2, "y": 10.8, "across": 3.8, "high": 5, "tone": "clear" },
+        { "shape": "lamp", "x": 19.6, "y": 10.8, "across": 3.8, "high": 5, "tone": "clear" },
+        { "shape": "smd", "x": 27.8, "y": 8.6, "across": 2, "deep": 1.25, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 27.8, "y": 11.4, "across": 2, "deep": 1.25, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 27.8, "y": 14.2, "across": 2, "deep": 1.25, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 27.8, "y": 17, "across": 2, "deep": 1.25, "high": 0.6, "tone": "dark" },
+        { "shape": "jumper", "x": 28, "y": 24.4, "across": 2.4, "deep": 5, "high": 6 }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "IN1", "type": "input", "maxVolts": 5, "wants": 5, "labels": ["IN1"], "needs": "digital-out" },
+    { "name": "IN2", "type": "input", "maxVolts": 5, "wants": 5, "labels": ["IN2"], "needs": "digital-out" },
+    { "name": "IN3", "type": "input", "maxVolts": 5, "wants": 5, "labels": ["IN3"], "needs": "digital-out" },
+    { "name": "IN4", "type": "input", "maxVolts": 5, "wants": 5, "labels": ["IN4"], "needs": "digital-out" },
+    { "name": "-", "type": "ground", "labels": ["-"] },
+    { "name": "+", "type": "supply", "labels": ["+"] },
+    { "name": "A", "type": "output", "end": "socket", "slot": 1 },
+    { "name": "B", "type": "output", "end": "socket", "slot": 2 },
+    { "name": "C", "type": "output", "end": "socket", "slot": 3 },
+    { "name": "D", "type": "output", "end": "socket", "slot": 4 },
+    { "name": "E", "type": "output", "end": "socket", "slot": 5, "joined": "+" }
+  ],
+  "limits": { "supplyVolts": { "min": 5, "max": 5 } },
+  "source": {
+    "title": "Control 28BYJ-48 Stepper Motor with ULN2003 Driver & Arduino",
+    "document": "Last Minute Engineers' guide to the motor and its board",
+    "revision": "web page, read 24 December 2026",
+    "url": "https://lastminuteengineers.com/28byj48-stepper-motor-arduino-tutorial/",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "IN1 to IN4 = inputs, - = ground, + = the motor's supply. Robocraze's and Motorobit's boards print 1N1 to 1N4 for IN1 to IN4, which looks the same. The motor's plug goes into the white socket one way only (ProtoSupplies); the letters A to D on the board are its lamps', and the names of the contacts here are only this file's. The jumper next to - and + switches the motor's supply (Last Minute Engineers) and is in place on every photo. Other boards print VDD, In1 to In4 and GND (ProtoSupplies), IN1 to IN7, GND and VCC, or GND, - and +5/12V (both QuartzComponents): one publisher each, so they are no sets here",
+    "needsReference": "IN1 to IN4 are control inputs, high or low (both readings)",
+    "limitsReference": "5 V, as the motor that goes with it takes 5 V alone, by every page. The board itself is marked 5 to 12 V. Never from the microcontroller board's own 5 V: Last Minute Engineers and ProtoSupplies both ask for a supply of its own, and no page allows the board's. QuartzComponents gives 5 V for the inputs, ShillehTek names boards with 3.3 V as usable, and no page a number for those: the student is told to test it first",
+    "packageReference": "Measured on QuartzComponents' photo of the board from above, by its chip's legs 2.54 mm apart, so estimated: about 32 x 35 mm. What stands on it by the same photo, the heights by eye. The socket is drawn at its edge, open to that side"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read once: every label on the photos named in module, enlarged where needed, and the supply, the jumper and the motor's socket in the text of the guides."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. IN1 to IN4, - and + were the same on all four boards named in module, one of them printing 1N1, and both guides that speak of it want a supply of its own."
+    }
+  ]
+}

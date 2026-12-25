@@ -1,0 +1,29 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "Relay that switches a lamp on a battery",
+  "supplies": [],
+  "parts": [
+    { "ref": "U1", "kind": "ic", "part": "ARDUINO-UNO" },
+    { "ref": "U2", "kind": "ic", "part": "RELAY-MODULE", "labels": "in-gnd-vcc-no-com-nc" },
+    { "ref": "BT1", "kind": "battery", "value": "6V" },
+    { "ref": "R1", "kind": "resistor", "value": "1k" },
+    { "ref": "D1", "kind": "led", "value": "red" }
+  ],
+  "nets": [
+    { "name": "5V", "pins": ["U1.5V", "U2.VCC"] },
+    { "name": "IN", "pins": ["U1.D7", "U2.IN"] },
+    { "name": "LOAD", "pins": ["BT1.+", "U2.COM"] },
+    { "name": "ON", "pins": ["U2.NO", "R1.1"] },
+    { "name": "LAMP", "pins": ["R1.2", "D1.A"] },
+    { "name": "GND", "pins": ["U1.GND", "U2.GND", "BT1.-", "D1.K"] }
+  ],
+  "layout": {
+    "parts": {
+      "U1": { "x": 200, "y": 300 },
+      "U2": { "x": 540, "y": 300 },
+      "BT1": { "x": 760, "y": 120 },
+      "R1": { "x": 860, "y": 260 },
+      "D1": { "x": 860, "y": 400, "rot": 90 }
+    }
+  }
+}

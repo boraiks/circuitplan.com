@@ -1,0 +1,93 @@
+{
+  "id": "MQ-2",
+  "kind": "ic",
+  "description": "Gas and smoke sensor module, MQ-2 type",
+  "manufacturer": "several makers",
+  "partNumber": "MQ-2",
+  "printedAs": ["MQ-2 module", "Gas sensor"],
+  "note": "It is not a safety alarm.",
+  "family": "module",
+  "module": {
+    "does": "Senses smoke and gas that can burn.",
+    "words": "lpg flammable air leak detector heater mq2",
+    "tell": [
+      "The labels are on the underside.",
+      "The metal can gets hot: do not touch it.",
+      "Its first warm-up can take up to 48 hours."
+    ],
+    "facts": "web-guide",
+    "others": true,
+    "look": "Look on the underside.",
+    "sets": [
+      {
+        "id": "vcc-gnd-do-ao",
+        "labels": { "VCC": "VCC", "GND": "GND", "DO": "DO", "AO": "AO" },
+        "seen": [
+          {
+            "by": "Last Minute Engineers",
+            "url": "https://lastminuteengineers.com/mq2-gas-senser-arduino-tutorial/",
+            "seen": "The underside, the side with the chip, a small photo enlarged: VCC, GND, DO and AO, all four readable"
+          },
+          {
+            "by": "Components101",
+            "url": "https://components101.com/sensors/mq2-gas-sensor",
+            "seen": "The photo of a board inside the pinout picture, the underside of an MH board: the same four labels readable"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 4,
+    "board": {
+      "across": 20,
+      "deep": 32,
+      "header": "angled-under",
+      "hidden": true,
+      "holes": [
+        { "x": 2.4, "y": 2.4, "across": 2.2, "ring": "metal" },
+        { "x": 17.6, "y": 2.4, "across": 2.2, "ring": "metal" },
+        { "x": 2.4, "y": 27.4, "across": 2.2, "ring": "metal" },
+        { "x": 17.6, "y": 27.4, "across": 2.2, "ring": "metal" }
+      ],
+      "print": [
+        { "draw": "ring", "x": 10, "y": 13.8, "across": 18.8 }
+      ],
+      "holds": [
+        { "shape": "basket", "x": 10, "y": 13.8, "across": 17.6, "high": 16 },
+        { "shape": "trimmer", "x": 13.6, "y": 21, "across": 6.6, "deep": 6.6, "high": 4.8, "tone": "blue", "dial": "white", "under": true },
+        { "shape": "chip", "x": 6, "y": 20.4, "across": 4.9, "deep": 3.9, "high": 1.6, "legs": 8, "text": "LM393", "under": true },
+        { "shape": "smd", "x": 5, "y": 26.4, "across": 2, "deep": 1.25, "high": 0.8, "tone": "amber", "under": true },
+        { "shape": "smd", "x": 15, "y": 26.4, "across": 2, "deep": 1.25, "high": 0.8, "tone": "amber", "under": true }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "VCC", "type": "supply", "labels": ["VCC"] },
+    { "name": "GND", "type": "ground", "labels": ["GND"] },
+    { "name": "DO", "type": "output", "drive": "supply", "labels": ["DO"], "also": ["D0", "DOUT"] },
+    { "name": "AO", "type": "output", "drive": "supply", "labels": ["AO"], "also": ["A0", "AOUT"] }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 5, "max": 5 }
+  },
+  "source": {
+    "title": "MQ2 gas sensor with an Arduino",
+    "document": "Last Minute Engineers' guide to the MQ-2",
+    "revision": "web page, read 24 December 2026",
+    "url": "https://lastminuteengineers.com/mq2-gas-senser-arduino-tutorial/",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "VCC = supply, GND = ground, DO = digital output, AO = analog output. The labels are on the underside; the side with the metal can has none. Sources do not agree on what DO does when there is gas (low in Last Minute Engineers, high in Envistia), so nothing is said of it. Another board prints DOUT, AOUT, GND and VCC (Components101, both readings). The first reading had a photo of the underside at ShillehTek, the second found one of the sensor side alone, with no labels: until that page is opened again it is not counted",
+    "alsoReference": "On most boards the letter O and the digit 0 look the same, so A0 is AO and D0 is DO. Waveshare's board prints AOUT and DOUT (on the page of Components101 named above), and schematics may too",
+    "limitsReference": "5 V (Last Minute Engineers, SunFounder, Envistia). AO can reach about 5 V, so a 3.3 V board needs a divider (Envistia). Its heater draws up to 160 mA by Envistia, up to 190 mA by other notes. The metal can gets hot, and it is no safety alarm (Envistia). First use: 24 to 48 hours of warming for good readings, later some minutes (Last Minute Engineers, SunFounder, Envistia); 20 seconds in Components101. DO can be at 5 V (Components101), so it goes by the supply too",
+    "packageReference": "No source read gives a size, and none was measured on a photo: about 20 x 32 mm, the parts on it and their heights are estimated"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read once: every label on the photos named in module, enlarged where needed, and the supply, the outputs, the heater and the warm-up in the text of the guides."
+    }
+  ]
+}

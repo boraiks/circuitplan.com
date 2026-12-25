@@ -9,6 +9,7 @@ import type { Circuit, Part, SchematicLayout } from '../../../core/src/circuit.t
 import { inUnit, roleOf } from '../../../core/src/chip-units.ts';
 import { symbolOf } from '../../../core/src/devices.ts';
 import type { DeviceSymbol } from '../../../core/src/devices.ts';
+import { labelOn } from '../../../core/src/catalog.ts';
 import type { Catalog, CatalogEntry, Gate } from '../../../core/src/catalog.ts';
 import { firstPlaces, legReach, legsOf, onGrid, sideCounts, straighten, wiresOf } from '../../../core/src/places.ts';
 import type { Piece } from '../../../core/src/places.ts';
@@ -236,7 +237,11 @@ interface Aims {
 // as it can to where it aims, and the box grows to hold them, but not into what was around it.
 function chipGeometry(part: Part, entry: CatalogEntry | undefined, place: Pt, given: Partial<Record<Side, string[]>>, show: (pin: string) => boolean, min: { w: number; h: number }, aims?: Aims): PartGeo {
   const names = entry?.pins.filter((p) => p.type !== 'nc' && show(p.name)).map((p) => p.name) ?? [];
-  const numberOf = (n: string) => entry?.pins.find((p) => p.name === n)?.number;
+  // A module's pins have labels, and no numbers.
+  // They are drawn as the student's board has them.
+  // Two wires that are alike by the names a schematic gives them.
+  const shown = (n: string) => (entry?.module && entry.module.wires !== 'alike' ? labelOn(entry, n, part.labels) : n);
+  const numberOf = (n: string) => (entry?.module ? undefined : entry?.pins.find((p) => p.name === n)?.number);
   // Pins the layout doesn't place go by type: supplies up, ground down, inputs left, outputs right.
   const sides: Record<Side, string[]> = { left: [...(given.left ?? [])], right: [...(given.right ?? [])], top: [...(given.top ?? [])], bottom: [...(given.bottom ?? [])] };
   const placed = new Set(Object.values(sides).flat());
@@ -255,7 +260,7 @@ function chipGeometry(part: Part, entry: CatalogEntry | undefined, place: Pt, gi
   // As Altium and KiCad draw one: every pin's name inside the box, the names on the left and on the
   // right with room between them, those at the top and bottom side by side; the chip's name and
   // value go outside (chipLabels). Pins stay on the grid: the box is a whole number of 20s.
-  const wide = (list: string[]) => Math.max(0, ...list.map((n) => n.length)) * PIN_LETTER;
+  const wide = (list: string[]) => Math.max(0, ...list.map((n) => shown(n).length)) * PIN_LETTER;
   const apart = Math.max(40, Math.ceil((wide([...sides.top, ...sides.bottom]) + 10) / 20) * 20);
   const twenties = (n: number) => Math.ceil(n / 20) * 20;
   const w = Math.max(min.w, twenties(Math.max(Math.max(sides.top.length, sides.bottom.length) * apart + 40, 12 + wide(sides.left) + 16 + wide(sides.right))));
@@ -265,10 +270,11 @@ function chipGeometry(part: Part, entry: CatalogEntry | undefined, place: Pt, gi
   const meetsRow = (band: 'top' | 'bottom') =>
     sides[band].some((n, i) => {
       const x = (i - (sides[band].length - 1) / 2) * apart;
-      const [from, to] = [x - (n.length * PIN_LETTER) / 2 - 4, x + (n.length * PIN_LETTER) / 2 + 4];
+      const half = (shown(n).length * PIN_LETTER) / 2 + 4;
+      const [from, to] = [x - half, x + half];
       return (['left', 'right'] as const).some((side) => {
         const list = sides[side];
-        const row = band === 'top' ? list[0] : list.at(-1);
+        const row = list.length ? shown(band === 'top' ? list[0] : list.at(-1)!) : undefined;
         if (row === undefined || h / 2 - ((list.length - 1) / 2) * 20 >= 24) return false;
         const [a, b] = side === 'left' ? [-w / 2 + 6, -w / 2 + 6 + row.length * PIN_LETTER] : [w / 2 - 6 - row.length * PIN_LETTER, w / 2 - 6];
         return a < to && b > from;
@@ -315,12 +321,13 @@ function chipGeometry(part: Part, entry: CatalogEntry | undefined, place: Pt, gi
     // moves out a row.
     for (const band of ['top', 'bottom'] as const) {
       const clash = sides[band].some((n, i) => {
-        const [from, to] = [offsets[band][i] - (n.length * PIN_LETTER) / 2 - 4, offsets[band][i] + (n.length * PIN_LETTER) / 2 + 4];
+        const half = (shown(n).length * PIN_LETTER) / 2 + 4;
+        const [from, to] = [offsets[band][i] - half, offsets[band][i] + half];
         return (['left', 'right'] as const).some((side) => {
           const ys = offsets[side];
           const k = band === 'top' ? 0 : ys.length - 1;
           if (!ys.length || Math.abs(ys[k] - edge[band]) >= 24) return false;
-          const row = sides[side][k];
+          const row = shown(sides[side][k]);
           const [a, b] = side === 'left' ? [edge.left + 6, edge.left + 6 + row.length * PIN_LETTER] : [edge.right - 6 - row.length * PIN_LETTER, edge.right - 6];
           return a < to && b > from;
         });
@@ -335,7 +342,7 @@ function chipGeometry(part: Part, entry: CatalogEntry | undefined, place: Pt, gi
     chipSides[side] = sides[side].map((name, i) => {
       const offset = offsets[side][i];
       const local = side === 'left' || side === 'right' ? { x: edge[side] + SIDE_OUT[side].x * 20, y: offset } : { x: offset, y: edge[side] + SIDE_OUT[side].y * 20 };
-      const pin: PinGeo = { id: `${part.ref}.${name}`, at: { x: place.x + local.x, y: place.y + local.y }, out: SIDE_OUT[side], name, number: numberOf(name) };
+      const pin: PinGeo = { id: `${part.ref}.${name}`, at: { x: place.x + local.x, y: place.y + local.y }, out: SIDE_OUT[side], name: shown(name), number: numberOf(name) };
       pins.push(pin);
       return pin;
     });
@@ -879,7 +886,12 @@ function partGeometry(circuit: Circuit, catalog: Catalog, part: Part, index: num
         : read;
     const plan = photo && (!chip.family || regulator) ? photoChip(circuit, part, chip, given, photo) : undefined;
     if (regulator) return chipGeometry(part, chip, place, plan?.sides ?? given, () => true, { w: 140, h: 60 }, plan?.aims);
-    return chipGeometry(part, chip, place, plan?.sides ?? given, () => true, chip.family ? { w: 120, h: 60 } : { w: 140, h: 80 }, plan?.aims);
+    // A kind of module with fewer pins is drawn with those, and with one it doesn't have only while a
+    // wire goes there.
+    // Nor is a pin drawn that is never wired.
+    const own = chip.module ? catalog.entry(part.part!, part.labels)?.pins.filter((p) => !p.leave) : undefined;
+    const has = (n: string) => !own || own.some((p) => p.name === n) || circuit.nets.some((x) => x.pins.includes(`${part.ref}.${n}`));
+    return chipGeometry(part, chip, place, plan?.sides ?? given, has, chip.family ? { w: 120, h: 60 } : { w: 140, h: 80 }, plan?.aims);
   }
 
   const def = TWO_PIN[part.kind];
@@ -1534,6 +1546,14 @@ function chipChoices(g: PartGeo, value: boolean): Choice[] {
   const x = (box.minX + 12 + names('left') + box.maxX - 12 - names('right')) / 2;
   const y = (box.minY + (sides.top?.length ? 16 : 0) + box.maxY - (sides.bottom?.length ? 16 : 0)) / 2;
   for (const dy of [0, -14, 14, -28, 28]) out.push({ rank: out.length + 40, texts: [{ label: { x, y: y + (value ? 10 : -4) + dy, anchor: 'middle' }, kind }], inside: true });
+  // A module, whose legs have no numbers, has a small box and a long name (OLED-SSD1306). Where that fits
+  // nowhere of those without covering something: beside the legs on that side, past the corner of the box.
+  for (const r of g.pins.some((p) => p.number !== undefined) ? [] : rows) {
+    const beside = legs(r.side);
+    if (!beside.length) continue;
+    out.push({ rank: out.length + 900, texts: [{ label: { x: Math.max(...beside.map((l) => l[1])) + 2, y: r.y, anchor: 'start' }, kind }] });
+    out.push({ rank: out.length + 900, texts: [{ label: { x: Math.min(...beside.map((l) => l[0])) - 2, y: r.y, anchor: 'end' }, kind }] });
+  }
   return out;
 }
 

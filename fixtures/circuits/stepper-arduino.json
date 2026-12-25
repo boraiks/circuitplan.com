@@ -1,0 +1,32 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "Stepper motor on a 5 V supply of its own",
+  "supplies": [
+    { "net": "VM", "volts": 5 },
+    { "net": "GND", "volts": 0 }
+  ],
+  "parts": [
+    { "ref": "U1", "kind": "ic", "part": "ARDUINO-UNO" },
+    { "ref": "U2", "kind": "ic", "part": "ULN2003-BOARD", "labels": "in1-in4-minus-plus" },
+    { "ref": "M1", "kind": "ic", "part": "28BYJ-48" }
+  ],
+  "nets": [
+    { "name": "VM", "pins": ["U2.+", "U2.E", "M1.red"] },
+    { "name": "IN1", "pins": ["U1.D8", "U2.IN1"] },
+    { "name": "IN2", "pins": ["U1.D9", "U2.IN2"] },
+    { "name": "IN3", "pins": ["U1.D10", "U2.IN3"] },
+    { "name": "IN4", "pins": ["U1.D11", "U2.IN4"] },
+    { "name": "A", "pins": ["U2.A", "M1.blue"] },
+    { "name": "B", "pins": ["U2.B", "M1.pink"] },
+    { "name": "C", "pins": ["U2.C", "M1.yellow"] },
+    { "name": "D", "pins": ["U2.D", "M1.orange"] },
+    { "name": "GND", "pins": ["U2.-", "U1.GND"] }
+  ],
+  "layout": {
+    "parts": {
+      "U1": { "x": 200, "y": 300 },
+      "U2": { "x": 540, "y": 300 },
+      "M1": { "x": 840, "y": 300 }
+    }
+  }
+}

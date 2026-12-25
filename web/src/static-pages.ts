@@ -3,8 +3,11 @@
 // and AI assistants never see. These say the same things in plain HTML at addresses of their own,
 // and each one opens the app. web/build-pages.ts writes them when the site is built.
 
+import { atPage } from '../../core/src/catalog.ts';
+import { listed } from '../../core/src/naming.ts';
 import { sheetName } from '../../core/src/steps.ts';
 import type { BuildStep, KitItem } from '../../core/src/steps.ts';
+import { countOf, factsOf, MODULE_STATE, noDatasheet, pinsCalled, seenOn, supplyOfKinds, supplySaid } from './parts/library.ts';
 import type { LibraryItem } from './parts/library.ts';
 import { MAIL, SOURCE_URL } from './repo.ts';
 import { inOrder, logoSrc, SPONSOR_PAGE, type Sponsor } from './sponsors.ts';
@@ -117,9 +120,10 @@ function supplyLine(item: LibraryItem): string | undefined {
     const pin = chip.pins.find((p) => p.type === 'supply' && p.volts === undefined)?.name ?? 'VIN';
     return `<strong>USB</strong>, ${esc(chip.usb ?? '')}${volts ? `, or <strong>${volts.min} to ${volts.max} V</strong> on ${esc(pin)}` : ''}`;
   }
-  if (!chip || !volts) return undefined;
+  if (!volts) return supplyOfKinds(chip).map((k) => `<strong>${k.volts}</strong> supply for the board marked ${esc(k.labels)}`).join('. ') || undefined;
+  if (!chip) return undefined;
   const below = (chip.outputVolts ?? 0) < 0;
-  const range = below ? `-${volts.max} to -${volts.min} V` : `${volts.min} to ${volts.max} V`;
+  const range = below ? `-${volts.max} to -${volts.min} V` : supplySaid(volts);
   const where = chip.family === 'regulator' ? ' at its input' : chip.family === 'relay' ? ' on its coil' : chip.pins.some((p) => p.type === 'negative-supply') ? ' between its two power pins' : ' supply';
   return `<strong>${range}</strong>${where}`;
 }
@@ -128,7 +132,8 @@ function supplyLine(item: LibraryItem): string | undefined {
 export function otherNames(item: LibraryItem): string[] {
   const chip = item.chip;
   if (!chip) return [];
-  const bare = chip.partNumber.replace(/^(?:SN|DM)74(LS|HC)(\d+).*$/, '74$2 74$1$2').split(' ');
+  // A module's is a few plain words, and none of them its name.
+  const bare = chip.module ? [] : chip.partNumber.replace(/^(?:SN|DM)74(LS|HC)(\d+).*$/, '74$2 74$1$2').split(' ');
   return [...new Set([...(chip.printedAs ?? []), ...bare])].filter((n) => n && n !== chip.partNumber && n !== item.name);
 }
 
@@ -144,13 +149,15 @@ function legsOf(item: LibraryItem): string {
     if (item.legs.every((l) => l.about === item.legs[0].about)) return '<p>No direction. Both legs are the same.</p>';
     return `<ul>${item.legs.map((l) => `<li><strong>${esc(l.name)}</strong>: ${esc(l.about)}</li>`).join('')}</ul>`;
   }
+  // A module's pins have labels, and no numbers.
+  const numbered = !item.chip.module;
   const rows = [...item.legs]
     .sort((a, b) => a.number - b.number)
-    .map((l) => `<tr><td>${l.number}</td><td><strong>${esc(l.name)}</strong>${l.alias ? ` <small>${esc(l.alias)}</small>` : ''}</td><td>${esc(l.about)}</td></tr>`)
+    .map((l) => `<tr>${numbered ? `<td>${l.number}</td>` : ''}<td><strong>${esc(l.name)}</strong>${l.alias ? ` <small>${esc(l.alias)}</small>` : ''}</td><td>${esc(l.about)}</td></tr>`)
     .join('\n          ');
   const bar = item.legs.some((l) => l.name.includes("'")) ? `\n      <p class="small">A ' means the datasheet draws a line over the name.</p>` : '';
   return `<table>
-        <thead><tr><th>Pin</th><th>Name</th><th>What it is</th></tr></thead>
+        <thead><tr>${numbered ? '<th>Pin</th><th>Name</th>' : '<th>Label</th>'}<th>What it is</th></tr></thead>
         <tbody>
           ${rows}
         </tbody>
@@ -160,11 +167,20 @@ function legsOf(item: LibraryItem): string {
 function sourceOf(item: LibraryItem): string {
   const chip = item.chip;
   const basic = item.basic?.source;
-  const link = (url: string, page: number, text: string) => `<a href="${esc(`${url}#page=${page}`)}">${esc(text)}</a>`;
+  const link = (url: string, page: number | undefined, text: string) => `<a href="${esc(page === undefined ? url : `${url}#page=${page}`)}">${esc(text)}</a>`;
   if (chip) {
     const s = chip.source;
+    if (chip.module) {
+      const boards = seenOn(chip).map((x) => `<a href="${esc(x.url)}">${esc(x.by)}</a>`);
+      const facts = factsOf(chip);
+      return [
+        esc(noDatasheet(chip)),
+        `The labels were seen on boards from ${listed(boards)}.`,
+        `${esc(facts.said)}: <a href="${esc(facts.url)}">${esc(facts.document)}</a>.`,
+      ].map((t) => `<p>${t}</p>`).join('\n      ');
+    }
     const limits = s.limitsPage !== undefined ? `, ${link(s.url, s.limitsPage, `voltages, page ${s.limitsPage}`)}` : '';
-    return `<p>${esc(chip.manufacturer)} ${esc(s.document)}, ${esc(s.revision)}. ${link(s.url, s.pinoutPage, `Pins, page ${s.pinoutPage}`)}${limits}.</p>`;
+    return `<p>${esc(chip.manufacturer)} ${esc(s.document)}, ${esc(s.revision)}. ${link(s.url, s.pinoutPage, `Pins${atPage(s.pinoutPage)}`)}${limits}.</p>`;
   }
   if (basic) return `<p>${esc(basic.maker)} ${esc(basic.part)}, ${esc(basic.revision)}. ${link(basic.url, basic.page, `Page ${basic.page}`)}: ${esc(basic.reference)}.</p>`;
   return '';
@@ -183,7 +199,7 @@ export function partPage(item: LibraryItem, usedIn: { name: string }[] = []): Pa
     supply ? `      <p>${supply}</p>` : '',
     item.note ? `      <p class="note">${esc(item.note)}</p>` : '',
     `      <a class="open" href="/#/parts/${encodeURIComponent(item.id)}">See it in 3D in CircuitPlan</a>`,
-    `      <h2>${chip ? `All ${item.legs.length} pins` : 'Its legs'}</h2>`,
+    `      <h2>${chip ? `All ${item.legs.length} ${pinsCalled(chip)}` : 'Its legs'}</h2>`,
     `      ${legsOf(item)}`,
     dip
       ? `      <h2>On a breadboard</h2>
@@ -192,11 +208,11 @@ export function partPage(item: LibraryItem, usedIn: { name: string }[] = []): Pa
     usedIn.length ? `      <h2>Built step by step</h2>\n      <ul>${usedIn.map((e) => `<li><a href="/${examplePath(e.name)}">${esc(e.name)}</a></li>`).join('')}</ul>` : '',
     `      <h2>Where this comes from</h2>`,
     source ? `      ${source}` : '',
-    `      <p>${esc(STATE[item.state])} Something wrong? <a href="${SOURCE_URL}/issues">Report it</a>.</p>`,
+    `      <p>${esc((chip?.module ? MODULE_STATE : STATE)[item.state])} Something wrong? <a href="${SOURCE_URL}/issues">Report it</a>.</p>`,
   ]
     .filter(Boolean)
     .join('\n');
-  const description = chip ? `${item.about} Every pin from the maker's datasheet, and how it sits on a breadboard.` : `${item.about} How it sits on a breadboard.`;
+  const description = chip?.module ? `${item.about} How it goes with a breadboard.` : chip ? `${item.about} Every pin from the maker's datasheet, and how it sits on a breadboard.` : `${item.about} How it sits on a breadboard.`;
   return {
     path: partPath(item),
     html: layout({ path: partPath(item), title: `${titleOf(item)} | CircuitPlan`, description, crumbs: [['CircuitPlan', '/'], ['Parts', '/parts'], [item.name]], body }),
@@ -204,10 +220,12 @@ export function partPage(item: LibraryItem, usedIn: { name: string }[] = []): Pa
 }
 
 export function partsIndex(groups: { name: string; items: LibraryItem[] }[]): Page {
-  const count = groups.reduce((n, g) => n + g.items.length, 0);
+  const items = groups.flatMap((g) => g.items);
+  const count = countOf(items);
+  const modules = items.some((i) => i.chip?.module);
   const body = [
     `      <h1>Parts</h1>`,
-    `      <p class="lead">Every part CircuitPlan knows, ${count} in all. The pins of each come from the maker's datasheet, and its page says who compared them with it.</p>`,
+    `      <p class="lead">Everything CircuitPlan knows: ${count}. The pins of a part come from the maker's datasheet, and its page says who compared them with it.${modules ? ' A module has no such datasheet: its pins are the labels on the board.' : ''}</p>`,
     ...groups.map((g) => `      <h2>${esc(g.name)}</h2>\n      <ul class="parts">\n${g.items.map((i) => `        <li><a href="/${partPath(i)}">${esc(i.name)}</a> <span>${esc(i.short)}</span></li>`).join('\n')}\n      </ul>`),
   ].join('\n');
   return {
@@ -215,7 +233,7 @@ export function partsIndex(groups: { name: string; items: LibraryItem[] }[]): Pa
     html: layout({
       path: 'parts',
       title: 'Parts: pinouts from the datasheet | CircuitPlan',
-      description: `The ${count} parts CircuitPlan knows, from resistors and 555s to logic chips, op-amps and MOSFETs, each with its pins from the maker's datasheet.`,
+      description: `The ${count.split(' and ')[0]} CircuitPlan knows, from resistors and 555s to logic chips, op-amps and MOSFETs, each with its pins from the maker's datasheet.`,
       crumbs: [['CircuitPlan', '/'], ['Parts']],
       body,
     }),

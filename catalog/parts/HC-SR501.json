@@ -1,0 +1,100 @@
+{
+  "id": "HC-SR501",
+  "kind": "ic",
+  "description": "PIR motion sensor module",
+  "manufacturer": "several makers",
+  "partNumber": "HC-SR501",
+  "printedAs": ["PIR sensor"],
+  "note": "After power on, give it up to 2 minutes to settle.",
+  "family": "module",
+  "module": {
+    "does": "Tells when a person moves in front of it.",
+    "words": "pir passive infrared motion movement detector presence people alarm",
+    "tell": ["Lift the white dome to read the labels."],
+    "connect": [["OUT"]],
+    "facts": "web-guide",
+    "others": true,
+    "look": "Lift the white dome to see them.",
+    "sets": [
+      {
+        "id": "vcc-out-gnd",
+        "labels": { "VCC": "VCC", "OUT": "OUT", "GND": "GND" },
+        "seen": [
+          {
+            "by": "ProtoSupplies",
+            "url": "https://protosupplies.com/product/hc-sr501-pir-motion-sensing-module/",
+            "seen": "The sensor side of a green board with the white dome taken off: VCC, OUT and GND, all three clear"
+          },
+          {
+            "by": "Components101",
+            "url": "https://components101.com/sensors/hc-sr501-pir-sensor",
+            "seen": "The sensor side of a blue board with the dome taken off: the same three labels readable"
+          },
+          {
+            "by": "Last Minute Engineers",
+            "url": "https://lastminuteengineers.com/pir-sensor-arduino-tutorial/",
+            "seen": "The sensor side of a green D-SUN board with the dome taken off: the same three labels readable"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 3,
+    "board": {
+      "across": 33,
+      "deep": 25,
+      "colour": "green",
+      "header": "upright",
+      "hidden": true,
+      "holes": [
+        { "x": 2.9, "y": 12.5, "across": 2.2 },
+        { "x": 30.1, "y": 12.5, "across": 2.2 }
+      ],
+      "print": [
+        { "draw": "frame", "x": 16.5, "y": 12.5, "across": 31.8, "deep": 23.8, "line": 0.6 }
+      ],
+      "holds": [
+        { "shape": "box", "x": 16.5, "y": 11, "across": 20.6, "deep": 20.6, "high": 3.2, "round": 0.8, "tone": "milky" },
+        { "shape": "dome", "x": 16.5, "y": 11, "across": 19, "high": 12, "from": 3.2 },
+        { "shape": "trimmer", "x": 23.5, "y": 2.8, "across": 8, "deep": 5, "high": 7.5, "tone": "milky", "dial": "orange", "aside": true, "under": true },
+        { "shape": "trimmer", "x": 14.6, "y": 2.8, "across": 8, "deep": 5, "high": 7.5, "tone": "milky", "dial": "orange", "aside": true, "under": true },
+        { "shape": "box", "x": 4.4, "y": 1.6, "across": 5, "deep": 2.5, "high": 8, "tone": "yellow", "under": true },
+        { "shape": "capacitor", "x": 3, "y": 22, "across": 5, "high": 8.2, "under": true },
+        { "shape": "capacitor", "x": 30, "y": 22, "across": 5, "high": 8.2, "under": true }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "VCC", "type": "supply", "labels": ["VCC"] },
+    { "name": "OUT", "type": "output", "gives": 3.3, "labels": ["OUT"], "needs": "digital-in" },
+    { "name": "GND", "type": "ground", "labels": ["GND"] }
+  ],
+  "limits": {
+    "supplyVolts": { "min": 5, "max": 12 }
+  },
+  "source": {
+    "title": "HC-SR501 PIR motion sensor with an Arduino",
+    "document": "Last Minute Engineers' guide to the HC-SR501",
+    "revision": "web page, read 24 December 2026",
+    "url": "https://lastminuteengineers.com/pir-sensor-arduino-tutorial/",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "VCC = supply, OUT = digital output, GND = ground. The labels are on the sensor side, under the white dome; the other side has none at the pins. Adafruit's PIR sensor, sold under the same words, is another board: it has a plug and a cable, with no label that can be read (first reading)",
+    "needsReference": "OUT is a digital output of 3.3 V (both readings)",
+    "limitsReference": "Every source read allows 5 to 12 V. Beyond that they disagree (4.5 to 12, 4.5 to 20 and 5 to 20 V), so only what all allow is given here. OUT is 3.3 V when high and does not go by the supply (Components101, Envistia, Last Minute Engineers); ProtoSupplies gives no voltage for it. It does not work reliably from 3.3 V (Envistia). Warm-up 30 seconds to 2 minutes, by the source",
+    "packageReference": "ProtoSupplies' page on the board gives 33 x 25 mm. The parts on it by its photos, their heights by eye. On the real board the pins are on the side away from the dome, under its base: here they are drawn standing up beside it, and the dome a little smaller to make room"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read once: every label on the photos named in module, enlarged where needed, and the supply ranges and the output voltage in the text of the guides."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read again from the pages named in module by another AI model that had not seen the first reading. VCC, OUT and GND were the same on all three pages, seen only with the white dome off. All three allow 5 to 12 V, and the two that give a voltage for OUT say 3.3 V."
+    }
+  ]
+}

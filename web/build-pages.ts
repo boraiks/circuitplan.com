@@ -26,9 +26,9 @@ export async function collect(): Promise<{ pages: Page[]; sitemap: string; examp
     .filter((f) => f.endsWith('.json'))
     .map((f) => json(`catalog/parts/${f}`));
   const basics = json('catalog/basics.json') as Basic[];
-  const library = libraryOf(basics, createCatalog(files, { minReviews: 0 }).entries());
-  // The examples are built with the parts a person has checked too, as in the app (src/data.ts).
+  // Only the parts the app may use have a page, and the examples are built with them (src/data.ts).
   const catalog = createCatalog(files, { minReviews: 2 });
+  const library = libraryOf(basics, catalog.entries());
 
   const examples: ExamplePage[] = [];
   for (const e of EXAMPLES) {

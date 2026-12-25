@@ -428,6 +428,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .ask .btn { display: flex; align-items: center; justify-content: center; gap: 8px; flex: 1; padding: 10px; }
 /* What the reading asks besides the parts, one at a time: one line, the answers as small pills. */
 .asks-line { font-size: 16px; font-weight: 600; line-height: 1.35; color: var(--text); overflow-wrap: anywhere; }
+.asks-more { display: block; margin-top: 2px; font-size: 14px; font-weight: 400; color: var(--text-2); }
 .asks-pills { display: flex; flex-wrap: wrap; gap: 8px; }
 .asks-pills button { min-width: 64px; padding: 7px 16px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--card); color: var(--text); font-size: 15px; font-weight: 600; }
 .asks-pills button:hover, .asks-pills button[aria-pressed='true'] { border-color: var(--accent); }
@@ -525,6 +526,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .tile > span { min-width: 0; hyphens: auto; overflow-wrap: break-word; }
 /* In search results, what it is goes under the name. */
 .tile small { display: block; margin-top: 1px; font-size: 12px; line-height: 1.25; color: var(--text-2); }
+.tile-pic { display: grid; flex: none; place-items: center; }
 .tile .sch.part-icon { width: 32px; height: 30px; }
 .sch.part-icon { flex: none; width: 40px; height: 38px; }
 .btn.small { padding: 6px 12px; font-size: 13px; flex: none; }
@@ -558,7 +560,7 @@ html:has(.app[data-page]) { overflow-y: scroll; }
   .main.check:not(.drawing):has(.ask, .editor:not(.add-part)) .sheets :is(.sch, .photo-view svg) { height: 100%; max-height: none; }
   /* While a part is asked about or changed there is one thing to do: the tools wait until that is
      done, and one zoom button goes the other way from how it is now. */
-  .main.check:not(.drawing):has(.ask, .editor:not(.add-part)) .edit-tools, .main.check:has(.ask) .undo { display: none; }
+  .main.check:not(.drawing):has(.ask, .editor:not(.add-part)) .edit-tools, .main.check:not(.drawing):has(.ask) .undo { display: none; }
   .main.check:not(.drawing):has(.ask, .editor:not(.add-part)) .sch[data-zoomed] ~ .sch-zoom button[aria-label] { display: none; }
   .sch-skip { display: block; min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--text-2); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
   .ask, .ask-done, .editor { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; padding: 12px var(--side) calc(12px + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px -12px rgba(22, 25, 29, 0.35); }
@@ -1141,12 +1143,13 @@ a.cat-card { color: inherit; text-decoration: none; }
   .stage-link { height: 50px; background-size: 2px 100%; }
   .stage-link svg { width: 34px; height: 34px; padding: 7px; transform: rotate(90deg); }
   .sheet, .stage-board { width: 100%; }
-  .sheet { height: 304px; }
+  .sheet { height: 346px; }
   .stage-board { height: 190px; }
   /* The board is too low here for a caption; the lit part on the paper tells the step. */
   .stage-step { display: none; }
   .sheet-drawing { padding: 12px 14px 0; }
   .sheet-actions { padding: 9px 14px 12px; gap: 2px 14px; }
+  .sheet-go.sheet-connect { margin: 8px 0 2px; }
   .gallery h1, .how h2 { font-size: 28px; }
   .how { margin: 20px 0 64px; }
   .how-steps { --gap: 22px; grid-template-columns: minmax(0, 1fr); margin-top: 22px; }
@@ -1488,7 +1491,8 @@ html:has(.menu[open]) { overflow: hidden; }
 
   /* A step is one screen: what to do with a picture of the part, where it goes, then the buttons. */
   .main:is(.build, .check) .share { display: none; }
-  .main.build .views { top: 10px; bottom: auto; left: 10px; }
+  /* A module's names are all under it, where the buttons would cover them. */
+  .main.build .views, .part-stage.of-module .views { top: 10px; bottom: auto; left: 10px; }
   /* Away from the thumb on Next. */
   .main.build .fast { top: 10px; bottom: auto; right: 10px; width: 46px; height: 46px; }
   /* How much of the board's picture they cover, for the camera. */
@@ -1566,6 +1570,7 @@ html:has(.menu[open]) { overflow: hidden; }
   .drawing .sch-zoom { bottom: 24px; }
   .drawing .step-panel { position: absolute; inset: auto 0 0; z-index: 2; min-height: var(--card-height); max-height: 72%; padding: 14px var(--side) calc(10px + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px -12px rgba(22, 25, 29, 0.35); overflow-y: auto; }
   .drawing .check-head { display: none; }
+  .drawing .ask { position: static; padding: 12px; border-radius: 12px; box-shadow: none; }
   .drawing .editor:not(.add-part) { position: static; max-height: none; padding: 0; border: 0; box-shadow: none; overflow: visible; }
   .main.check.drawing .actions { position: sticky; bottom: 0; margin-top: auto; padding: 0; background: var(--card); }
   .drawing .add-part { position: fixed; z-index: 6; padding: 12px var(--side) calc(12px + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; background: var(--card); }
@@ -1705,4 +1710,240 @@ html:has(.menu[open]) { overflow: hidden; }
   .logo-lit .led-aura { opacity: 0.28; }
   .logo-lit .led-spec { stroke-opacity: 0.92; }
   .logo-lit .led-ray { stroke-dashoffset: -18.5; opacity: 1; }
+}
+
+/* The Connect screen (connect/): what the student has on a shelf at the left, the board with its modules and
+   their wires on the bench beside it, and the same wires as a table under that. */
+.cn { flex: 1; width: 100%; max-width: 1440px; margin: 0 auto; padding: 14px var(--side) 40px; }
+.cn-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 470px); align-items: end; gap: 12px 32px; margin-bottom: 16px; }
+.cn-head h1 { margin: 0; font-size: 34px; line-height: 1.05; letter-spacing: -0.035em; font-weight: 800; }
+.cn-head p { margin: 6px 0 0; font-size: 16px; color: var(--text-2); }
+.cn-type { display: flex; gap: 8px; }
+.cn-type .search { flex: 1; min-width: 0; }
+.cn-type .btn { flex: none; min-width: 72px; padding: 0 18px; }
+.cn-type .btn:disabled { opacity: 1; border-color: var(--line); background: var(--soft); color: var(--text-2); }
+.cn-left { position: relative; grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; padding: 12px 44px 12px 14px; border-radius: 12px; background: var(--accent-soft); font-size: 15px; }
+.cn-left p { margin: 0; color: var(--text); }
+.cn-left .asks-pills { align-items: center; }
+.cn-left .asks-pills > span { margin-right: 4px; overflow-wrap: anywhere; }
+.cn-left .asks-pills button { min-width: 0; padding: 5px 13px; font-size: 14px; }
+.cn-off { position: absolute; top: 6px; right: 6px; z-index: 1; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-2); }
+.cn-off:hover { background: var(--soft); color: var(--text); }
+.cn-left .cn-off { top: 9px; right: 9px; }
+.cn-body { display: grid; grid-template-columns: 318px minmax(0, 1fr); gap: 14px; align-items: start; }
+
+.cn-shelf { position: sticky; top: calc(var(--top-h) + 10px); height: calc(100vh - var(--top-h) - 24px); padding: 14px 12px 16px 14px; overflow-y: auto; scrollbar-width: thin; }
+.cn-shelf h2 { margin: 0 0 8px; font-size: 16px; line-height: 1.3; font-weight: 700; }
+.cn-shelf section + section { margin-top: 18px; }
+.cn-none { margin: 0 0 12px; font-size: 14px; color: var(--text-2); }
+.cn-kinds { display: none; }
+.cn-kind + .cn-kind { margin-top: 12px; }
+.cn-kind h3 { margin: 0 0 6px; font-size: 13px; line-height: 1.3; font-weight: 600; color: var(--text-2); }
+.cn-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.cn-tile-box { position: relative; display: grid; }
+.cn-tile { position: relative; display: flex; flex-direction: column; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text); text-align: center; overflow: hidden; box-shadow: 0 0 0 1px transparent; transition: border-color 0.2s, box-shadow 0.2s; }
+.cn-tile:is(:hover, [data-on], [aria-pressed='true']) { border-color: var(--accent); }
+.cn-tile:is([data-on], [aria-pressed='true']) { box-shadow: 0 0 0 1px var(--accent); }
+.cn-pic { display: block; width: 100%; aspect-ratio: 10 / 7; background: var(--stage); }
+.cn-pic img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.cn-tile:active .cn-pic img { transform: scale(0.96); }
+.cn-tile-name { display: grid; place-items: center; flex: 1; min-height: 36px; padding: 3px 4px 5px; font-size: 12.5px; line-height: 1.2; font-weight: 600; overflow-wrap: anywhere; }
+.cn-tile:is([data-on], [aria-pressed='true']) .cn-tile-name { background: var(--accent-soft); color: var(--accent-text); }
+.cn-tick { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
+.cn-count { position: absolute; top: 4px; right: 4px; display: flex; align-items: center; gap: 5px; height: 22px; padding: 0 7px; border: 0; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 12.5px; line-height: 1; }
+.cn-count::after { content: ''; position: absolute; inset: -6px -6px -10px -10px; }
+
+.cn-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.cn-stage { position: relative; overflow: hidden; background: radial-gradient(circle, var(--dot) 1px, transparent 1.3px) 9px 9px / 18px 18px, var(--card); }
+.cn-bench { position: relative; display: flex; flex-direction: column; min-height: 440px; }
+.cn-bench[data-wide] { display: grid; grid-template-columns: 196px minmax(0, 1fr) 196px; align-items: center; min-height: 500px; padding: 12px; }
+.cn-side { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 10px; }
+.cn-middle { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-width: 0; padding: 84px calc(66px + var(--right, 0px)) 84px calc(66px + var(--left, 0px)); }
+.cn-board { position: relative; width: 100%; filter: drop-shadow(0 1px 1px rgba(22, 25, 29, 0.12)) drop-shadow(0 12px 16px rgba(22, 25, 29, 0.16)); }
+.cn-board img, .cn-board-plain { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.cn-board-plain rect { fill: var(--soft); }
+.cn-board-plain circle { fill: var(--faint); }
+.cn-board-plain[data-gone] { visibility: hidden; }
+.cn-hint { position: absolute; bottom: 26px; margin: 0; padding: 5px 14px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-size: 14px; font-weight: 600; }
+.cn-empty { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.cn-art { width: min(420px, 78vw); overflow: visible; }
+.cn-art-part { fill: var(--card); stroke: var(--text); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cn-art-wire { fill: none; stroke-width: 3; stroke-linecap: round; }
+.cn-empty strong { font-size: 20px; line-height: 1.3; text-wrap: balance; }
+.cn-empty > div { display: flex; gap: 8px; }
+.cn-empty .btn { flex: none; min-width: 108px; }
+.cn-over { flex: none !important; align-self: center; height: 36px; margin-left: auto; padding: 0 12px !important; border: 0; background: none; color: var(--text-2); font-size: 14px; font-weight: 400 !important; text-decoration: underline; text-underline-offset: 3px; }
+.cn-over:hover { color: var(--text); }
+.cn-title .cn-over { display: none; }
+
+.cn-mod { position: relative; padding: 7px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: 0 6px 14px -10px rgba(22, 25, 29, 0.3); transition: border-color 0.15s, box-shadow 0.15s; }
+.cn-mod[data-lit] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 6px 14px -10px rgba(22, 25, 29, 0.3); }
+.cn-mod[data-out] { border-color: var(--warn-line); background: var(--warn-soft); }
+.cn-mod .cn-off { top: 3px; left: 3px; right: auto; }
+.cn-mod[data-side='right'] .cn-off { left: auto; right: 3px; }
+.cn-mod-body { display: flex; align-items: center; gap: 6px; }
+.cn-mod[data-side='right'] .cn-mod-body { flex-direction: row-reverse; }
+.cn-mod-pic { display: flex; flex: 1; flex-direction: column; align-items: center; min-width: 0; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--text); }
+.cn-mod-pic img { display: block; width: 100%; max-width: 118px; height: auto; aspect-ratio: 10 / 7; object-fit: contain; }
+.cn-mod-name { font-size: 12.5px; line-height: 1.2; font-weight: 700; text-align: center; overflow-wrap: anywhere; }
+.cn small { font-size: 0.88em; font-weight: 500; color: var(--text-2); }
+.cn-chips { display: flex; flex: none; flex-direction: column; align-items: stretch; gap: 3px; }
+/* Each label with a mark in the colour of its wire at the side the wire leaves it. */
+.cn-chip { display: flex; align-items: center; justify-content: flex-end; height: 21px; padding: 0 7px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--card); font: 600 11.5px/1 var(--mono); white-space: nowrap; }
+.cn-mod[data-side='left'] .cn-chip { border-right: 4px solid var(--wire); }
+.cn-mod[data-side='right'] .cn-chip { justify-content: flex-start; border-left: 4px solid var(--wire); }
+.cn-chip[data-place] { background: var(--bg); }
+.cn-chip:not([data-place]) + .cn-chip[data-place] { margin-top: 5px; }
+/* Room for a resistor from one wire to the next. */
+.cn-mod[data-split] .cn-chips { gap: 13px; }
+.cn-ask { display: flex; flex-direction: column; gap: 6px; margin-top: 7px; padding: 9px; border-radius: 9px; background: var(--accent-soft); font-size: 13px; line-height: 1.3; }
+.cn-ask[data-other] { background: var(--warn-soft); color: var(--warn-text); }
+.cn-ask > span { color: var(--text-2); }
+.cn-ask .asks-pills { gap: 5px; }
+.cn-ask .asks-pills button { min-width: 0; padding: 5px 10px; font-size: 12.5px; }
+
+.cn-wires { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.cn-wire { transition: opacity 0.18s; }
+.cn-wire[data-dim] { opacity: 0.16; }
+.cn-wire > path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.cn-wire-edge { stroke: var(--card); stroke-width: 6.5; }
+.cn-wire-rim { stroke: var(--rim); stroke-width: 5; }
+.cn-wire-line { stroke-width: 3.4; }
+.cn-wire circle { stroke: var(--card); stroke-width: 1.5; }
+/* Its bands have a colour of their own. */
+.cn-resistor rect:not([fill]) { fill: #efe0bd; stroke: #a88f5c; stroke-width: 0.8; }
+.cn-resistor path { stroke: #9aa0a6; stroke-width: 1.8; }
+.cn-resistor .cn-resistor-gap.cn-resistor-gap { fill: var(--card); stroke: none; }
+.cn-wire.cn-resistors > path { animation: none; }
+.cn-marks { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.cn-marks > * { pointer-events: auto; position: absolute; translate: -50% -50%; }
+.cn-mark { height: 16px; padding: 0; border: 0; border-radius: 4px; background: var(--card); color: var(--text); box-shadow: 0 0 0 1px var(--line-2), 0 1px 3px rgba(22, 25, 29, 0.3); font-size: 11px; line-height: 16px; font-weight: 700; text-align: center; transition: opacity 0.18s; }
+.cn-mark:hover, .cn-mark[aria-expanded='true'] { background: var(--accent); color: var(--on-accent); }
+.cn-mark[data-dim] { opacity: 0.35; }
+.cn-mark::after { content: ''; position: absolute; inset: -6px -3px; }
+.cn-free { width: 12px; height: 12px; padding: 0; border: 2px solid var(--accent); border-radius: 50%; background: var(--accent-soft); box-shadow: 0 0 0 2px var(--card); }
+.cn-free:hover { background: var(--accent); }
+.cn-free::after { content: ''; position: absolute; inset: -8px -1px; }
+.cn-pop { position: absolute; z-index: 3; translate: -50% -50%; width: min(272px, calc(100% - 24px)); padding: 11px 13px 13px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: 0 14px 34px -10px rgba(22, 25, 29, 0.45); }
+.cn-pop:focus { outline: none; }
+.cn-pop-head { display: flex; align-items: center; gap: 8px; padding-right: 26px; font-size: 15px; }
+.cn-pop-head i, .cn-line i { flex: none; width: 14px; height: 5px; border-radius: 3px; box-shadow: 0 0 0 1px var(--rim); }
+.cn-pin { display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.4; }
+.cn-pin p { margin: 0; color: var(--text-2); }
+.cn-pop .cn-pin { margin-top: 5px; }
+.cn-pin-move { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+.cn-pins { display: flex; flex-wrap: wrap; gap: 5px; }
+.cn-pins button { min-width: 34px; height: 30px; padding: 0 7px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--card); color: var(--text); font-size: 13px; font-weight: 600; }
+.cn-pins button:hover { border-color: var(--accent); background: var(--accent-soft); }
+
+.cn-actions { display: flex; align-items: stretch; gap: 8px; }
+.cn-actions > .btn { flex: 0 1 190px; padding: 10px 18px; font-weight: 600; }
+.cn-actions > .btn.next { flex: 0 1 260px; }
+.cn-actions .share-button:disabled { color: var(--off); }
+.cn-actions .share-button:disabled svg { color: inherit; }
+@media (min-width: 901px) { .cn-actions.check-actions .share { position: relative; top: 0; right: 0; max-width: none; } .cn-actions.check-actions .share-panel { left: 0; right: auto; max-width: none; } }
+.cn-actions .field-error { align-self: center; margin: 0; font-size: 14px; }
+.cn-can { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 14px; }
+.cn-can .btn { font-weight: 600; }
+.cn-can .btn:hover { border-color: var(--accent); }
+.cn-table { display: grid; grid-template-columns: repeat(auto-fill, minmax(248px, 1fr)); gap: 12px; align-items: start; }
+.cn-group { min-width: 0; padding: 10px 12px 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.cn-group h3 { display: flex; align-items: center; gap: 9px; min-height: 34px; margin: 0 0 4px; font-size: 15px; line-height: 1.25; font-weight: 700; }
+.cn-group h3 > span:nth-of-type(2), .cn-code h3 > span { flex: 1; min-width: 0; }
+.cn-group-pic { flex: none; width: 46px; height: 33px; border-radius: 7px; background: var(--stage); overflow: hidden; }
+.cn-group-pic img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.cn-change { flex: none; padding: 4px 0; border: 0; background: none; color: var(--text-2); font-size: 13px; font-weight: 400; text-decoration: underline; text-underline-offset: 3px; }
+.cn-change:hover { color: var(--accent); }
+.cn-group ul { list-style: none; margin: 0; padding: 0; }
+.cn-group li + li { border-top: 1px solid var(--line); }
+.cn-line { display: grid; grid-template-columns: 14px minmax(0, 1fr) 18px minmax(0, 1fr) 12px; align-items: center; gap: 9px; width: 100%; min-height: 34px; padding: 4px 2px; border: 0; border-radius: 6px; background: none; color: var(--text); font-size: 14px; text-align: left; }
+.cn-line span, .cn-line strong { min-width: 0; overflow-wrap: anywhere; }
+button.cn-line:hover strong { color: var(--accent); }
+.cn-arrow { color: var(--faint); }
+.cn-more { color: var(--faint); transition: rotate 0.15s; }
+[data-open] .cn-more { rotate: 180deg; }
+.cn-group li .cn-pin { padding: 2px 2px 11px 25px; }
+.cn-extra + .cn-extra { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.cn-extra p { margin: 1px 0 2px; font-size: 14px; line-height: 1.4; color: var(--text-2); }
+.cn-code { grid-column: span 1; }
+.cn-code pre { margin: 0 0 4px; padding: 10px 12px; border-radius: 9px; background: var(--bg); font-size: 12.5px; line-height: 1.6; overflow-x: auto; }
+.cn-code p { margin: 0 0 4px; font-size: 13px; color: var(--text-2); }
+@media (prefers-reduced-motion: no-preference) {
+  /* A wire is drawn from its module to the board; its end comes once it is there. */
+  .cn-wire > path { animation: cn-draw 0.55s calc(var(--n) * 45ms) cubic-bezier(0.4, 0, 0.2, 1) backwards; }
+  .cn-wire circle, .cn-resistors { animation: cn-in 0.18s calc(var(--n) * 45ms + 0.5s) backwards; }
+  .cn-mark { animation: cn-in 0.2s 0.35s backwards; }
+  .cn-mod { animation: cn-mod 0.26s cubic-bezier(0.2, 0.85, 0.25, 1); }
+  .cn-board img { animation: cn-in 0.25s; }
+  .cn-art-wire { animation: cn-art 5s ease-in-out infinite both; }
+  .cn-free { animation: cn-free 1.4s ease-in-out infinite; }
+}
+@keyframes cn-draw { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
+@keyframes cn-art { 0% { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; } 4% { opacity: 1; } 18%, 88% { stroke-dasharray: 1; stroke-dashoffset: 0; opacity: 1; } 96%, 100% { stroke-dasharray: 1; stroke-dashoffset: 0; opacity: 0; } }
+@keyframes cn-in { from { opacity: 0; } }
+@keyframes cn-mod { from { opacity: 0; } }
+@keyframes cn-free { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent); } }
+.part-connect { display: inline-flex; align-items: center; justify-content: center; flex: none !important; align-self: flex-start; gap: 9px; }
+/* The second way in, beside the photo. */
+.sheet-go.sheet-connect { padding: 9px 18px; border: 2px solid var(--accent); background: var(--card); color: var(--accent-text); }
+
+/* No room beside the board: it is on top, with the modules in a row to swipe under it. */
+.cn-bench:not([data-wide]) { min-height: 330px; }
+.cn-bench:not([data-wide]) .cn-middle { flex: 1; padding: 52px 40px calc(64px + var(--under, 0px)); }
+.cn-bench:not([data-wide]) .cn-row { position: relative; z-index: 1; display: flex; align-items: flex-start; gap: 10px; padding: 0 var(--side) 14px; overflow-x: auto; scrollbar-width: none; }
+.cn-bench:not([data-wide]) .cn-row::before, .cn-bench:not([data-wide]) .cn-row::after { content: ''; flex: 1 0 0; }
+.cn-bench:not([data-wide]) .cn-mod { flex: none; min-width: 156px; }
+.cn-bench:not([data-wide]) .cn-mod-name { min-height: 30px; padding: 0 30px; align-content: center; }
+.cn-bench:not([data-wide]) .cn-mod-body { flex-direction: column-reverse; gap: 5px; }
+.cn-bench:not([data-wide]) .cn-mod .cn-off { top: auto; bottom: 3px; left: auto; right: 3px; width: 34px; height: 34px; }
+.cn-bench:not([data-wide]) .cn-mod-pic img { width: 104px; }
+.cn-bench:not([data-wide]) .cn-chips { flex-direction: row; gap: 3px; }
+.cn-bench:not([data-wide]) .cn-mod[data-split] .cn-chips { gap: 11px; }
+/* Read from the bottom up, as a board prints them. */
+.cn-bench:not([data-wide]) .cn-chip, .cn-bench:not([data-wide]) .cn-mod[data-side] .cn-chip { justify-content: center; writing-mode: vertical-rl; height: auto; min-width: 23px; min-height: 40px; padding: 6px 0; border: 1px solid var(--line-2); border-bottom: 4px solid var(--wire); rotate: 180deg; font-size: 12px; }
+.cn-bench:not([data-wide]) .cn-chip:not([data-place]) + .cn-chip[data-place] { margin: 0 0 0 5px; }
+/* What a pin is, and where else its wire can go: a sheet at the bottom, so that the board stays in sight. */
+.cn-bench:not([data-wide]) .cn-pop { position: fixed; z-index: 6; inset: auto 0 0 !important; translate: none; width: auto; max-height: 56vh; padding: 14px var(--side) calc(16px + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px -12px rgba(22, 25, 29, 0.35); overflow-y: auto; }
+.cn-bench:not([data-wide]) .cn-pop .cn-off { width: 40px; height: 40px; }
+.cn-bench:not([data-wide]) .cn-ask { width: 214px; font-size: 14px; }
+.cn-bench:not([data-wide]) .cn-mod[data-asks] .cn-off { top: 3px; bottom: auto; }
+
+@media (max-width: 1080px) { .cn-body { grid-template-columns: 236px minmax(0, 1fr); } .cn-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px) {
+  .cn { padding: 4px var(--side) calc(84px + env(safe-area-inset-bottom)); }
+  .cn-head { grid-template-columns: minmax(0, 1fr); gap: 10px; margin-bottom: 12px; }
+  .cn-head h1 { font-size: 28px; }
+  .cn-head p { margin-top: 3px; font-size: 15px; }
+  .cn-body { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+  /* The shelf in two rows to swipe. */
+  .cn-shelf { position: static; height: auto; padding: 0; border: 0; background: none; overflow: visible; }
+  .cn-shelf h2 { margin-bottom: 6px; font-size: 15px; }
+  .cn-shelf section + section { position: relative; margin-top: 10px; }
+  .cn-boards, .cn-groups { display: flex; gap: 8px; margin: 0 calc(-1 * var(--side)); padding: 2px var(--side); overflow-x: auto; scrollbar-width: none; }
+  .cn-groups { gap: 18px; scroll-padding-left: var(--side); }
+  .cn-kind { position: relative; flex: none; }
+  .cn-kind + .cn-kind { margin-top: 0; }
+  .cn-kind h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .cn-kind .cn-tiles { display: flex; gap: 8px; }
+  .cn-boards .cn-tile, .cn-tile-box { flex: none; width: 98px; }
+  .cn-boards .cn-tile { width: 98px; }
+  /* Beside the heading, as small as they look and as big as a finger. */
+  .cn-mods-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .cn-mods-head h2 { flex: none; margin: 0; }
+  .cn-kinds { display: flex; flex: 1; flex-wrap: nowrap; justify-content: flex-end; gap: 5px; min-width: 0; }
+  .cn-kinds button { position: relative; min-height: 0; padding: 3px 9px; font-size: 12.5px; }
+  .cn-kinds button::after { content: ''; position: absolute; inset: -9px -2px; }
+  .cn-count { height: 26px; padding: 0 9px; }
+  .cn-stage { margin: 0 calc(-1 * var(--side)); border-width: 1px 0; border-radius: 0; }
+  .cn-title { min-height: 36px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .cn-over { display: none; }
+  .cn-title .cn-over { display: block; }
+  .cn-actions { position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; flex-wrap: wrap; padding: 10px var(--side) calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--card); }
+  .cn-actions > .btn, .cn-actions > .btn.next { flex: 1; padding: 11px; }
+  .cn-actions > .btn.next { flex: 1.6; }
+  .cn-actions .field-error { order: -1; flex-basis: 100%; }
+  .cn-table { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+  .cn-line { min-height: 44px; font-size: 15px; }
+  .cn-pins button { min-width: 44px; height: 44px; font-size: 15px; }
+  .cn-change { padding: 12px 0; }
 }

@@ -1,0 +1,22 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "Rotary encoder on an ESP32, on 3.3 V",
+  "supplies": [],
+  "parts": [
+    { "ref": "U1", "kind": "ic", "part": "ESP32-DEVKITC" },
+    { "ref": "U2", "kind": "ic", "part": "KY-040", "labels": "clk-dt-sw-plus-gnd" }
+  ],
+  "nets": [
+    { "name": "3V3", "pins": ["U1.3V3", "U2.+"] },
+    { "name": "CLK", "pins": ["U2.CLK", "U1.GPIO18"] },
+    { "name": "DT", "pins": ["U2.DT", "U1.GPIO19"] },
+    { "name": "PRESS", "pins": ["U2.SW", "U1.GPIO21"] },
+    { "name": "GND", "pins": ["U2.GND", "U1.GND"] }
+  ],
+  "layout": {
+    "parts": {
+      "U1": { "x": 320, "y": 200 },
+      "U2": { "x": 70, "y": 200 }
+    }
+  }
+}

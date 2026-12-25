@@ -31,6 +31,8 @@ export interface BatteryPower {
   leads: Map<string, string[]>;
   // Battery leads joined only to each other, as two cells in a row are.
   joins: string[][];
+  // The wire each battery leg is on here ("BT1.+"), for those on one that is still there.
+  legs: Map<string, string>;
 }
 
 const netOf = (c: Circuit, pin: string): Net | undefined => c.nets.find((n) => n.pins.includes(pin));
@@ -91,9 +93,11 @@ export function batteryIssues(c: Circuit): Issue[] {
 
 // The circuit with its batteries turned into supplies. A circuit whose batteries can't be (one has
 // no voltage, a leg with no wire) comes back as it is, and the validator says why.
-export function batteryPower(c: Circuit): BatteryPower {
+// `apart`: wires that go straight from a battery to a screw terminal (direct.ts), which are never made one
+// with another of the same voltage.
+export function batteryPower(c: Circuit, apart: ReadonlySet<string> = new Set()): BatteryPower {
   const batteries = c.parts.filter(isBattery);
-  const none = { circuit: c, leads: new Map<string, string[]>(), joins: [] };
+  const none = { circuit: c, leads: new Map<string, string[]>(), joins: [], legs: new Map<string, string>() };
   if (!batteries.length || batteryIssues(c).length) return none;
   const sources = sourcesOf(c);
   if (sources.length < batteries.length || sources.some((s) => s.plus === s.minus)) return none;
@@ -103,6 +107,7 @@ export function batteryPower(c: Circuit): BatteryPower {
   const leadName = (pin: string) => `${pin.slice(0, pin.lastIndexOf('.'))} ${pin.endsWith('+') ? 'plus' : 'minus'}`;
   const joins: string[][] = [];
   const leadsOn = new Map<string, string[]>();
+  const legOn = new Map<string, string>();
   let nets: Net[] = [];
   for (const net of c.nets) {
     const mine = net.pins.filter((p) => legs.has(p));
@@ -113,6 +118,7 @@ export function batteryPower(c: Circuit): BatteryPower {
       continue;
     }
     if (mine.length) leadsOn.set(net.name, mine.map(leadName));
+    for (const leg of mine) legOn.set(leg, net.name);
     nets.push(rest.length === net.pins.length ? net : { ...net, pins: rest });
   }
 
@@ -124,7 +130,7 @@ export function batteryPower(c: Circuit): BatteryPower {
     if (nets.some((n) => n.name === net) && !supplies.some((s) => s.net === net)) supplies.push({ net, volts: v });
   }
   for (const s of [...supplies]) {
-    const first = supplies.find((x) => x.volts === s.volts)!;
+    const first = apart.has(s.net) ? s : supplies.find((x) => x.volts === s.volts && !apart.has(x.net))!;
     if (first === s) continue;
     const into = nets.find((n) => n.name === first.net);
     const from = nets.find((n) => n.name === s.net);
@@ -132,6 +138,7 @@ export function batteryPower(c: Circuit): BatteryPower {
       nets = nets.filter((n) => n !== from).map((n) => (n === into ? { ...n, pins: [...n.pins, ...from.pins] } : n));
     }
     supplies = supplies.filter((x) => x !== s);
+    for (const [leg, net] of legOn) if (net === s.net) legOn.set(leg, first.net);
     const moved = leadsOn.get(s.net);
     if (moved) {
       leadsOn.set(first.net, [...(leadsOn.get(first.net) ?? []), ...moved]);
@@ -147,7 +154,7 @@ export function batteryPower(c: Circuit): BatteryPower {
     return other ? [{ ...t, pin: other }] : [];
   });
   const circuit: Circuit = { ...c, parts: c.parts.filter((p) => !isBattery(p)), nets, supplies, ...(terminals ? { terminals } : {}) };
-  return { circuit, leads: leadsOn, joins };
+  return { circuit, leads: leadsOn, joins, legs: legOn };
 }
 
 // On most drawings with one battery and a ground symbol, the ground symbol is the battery's minus,

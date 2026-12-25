@@ -1,0 +1,105 @@
+{
+  "id": "LCD1602-I2C",
+  "kind": "ic",
+  "description": "LCD with 2 lines of 16 characters and an I2C adapter on its back",
+  "manufacturer": "several makers",
+  "partNumber": "LCD 1602 with I2C",
+  "printedAs": ["LCD1602 I2C", "1602 I2C", "I2C LCD", "LCD I2C"],
+  "note": "In your program, its address is mostly 0x27 or 0x3F.",
+  "family": "module",
+  "module": {
+    "does": "Shows two lines of 16 characters.",
+    "words": "lcd screen text display character characters letters 1602 16x2 backpack adapter pcf8574 i2c iic liquidcrystal",
+    "tell": ["The labels are on the small board on its back."],
+    "connect": [["SDA", "SCL"]],
+    "addresses": ["0x27", "0x3F"],
+    "facts": "seller-guide",
+    "sets": [
+      {
+        "labels": { "GND": "GND", "VCC": "VCC", "SDA": "SDA", "SCL": "SCL" },
+        "seen": [
+          {
+            "by": "ProtoSupplies",
+            "url": "https://protosupplies.com/product/lcd-i2c-interface-adapter/",
+            "seen": "The black adapter by itself, its front at an angle: GND, VCC, SDA and SCL, all four readable"
+          },
+          {
+            "by": "ShillehTek",
+            "url": "https://shillehtek.com/products/pcf8574-i2c-serial-interface-adapter-module-for-1602-2004-lcd",
+            "seen": "The black adapter by itself, marked MH, its front: the same four labels readable"
+          },
+          {
+            "by": "Robocraze",
+            "url": "https://robocraze.com/products/16x2-lcd-i2c-interface-adapter",
+            "seen": "The adapter by itself, front and back: the same four labels readable on the front, none on the back"
+          },
+          {
+            "by": "Random Nerd Tutorials",
+            "url": "https://randomnerdtutorials.com/esp32-esp8266-i2c-lcd-arduino-ide/",
+            "seen": "The adapter soldered to the back of an LCD: the same four labels readable"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 4,
+    "board": {
+      "across": 36,
+      "deep": 80,
+      "colour": "green",
+      "header": "behind",
+      "row": 10.6,
+      "hidden": true,
+      "holes": [
+        { "x": 2.5, "y": 2.5, "across": 2.9, "ring": "metal" },
+        { "x": 33.5, "y": 2.5, "across": 2.9, "ring": "metal" },
+        { "x": 2.5, "y": 77.5, "across": 2.9, "ring": "metal" },
+        { "x": 33.5, "y": 77.5, "across": 2.9, "ring": "metal" }
+      ],
+      "print": [
+        { "draw": "pads", "x": 2.6, "y": 52.9, "across": 1.7, "deep": 39.8, "count": 16 }
+      ],
+      "holds": [
+        { "shape": "lcd", "x": 19.4, "y": 40, "across": 25, "deep": 71.2, "high": 7, "cells": [16, 2] },
+        { "shape": "box", "x": 2.6, "y": 52.9, "across": 2.5, "deep": 40.6, "high": 2.5, "tone": "dark", "under": true },
+        { "shape": "board", "x": 10.6, "y": 59, "across": 19, "deep": 42, "high": 1.6, "from": 2.5, "tone": "dark", "under": true },
+        { "shape": "trimmer", "x": 11.6, "y": 68, "across": 6.6, "deep": 6.6, "high": 4.8, "tone": "blue", "dial": "white", "from": 4.1, "under": true },
+        { "shape": "chip", "x": 11.6, "y": 56, "across": 10.3, "deep": 7.5, "high": 2.4, "from": 4.1, "legs": 16, "under": true }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "GND", "type": "ground", "labels": ["GND"] },
+    { "name": "VCC", "type": "supply", "labels": ["VCC"] },
+    { "name": "SDA", "type": "input-output", "i2c": "data", "drive": "supply", "labels": ["SDA"] },
+    { "name": "SCL", "type": "input", "i2c": "clock", "drive": "supply", "labels": ["SCL"] }
+  ],
+  "limits": {
+    "supplyVolts": { "max": 5 }
+  },
+  "source": {
+    "title": "LCD I2C interface adapter",
+    "document": "ProtoSupplies' page on the adapter it sells",
+    "revision": "web page, read 24 December 2026",
+    "url": "https://protosupplies.com/product/lcd-i2c-interface-adapter/",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "GND = ground, VCC = supply, SDA = data, SCL = clock. The labels are on the adapter, on the side with its parts; the LCD itself has none for these four. LED, POWER, A0, A1 and A2, also printed on the adapter, are not pins to wire here. The 16 pins between the adapter and the LCD have no names",
+    "needsReference": "SDA and SCL are all it needs besides power. Its address is 0x27 or 0x3F by the version of its chip (both readings)",
+    "limitsReference": "Every page read allows 5 V. ProtoSupplies gives 2.5 to 6 V for the adapter and says it also works at 3.3 V, Keyestudio 5 V alone, and so do Robocraze and Last Minute Engineers. They do not agree on the least, so only the most is given. SDA and SCL are pulled up to VCC on the adapter (ProtoSupplies' own schematic of it, in the first reading alone), so on a 3.3 V board they must not be at 5 V. ProtoSupplies says only some LCDs work at 3.3 V. The address is 0x27 or 0x3F by the version of its chip, so none is said",
+    "packageReference": "ProtoSupplies' page on the adapter gives 42 x 19 mm. No source read gives the size of the LCD: about 36 x 80 mm, the parts on both and their heights are estimated. The pins stick out at the end of the LCD where the adapter has them"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read once: every label on the photos named in module, enlarged where needed, and the supply, the pull-ups and the address in the text of the guides."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read again from photos and pages by another AI model that had not seen the first reading. GND, VCC, SDA and SCL were the same on all four publishers named in module. Every page that names a supply allows 5 V, and they do not agree on the least, so only the most is given."
+    }
+  ]
+}

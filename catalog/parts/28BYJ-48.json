@@ -1,0 +1,82 @@
+{
+  "id": "28BYJ-48",
+  "kind": "ic",
+  "description": "Small 5 V stepper motor, 28BYJ-48",
+  "manufacturer": "several makers",
+  "partNumber": "28BYJ-48",
+  "printedAs": ["28BYJ48"],
+  "note": "It goes with a ULN2003 driver board.",
+  "family": "module",
+  "module": {
+    "does": "Turns in small, exact steps.",
+    "words": "stepper motor step uln2003 robot",
+    "facts": "web-guide",
+    "fits": "28byj-48",
+    "sets": [
+      {
+        "labels": {},
+        "seen": [
+          {
+            "by": "ProtoSupplies",
+            "url": "https://protosupplies.com/product/stepper-motor-with-uln2003a-driver-board/",
+            "seen": "The motor: five wires, blue, pink, yellow, orange and red, in one white plug"
+          },
+          {
+            "by": "Last Minute Engineers",
+            "url": "https://lastminuteengineers.com/28byj48-stepper-motor-arduino-tutorial/",
+            "seen": "The motor: the same five wires in one white plug"
+          },
+          {
+            "by": "ShillehTek",
+            "url": "https://shillehtek.com/products/shillehtek-5v-4-phase-stepper-motor-with-uln2003-driver",
+            "seen": "The motor: the same five wires in one white plug"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 5,
+    "board": {
+      "across": 42,
+      "deep": 30,
+      "header": "none",
+      "bare": true,
+      "wires": { "x": 21, "y": 29.4, "high": 2 },
+      "holds": [
+        { "shape": "stepper", "x": 21, "y": 14.2, "across": 28, "high": 28.5 }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "blue", "type": "terminal", "end": "plug", "slot": 1 },
+    { "name": "pink", "type": "terminal", "end": "plug", "slot": 2 },
+    { "name": "yellow", "type": "terminal", "end": "plug", "slot": 3 },
+    { "name": "orange", "type": "terminal", "end": "plug", "slot": 4 },
+    { "name": "red", "type": "terminal", "end": "plug", "slot": 5 }
+  ],
+  "limits": { "supplyVolts": { "min": 5, "max": 5 } },
+  "source": {
+    "title": "Control 28BYJ-48 Stepper Motor with ULN2003 Driver & Arduino",
+    "document": "Last Minute Engineers' guide to the motor and its board",
+    "revision": "web page, read 24 December 2026",
+    "url": "https://lastminuteengineers.com/28byj48-stepper-motor-arduino-tutorial/",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "Five wires in one white plug, which goes into the socket of its board one way only (ProtoSupplies). Red is the supply they share (Last Minute Engineers, Components101). The order of the five in the plug is not checked: the plug goes in as a whole, and no step names one of them",
+    "limitsReference": "5 V on every page: Last Minute Engineers, ProtoSupplies, Components101, Keyestudio, ShillehTek and QuartzComponents. About 240 mA, drawn while it stands still too (Last Minute Engineers, ProtoSupplies)",
+    "packageReference": "ProtoSupplies' page on the motor gives 28 mm across, 42 mm with its ears, 20 mm high and a shaft 5 mm across, 3 mm where it is flat, and 8 mm long. The rest by its photos"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read once: the wires and the plug on the photos named in module, and the voltage and the current in the text of the guides."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. The five colours in one white plug were the same on all three publishers named in module, and 5 V on every page."
+    }
+  ]
+}

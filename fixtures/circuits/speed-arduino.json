@@ -1,0 +1,20 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "Speed sensor on D2",
+  "supplies": [],
+  "parts": [
+    { "ref": "U1", "kind": "ic", "part": "ARDUINO-UNO" },
+    { "ref": "U2", "kind": "ic", "part": "SPEED-SENSOR", "labels": "5v-gnd-out" }
+  ],
+  "nets": [
+    { "name": "5V", "pins": ["U1.5V", "U2.5V"] },
+    { "name": "OUT", "pins": ["U1.D2", "U2.OUT"] },
+    { "name": "GND", "pins": ["U1.GND", "U2.GND"] }
+  ],
+  "layout": {
+    "parts": {
+      "U1": { "x": 200, "y": 300 },
+      "U2": { "x": 520, "y": 300 }
+    }
+  }
+}

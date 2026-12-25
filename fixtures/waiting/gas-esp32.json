@@ -1,0 +1,25 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "Gas sensor on an ESP32, AO through a divider",
+  "supplies": [],
+  "parts": [
+    { "ref": "U1", "kind": "ic", "part": "ESP32-DEVKITC" },
+    { "ref": "U2", "kind": "ic", "part": "MQ-2", "labels": "vcc-gnd-do-ao" },
+    { "ref": "R1", "kind": "resistor", "value": "1k" },
+    { "ref": "R2", "kind": "resistor", "value": "2k" }
+  ],
+  "nets": [
+    { "name": "5V", "pins": ["U1.5V", "U2.VCC"] },
+    { "name": "GAS", "pins": ["U2.AO", "R1.1"] },
+    { "name": "GAS_3V3", "pins": ["R1.2", "R2.1", "U1.GPIO34"] },
+    { "name": "GND", "pins": ["U2.GND", "R2.2", "U1.GND"] }
+  ],
+  "layout": {
+    "parts": {
+      "U1": { "x": 320, "y": 200 },
+      "U2": { "x": 70, "y": 200 },
+      "R1": { "x": 170, "y": 120 },
+      "R2": { "x": 220, "y": 200, "rot": 90 }
+    }
+  }
+}

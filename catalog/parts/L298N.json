@@ -1,0 +1,132 @@
+{
+  "id": "L298N",
+  "kind": "ic",
+  "description": "Motor driver for two motors, red L298N board",
+  "manufacturer": "several makers",
+  "partNumber": "L298N",
+  "printedAs": ["L298N module", "L298N motor driver", "HW-095"],
+  "note": "Motors get about 2 V less than it does.",
+  "family": "module",
+  "module": {
+    "does": "Drives two motors from a supply of their own.",
+    "words": "motor driver h-bridge bridge dual dc stepper robot car wheel controller",
+    "tell": ["Its power labels are on the underside.", "The 5 V jumper is not the one on ENA or ENB.", "Its metal fins can get hot."],
+    "look": "Look on the underside.",
+    "connect": [["IN1", "IN2", "IN3", "IN4"]],
+    "facts": "web-guide",
+    "others": true,
+    "drop": 2,
+    "sets": [
+      {
+        "id": "plus12v-gnd-plus5v",
+        "labels": {
+          "OUT1": "OUT1", "OUT2": "OUT2", "+12V": "+12V", "GND": "GND", "+5V": "+5V",
+          "ENA": "ENA", "IN1": "IN1", "IN2": "IN2", "IN3": "IN3", "IN4": "IN4", "ENB": "ENB",
+          "OUT3": "OUT3", "OUT4": "OUT4"
+        },
+        "shows": ["+12V", "GND", "+5V"],
+        "seen": [
+          {
+            "by": "Envistia Mall",
+            "url": "https://envistiamall.com/products/dual-h-bridge-l298n-pwm-stepper-motor-drive-controller-module",
+            "seen": "A red board, both sides. The underside: +12V, GND, +5V and OUT1 to OUT4. The top: OUT1 to OUT4, IN1 to IN4, ENA and ENB with a jumper on each, and nothing by the power terminals"
+          },
+          {
+            "by": "QuartzComponents",
+            "url": "https://quartzcomponents.com/products/l298n-2a-based-motor-driver-module",
+            "seen": "A red board marked HW-095, both sides. The underside: +12V, GND, +5V and OUT1 to OUT4. The top: IN1 to IN4, ENA and ENB with a jumper on each, and nothing by the power terminals"
+          }
+        ]
+      }
+    ],
+    "jumpers": [
+      {
+        "id": "5v",
+        "name": "5 V",
+        "places": [
+          { "id": "on", "says": "In place", "pins": { "+12V": { "takes": { "min": 7, "max": 12 } }, "+5V": { "type": "output", "volts": 5 } } },
+          { "id": "off", "says": "Taken off", "pins": { "+12V": { "takes": { "min": 7, "max": 30 } }, "+5V": { "type": "supply", "takes": { "min": 5, "max": 5 } } } }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 13,
+    "board": {
+      "across": 43,
+      "deep": 43,
+      "colour": "red",
+      "header": "angled",
+      "row": 31.5,
+      "holes": [
+        { "x": 3, "y": 3, "across": 3, "ring": "metal" },
+        { "x": 40, "y": 3, "across": 3, "ring": "metal" },
+        { "x": 3, "y": 40, "across": 3, "ring": "metal" },
+        { "x": 40, "y": 40, "across": 3, "ring": "metal" }
+      ],
+      "print": [
+        { "draw": "text", "text": "L298N", "x": 31.5, "y": 34.4, "size": 1.6 },
+        { "draw": "frame", "x": 5.4, "y": 10.7, "across": 5.6, "deep": 10 },
+        { "draw": "frame", "x": 37.6, "y": 10.7, "across": 5.6, "deep": 10 }
+      ],
+      "holds": [
+        { "shape": "terminals", "x": 4, "y": 21.4, "across": 7.6, "deep": 10.2, "high": 10, "tone": "blue", "faces": "left", "pins": ["OUT1", "OUT2"] },
+        { "shape": "terminals", "x": 39, "y": 21.4, "across": 7.6, "deep": 10.2, "high": 10, "tone": "blue", "faces": "right", "pins": ["OUT3", "OUT4"] },
+        { "shape": "terminals", "x": 13.5, "y": 38.8, "across": 15.2, "deep": 7.6, "high": 10, "tone": "blue", "faces": "near", "hidden": true, "pins": ["+12V", "GND", "+5V"] },
+        { "shape": "heatsink", "x": 21.5, "y": 8.4, "across": 23, "deep": 15.6, "high": 25 },
+        { "shape": "power", "x": 21.5, "y": 18.6, "across": 19, "deep": 4.6, "high": 18, "legs": 15, "text": "L298N" },
+        { "shape": "capacitor", "x": 15, "y": 29, "across": 8, "high": 10, "tone": "metal" },
+        { "shape": "capacitor", "x": 28, "y": 29, "across": 8, "high": 10, "tone": "metal" },
+        { "shape": "smd", "x": 5.4, "y": 7.6, "across": 4.4, "deep": 2.4, "high": 2, "tone": "dark" },
+        { "shape": "smd", "x": 5.4, "y": 10.7, "across": 4.4, "deep": 2.4, "high": 2, "tone": "dark" },
+        { "shape": "smd", "x": 5.4, "y": 13.8, "across": 4.4, "deep": 2.4, "high": 2, "tone": "dark" },
+        { "shape": "smd", "x": 37.6, "y": 7.6, "across": 4.4, "deep": 2.4, "high": 2, "tone": "dark" },
+        { "shape": "smd", "x": 37.6, "y": 10.7, "across": 4.4, "deep": 2.4, "high": 2, "tone": "dark" },
+        { "shape": "smd", "x": 37.6, "y": 13.8, "across": 4.4, "deep": 2.4, "high": 2, "tone": "dark" },
+        { "shape": "jumper", "jumper": "5v", "x": 8.3, "y": 31.4, "across": 2.4, "deep": 5, "high": 6 }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "OUT1", "type": "output", "unit": 1, "end": "screw", "labels": ["OUT1"] },
+    { "name": "OUT2", "type": "output", "unit": 1, "end": "screw", "labels": ["OUT2"] },
+    { "name": "+12V", "type": "supply", "takes": { "min": 7, "max": 12 }, "end": "screw", "labels": ["+12V"], "also": ["12V", "VCC", "VS", "VM", "VMOT"] },
+    { "name": "GND", "type": "ground", "end": "screw", "holds": 2, "labels": ["GND"] },
+    { "name": "+5V", "type": "supply", "end": "screw", "labels": ["+5V"], "also": ["5V"] },
+    { "name": "ENA", "type": "terminal", "optional": true, "leave": "jumper", "labels": ["ENA"] },
+    { "name": "IN1", "type": "input", "maxVolts": 5.5, "wants": 4.5, "unit": 1, "labels": ["IN1"], "needs": "digital-out" },
+    { "name": "IN2", "type": "input", "maxVolts": 5.5, "wants": 4.5, "unit": 1, "labels": ["IN2"], "needs": "digital-out" },
+    { "name": "IN3", "type": "input", "maxVolts": 5.5, "wants": 4.5, "unit": 2, "labels": ["IN3"], "needs": "digital-out" },
+    { "name": "IN4", "type": "input", "maxVolts": 5.5, "wants": 4.5, "unit": 2, "labels": ["IN4"], "needs": "digital-out" },
+    { "name": "ENB", "type": "terminal", "optional": true, "leave": "jumper", "labels": ["ENB"] },
+    { "name": "OUT3", "type": "output", "unit": 2, "end": "screw", "labels": ["OUT3"] },
+    { "name": "OUT4", "type": "output", "unit": 2, "end": "screw", "labels": ["OUT4"] }
+  ],
+  "limits": { "outputMilliamps": 1000 },
+  "source": {
+    "title": "Interface L298N DC Motor Driver Module with Arduino",
+    "document": "Last Minute Engineers' guide to the L298N module",
+    "revision": "web page, read 24 December 2026",
+    "url": "https://lastminuteengineers.com/l298n-dc-stepper-driver-arduino-tutorial/",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "+12V = the motors' supply, not 12 V alone; GND = ground; +5V = 5 V out with the 5 V jumper in place, 5 V in with it off. That jumper has CON5 printed at it on the board of Envistia Mall and nothing on others; IN1 and IN2 turn the motor at OUT1 and OUT2, IN3 and IN4 the one at OUT3 and OUT4. The power labels are on the underside alone. Boards marked VCC, GND and 5V (Joy-IT's black one, ProtoSupplies' blue one, a second red one at ShillehTek) are of other designs: one has no 5 V jumper, and of the two others no page says what theirs does, so they are no set here. DFRobot's and Keyestudio's have other labels. The first reading lists IN2 to IN4 on the top of the board of Envistia Mall, the second IN1 to IN4; QuartzComponents shows all four in both",
+    "needsReference": "IN1 to IN4 are control inputs, high or low (both readings). Speed goes by ENA and ENB, whose jumpers stay on, so no pin with PWM is asked for",
+    "alsoReference": "Other boards print VCC for +12V (joy-it.net, protosupplies.com), and guides write VS (Last Minute Engineers) or 12V for it",
+    "openPinsReference": "ENA and ENB have a jumper each, which every photo shows in place: the motor is then always on, at full speed (Last Minute Engineers, HowToMechatronics, ProtoSupplies, SunFounder, Envistia). Under each jumper there are two pins, and boards don't print which of them is the input, so the jumpers stay and no wire goes there",
+    "limitsReference": "With the 5 V jumper in place, 7 to 12 V is what every page allows: never above 12 V (Last Minute Engineers, HowToMechatronics, SunFounder, Envistia, QuartzComponents), from 6 V (Envistia) or 7 V (ProtoSupplies, The Pi Hut, QuartzComponents). The Pi Hut alone speaks of the regulator above 20 V. Off, 7 to 30 V: the pages go to 30 V (The Pi Hut), 35 V or 46 V. The +5V terminal then takes 5 V: Joy-IT and SunFounder give 5 V alone, Envistia 4 to 5.5 V, Last Minute Engineers 4.5 to 7 V. Never feed it with the jumper in place (ProtoSupplies: damage may result). Each motor can draw 1 A all the time by every page: The Pi Hut gives 1 A, and 2 A for a moment, the others 2 A. It keeps about 2 V for itself (Last Minute Engineers, HowToMechatronics, ProtoSupplies, Envistia). On inputs at 3.3 V the pages disagree: QuartzComponents takes 2.3 V as high, Envistia wants 4.5 to 5.5 V and asks for a level shifter. So the student is told to test it first. The chip gets warm (Envistia), quite warm (The Pi Hut), and switches itself off when too hot (Last Minute Engineers); every board has a heatsink",
+    "packageReference": "Envistia's page on the board gives 43 x 43 mm, 27 mm high. What stands on it by QuartzComponents' photos, the heights by eye. That a terminal of this size, 5 mm from the next, holds two thin wires is common knowledge of such terminals, not from a guide"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read once: every label on both sides of the boards named in module, enlarged where needed, and the supply, the jumpers and the current in the text of the guides."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. +12V, GND and +5V were on the underside of both boards named in module and on no top side, and five pages say the 5 V jumper must be off above 12 V."
+    }
+  ]
+}

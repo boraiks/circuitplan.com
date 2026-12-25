@@ -1,0 +1,111 @@
+{
+  "id": "L9110S",
+  "kind": "ic",
+  "description": "Motor driver for two motors, L9110S board",
+  "manufacturer": "several makers",
+  "partNumber": "L9110S",
+  "printedAs": ["L9110", "L9110S module", "L9110S motor driver"],
+  "note": "VCC is the motors' supply too.",
+  "family": "module",
+  "module": {
+    "does": "Drives two small motors.",
+    "words": "motor driver h-bridge bridge dual dc stepper robot car wheel controller",
+    "connect": [["A-1A", "A-1B", "B-1A", "B-1B"]],
+    "facts": "web-guide",
+    "fromBoard": 1,
+    "sets": [
+      {
+        "id": "b-1a-b-1b",
+        "labels": { "B-1A": "B-1A", "B-1B": "B-1B", "GND": "GND", "VCC": "VCC", "A-1A": "A-1A", "A-1B": "A-1B", "MOTOR A 1": "MOTOR A", "MOTOR A 2": "MOTOR A", "MOTOR B 1": "MOTOR B", "MOTOR B 2": "MOTOR B" },
+        "shows": ["B-1A", "B-1B", "GND", "VCC", "A-1A", "A-1B"],
+        "seen": [
+          {
+            "by": "SunFounder",
+            "url": "https://docs.sunfounder.com/projects/umsk/en/latest/01_components_basic/37-component_l9110.html",
+            "seen": "A blue board from above: B-1A, B-1B, GND, VCC, A-1A and A-1B at the pins, MOTOR A and MOTOR B at the two pairs of screw terminals. The red words on the picture are drawn on"
+          },
+          {
+            "by": "Robocraze",
+            "url": "https://robocraze.com/products/l9110s-h-bridge-stepper-motor-dual-dc-driver-controller-module-for-arduino",
+            "seen": "A blue board from above: the same labels"
+          }
+        ]
+      },
+      {
+        "id": "b-1a-b-2a",
+        "labels": { "B-1A": "B-1A", "B-1B": "B-2A", "GND": "GND", "VCC": "VCC", "A-1A": "A-1A", "A-1B": "A-1B", "MOTOR A 1": "MOTOR A", "MOTOR A 2": "MOTOR A", "MOTOR B 1": "MOTOR B", "MOTOR B 2": "MOTOR B" },
+        "shows": ["B-1A", "B-2A", "GND", "VCC", "A-1A", "A-1B"],
+        "seen": [
+          {
+            "by": "QuartzComponents",
+            "url": "https://quartzcomponents.com/products/l9110s-dual-dc-stepper-motor-driver-module",
+            "seen": "A blue board, both sides: B-1A, B-2A, GND, VCC, A-1A and A-1B at the pins, MOTOR A and MOTOR B at the two pairs of screw terminals. The underside has only L9110"
+          },
+          {
+            "by": "Robojax",
+            "url": "https://robojax.com/tutorial_view.php?id=88",
+            "seen": "A blue board, both sides: the same labels"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 10,
+    "board": {
+      "across": 29.2,
+      "deep": 23,
+      "header": "angled",
+      "holes": [
+        { "x": 2.6, "y": 14, "across": 2.8, "ring": "metal" },
+        { "x": 26.6, "y": 14, "across": 2.8, "ring": "metal" }
+      ],
+      "holds": [
+        { "shape": "terminals", "x": 7.7, "y": 4.2, "across": 10.2, "deep": 7.6, "high": 10, "tone": "green", "faces": "far", "pins": ["MOTOR B 1", "MOTOR B 2"] },
+        { "shape": "terminals", "x": 21.5, "y": 4.2, "across": 10.2, "deep": 7.6, "high": 10, "tone": "green", "faces": "far", "pins": ["MOTOR A 1", "MOTOR A 2"] },
+        { "shape": "chip", "x": 8.6, "y": 14, "across": 4.9, "deep": 3.9, "high": 1.6, "legs": 8, "text": "L9110S" },
+        { "shape": "chip", "x": 20.6, "y": 14, "across": 4.9, "deep": 3.9, "high": 1.6, "legs": 8, "text": "L9110S" },
+        { "shape": "smd", "x": 13.4, "y": 14, "across": 1.25, "deep": 2, "high": 0.8, "tone": "tan" },
+        { "shape": "smd", "x": 15.8, "y": 14, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "B-1A", "type": "input", "maxVolts": 5.5, "unit": 2, "labels": ["B-1A"], "also": ["BIA", "B-IA"], "needs": "digital-out" },
+    { "name": "B-1B", "type": "input", "maxVolts": 5.5, "unit": 2, "labels": ["B-1B", "B-2A"], "also": ["BIB", "B-IB"], "needs": "digital-out" },
+    { "name": "GND", "type": "ground", "labels": ["GND"] },
+    { "name": "VCC", "type": "supply", "labels": ["VCC"] },
+    { "name": "A-1A", "type": "input", "maxVolts": 5.5, "unit": 1, "labels": ["A-1A"], "also": ["AIA", "A-IA"], "needs": "digital-out" },
+    { "name": "A-1B", "type": "input", "maxVolts": 5.5, "unit": 1, "labels": ["A-1B"], "also": ["AIB", "A-IB"], "needs": "digital-out" },
+    { "name": "MOTOR A 1", "type": "output", "unit": 1, "end": "screw", "pair": true, "labels": ["MOTOR A"] },
+    { "name": "MOTOR A 2", "type": "output", "unit": 1, "end": "screw", "pair": true, "labels": ["MOTOR A"] },
+    { "name": "MOTOR B 1", "type": "output", "unit": 2, "end": "screw", "pair": true, "labels": ["MOTOR B"] },
+    { "name": "MOTOR B 2", "type": "output", "unit": 2, "end": "screw", "pair": true, "labels": ["MOTOR B"] }
+  ],
+  "limits": { "supplyVolts": { "min": 2.5, "max": 12 }, "outputMilliamps": 800 },
+  "source": {
+    "title": "L9110 Motor Driver Module",
+    "document": "SunFounder's page on the module in its kit",
+    "revision": "web page, read 24 December 2026",
+    "url": "https://docs.sunfounder.com/projects/umsk/en/latest/01_components_basic/37-component_l9110.html",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "VCC = the supply of the motors and the chips in one, GND = ground, A-1A and A-1B turn motor A, B-1A and B-1B motor B. Some boards print B-2A for B-1B (SunFounder's text knows both). The two screw terminals of a motor have one label between them: either way round",
+    "needsReference": "Its four inputs are high or low (both readings). Neither reading speaks of PWM on them, so none is asked for",
+    "alsoReference": "SunFounder's drawing writes B-IA and B-IB with the letter I, and Robocraze's table AIA, AIB, BIA and BIB",
+    "limitsReference": "2.5 to 12 V on every page: SunFounder, Robocraze, QuartzComponents, Robojax, Electronic Clinic and the sheet of its chip (elecrow.com/download/datasheet-l9110.pdf). 800 mA to each motor on all but Robojax, which gives 1 A. On feeding it from an Arduino's 5 V the pages disagree: Robojax does, Electronic Clinic advises against it. So that some want a supply of its own is all that is said. Its inputs take 2.5 to 5.5 V (Robojax)",
+    "packageReference": "Robocraze's page on the board gives 29.2 x 23 mm. What stands on it by SunFounder's photo, the heights by eye"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read once: every label on the photos named in module, enlarged where needed, and the supply and the current in the text of the guides and the sheet of the chip."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. B-1B on the boards of SunFounder and Robocraze, B-2A on those of QuartzComponents and Robojax, and 2.5 to 12 V on every page were the same."
+    }
+  ]
+}

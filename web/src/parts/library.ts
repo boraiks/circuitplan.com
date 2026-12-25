@@ -3,13 +3,13 @@
 // the static part pages (web/build-pages.ts) say what the app's pages say; the app's list is in
 // list.ts.
 
-import { checkedBy, drawnAs, FAMILIES, GATES } from '../../../core/src/catalog.ts';
-import type { CatalogEntry, CatalogPin, Family, PinType } from '../../../core/src/catalog.ts';
+import { atPage, checkedBy, drawnAs, FAMILIES, GATES, labelOn, limitsPage, pageUrl, rangeSaid } from '../../../core/src/catalog.ts';
+import type { CatalogEntry, CatalogPin, FactSource, Family, PinType } from '../../../core/src/catalog.ts';
 import type { PartKind } from '../../../core/src/circuit.ts';
 import { malePins, markOf } from '../../../core/src/beside.ts';
 import { isThreeLegged } from '../../../core/src/devices.ts';
-import { isBeside } from '../../../core/src/packages.ts';
-import type { BesidePackage, DevicePackage } from '../../../core/src/packages.ts';
+import { isBeside, isBoard } from '../../../core/src/packages.ts';
+import type { BesidePack, BoardPackage, DevicePackage } from '../../../core/src/packages.ts';
 import type { Basic } from '../data.ts';
 import type { Model } from '../scene/PartScene.ts';
 
@@ -17,7 +17,8 @@ export interface LibraryLeg {
   number: number;
   // What the label says, and a word or two on it for the list.
   name: string;
-  // What the datasheet calls it, where a board prints another name beside it: GPIO1 for TX.
+  // What the datasheet calls it, where a board prints another name beside it: GPIO1 for TX. For a
+  // module, what other boards of its name print there: GND for G.
   alias?: string;
   about: string;
   tone: PinType | 'plus' | 'minus';
@@ -113,8 +114,8 @@ const legName = (e: CatalogEntry, name: string): string => {
   return e.family === 'display' ? (name === 'COM2' ? 'COM' : name) : (LEG_NAME[name] ?? name);
 };
 // An ESP32 board prints its own names beside its pins: TX for GPIO1, 23 for GPIO23, D2 for GPIO2.
-const printedBoard = (e: CatalogEntry): Exclude<BesidePackage, 'UNO'> | undefined =>
-  isBeside(e.package.type) && malePins(e.package.type as BesidePackage) ? (e.package.type as Exclude<BesidePackage, 'UNO'>) : undefined;
+const printedBoard = (e: CatalogEntry): Exclude<BoardPackage, 'UNO'> | undefined =>
+  isBoard(e.package.type) && malePins(e.package.type) ? (e.package.type as Exclude<BoardPackage, 'UNO'>) : undefined;
 // What an ESP32 board's pins are for, from the header tables in Espressif's ESP32-DevKitC V4 user
 // guide (EN is CHIP_PU and the reset; TX and RX are U0TXD and U0RXD, to the USB-to-UART bridge),
 // the ESP32 datasheet v5.3 (GPIO34 to 39 are inputs only, with no output driver; GPIO16 and 17
@@ -128,7 +129,7 @@ const ESP32_WORDS: Record<string, string> = {
   GPIO1: 'Serial out (TX) to the USB chip, or a pin you program',
   GPIO3: 'Serial in (RX) from the USB chip, or a pin you program',
 };
-const esp32Words = (board: Exclude<BesidePackage, 'UNO'>, p: CatalogPin): string => {
+const esp32Words = (board: Exclude<BoardPackage, 'UNO'>, p: CatalogPin): string => {
   if (p.reserved) return 'Used inside by the flash memory: leave it free';
   if (p.type === 'ground') return TYPE_WORDS.ground;
   if (ESP32_WORDS[p.name]) return ESP32_WORDS[p.name];
@@ -168,6 +169,17 @@ const legWords = (e: CatalogEntry, p: CatalogPin): string => {
     return `Switch ${n <= last / 2 ? n : last + 1 - n}: joined to pin ${last + 1 - n} while it is at ON`;
   }
   if (e.family === 'controller' && !LEG_WORDS.controller![name]) return /^A\d$/.test(name) ? 'Analog input, or a pin you program' : 'A pin you program, in or out';
+  if (p.pullUp) return 'A switch to ground. Turn on the pull-up in your code';
+  if (p.leave) return p.leave === 'jumper' ? 'Its jumper stays on it' : 'Stays empty: use the screw terminal';
+  if (p.end === 'column') return 'Three pins for the plug of a servo';
+  if (p.end === 'plug') return 'A wire of its plug, which goes in as a whole';
+  if (e.module?.wires === 'alike') return 'Either way round';
+  const jumper = e.module?.jumpers?.find((j) => new Set(j.places.map((x) => x.pins[p.name]?.type)).size > 1);
+  if (jumper) return `Power in or out: the ${jumper.name} jumper decides`;
+  if (e.module) {
+    const words = p.i2c ? `Goes to your board's ${p.i2c === 'data' ? 'SDA' : 'SCL'} pin` : p.maxVolts ? `${TYPE_WORDS[type]}, ${p.maxVolts} V at most` : p.end === 'screw' ? `${TYPE_WORDS[type]}, a screw terminal${p.takes ? `, ${rangeSaid(p.takes)}` : ''}` : p.takes ? `${TYPE_WORDS[type]}, ${rangeSaid(p.takes)}` : TYPE_WORDS[type];
+    return p.labels && e.module.sets.some((s) => !(name in s.labels)) ? `${words}. Not on every board` : p.optional ? `${words}. It can stay open` : words;
+  }
   return LEG_WORDS[e.family!]?.[name] ?? (e.family === 'display' ? `Segment ${name}` : TYPE_WORDS[type]);
 };
 const DEVICE: Record<Family, { group: string; name?: string; about: string }> = {
@@ -189,7 +201,37 @@ const DEVICE: Record<Family, { group: string; name?: string; about: string }> = 
   sensor: { group: 'Others', about: 'Turns the temperature into a voltage.' },
   display: { group: 'Displays', about: 'Seven LEDs that make a digit. Each needs its own resistor.' },
   controller: { group: 'Boards', about: 'A small computer you program over USB. It powers the breadboard from the USB cable and turns its pins on and off as your program says.' },
+  // Each module says itself what it does.
+  module: { group: 'Modules', about: 'Its pins are the labels on your board.' },
 };
+
+// What a module's page says of where its facts come from: never a maker's datasheet.
+export const MODULE_STATE: Record<LibraryItem['state'], string> = {
+  basic: '',
+  person: 'A person and AI have compared its labels with photos.',
+  ai: 'Only AI has compared its labels with photos so far.',
+};
+// What they are called: a servo or a motor has wires.
+export const pinsCalled = (e: CatalogEntry): 'wires' | 'pins' => (e.module?.wires || e.pins.every((p) => p.end === 'plug') ? 'wires' : 'pins');
+// What a module's pins go by.
+export const pinsAre = (e: CatalogEntry): string =>
+  e.module!.wires === 'colours' ? 'Its wires go by their colours.' : e.module!.wires === 'alike' ? 'Its two wires can go either way round.' : e.module!.wires === 'labels' ? 'Its wires go by the labels printed at them.' : e.pins.every((p) => p.end === 'plug') ? 'Its plug goes in as a whole.' : DEVICE.module.about;
+// Its pins on its page: a wire by the colour the first kind of it has.
+const pageLabel = (e: CatalogEntry, pin: string): string => (e.module?.wires === 'colours' ? e.module.sets[0].labels[pin] : e.module?.wires === 'alike' ? `wire ${pin}` : labelOn(e, pin));
+export const noDatasheet = (e: CatalogEntry): string => `It has no maker's datasheet. ${pinsAre(e)}`;
+const FROM_WHERE: Record<FactSource, string> = { 'seller-guide': "a seller's guide", 'web-guide': 'a guide on the web', 'board-maker': "the board's maker", 'chip-datasheet': 'the datasheet of its chip' };
+// What was read there: its voltages, where the sources agree on them, or else what each pin does. And
+// the document, with the page where it has pages.
+export function factsOf(e: CatalogEntry): { said: string; url: string; document: string } {
+  const page = limitsPage(e.source);
+  return { said: `${e.limits?.supplyVolts || e.pins.some((p) => p.takes) || e.module!.sets.some((s) => s.limits) ? 'The voltages are' : `What its ${pinsCalled(e)} do is`} from ${FROM_WHERE[e.module!.facts]}`, url: pageUrl(e.source, page), document: `${e.source.document}${atPage(page)}` };
+}
+// The supply on a part's page: "3.3 to 5 V supply", "Up to 5 V supply".
+export const supplySaid = (volts: { min?: number; max: number }): string => (volts.min === undefined ? `Up to ${volts.max} V` : rangeSaid(volts));
+// The kinds of a module that have a supply of their own, by what is printed on them.
+export const supplyOfKinds = (e: CatalogEntry | undefined): { volts: string; labels: string }[] =>
+  (e?.module?.sets ?? []).flatMap((s) => (s.limits ? [{ volts: supplySaid(s.limits.supplyVolts), labels: Object.values(s.labels).join(' ') }] : []));
+export const seenOn = (e: CatalogEntry): { by: string; url: string }[] => (e.module?.sets ?? []).flatMap((s) => s.seen).filter((s, i, all) => all.findIndex((x) => x.url === s.url && x.by === s.by) === i);
 
 function fromDevice(e: CatalogEntry, family: Family): LibraryItem {
   const d = DEVICE[family];
@@ -198,19 +240,21 @@ function fromDevice(e: CatalogEntry, family: Family): LibraryItem {
     name: d.name ?? e.partNumber,
     group: d.group,
     short: d.name ? e.partNumber : e.description,
-    about: `${d.about} This one is the ${e.partNumber} from ${e.manufacturer}.`,
+    about: e.module ? `${e.module.does} ${pinsAre(e)}` : `${d.about} This one is the ${e.partNumber} from ${e.manufacturer}.`,
     note: e.note,
     also: alsoOf(e),
     state: checkedBy(e),
     model: isBeside(e.package.type)
-      ? { type: 'board', pack: { ...e.package, type: e.package.type as BesidePackage }, names: [...e.pins].sort((a, b) => a.number - b.number).map((p) => p.name) }
+      ? { type: 'board', pack: e.package as BesidePack, names: [...e.pins].sort((a, b) => a.number - b.number).map((p) => pageLabel(e, p.name)) }
       : { type: 'device', marking: e.partNumber, pack: { ...e.package, type: e.package.type as DevicePackage }, names: [...e.pins].sort((a, b) => a.number - b.number).map((p) => p.name) },
-    legs: e.pins.map((p) => {
+    // The contacts of a socket have no names of their own: a plug goes in as a whole.
+    legs: e.pins.filter((p) => p.end !== 'socket').map((p) => {
       const board = printedBoard(e);
       return {
         number: p.number,
-        name: board ? markOf(board, p) : legName(e, p.name),
+        name: board ? markOf(board, p) : e.module ? pageLabel(e, p.name) : legName(e, p.name),
         ...(board && p.name.startsWith('GPIO') ? { alias: p.name } : {}),
+        ...((p.labels?.length ?? 0) > 1 ? { alias: p.labels!.filter((l) => l !== pageLabel(e, p.name)).join(', ') } : {}),
         about: legWords(e, p),
         tone: p.name === '+' ? 'plus' : p.name === '-' ? 'minus' : p.type,
       };
@@ -236,6 +280,7 @@ const ALSO: Record<string, string> = {
   jfet: 'fet transistor',
   regulator: 'voltage supply power 78xx',
   sensor: 'thermometer',
+  module: 'module board sensor kit',
   display: 'seven segment digit led',
   controller: 'arduino microcontroller mcu board atmega',
   opamp: 'operational amplifier',
@@ -244,7 +289,7 @@ const ALSO: Record<string, string> = {
 };
 // "SN74LS00N" is also the 7400.
 const alsoOf = (e: CatalogEntry): string =>
-  [e.manufacturer, e.description, ALSO[e.family ?? ''], ALSO[e.gate ?? ''], ...(e.printedAs ?? []), e.partNumber.replace(/^(?:SN|DM)74(LS|HC)(\d+).*$/, '74$2 74$1$2')].filter(Boolean).join(' ');
+  [e.manufacturer, e.description, e.module?.does, e.module?.words, ALSO[e.family ?? ''], ALSO[e.gate ?? ''], ...(e.printedAs ?? []), e.partNumber.replace(/^(?:SN|DM)74(LS|HC)(\d+).*$/, '74$2 74$1$2')].filter(Boolean).join(' ');
 
 // What a chip is for, as the groups of the page.
 const OTHERS = /converter|optocoupler|analog|MOSFET|motor driver|sink driver|source driver|Darlington|phase-locked|modulator|modulation|PWM|tone decoder|RS-232|EEPROM|static RAM|peripheral interface|function generator/i;
@@ -304,7 +349,7 @@ const fromBasic = (b: Basic): LibraryItem => ({
   basic: b,
 });
 
-const GROUPS = ['Basics', 'Boards', 'Transistors', 'Regulators', 'Displays', 'Timers', 'Op-amps', 'Logic gates', 'More logic', 'Others'];
+const GROUPS = ['Basics', 'Boards', 'Modules', 'Transistors', 'Regulators', 'Displays', 'Timers', 'Op-amps', 'Logic gates', 'More logic', 'Others'];
 
 // In a group: one kind after the other, what labs use most first, then by number.
 const KINDS: (string | undefined)[] = [...FAMILIES, ...GATES, 'comparator', 'amplifier'];
@@ -323,5 +368,12 @@ function inOrder(a: LibraryItem, b: LibraryItem): number {
 }
 
 export const libraryOf = (basics: Basic[], chips: CatalogEntry[]): LibraryItem[] => [...basics.map(fromBasic), ...chips.map((e) => (e.family ? fromDevice(e, e.family) : fromChip(e)))].sort(inOrder);
+
+// How many parts there are, the modules told apart: "472 parts and 1 module".
+export const countOf = (library: LibraryItem[]): string => {
+  const modules = library.filter((i) => i.chip?.module).length;
+  const parts = library.length - modules;
+  return [...(parts || !modules ? [`${parts} parts`] : []), ...(modules ? [`${modules} ${modules === 1 ? 'module' : 'modules'}`] : [])].join(' and ');
+};
 
 export const groupsOf = (library: LibraryItem[]) => GROUPS.map((name) => ({ name, items: library.filter((i) => i.group === name) })).filter((g) => g.items.length > 0);

@@ -1,0 +1,100 @@
+{
+  "id": "WATER-LEVEL",
+  "kind": "ic",
+  "description": "Water level sensor module with bare traces",
+  "manufacturer": "several makers",
+  "partNumber": "Water level sensor",
+  "printedAs": ["Water sensor"],
+  "note": "Power it only while you read it: its traces corrode.",
+  "family": "module",
+  "module": {
+    "does": "Gives a higher voltage the deeper it stands in water.",
+    "words": "liquid depth rain wet leak tank",
+    "tell": ["Only its bare metal traces may get wet."],
+    "connect": [["S"]],
+    "facts": "web-guide",
+    "others": true,
+    "fromSignal": true,
+    "sets": [
+      {
+        "id": "s-plus-minus",
+        "labels": { "S": "S", "+": "+", "-": "-" },
+        "seen": [
+          {
+            "by": "Last Minute Engineers",
+            "url": "https://lastminuteengineers.com/water-level-sensor-arduino-tutorial/",
+            "seen": "A red board, the front from above: S, + and -, all three clear in boxes"
+          },
+          {
+            "by": "Keyestudio",
+            "url": "https://wiki.keyestudio.com/Ks0048_keyestudio_Water_Sensor",
+            "seen": "A black board, the front at an angle: the same three labels clear"
+          },
+          {
+            "by": "SunFounder",
+            "url": "https://docs.sunfounder.com/projects/vincent-kit/en/latest/components/component_water_module.html",
+            "seen": "A red board, the front from above: the same three labels readable"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 3,
+    "board": {
+      "across": 20,
+      "deep": 60,
+      "colour": "red",
+      "header": "angled",
+      "outline": [[0, 0], [20, 0], [20, 42.3], [16.8, 45.6], [16.8, 52.2], [20, 55.5], [20, 60], [0, 60], [0, 55.5], [3.2, 52.2], [3.2, 45.6], [0, 42.3]],
+      "holes": [
+        { "x": 2.8, "y": 57.3, "across": 3, "ring": "metal" },
+        { "x": 17.2, "y": 57.3, "across": 3, "ring": "metal" }
+      ],
+      "print": [
+        { "draw": "text", "text": "Water Sensor", "x": 10, "y": 43.6, "size": 1.6 },
+        { "draw": "strips", "x": 10, "y": 21, "across": 19, "deep": 41, "count": 10, "wide": 0.85 },
+        { "draw": "text", "text": "Power", "x": 8.6, "y": 51.6, "size": 1.1 }
+      ],
+      "holds": [
+        { "shape": "chip", "x": 9.4, "y": 47.8, "across": 2.9, "deep": 1.4, "high": 1.1, "legs": 3 },
+        { "shape": "smd", "x": 5.4, "y": 47.9, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 13, "y": 47.9, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 15.2, "y": 47.9, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 13, "y": 51.6, "across": 2, "deep": 1.25, "high": 0.8, "tone": "amber" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "S", "type": "output", "drive": "supply", "labels": ["S"], "needs": "analog" },
+    { "name": "+", "type": "supply", "labels": ["+"] },
+    { "name": "-", "type": "ground", "labels": ["-"] }
+  ],
+  "limits": {
+    "supplyVolts": { "max": 5 }
+  },
+  "source": {
+    "title": "Water level sensor with an Arduino",
+    "document": "Last Minute Engineers' guide to the water level sensor",
+    "revision": "web page, read 24 December 2026",
+    "url": "https://lastminuteengineers.com/water-level-sensor-arduino-tutorial/",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "S = analog output, + = supply, - = ground. A board that prints G, V and A was seen from one publisher and is not entered (docs.sunfounder.com/projects/umsk, 25-component_water_level)",
+    "needsReference": "S is an analog output (both readings)",
+    "limitsReference": "Only the most is given here: SunFounder and Last Minute Engineers give 3.3 to 5 V, and Keyestudio lists only 5 V for its own board, so all take 5 V, none says more, and they do not agree on the least. The output rises with the water and changes with the supply voltage. Only the traces may get wet, and they corrode while powered (Last Minute Engineers)",
+    "packageReference": "Measured on SunFounder's photo of the board from above (docs.sunfounder.com/projects/vincent-kit, component_water_module), by its pins 2.54 mm apart, so estimated: about 20 x 60 mm. The parts on it by the same photo. The pins are bent over and stick out past the edge, there and on Last Minute Engineers' photo"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read once: every label on the photos named in module, enlarged where needed, and the supply range and the output in the text of the guides."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read again from the pages named in module by another AI model that had not seen the first reading. S, + and - were the same on all three pages, and so was the output going by the water and the supply. One page lists only 5 V as the supply, so no range is given."
+    }
+  ]
+}

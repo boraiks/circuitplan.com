@@ -1,5 +1,8 @@
 import { Fragment, useState } from 'react';
-import { checkedBy } from '../../../core/src/catalog.ts';
+import { pinsAre } from '../parts/library.ts';
+import { giveJumper } from '../../../core/src/ask-jumpers.ts';
+import { CANT_WIRE, CANT_WIRE_PART, giveLabels, setsOf } from '../../../core/src/ask-labels.ts';
+import { checkedBy, OTHER_LABELS } from '../../../core/src/catalog.ts';
 import type { CatalogEntry, Family } from '../../../core/src/catalog.ts';
 import { mayStayOpen } from '../../../core/src/circuit.ts';
 import type { Circuit, Part, PartKind } from '../../../core/src/circuit.ts';
@@ -49,6 +52,7 @@ const KIND_NAME: Record<string, string> = {
   relay: 'Relay',
   speaker: 'Speaker',
   controller: 'Controller board',
+  module: 'Module',
 };
 export const kindInWords = (kind: string): string => (KIND_NAME[kind] ?? '').replace(/^(?!LED|MOSFET|JFET|SCR|PUT|UJT)./, (a) => a.toLowerCase());
 export const EXAMPLE: Partial<Record<PartKind, string>> = { battery: '9V', lamp: '6V', capacitor: '100n', 'capacitor-polarized': '10u', inductor: '10m', diode: '1N4148', zener: '5V1', diac: 'DB3' };
@@ -66,7 +70,7 @@ export const USUAL: Partial<Record<PartKind, string[]>> = {
 };
 const TWO_LEGS: PartKind[] = ['resistor', 'capacitor', 'capacitor-polarized', 'inductor', 'led', 'diode', 'zener', 'photoresistor', 'thermistor', 'diac', 'photodiode', 'phototransistor', 'microphone', 'lamp', 'battery'];
 // Their part number says what they are. Of the others there is one kind each.
-export const byNumber = (family: Family | undefined): boolean => legsDiffer(family) || family === 'regulator' || family === 'sensor' || family === 'controller';
+export const byNumber = (family: Family | undefined): boolean => legsDiffer(family) || family === 'regulator' || family === 'sensor' || family === 'controller' || family === 'module';
 
 interface Props {
   circuit: Circuit;
@@ -107,6 +111,7 @@ function alike(entry: CatalogEntry): CatalogEntry[] {
 export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, onEdit, onKeep, onSave, onValue, fixing, added, onTurn, onRemove, onMore, keys }: Props) {
   const entry = part.part ? catalog.entry(part.part) : undefined;
   const choices = entry ? alike(entry) : [];
+  const sets = setsOf(entry);
   const unnamed = pins.length === 2 && pins.every((p) => !p.name);
   // Two legs that are not the same: the usual mistake is that they are the wrong way round.
   const swaps = pins.length === 2 && !unnamed;
@@ -197,6 +202,34 @@ export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, 
           <b>{entry?.family && entry.family !== 'display' && !byNumber(entry.family) ? KIND_NAME[entry.family] : part.part}</b>
         )}
       </label>}
+
+      {/* Which of them are on the student's board, to change what was picked. */}
+      {sets.length > 0 && (
+        <div className="field" role="group" aria-label={entry?.module?.wires ? 'The colours of its wires' : 'The labels on your board'}>
+          <span>{entry?.module?.wires ? 'Colours' : 'Labels'}</span>
+          <div className="kinds">
+            {[...sets, { id: OTHER_LABELS, labels: 'Other' }].map((s) => (
+              <button key={s.id} aria-pressed={part.labels === s.id} onClick={() => onEdit(giveLabels(circuit, part.ref, s.id))}>
+                {s.labels}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {sets.length > 0 && part.labels === OTHER_LABELS && <div className="field-error">{entry?.module?.wires ? CANT_WIRE_PART : CANT_WIRE}</div>}
+      {/* Only a jumper the student was asked about: the wiring settles the others. */}
+      {(entry?.module?.jumpers ?? []).filter((j) => part.jumpers?.[j.id]).map((j) => (
+        <div key={j.id} className="field" role="group" aria-label={`The ${j.name} jumper`}>
+          <span>{j.name}</span>
+          <div className="kinds">
+            {j.places.map((x) => (
+              <button key={x.id} aria-pressed={part.jumpers?.[j.id] === x.id} onClick={() => onEdit(giveJumper(circuit, part.ref, j.id, x.id))}>
+                {x.says}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
 
       {part.kind === 'led' ? (
         <label className="field">
@@ -293,7 +326,8 @@ export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, 
           {fixing ? `My schematic has no ${part.ref}: remove it` : 'Remove'}
         </button>
       </div>
-      {part.kind === 'ic' && entry && checkedBy(entry) === 'ai' && <div className="editor-note">Its pins were compared with the datasheet by AI only so far.</div>}
+      {entry?.module && <div className="editor-note">{pinsAre(entry)}</div>}
+      {part.kind === 'ic' && entry && !entry.module && checkedBy(entry) === 'ai' && <div className="editor-note">Its pins were compared with the datasheet by AI only so far.</div>}
       {keys && <div className="editor-note">{keys}</div>}
     </div>
   );

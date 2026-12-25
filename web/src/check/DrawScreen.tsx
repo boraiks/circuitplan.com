@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { askJumpers, giveJumper } from '../../../core/src/ask-jumpers.ts';
+import { askLabels, giveLabels } from '../../../core/src/ask-labels.ts';
 import { electricalChecks } from '../../../core/src/checks.ts';
 import { isPowered, notChecked } from '../../../core/src/findings.ts';
 import { emptyCircuit } from '../../../core/src/circuit.ts';
@@ -18,6 +20,7 @@ import { FindingList } from './Findings.tsx';
 import { byNumber, kindInWords } from './PartEditor.tsx';
 import type { Paper } from './paper.ts';
 import { PartIcon, WireIcon } from './PartIcon.tsx';
+import { JumperCard, LabelsCard } from './Questions.tsx';
 import { cardSays, flaggedBy, wholeSays } from './says.ts';
 import { drawSchematic } from './schematic.ts';
 import type { Pt } from './schematic.ts';
@@ -86,6 +89,10 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
   // Start over was pressed, and waits to be sure.
   const [clearing, setClearing] = useState(false);
   const todo = useMemo(() => stillToDo(circuit, catalog), [circuit]);
+  // Which labels a module has is asked once nothing else is left to do.
+  const labels = useMemo(() => (todo.length && todo.every((t) => t.labels) ? askLabels(circuit, catalog)[0] : undefined), [circuit, todo]);
+  // And after that where a jumper on it is.
+  const jumper = useMemo(() => (!labels && todo.length && todo.every((t) => t.labels) ? askJumpers(circuit, catalog)[0] : undefined), [circuit, todo, labels]);
   // Half of a circuit always looks wrong. What could burn a part is said at once.
   const every = useMemo(() => electricalChecks(circuit, catalog).sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'danger' ? -1 : 1)), [circuit]);
   const checks = every.filter((x) => x.severity === 'danger' || todo.length === 0);
@@ -389,7 +396,9 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
         )}
 
         {!editing && anything && <FindingList checks={checks} unchecked={unchecked} onPick={(ref) => select({ kind: 'part', ref })} />}
-        {!editing && !empty && (
+        {!editing && labels && <LabelsCard ask={labels} onLabels={(id) => edit(giveLabels(circuit, labels.ref, id))} />}
+        {!editing && jumper && <JumperCard ask={jumper} onJumper={(place) => edit(giveJumper(circuit, jumper.ref, jumper.jumper, place))} />}
+        {!editing && !empty && !labels && !jumper && (
           <div className="todo" data-ready={ready ? '' : undefined} data-found={ready && anything ? says.tone : undefined} role="group" aria-label="Still to do">
             {ready && anything ? (
               <button className="todo-found" onClick={showFound}>

@@ -19,6 +19,12 @@ export interface Part {
   // Catalog id for parts whose pins come from the verified catalog: kind "ic" is every one of
   // them, chips as well as transistors, buttons and displays.
   part?: string;
+  // Which labels are on the student's board, where the student is asked (asksLabels): the id
+  // of a set in the catalog, or "other" (ask-labels.ts). None until the student has said so.
+  labels?: string;
+  // Where the jumpers of a module are, by the ids of its catalog entry: { "5v-en": "on" }. Only what the
+  // student was asked (ask-jumpers.ts).
+  jumpers?: Record<string, string>;
 }
 
 export interface Net {

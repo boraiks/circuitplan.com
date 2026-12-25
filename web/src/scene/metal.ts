@@ -31,11 +31,11 @@ function rounded(points: THREE.Vector3[], bend: number): THREE.CurvePath<THREE.V
   return path;
 }
 
-// A round wire that starts at its free end, which is closed and a little rounded.
-export function wire(kit: ModelKit, points: THREE.Vector3[], material: THREE.Material, { radius = 0.065, bend = 0.32 } = {}): THREE.Mesh {
+// A round wire that starts at its free end, which is closed and a little rounded. A small one can be cut
+// coarser: how long each piece of it is, and how many sides it has.
+export function wire(kit: ModelKit, points: THREE.Vector3[], material: THREE.Material, { radius = 0.065, bend = 0.32, step = 0.08, sides = 14 } = {}): THREE.Mesh {
   const path = rounded(points, bend);
-  const sides = 14;
-  const tube = new THREE.TubeGeometry(path, points.length > 2 ? Math.ceil(path.getLength() / 0.05) : 1, radius, sides, false);
+  const tube = new THREE.TubeGeometry(path, points.length > 2 ? Math.ceil(path.getLength() / step) : 1, radius, sides, false);
   return new THREE.Mesh(joined(kit, [tube, cap(points[0], points[0].clone().sub(points[1]), radius, sides, 0.6)]), material);
 }
 
@@ -78,11 +78,14 @@ export function archPoints(a: THREE.Vector3, b: THREE.Vector3, low: number, high
 // bends it least for its length (core/src/elastica.ts), one smooth curve with no kink, no
 // straight run and no sag. Its length is that of a curve leaning up from each end the same part
 // of the way between them, so that it keeps its shape at any length; a `bow` above 0 makes it
-// longer, so that it stands higher, to clear what is under it.
+// longer, so that it stands higher, to clear what is under it. Past LONG a wire rises little more for
+// being longer: one from an Arduino to the far end of the breadboard would stand as high as that is wide.
+const LONG = 24;
 export function springPoints(a: THREE.Vector3, b: THREE.Vector3, low: number, bow: number): THREE.Vector3[] {
   const [ay, by] = [a.y + low, b.y + low];
   const run = Math.hypot(b.x - a.x, b.z - a.z);
-  const lean = (0.3 + 0.1 * bow) * Math.hypot(run, ay - by);
+  const away = Math.hypot(run, ay - by);
+  const lean = (0.3 + 0.1 * bow) * (Math.min(away, LONG) + 0.15 * Math.max(0, away - LONG));
   // In the upright plane through both ends: along the floor from a, and up.
   const guess = (t: number): Point2 => [
     run * (3 * t * t - 2 * t ** 3),
@@ -103,40 +106,159 @@ export function springPath(points: THREE.Vector3[]): THREE.Vector3[] {
   return smoothed(flat).map(([s, y]) => new THREE.Vector3(a.x + ux * s, y, a.z + uz * s));
 }
 
-// The insulated part of a jumper wire along those points, closed at both ends.
-export function arch(kit: ModelKit, points: THREE.Vector3[], radius: number, material: THREE.Material): THREE.Mesh {
-  const n = points.length - 1;
-  const len = Math.hypot(points[n].x - points[0].x, points[n].z - points[0].z);
-  const sides = 16;
-  const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
-  const tube = new THREE.TubeGeometry(curve, Math.max(64, Math.ceil(len * 10)), radius, sides, false);
-  const down = new THREE.Vector3(0, -1, 0);
-  return new THREE.Mesh(joined(kit, [tube, cap(points[0], down, radius, sides, 0.3), cap(points[n], down, radius, sides, 0.3)]), material);
-}
+// How far such a wire goes on the way its ends point.
+export const limpReach = (a: THREE.Vector3, b: THREE.Vector3): number => THREE.MathUtils.clamp(a.distanceTo(b) * 0.42, 1.2, 7);
 
-// How close two wires come, each a line through its points: the distance, and where on each.
-export function closest(one: THREE.Vector3[], other: THREE.Vector3[]): { gap: number; at: THREE.Vector3; atOther: THREE.Vector3 } {
-  let best = { gap: Infinity, i: 0, s: 0, k: 0, t: 0 };
-  const [d1, d2, r, w] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-  for (let i = 0; i < one.length - 1; i++) {
-    const p = one[i];
-    d1.subVectors(one[i + 1], p);
-    for (let k = 0; k < other.length - 1; k++) {
-      const q = other[k];
-      d2.subVectors(other[k + 1], q);
-      r.subVectors(p, q);
-      // The nearest points of two segments (Ericson, Real-Time Collision Detection, 5.1.9).
-      const [a, e, f, c, bb] = [d1.dot(d1), d2.dot(d2), d2.dot(r), d1.dot(r), d1.dot(d2)];
-      const denom = a * e - bb * bb;
-      let s = denom > 1e-9 ? THREE.MathUtils.clamp((bb * f - c * e) / denom, 0, 1) : 0;
-      let t = (bb * s + f) / e;
-      if (t < 0) [t, s] = [0, THREE.MathUtils.clamp(-c / a, 0, 1)];
-      else if (t > 1) [t, s] = [1, THREE.MathUtils.clamp((bb - c) / a, 0, 1)];
-      const gap = w.copy(r).addScaledVector(d1, s).addScaledVector(d2, -t).length();
-      if (gap < best.gap) best = { gap, i, s, k, t };
+// A thin wire of a part's own, which is limp: it leaves each end the way that points out, turns the way it `leans`
+// soon after the first, and goes over to the other in one curve, `rise` higher in the middle than it would by itself.
+export interface Limp {
+  a: THREE.Vector3;
+  outA: THREE.Vector3;
+  leans: THREE.Vector3;
+  b: THREE.Vector3;
+  outB: THREE.Vector3;
+  rise: number;
+  reach?: [number, number];
+}
+const STRAIGHT = 1.6;
+export function limpPoints({ a, outA, leans, b, outB, rise, reach: [atA, atB] = [limpReach(a, b), limpReach(a, b)] }: Limp): THREE.Vector3[] {
+  const on = a.clone().addScaledVector(outA, STRAIGHT);
+  const by = [a, on, on.clone().addScaledVector(leans, atA), b.clone().addScaledVector(outB, atB), b];
+  // One curve by all of those (Bernstein's weights for five points), then cut into equal pieces.
+  for (let j = 0; j < N; j++) {
+    const { weights, lift } = LIMP_PARTS[j];
+    let [x, y, z] = [0, rise * lift, 0];
+    for (let k = 0; k < 5; k++) {
+      const w = weights[k];
+      x += by[k].x * w;
+      y += by[k].y * w;
+      z += by[k].z * w;
+    }
+    raw[3 * j] = x;
+    raw[3 * j + 1] = y;
+    raw[3 * j + 2] = z;
+    if (!j) continue;
+    const [dx, dy, dz] = [x - raw[3 * j - 3], y - raw[3 * j - 2], z - raw[3 * j - 1]];
+    along[j] = along[j - 1] + Math.sqrt(dx * dx + dy * dy + dz * dz);
+  }
+  const piece = along[N - 1] / (N - 1);
+  for (let j = 0, from = 1; j < N; j++) {
+    while (from < N - 1 && along[from] < j * piece) from++;
+    const u = Math.min(1, (j * piece - along[from - 1]) / (along[from] - along[from - 1] || 1));
+    for (let c = 0; c < 3; c++) cut[3 * j + c] = raw[3 * from - 3 + c] + (raw[3 * from + c] - raw[3 * from - 3 + c]) * u;
+  }
+  // The first and last piece point the way the ends do.
+  a.clone().addScaledVector(outA, piece).toArray(cut, 3);
+  b.clone().addScaledVector(outB, piece).toArray(cut, 3 * (N - 2));
+  open(cut, (piece / OPEN) ** 4);
+  return Array.from({ length: N }, (_, j) => new THREE.Vector3(cut[3 * j], cut[3 * j + 1], cut[3 * j + 2]));
+}
+const N = 57;
+// Where all of them are worked out, one after another.
+const [raw, cut, was, along] = [new Float64Array(3 * N), new Float64Array(3 * N), new Float64Array(3 * N), new Float64Array(N)];
+const LIMP_PARTS = Array.from({ length: N }, (_, i) => {
+  const t = i / (N - 1);
+  return { weights: [1, 4, 6, 4, 1].map((n, k) => n * t ** k * (1 - t) ** (4 - k)), lift: Math.sin(t * Math.PI) ** 2 };
+});
+
+// Opens the tight turns of a line of N points, as a wire does, which is no string: of all lines it takes the one that
+// bends least and stays near this one, the nearer the larger `near` is. Its first two and last two points stay. That is
+// one set of equations, each about a point and the two on either side of it, solved from the first to the last and back.
+const OPEN = 1.6;
+const [pivot, next, after] = [new Float64Array(N), new Float64Array(N), new Float64Array(N)];
+function open(p: Float64Array, near: number): void {
+  const [first, last] = [2, N - 3];
+  was.set(p);
+  for (let j = first; j <= last; j++) {
+    const [one, two] = [j > first ? next[j - 1] : 0, j > first + 1 ? after[j - 2] : 0];
+    pivot[j] = 6 + near - (one ? one * one * pivot[j - 1] : 0) - (two ? two * two * pivot[j - 2] : 0);
+    next[j] = (-4 - (one ? one * after[j - 1] * pivot[j - 1] : 0)) / pivot[j];
+    after[j] = 1 / pivot[j];
+    for (let c = 0; c < 3; c++) {
+      const at = 3 * j + c;
+      let right = near * was[at];
+      if (j < first + 2) right -= was[at - 6];
+      if (j === first) right += 4 * was[at - 3];
+      if (j > last - 2) right -= was[at + 6];
+      if (j === last) right += 4 * was[at + 3];
+      p[at] = right - (j > first ? one * p[at - 3] : 0) - (j > first + 1 ? two * p[at - 6] : 0);
     }
   }
-  return { gap: best.gap, at: one[best.i].clone().lerp(one[best.i + 1], best.s), atOther: other[best.k].clone().lerp(other[best.k + 1], best.t) };
+  for (let j = last; j >= first; j--) {
+    for (let c = 0; c < 3; c++) {
+      const at = 3 * j + c;
+      p[at] = p[at] / pivot[j] - (j < last ? next[j] * p[at + 3] : 0) - (j < last - 1 ? after[j] * p[at + 6] : 0);
+    }
+  }
+}
+
+// The insulated part of a jumper wire along those points, closed at both ends, the way each of those points.
+const DOWN = new THREE.Vector3(0, -1, 0);
+export function arch(kit: ModelKit, points: THREE.Vector3[], radius: number, material: THREE.Material, [first, last]: [THREE.Vector3, THREE.Vector3] = [DOWN, DOWN]): THREE.Mesh {
+  const n = points.length - 1;
+  const len = Math.hypot(points[n].x - points[0].x, points[n].z - points[0].z);
+  const sides = 12;
+  const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
+  const tube = new THREE.TubeGeometry(curve, Math.min(240, Math.max(64, Math.ceil(len * 5))), radius, sides, false);
+  return new THREE.Mesh(joined(kit, [tube, cap(points[0], first, radius, sides, 0.3), cap(points[n], last, radius, sides, 0.3)]), material);
+}
+
+// How close two wires come, each a line through its points: the distance, and where on each. Only pieces nearer to each
+// other than `within` are looked at: with none, the distance is Infinity.
+export function closest(one: THREE.Vector3[], other: THREE.Vector3[], within = Infinity): { gap: number; at: THREE.Vector3; atOther: THREE.Vector3 } {
+  let best = Infinity;
+  let [bi, bs, bk, bt] = [0, 0, 0, 0];
+  const near = within * within;
+  // The box round the other wire, and so far more.
+  let [x0, y0, z0, x1, y1, z1] = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+  for (const { x, y, z } of other) {
+    x0 = Math.min(x0, x - within);
+    y0 = Math.min(y0, y - within);
+    z0 = Math.min(z0, z - within);
+    x1 = Math.max(x1, x + within);
+    y1 = Math.max(y1, y + within);
+    z1 = Math.max(z1, z + within);
+  }
+  for (let i = 0; i < one.length - 1; i++) {
+    const [p, p2] = [one[i], one[i + 1]];
+    if ((p.x < x0 && p2.x < x0) || (p.x > x1 && p2.x > x1) || (p.y < y0 && p2.y < y0) || (p.y > y1 && p2.y > y1) || (p.z < z0 && p2.z < z0) || (p.z > z1 && p2.z > z1)) continue;
+    const ux = p2.x - p.x;
+    const uy = p2.y - p.y;
+    const uz = p2.z - p.z;
+    const a = ux * ux + uy * uy + uz * uz;
+    const long = Math.sqrt(a);
+    for (let k = 0; k < other.length - 1; k++) {
+      const q = other[k];
+      const q2 = other[k + 1];
+      const vx = q2.x - q.x;
+      const vy = q2.y - q.y;
+      const vz = q2.z - q.z;
+      const rx = p.x - q.x;
+      const ry = p.y - q.y;
+      const rz = p.z - q.z;
+      const e = vx * vx + vy * vy + vz * vz;
+      const reach = Math.min(within, Math.sqrt(best)) + long + Math.sqrt(e);
+      if (rx * rx + ry * ry + rz * rz > reach * reach) continue;
+      // The nearest points of two segments (Ericson, Real-Time Collision Detection, 5.1.9).
+      const f = vx * rx + vy * ry + vz * rz;
+      const c = ux * rx + uy * ry + uz * rz;
+      const b = ux * vx + uy * vy + uz * vz;
+      const denom = a * e - b * b;
+      let s = denom > 1e-9 ? Math.max(0, Math.min(1, (b * f - c * e) / denom)) : 0;
+      let t = (b * s + f) / e;
+      if (t < 0) {
+        t = 0;
+        s = Math.max(0, Math.min(1, -c / a));
+      } else if (t > 1) {
+        t = 1;
+        s = Math.max(0, Math.min(1, (b - c) / a));
+      }
+      const [gx, gy, gz] = [rx + ux * s - vx * t, ry + uy * s - vy * t, rz + uz * s - vz * t];
+      const gap = gx * gx + gy * gy + gz * gz;
+      if (gap < best && gap < near) [best, bi, bs, bk, bt] = [gap, i, s, k, t];
+    }
+  }
+  return { gap: Math.sqrt(best), at: one[bi].clone().lerp(one[bi + 1], bs), atOther: other[bk].clone().lerp(other[bk + 1], bt) };
 }
 
 // A flat pin, bent from one strip of metal. The points are the middle of the strip seen from the

@@ -1,0 +1,123 @@
+{
+  "id": "MPU-6050",
+  "kind": "ic",
+  "description": "Gyroscope and accelerometer module with 8 pins, GY-521 type",
+  "manufacturer": "several makers",
+  "partNumber": "MPU-6050",
+  "printedAs": ["GY-521", "MPU-6050 module"],
+  "note": "XDA and XCL are not SDA and SCL.",
+  "family": "module",
+  "module": {
+    "does": "Senses how it turns and moves.",
+    "words": "gyro gyroscope accelerometer acceleration tilt angle balance imu 6 axis i2c iic",
+    "connect": [["SDA", "SCL"]],
+    "feed": 3.3,
+    "addresses": ["0x68", "0x69"],
+    "facts": "seller-guide",
+    "sets": [
+      {
+        "labels": { "VCC": "VCC", "GND": "GND", "SCL": "SCL", "SDA": "SDA", "XDA": "XDA", "XCL": "XCL", "AD0": "AD0", "INT": "INT" },
+        "seen": [
+          {
+            "by": "ShillehTek",
+            "url": "https://shillehtek.com/products/shillehtek-mpu-6050-module-gy-521-module-unsoldered-version",
+            "seen": "A blue board from above: VCC, GND, SCL, SDA, XDA, XCL, AD0 and INT, all eight readable"
+          },
+          {
+            "by": "Robocraze",
+            "url": "https://robocraze.com/products/mpu-6050-triple-axis-accelerometer-gyroscope-module",
+            "seen": "A blue board from above: the same eight labels readable"
+          },
+          {
+            "by": "OpenELAB",
+            "url": "https://openelab.io/products/gy-521-mpu-6050",
+            "seen": "A blue board at an angle: the same eight labels readable"
+          },
+          {
+            "by": "SunFounder",
+            "url": "https://docs.sunfounder.com/projects/umsk/en/latest/01_components_basic/05-component_mpu6050.html",
+            "seen": "A blue board from above: the same eight labels readable"
+          },
+          {
+            "by": "Random Nerd Tutorials",
+            "url": "https://randomnerdtutorials.com/esp32-mpu-6050-accelerometer-gyroscope-arduino/",
+            "seen": "A blue board marked HC: the same eight labels readable"
+          },
+          {
+            "by": "Last Minute Engineers",
+            "url": "https://lastminuteengineers.com/mpu6050-accel-gyro-arduino-tutorial/",
+            "seen": "A board on a breadboard: the same eight labels readable"
+          },
+          {
+            "by": "Keyestudio",
+            "url": "https://wiki.keyestudio.com/Ks0170_keyestudio_MPU6050_Gyroscope_and_Accelerometer_module",
+            "seen": "Keyestudio's own black board: the same eight labels readable"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 8,
+    "board": {
+      "across": 21,
+      "deep": 16.4,
+      "header": "upright",
+      "holes": [
+        { "x": 2, "y": 2.1, "across": 3, "ring": "metal" },
+        { "x": 19, "y": 2.1, "across": 3, "ring": "metal" }
+      ],
+      "holds": [
+        { "shape": "chip", "x": 10.8, "y": 7.2, "across": 4, "deep": 4, "high": 0.9, "legs": 24 },
+        { "shape": "chip", "x": 2.4, "y": 7.2, "across": 2.9, "deep": 1.6, "high": 1.1, "legs": 5 },
+        { "shape": "smd", "x": 10.7, "y": 2.6, "across": 3.4, "deep": 1.8, "high": 1.6, "tone": "orange" },
+        { "shape": "smd", "x": 5.4, "y": 9.2, "across": 0.8, "deep": 1.6, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 7.2, "y": 9.2, "across": 0.8, "deep": 1.6, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 5.4, "y": 5.2, "across": 0.8, "deep": 1.6, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 7.2, "y": 5.2, "across": 0.8, "deep": 1.6, "high": 0.6, "tone": "tan" },
+        { "shape": "smd", "x": 14.6, "y": 9.2, "across": 0.8, "deep": 1.6, "high": 0.6, "tone": "tan" },
+        { "shape": "smd", "x": 16.4, "y": 9.2, "across": 0.8, "deep": 1.6, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 14.6, "y": 5.2, "across": 0.8, "deep": 1.6, "high": 0.6, "tone": "tan" },
+        { "shape": "smd", "x": 16.4, "y": 5.2, "across": 0.8, "deep": 1.6, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 18.6, "y": 8.6, "across": 0.8, "deep": 1.6, "high": 0.6, "tone": "green" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "VCC", "type": "supply", "labels": ["VCC"] },
+    { "name": "GND", "type": "ground", "labels": ["GND"] },
+    { "name": "SCL", "type": "input", "i2c": "clock", "drive": "supply", "labels": ["SCL"] },
+    { "name": "SDA", "type": "input-output", "i2c": "data", "drive": "supply", "labels": ["SDA"] },
+    { "name": "XDA", "type": "input-output", "drive": "unsaid", "optional": true, "labels": ["XDA"] },
+    { "name": "XCL", "type": "output", "drive": "unsaid", "optional": true, "labels": ["XCL"] },
+    { "name": "AD0", "type": "input", "maxVolts": 3.3, "optional": true, "labels": ["AD0"], "also": ["ADO"] },
+    { "name": "INT", "type": "output", "drive": "unsaid", "optional": true, "labels": ["INT"] }
+  ],
+  "limits": { "supplyVolts": { "min": 3.3, "max": 5 }, "absoluteMaxSupplyVolts": 5 },
+  "source": {
+    "title": "GY-521 MPU-6050 module",
+    "document": "OpenELAB's page on the board it sells",
+    "revision": "web page, read 24 December 2026",
+    "url": "https://openelab.io/products/gy-521-mpu-6050",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "VCC = supply, GND = ground, SCL = clock, SDA = data. XDA and XCL are a second bus for another sensor, AD0 sets the address, INT is an output. GY-521 itself is printed on some boards only. On the boards of ShillehTek and OpenELAB the back prints XDA and XCL the other way round than the front",
+    "needsReference": "SDA and SCL are all it needs besides power (both readings). AD0 sets its address, 0x68 or 0x69 (both). 3.3 V is inside every range that is given; Last Minute Engineers alone gives 5 V as typical. No page of either reading says what the program does with INT, so it is not wired by itself",
+    "openPinsReference": "VCC, GND, SCL and SDA are the four it needs. XDA and XCL are for another sensor, AD0 chooses between two addresses and INT is an output",
+    "alsoReference": "On most boards the last character of AD0 looks like the letter O, so ADO is AD0",
+    "limitsReference": "No page forbids 5 V for the board, and 5 V is the most any allows. The lower figures of two pages are the range of the chip, which the regulator on the board feeds: Robocraze gives 2.3 to 3.4 V, 5 V, and 5 or 3.3 V on one page, OpenELAB 2.375 to 3.46 V for the chip and says to confirm what the board takes, Keyestudio and Components101 3 to 5 V, Random Nerd Tutorials 3.3 or 5 V, and Last Minute Engineers typically 5 V, with a regulator on the board. No page says what SDA and SCL are pulled up to, so they are listed as going by the supply, to be safe. AD0 is put at 3.3 V for the second address (Robocraze). No page says how high INT, XDA and XCL go",
+    "packageReference": "Measured on SunFounder's photo of the board from above, by its pins 2.54 mm apart, so estimated: about 21 x 16 mm. The parts on it by the same photo, their heights by eye. Drawn as the blue board, its pins standing up"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read once: every label on the photos named in module, enlarged where needed, and the supply and what each pin does in the text of the guides."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read again from photos and pages by another AI model that had not seen the first reading. VCC, GND, SCL, SDA, XDA, XCL, AD0 and INT were the same on all seven publishers named in module. No supply range is allowed by every page, so the one given before was taken out."
+    }
+  ]
+}

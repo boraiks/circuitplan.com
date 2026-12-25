@@ -5,6 +5,8 @@ import * as THREE from 'three';
 
 export class ModelKit {
   private disposables: { dispose(): void }[] = [];
+  // The materials of what was drawn before (renew).
+  private old: { dispose(): void }[] = [];
   private renderer: THREE.WebGLRenderer;
 
   constructor(renderer: THREE.WebGLRenderer) {
@@ -17,8 +19,24 @@ export class ModelKit {
   }
 
   dispose(): void {
-    for (const d of this.disposables) d.dispose();
+    this.renew();
+    this.sweep();
+  }
+
+  // Frees the shapes and pictures, for a new model in place of this one. The materials stay until `sweep`, once the
+  // new one has been drawn: the renderer throws its shaders away with the last material that needs them, and making
+  // them again takes longer than all the rest.
+  renew(): void {
+    for (const d of this.disposables) {
+      if (d instanceof THREE.Material) this.old.push(d);
+      else d.dispose();
+    }
     this.disposables = [];
+  }
+
+  sweep(): void {
+    for (const m of this.old) m.dispose();
+    this.old = [];
   }
 
   mat(color: number, opts: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {

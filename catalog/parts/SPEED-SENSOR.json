@@ -1,0 +1,99 @@
+{
+  "id": "SPEED-SENSOR",
+  "kind": "ic",
+  "description": "Slot-type speed sensor, HC-020K",
+  "manufacturer": "several makers",
+  "partNumber": "Speed sensor",
+  "printedAs": ["HC-020K", "Slot-type speed sensor"],
+  "note": "It may count one slot more than once.",
+  "family": "module",
+  "module": {
+    "does": "Counts the slots of a disc that turns in its gap.",
+    "words": "speed encoder wheel rpm slot optical light gate photo interrupter disc robot car motor tachometer lm393",
+    "tell": ["The labels may be under the pins."],
+    "connect": [["OUT"]],
+    "facts": "seller-guide",
+    "others": true,
+    "look": "They may be under the pins.",
+    "sets": [
+      {
+        "id": "5v-gnd-out",
+        "labels": { "5V": "5V", "GND": "GND", "OUT": "OUT" },
+        "seen": [
+          {
+            "by": "ProtoSupplies",
+            "url": "https://protosupplies.com/product/hc-020k-motor-speed-sensor-module-2-pack/",
+            "seen": "A green board from above: 5V, GND and OUT, partly behind the pins"
+          },
+          {
+            "by": "KitsGuru",
+            "url": "https://kitsguru.com/products/double-speed-measuring-module-encoder-photoelectric-pulse-output-module",
+            "seen": "A blue board of the same shape from above: the same three labels. The first reading had OUT hidden behind its pin"
+          },
+          {
+            "by": "Motorobit",
+            "url": "https://www.motorobit.com/enkoder-disk-ve-hiz-sensoru-cifti-hc-020k",
+            "seen": "The same board from above: the same three labels, in the first reading alone"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 3,
+    "board": {
+      "across": 24,
+      "deep": 28,
+      "colour": "green",
+      "header": "angled",
+      "holes": [
+        { "x": 2.2, "y": 4.6, "across": 2.6, "ring": "metal" },
+        { "x": 21.8, "y": 4.6, "across": 2.6, "ring": "metal" }
+      ],
+      "print": [
+        { "draw": "frame", "x": 12, "y": 4.6, "across": 14.6, "deep": 7 }
+      ],
+      "holds": [
+        { "shape": "fork", "x": 12, "y": 4.6, "across": 14, "deep": 6.2, "high": 11 },
+        { "shape": "chip", "x": 12, "y": 15.4, "across": 4.9, "deep": 3.9, "high": 1.6, "legs": 8, "text": "LM393" },
+        { "shape": "smd", "x": 5, "y": 13, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 5, "y": 16.6, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 18.6, "y": 13, "across": 1.25, "deep": 2, "high": 0.8, "tone": "tan" },
+        { "shape": "smd", "x": 18.6, "y": 16.6, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 8, "y": 19.6, "across": 2, "deep": 1.25, "high": 0.8, "tone": "red" },
+        { "shape": "smd", "x": 16, "y": 19.6, "across": 2, "deep": 1.25, "high": 0.8, "tone": "green" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "5V", "type": "supply", "labels": ["5V"], "also": ["VCC", "+"] },
+    { "name": "GND", "type": "ground", "labels": ["GND"] },
+    { "name": "OUT", "type": "output", "drive": "unsaid", "labels": ["OUT"], "also": ["DO", "DOUT"], "needs": "digital-in" }
+  ],
+  "limits": { "supplyVolts": { "min": 4.75, "max": 5.25 } },
+  "source": {
+    "title": "HC-020K Motor Speed Sensor Module 2-Pack",
+    "document": "ProtoSupplies' page on the board it sells",
+    "revision": "web page, read 24 December 2026",
+    "url": "https://protosupplies.com/product/hc-020k-motor-speed-sensor-module-2-pack/",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "5V = supply, GND = ground, OUT = pulses. Boards marked VCC, GND and OUT were seen from two publishers in the first reading and from SunFounder alone in the second. Those marked VCC, GND, D0 and A0, at QuartzComponents and circuit.rocks, may share one stock photo. Joy-IT's has nothing printed at its pins. So none of these is a set here",
+    "needsReference": "OUT is a digital output that gives pulses (both readings). No page says how high it goes at 5 V, so there is no divider for it here",
+    "alsoReference": "Boards of other kinds print VCC at the supply and DO or D0 at the output (docs.sunfounder.com, quartzcomponents.com), and schematics may too",
+    "limitsReference": "4.75 to 5.25 V (ProtoSupplies), inside the 4.5 to 5.5 V of KitsGuru. No page says how high OUT goes at 5 V. Boards sold elsewhere can give more than one pulse a slot (ProtoSupplies)",
+    "packageReference": "ProtoSupplies' page on the board gives 24 x 28 mm, and a gap 6 mm wide and 8 mm high. What stands on it and the heights are estimated"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read once: the labels on the photos named in module, enlarged as the pins lie over them, and the supply in the text of the guides."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. 5V, GND and OUT were the same on the boards of ProtoSupplies and KitsGuru, and both allow 4.75 to 5.25 V."
+    }
+  ]
+}

@@ -101,8 +101,8 @@ export function topicsFor(circuit: Circuit, catalog: Catalog): Topic[] {
     ['Counter', has((e) => /counter|divider/i.test(e.description))],
     ['Logic', has((e) => !!e.gate && /^(and|or|not|nand|nor|xor|xnor|buffer)$/.test(e.gate))],
     ['Amplifier', has((e) => e.gate === 'opamp' || e.gate === 'amplifier' || e.gate === 'comparator')],
-    ['Sensor', has((e) => e.family === 'sensor') || ['photoresistor', 'thermistor', 'photodiode', 'phototransistor'].some((k) => kinds.has(k as Part['kind']))],
-    ['Sound', has((e) => e.family === 'buzzer' || e.family === 'speaker') || kinds.has('microphone')],
+    ['Sensor', has((e) => e.family === 'sensor' || /ultrasonic|sensor/i.test(e.module ? e.description : '')) || ['photoresistor', 'thermistor', 'photodiode', 'phototransistor'].some((k) => kinds.has(k as Part['kind']))],
+    ['Sound', has((e) => e.family === 'buzzer' || e.family === 'speaker' || (!!e.module && /sound/i.test(e.description))) || kinds.has('microphone')],
     ['Power', has((e) => e.family === 'regulator')],
     ['LED', kinds.has('led') || has((e) => e.family === 'display')],
   ];

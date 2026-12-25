@@ -158,7 +158,7 @@ export function moveLeg(c: Circuit, pin: string, to: LegTarget): Circuit {
   return withOpen({ ...off, nets: off.nets.map((n) => (n.name === to.net ? { ...n, pins: [...n.pins, pin] } : n)) });
 }
 
-const renamePins = (c: Circuit, name: (pin: string) => string): Circuit => ({
+export const renamePins = (c: Circuit, name: (pin: string) => string): Circuit => ({
   ...c,
   nets: c.nets.map((n) => ({ ...n, pins: n.pins.map(name) })),
   ...(c.terminals ? { terminals: c.terminals.map((t) => ({ ...t, pin: name(t.pin) })) } : {}),
@@ -196,12 +196,17 @@ export function changeKind(c: Circuit, ref: string, kind: PartKind): Circuit {
   return { ...renamed, parts: c.parts.map((p) => (p === part ? { ref, kind, ...(value === undefined ? {} : { value }) } : p)) };
 }
 
-// Another catalog part in its place, with the same pin names. Drawn as that part is drawn.
+// Another catalog part in its place, with the same pin names. Drawn as that part is drawn; the labels
+// picked and the place of its jumpers were those of the part before.
 export function changePart(c: Circuit, ref: string, id: string): Circuit {
   const { [ref]: _, ...symbols } = c.layout?.symbols ?? {};
   return {
     ...c,
-    parts: c.parts.map((p) => (p.ref === ref ? { ...p, part: id } : p)),
+    parts: c.parts.map((p) => {
+      if (p.ref !== ref) return p;
+      const { labels: _labels, jumpers: _jumpers, ...same } = p;
+      return { ...same, part: id };
+    }),
     ...(c.layout ? { layout: { ...c.layout, ...(c.layout.symbols ? { symbols } : {}) } } : {}),
   };
 }
@@ -251,7 +256,7 @@ export function removePart(c: Circuit, ref: string): Circuit {
 }
 
 const PREFIX: Record<PartKind, string> = { resistor: 'R', capacitor: 'C', 'capacitor-polarized': 'C', inductor: 'L', led: 'D', diode: 'D', zener: 'D', photoresistor: 'LDR', thermistor: 'TH', diac: 'D', photodiode: 'D', phototransistor: 'Q', microphone: 'MK', battery: 'BT', lamp: 'LA', ic: 'U' };
-const FAMILY_PREFIX: Record<Family, string> = { transistor: 'Q', mosfet: 'Q', jfet: 'Q', regulator: 'U', sensor: 'U', potentiometer: 'RV', button: 'SW', switch: 'SW', dipswitch: 'SW', display: 'DS', buzzer: 'BZ', controller: 'U', scr: 'Q', triac: 'Q', put: 'Q', ujt: 'Q', relay: 'K', speaker: 'LS' };
+const FAMILY_PREFIX: Record<Family, string> = { transistor: 'Q', mosfet: 'Q', jfet: 'Q', regulator: 'U', sensor: 'U', potentiometer: 'RV', button: 'SW', switch: 'SW', dipswitch: 'SW', display: 'DS', buzzer: 'BZ', controller: 'U', scr: 'Q', triac: 'Q', put: 'Q', ujt: 'Q', relay: 'K', speaker: 'LS', module: 'U' };
 
 // Adds a part the reader missed. It starts unconnected, drawn beside the rest unless it is
 // given a place, and gets the next free reference for its kind (R4, C3, ...).
@@ -274,10 +279,11 @@ export function addPart(c: Circuit, kind: PartKind, value?: string, partId?: str
 }
 
 // One more like a part: the same kind and value, turned the same way, with the next free
-// reference of its letters (R2 after R1) and no wires, at `at`.
+// reference of its letters (R2 after R1) and no wires, at `at`. Another module can have other labels.
 export function duplicatePart(c: Circuit, ref: string, at: Spot): { circuit: Circuit; ref: string } {
   const part = c.parts.find((p) => p.ref === ref);
   if (!part) return { circuit: c, ref };
+  const { labels: _labels, jumpers: _jumpers, ...same } = part;
   const prefix = /^\D*/.exec(ref)![0];
   const used = new Set(c.parts.map((p) => p.ref));
   let n = 1;
@@ -289,7 +295,7 @@ export function duplicatePart(c: Circuit, ref: string, at: Spot): { circuit: Cir
   return {
     circuit: {
       ...c,
-      parts: [...c.parts, { ...part, ref: copy }],
+      parts: [...c.parts, { ...same, ref: copy }],
       layout: { ...layout, parts: { ...layout.parts, [copy]: { ...at, ...(rot === undefined ? {} : { rot }) } }, ...(symbol ? { symbols: { ...layout.symbols, [copy]: symbol } } : {}) },
     },
     ref: copy,

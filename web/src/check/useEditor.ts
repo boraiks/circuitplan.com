@@ -6,7 +6,8 @@ import type { Circuit } from '../../../core/src/circuit.ts';
 import { NEEDS_VALUE } from '../../../core/src/validate.ts';
 import { wouldShortSupplies } from '../../../core/src/checks.ts';
 import { pinInFull, pinsInWords } from '../../../core/src/describe.ts';
-import { connectPins, connectSupply, setSupplyVolts, voltsName } from '../../../core/src/edit.ts';
+import { connectSupply, setSupplyVolts, voltsName } from '../../../core/src/edit.ts';
+import { joinPins } from '../../../core/src/join.ts';
 import { text } from '../../../core/src/naming.ts';
 import { catalog } from '../data.ts';
 import { joinTouching, keepSwaps, moveParts, swapsIn } from './arrange.ts';
@@ -253,12 +254,12 @@ export function useEditor({ circuit, onChange, drawn = false, tidy, onShown, onW
   const wireTo = (from: string, pin: string): boolean => {
     setConnectError('');
     // A wire between two supplies is a short circuit: refuse it and say why.
-    const problem = wouldShortSupplies(circuit, from, pin) ? `That would join ${supplyName(from)} straight to ${supplyName(pin)}: a short circuit.` : connectPins(circuit, from, pin) === circuit ? 'Those two are joined already.' : undefined;
+    const problem = wouldShortSupplies(circuit, from, pin) ? `That would join ${supplyName(from)} straight to ${supplyName(pin)}: a short circuit.` : joinPins(circuit, catalog, from, pin) === circuit ? 'Those two are joined already.' : undefined;
     if (problem) {
       setConnectError(problem);
       return false;
     }
-    edit(connectPins(circuit, from, pin));
+    edit(joinPins(circuit, catalog, from, pin));
     return true;
   };
   // A leg to a supply, said under the drawing.

@@ -5,9 +5,13 @@
 // where its legs go. What is left is asked one question at a time, in plain words about the
 // schematic: a wire one read alone saw or didn't, which part a part with no number is, a part
 // number that is no part, a supply's voltage, which wire is ground, and what a chip runs from that is on
-// no supply.
+// no supply. Two questions are about the student's own board instead, and are asked whatever the circuit
+// came from: which labels a module has, where boards of its name print different ones, and where a jumper
+// on it is, where that decides what a pin is.
 
 import type { GroundAsk } from '../../../core/src/ask-ground.ts';
+import type { JumperAsk } from '../../../core/src/ask-jumpers.ts';
+import type { LabelsAsk } from '../../../core/src/ask-labels.ts';
 import type { PowerAsk, PowerChoice } from '../../../core/src/ask-power.ts';
 import type { Circuit, Doubt } from '../../../core/src/circuit.ts';
 export { aboutPart, forPartCards } from './cards.ts';
@@ -61,11 +65,14 @@ export type Question =
   | { key: string; kind: 'volts'; volts: ReadQuestions['volts'][number] }
   | { key: string; kind: 'bare'; bare: ReadQuestions['bare'][number] }
   | { key: string; kind: 'ground'; ground: GroundAsk }
-  | { key: string; kind: 'power'; power: PowerAsk };
+  | { key: string; kind: 'power'; power: PowerAsk }
+  | { key: string; kind: 'labels'; labels: LabelsAsk }
+  | { key: string; kind: 'jumper'; jumper: JumperAsk };
 
 // Every open question, in the order they are asked: which part it is first, as that decides what is
-// built at all, then the wires, then the supplies and ground, and last what runs from them.
-export function questionsOf(doubts: Doubt[], read: ReadQuestions, asking: Missing[], { ground, power }: { ground?: GroundAsk; power?: PowerAsk } = {}): Question[] {
+// built at all, then the wires, then the supplies and ground, what runs from them, and last the labels and
+// the jumpers on the student's modules.
+export function questionsOf(doubts: Doubt[], read: ReadQuestions, asking: Missing[], { ground, power, labels = [], jumpers = [] }: { ground?: GroundAsk; power?: PowerAsk; labels?: LabelsAsk[]; jumpers?: JumperAsk[] } = {}): Question[] {
   return [
     ...asking.map((m): Question => ({ key: `part ${m.refs.join()}`, kind: 'part', missing: m })),
     ...read.nears.map((d): Question => ({ key: d.note, kind: 'near', near: d })),
@@ -74,6 +81,8 @@ export function questionsOf(doubts: Doubt[], read: ReadQuestions, asking: Missin
     ...read.bare.map((d): Question => ({ key: d.note, kind: 'bare', bare: d })),
     ...(ground ? [{ key: 'ground', kind: 'ground' as const, ground }] : []),
     ...(power ? [{ key: `power ${power.pins.map((p) => p.pin).join()}`, kind: 'power' as const, power }] : []),
+    ...labels.map((x): Question => ({ key: `labels ${x.ref}`, kind: 'labels', labels: x })),
+    ...jumpers.map((x): Question => ({ key: `jumper ${x.ref} ${x.jumper}`, kind: 'jumper', jumper: x })),
   ];
 }
 
@@ -82,6 +91,8 @@ export function refOf(q: Question): string | undefined {
   if (q.kind === 'part') return q.missing.refs[0];
   if (q.kind === 'near') return q.near.refs[0];
   if (q.kind === 'power') return q.power.refs[0];
+  if (q.kind === 'labels') return q.labels.ref;
+  if (q.kind === 'jumper') return q.jumper.ref;
   if (q.kind === 'wire' || q.kind === 'turn' || q.kind === 'legs') return q.doubt.pins[0].slice(0, q.doubt.pins[0].indexOf('.'));
   return undefined;
 }

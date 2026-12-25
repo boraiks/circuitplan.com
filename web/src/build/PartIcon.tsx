@@ -1,7 +1,9 @@
 // Small line drawings of parts, in the spirit of a flat-pack manual: outline first,
 // colour only where it carries meaning (resistor bands, LED colour, wire colour, rails).
 
+import { thingBox } from '../../../core/src/module-board.ts';
 import type { KitItem } from '../../../core/src/steps.ts';
+import { BOARD_FACE, TONE, toneOf } from '../scene/module-colours.ts';
 
 const BAND: Record<string, string> = {
   black: '#1b1b1b', brown: '#7a4a1e', red: '#d22f27', orange: '#f28c28', yellow: '#f5d327', green: '#3c9a3c',
@@ -10,7 +12,7 @@ const BAND: Record<string, string> = {
 const WIRE: Record<string, string> = { red: '#d93b3b', black: 'var(--wire-black)', blue: '#2f6fd6', other: '#1d9e75' };
 const LED: Record<string, string> = { red: '#e0302a', green: '#3c9a3c', yellow: '#f0c419', blue: '#2f63c9', white: '#f4f4f0' };
 
-export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'bands' | 'colour' | 'pack'> & { label?: string }; size?: number }) {
+export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'bands' | 'colour' | 'pack' | 'board'> & { label?: string }; size?: number }) {
   const s = { fill: 'none', stroke: 'var(--text)', strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   const body = (() => {
     switch (item.kind) {
@@ -99,6 +101,133 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
             <rect x={50} y={17} width={10} height={10} rx={1} fill="#c4c8cc" />
           </g>
         );
+      case 'module': {
+        // Its board from above, pins at the bottom, with what stands on it, as big as they are beside
+        // each other.
+        const { across, deep, pins, holds = [], print = [], bare, header } = item.board ?? { across: 40, deep: 20, pins: 4, bare: undefined, header: undefined };
+        const blocks = holds.flatMap((t) => t.pins ?? []).length;
+        // A part with wires of its own has those; a board only the pins of its header.
+        const count = header === 'none' && !bare ? 0 : pins - blocks;
+        const k = Math.min(56 / across, 32 / deep);
+        const [x0, y0] = [32 - (across * k) / 2, 3 + (32 - deep * k) / 2];
+        return (
+          <>
+            {Array.from({ length: count }, (_, i) => 4 * i - 2 * (count - 1)).map((x) => (
+              <path key={x} d={`M${32 + x} ${y0 + deep * k}v6`} stroke={bare ? '#8d939a' : '#c9a85a'} strokeWidth={1.8} />
+            ))}
+            {!bare && <rect x={x0} y={y0} width={across * k} height={deep * k} rx={1.5} fill={BOARD_FACE[item.board?.colour ?? 'blue'].top} />}
+            {print.map((p, i) => p.draw === 'strips' && (
+              <path key={i} d={Array.from({ length: Math.min(p.count, 5) }, (_, n, of = Math.min(p.count, 5)) => `M${x0 + (p.x + (p.across * (n + 0.5)) / of - p.across / 2) * k} ${y0 + (p.y - p.deep / 2) * k}v${p.deep * k}`).join('')} stroke={TONE.metal} strokeWidth={(p.across * k) / Math.min(p.count, 5) / 2} />
+            ))}
+            {print.map((p, i) => p.draw === 'coil' && (
+              <rect key={i} x={x0 + (p.x - p.across / 2) * k} y={y0 + (p.y - p.deep / 2) * k} width={p.across * k} height={p.deep * k} rx={1.5} fill="none" stroke={BOARD_FACE[item.board?.colour ?? 'blue'].edge} strokeWidth={1.6} />
+            ))}
+            {holds.filter((t) => !t.under && t.shape !== 'smd').map((t, i) => {
+              const b = thingBox(t);
+              const [x, y, wide, high] = [x0 + b.x0 * k, y0 + b.y0 * k, (b.x1 - b.x0) * k, (b.y1 - b.y0) * k];
+              const fill = TONE[toneOf(t)];
+              if (t.shape === 'can' || t.shape === 'mic') {
+                return (
+                  <g key={i}>
+                    <circle cx={x + wide / 2} cy={y + wide / 2} r={wide / 2} fill={fill} />
+                    <circle cx={x + wide / 2} cy={y + wide / 2} r={wide * 0.4} fill="#2b2d30" />
+                  </g>
+                );
+              }
+              if (t.shape === 'gearmotor') {
+                // Its shaft across the gearbox, and the motor at the end its wires are at.
+                const mid = x + wide / 2;
+                return (
+                  <g key={i}>
+                    <rect x={x} y={y + high * 0.11} width={wide} height={high * 0.06} fill={TONE.white} stroke="var(--rim)" strokeWidth={0.4} />
+                    <rect x={mid - wide * 0.24} y={y + high * 0.5} width={wide * 0.48} height={high * 0.5} rx={1} fill={TONE.metal} />
+                    <rect x={mid - wide * 0.3} y={y} width={wide * 0.6} height={high * 0.6} rx={1.5} fill={fill} />
+                  </g>
+                );
+              }
+              if (t.shape === 'servo') {
+                // Its ears at both ends, and the horn along its body, over the far one.
+                return (
+                  <g key={i}>
+                    <rect x={x + wide * 0.05} y={y} width={wide * 0.9} height={high} rx={0.8} fill={fill} opacity={0.75} />
+                    <rect x={x} y={y + high * 0.15} width={wide} height={high * 0.7} rx={1} fill={fill} />
+                    <path d={`M${x + wide / 2} ${y + high * 0.06}V${y + high * 0.6}`} stroke={TONE.white} strokeWidth={wide * 0.2} strokeLinecap="round" />
+                  </g>
+                );
+              }
+              if (t.shape === 'stepper') {
+                return (
+                  <g key={i}>
+                    <circle cx={x + wide / 2} cy={y + high / 2} r={wide / 2} fill={fill} />
+                    <circle cx={x + wide / 2} cy={y + high * 0.24} r={wide * 0.1} fill={TONE.brass} />
+                    <rect x={x + wide * 0.25} y={y + high * 0.84} width={wide * 0.5} height={high * 0.18} fill={TONE.blue} />
+                  </g>
+                );
+              }
+              if (t.shape === 'cell') {
+                return (
+                  <g key={i}>
+                    <circle cx={x + wide / 2} cy={y + wide / 2} r={wide / 2} fill={TONE.dark} />
+                    <circle cx={x + wide / 2} cy={y + wide / 2} r={wide * 0.42} fill={TONE.metal} />
+                  </g>
+                );
+              }
+              if (t.shape === 'lcd' || t.shape === 'glass' || t.shape === 'digits') {
+                // Its window, or its digits as bars along the longer side.
+                const along = high > wide;
+                const [inX, inY] = t.shape === 'lcd' ? (along ? [0.16, 0.06] : [0.06, 0.16]) : [0.1, t.shape === 'glass' ? 0.24 : 0.1];
+                return (
+                  <g key={i}>
+                    <rect x={x} y={y} width={wide} height={high} rx={0.8} fill={fill} />
+                    {t.shape !== 'digits' ? (
+                      <rect x={x + wide * inX} y={y + high * inY} width={wide * (1 - 2 * inX)} height={high * (1 - 2 * inY)} fill={t.shape === 'lcd' ? '#2f5bc0' : '#39435e'} />
+                    ) : (
+                      Array.from({ length: t.count! }, (_, n) => (n + 0.5) / t.count!).map((n) => (
+                        <rect key={n} x={along ? x + wide * 0.22 : x + wide * n - wide * 0.07} y={along ? y + high * n - high * 0.07 : y + high * 0.22} width={wide * (along ? 0.56 : 0.14)} height={high * (along ? 0.14 : 0.56)} fill="none" stroke="#e8473d" strokeWidth={0.9} />
+                      ))
+                    )}
+                  </g>
+                );
+              }
+              if (t.shape === 'buzzer') {
+                return (
+                  <g key={i}>
+                    <circle cx={x + wide / 2} cy={y + wide / 2} r={wide / 2} fill={fill} stroke="#fff3" strokeWidth={0.6} />
+                    <circle cx={x + wide / 2} cy={y + wide / 2} r={wide * 0.12} fill="#000" stroke="#fff5" strokeWidth={0.5} />
+                  </g>
+                );
+              }
+              if (t.shape === 'pixel') {
+                return (
+                  <g key={i}>
+                    <rect x={x} y={y} width={wide} height={high} rx={0.6} fill={fill} stroke="#0003" strokeWidth={0.6} />
+                    <circle cx={x + wide / 2} cy={y + high / 2} r={wide * 0.36} fill="#d9d6c4" stroke="#0004" strokeWidth={0.4} />
+                  </g>
+                );
+              }
+              if (t.shape === 'dots') {
+                const dots = Array.from({ length: t.count! }, (_, n) => (n + 0.5) / t.count!);
+                return (
+                  <g key={i}>
+                    <rect x={x} y={y} width={wide} height={high} rx={0.8} fill={fill} />
+                    {dots.flatMap((u) => dots.map((v) => <circle key={`${u} ${v}`} cx={x + wide * u} cy={y + high * v} r={(wide / t.count!) * 0.36} fill="#e3ded7" />))}
+                  </g>
+                );
+              }
+              if (t.shape === 'grille') {
+                return (
+                  <g key={i}>
+                    <rect x={x} y={y} width={wide} height={high} rx={1} fill={fill} stroke="#0003" strokeWidth={0.6} />
+                    <path d={[0.18, 0.34, 0.5, 0.66, 0.82].map((n) => `M${x + wide * 0.15} ${y + high * n}h${wide * 0.7}`).join('')} stroke={TONE.dark} strokeWidth={high * 0.08} />
+                  </g>
+                );
+              }
+              const rx = ['post', 'shaft', 'dome', 'lens', 'lamp', 'cap', 'capacitor', 'led', 'crystal', 'mic', 'basket', 'tube'].includes(t.shape) ? Math.min(wide, high) / 2 : 1;
+              return <rect key={i} x={x} y={y} width={wide} height={high} rx={rx} fill={fill} stroke="#0003" strokeWidth={0.6} />;
+            })}
+          </>
+        );
+      }
       case 'usb':
         return (
           <>

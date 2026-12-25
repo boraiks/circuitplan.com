@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { giveLabels } from '../../core/src/ask-labels.ts';
 import { RAIL_ORDERS } from '../../core/src/board.ts';
 import { createCatalog } from '../../core/src/catalog.ts';
 import { loadCatalogEntries, loadFixture } from '../../core/test/helpers.ts';
@@ -81,6 +82,26 @@ test('an answer kept when the question was which end column 1 is at comes back a
   stored.set('circuitplan:numbering', JSON.stringify('middle'));
   assert.equal(keptLettering(), 'a-top');
   assert.equal(stored.has('circuitplan:numbering'), false);
+});
+
+test('the labels picked for a module come back with the work, and without them it is not built', () => {
+  const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
+  const circuit = loadFixture('flame-arduino');
+  const kept = (labels?: string) => {
+    stored.clear();
+    keepWork({ circuit: giveLabels(circuit, 'U2', labels), passed: true, reading: null, same: {} });
+    return keptWork(catalog)!;
+  };
+  for (const id of ['ao-g-plus-do', 'vcc-gnd-do-ao']) assert.deepEqual([kept(id).circuit.parts[1].labels, kept(id).passed], [id, true]);
+  assert.deepEqual([kept('other').circuit.parts[1].labels, kept('other').passed], ['other', false]);
+  assert.equal(kept().passed, false);
+  // One set, and boards with other labels are known.
+  for (const [labels, passed] of [['plus-out-minus', true], ['other', false], [undefined, false]] as const) {
+    stored.clear();
+    keepWork({ circuit: giveLabels(loadFixture('dht11-arduino'), 'U2', labels), passed: true, reading: null, same: {} });
+    const work = keptWork(catalog)!;
+    assert.deepEqual([work.circuit.parts[1].labels, work.passed], [labels, passed]);
+  }
 });
 
 test('work comes back as it was kept; the goal older work was kept with is not looked at', () => {

@@ -7,6 +7,7 @@ import { planned } from '../data.ts';
 import { find, libraryFindable } from './find.ts';
 import { ALL, Icon, KindIcon, NEXT } from './KindIcon.tsx';
 import { groups, library } from './list.ts';
+import { countOf } from './library.ts';
 import type { LibraryItem } from './library.ts';
 import { PICTURE, usePictures } from './pictures.ts';
 
@@ -155,7 +156,7 @@ export function PartsCatalog({ tab, onTab, onPart }: { tab: string; onTab: (tab:
         <div>
           <h1>Parts</h1>
           <p>
-            {library.length} parts you can build with, each with its pins from the datasheet. <span className="nowrap">More are added all the time.</span>
+            {countOf(library)} you can build with. A part's pins are from its datasheet{library.some((i) => i.chip?.module) && ", a module's from its labels"}. <span className="nowrap">More are added all the time.</span>
           </p>
         </div>
         <div className="search cat-search">
@@ -191,7 +192,7 @@ export function PartsCatalog({ tab, onTab, onPart }: { tab: string; onTab: (tab:
         <section className="cat-main" aria-label="Parts">
           <div className="cat-bar">
             <span className="cat-count">
-              {tab === NEXT && !searching ? `${planned.length} parts coming next` : searching ? `${shown.length} found` : `${shown.length} parts${tab === ALL ? '' : ` in ${tab}`}`}
+              {tab === NEXT && !searching ? `${planned.length} parts coming next` : searching ? `${shown.length} found` : `${countOf(shown)}${tab === ALL || tab === 'Modules' ? '' : ` in ${tab}`}`}
             </span>
             <div className="cat-view" role="group" aria-label="Show as">
               <button aria-pressed={view === 'list'} onClick={() => choose('list')} aria-label="List">

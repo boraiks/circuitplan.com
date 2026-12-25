@@ -15,10 +15,11 @@ const catalogFiles = import.meta.glob('../../catalog/parts/*.json', { eager: tru
 
 export const catalog = createCatalog(Object.values(catalogFiles), { minReviews: 2 });
 
-// Every part there is a page for, and those only AI has compared with the datasheet so far
-// (the review page is where a person does).
-export const everyChip = createCatalog(Object.values(catalogFiles), { minReviews: 0 }).entries();
-export const awaitingPerson = everyChip.filter((e) => checkedBy(e) === 'ai');
+// Every part there is a page for: those the app may use.
+export const everyChip = catalog.entries();
+// Those only AI has compared with the datasheet so far, the ones not in the app yet too: the review
+// page is where a person does.
+export const awaitingPerson = createCatalog(Object.values(catalogFiles), { minReviews: 0 }).entries().filter((e) => checkedBy(e) === 'ai');
 
 export { examples, sampleCircuit } from './samples.ts';
 export type { Example } from './samples.ts';

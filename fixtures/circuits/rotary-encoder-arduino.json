@@ -1,0 +1,22 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "Rotary encoder on D2, D3 and D4",
+  "supplies": [],
+  "parts": [
+    { "ref": "U1", "kind": "ic", "part": "ARDUINO-UNO" },
+    { "ref": "U2", "kind": "ic", "part": "KY-040", "labels": "clk-dt-sw-plus-gnd" }
+  ],
+  "nets": [
+    { "name": "5V", "pins": ["U1.5V", "U2.+"] },
+    { "name": "CLK", "pins": ["U2.CLK", "U1.D2"] },
+    { "name": "DT", "pins": ["U2.DT", "U1.D3"] },
+    { "name": "PRESS", "pins": ["U2.SW", "U1.D4"] },
+    { "name": "GND", "pins": ["U2.GND", "U1.GND"] }
+  ],
+  "layout": {
+    "parts": {
+      "U1": { "x": 320, "y": 200 },
+      "U2": { "x": 70, "y": 200 }
+    }
+  }
+}

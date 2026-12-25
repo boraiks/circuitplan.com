@@ -5,11 +5,14 @@ import { useEffect, useState } from 'react';
 import type { Painter } from '../scene/PartScene.ts';
 import type { LibraryItem } from './library.ts';
 
+// What there is to draw: a part, or a battery in its holder.
+export type Pictured = Pick<LibraryItem, 'id' | 'model'>;
+
 export const PICTURE = { width: 300, height: 210 };
 
 const drawn = new Map<string, string>();
 const listeners = new Set<() => void>();
-let queue: LibraryItem[] = [];
+let queue: Pictured[] = [];
 let painter: Painter | undefined;
 let running = false;
 // The 3D code, loaded with the first picture rather than with the page.
@@ -52,7 +55,7 @@ function drawNext(): void {
 }
 
 // The pictures there are so far. Those wanted now are drawn before any others.
-export function usePictures(items: LibraryItem[]): Map<string, string> {
+export function usePictures(items: Pictured[]): Map<string, string> {
   const [, redraw] = useState(0);
   useEffect(() => {
     const changed = () => redraw((n) => n + 1);

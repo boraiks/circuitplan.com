@@ -1,0 +1,92 @@
+{
+  "id": "DS1302",
+  "kind": "ic",
+  "description": "Clock module with DS1302",
+  "manufacturer": "several makers",
+  "partNumber": "DS1302 clock",
+  "printedAs": ["DS1302", "DS1302 RTC", "DS1302 module"],
+  "note": "It needs a coin cell to keep the time.",
+  "family": "module",
+  "module": {
+    "does": "Keeps the time and the date.",
+    "words": "clock rtc real time real-time date calendar cr2032",
+    "tell": ["CLK, DAT and RST are not SDA and SCL."],
+    "connect": [["CLK", "DAT", "RST"]],
+    "facts": "seller-guide",
+    "others": true,
+    "sets": [
+      {
+        "id": "vcc-gnd-clk-dat-rst",
+        "labels": { "VCC": "VCC", "GND": "GND", "CLK": "CLK", "DAT": "DAT", "RST": "RST" },
+        "seen": [
+          {
+            "by": "SunFounder",
+            "url": "https://docs.sunfounder.com/projects/umsk/en/latest/01_components_basic/",
+            "seen": "Its page 16, DS1302: a board marked MH-Real-Time Clock Modules from above: VCC, GND, CLK, DAT and RST, all five readable"
+          },
+          {
+            "by": "PiShop",
+            "url": "https://pishop.ca/product/ds1302-rtc-module/",
+            "seen": "A green-brown board marked RTC Module from above, clearly another one: the same five labels"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 5,
+    "board": {
+      "across": 21,
+      "deep": 40,
+      "header": "angled",
+      "holes": [
+        { "x": 2, "y": 2.1, "across": 2.4, "ring": "metal" },
+        { "x": 19, "y": 2.1, "across": 2.4, "ring": "metal" },
+        { "x": 2, "y": 37.6, "across": 2.4, "ring": "metal" },
+        { "x": 19, "y": 37.6, "across": 2.4, "ring": "metal" }
+      ],
+      "print": [
+        { "draw": "frame", "x": 10, "y": 28.4, "across": 10.6, "deep": 8.8 }
+      ],
+      "holds": [
+        { "shape": "cell", "x": 10.5, "y": 12, "across": 20.8, "high": 5 },
+        { "shape": "chip", "x": 10, "y": 28.4, "across": 9.6, "deep": 6.4, "high": 3.6, "legs": 8, "text": "DS1302" },
+        { "shape": "tube", "x": 2.6, "y": 27, "across": 2.2, "deep": 6, "high": 2.4, "tone": "metal" },
+        { "shape": "smd", "x": 18, "y": 28, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "VCC", "type": "supply", "labels": ["VCC"] },
+    { "name": "GND", "type": "ground", "labels": ["GND"] },
+    { "name": "CLK", "type": "input", "maxVolts": 5, "labels": ["CLK"], "also": ["SCLK"], "needs": "digital-out" },
+    { "name": "DAT", "type": "input-output", "drive": "unsaid", "labels": ["DAT"], "also": ["I/O", "IO"], "needs": "digital" },
+    { "name": "RST", "type": "input", "maxVolts": 5, "labels": ["RST"], "also": ["CE"], "needs": "digital-out" }
+  ],
+  "limits": { "supplyVolts": { "min": 3.3, "max": 5 } },
+  "source": {
+    "title": "DS1302 RTC module",
+    "document": "PiShop's page on the module it sells",
+    "revision": "web page, read 25 December 2026",
+    "url": "https://pishop.ca/product/ds1302-rtc-module/",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "VCC = supply, GND = ground, CLK = clock, DAT = data in and out, RST = reset. A small board with six pins prints RST, I/O, SCLK, GND, VCC2 and VCC1 (Robu.in, second reading alone), so it is no set here. A clock module that prints SDA and SCL is a DS3231",
+    "needsReference": "CLK, DAT and RST go to three ordinary pins (first reading), not to SDA and SCL. The time is set and read over DAT, so its pin has to do both",
+    "alsoReference": "Robu.in's board prints SCLK and I/O, and schematics may print those, or CE for RST",
+    "limitsReference": "3.3 to 5 V on both pages (SunFounder, PiShop). No page says how high DAT goes at 5 V. It keeps the time from a CR2032 coin cell (first reading); PiShop calls that rechargeable, which it is not",
+    "packageReference": "Measured on SunFounder's photo of the board from above, by its pins 2.54 mm apart, so estimated: about 21 x 40 mm. The parts on it by the same photo, their heights by eye"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read once: every label on the photos of the two pages named in module, enlarged where needed, and the supply and the battery in their text."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. VCC, GND, CLK, DAT and RST were the same on both publishers named in module, whose boards are different ones. Six other shops had no DS1302 module."
+    }
+  ]
+}

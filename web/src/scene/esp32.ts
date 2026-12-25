@@ -13,18 +13,15 @@
 
 import * as THREE from 'three';
 import { markOf, namedOnBack, OUTLINE, socketAt } from '../../../core/src/beside.ts';
+import { BLACK_BOARD as BOARD, BOARD_THICK as ESP32_THICK, LEGS, PRINT, printedBoard, STRIP, TIN, TINNED } from './board-look.ts';
 import type { ModelKit } from './kit.ts';
 import type { HousingMaterial, LegMaterial } from './legs.ts';
 import { usbSocket } from './usb.ts';
 
 export type Esp32Type = 'DEVKITC' | 'DEVKIT-V1';
 
-// A male header: pins 6 mm long under a plastic strip 2.5 mm high. They are drawn going on as far
-// above the board.
-const LEGS = 6 / 2.54;
-const STRIP = 2.5 / 2.54;
-const ESP32_THICK = 0.63;
-// The underside of the board, and its top, above the table.
+// The underside of the board, and its top, above the table. Its pins are drawn going on as far above
+// the board as they reach under it.
 export const ESP32_LIFT = LEGS + STRIP;
 const ESP32_PCB_TOP = ESP32_LIFT + ESP32_THICK;
 // The module, 3.1 mm high: its board 0.8 mm, the metal can over the chip on that.
@@ -34,9 +31,6 @@ const MODULE = { length: 25.5 / 2.54, width: 18 / 2.54, board: 0.8 / 2.54, can: 
 export const ESP32_HEADER = { seat: ESP32_PCB_TOP, pinTip: ESP32_PCB_TOP + LEGS };
 export const ESP32_TOP = ESP32_HEADER.pinTip;
 
-// The boards are black. Drawn charcoal, a little shiny, so that the black plastic and chips on
-// them stand out.
-const BOARD = '#2a2d33';
 const PLASTIC = 0x111214;
 
 export interface Esp32Pin {
@@ -120,7 +114,7 @@ export function buildEsp32(
   };
 
   const top = ESP32_PCB_TOP;
-  const tin = mat(0xc9cdd2, { metalness: 0.35, roughness: 0.4 });
+  const tin = mat(TIN.color, TIN);
   const plastic = mat(PLASTIC, { roughness: 0.8 });
   const chipMat = mat(0x131416, { roughness: 0.7 });
 
@@ -142,50 +136,37 @@ export function buildEsp32(
     outline.holes.push(hole);
   }
   const px = 100;
-  const print = kit.canvasTexture(
-    Math.round(length * px),
-    Math.round(width * px),
-    (ctx, ink) => {
-      const at = (u: number, v: number) => [u * px, v * px] as const;
-      ctx.fillStyle = ink(BOARD);
-      ctx.fillRect(0, 0, length * px, width * px);
-      // A ring of tin round each mounting hole, and a pad round each pin.
-      ctx.fillStyle = ink('#d5d8dc');
-      for (const [u, v] of layout.holes) {
-        ctx.beginPath();
-        ctx.arc(...at(u, v), 0.78 * px, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      for (let n = 1; n <= count; n++) {
-        const { u, v } = socketAt(type, n);
-        ctx.beginPath();
-        ctx.arc(...at(u, v), 0.36 * px, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      // Each pin's name inside its row, upright with the USB socket on the left.
-      ctx.fillStyle = ink('#f2f3f4');
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = `700 ${Math.round(px * 0.44)}px system-ui, sans-serif`;
-      for (let n = 1; n <= count; n++) {
-        const { u, v } = socketAt(type, n);
-        const far = v < width / 2;
-        ctx.fillText(markOf(type, { number: n, name: named.get(n)?.name ?? '' }), ...at(u, v + (far ? 0.84 : -0.84)));
-      }
-      ctx.font = `700 ${Math.round(px * 0.38)}px system-ui, sans-serif`;
-      for (const b of layout.buttons) ctx.fillText(b.name, ...at(b.u + 1.45, b.v));
-    },
-    { linear: true },
-  );
-  const face = mat(0xffffff, { map: print, roughness: 0.45 });
-  const side = mat(0x1f2126, { roughness: 0.6 });
-  const pcb = new THREE.Mesh(kit.track(new THREE.ExtrudeGeometry(outline, { depth: ESP32_THICK, bevelEnabled: false, curveSegments: 16 })), [face, side]);
-  // Drawn in u and v: turned a quarter about x so that v points along +z, its depth then rising
-  // from the underside.
-  pcb.rotation.x = Math.PI / 2;
+  const pcb = printedBoard(kit, outline, { length, width, thick: ESP32_THICK, px, segments: 16 }, (ctx, ink) => {
+    const at = (u: number, v: number) => [u * px, v * px] as const;
+    ctx.fillStyle = ink(BOARD);
+    ctx.fillRect(0, 0, length * px, width * px);
+    // A ring of tin round each mounting hole, and a pad round each pin.
+    ctx.fillStyle = ink(TINNED);
+    for (const [u, v] of layout.holes) {
+      ctx.beginPath();
+      ctx.arc(...at(u, v), 0.78 * px, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let n = 1; n <= count; n++) {
+      const { u, v } = socketAt(type, n);
+      ctx.beginPath();
+      ctx.arc(...at(u, v), 0.36 * px, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Each pin's name inside its row, upright with the USB socket on the left.
+    ctx.fillStyle = ink(PRINT);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `700 ${Math.round(px * 0.44)}px system-ui, sans-serif`;
+    for (let n = 1; n <= count; n++) {
+      const { u, v } = socketAt(type, n);
+      const far = v < width / 2;
+      ctx.fillText(markOf(type, { number: n, name: named.get(n)?.name ?? '' }), ...at(u, v + (far ? 0.84 : -0.84)));
+    }
+    ctx.font = `700 ${Math.round(px * 0.38)}px system-ui, sans-serif`;
+    for (const b of layout.buttons) ctx.fillText(b.name, ...at(b.u + 1.45, b.v));
+  }, mat(0xffffff, { roughness: 0.45 }), mat(0x1f2126, { roughness: 0.6 }));
   pcb.position.y = top;
-  print.repeat.set(1 / length, -1 / width);
-  print.offset.set(0, 1);
   g.add(pcb);
 
   // The underside, with no printing on it: the DevKitC's the board's colour with a pad round each

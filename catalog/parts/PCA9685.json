@@ -1,0 +1,129 @@
+{
+  "id": "PCA9685",
+  "kind": "ic",
+  "description": "Servo driver for 16 servos, PCA9685 board",
+  "manufacturer": "several makers",
+  "partNumber": "PCA9685",
+  "printedAs": ["PCA9685 module", "PCA9685 servo driver", "HW-170"],
+  "note": "VCC is for its chip, V+ for the servos: never swap them.",
+  "family": "module",
+  "module": {
+    "does": "Drives up to 16 servos over two wires.",
+    "words": "servo driver controller pwm 16 channel i2c robot arm hexapod",
+    "connect": [["SDA", "SCL"]],
+    "facts": "board-maker",
+    "others": true,
+    "fromBoard": 0,
+    "columns": { "supply": "V+", "ground": "GND terminal" },
+    "sets": [
+      {
+        "id": "gnd-oe-scl-sda-vcc-vplus",
+        "labels": {
+          "GND": "GND", "OE": "OE", "SCL": "SCL", "SDA": "SDA", "VCC": "VCC", "V+ pin": "V+", "V+": "V+", "GND terminal": "GND",
+          "0": "0", "1": "1", "2": "2", "3": "3", "4": "4", "5": "5", "6": "6", "7": "7",
+          "8": "8", "9": "9", "10": "10", "11": "11", "12": "12", "13": "13", "14": "14", "15": "15"
+        },
+        "shows": ["GND", "OE", "SCL", "SDA", "VCC", "V+"],
+        "seen": [
+          {
+            "by": "Adafruit",
+            "url": "https://www.adafruit.com/product/815",
+            "seen": "A blue board, both sides: GND, OE, SCL, SDA, VCC and V+ at the pins of each short side, V+ and GND at the screw terminal, 16 rows of three numbered 0 to 15, marked PWM, V+ and GND"
+          },
+          {
+            "by": "ProtoSupplies",
+            "url": "https://protosupplies.com/product/16-channel-pwm-servo-controller/",
+            "seen": "A blue board marked HW-170, both sides: the same labels"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 24,
+    "board": {
+      "across": 25.4,
+      "deep": 62.5,
+      "header": "angled",
+      "holes": [
+        { "x": 3.2, "y": 3.2, "across": 2.6, "ring": "metal" },
+        { "x": 22.2, "y": 3.2, "across": 2.6, "ring": "metal" },
+        { "x": 3.2, "y": 58.6, "across": 2.6, "ring": "metal" },
+        { "x": 22.2, "y": 58.6, "across": 2.6, "ring": "metal" }
+      ],
+      "print": [
+        { "draw": "pads", "x": 12.7, "y": 2, "across": 14.4, "deep": 1.7, "count": 6 },
+        { "draw": "frame", "x": 12.7, "y": 2, "across": 15.8, "deep": 2.7 }
+      ],
+      "holds": [
+        { "shape": "columns", "x": 20.4, "y": 10.1, "across": 7.62, "deep": 10.16, "high": 8.5, "faces": "right", "pins": ["15", "14", "13", "12"] },
+        { "shape": "columns", "x": 20.4, "y": 23.7, "across": 7.62, "deep": 10.16, "high": 8.5, "faces": "right", "pins": ["11", "10", "9", "8"] },
+        { "shape": "columns", "x": 20.4, "y": 37.3, "across": 7.62, "deep": 10.16, "high": 8.5, "faces": "right", "pins": ["7", "6", "5", "4"] },
+        { "shape": "columns", "x": 20.4, "y": 50.9, "across": 7.62, "deep": 10.16, "high": 8.5, "faces": "right", "pins": ["3", "2", "1", "0"] },
+        { "shape": "terminals", "x": 4, "y": 31, "across": 7.6, "deep": 10.2, "high": 10, "tone": "green", "faces": "left", "pins": ["V+", "GND terminal"] },
+        { "shape": "chip", "x": 8, "y": 20.4, "across": 9.7, "deep": 4.4, "high": 1.2, "legs": 28, "text": "PCA9685" },
+        { "shape": "capacitor", "x": 7, "y": 45.4, "across": 8, "high": 10, "tone": "metal" },
+        { "shape": "smd", "x": 3, "y": 9.6, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 5.6, "y": 9.6, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 8.2, "y": 9.6, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 10.8, "y": 9.6, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 3, "y": 13, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 5.6, "y": 13, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 8.2, "y": 13, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 10.8, "y": 13, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 13.6, "y": 45.4, "across": 1.25, "deep": 2, "high": 0.8, "tone": "red" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "GND", "type": "ground", "labels": ["GND"] },
+    { "name": "OE", "type": "input", "maxVolts": 5.5, "optional": true, "labels": ["OE"] },
+    { "name": "SCL", "type": "input", "i2c": "clock", "drive": "supply", "labels": ["SCL"] },
+    { "name": "SDA", "type": "input-output", "i2c": "data", "drive": "supply", "labels": ["SDA"] },
+    { "name": "VCC", "type": "supply", "takes": { "min": 3.3, "max": 5 }, "labels": ["VCC"] },
+    { "name": "V+ pin", "type": "terminal", "optional": true, "leave": "free", "labels": ["V+"] },
+    { "name": "V+", "type": "supply", "takes": { "min": 5, "max": 6 }, "end": "screw", "labels": ["V+"] },
+    { "name": "GND terminal", "type": "ground", "end": "screw", "labels": ["GND"] },
+    { "name": "0", "type": "output", "unit": 1, "end": "column", "labels": ["0"] },
+    { "name": "1", "type": "output", "unit": 2, "end": "column", "labels": ["1"] },
+    { "name": "2", "type": "output", "unit": 3, "end": "column", "labels": ["2"] },
+    { "name": "3", "type": "output", "unit": 4, "end": "column", "labels": ["3"] },
+    { "name": "4", "type": "output", "unit": 5, "end": "column", "labels": ["4"] },
+    { "name": "5", "type": "output", "unit": 6, "end": "column", "labels": ["5"] },
+    { "name": "6", "type": "output", "unit": 7, "end": "column", "labels": ["6"] },
+    { "name": "7", "type": "output", "unit": 8, "end": "column", "labels": ["7"] },
+    { "name": "8", "type": "output", "unit": 9, "end": "column", "labels": ["8"] },
+    { "name": "9", "type": "output", "unit": 10, "end": "column", "labels": ["9"] },
+    { "name": "10", "type": "output", "unit": 11, "end": "column", "labels": ["10"] },
+    { "name": "11", "type": "output", "unit": 12, "end": "column", "labels": ["11"] },
+    { "name": "12", "type": "output", "unit": 13, "end": "column", "labels": ["12"] },
+    { "name": "13", "type": "output", "unit": 14, "end": "column", "labels": ["13"] },
+    { "name": "14", "type": "output", "unit": 15, "end": "column", "labels": ["14"] },
+    { "name": "15", "type": "output", "unit": 16, "end": "column", "labels": ["15"] }
+  ],
+  "source": {
+    "title": "Adafruit PCA9685 16-Channel Servo Driver: Pinouts",
+    "document": "Adafruit's guide to the board it makes",
+    "revision": "web page, read 24 December 2026",
+    "url": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "VCC = supply of its chip, V+ = supply of the servos, GND = ground, SDA = data, SCL = clock, OE = outputs off while it is high. Each number has three pins, in the rows PWM, V+ and GND. A servo's plug goes onto them with its brown wire at GND. The rows have colours on some boards, not the same on all, so the steps go by the row's name. Robocraze's SmartElex board prints the same at its pins, but shows V+ alone at the screw terminal",
+    "needsReference": "SDA and SCL are all it needs of the board besides power for its chip; OE can stay open (both readings). Neither gives its address",
+    "openPinsReference": "OE is pulled low on the board and can stay open (Adafruit). The pin marked V+ is joined to the terminal marked V+ (ProtoSupplies), but only the terminal is safe from a supply the wrong way round (printed on all three boards), so the servos' supply goes there",
+    "limitsReference": "VCC takes 3.3 to 5 V on every page: Adafruit 3 to 5 V at the most, ProtoSupplies 3.3 or 5 V, the boards print 3-5V. V+ takes 5 to 6 V: the boards print 6V Max, ProtoSupplies gives 5 V and up to 6 V, Adafruit 5 to 6 V for servos and lets it go to 12 V in its text. VCC on V+ can damage the board (Adafruit). ProtoSupplies says the terminal's ground is not joined to the pin's, Adafruit has one ground for both: with a wire at each, both are right. VCC has to match the logic of the microcontroller board (Adafruit), so on a 3.3 V board it goes on 3.3 V. The Arduino's 5 V is for VCC alone, not for the servos (Adafruit), and no page says otherwise. Its inputs take up to 5.5 V (Robocraze)",
+    "packageReference": "ProtoSupplies' page on the board gives 63 x 26 mm. What stands on it by its photo, with the 16 rows in four groups, and the heights by eye"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-24",
+      "method": "Read once: every label on the photos named in module, enlarged where needed, the print on the undersides, and the two supplies in the text of the guides."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. GND, OE, SCL, SDA, VCC and V+, the terminal and the numbers 0 to 15 were the same on both boards named in module, and so was 6V Max on their undersides."
+    }
+  ]
+}

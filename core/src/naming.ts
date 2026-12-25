@@ -1,6 +1,7 @@
 // How references, part numbers and pin labels printed on schematics are compared with names
 // in the catalog.
 
+import { alikeInPrint } from './catalog.ts';
 import type { Catalog, CatalogEntry, CatalogPin } from './catalog.ts';
 import { compareRefs } from './mounting.ts';
 
@@ -185,13 +186,18 @@ export function shortFor(label: string, name: string): boolean {
 // Same name, whichever way the line over it is printed.
 export const sameName = (label: string, pin: CatalogPin): boolean => barred(pinCode(label)) === barred(normCode(pin.name));
 
-// A bare "+" or "-" inside an op-amp symbol marks its inputs, never its supply pins.
+// A bare "+" or "-" inside an op-amp symbol marks its inputs, never its supply pins. A module can
+// have them printed at those.
 export function labelNames(label: string, pin: CatalogPin): boolean {
   const sign = normCode(label);
+  if (pin.labels?.some((l) => normCode(l) === sign)) return true;
   if (sign === '+' || sign === '-') return pin.type === 'input' && pin.name.endsWith(sign);
-  return labelMatches(label, pin.name) || !!pin.also?.some((n) => bare(normCode(n)) === bare(pinCode(label)));
+  // On a module's board the letter O and the digit 0 look the same, and so do I and 1.
+  const plain = (code: string) => (pin.labels ? alikeInPrint(bare(code)) : bare(code));
+  return labelMatches(label, pin.name) || [...(pin.also ?? []), ...(pin.labels ?? [])].some((n) => plain(normCode(n)) === plain(pinCode(label)));
 }
 
+const ANY_MOTOR = 'DCMOTOR';
 // The printed part number to a catalog entry: exact, one of the names it is also printed
 // as ("7400" -> "SN74LS00N"), or the catalog part with only a package suffix more
 // ("NE555" -> "NE555P"). Two or more candidates means no match.
@@ -199,6 +205,8 @@ export function matchPart(printed: string, catalog: Catalog): { entry?: CatalogE
   const p = normCode(printed);
   if (!p) return { widened: false };
   const entries = catalog.entries();
+  // On a drawing this is any motor, of any voltage, and not the small yellow one that kits have.
+  if (p === ANY_MOTOR) return { widened: false };
   const exact = entries.find((e) => normCode(e.id) === p || normCode(e.partNumber) === p);
   if (exact) return { entry: exact, widened: false };
   const named = entries.find((e) => e.printedAs?.some((n) => normCode(n) === p));

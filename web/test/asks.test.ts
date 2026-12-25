@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CIRCUIT_FORMAT } from '../../core/src/circuit.ts';
 import type { Circuit, Doubt, Part } from '../../core/src/circuit.ts';
+import { askLabels, giveLabels } from '../../core/src/ask-labels.ts';
 import { askPower } from '../../core/src/ask-power.ts';
 import { createCatalog } from '../../core/src/catalog.ts';
 import { DOUBT_STRONG_ONLY } from '../../core/src/compare.ts';
@@ -9,6 +10,7 @@ import { missingChips } from '../../core/src/stand-in.ts';
 import { loadCatalogEntries, loadFixture } from '../../core/test/helpers.ts';
 import { countOf, coveredByCard, forPartCards, mayBeMisread, powerLabel, powerLine, questionsOf, readQuestions, refOf } from '../src/check/asks.ts';
 import { asExample } from '../src/check/cards.ts';
+import { settled } from '../src/check/says.ts';
 import { EXAMPLES } from '../src/examples.ts';
 
 const wire: Doubt = { pins: ['C1.2', 'C4.1'], note: DOUBT_STRONG_ONLY };
@@ -128,6 +130,19 @@ test('what was found carries a word about misreading only while there is somethi
   assert.equal(mayBeMisread({ aiRead: true, found: 0, open: 3 }), false);
   assert.equal(mayBeMisread({ aiRead: true, found: 2, open: 0 }), false);
   assert.equal(mayBeMisread({ aiRead: false, found: 2, open: 3 }), false);
+});
+
+test('which labels a module has is asked after all that is about the schematic, with the module ringed', () => {
+  const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
+  const { parts, ...rest } = loadFixture('flame-arduino');
+  const c: Circuit = { ...rest, parts: parts.map(({ labels: _, ...p }) => p) };
+  const labels = askLabels(c, catalog);
+  const asked = questionsOf([wire], { volts: [], nears: [], bare: [{ note: 'n', name: 'VCC' }] }, [], { ground: { wires: [] }, labels });
+  assert.deepEqual(asked.map((q) => q.kind), ['wire', 'bare', 'ground', 'labels']);
+  assert.equal(refOf(asked[3]), 'U2');
+  // Nobody shares it before, as whoever got it would be asked in the student's place.
+  assert.equal(settled({ questions: labels.length, leftOut: 0 }), false);
+  assert.deepEqual(askLabels(giveLabels(c, 'U2', 'vcc-gnd-do-ao'), catalog), []);
 });
 
 test('one of our own circuits is opened with nothing to ask, its wires as it has them', () => {
