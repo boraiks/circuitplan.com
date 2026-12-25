@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
+import type { Names } from '../../core/src/called.ts';
 import type { Lettering, RailOrder } from '../../core/src/board.ts';
 import type { Placement } from '../../core/src/place.ts';
 import type { FaultCheck } from '../../core/src/faults.ts';
@@ -11,6 +12,8 @@ import type { BoardScene, Tip, ViewMode } from './scene/BoardScene.ts';
 interface Props {
   placement: Placement;
   steps: BuildStep[];
+  // What the parts are called on the tags: by their refs where this is left out.
+  names?: Names;
   index: number;
   view: ViewMode;
   // On the last step: the line of the list of what to check whose part to show, and what to do when
@@ -40,7 +43,7 @@ export function SceneView(props: Props) {
   return <No3D>{!props.demo && 'You can still build: every step names its holes.'}</No3D>;
 }
 
-function Scene({ placement, steps, index, view, pointed, onPicked, rails, lettering, under = 0, passing = false, demo = false, shot, onFail }: Props & { onFail: () => void }) {
+function Scene({ placement, steps, names, index, view, pointed, onPicked, rails, lettering, under = 0, passing = false, demo = false, shot, onFail }: Props & { onFail: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<BoardScene | null>(null);
   const [hover, setHover] = useState<{ tip: Tip; x: number; y: number } | null>(null);
@@ -79,11 +82,11 @@ function Scene({ placement, steps, index, view, pointed, onPicked, rails, letter
   }, []);
 
   useEffect(() => {
-    scene.current?.setPlacement(placement, rails, lettering);
+    scene.current?.setPlacement(placement, rails, lettering, names);
     scene.current?.showStep(steps, index);
     // index is applied by the next effect; a new placement starts from a full rebuild.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [placement, rails, lettering, ready]);
+  }, [placement, rails, lettering, names, ready]);
 
   useEffect(() => {
     scene.current?.showStep(steps, index);

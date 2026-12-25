@@ -3,11 +3,13 @@
 import assert from 'node:assert/strict';
 import { createCatalog, OTHER_LABELS } from '../src/catalog.ts';
 import type { Catalog, CatalogEntry } from '../src/catalog.ts';
+import { namesFor } from '../src/called.ts';
 import { electricalChecks } from '../src/checks.ts';
 import { connect, pinBlock, pinFits } from '../src/connect.ts';
 import type { ConnectAnswer, ConnectAsk, ConnectResult } from '../src/connect.ts';
 import { placeCircuit } from '../src/place.ts';
-import { buildSteps } from '../src/steps.ts';
+import { buildSteps, sheetName } from '../src/steps.ts';
+import type { BuildStep } from '../src/steps.ts';
 import { supplyIssues, validateCircuit } from '../src/validate.ts';
 import { verifyPlacement } from '../src/verify.ts';
 import { loadCatalogEntries } from './helpers.ts';
@@ -44,6 +46,27 @@ export function short(text: string, most: number): void {
   assert.doesNotMatch(text, STEP_FREE, text);
 }
 
+// A ref on its own says nothing to a student with no schematic: "U2", "BT1".
+const BARE = /(?<![\w-])(?:U|M|R|BT)\d+(?![\w-])/;
+export function plain(texts: readonly string[], most: number, what: string): void {
+  for (const t of texts) {
+    assert.doesNotMatch(t, BARE, `${what}: ${t}`);
+    assert.doesNotMatch(t, /undefined|\s\s|\b[Tt]he the\b/, `${what}: ${t}`);
+    assert.ok(t.length <= most, `${what}: ${t.length}: ${t}`);
+  }
+}
+// These say nothing of a part by its name, and are as long on a schematic's steps.
+const OF_ANY_BOARD = /^(?:Lay it on the table|Its (?:row of pins|digital header|pins are sockets)|It straddles|Pin (?:D12|1 \(GP0\)) goes|The female end of a|On many long boards|Leads that end)/;
+
+// Everything a student reads of the steps.
+export function stepsSaid(steps: BuildStep[], what: string): void {
+  for (const s of steps) {
+    plain([s.title, s.detail, ...s.at], 80, what);
+    plain([...s.notes, ...(s.checklist ?? []), ...(s.finish ? [...s.finish.see, ...s.finish.look, ...s.finish.checks.map((c) => c.text)] : [])].filter((t) => !OF_ANY_BOARD.test(t)), 80, what);
+    plain([...(s.kit ?? []).map((k) => k.label), ...(s.need ? [s.need.label] : []), ...(s.compare?.sheets ?? []).map(sheetName)], 80, what);
+  }
+}
+
 // Whatever is said and wired holds: each signal is on a pin of the board that can do it, by the catalog, and no
 // two share one but SDA and SCL.
 export function holds(ask: ConnectAsk, r: ConnectResult, what: string, by: Catalog = catalog): void {
@@ -65,6 +88,8 @@ export function holds(ask: ConnectAsk, r: ConnectResult, what: string, by: Catal
   }
   for (const p of r.problems) short(p.message, 90);
   for (const x of r.reasons) short(x.text, 80);
+  plain([...r.problems.map((p) => p.message), ...r.reasons.map((x) => x.text)], 90, what);
+  plain([...r.wires.flatMap((g) => [g.name, ...g.rows.map((x) => x.at)]), ...r.questions.flatMap((q) => [q.name, 'jumper' in q ? q.ask : '']), pinBlock(r).replaceAll('\n', ' ')], Infinity, what);
   // Never something our own checks have to stop.
   assert.deepEqual(r.problems.filter((p) => p.code === 'CIRCUIT').map((p) => p.message), [], what);
 }
@@ -77,7 +102,10 @@ export function builds(r: ConnectResult, what: string, by: Catalog = catalog): v
   assert.deepEqual(electricalChecks(circuit, by).filter((x) => x.severity === 'danger').map((x) => x.message), [], what);
   const placement = placeCircuit(circuit, by);
   assert.deepEqual(verifyPlacement(circuit, by, placement).map((x) => x.message), [], what);
-  assert.ok(buildSteps(circuit, by, placement).length > 3, what);
+  const steps = buildSteps(circuit, by, placement);
+  assert.ok(steps.length > 3, what);
+  stepsSaid(steps, what);
+  plain(electricalChecks(circuit, by, namesFor(r.all, by)).map((x) => x.message), 90, what);
 }
 
 export const isWired = (r: ConnectResult): boolean => r.circuit.nets.length > 0;

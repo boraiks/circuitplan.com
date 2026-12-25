@@ -16,7 +16,8 @@ import { askLabels, labelsMissing } from './ask-labels.ts';
 import type { LabelsAsk } from './ask-labels.ts';
 import { markOf } from './beside.ts';
 import { isController } from './boards.ts';
-import { afterRef, asksLabels, labelOn, labelsPicked, rangeSaid, withJumpers } from './catalog.ts';
+import { BOARD_AT, namesFor, partAt, wireOf } from './called.ts';
+import { afterRef, asksLabels, canWire, isMotor, isStepper, labelOn, labelsPicked, rangeSaid, withJumpers } from './catalog.ts';
 import type { BoardConnect, Catalog, CatalogEntry, CatalogPin, PinCan, PinNeed } from './catalog.ts';
 import { electricalChecks } from './checks.ts';
 import { CIRCUIT_FORMAT } from './circuit.ts';
@@ -59,7 +60,7 @@ export interface WireRow {
   // The pin of the module by its name in the catalog, and as its board prints it.
   pin: string;
   label: string;
-  // Where it goes: "U1.D9", "BT1.+", "U2.OUT1", and as it is printed there: "9".
+  // Where it goes: "U1.D9", "BT1.+", "U2.OUT1", and as it is said: "9", "L298N OUT1".
   to: string;
   at: string;
   is: 'signal' | 'supply' | 'ground' | 'motor';
@@ -94,6 +95,10 @@ export type ConnectQuestion = LabelsAsk | JumperAsk;
 export interface ConnectResult {
   // What each part is called, in the order they were given, also one we don't know.
   refs: string[];
+  // What each is called in everything that is said, also the batteries and resistors: "HC-SR04", "DC motor 2". By
+  // its ref, which only the data has. And the parts themselves, for the names in a finding (namesFor in called.ts).
+  names: Record<string, string>;
+  all: Part[];
   // Without the parts that have no wires (yet).
   circuit: Circuit;
   // One for each part we know, in the order they were given.
@@ -155,8 +160,6 @@ export function pinFits(board: CatalogEntry, pin: CatalogPin, need: PinNeed | 's
 // A strip of LEDs, which gets a supply of its own: no guide says how short one has to be for a board's 5 V pin.
 const isStrip = (e: CatalogEntry): boolean => e.module!.fromBoard === 'short';
 const isServo = (e: CatalogEntry): boolean => !!servoPlug(e);
-const isMotor = (e: CatalogEntry): boolean => e.module!.wires === 'alike';
-const isStepper = (e: CatalogEntry): boolean => e.pins.some((p) => p.end === 'plug');
 const hasSocket = (e: CatalogEntry): boolean => e.pins.some((p) => p.end === 'socket');
 // A driver with screw terminals for motors, one pair for each.
 const unitsOf = (e: CatalogEntry): number[] => [...new Set(e.pins.filter((p) => p.type === 'output' && p.end === 'screw' && p.unit !== undefined).map((p) => p.unit!))].sort((a, b) => a - b);
@@ -165,6 +168,8 @@ const columnsOf = (e: CatalogEntry): string[] => e.pins.filter((p) => p.end === 
 
 const within = (v: number, range: { min?: number; max: number }): boolean => v >= (range.min ?? 0) && v <= range.max;
 const said = (v: number): string => String(Math.round(v * 10) / 10);
+// A VIN that is fed from USB gives nearly 5 V, but no guide gives it a voltage: "no steady 5 V" is true of that board too.
+const noSupply = (ref: string, range: { min?: number; max: number }, at = ''): ConnectProblem => ({ code: 'NO_SUPPLY', refs: [ref], message: `${ref} needs ${rangeSaid(range)}${at}. This board has no steady ${within(5, range) ? '5 V' : rangeSaid(range)} pin.` });
 
 // --- the pins of the board ---
 
@@ -353,7 +358,7 @@ class Search {
     // On a board whose pins take less than it gives, its own voltage first: what comes back is then never too much.
     const all = this.most === undefined ? this.volts() : [...this.volts()].reverse();
     const order = [...new Set([...(feed !== undefined ? [feed] : []), ...all])].filter((v) => all.includes(v) && takes(v));
-    if (!order.length) return { problem: { code: 'NO_SUPPLY', refs: [ref], message: `${ref} needs ${rangeSaid(range ?? { min: feed, max: feed ?? 0 })}, which no pin of this board gives.` } };
+    if (!order.length) return { problem: noSupply(ref, range ?? { min: feed, max: feed ?? 0 }) };
     const shares = wired.some((s) => s.need === 'sda');
     // What it sends back at more than the pins take, with no divider known for it.
     const tooMuch = ({ pin: p }: Signal) => !!p.i2c || (p.type !== 'input' && (p.drive === 'unsaid' || (p.drive === 'supply' && !p.divider)));
@@ -613,9 +618,8 @@ class Search {
     return this.ownSupply(item) ?? this.onto(item);
   }
 
-  // A module whose signals need what no board's entry says yet, such as the pins of SPI an RFID reader goes to.
   unread({ whole, ref }: Item): ConnectProblem | undefined {
-    return whole.module!.connect?.length || isMotor(whole) || isStepper(whole) ? undefined : { code: 'NOT_YET', refs: [ref], message: `We can't pick the pins for ${ref} yet. Draw its wires instead.` };
+    return canWire(whole) ? undefined : { code: 'NOT_YET', refs: [ref], message: `We can't pick the pins for ${ref} yet. Draw its wires instead.` };
   }
 
   // The supply of its own that a servo, a driver or the servos of a servo driver run from.
@@ -635,7 +639,7 @@ class Search {
     // Its logic, where that has a terminal of its own and the jumper of its regulator is said to be off.
     for (const p of isDriver(whole) ? own.pins.filter((x) => x.type === 'supply' && x.takes).slice(1) : []) {
       const logic = this.volts().find((v) => within(v, p.takes!));
-      if (logic === undefined) return { code: 'NO_SUPPLY', refs: [ref], message: `${ref} needs ${rangeSaid(p.takes!)} at ${labelOn(own, p.name, item.labels)}, which no pin of this board gives.` };
+      if (logic === undefined) return noSupply(ref, p.takes!, ` at ${labelOn(own, p.name, item.labels)}`);
       this.logic.set(`${ref}.${p.name}`, logic);
     }
     return undefined;
@@ -866,7 +870,7 @@ function build(search: Search, waits: ReadonlySet<string>): Made {
     if (onto && host && isMotor(own)) {
       const ends = host.own.pins.filter((p) => p.type === 'output' && p.unit === onto.unit);
       for (const [n, p] of own.pins.entries()) {
-        join(`${ref}_${p.name}`, pinOf(p), `${host.ref}.${ends[n].name}`);
+        join(wireOf(ref, p.name), pinOf(p), `${host.ref}.${ends[n].name}`);
         row(p, { to: `${host.ref}.${ends[n].name}`, at: `${host.ref} ${labelOn(host.own, ends[n].name, host.labels)}`, is: 'motor' });
       }
       why(own.pins[0], `${host.ref} drives it, as a pin of the board can't.`);
@@ -876,7 +880,7 @@ function build(search: Search, waits: ReadonlySet<string>): Made {
       for (const p of own.pins) {
         const slot = host.own.pins.find((x) => x.end === 'socket' && x.slot === p.slot)!;
         if (slot.joined) join(nets.find((n) => n.pins.includes(`${host.ref}.${slot.joined}`))?.name ?? `${host.ref}_${slot.joined}`, pinOf(p), `${host.ref}.${slot.name}`);
-        else join(`${ref}_${p.name}`, pinOf(p), `${host.ref}.${slot.name}`);
+        else join(wireOf(ref, p.name), pinOf(p), `${host.ref}.${slot.name}`);
       }
       rows.push({ pin: own.pins[0].name, label: 'plug', to: `${host.ref}.${host.own.pins.find((x) => x.end === 'socket')!.name}`, at: `${host.ref} socket`, is: 'motor' });
       why(own.pins[0], 'Its plug goes into the socket one way only.');
@@ -914,7 +918,7 @@ function build(search: Search, waits: ReadonlySet<string>): Made {
     // Its signals.
     if (onto?.column !== undefined && host) {
       const p = own.pins.find((x) => x.needs)!;
-      join(`${ref}_${p.name}`, pinOf(p), `${host.ref}.${onto.column}`);
+      join(wireOf(ref, p.name), pinOf(p), `${host.ref}.${onto.column}`);
       row(p, { to: `${host.ref}.${onto.column}`, at: `${host.ref} number ${onto.column}`, is: 'signal', needs: 'servo' });
       why(p, `${host.ref} steers it.`);
       continue;
@@ -933,7 +937,7 @@ function build(search: Search, waits: ReadonlySet<string>): Made {
         const [r1, r2] = [`R${++resistors}`, `R${++resistors}`];
         added.push(...[r1, r2].map((r, n): Part => ({ ref: r, kind: 'resistor', value: s.pin.divider![n] })));
         const [from, to] = low ? [pinOf(p), `U1.${name}`] : [`U1.${name}`, pinOf(p)];
-        join(`${ref}_${p.name}`, from, `${r1}.1`);
+        join(wireOf(ref, p.name), from, `${r1}.1`);
         join(`${ref}_${p.name}_LOW`, `${r1}.2`, `${r2}.1`, to);
         join('GND', `${r2}.2`);
         row(p, { ...wire, by: [r1, r2] });
@@ -941,12 +945,12 @@ function build(search: Search, waits: ReadonlySet<string>): Made {
       } else if (s.pin.series) {
         const r = `R${++resistors}`;
         added.push({ ref: r, kind: 'resistor', value: s.pin.series });
-        join(`${ref}_${p.name}`, pinOf(p), `${r}.1`);
+        join(wireOf(ref, p.name), pinOf(p), `${r}.1`);
         join(`${ref}_${p.name}_PIN`, `${r}.2`, `U1.${name}`);
         row(p, { ...wire, by: [r] });
         why(p, `${r} keeps the current low: some of these have no resistors.`);
       } else {
-        join(s.need === 'sda' || s.need === 'scl' ? s.need.toUpperCase() : `${ref}_${p.name}`, pinOf(p), ...(nets.some((n) => n.pins.includes(`U1.${name}`)) ? [] : [`U1.${name}`]));
+        join(s.need === 'sda' || s.need === 'scl' ? s.need.toUpperCase() : wireOf(ref, p.name), pinOf(p), ...(nets.some((n) => n.pins.includes(`U1.${name}`)) ? [] : [`U1.${name}`]));
         row(p, wire);
       }
       why(p, s.need === 'analog' && !at.can!.includes('analog') ? `${spoken(mark)} can't read this while Wi-Fi is on.` : search.choices.get(s.key) === name ? 'You picked this pin.' : reasonFor(search, s, at, mark));
@@ -988,9 +992,9 @@ function reasonFor(search: Search, { need }: Signal, pin: CatalogPin, mark: stri
 
 // Where each part is on the drawing: the board at the left, the others in columns beside it.
 function layoutOf(parts: Part[]): NonNullable<Circuit['layout']>['parts'] {
-  const at: NonNullable<Circuit['layout']>['parts'] = { U1: { x: 200, y: 340 } };
+  const at: NonNullable<Circuit['layout']>['parts'] = { U1: { ...BOARD_AT } };
   const boxes = parts.filter((p) => p.ref !== 'U1' && p.kind !== 'resistor');
-  for (const [i, p] of boxes.entries()) at[p.ref] = { x: 640 + 300 * Math.floor(i / 3), y: 120 + 240 * (i % 3) };
+  for (const [i, p] of boxes.entries()) at[p.ref] = partAt(i);
   const resistors = parts.filter((p) => p.kind === 'resistor');
   for (const [i, p] of resistors.entries()) at[p.ref] = { x: 440 + 60 * (i % 2), y: 60 + 60 * i, ...(i % 2 ? { rot: 90 as const } : {}) };
   return at;
@@ -1008,7 +1012,7 @@ function work(ask: ConnectAsk, catalog: Catalog, fresh: boolean): ConnectResult 
   const board = ask.board === undefined ? undefined : catalog.entry(ask.board);
   if (!isController(board) || !board!.connect) {
     problems.unshift({ code: 'NO_BOARD', refs: [], message: NEEDS_A_BOARD });
-    return { refs, circuit: { ...unnamed, parts: [], layout: { parts: {} } }, wires: items.map((x) => ({ ref: x.ref, part: x.id, name: x.whole.partNumber, rows: [], ...(x.asks ? { asks: true as const } : {}) })), reasons: [], problems, questions: labels, added: [], kept: ask.kept ?? { pins: {}, volts: {} } };
+    return withNames({ refs, names: {}, all: unnamed.parts, circuit: { ...unnamed, parts: [], layout: { parts: {} } }, wires: items.map((x) => ({ ref: x.ref, part: x.id, name: x.whole.partNumber, rows: [], ...(x.asks ? { asks: true as const } : {}) })), reasons: [], problems, questions: labels, added: [], kept: ask.kept ?? { pins: {}, volts: {} } }, catalog);
   }
   const search = new Search(ask, catalog, board!, items, fresh);
   search.run();
@@ -1017,13 +1021,28 @@ function work(ask: ConnectAsk, catalog: Catalog, fresh: boolean): ConnectResult 
   let made = build(search, new Set());
   const jumpers = askJumpers(made.circuit, catalog);
   if (jumpers.length) made = build(search, new Set(jumpers.map((x) => x.ref)));
+  const all: Part[] = [{ ref: 'U1', kind: 'ic', part: board!.id }, ...unnamed.parts, ...made.added];
   // Nothing here should be wrong by the checks. If something is, it is said, not built.
   if (made.circuit.nets.length) {
     const wrong = [...validateCircuit(made.circuit, catalog), ...supplyIssues(made.circuit, catalog)].map((x) => ({ refs: x.ref ? [x.ref] : [], message: x.message }));
-    const danger = wrong.length ? [] : electricalChecks(made.circuit, catalog).filter((x) => x.severity === 'danger');
+    const danger = wrong.length ? [] : electricalChecks(made.circuit, catalog, namesFor(all, catalog)).filter((x) => x.severity === 'danger');
     for (const x of [...wrong, ...danger]) problems.push({ code: 'CIRCUIT', refs: x.refs, message: x.message });
   }
-  return { refs, ...made, problems, questions: [...labels, ...jumpers], kept: search.keep };
+  return withNames({ refs, names: {}, all, ...made, problems, questions: [...labels, ...jumpers], kept: search.keep }, catalog);
+}
+
+// All that a student reads of it, with the names of the parts: also of those with no wires yet, so that a second
+// motor is "DC motor 2" before it has any.
+function withNames(r: ConnectResult, catalog: Catalog): ConnectResult {
+  const names = namesFor(r.all, catalog);
+  return {
+    ...r,
+    names: Object.fromEntries(r.all.map((p) => [p.ref, names.of(p.ref)])),
+    wires: r.wires.map((g) => ({ ...g, name: names.of(g.ref), rows: g.rows.map((row) => ({ ...row, at: names.in(row.at) })) })),
+    reasons: r.reasons.map((x) => ({ ...x, text: names.in(x.text) })),
+    problems: r.problems.map((x) => ({ ...x, message: names.in(x.message) })),
+    questions: r.questions.map((q) => ({ ...q, name: names.of(q.ref), ...('jumper' in q ? { ask: names.in(q.ask) } : {}) })),
+  };
 }
 
 // How much is left out for want of a pin: a whole part counts far more than one signal of it.
@@ -1077,11 +1096,13 @@ const constant = (label: string): string => label.toUpperCase().replace(/\//g, '
 
 // The lines the Copy button gives: which pin is which, for the student's own program. The colour of a servo's
 // wire is no name, so that is SERVO.
-export function pinBlock(result: Pick<ConnectResult, 'wires'>): string {
+export function pinBlock(result: Pick<ConnectResult, 'wires' | 'names'>): string {
   const rows = result.wires.flatMap((g) => g.rows.filter((r) => r.is === 'signal' && r.code !== undefined).map((r) => ({ ref: g.ref, r })));
   const named = rows.filter(({ r }) => r.needs !== 'sda' && r.needs !== 'scl').map(({ ref, r }) => ({ ref, r, name: r.needs === 'servo' ? 'SERVO' : constant(r.label) }));
   const twice = (name: string) => named.filter((x) => x.name === name).length > 1;
-  const lines = named.map(({ ref, r, name }) => `const int ${twice(name) || /^\d/.test(name) ? `${constant(ref)}_` : ''}${name}_PIN = ${r.code};`);
+  // With the name of its part where a name comes twice: HC_SR04_VCC_PIN, MICRO_SERVO_1_PIN. None starts with a digit.
+  const its = (ref: string) => constant(result.names[ref]).replace(/^\d+_?(?=[A-Z])/, '');
+  const lines = named.map(({ ref, r, name }) => `const int ${twice(name) && r.needs === 'servo' ? its(ref) : twice(name) || /^\d/.test(name) ? `${its(ref)}_${name}` : name}_PIN = ${r.code};`);
   const [sda, scl] = (['sda', 'scl'] as const).map((as) => rows.find(({ r }) => r.needs === as)?.r.at);
   return [...lines, ...(sda && scl ? [`// SDA is ${inside(sda)}, SCL is ${inside(scl)}`] : [])].join('\n');
 }

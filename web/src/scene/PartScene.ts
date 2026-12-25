@@ -16,7 +16,7 @@ import { buildChip } from './chip.ts';
 import { buildDevice, DEVICE_HEIGHT } from './device.ts';
 import { ModelKit } from './kit.ts';
 import { LegPaint } from './legs.ts';
-import { buildModule, moduleLift, modulePins, moduleTop, pinPose } from './module.ts';
+import { buildModule, moduleLift, moduleTop, pinPose } from './module.ts';
 import { TONE } from './module-colours.ts';
 import { buildPart } from './part.ts';
 import { holderCells } from './robotics.ts';
@@ -197,23 +197,22 @@ function buildBoardView(kit: ModelKit, model: Extract<Model, { type: 'board' }>,
       cells.position.set(length / 2, moduleLift(model.pack), width / 2);
       module.add(cells);
     }
-    const { aside, y } = modulePins(model.pack);
     const near = (maxZ - minZ) / 2;
     for (const p of pins) {
       const u = pinOn(model.pack, p.number).u - length / 2;
-      const { out, end } = pinPose(model.pack, p.number);
+      const { y, out, end } = pinPose(model.pack, p.number);
       if (end && out !== 'near') {
         // At its side, or in a row above it.
         const v = pinOn(model.pack, p.number).v - (minZ + maxZ) / 2;
-        const label = new THREE.Vector3(u, pinPose(model.pack, p.number).y, v);
+        const label = new THREE.Vector3(u, y, v);
         legs.set(p.number, out === 'far' ? { label, middle: label, edge: { low: label.clone().setZ(-near), high: label.clone().setZ(-near) } } : { label, middle: new THREE.Vector3(0, label.y, v) });
         continue;
       }
-      const at = { low: new THREE.Vector3(u, aside ? y : 0, near), high: new THREE.Vector3(u, y, near) };
+      const at = { low: new THREE.Vector3(u, end ? y : 0, near), high: new THREE.Vector3(u, y, near) };
       legs.set(p.number, { label: at.low, middle: at.low, edge: at });
     }
     const height = moduleTop(model.pack);
-    const low = aside ? 0 : moduleLift(model.pack);
+    const low = moduleLift(model.pack);
     // Half of what it takes on screen, from above or tilted, and the names under it, which stay as big
     // when a long one is shown smaller.
     const half = Math.max(near, near * 0.77 + (height + low) * 0.32);

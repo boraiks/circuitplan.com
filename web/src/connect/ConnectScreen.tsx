@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { labelsAsked, setsOf } from '../../../core/src/ask-labels.ts';
+import { namesFor } from '../../../core/src/called.ts';
 import { electricalChecks } from '../../../core/src/checks.ts';
 import type { CheckResult } from '../../../core/src/checks.ts';
 import type { Circuit } from '../../../core/src/circuit.ts';
@@ -21,11 +22,12 @@ import { besideEntry } from '../../../core/src/table.ts';
 import { copyText } from '../read/clipboard.ts';
 import { ShareButton, ShareIcon } from '../ShareButton.tsx';
 import { keepConnect, keptConnect } from '../work.ts';
+import { printedOn } from './arrange.ts';
 import { Bench } from './Bench.tsx';
 import type { Opened } from './Bench.tsx';
 import { benchOf, colourSignals } from './bench.ts';
 import { EmptyArt } from './EmptyArt.tsx';
-import { boardsIn, KINDS, kindOf, modulesIn } from './have.ts';
+import { boardsIn, KINDS, kindOf, modulesIn, offeredIn } from './have.ts';
 import { parseHave, typedNow } from './parse.ts';
 import type { Found } from './parse.ts';
 import { addParts, answer, fromLink, movePin, moveWires, nothing, pickBoard, removePart, reopened } from './state.ts';
@@ -35,9 +37,11 @@ import { WireTable } from './WireTable.tsx';
 
 const boards = boardsIn(library);
 const modules = modulesIn(library);
+// A module we can't wire yet has no tile, but it is known when it is typed or comes from a link.
+const offered = offeredIn(library);
 const all = [...boards, ...modules];
 const items = new Map(all.map((i) => [i.id, i]));
-const groups = KINDS.map((kind) => ({ kind, items: modules.filter((m) => kindOf(m) === kind) })).filter((g) => g.items.length);
+const groups = KINDS.map((kind) => ({ kind, items: offered.filter((m) => kindOf(m) === kind) })).filter((g) => g.items.length);
 const findables = all.map(libraryFindable);
 // A resistor or an LED is a part we know, but not one that is wired here.
 const others = [...library.filter((i) => !items.has(i.id)).map(libraryFindable), ...(['resistor', 'led', 'capacitor', 'diode'] as const).map((k) => basicFindable(k, k))];
@@ -104,7 +108,7 @@ export function ConnectScreen({ have, onTaken, onBuild, onCheck, onDraw }: Props
   );
   const board = (id?: string) => show(pickBoard(now, id, catalog));
   const remove = (ref: string) => {
-    const name = items.get(said.parts.find((p) => p.ref === ref)?.part ?? '')?.name ?? ref;
+    const name = result.names[ref] ?? '';
     show(removePart(now, ref, catalog));
     setNewest(undefined);
     setTold(removedSaid(name));
@@ -151,6 +155,10 @@ export function ConnectScreen({ have, onTaken, onBuild, onCheck, onDraw }: Props
     colourSignals(result, colours);
     return benchOf(result, colours);
   }, [result, colours]);
+  const printed = useMemo(() => new Map(said.parts.flatMap(({ ref, part }) => {
+    const entry = catalog.entry(part);
+    return entry ? [[ref, printedOn(entry, said.answers[ref]?.labels)] as const] : [];
+  })), [said]);
   // The batteries first: they are on the bench already.
   const cells = result.added.filter((p) => p.kind === 'battery').map((p) => p.value ?? '').join();
   const pictures = usePictures(useMemo(() => [...cells.split(',').filter(Boolean).map(batteryOf), ...all], [cells]));
@@ -170,7 +178,7 @@ export function ConnectScreen({ have, onTaken, onBuild, onCheck, onDraw }: Props
     return () => window.removeEventListener('keydown', key);
   }, [opened]);
 
-  const checks = useMemo(() => (result.circuit.nets.length ? electricalChecks(result.circuit, catalog) : []), [result.circuit]);
+  const checks = useMemo(() => (result.circuit.nets.length ? electricalChecks(result.circuit, catalog, namesFor(result.all, catalog)) : []), [result]);
   const problems = result.problems.filter((p) => p.code !== 'NO_BOARD' && p.code !== 'OTHER_LABELS');
   const findings = useMemo(() => {
     const own = problems.map((p): CheckResult => ({ severity: STOPS.has(p.code) ? 'danger' : 'warning', code: p.code as CheckResult['code'], message: p.message, refs: p.refs }));
@@ -295,7 +303,7 @@ export function ConnectScreen({ have, onTaken, onBuild, onCheck, onDraw }: Props
 
       <div className="cn-body">
         <div className="cn-shelf panel">
-          {hits?.size === 0 && <p className="cn-none">{unknownSaid(query)}</p>}
+          {hits && !shown([...boards, ...offered]).length && <p className="cn-none">{hits.size ? SAYS.notYet : unknownSaid(query)}</p>}
           {shown(boards).length > 0 && (
             <section aria-label={HEADINGS.board}>
               <h2>{HEADINGS.board}</h2>
@@ -322,7 +330,7 @@ export function ConnectScreen({ have, onTaken, onBuild, onCheck, onDraw }: Props
               </div>
             </section>
           )}
-          {shown(modules).length > 0 && (
+          {shown(offered).length > 0 && (
             <section aria-label={HEADINGS.modules}>
               <div className="cn-mods-head">
                 <h2>{HEADINGS.modules}</h2>
@@ -389,6 +397,7 @@ export function ConnectScreen({ have, onTaken, onBuild, onCheck, onDraw }: Props
               board={theBoard}
               pictures={pictures}
               items={items}
+              printed={printed}
               questions={result.questions}
               onAnswer={(ref, a) => show(answer(now, ref, a, catalog))}
               onRemove={remove}

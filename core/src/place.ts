@@ -32,6 +32,7 @@ import type { FlatAsk, FlatRoute } from './flat.ts';
 import { isController } from './boards.ts';
 import { GENERIC_PINS } from './circuit.ts';
 import type { Circuit, Part, PartKind } from './circuit.ts';
+import { namesOf } from './called.ts';
 import { labelOn } from './catalog.ts';
 import { askJumpers, jumperMissing } from './ask-jumpers.ts';
 import { askLabels, labelsMissing } from './ask-labels.ts';
@@ -2003,7 +2004,17 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
 // wires too.
 const layoutKey = (p: Pick<Placement, 'ics' | 'parts'>): string => JSON.stringify([p.ics.map((i) => i.startCol), p.parts.map((x) => x.legs.map((l) => pointKey(l.hole)))]);
 
-export function placeCircuit(drawn: Circuit, catalog: Catalog, board: BoardProfile = FULL_830, { wires = 'jumper' }: { wires?: WireStyle } = {}): Placement {
+export function placeCircuit(drawn: Circuit, catalog: Catalog, board: BoardProfile = FULL_830, options: { wires?: WireStyle } = {}): Placement {
+  try {
+    return layOut(drawn, catalog, board, options);
+  } catch (e) {
+    // Why not, with the names the student has for the parts.
+    const names = namesOf(drawn, catalog);
+    throw names.on && e instanceof PlacementError ? new PlacementError(e.code, names.in(e.message)) : e;
+  }
+}
+
+function layOut(drawn: Circuit, catalog: Catalog, board: BoardProfile, { wires = 'jumper' }: { wires?: WireStyle }): Placement {
   const table = onTable(drawn, catalog);
   const issues = validateCircuit(table.circuit, catalog);
   if (issues.length > 0) {

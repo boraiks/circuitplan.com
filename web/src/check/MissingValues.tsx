@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { Names } from '../../../core/src/called.ts';
 import type { Circuit } from '../../../core/src/circuit.ts';
 import { text as cleaned } from '../../../core/src/naming.ts';
 import type { Issue } from '../../../core/src/validate.ts';
@@ -8,6 +9,8 @@ import { EXAMPLE, kindInWords, USUAL } from './PartEditor.tsx';
 
 interface Props {
   circuit: Circuit;
+  // What the parts are called.
+  names: Names;
   issues: Issue[];
   // A value that can be used, for the part.
   onValue: (ref: string, value: string) => void;
@@ -23,7 +26,7 @@ const VALUE_CODES = new Set(['MISSING_VALUE', 'BAD_VALUE']);
 // fills them in one after the other without going back through the parts, and the usual values under
 // the one being filled in. A part stays in the list once its value is in, so the fields stay in order
 // while the student types.
-export function MissingValues({ circuit, issues, onValue, onTyping, onDone }: Props) {
+export function MissingValues({ circuit, names, issues, onValue, onTyping, onDone }: Props) {
   const wanted = issues.filter((i) => VALUE_CODES.has(i.code) && i.ref).map((i) => i.ref!);
   const [rows, setRows] = useState<string[]>(wanted);
   useEffect(() => {
@@ -76,6 +79,7 @@ export function MissingValues({ circuit, issues, onValue, onTyping, onDone }: Pr
         <ValueRow
           key={ref}
           circuit={circuit}
+          names={names}
           partRef={ref}
           done={!wanted.includes(ref)}
           field={(el) => (el ? fields.current.set(ref, el) : fields.current.delete(ref))}
@@ -104,6 +108,7 @@ export function MissingValues({ circuit, issues, onValue, onTyping, onDone }: Pr
 
 interface RowProps {
   circuit: Circuit;
+  names: Names;
   partRef: string;
   done: boolean;
   field: (el: HTMLInputElement | null) => void;
@@ -113,7 +118,7 @@ interface RowProps {
   onTyping: (ref: string | undefined) => void;
 }
 
-function ValueRow({ circuit, partRef, done, field, onValue, onNext, typing, onTyping }: RowProps) {
+function ValueRow({ circuit, names, partRef, done, field, onValue, onNext, typing, onTyping }: RowProps) {
   const part = circuit.parts.find((p) => p.ref === partRef)!;
   const entry = part.part ? catalog.entry(part.part) : undefined;
   const usual = USUAL[part.kind];
@@ -137,7 +142,11 @@ function ValueRow({ circuit, partRef, done, field, onValue, onNext, typing, onTy
   return (
     <div className={done ? 'value-row done' : 'value-row'}>
       <label htmlFor={id}>
-        <span className="mono">{partRef}</span> {kindInWords(entry?.family ?? part.kind)}
+        {names.on ? names.of(partRef) : (
+          <>
+            <span className="mono">{partRef}</span> {kindInWords(entry?.family ?? part.kind)}
+          </>
+        )}
       </label>
       <input
         id={id}

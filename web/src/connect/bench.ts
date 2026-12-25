@@ -12,10 +12,10 @@ export interface Chip {
 }
 export interface Tile {
   ref: string;
+  // What it is called, with a number where there are two: "HC-SR04", "DC motor 2", "6 V battery".
   name: string;
   // The part's id in the catalog, or none for a battery or a supply.
   part?: string;
-  volts?: string;
   // The name of its picture: the part's id, or "battery 6V".
   picture?: string;
   chips: Chip[];
@@ -30,6 +30,8 @@ export interface Cable {
   from: string;
   to: string;
   colour: string;
+  // 3.3 V: red with a light stripe, as 5 V is plain red.
+  low?: true;
   // The tiles it belongs to: it is lit with any of them.
   refs: string[];
   // The resistors on it, each with its value. Of two, the second goes from it to ground: from its end at the chip, or
@@ -52,15 +54,17 @@ export interface BenchOf {
 export const PLUS = 'var(--rail-plus)';
 export const GROUND = 'var(--wire-black)';
 const MOTOR = '#8d939a';
-// The colours of the other wires in the build (scene/BoardScene.ts).
-export const SIGNALS = ['#1d9e75', '#e8743b', '#7f77dd', '#e3b41f', '#3fa7d6'];
+// The other wires, those that are easiest to tell apart first. None is like a colour in NAMED.
+export const SIGNALS = ['#1d9e75', '#7f77dd', '#e3b41f', '#3fa7d6', '#d65a9e', '#8aac2b', '#4169dc', '#2fbfae', '#a3419e', '#7d7a2e'];
+// A wire a part comes with, known by its colour: it is drawn in that.
+export const NAMED: Record<string, string> = { red: PLUS, brown: '#8f5a34', orange: '#e8743b' };
 
 const refOf = (to: string): string => (to.includes('.') ? to.slice(0, to.indexOf('.')) : to);
 
 // The colour of each place a signal goes to. One that has a colour keeps it, whatever comes or goes; a new one
 // gets the colour used least, and none that its module has already while there is another.
 export function colourSignals(result: Pick<ConnectResult, 'wires'>, was: Map<string, string>): void {
-  const all = result.wires.map((g) => g.rows.filter((r) => r.is === 'signal').map((r) => r.to));
+  const all = result.wires.map((g) => g.rows.filter((r) => r.is === 'signal' && !NAMED[r.label]).map((r) => r.to));
   const now = new Set(all.flat());
   for (const to of [...was.keys()]) if (!now.has(to)) was.delete(to);
   for (const mine of all) {
@@ -72,9 +76,11 @@ export function colourSignals(result: Pick<ConnectResult, 'wires'>, was: Map<str
     }
   }
 }
-export const colourOf = (row: Pick<WireRow, 'is' | 'to'>, colours: ReadonlyMap<string, string>): string =>
-  row.is === 'supply' ? PLUS : row.is === 'ground' ? GROUND : row.is === 'motor' ? MOTOR : (colours.get(row.to) ?? SIGNALS[0]);
+export const colourOf = (row: Pick<WireRow, 'is' | 'to' | 'label'>, colours: ReadonlyMap<string, string>): string =>
+  NAMED[row.label] ? NAMED[row.label] : row.is === 'supply' ? PLUS : row.is === 'ground' ? GROUND : row.is === 'motor' ? MOTOR : (colours.get(row.to) ?? SIGNALS[0]);
+export const isLow = (row: Pick<WireRow, 'is' | 'at'>): boolean => row.is === 'supply' && /3[.V]3/.test(row.at);
 
+// What core calls each part; the 5 V supply is none.
 export function benchOf(result: ConnectResult, colours: ReadonlyMap<string, string>): BenchOf {
   const tiles: Tile[] = result.wires.map((g) => ({ ref: g.ref, name: g.name, part: g.part, picture: g.part, chips: [], places: [] }));
   const tile = (ref: string) => tiles.find((t) => t.ref === ref);
@@ -86,7 +92,7 @@ export function benchOf(result: ConnectResult, colours: ReadonlyMap<string, stri
     if (!t) {
       const value = result.added.find((p) => p.ref === ref)?.value;
       const volts = batteryVolts(value);
-      t = { ref, name: ref === 'VM' ? '5 V supply' : 'Battery', ...(volts === undefined ? {} : { volts: `${volts} V`, picture: `battery ${value}` }), chips: [], places: [], by };
+      t = { ref, name: result.names[ref] ?? '5 V supply', ...(volts === undefined ? {} : { picture: `battery ${value}` }), chips: [], places: [], by };
       tiles.push(t);
     }
     return t;
@@ -106,7 +112,7 @@ export function benchOf(result: ConnectResult, colours: ReadonlyMap<string, stri
         const other = tile(to) && to !== 'VM' && !to.startsWith('BT') ? tile(to)! : source(row, g.ref);
         if (other.part) {
           // Two wires of a motor go to the two terminals that have one name.
-          const label = row.at.replace(`${to} `, '');
+          const label = row.at.replace(`${other.name} `, '');
           target = `${to}>${label}`;
           if (!other.places.some((c) => c.key === target)) other.places.push({ key: target, label, colour });
           mine.by ??= to;
@@ -115,7 +121,7 @@ export function benchOf(result: ConnectResult, colours: ReadonlyMap<string, stri
       // Two pins with one name that go to the same place are one line.
       if (mine.chips.some((c) => c.label === row.label && cables.some((x) => x.from === c.key && x.to === target))) continue;
       mine.chips.push({ key, label: row.label, colour });
-      cables.push({ key: `${key}-${target}`, from: key, to: target, colour, refs: [g.ref, ...(to === 'U1' ? [] : [to])], ...(row.by ? { by: row.by.map((ref) => ({ ref, value: values.get(ref) ?? '' })) } : {}), ...(row.by?.[1] ? { split: netOf(key)?.pins.some((p) => p.startsWith(`${row.by![1]}.`)) ? ('chip' as const) : ('pin' as const) } : {}) });
+      cables.push({ key: `${key}-${target}`, from: key, to: target, colour, ...(isLow(row) ? { low: true as const } : {}), refs: [g.ref, ...(to === 'U1' ? [] : [to])], ...(row.by ? { by: row.by.map((ref) => ({ ref, value: values.get(ref) ?? '' })) } : {}), ...(row.by?.[1] ? { split: netOf(key)?.pins.some((p) => p.startsWith(`${row.by![1]}.`)) ? ('chip' as const) : ('pin' as const) } : {}) });
     }
   }
   // A motor whose driver is still asked about is beside it already.
@@ -127,25 +133,8 @@ export function benchOf(result: ConnectResult, colours: ReadonlyMap<string, stri
     t.chips.push({ key: `${t.ref}.+`, label: '+', colour: PLUS }, { key: `${t.ref}.-`, label: '-', colour: GROUND });
     const users = cables.filter((c) => c.to === `${t.ref}.+`);
     if (ground) cables.push({ key: `${t.ref}.-`, from: `${t.ref}.-`, to: ground, colour: GROUND, refs: [t.ref, ...users.map((c) => c.refs[0])] });
-    const labels = users.map((c) => `${c.refs[0]} ${tile(c.refs[0])!.chips.find((x) => x.key === c.from)!.label}`);
-    extras.push({ ref: t.ref, name: [t.name, t.volts].filter(Boolean).join(', '), rows: [{ label: '+', at: labels.join(', '), colour: PLUS }, { label: '-', at: 'GND', colour: GROUND }] });
+    const labels = users.map((c) => `${tile(c.refs[0])!.name} ${tile(c.refs[0])!.chips.find((x) => x.key === c.from)!.label}`);
+    extras.push({ ref: t.ref, name: t.name, rows: [{ label: '+', at: labels.join(', '), colour: PLUS }, { label: '-', at: 'GND', colour: GROUND }] });
   }
   return { tiles, cables, extras };
-}
-
-// Which side of the board each tile is on: the one with less on it when it comes, and there it stays. One that
-// goes with another is right under that.
-export function sidesOf(tiles: Tile[], was: Map<string, 'left' | 'right'>, weigh: (t: Tile) => number): { left: Tile[]; right: Tile[] } {
-  const own = tiles.filter((t) => !t.by || !tiles.some((x) => x.ref === t.by));
-  const group = (t: Tile): Tile[] => [t, ...tiles.filter((x) => x.by === t.ref && x !== t).flatMap(group)];
-  const sides = { left: [] as Tile[], right: [] as Tile[] };
-  const heavy = (side: 'left' | 'right') => sides[side].reduce((n, t) => n + weigh(t), 0);
-  for (const t of own.filter((x) => was.has(x.ref))) sides[was.get(t.ref)!].push(...group(t));
-  for (const t of own.filter((x) => !was.has(x.ref))) {
-    const side = heavy('right') <= heavy('left') ? 'right' : 'left';
-    was.set(t.ref, side);
-    sides[side].push(...group(t));
-  }
-  for (const ref of [...was.keys()]) if (!own.some((t) => t.ref === ref)) was.delete(ref);
-  return sides;
 }

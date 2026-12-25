@@ -787,8 +787,10 @@ a:active > .heart { transform: scale(1.5); }
 .how h2 { margin: 0; font-size: 34px; line-height: 1.1; letter-spacing: -0.03em; font-weight: 800; }
 .how-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 24px; }
 .how-head p { margin: 0; font-size: 16px; color: var(--text-2); }
-.how-steps { --art-h: clamp(176px, 15vw, 214px); --gap: 28px; list-style: none; margin: 30px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
-.how-steps li { position: relative; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 22px; background: var(--card); box-shadow: 0 1px 2px rgba(22, 25, 29, 0.04), 0 18px 34px -22px rgba(22, 25, 29, 0.16); }
+.how { --gap: 28px; }
+.how-steps { --art-h: clamp(176px, 15vw, 214px); list-style: none; margin: 30px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+.how-steps li { position: relative; display: flex; flex-direction: column; }
+.how-steps li, .how-connect { border: 1px solid var(--line); border-radius: 22px; background: var(--card); box-shadow: 0 1px 2px rgba(22, 25, 29, 0.04), 0 18px 34px -22px rgba(22, 25, 29, 0.16); }
 /* Each step's drawing on a panel of dotted paper; card shadows may run past the drawing. */
 .how-art { height: var(--art-h); padding: 16px 0 12px; overflow: hidden; border-bottom: 1px solid var(--line); border-radius: 21px 21px 0 0; background: radial-gradient(circle, var(--dot) 1px, transparent 1.3px) 9px 9px / 18px 18px, color-mix(in srgb, var(--bg) 65%, var(--card)); }
 .how-art .art { height: 100%; overflow: visible; }
@@ -799,6 +801,15 @@ a:active > .heart { transform: scale(1.5); }
 /* From one card to the next. */
 .how-next { position: absolute; z-index: 1; top: calc(var(--art-h) / 2 - 16px); left: calc(var(--gap) / -2 - 16px); display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 50%; background: var(--card); box-shadow: 0 4px 12px rgba(22, 25, 29, 0.08); color: var(--text-2); }
 .how-next svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+/* Without a schematic: one wide card, its words as wide as the card above them. */
+.how-connect { display: grid; grid-template-columns: minmax(0, 1fr) calc((100% - 2 * var(--gap)) / 3); margin-top: var(--gap); }
+.how-connect .how-art { position: relative; display: flex; align-items: center; height: auto; padding: 16px 10px 16px 0; border: 0; border-right: 1px solid var(--line); border-radius: 21px 0 0 21px; }
+.how-connect .art { flex: 1; width: 0; height: auto; }
+.how-connect .how-next { top: calc(50% - 16px); left: calc(50% - 19px); transform: none; }
+.how-connect h3 { margin: 0 0 14px; font-size: 20px; font-weight: 800; letter-spacing: -0.015em; }
+.how-connect ol { list-style: none; margin: 0 0 20px; padding: 0; display: grid; gap: 10px; }
+.how-connect li { display: flex; align-items: center; gap: 10px; font-size: 15.5px; line-height: 1.4; color: var(--text-2); }
+.how-connect .how-n { color: var(--text); }
 
 /* How it works, drawn as the app's own screens (StepArt.tsx). Theme colours only. */
 .ui { font-family: var(--sans); }
@@ -831,6 +842,30 @@ a:active > .heart { transform: scale(1.5); }
 .su-pill text { fill: var(--on-accent); font-size: 6.5px; font-weight: 600; }
 .ck2-caret { fill: var(--accent); }
 .ck2-ripple { fill: none; stroke: var(--accent); stroke-width: 1.4; }
+.cu-tile { fill: var(--bg); stroke: var(--line); stroke-width: 1; }
+.cu-on { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.4; }
+.cu-name { fill: var(--text); font-weight: 600; }
+.cu-uno { fill: #1f8796; }
+.cu-module { fill: #2467b0; }
+.cu-servo { fill: #3d7fd0; }
+.cu-black { fill: #2b2d30; }
+.cu-metal { fill: #b9bec1; }
+.cu-header, .cu-pins, .cu-horn { fill: none; stroke: #2b2d30; stroke-width: 2.4; }
+.cu-pins { stroke: #c9a43a; stroke-width: 1.6; stroke-dasharray: 1.6 1.6; }
+.cu-horn { stroke: #e4e7e5; stroke-width: 3.4; stroke-linecap: round; }
+.cu-uno-name { fill: #fff; font-size: 15px; font-weight: 800; }
+.cu-pin { fill: #fff; font-size: 7.5px; font-weight: 700; }
+.cu-label { fill: var(--card); stroke: var(--line-2); stroke-width: 1; }
+.cu-red { --wire: var(--rail-plus); }
+.cu-dark { --wire: var(--wire-black); }
+.cu-green { --wire: #1d9e75; }
+.cu-purple { --wire: #7f77dd; }
+.cu-wire, .cu-rim { fill: none; stroke: var(--wire); stroke-width: 2.2; stroke-linecap: round; }
+/* In the dark theme a black wire has a light rim. */
+.cu-rim { stroke: transparent; stroke-width: 3.4; }
+.cu-end { fill: var(--wire); }
+.cu-dark .cu-rim { stroke: var(--rim); }
+.cu-dark .cu-end { stroke: var(--rim); stroke-width: 0.6; }
 .ui-board { fill: var(--card); stroke: var(--line-2); stroke-width: 1; }
 .bu-hole { fill: var(--line-2); }
 .bu-plus, .bu-minus { fill: none; stroke-width: 1; }
@@ -1152,11 +1187,16 @@ a.cat-card { color: inherit; text-decoration: none; }
   .sheet-go.sheet-connect { margin: 8px 0 2px; }
   .gallery h1, .how h2 { font-size: 28px; }
   .how { margin: 20px 0 64px; }
-  .how-steps { --gap: 22px; grid-template-columns: minmax(0, 1fr); margin-top: 22px; }
+  .how { --gap: 22px; }
+  .how-steps { grid-template-columns: minmax(0, 1fr); margin-top: 22px; }
   .how-next { top: calc(var(--gap) / -2 - 16px); left: calc(50% - 16px); transform: rotate(90deg); }
   .how-text { padding: 16px 20px 20px; }
+  .how-connect { grid-template-columns: minmax(0, 1fr); }
+  .how-connect .how-art { padding: 10px; border-right: 0; border-bottom: 1px solid var(--line); border-radius: 21px 21px 0 0; }
   .gallery { padding: 18px var(--side) 60px; }
 }
+/* On a phone the wires alone: beside the picker both would be too small to read. */
+@media (max-width: 640px) { .pick-ui, .how-connect .how-next { display: none; } }
 
 /* The viewfinder over the chosen photo: four green corners. */
 .scan-corners { --c: var(--accent); --l: 26px; position: absolute; inset: 10px; pointer-events: none; border-radius: 8px; background: linear-gradient(var(--c), var(--c)) 0 0 / var(--l) 3px, linear-gradient(var(--c), var(--c)) 0 0 / 3px var(--l), linear-gradient(var(--c), var(--c)) 100% 0 / var(--l) 3px, linear-gradient(var(--c), var(--c)) 100% 0 / 3px var(--l), linear-gradient(var(--c), var(--c)) 0 100% / var(--l) 3px, linear-gradient(var(--c), var(--c)) 0 100% / 3px var(--l), linear-gradient(var(--c), var(--c)) 100% 100% / var(--l) 3px, linear-gradient(var(--c), var(--c)) 100% 100% / 3px var(--l); background-repeat: no-repeat; transition: inset 0.2s; }
@@ -1547,7 +1587,8 @@ html:has(.menu[open]) { overflow: hidden; }
   .app .undo button { width: 34px; }
   .step-card .chip { font-size: 14px; }
 }
-@media (max-width: 374px) {
+/* Beside the logo, "Connect" and the two after it take more than the usual phone has. */
+@media (max-width: 400px) {
   .stages li + li::before { width: 8px; margin: 0; }
   .stages button { gap: 5px; padding: 5px 4px; font-size: 14px; }
 }
@@ -1754,12 +1795,15 @@ html:has(.menu[open]) { overflow: hidden; }
 .cn-count::after { content: ''; position: absolute; inset: -6px -6px -10px -10px; }
 
 .cn-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.cn-stage { position: relative; overflow: hidden; background: radial-gradient(circle, var(--dot) 1px, transparent 1.3px) 9px 9px / 18px 18px, var(--card); }
+.cn-stage { position: relative; overflow: hidden; background: var(--card); }
 .cn-bench { position: relative; display: flex; flex-direction: column; min-height: 440px; }
-.cn-bench[data-wide] { display: grid; grid-template-columns: 196px minmax(0, 1fr) 196px; align-items: center; min-height: 500px; padding: 12px; }
-.cn-side { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 10px; }
-.cn-middle { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-width: 0; padding: 84px calc(66px + var(--right, 0px)) 84px calc(66px + var(--left, 0px)); }
-.cn-board { position: relative; width: 100%; filter: drop-shadow(0 1px 1px rgba(22, 25, 29, 0.12)) drop-shadow(0 12px 16px rgba(22, 25, 29, 0.16)); }
+.cn-bench[data-wide] { display: grid; grid-template-columns: var(--cols, 196px minmax(0, 1fr) 196px); align-items: center; min-height: 500px; padding: 12px; }
+.cn-side { position: relative; z-index: 1; display: flex; flex-direction: column; align-self: stretch; gap: 10px; }
+/* A module beside the pins it goes to: some at the top of the column, some at its foot, the others in the middle. */
+.cn-mod[data-pull='middle']:first-child, .cn-mod[data-pull='top'] + .cn-mod:not([data-pull='top']), .cn-mod[data-pull='middle'] + .cn-mod[data-pull='bottom'], .cn-mod[data-pull='bottom']:first-child { margin-top: auto; }
+.cn-mod[data-pull='middle']:last-child { margin-bottom: auto; }
+.cn-middle { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-width: 0; padding: 76px var(--right, 0px) 76px var(--left, 0px); }
+.cn-board { position: relative; width: 100%; }
 .cn-board img, .cn-board-plain { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .cn-board-plain rect { fill: var(--soft); }
 .cn-board-plain circle { fill: var(--faint); }
@@ -1776,8 +1820,8 @@ html:has(.menu[open]) { overflow: hidden; }
 .cn-over:hover { color: var(--text); }
 .cn-title .cn-over { display: none; }
 
-.cn-mod { position: relative; padding: 7px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: 0 6px 14px -10px rgba(22, 25, 29, 0.3); transition: border-color 0.15s, box-shadow 0.15s; }
-.cn-mod[data-lit] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 6px 14px -10px rgba(22, 25, 29, 0.3); }
+.cn-mod { position: relative; padding: 7px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); transition: border-color 0.15s, box-shadow 0.15s; }
+.cn-mod[data-lit] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .cn-mod[data-out] { border-color: var(--warn-line); background: var(--warn-soft); }
 .cn-mod .cn-off { top: 3px; left: 3px; right: auto; }
 .cn-mod[data-side='right'] .cn-off { left: auto; right: 3px; }
@@ -1792,6 +1836,7 @@ html:has(.menu[open]) { overflow: hidden; }
 .cn-chip { display: flex; align-items: center; justify-content: flex-end; height: 21px; padding: 0 7px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--card); font: 600 11.5px/1 var(--mono); white-space: nowrap; }
 .cn-mod[data-side='left'] .cn-chip { border-right: 4px solid var(--wire); }
 .cn-mod[data-side='right'] .cn-chip { justify-content: flex-start; border-left: 4px solid var(--wire); }
+.cn-chip[data-lit] { box-shadow: 0 0 0 1px var(--accent); }
 .cn-chip[data-place] { background: var(--bg); }
 .cn-chip:not([data-place]) + .cn-chip[data-place] { margin-top: 5px; }
 /* Room for a resistor from one wire to the next. */
@@ -1806,21 +1851,26 @@ html:has(.menu[open]) { overflow: hidden; }
 .cn-wire { transition: opacity 0.18s; }
 .cn-wire[data-dim] { opacity: 0.16; }
 .cn-wire > path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.cn-wire-edge { stroke: var(--card); stroke-width: 6.5; }
-.cn-wire-rim { stroke: var(--rim); stroke-width: 5; }
-.cn-wire-line { stroke-width: 3.4; }
+/* Where two cross, the one above has a gap on each side of it; where two join there is a dot. */
+.cn-wire-edge { stroke: var(--card); stroke-width: 7; }
+.cn-wire-rim { stroke: var(--rim); stroke-width: 4.2; }
+.cn-wire-line { stroke-width: 2.6; }
+.cn-wire > .cn-wire-low { stroke: #ffffff; stroke-width: 1; stroke-dasharray: 5 6; stroke-linecap: butt; animation: none; }
+.cn-wire-hit { fill: none; stroke: transparent; stroke-width: 11; pointer-events: stroke; cursor: pointer; }
 .cn-wire circle { stroke: var(--card); stroke-width: 1.5; }
 /* Its bands have a colour of their own. */
 .cn-resistor rect:not([fill]) { fill: #efe0bd; stroke: #a88f5c; stroke-width: 0.8; }
 .cn-resistor path { stroke: #9aa0a6; stroke-width: 1.8; }
 .cn-resistor .cn-resistor-gap.cn-resistor-gap { fill: var(--card); stroke: none; }
-.cn-wire.cn-resistors > path { animation: none; }
+.cn-wire.cn-resistors > path, .cn-wire.cn-wire-lit > :is(path, circle) { animation: none; }
 .cn-marks { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .cn-marks > * { pointer-events: auto; position: absolute; translate: -50% -50%; }
-.cn-mark { height: 16px; padding: 0; border: 0; border-radius: 4px; background: var(--card); color: var(--text); box-shadow: 0 0 0 1px var(--line-2), 0 1px 3px rgba(22, 25, 29, 0.3); font-size: 11px; line-height: 16px; font-weight: 700; text-align: center; transition: opacity 0.18s; }
+.cn-mark { padding: 0; border: 0; border-radius: 3px; background: var(--card); color: var(--text); font-size: 10.5px; font-weight: 700; text-align: center; transition: opacity 0.18s; }
 .cn-mark:hover, .cn-mark[aria-expanded='true'] { background: var(--accent); color: var(--on-accent); }
-.cn-mark[data-dim] { opacity: 0.35; }
+.cn-mark[data-dim] { opacity: 0; }
+.cn-mark[data-upright] { rotate: -90deg; }
 .cn-mark::after { content: ''; position: absolute; inset: -6px -3px; }
+.cn-mark[data-upright]::after { inset: 0 -10px; }
 .cn-free { width: 12px; height: 12px; padding: 0; border: 2px solid var(--accent); border-radius: 50%; background: var(--accent-soft); box-shadow: 0 0 0 2px var(--card); }
 .cn-free:hover { background: var(--accent); }
 .cn-free::after { content: ''; position: absolute; inset: -8px -1px; }
@@ -1828,6 +1878,7 @@ html:has(.menu[open]) { overflow: hidden; }
 .cn-pop:focus { outline: none; }
 .cn-pop-head { display: flex; align-items: center; gap: 8px; padding-right: 26px; font-size: 15px; }
 .cn-pop-head i, .cn-line i { flex: none; width: 14px; height: 5px; border-radius: 3px; box-shadow: 0 0 0 1px var(--rim); }
+:is(.cn-pop-head, .cn-line) i[data-low] { background: linear-gradient(#fff, #fff) center / 5px 1.5px no-repeat; }
 .cn-pin { display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.4; }
 .cn-pin p { margin: 0; color: var(--text-2); }
 .cn-pop .cn-pin { margin-top: 5px; }
@@ -1856,7 +1907,7 @@ html:has(.menu[open]) { overflow: hidden; }
 .cn-change:hover { color: var(--accent); }
 .cn-group ul { list-style: none; margin: 0; padding: 0; }
 .cn-group li + li { border-top: 1px solid var(--line); }
-.cn-line { display: grid; grid-template-columns: 14px minmax(0, 1fr) 18px minmax(0, 1fr) 12px; align-items: center; gap: 9px; width: 100%; min-height: 34px; padding: 4px 2px; border: 0; border-radius: 6px; background: none; color: var(--text); font-size: 14px; text-align: left; }
+.cn-line { display: grid; grid-template-columns: 14px minmax(0, 1fr) 18px minmax(0, 1.45fr) 12px; align-items: center; gap: 9px; width: 100%; min-height: 34px; padding: 4px 2px; border: 0; border-radius: 6px; background: none; color: var(--text); font-size: 14px; text-align: left; }
 .cn-line span, .cn-line strong { min-width: 0; overflow-wrap: anywhere; }
 button.cn-line:hover strong { color: var(--accent); }
 .cn-arrow { color: var(--faint); }
@@ -1889,7 +1940,7 @@ button.cn-line:hover strong { color: var(--accent); }
 
 /* No room beside the board: it is on top, with the modules in a row to swipe under it. */
 .cn-bench:not([data-wide]) { min-height: 330px; }
-.cn-bench:not([data-wide]) .cn-middle { flex: 1; padding: 52px 40px calc(64px + var(--under, 0px)); }
+.cn-bench:not([data-wide]) .cn-middle { flex: 1; padding: 48px 36px calc(64px + var(--under, 0px)); }
 .cn-bench:not([data-wide]) .cn-row { position: relative; z-index: 1; display: flex; align-items: flex-start; gap: 10px; padding: 0 var(--side) 14px; overflow-x: auto; scrollbar-width: none; }
 .cn-bench:not([data-wide]) .cn-row::before, .cn-bench:not([data-wide]) .cn-row::after { content: ''; flex: 1 0 0; }
 .cn-bench:not([data-wide]) .cn-mod { flex: none; min-width: 156px; }
@@ -1901,7 +1952,7 @@ button.cn-line:hover strong { color: var(--accent); }
 .cn-bench:not([data-wide]) .cn-mod[data-split] .cn-chips { gap: 11px; }
 /* Read from the bottom up, as a board prints them. */
 .cn-bench:not([data-wide]) .cn-chip, .cn-bench:not([data-wide]) .cn-mod[data-side] .cn-chip { justify-content: center; writing-mode: vertical-rl; height: auto; min-width: 23px; min-height: 40px; padding: 6px 0; border: 1px solid var(--line-2); border-bottom: 4px solid var(--wire); rotate: 180deg; font-size: 12px; }
-.cn-bench:not([data-wide]) .cn-chip:not([data-place]) + .cn-chip[data-place] { margin: 0 0 0 5px; }
+.cn-bench:not([data-wide]) .cn-chip:not([data-place]) + .cn-chip[data-place], .cn-bench:not([data-wide]) .cn-chip[data-place] + .cn-chip:not([data-place]) { margin: 0 0 0 5px; }
 /* What a pin is, and where else its wire can go: a sheet at the bottom, so that the board stays in sight. */
 .cn-bench:not([data-wide]) .cn-pop { position: fixed; z-index: 6; inset: auto 0 0 !important; translate: none; width: auto; max-height: 56vh; padding: 14px var(--side) calc(16px + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px -12px rgba(22, 25, 29, 0.35); overflow-y: auto; }
 .cn-bench:not([data-wide]) .cn-pop .cn-off { width: 40px; height: 40px; }
@@ -1928,9 +1979,9 @@ button.cn-line:hover strong { color: var(--accent); }
   .cn-boards .cn-tile, .cn-tile-box { flex: none; width: 98px; }
   .cn-boards .cn-tile { width: 98px; }
   /* Beside the heading, as small as they look and as big as a finger. */
-  .cn-mods-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .cn-mods-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
   .cn-mods-head h2 { flex: none; margin: 0; }
-  .cn-kinds { display: flex; flex: 1; flex-wrap: nowrap; justify-content: flex-end; gap: 5px; min-width: 0; }
+  .cn-kinds { display: flex; flex: none; flex-wrap: nowrap; gap: 5px; }
   .cn-kinds button { position: relative; min-height: 0; padding: 3px 9px; font-size: 12.5px; }
   .cn-kinds button::after { content: ''; position: absolute; inset: -9px -2px; }
   .cn-count { height: 26px; padding: 0 9px; }

@@ -1,6 +1,7 @@
 // What a student can say they have: the boards and the modules of the parts page, in the light groups they
 // are picked from.
 
+import { canWire } from '../../../core/src/catalog.ts';
 import type { LibraryItem } from '../parts/library.ts';
 
 export type Kind = 'Sensors' | 'Displays' | 'Motors' | 'Others';
@@ -13,6 +14,9 @@ const inOrder = (items: LibraryItem[]): LibraryItem[] => [...items].sort((a, b) 
 
 export const boardsIn = (library: LibraryItem[]): LibraryItem[] => inOrder(library.filter((i) => i.chip?.family === 'controller' && i.chip.connect));
 export const modulesIn = (library: LibraryItem[]): LibraryItem[] => inOrder(library.filter((i) => i.chip?.module));
+
+// Those Connect can pick the pins for: only they are offered.
+export const offeredIn = (library: LibraryItem[]): LibraryItem[] => modulesIn(library).filter((i) => canWire(i.chip!));
 
 // A motor, or what drives one: it has wires of its own, a plug, or places for those.
 export function kindOf({ chip }: LibraryItem): Kind {

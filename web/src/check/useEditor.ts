@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Circuit } from '../../../core/src/circuit.ts';
 import { NEEDS_VALUE } from '../../../core/src/validate.ts';
+import { namesOf } from '../../../core/src/called.ts';
 import { wouldShortSupplies } from '../../../core/src/checks.ts';
 import { pinInFull, pinsInWords } from '../../../core/src/describe.ts';
 import { connectSupply, setSupplyVolts, voltsName } from '../../../core/src/edit.ts';
@@ -124,6 +125,8 @@ export function useEditor({ circuit, onChange, drawn = false, tidy, onShown, onW
     const s = supplyAt(pin);
     return s ? voltsName(s.volts) : '';
   };
+  // What the parts are called: their refs, or their names in a circuit from Connect.
+  const names = useMemo(() => namesOf(circuit, catalog), [circuit]);
   const pinLabel = (pin: string) => pinInFull(circuit, catalog, pin);
 
   // The parts, or pieces of them, that are selected.
@@ -142,7 +145,7 @@ export function useEditor({ circuit, onChange, drawn = false, tidy, onShown, onW
     const { circuit: joined, joined: pairs, short } = joinTouching(next, moved, catalog);
     if (short) {
       const there = moved.every((k) => circuit.parts.some((p) => p.ref === k.split('/')[0]));
-      onSaid?.(`That would join ${supplyName(short[0])} straight to ${supplyName(short[1])}: a short circuit. ${!there ? 'Put it somewhere else.' : moved.length > 1 ? 'They stay where they were.' : `${moved[0].split('/')[0]} stays where it was.`}`);
+      onSaid?.(`That would join ${supplyName(short[0])} straight to ${supplyName(short[1])}: a short circuit. ${!there ? 'Put it somewhere else.' : moved.length > 1 ? 'They stay where they were.' : `${names.of(moved[0].split('/')[0])} stays where it was.`}`);
       return true;
     }
     edit(joined, after);
@@ -324,6 +327,7 @@ export function useEditor({ circuit, onChange, drawn = false, tidy, onShown, onW
     keepVolts,
     saveSupply,
     pinLabel,
+    names,
     // Every supply there is, and ground, which every circuit needs.
     volts: [...new Set([...circuit.supplies.map((s) => s.volts), 0])].sort((a, b) => b - a),
     // What can be done in the drawing while a wire is on its way.

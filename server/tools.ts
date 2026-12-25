@@ -21,6 +21,7 @@ import { electricalChecks } from '../core/src/checks.ts';
 import type { CheckResult } from '../core/src/checks.ts';
 import { CIRCUIT_FORMAT, mayStayOpen, PART_KINDS } from '../core/src/circuit.ts';
 import type { Circuit, Doubt, PartKind, Power } from '../core/src/circuit.ts';
+import { namesFor, namesOf } from '../core/src/called.ts';
 import { connect, pinBlock, rearrange } from '../core/src/connect.ts';
 import type { ConnectAsk, ConnectResult } from '../core/src/connect.ts';
 import { askCommon, askReversed, askUnusual, askVolts } from '../core/src/compare.ts';
@@ -297,12 +298,13 @@ chip.`,
 and line sensors, displays, clocks, joysticks, Bluetooth, servos, motors and their drivers. No AI and no guessing: which pin of the board suits which signal comes from the
 verified catalog, and the same parts always get the same wires. Boards: Arduino Uno and Nano, ESP32-DevKitC V4, ESP32 DevKit V1 (30 pins), Raspberry Pi Pico. Not for chips,
 LEDs or resistors: write a circuit with those for check_circuit.
-Gives "wires", for each part the label printed at its pin and the pin of the board it goes to, with "why" in a few words, and "through" where two resistors go between;
+Gives "wires", for each part the label printed at its pin and the pin of the board it goes to, with "why" in a few words, and "through" where resistors go between;
 "circuit", for plan_breadboard as it is; "added", what the user needs besides their parts, such as a battery for motors or two resistors; "pins", lines for the user's own
 program; and "link", which opens the circuit on circuitplan.com. "problems" are what could not be wired, and why: tell the user each of them. "questions" are what only
 the user knows, such as which labels are printed on their module: ask them, never guess, then call again with the answers in "parts". A part that is asked about has no wires
 until then; the others have theirs. "checks" are as in check_circuit.
 To add or remove a part later without moving a wire the user may have built, call again with all the parts, each with its "ref", and the "kept" of the last answer.
+Each part has a "name", such as "HC-SR04" or "DC motor 2": use that with the user, who has never seen a "ref". Refs are for the next call.
 Tell the user where a wire goes by the label printed on the module, never by where the pin is: that differs from board to board.`,
     inputSchema: {
       type: 'object',
@@ -653,13 +655,19 @@ function whereItCan<T>(look: () => T, none: T): T {
   }
 }
 
+// What stops it, with the names of the parts where a circuit from connect_parts has some (called.ts).
+function issuesOf(circuit: Circuit, catalog: Catalog): Issue[] {
+  const names = namesOf(circuit, catalog);
+  return [...validateCircuit(circuit, catalog), ...supplyIssues(circuit, catalog)].map((i) => ({ ...i, message: names.in(i.message) }));
+}
+
 // What the Check screen lists, dangers first.
-const checksOf = (circuit: Circuit, catalog: Catalog): CheckResult[] => whereItCan(() => electricalChecks(circuit, catalog), []);
+const checksOf = (circuit: Circuit, catalog: Catalog, names = namesOf(circuit, catalog)): CheckResult[] => whereItCan(() => electricalChecks(circuit, catalog, names), []);
 
 // And under "Not checked". A part that has an issue is not said to be unchecked as well, and that the
 // circuit as a whole is, only once there are no issues, as on the site (saidNow in says.ts).
 const uncheckedOf = (circuit: Circuit, catalog: Catalog, issues: Issue[]): Unchecked[] =>
-  whereItCan(() => notChecked(circuit, catalog, issues), []).filter((u) => (u.ref ? !issues.some((i) => i.ref === u.ref) : !issues.length));
+  whereItCan(() => notChecked(circuit, catalog, issues), []).filter((u) => (u.ref ? !issues.some((i) => i.ref === u.ref) : !issues.length)).map((u) => ({ ...u, message: namesOf(circuit, catalog).in(u.message) }));
 
 // What the site asks because the schematic doesn't say it, in the same words, with its answers.
 interface Question {
@@ -708,7 +716,7 @@ const ofModules = (labels: LabelsAsk[], jumpers: JumperAsk[]): Question[] => [
 
 function checkCircuit(args: Obj, catalog: Catalog) {
   const circuit = asInCatalog(circuitFrom(args.circuit), catalog);
-  const issues = [...validateCircuit(circuit, catalog), ...supplyIssues(circuit, catalog)];
+  const issues = issuesOf(circuit, catalog);
   const checks = checksOf(circuit, catalog);
   const unchecked = uncheckedOf(circuit, catalog, issues);
   const questions = questionsOf(circuit, catalog);
@@ -833,7 +841,7 @@ async function linkTo(circuit: Circuit, site: string, flat = false): Promise<str
 
 async function planBreadboard(args: Obj, { library: { catalog }, site, check = verifyPlacement }: ToolContext) {
   const circuit = asInCatalog(circuitFrom(args.circuit), catalog);
-  const issues = [...validateCircuit(circuit, catalog), ...supplyIssues(circuit, catalog)];
+  const issues = issuesOf(circuit, catalog);
   if (issues.length) refuse(`The circuit has issues to fix first (check_circuit lists them): ${issues.map((i) => i.message).join(' ')}`);
   if (circuit.doubts?.length) refuse(`The circuit still has ${circuit.doubts.length === 1 ? 'a doubt' : `${circuit.doubts.length} doubts`}. ${settle(circuit.doubts)}`);
 
@@ -855,6 +863,9 @@ async function planBreadboard(args: Obj, { library: { catalog }, site, check = v
   const hole = (h: Hole) => printedHole(h, lettering);
   const link = await linkTo(circuit, site, flat);
   const unchecked = uncheckedOf(circuit, catalog, issues);
+  const names = namesOf(circuit, catalog);
+  const at = (p: Point) => names.in(where(p, placement, lettering));
+  const called = (ref: string) => (names.on ? { name: names.of(ref) } : {});
   return {
     title: circuit.title,
     board: placement.board.name,
@@ -865,27 +876,27 @@ async function planBreadboard(args: Obj, { library: { catalog }, site, check = v
     ...(flat ? { lengths: LENGTHS } : {}),
     supplies: placement.supplies.map((s) => {
       const rail = railOf(s, placement);
-      return { net: s.net, volts: s.volts, ...(rail ? { rail } : {}), ...(s.by ? { from: placement.beside.some((b) => b.ref === s.by && b.package.type === 'MODULE') ? s.by : `${s.by}, over USB` } : {}) };
+      return { net: s.net, volts: s.volts, ...(rail ? { rail } : {}), ...(s.by ? { from: placement.beside.some((b) => b.ref === s.by && b.package.type === 'MODULE') ? names.of(s.by) : `${names.of(s.by)}, over USB` } : {}) };
     }),
-    chips: placement.ics.map((ic) => ({ ref: ic.ref, part: ic.part, pins: ic.pins.map((p) => ({ number: p.number, name: p.name, hole: hole(p.hole) })) })),
-    parts: placement.parts.map((p) => ({ ref: p.ref, kind: p.kind, ...(p.value ? { value: p.value } : {}), legs: p.legs.map((l) => ({ pin: l.pin, hole: hole(l.hole) })) })),
-    ...(placement.beside.length ? { beside: placement.beside.map((b) => ({ ref: b.ref, part: b.part, note: besideNote(b) })) } : {}),
+    chips: placement.ics.map((ic) => ({ ref: ic.ref, ...called(ic.ref), part: ic.part, pins: ic.pins.map((p) => ({ number: p.number, name: p.name, hole: hole(p.hole) })) })),
+    parts: placement.parts.map((p) => ({ ref: p.ref, ...called(p.ref), kind: p.kind, ...(p.value ? { value: p.value } : {}), legs: p.legs.map((l) => ({ pin: l.pin, hole: hole(l.hole) })) })),
+    ...(placement.beside.length ? { beside: placement.beside.map((b) => ({ ref: b.ref, ...called(b.ref), part: b.part, note: besideNote(b) })) } : {}),
     wires: placement.jumpers.map((j) => ({
       id: j.id,
       net: j.net,
       ...(flat ? { kind: j.path ? 'flat' : 'jumper' } : {}),
-      from: where(j.from, placement, lettering),
-      to: where(j.to, placement, lettering),
+      from: at(j.from),
+      to: at(j.to),
       ...(j.purpose === 'rail-join' ? { note: JOIN_NOTE } : {}),
-      ...(j.own && j.from.kind === 'socket' ? { note: `The wire of ${j.from.ref} itself, no jumper wire.` } : {}),
+      ...(j.own && j.from.kind === 'socket' ? { note: names.in(`The wire of ${j.from.ref} itself, no jumper wire.`) } : {}),
     })),
     // What goes from part to part, and takes no hole.
     ...(placement.direct
       ? {
           straight: placement.direct.map((d) => ({
             id: d.id,
-            joins: d.joins.map((j) => ({ net: j.net, from: where(j.from, placement, lettering), to: where(j.to, placement, lettering) })),
-            note: d.joins.some((j) => j.to.row) ? `The plug of ${d.joins[0].from.ref} goes onto the three pins of number ${d.joins[0].to.mark} on ${d.joins[0].to.ref} as a whole.` : d.shared ? `The wire of ${d.joins[0].from.ref} itself goes into the screw terminal, next to a jumper wire.` : d.plug ? `The plug of ${d.joins[0].from.ref} goes into the socket on ${d.joins[0].to.ref} as a whole.` : `The wire of ${d.joins[0].from.ref} itself goes into the screw terminal.`,
+            joins: d.joins.map((j) => ({ net: j.net, from: at(j.from), to: at(j.to) })),
+            note: names.in(d.joins.some((j) => j.to.row) ? `The plug of ${d.joins[0].from.ref} goes onto the three pins of number ${d.joins[0].to.mark} on ${d.joins[0].to.ref} as a whole.` : d.shared ? `The wire of ${d.joins[0].from.ref} itself goes into the screw terminal, next to a jumper wire.` : d.plug ? `The plug of ${d.joins[0].from.ref} goes into the socket on ${d.joins[0].to.ref} as a whole.` : `The wire of ${d.joins[0].from.ref} itself goes into the screw terminal.`),
           })),
         }
       : {}),
@@ -940,10 +951,10 @@ async function connectParts(args: Obj, { library: { catalog }, site }: ToolConte
   const result: ConnectResult = first.canMove && !ask.kept ? rearrange(ask, catalog) : first;
   const { circuit, wires, reasons, problems, added, kept } = result;
   const wired = circuit.nets.length > 0;
-  const questions = ofModules(result.questions.filter((q): q is LabelsAsk => 'sets' in q), result.questions.filter((q): q is JumperAsk => 'places' in q));
-  const checks = wired ? checksOf(circuit, catalog) : [];
+  const names = namesFor(result.all, catalog);
+  const questions = ofModules(result.questions.filter((q): q is LabelsAsk => 'sets' in q), result.questions.filter((q): q is JumperAsk => 'places' in q)).map((q) => ({ ...q, name: names.of(q.ref!) }));
+  const checks = wired ? checksOf(circuit, catalog, names) : [];
   const link = wired ? await linkTo(circuit, site) : undefined;
-  const resistor = (ref: string) => `${ref} (${circuit.parts.find((p) => p.ref === ref)?.value})`;
   const pins = pinBlock(result);
   return {
     wires: wires.map((g) => ({
@@ -952,13 +963,13 @@ async function connectParts(args: Obj, { library: { catalog }, site }: ToolConte
       name: g.name,
       wires: g.rows.map((r) => {
         const why = reasons.filter((x) => x.pin === `${g.ref}.${r.pin}`).map((x) => x.text);
-        return { label: r.label, to: r.at, pin: r.to, ...(r.by ? { through: r.by.map(resistor) } : {}), ...(why.length ? { why: why.join(' ') } : {}) };
+        return { label: r.label, to: r.at, pin: r.to, ...(r.by ? { through: r.by.map(names.of) } : {}), ...(why.length ? { why: why.join(' ') } : {}) };
       }),
       ...(g.asks ? { waits: 'for the answer to its question' } : {}),
     })),
     problems: problems.map(({ code, refs, message }) => ({ code, message, ...(refs.length ? { refs } : {}) })),
     ...(questions.length ? { questions } : {}),
-    ...(added.length ? { added: added.map((p) => ({ ref: p.ref, kind: p.kind, value: p.value })) } : {}),
+    ...(added.length ? { added: added.map((p) => ({ ref: p.ref, name: names.of(p.ref), kind: p.kind, value: p.value })) } : {}),
     ...(pins ? { pins } : {}),
     checks,
     circuit,

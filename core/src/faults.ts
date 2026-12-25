@@ -5,9 +5,10 @@
 
 import { halfOf } from './board.ts';
 import type { Hole } from './board.ts';
+import type { Names } from './called.ts';
 import { markedPin, pinLabelled } from './catalog.ts';
 import type { Catalog } from './catalog.ts';
-import { listed, refRanges } from './naming.ts';
+import { listed } from './naming.ts';
 import type { PackageType } from './packages.ts';
 import type { Placement } from './place.ts';
 import type { BuildStep } from './steps.ts';
@@ -34,6 +35,8 @@ interface Kind {
 export interface FaultInput {
   placement: Placement;
   catalog: Catalog;
+  // The lines are written with refs, which are named after (steps.ts), and are short enough with those names.
+  names: Names;
   // The steps before the last one.
   steps: BuildStep[];
   // A hole as the student's board prints it, and which way round a package goes.
@@ -49,11 +52,8 @@ export interface FaultInput {
   modules: { ref: string; power: { mark: string; to: string; wire: string }[] }[];
   // With screw terminals or parts that have wires of their own: whether a screw terminal is in use, the
   // battery holders, where each jumper is, and the parts whose two wires are alike.
-  ends?: { screws: boolean; holders: string[]; jumpers: { ref: string; text: string }[]; alike: string[] };
+  ends?: { screws: boolean; holders: { ref: string; called: string }[]; jumpers: { ref: string; text: string }[]; alike: string[] };
 }
-
-// The first of these that is short enough, or the last: a name can be of any length.
-const fit = (...said: string[]): string => said.find((s) => s.length <= LONGEST_CHECK) ?? said.at(-1)!;
 
 // Where a module prints a sign at a pin, "+ goes to +" would say nothing: pins and rails are named so. And so is
 // a pin with no label, or with a symbol.
@@ -62,7 +62,9 @@ export function signs(power: readonly { mark: string; to: string }[]): { pin: (m
   return { pin: (mark) => (pinLabelled(mark) !== `pin ${mark}` ? markedPin(mark) : signed ? `pin ${mark}` : mark), rail: (to) => (signed && (to === '+' || to === '-') ? `rail ${to}` : to) };
 }
 
-export function faultChecks({ placement, catalog, steps, name, faces, first, supply, boards, modules, ends }: FaultInput): FaultCheck[] {
+export function faultChecks({ placement, catalog, names, steps, name, faces, first, supply, boards, modules, ends }: FaultInput): FaultCheck[] {
+  // The first of these that is short enough, or the last: a name can be of any length.
+  const fit = (...said: string[]): string => names.fit(LONGEST_CHECK, ...said);
   const stepOf = (type: 'ic' | 'part' | 'jumper', id: string): number | undefined => {
     const i = steps.findIndex((s) => s.item?.type === type && s.item.id === id);
     return i < 0 ? undefined : i;
@@ -93,7 +95,7 @@ export function faultChecks({ placement, catalog, steps, name, faces, first, sup
     placement.jumpers.filter(which).map(wireLine).sort((a, b) => a.step! - b.step!);
 
   // Parts of one kind, each with its line; `all` is said of each of them.
-  const refsOf = (refs: string[], many: string, all: string) => fit(`${refRanges(refs)}: ${all}.`, `${many}: ${all}.`);
+  const refsOf = (refs: string[], many: string, all: string) => fit(`${names.ranges(refs)}: ${all}.`, `${many}: ${all}.`);
   const twoLegged = (kinds: string[], many: string, all: string, say: (at: (pin: string) => string, kind: string) => string): Kind => {
     const parts = placement.parts.filter((p) => kinds.includes(p.kind));
     return {
@@ -145,7 +147,7 @@ export function faultChecks({ placement, catalog, steps, name, faces, first, sup
       all: `Modules: each power wire${ends?.jumpers.length ? ' and jumper' : ''} is where its step says.`,
     },
     {
-      lines: (ends?.holders ?? []).map((ref) => ({ text: fit(`${ref}: its batteries are in, each the right way round.`, 'Batteries: each is in, the right way round.'), step: powerOn })),
+      lines: (ends?.holders ?? []).map(({ called }) => ({ text: fit(`${called}: its batteries are in, each the right way round.`, 'Batteries: each is in, the right way round.'), step: powerOn })),
       all: 'Batteries: each is in, the right way round.',
     },
     {
@@ -157,7 +159,7 @@ export function faultChecks({ placement, catalog, steps, name, faces, first, sup
           return { text: fit(onPins ? `${from.ref}: its plug is on number ${to.mark} of ${to.ref}, its ${ground.from.mark} wire at GND.` : `${from.ref}: its plug is all the way in the socket on ${to.ref}.`, 'Plugs: each is all the way in its socket.'), step: stepOf('jumper', d.id) };
         }),
         // Nothing is wrong with one that turns the other way.
-        ...(ends?.alike.length ? [{ text: fit(ends.alike.length > 1 ? `${refRanges(ends.alike)}: one turns the wrong way? Swap its two wires.` : `${ends.alike[0]}: turns the wrong way? Swap its two wires.`, 'A motor turns the wrong way? Swap its two wires.'), ...(ends.alike.length === 1 ? { step: stepOf('ic', ends.alike[0]) } : {}) }] : []),
+        ...(ends?.alike.length ? [{ text: fit(ends.alike.length > 1 ? `${names.ranges(ends.alike)}: one turns the wrong way? Swap its two wires.` : `${ends.alike[0]}: turns the wrong way? Swap its two wires.`, 'A motor turns the wrong way? Swap its two wires.'), ...(ends.alike.length === 1 ? { step: stepOf('ic', ends.alike[0]) } : {}) }] : []),
       ],
       all: 'Screw terminals and plugs hold tight. A motor turns backwards? Swap its wires.',
     },

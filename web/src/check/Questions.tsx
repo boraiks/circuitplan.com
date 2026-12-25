@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { JumperAsk } from '../../../core/src/ask-jumpers.ts';
+import type { Names } from '../../../core/src/called.ts';
 import { besidesAsked, labelsAsked } from '../../../core/src/ask-labels.ts';
 import type { LabelsAsk } from '../../../core/src/ask-labels.ts';
 import type { PowerChoice } from '../../../core/src/ask-power.ts';
@@ -17,6 +18,8 @@ const USUAL_VOLTS = [5, 9, 12];
 
 interface Props {
   question: Question;
+  // What the parts are called.
+  names: Names;
   // How many were answered on this screen, and how many are left with this one.
   answered: number;
   left: number;
@@ -92,7 +95,7 @@ export function JumperCard({ ask, onJumper }: { ask: JumperAsk; onJumper: (place
 
 // The questions about the reading that the parts' own cards don't cover, one at a time: one short
 // line about the schematic and the answers as small buttons.
-export function Questions({ question: q, answered, left, pinLabel, onDoubt, onPart, onNear, onVolts, onPower, onGround, onLabels, onOther, onJumper }: Props) {
+export function Questions({ question: q, names, answered, left, pinLabel, onDoubt, onPart, onNear, onVolts, onPower, onGround, onLabels, onOther, onJumper }: Props) {
   const { at, total } = countOf(answered, left);
   const box = useRef<HTMLDivElement>(null);
   // Answered from the keyboard, the next question's first answer takes the focus.
@@ -118,6 +121,7 @@ export function Questions({ question: q, answered, left, pinLabel, onDoubt, onPa
     </button>
   );
 
+  const whose = ({ ref, name }: { ref: string; name: string }) => (names.on ? names.of(ref) : `${ref} (${name})`);
   let line: string;
   let pills: React.ReactNode[];
   if (q.kind === 'part') {
@@ -158,7 +162,7 @@ export function Questions({ question: q, answered, left, pinLabel, onDoubt, onPa
     line = labelsAsked(q.labels);
     pills = other ? [pill('Back', () => onLabels(undefined)), pill('OK', onOther)] : [...sets.map((s) => pill(s.labels, () => onLabels(s.id))), pill('Other', () => onLabels(OTHER_LABELS))];
   } else if (q.kind === 'jumper') {
-    line = q.jumper.ask;
+    line = names.in(q.jumper.ask);
     pills = q.jumper.places.map((x) => pill(x.says, () => onJumper(x.id)));
   } else {
     const name = q.bare.name;
@@ -193,7 +197,7 @@ export function Questions({ question: q, answered, left, pinLabel, onDoubt, onPa
     <div className="ask asks" role="group" aria-label="Questions about your schematic" ref={box}>
       <div className="ask-head">
         {/* These are about the student's board, so they say which. */}
-        <span>{q.kind === 'labels' ? `${q.labels.ref} (${q.labels.name})` : q.kind === 'jumper' ? `${q.jumper.ref} (${q.jumper.name})` : 'Check your schematic'}</span>
+        <span>{q.kind === 'labels' ? whose(q.labels) : q.kind === 'jumper' ? whose(q.jumper) : 'Check your schematic'}</span>
         {total > 1 && <span className="ask-at">{`${at} of ${total}`}</span>}
       </div>
       <div className="asks-line" aria-live="polite">

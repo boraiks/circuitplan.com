@@ -262,8 +262,8 @@ test('what Connect wires for each of these has none of these dangers, on any boa
     for (const e of modules.filter((x) => x.reviews.length > 1)) {
       const r = connect({ board, parts: [{ part: e.id, ref: 'X1' }], answers: { X1: asksLabels(e) ? { labels: e.module!.sets[0].id } : {} } }, catalog);
       const said = r.circuit.nets.length ? electricalChecks(r.circuit, catalog) : [];
-      // Guides that disagree on 3.3 V signals are all that is left to say.
-      assert.deepEqual(said.filter((x) => x.code !== 'MODULE_SIGNAL_LOW').map((x) => x.message), [], `${board} ${e.id}`);
+      // Guides that disagree on 3.3 V, for a signal or for an LCD, are all that is left to say.
+      assert.deepEqual(said.filter((x) => x.code !== 'MODULE_SIGNAL_LOW' && x.code !== 'MODULE_SUPPLY_LOW').map((x) => x.message), [], `${board} ${e.id}`);
     }
   }
 });

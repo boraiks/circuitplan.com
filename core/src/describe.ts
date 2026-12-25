@@ -1,6 +1,7 @@
 // What each pin of a part is joined to, in words, so that the student can compare it with the
 // schematic on paper.
 
+import { namesOf } from './called.ts';
 import { afterRef, isBox, labelOn, labelsPicked, pinSaid } from './catalog.ts';
 import type { Catalog } from './catalog.ts';
 import { isLoose } from './module-board.ts';
@@ -60,7 +61,7 @@ const sameLegs = (c: Circuit, catalog: Catalog, ref: string): boolean => {
 
 export const pinInFull = (c: Circuit, catalog: Catalog, pin: string): string => {
   const [ref] = split(pin);
-  return `${ref} ${pinName(c, catalog, pin)}`;
+  return namesOf(c, catalog).in(`${ref} ${pinName(c, catalog, pin)}`);
 };
 
 // Parts in a list come in the order of their numbers: R2 before R10.
@@ -73,7 +74,7 @@ export function netInWords(c: Circuit, catalog: Catalog, name: string, not?: str
   const mine = not && sameLegs(c, catalog, split(not)[0]) ? split(not)[0] : undefined;
   const others = pins
     .filter((p) => p !== not && split(p)[0] !== mine)
-    .map((p) => (sameLegs(c, catalog, split(p)[0]) ? split(p)[0] : pinInFull(c, catalog, p)))
+    .map((p) => (sameLegs(c, catalog, split(p)[0]) ? namesOf(c, catalog).of(split(p)[0]) : pinInFull(c, catalog, p)))
     .sort(byNumber);
   return [...new Set([...named, ...others])];
 }

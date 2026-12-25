@@ -8,7 +8,7 @@ import { No3D } from '../No3D.tsx';
 import { isUpright } from '../phone.ts';
 import { has3D } from '../scene/has3d.ts';
 import type { PartView } from '../scene/PartScene.ts';
-import { atPage, pageUrl } from '../../../core/src/catalog.ts';
+import { atPage, canWire, pageUrl } from '../../../core/src/catalog.ts';
 import { factsOf, MODULE_STATE, noDatasheet, pinsCalled, seenOn, supplyOfKinds, supplySaid } from './library.ts';
 import type { LibraryItem } from './library.ts';
 import { PartView3D } from './PartView3D.tsx';
@@ -160,7 +160,7 @@ export function PartPage({ item, onBack, onReview, onConnect }: { item: LibraryI
           <h1 className="part-title">{item.name}</h1>
           <p className="part-about">{item.about}</p>
         </div>
-        {(chip?.module || chip?.connect) && (
+        {chip && (chip.connect || canWire(chip)) && (
           <button className="btn next part-connect" onClick={() => onConnect(chip.id)}>
             <ConnectIcon />
             Connect it

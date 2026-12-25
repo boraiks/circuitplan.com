@@ -56,7 +56,7 @@ export function EditorPanel({ ed, drawn = false, volts, onSave, onMore }: Props)
       <div className="editor">
         <div className="editor-title">
           <strong>{refs.length} parts</strong>
-          <span>{listed(refs.length > 6 ? [...refs.slice(0, 5), `${refs.length - 5} more`] : refs)}. Drag one of them to move them all.</span>
+          <span>{listed((refs.length > 6 ? [...refs.slice(0, 5), `${refs.length - 5} more`] : refs).map(ed.names.of))}. Drag one of them to move them all.</span>
         </div>
         <button className="btn next" onClick={() => ed.select(undefined)}>
           Done
@@ -99,6 +99,7 @@ export function EditorPanel({ ed, drawn = false, volts, onSave, onMore }: Props)
         key={part.ref}
         circuit={circuit}
         part={part}
+        called={ed.names.of(part.ref)}
         pins={ed.partPins}
         drawn={drawing.pins.map((p) => p.id)}
         draft={ed.draft}

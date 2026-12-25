@@ -4,7 +4,7 @@
 import type { ConnectResult } from '../../../core/src/connect.ts';
 import type { Moves, Opened } from './Bench.tsx';
 import type { BenchOf } from './bench.ts';
-import { colourOf } from './bench.ts';
+import { colourOf, isLow } from './bench.ts';
 import { PinMenu } from './PinMenu.tsx';
 import { BUTTONS, HEADINGS, jumpersSaid, resistorsSaid } from './texts.ts';
 
@@ -21,7 +21,8 @@ interface Props {
   why: (key: string) => string[];
   moves?: Moves;
   onMove: (pin: string) => void;
-  onLight: (ref?: string) => void;
+  // A module, or one of its labels: "U2.Trig".
+  onLight: (what?: string) => void;
   extraSaid: (ref: string) => string;
 }
 
@@ -31,6 +32,9 @@ const Arrow = () => (
   </svg>
 );
 
+// A resistor on a wire, as it is written under "You also need": "1k".
+const valueOf = (result: ConnectResult, ref: string): string => result.added.find((p) => p.ref === ref)?.value ?? '';
+
 export function WireTable({ result, bench, colours, pictures, labelsOf, onAsk, opened, onOpen, why, moves, onMove, onLight, extraSaid }: Props) {
   const resistors = result.added.filter((p) => p.kind === 'resistor');
   return (
@@ -38,12 +42,10 @@ export function WireTable({ result, bench, colours, pictures, labelsOf, onAsk, o
       {result.wires.filter((g) => g.rows.length).map((g) => {
         const labels = labelsOf(g.ref);
         return (
-          <section key={g.ref} className="cn-group" aria-label={`${g.name}, ${g.ref}`} onPointerEnter={(e) => e.pointerType === 'mouse' && onLight(g.ref)} onPointerLeave={() => onLight()}>
+          <section key={g.ref} className="cn-group" aria-label={g.name} onPointerEnter={(e) => e.pointerType === 'mouse' && onLight(g.ref)} onPointerLeave={() => onLight()}>
             <h3>
               <span className="cn-group-pic">{pictures.get(g.part) && <img src={pictures.get(g.part)} alt="" />}</span>
-              <span>
-                {g.name} <small>{g.ref}</small>
-              </span>
+              <span>{g.name}</span>
               {labels && (
                 <button className="cn-change" aria-label={`Change the labels of ${g.name}`} onClick={() => onAsk(g.ref)}>
                   {BUTTONS.change}
@@ -60,10 +62,10 @@ export function WireTable({ result, bench, colours, pictures, labelsOf, onAsk, o
                 const open = opened?.from === 'table' && opened.key === key;
                 return (
                   <li key={key} data-open={open || undefined}>
-                    <button className="cn-line mono" aria-expanded={open} aria-label={`${label} to ${r.at}`} onClick={() => onOpen(open ? undefined : { key, from: 'table' })}>
-                      <i style={{ background: colourOf(r, colours) }} />
+                    <button className="cn-line mono" aria-expanded={open} aria-label={`${label} to ${r.at}`} onPointerEnter={(e) => e.pointerType === 'mouse' && onLight(key)} onPointerLeave={() => onLight(g.ref)} onClick={() => onOpen(open ? undefined : { key, from: 'table' })}>
+                      <i data-low={isLow(r) || undefined} style={{ backgroundColor: colourOf(r, colours) }} />
                       <span>
-                        {label} {r.by && <small>{r.by.join(' ')}</small>}
+                        {label} {r.by && <small>{r.by.map((ref) => valueOf(result, ref)).join(' + ')}</small>}
                       </span>
                       <Arrow />
                       <strong>{r.at}</strong>
@@ -84,9 +86,7 @@ export function WireTable({ result, bench, colours, pictures, labelsOf, onAsk, o
           <h3>{HEADINGS.added}</h3>
           {bench.extras.map((x) => (
             <div key={x.ref} className="cn-extra">
-              <strong>
-                {x.name} <small>{x.ref}</small>
-              </strong>
+              <strong>{x.name}</strong>
               <p>{extraSaid(x.ref)}</p>
               <ul>
                 {x.rows.map((r) => (
@@ -95,7 +95,8 @@ export function WireTable({ result, bench, colours, pictures, labelsOf, onAsk, o
                       <i style={{ background: r.colour }} />
                       <span>{r.label}</span>
                       <Arrow />
-                      <strong>{r.at}</strong>
+                      {/* One line for each part it goes to. */}
+                      <strong>{r.at.split(', ').map((at) => <div key={at}>{at}</div>)}</strong>
                     </span>
                   </li>
                 ))}
@@ -104,9 +105,7 @@ export function WireTable({ result, bench, colours, pictures, labelsOf, onAsk, o
           ))}
           {resistors.length > 0 && (
             <div className="cn-extra">
-              <strong>
-                Resistors <small>{resistors.map((r) => r.ref).join(', ')}</small>
-              </strong>
+              <strong>Resistors</strong>
               <p>{resistorsSaid(resistors.map((r) => r.value ?? ''))}</p>
             </div>
           )}

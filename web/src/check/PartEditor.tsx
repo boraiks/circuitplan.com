@@ -75,6 +75,8 @@ export const byNumber = (family: Family | undefined): boolean => legsDiffer(fami
 interface Props {
   circuit: Circuit;
   part: Part;
+  // Its ref, or its name in a circuit from Connect.
+  called: string;
   pins: PinWords[];
   // Pins of other parts that are drawn, for a wire to one that has none yet.
   drawn: string[];
@@ -108,7 +110,7 @@ function alike(entry: CatalogEntry): CatalogEntry[] {
 
 // A part as a form: what it is, its value, and where each of its legs goes. Every choice is
 // made in the drawing at once.
-export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, onEdit, onKeep, onSave, onValue, fixing, added, onTurn, onRemove, onMore, keys }: Props) {
+export function PartEditor({ circuit, part, called, pins, drawn, draft, error, onDraft, onEdit, onKeep, onSave, onValue, fixing, added, onTurn, onRemove, onMore, keys }: Props) {
   const entry = part.part ? catalog.entry(part.part) : undefined;
   const choices = entry ? alike(entry) : [];
   const sets = setsOf(entry);
@@ -175,7 +177,7 @@ export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, 
   return (
     <div className="editor">
       <div className="editor-title">
-        <strong>{onValue && part.kind !== 'ic' ? `${part.ref}, ${kindInWords(part.kind)}` : part.ref}</strong>
+        <strong>{onValue && part.kind !== 'ic' ? `${part.ref}, ${kindInWords(part.kind)}` : called}</strong>
         {fixing && <span>Make it the same as on your schematic.</span>}
         {added && !onValue && <span>Choose what its legs go to.</span>}
       </div>
@@ -294,12 +296,12 @@ export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, 
         // The wires are made in the drawing, so this is only another way to do it.
         <details className="fold legs-fold">
           <summary>Where its legs go</summary>
-          <div className="legs" role="group" aria-label={`Where the legs of ${part.ref} go`}>
+          <div className="legs" role="group" aria-label={`Where the legs of ${called} go`}>
             {legs}
           </div>
         </details>
       ) : (
-        <div className="legs" role="group" aria-label={`Where the legs of ${part.ref} go`}>
+        <div className="legs" role="group" aria-label={`Where the legs of ${called} go`}>
           <div className="legs-name">{pins.length === 2 ? 'Its two legs go to' : 'Its legs go to'}</div>
           {legs}
         </div>
@@ -322,8 +324,8 @@ export function PartEditor({ circuit, part, pins, drawn, draft, error, onDraft, 
             Turn
           </button>
         )}
-        <button className="remove" title={keys ? `Remove ${part.ref} (Del)` : undefined} onClick={onRemove}>
-          {fixing ? `My schematic has no ${part.ref}: remove it` : 'Remove'}
+        <button className="remove" title={keys ? `Remove ${called} (Del)` : undefined} onClick={onRemove}>
+          {fixing ? `My schematic has no ${called}: remove it` : 'Remove'}
         </button>
       </div>
       {entry?.module && <div className="editor-note">{pinsAre(entry)}</div>}

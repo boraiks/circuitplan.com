@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { FaultCheck } from '../../../core/src/faults.ts';
 import { groupOrder, sheetName } from '../../../core/src/steps.ts';
 import type { BuildStep, KitItem } from '../../../core/src/steps.ts';
+import { BUTTONS, SAYS } from '../connect/texts.ts';
 import { FinishTick } from '../FinishTick.tsx';
 import { FaultList } from './FaultList.tsx';
 import { PartIcon } from './PartIcon.tsx';
@@ -35,6 +36,10 @@ interface Props {
   onPicture?: () => void;
   // Asked on the last step: did it work?
   feedback?: ReactNode;
+  // It was put together on the Connect screen, and `onNew` goes back there.
+  connected: boolean;
+  // There is no lab sheet to compare it with, also where someone else put it together there and sent a link.
+  labelled: boolean;
   onNew: () => void;
 }
 
@@ -48,7 +53,7 @@ const kitLabel = (k: KitItem) => (k.kind !== 'wire' ? k.label : `${colourOf(k)} 
 
 // One step, read the way a flat-pack manual is read: the big number, the part you need
 // in your hand, where it goes, and as few words as possible.
-export function StepCard({ steps, index, onBack, onNext, passing = false, board, onBoard, wires, onWires, flat, pointed, onPoint, onPicture, feedback, onNew }: Props) {
+export function StepCard({ steps, index, onBack, onNext, passing = false, board, onBoard, wires, onWires, flat, pointed, onPoint, onPicture, feedback, connected, labelled, onNew }: Props) {
   const step = steps[index];
   const { rails, lettering } = board;
   const ready = !!rails && !!lettering;
@@ -187,7 +192,7 @@ export function StepCard({ steps, index, onBack, onNext, passing = false, board,
       )}
       {step.finish && (
         <div className="finish">
-          {step.finish.see.length > 0 ? step.finish.see.map((x) => <p key={x} className="finish-see">{x}</p>) : <p className="finish-see">Compare it with what your lab sheet says.</p>}
+          {step.finish.see.length > 0 ? step.finish.see.map((x) => <p key={x} className="finish-see">{x}</p>) : <p className="finish-see">{labelled ? SAYS.finish : 'Compare it with what your lab sheet says.'}</p>}
           <FaultList
             title={step.finish.see.length > 0 ? "It doesn't do that?" : "It doesn't work?"}
             checks={step.finish.checks}
@@ -210,7 +215,7 @@ export function StepCard({ steps, index, onBack, onNext, passing = false, board,
           Back
         </button>
         <button className="btn next" onClick={!ready ? showPicker : asking ? () => setTold(true) : last ? onNew : onNext}>
-          {last ? 'New schematic' : asking ? 'Next' : !ready ? 'Set up your board' : index === 0 ? 'Start building' : 'Next'}
+          {last ? (connected ? BUTTONS.again : 'New schematic') : asking ? 'Next' : !ready ? 'Set up your board' : index === 0 ? 'Start building' : 'Next'}
         </button>
       </div>
     </section>

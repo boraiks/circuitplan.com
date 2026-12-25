@@ -61,6 +61,7 @@ export const CHECK_RULES: Record<CheckResult['code'], Rule> = {
   JUMPER_CLASH: { group: 'fix', title: 'A module that gives a voltage onto a supply' },
   MODULE_PIN_VOLTAGE: { group: 'fix', title: 'Too much voltage on an input of a module' },
   MODULE_SIGNAL_LOW: { group: 'look', title: 'A signal that may be too low for a module' },
+  MODULE_SUPPLY_LOW: { group: 'look', title: 'A supply that may be too low for a module' },
   MODULE_NO_RESISTOR: { group: 'look', title: 'An RGB LED module with no resistors' },
   INPUT_ONLY_PIN: { group: 'fix', title: 'A module on a pin that can only read' },
   OWN_SUPPLY: { group: 'look', title: "A motor or a servo on a board's own supply pin" },

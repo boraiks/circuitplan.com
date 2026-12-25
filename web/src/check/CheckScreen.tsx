@@ -155,7 +155,9 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   // A part asked about by the number it is one character off is offered others once that is answered.
   const missing = allMissing.filter((m) => !nears.some((d) => d.refs.some((r) => m.refs.includes(r))));
   const adapters = useMemo(() => needsAdapter(circuit, catalog), [circuit]).filter((a) => !onAdapter.includes(a.chip.id));
-  const issues = useMemo(() => [...validateCircuit(circuit, catalog), ...supplyIssues(circuit, catalog)], [circuit]);
+  // What the checks find is written with the names already (checks.ts); the rest gets them here.
+  const { names } = ed;
+  const issues = useMemo(() => [...validateCircuit(circuit, catalog), ...supplyIssues(circuit, catalog)].map((i) => ({ ...i, message: names.in(i.message) })), [circuit, names]);
   // Mains is said by the checks. A file opened before the circuit itself kept it has it in its notes.
   const mains = (notes ?? []).find(isMainsNote);
   const checks = useMemo((): CheckResult[] => {
@@ -369,7 +371,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   // While parts are being checked, everything the checks found is said, and how many on every card; what
   // stops the build and what could not be checked come when every part is done or Build is pressed.
   // While the reading is still asked about, nothing of it is (says.ts).
-  const unchecked = useMemo(() => notChecked(circuit, catalog, issues), [circuit, issues]);
+  const unchecked = useMemo(() => notChecked(circuit, catalog, issues).map((u) => ({ ...u, message: names.in(u.message) })), [circuit, issues, names]);
   const said = saidNow({ checks, issues, unchecked, questions: questions.length, leftOut: leftOut.length, end: end || !!blocked });
 
   const sharable = pieces.length > 0 && settled({ questions: questions.length, leftOut: leftOut.length });
@@ -616,7 +618,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
             </div>
             {separate.map((refs, i) => (
               <button key={refs.join()} className="btn" onClick={() => edit(only(circuit, refs))}>
-                Circuit {i + 1} <span>with {named(refs)}</span>
+                Circuit {i + 1} <span>with {names.in(named(refs))}</span>
               </button>
             ))}
             <button className="btn" onClick={() => setBoth(true)}>
@@ -625,12 +627,13 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           </div>
         )}
 
-        {!editing && valuing && <MissingValues circuit={circuit} issues={blanks} onValue={setValue} onTyping={setTyping} onDone={() => setValuing(false)} />}
+        {!editing && valuing && <MissingValues circuit={circuit} names={names} issues={blanks} onValue={setValue} onTyping={setTyping} onDone={() => setValuing(false)} />}
 
         {/* A value typed may bring one up, which chips run from a battery: after the list. */}
         {!editing && !valuing && question && (
           <Questions
             question={question}
+            names={names}
             answered={answers}
             left={questions.length}
             pinLabel={ed.pinLabel}
@@ -734,7 +737,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           </div>
         )}
 
-        {said.issues.length > 0 && !valuing && <MissingValues circuit={circuit} issues={said.issues} onValue={setValue} onTyping={setTyping} />}
+        {said.issues.length > 0 && !valuing && <MissingValues circuit={circuit} names={names} issues={said.issues} onValue={setValue} onTyping={setTyping} />}
 
         {said.issues.some((i) => !VALUE_ISSUES.has(i.code)) && (
           <ul className="issues">

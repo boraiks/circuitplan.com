@@ -17,6 +17,8 @@ import type { LedBehaviour } from '../../../core/src/expect.ts';
 import { isDevice } from '../../../core/src/packages.ts';
 import type { Placement, PlacedBoard, PlacedDirect, PlacedIc, PlacedPart } from '../../../core/src/place.ts';
 import type { BuildStep } from '../../../core/src/steps.ts';
+import { BY_REF } from '../../../core/src/called.ts';
+import type { Names } from '../../../core/src/called.ts';
 import { afterRef, pinLabelled } from '../../../core/src/catalog.ts';
 import { formatHenries, parseValue } from '../../../core/src/values.ts';
 import { buildAdapter } from './adapter.ts';
@@ -32,7 +34,7 @@ import { arch, springPath, wire } from './metal.ts';
 import { buildPart, capacitanceText, LED_HEX } from './part.ts';
 import { keepPage, shadersMade } from './shaders.ts';
 import { buildEsp32, ESP32_HEADER } from './esp32.ts';
-import { buildModule, LABELS_ABOVE, moduleLift, moduleTop } from './module.ts';
+import { buildModule, moduleLift, moduleTop } from './module.ts';
 import { leadColour, TONE } from './module-colours.ts';
 import { holderCells, plugBody, SERVO_PLUG, servoPlug } from './robotics.ts';
 import { buildUno, UNO_TOP } from './uno.ts';
@@ -623,9 +625,11 @@ export class BoardScene {
     return undefined;
   }
 
+  private names: Names = BY_REF;
   // Lettering: which letters the student's board prints by its rows. Until it is known the board
   // prints no row letters, and holes are not named.
-  setPlacement(placement: Placement, rails: RailOrder = DEFAULT_RAIL_ORDER, lettering?: Lettering): void {
+  setPlacement(placement: Placement, rails: RailOrder = DEFAULT_RAIL_ORDER, lettering?: Lettering, names: Names = BY_REF): void {
+    this.names = names;
     this.rails = rails;
     this.lettering = lettering;
     // The letters beside the rows are made again, with these letters.
@@ -651,25 +655,25 @@ export class BoardScene {
     this.buildBoard(placement);
     const netColour = this.netColours(placement);
     const end = (p: Point) =>
-      p.kind === 'hole' ? this.holeText(p) : p.kind === 'socket' ? `${p.ref} ${afterRef(p.mark)}` : `${p.rail.startsWith('top') ? 'top' : 'bottom'} ${p.rail.endsWith('+') ? 'red' : 'blue'} rail`;
+      p.kind === 'hole' ? this.holeText(p) : p.kind === 'socket' ? `${names.of(p.ref)} ${afterRef(p.mark)}` : `${p.rail.startsWith('top') ? 'top' : 'bottom'} ${p.rail.endsWith('+') ? 'red' : 'blue'} rail`;
     const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
     for (const ic of placement.ics) {
-      this.addItem(`ic:${ic.ref}`, { title: ic.ref, sub: ic.part, swatch: '#2b2d30' }, (m) => this.buildIc(ic, m));
+      this.addItem(`ic:${ic.ref}`, { title: names.of(ic.ref), sub: names.on ? '' : ic.part, swatch: '#2b2d30' }, (m) => this.buildIc(ic, m));
     }
     this.boards = new Set([...placement.beside, ...placement.ics.filter((i) => i.package.type === 'NANO' || i.package.type === 'PICO')].map((b) => `ic:${b.ref}`));
     this.besideBoard = new Map(placement.beside.map((b) => [b.ref, b]));
     this.onColumns = new Set((placement.direct ?? []).filter((d) => d.joins.some((j) => j.to.row)).map((d) => d.joins[0].from.ref));
     for (const b of placement.beside) {
-      this.addItem(`ic:${b.ref}`, { title: b.ref, sub: b.part === BATTERY ? 'Battery' : b.part, swatch: '#17808e' }, (m) => this.buildBeside(b, m));
+      this.addItem(`ic:${b.ref}`, { title: names.of(b.ref), sub: names.on ? '' : b.part === BATTERY ? 'Battery' : b.part, swatch: '#17808e' }, (m) => this.buildBeside(b, m));
     }
-    for (const part of placement.parts) this.addItem(`part:${part.ref}`, partTip(part), (m) => this.buildPart(part, m));
+    for (const part of placement.parts) this.addItem(`part:${part.ref}`, names.on ? { ...partTip(part), title: names.of(part.ref), sub: '' } : partTip(part), (m) => this.buildPart(part, m));
     const straight = (placement.direct ?? []).map((d) => ({ d, wires: wiresOf(d) }));
     const shapes = this.routes.shapes();
     // A wire of a part's own has its own colour.
     const ownColour = (p: Point) => new THREE.Color(leadColour(p.kind === 'socket' ? p.mark : '')).getHex();
     for (const { d, wires } of straight) {
       const { from, to } = d.joins[0];
-      const sub = d.plug ? `${from.ref} to ${to.ref}` : `${end(from)} to ${end(to)}`;
+      const sub = d.plug ? `${names.of(from.ref)} to ${names.of(to.ref)}` : `${end(from)} to ${end(to)}`;
       this.addItem(`jumper:${d.id}`, { title: d.plug ? 'Plug' : 'Wire', sub, swatch: hex(ownColour(from)) }, (m) => {
         const g = new THREE.Group();
         for (const w of wires) g.add(this.buildJumper(shapes.get(w.id)!, ownColour(w.from), m));
@@ -951,7 +955,6 @@ export class BoardScene {
     this.around = this.lens = this.look = undefined;
     this.askew = false;
     this.view = view;
-    for (const item of this.items.values()) this.showLabels(item.group);
     if (this.cols.length) this.frameBounds();
     this.fit();
     const cx = (this.bounds.minX + this.bounds.maxX) / 2;
@@ -970,10 +973,6 @@ export class BoardScene {
     this.camera.updateProjectionMatrix();
     this.controls.update();
     this.requestRender();
-  }
-
-  private showLabels(of: THREE.Object3D): void {
-    of.traverse((o) => o.name === LABELS_ABOVE && (o.visible = this.view === 'top'));
   }
 
   dispose(): void {
@@ -1134,13 +1133,18 @@ export class BoardScene {
     const said = new Set<string>();
     for (const h of named) {
       // A plug and its socket by one name each, not by their contacts.
-      const label = h.kind === 'socket' ? `${h.ref} ${this.wholeName(h) ?? afterRef(h.mark)}` : this.holeText(h);
+      const label = h.kind === 'socket' ? `${this.names.of(h.ref)} ${this.wholeName(h) ?? afterRef(h.mark)}` : this.holeText(h);
       if (!label || (h.kind === 'socket' && this.wholeName(h) && said.has(label))) continue;
       said.add(label);
       const sign = polarity.get(pointKey(h));
       const name = label + (sign === '+' ? ' +' : sign === '-' ? ' −' : '');
       this.addTag(name, sign === '+' ? PLUS : sign === '-' ? MINUS : ACCENT, new THREE.Vector3(...this.routes.xzVec(h)), from);
     }
+  }
+
+  // Under the name of a pin: the part it is on.
+  private whose({ ref, part }: { ref: string; part: string }): string {
+    return this.names.on ? this.names.of(ref) : `${ref}, ${part}`;
   }
 
   private wholeName(p: Extract<Point, { kind: 'socket' }>): string | undefined {
@@ -1578,13 +1582,13 @@ export class BoardScene {
     if (isDevice(pack)) {
       const feet = ic.pins.map((p) => ({ number: p.number, name: p.name, col: p.hole.col, z: rowY(p.hole.row) }));
       return buildDevice(this.kit, { pack, marking: ic.part, value: ic.value, legs: feet }, materials, plainLegs(this.kit, materials), (mesh, leg) => {
-        mesh.userData.tip = { title: pack === 'NANO' || pack === 'PICO' ? `Pin ${leg.number} · ${leg.name}` : `Leg ${leg.name}`, sub: `${ic.ref}, ${ic.part}`, swatch: '#b8bcc2' } satisfies Tip;
+        mesh.userData.tip = { title: pack === 'NANO' || pack === 'PICO' ? `Pin ${leg.number} · ${leg.name}` : `Leg ${leg.name}`, sub: this.whose(ic), swatch: '#b8bcc2' } satisfies Tip;
       });
     }
     const legs = ic.pins.map((p) => ({ number: p.number, col: p.hole.col, z: rowY(p.hole.row) }));
     const build = pack === 'SOIC' ? buildAdapter : buildChip;
     return build(this.kit, { marking: ic.part, startCol: ic.startCol, legs }, materials, plainLegs(this.kit, materials), (mesh, leg) => {
-      const tip: Tip = { title: `Pin ${leg.number} · ${pins.get(leg.number)!.name}`, sub: `${ic.ref}, ${ic.part}`, swatch: '#b8bcc2' };
+      const tip: Tip = { title: `Pin ${leg.number} · ${pins.get(leg.number)!.name}`, sub: this.whose(ic), swatch: '#b8bcc2' };
       mesh.userData.tip = tip;
     });
   }
@@ -1597,7 +1601,7 @@ export class BoardScene {
     const { left, top } = b.lies;
     const tip = (mesh: THREE.Object3D, pin: { number: number; name: string }) => {
       const socket = b.pins.find((p) => p.number === pin.number)!.socket;
-      mesh.userData.tip = { title: pinLabelled(socket.kind === 'socket' ? socket.mark : '').replace('p', 'P'), sub: `${b.ref}, ${b.part}`, swatch: '#b8bcc2' } satisfies Tip;
+      mesh.userData.tip = { title: pinLabelled(socket.kind === 'socket' ? socket.mark : '').replace('p', 'P'), sub: this.whose(b), swatch: '#b8bcc2' } satisfies Tip;
       // The inside of a socket's hole stays dark when the socket turns green.
       if (!(mesh instanceof THREE.Mesh) || (mesh.material as THREE.Material).side === THREE.BackSide) return;
       const key = `${b.ref}.${pin.name}`;
@@ -1617,7 +1621,6 @@ export class BoardScene {
       // Below the breadboard it is turned round, its pins towards it.
       module.position.set(left + (below ? length : 0), TABLE + moduleLift(b.package), top + (below ? width : 0));
       if (below) module.rotation.y = Math.PI;
-      this.showLabels(module);
       g.add(module);
       return g;
     }
@@ -1676,7 +1679,7 @@ export class BoardScene {
       if (w.bare) g.add(wire(this.kit, [w.b.clone().addScaledVector(w.limp[1], -w.bare), w.b.clone().addScaledVector(w.limp[1], 0.02)], tipMat, { radius: 0.075 }));
       return g;
     }
-    g.add(arch(this.kit, w.springy ? springPath(w.points) : w.points, WIRE_RADIUS, wireMat));
+    g.add(arch(this.kit, w.springy ? springPath(w.points, w.side) : w.points, WIRE_RADIUS, wireMat));
     // The black plastic ends of a wire to a board beside the breadboard: a female end above the
     // board, on the pin that goes up into it, and a male end above the hole of the breadboard or
     // the socket of an Uno that its own metal pin goes down into. The wire goes in at the top.

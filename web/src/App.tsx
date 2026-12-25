@@ -480,7 +480,7 @@ export function App({ saved }: { saved: Work | null }) {
         ) : screen === 'draw' ? (
           <DrawScreen circuit={circuit} onChange={changeCircuit} onBuild={openBuild} />
         ) : (
-          <BuildScreen circuit={circuit} from={drawn ? 'your drawing' : connected ? 'Connect' : 'Check'} shared={!!reading?.shared} onBack={() => goBack({ screen: connected ? 'connect' : before })} onNew={() => go({ screen: 'start' })} />
+          <BuildScreen circuit={circuit} from={drawn ? 'your drawing' : connected ? 'Connect' : 'Check'} shared={!!reading?.shared} connected={connected} onBack={() => goBack({ screen: connected ? 'connect' : before })} onNew={() => go({ screen: connected ? 'connect' : 'start' })} />
         )}
       </Suspense>
       {PAGES.has(screen) && screen !== 'connect' && <ToTop />}

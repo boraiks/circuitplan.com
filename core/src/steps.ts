@@ -9,6 +9,8 @@ import type { Lies } from './beside.ts';
 import { jumperIs, jumperTold } from './ask-jumpers.ts';
 import { batteryVolts } from './battery.ts';
 import { batteriesOf } from './boards.ts';
+import { namesOf } from './called.ts';
+import type { Names } from './called.ts';
 import { leftOpen } from './circuit.ts';
 import type { Circuit, PartKind } from './circuit.ts';
 import { afterRef, checkedBy, labelOn, markedPin, pageUrl, pinLabelled } from './catalog.ts';
@@ -65,6 +67,8 @@ export interface KitItem {
 // The datasheet of one part, open at its pins: which parts on the board it is of, and what they are.
 export interface Datasheet {
   refs: string[];
+  // The names of those parts, where they have some (called.ts).
+  called?: string;
   kind: string;
   url: string;
 }
@@ -112,10 +116,10 @@ const COMPARED: Partial<Record<Family, string>> = {
 };
 
 // What a link to one says: "U1 and U2 chip datasheet".
-export const sheetName = (s: Datasheet): string => `${refRanges(s.refs)} ${s.kind} datasheet`;
+export const sheetName = (s: Datasheet): string => `${s.called ?? refRanges(s.refs)} ${s.kind} datasheet`;
 
 // One line however many parts only AI has read so far, with one datasheet for parts that share it.
-function comparePins(ics: { ref: string; part: string }[], catalog: Catalog): BuildStep['compare'] {
+function comparePins(ics: { ref: string; part: string }[], catalog: Catalog, names: Names): BuildStep['compare'] {
   const sheets = new Map<string, Datasheet>();
   for (const { ref, part } of [...ics].sort((a, b) => compareRefs(a.ref, b.ref))) {
     const entry = catalog.entry(part)!;
@@ -128,7 +132,7 @@ function comparePins(ics: { ref: string; part: string }[], catalog: Catalog): Bu
   const all = [...sheets.values()];
   const refs = all.flatMap((s) => s.refs);
   if (!refs.length) return undefined;
-  const what = refs.length === 1 ? `${refs[0]}'s pins against its datasheet` : `the pins of ${refRanges(refs)} against their ${all.length === 1 ? 'datasheet' : 'datasheets'}`;
+  const what = refs.length === 1 ? `${refs[0]}'s pins against its datasheet` : `the pins of ${names.ranges(refs)} against their ${all.length === 1 ? 'datasheet' : 'datasheets'}`;
   return { line: `Check ${what}: only AI has checked them.`, sheets: all };
 }
 
@@ -280,6 +284,12 @@ export function wireOrder(jumpers: readonly PlacedJumper[]): PlacedJumper[] {
 export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placement, rails: RailOrder = DEFAULT_RAIL_ORDER, lettering: Lettering = 'a-top'): BuildStep[] {
   // A wire joined to a controller board's 5 V or ground pin is a supply, drawn as one or not.
   const { circuit, places } = onTable(drawn, catalog);
+  // The steps are written with the refs of the parts. Where those say nothing to the student, they are named at the
+  // end (withNames); what depends on how long a line is counts the names already.
+  const names = namesOf(drawn, catalog);
+  const fits = (line: string) => names.in(line).length <= LONGEST_LINE;
+  const onBoard = (goes: string, where: string): string[] => (names.on ? [`${goes}.`, `That is ${where}.`] : [`${goes}, ${where}.`]);
+  const placeTitle = (ref: string, what?: string) => `Place ${names.on ? names.whole(ref) : `${ref}${what ? ` (${what})` : ''}`}`;
   const steps: BuildStep[] = [];
   // Every hole and row by what the student's board prints.
   const name = (h: Hole) => printedHole(h, lettering);
@@ -308,6 +318,8 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
   // A module as the student's board is.
   const partOf = (ref: string) => circuit.parts.find((p) => p.ref === ref);
   const besideEntry = (b: PlacedBoard) => entryBeside(partOf(b.ref), catalog, places)!;
+  // The thing the batteries go into.
+  const holderSaidOf = (ref: string): string => (names.on ? `the ${batteryVolts(partOf(ref)!.value)} V holder` : ref);
   const itemOf = (b: PlacedBoard): KitItem => {
     if (!holders.includes(b.ref)) return icItem(besideEntry(b));
     const { value } = partOf(b.ref)!;
@@ -356,6 +368,8 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     // With flat wires the parts go in after them, so name the strip a part will use; with jumper
     // wires the part is there already.
     const legs = placement.parts.flatMap((p) => p.legs.filter((l) => same(l.hole)).map(() => p.ref));
+    // By their names they would make a line too long.
+    if (names.on && legs.length > 1 && legs.every((ref) => partOf(ref)?.kind === 'resistor')) return `the strip ${partsIn ? 'of' : 'for'} ${legs.length > 2 ? legs.length : 'both'} resistors`;
     return legs.length ? `the strip ${partsIn ? 'of' : 'for'} ${legs.join(' and ')}` : undefined;
   };
 
@@ -407,12 +421,12 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
       const holder = holders.includes(b.ref);
       steps.push({
         group: 'Chips',
-        title: `Place ${b.ref} (${holder ? `${batteryVolts(partOf(b.ref)!.value)} V battery` : entry.partNumber})`,
+        title: placeTitle(b.ref, holder ? `${batteryVolts(partOf(b.ref)!.value)} V battery` : entry.partNumber),
         detail: holder ? holderSaid(partOf(b.ref)!.value) : entry.description,
         at: [LIES[b.lies.side]],
         notes: [
           loose ? `Lay it ${b.lies.side} the breadboard, its wires towards it.` : entry.pins.some((p) => p.end) ? `Lay it flat ${b.lies.side} the breadboard.` : `Lay it flat ${b.lies.side} the breadboard, its pins towards it.`,
-          ...(holder ? [`Leave the batteries out of ${b.ref} until the last step.`] : []),
+          ...(holder ? [`Leave the batteries out of ${holderSaidOf(b.ref)} until the last step.`] : []),
           ...(entry.module!.tell ?? []),
           ...(loose ? [] : ['Your pins may be in another order: go by the labels.']),
           ...(entry.module!.jumpers ?? []).flatMap((j) => (places.get(b.ref)?.[j.id] === undefined ? [] : [jumperTold(j, places.get(b.ref)![j.id])])),
@@ -428,7 +442,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     }
     steps.push({
       group: 'Chips',
-      title: `Place ${b.ref} (${entry.partNumber})`,
+      title: placeTitle(b.ref, entry.partNumber),
       detail: entry.description,
       at: [LIES.left],
       notes: BESIDE_NOTES[b.package.type],
@@ -451,7 +465,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
       const corner = CORNERS[ic.package.type]!;
       steps.push({
         group: 'Chips',
-        title: `Place ${ic.ref} (${entry.partNumber})`,
+        title: placeTitle(ic.ref, entry.partNumber),
         detail: entry.description,
         at: footOf(ic.pins.map((p) => p.hole), row),
         notes: [
@@ -471,7 +485,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     if (entry.family) {
       fixedFeet.push({
         group: 'Parts',
-        title: `Place ${ic.ref}${ic.value ? ` (${ic.value})` : BY_NUMBER.has(entry.family) ? ` (${entry.partNumber})` : ''}`,
+        title: placeTitle(ic.ref, ic.value || (BY_NUMBER.has(entry.family) ? entry.partNumber : undefined)),
         detail: entry.description,
         at: footOf(ic.pins.map((p) => p.hole), row),
         notes: [...wayRound(entry, ic.pins, lettering), ...(entry.note ? [entry.note] : [])],
@@ -486,7 +500,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     const span = (r: RowLetter) => `${r}${ic.startCol}-${r}${last}`;
     steps.push({
       group: 'Chips',
-      title: `Place ${ic.ref} (${entry.partNumber})`,
+      title: placeTitle(ic.ref, entry.partNumber),
       detail: `${entry.description}, ${ic.pins.length}-pin ${onAdapter ? 'chip on an adapter board' : entry.package.wide ? 'wide DIP' : 'DIP'}`,
       at: (entry.package.wide ? rows('c', 'g') : rows('e', 'f')).map(span),
       notes: entry.package.wide
@@ -593,7 +607,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
             ? [`${upper(wireSaid(socket))} goes into ${goes}.`, ...eitherWay(socket)]
             : [
                 ...(sharing(socket) ? [`Push one end into the terminal marked ${socket.mark} on ${socket.ref}, its screw still loose.`] : is.end === 'screw' ? screwed('one end', socket) : [`Push one end into the plug on ${wireSaid(socket)}.`]),
-                long.length <= LONGEST_LINE ? long : `${into}.`,
+                fits(long) ? long : `${into}.`,
                 ...(sharing(socket) ? [`${upper(wireSaid(sharing(socket)!))} goes in there too, in a later step.`] : []),
               ],
           item: { type: 'jumper', id: j.id },
@@ -607,7 +621,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
         title: `Wire ${socket.ref} ${pinLabelled(socket.mark)}`,
         detail: `Female-to-male jumper wire, ${wireColour(j, placement)}`,
         at: [label(socket), label(j.to)],
-        notes: [`The female end goes onto ${markedPin(socket.mark)} on ${socket.ref}.`, long.length <= LONGEST_LINE ? long : `${into}.`],
+        notes: [`The female end goes onto ${markedPin(socket.mark)} on ${socket.ref}.`, fits(long) ? long : `${into}.`],
         item: { type: 'jumper', id: j.id },
         need: wireItem(j, placement),
         targets: [socket, j.to],
@@ -621,10 +635,11 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
       detail: `${malePins(type) ? 'Female-to-male jumper wire' : 'Jumper wire'}, ${wireColour(j, placement)}`,
       at: [label(socket), label(j.to)],
       notes: [
-        !malePins(type)
-          ? `One end goes into the socket marked ${socket.mark} on ${socket.ref}, ${where}.`
-          : `The female end goes onto the pin marked ${socket.mark} on ${socket.ref}, the ${ordinal(fromUsb(type, pin.number))} from the USB end ${where}.`,
-        long,
+        // Two short lines where the board goes by its name.
+        ...(!malePins(type)
+          ? onBoard(`One end goes into the socket marked ${socket.mark} on ${socket.ref}`, where)
+          : onBoard(`The female end goes onto the pin marked ${socket.mark} on ${socket.ref}`, `the ${ordinal(fromUsb(type, pin.number))} from the USB end ${where}`)),
+        !names.on || fits(long) ? long : `${into}.`,
       ],
       item: { type: 'jumper', id: j.id },
       need: wireItem(j, placement),
@@ -654,7 +669,8 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     const is = pins.find((p) => p.name === to.pin)!;
     const which = !is.pair ? 'the' : pins.find((p) => p.pair && p.unit === is.unit) === is ? 'either' : 'the other';
     const [one, ...two] = [`Push ${what} into ${which} terminal marked ${to.mark} on ${to.ref} and tighten it.`, `${upper(what)} goes into ${which} terminal marked ${to.mark} on ${to.ref}.`, 'Push it in and tighten the screw.'];
-    return one.length <= LONGEST_LINE ? [one] : two;
+    if (!names.on || two.every(fits)) return fits(one) ? [one] : two;
+    return fits(one) ? [one] : [`Use ${which} terminal marked ${to.mark} on ${to.ref}.`, `Push ${what} in and tighten the screw.`];
   }
   function directStep(d: PlacedDirect, group: StepGroup): BuildStep {
     const { from, to } = d.joins[0];
@@ -749,7 +765,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     for (const l of part.legs) if (open.has(`${part.ref}.${l.pin}`)) notes.push(`Its leg in ${name(l.hole)} joins nothing, as on your schematic.`);
     partSteps.push({
       group: 'Parts',
-      title: `Place ${part.ref}${part.value ? ` (${part.value})` : ''}`,
+      title: placeTitle(part.ref, part.value),
       detail,
       at: [...part.legs].sort((a, b) => a.hole.col - b.hole.col).map((l) => name(l.hole)),
       notes,
@@ -792,7 +808,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     ...(bench.length ? ['The supply is switched off.'] : []),
     ...(cellLeads.length ? [`The ${batteryWord} ${batteries.length === 1 ? 'is' : 'are'} not clipped on yet.`] : []),
     ...(boards.length ? ['The USB cable is unplugged.'] : []),
-    ...holders.map((ref) => `The batteries are not in ${ref} yet.`),
+    ...holders.map((ref) => `The batteries are not in ${holderSaidOf(ref)} yet.`),
   ];
   const jumpersOn = placement.beside.flatMap((b) => (besideEntry(b).module?.jumpers ?? []).flatMap((j) => (places.get(b.ref)?.[j.id] === undefined ? [] : [{ ref: b.ref, text: jumperIs(j, places.get(b.ref)![j.id]) }])));
   checklist.push(...jumpersOn.map((j) => `On ${j.ref}, ${j.text}.`));
@@ -803,14 +819,16 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     const power = modules.find((m) => m.ref === b.ref)?.power;
     if (power) {
       const { pin, rail } = signs(power);
-      if (power.length) checklist.push(`On ${b.ref}, ${listed(power.map((p, i) => `${pin(p.mark)} ${i ? '' : 'goes '}to ${rail(p.to)}`))}.`);
+      const line = (these: typeof power) => `On ${b.ref}, ${listed(these.map((p, i) => `${pin(p.mark)} ${i ? '' : 'goes '}to ${rail(p.to)}`))}.`;
+      const half = Math.ceil(power.length / 2);
+      if (power.length) checklist.push(...(names.on && power.length > 1 && !fits(line(power)) ? [line(power.slice(0, half)), line(power.slice(half))] : [line(power)]));
       continue;
     }
-    checklist.push(`${b.ref} ${faces(b.package.type, rows)}.`);
-    if (fromBoard.some(({ j }) => j.from.kind === 'socket' && j.from.ref === b.ref)) checklist.push(`Each wire from ${b.ref} is in the socket its step says: count along the header from its end.`);
+    checklist.push(`${b.ref} ${names.on ? 'lies with its USB socket at the far left' : faces(b.package.type, rows)}.`);
+    if (fromBoard.some(({ j }) => j.from.kind === 'socket' && j.from.ref === b.ref)) checklist.push(`Each wire from ${b.ref} is in the socket its step says${names.on ? '' : ': count along the header from its end'}.`);
   }
   for (const ic of placement.ics) checklist.push(`${ic.ref} ${faces(catalog.entry(ic.part)!.package.type, rows)}.`);
-  const compare = comparePins([...placement.beside.filter((b) => !holders.includes(b.ref)), ...placement.ics], catalog);
+  const compare = comparePins([...placement.beside.filter((b) => !holders.includes(b.ref)), ...placement.ics], catalog, names);
   if (compare) checklist.push(compare.line);
   for (const part of placement.parts) {
     if (part.kind === 'led' || part.kind === 'photodiode') checklist.push(`${part.ref} short leg is in ${name(part.legs.find((l) => l.pin === 'K')!.hole)}.`);
@@ -849,7 +867,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
       ...bench.map((s) => `${s.volts === 0 ? 'Ground' : `${s.volts > 0 ? '+' : ''}${s.volts} V`} to ${railLabel(s.rail, placement).split(' (')[0]}`),
       ...cellLeads.map((s) => `${listed(cells.leads.get(s.net)!)} to ${railLabel(s.rail, placement).split(' (')[0]}`),
       ...boards.map((ic) => `${ic.ref} to your computer over USB`),
-      ...holders.map((ref) => `Batteries into ${ref}`),
+      ...holders.map((ref) => `Batteries into ${holderSaidOf(ref)}`),
     ],
     notes: [
       ...cells.joins.map((legs) => `Join ${listed(legs)}: the ${batteryWord} sit in a row, as in a battery holder.`),
@@ -858,7 +876,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
       ...(leads.length ? [`Any hole along the same rail works${leads.every((l) => [1, placement.board.columns].every(reachOf(placement, l.at.rail))) ? '' : ', on the same half of the board'}.`] : []),
       ...(bench.length ? ['Leads that end in clips don\'t fit a hole: put a short wire in it and clip onto that.'] : []),
       ...(boards.length && bench.length ? ['Plug in the USB cable before you switch on the supply.'] : []),
-      ...(holders.length ? [`${boards.length ? 'Plug in the USB cable first, then put' : bench.length ? 'Switch on the supply first, then put' : 'Put'} the batteries in ${listed(holders)}.`] : []),
+      ...(holders.length ? [`${boards.length ? 'Plug in the USB cable first, then put' : bench.length ? 'Switch on the supply first, then put' : 'Put'} the batteries in ${names.on && holders.length > 1 ? 'their holders' : listed(holders.map(holderSaidOf))}.`] : []),
       holders.length
         ? `If anything gets hot or smells, ${boards.length ? 'unplug the USB cable and ' : bench.length ? 'switch off and ' : ''}take the batteries out.`
         : bench.length || boards.length || !cellLeads.length
@@ -887,6 +905,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
   const checks = faultChecks({
     placement,
     catalog,
+    names,
     steps,
     name,
     faces: (type) => faces(type, rows),
@@ -894,7 +913,7 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     supply,
     boards: boards.map((b) => b.ref),
     modules,
-    ...(wired ? { ends: { screws, holders, jumpers: jumpersOn, alike: placement.beside.filter((b) => besideEntry(b).module?.wires === 'alike').map((b) => b.ref) } } : {}),
+    ...(wired ? { ends: { screws, holders: holders.map((ref) => ({ ref, called: names.on ? names.of(ref).replace(/battery/, 'holder') : ref })), jumpers: jumpersOn, alike: placement.beside.filter((b) => besideEntry(b).module?.wires === 'alike').map((b) => b.ref) } } : {}),
   });
   steps.push({
     group: 'Check',
@@ -906,7 +925,22 @@ export function buildSteps(drawn: Circuit, catalog: Catalog, placement: Placemen
     finish: { leds, see: sentences, look: checks.map((c) => c.text), checks },
   });
 
-  return steps;
+  return names.on ? steps.map((s) => withNames(s, names)) : steps;
+}
+
+// A step written with refs, as a student without a schematic reads it.
+function withNames(s: BuildStep, names: Names): BuildStep {
+  const all = (texts: string[]) => texts.map(names.in);
+  return {
+    ...s,
+    title: names.in(s.title),
+    detail: names.in(s.detail),
+    at: all(s.at),
+    notes: all(s.notes),
+    ...(s.checklist ? { checklist: all(s.checklist) } : {}),
+    ...(s.compare ? { compare: { line: names.in(s.compare.line), sheets: s.compare.sheets.map((x) => ({ ...x, called: names.in(names.ranges(x.refs)) })) } } : {}),
+    ...(s.finish ? { finish: { ...s.finish, see: all(s.finish.see), look: all(s.finish.look), checks: s.finish.checks.map((c) => ({ ...c, text: names.in(c.text) })) } } : {}),
+  };
 }
 
 // Two pins at one end of a controller board on the breadboard, to line it up by.

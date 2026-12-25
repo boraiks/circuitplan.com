@@ -6,6 +6,8 @@
 
 import { leftOpen, SAME_ENDS } from '../../../core/src/circuit.ts';
 import type { Circuit, Part, SchematicLayout } from '../../../core/src/circuit.ts';
+import { namesOf } from '../../../core/src/called.ts';
+import type { Names } from '../../../core/src/called.ts';
 import { inUnit, roleOf } from '../../../core/src/chip-units.ts';
 import { symbolOf } from '../../../core/src/devices.ts';
 import type { DeviceSymbol } from '../../../core/src/devices.ts';
@@ -910,6 +912,9 @@ function partGeometry(circuit: Circuit, catalog: Catalog, part: Part, index: num
   return { key: part.ref, part, name: part.ref, value: part.value, x: place.x, y: place.y, rot, pins, box: boxOf(corners), ...(swapped !== undefined ? { swapped } : {}) };
 }
 
+// By the name of the part where that has one, which says what its value or number would.
+const withName = (g: PartGeo, names: Names): PartGeo => (names.on ? { ...g, name: names.of(g.part.ref), value: undefined } : g);
+
 // Does an axis-aligned segment pass through the inside of a box?
 function crosses(a: Pt, b: Pt, box: Box): boolean {
   if (a.y === b.y) {
@@ -1678,6 +1683,7 @@ function wiresThrough(d: Drawing): number {
 
 function drawWith(circuit: Circuit, catalog: Catalog, drawn: boolean, { power = true, held, was }: { power?: boolean; held?: Readonly<Record<string, boolean>>; was?: Readonly<Record<string, boolean>> }, nudging: boolean): { drawing: Drawing; nudged: boolean } {
   const swapOf = (ref: string) => held?.[ref] ?? was?.[ref];
+  const names = namesOf(circuit, catalog);
   const photo = drawn ? undefined : photoOf(circuit, catalog);
   const parts: PartGeo[] = [];
   const inPieces: { part: Part; entry: CatalogEntry }[] = [];
@@ -1695,7 +1701,7 @@ function drawWith(circuit: Circuit, catalog: Catalog, drawn: boolean, { power = 
       return;
     }
     if (!units?.length || (entry && !entry.gate)) {
-      fixed.set(part.ref, [partGeometry(circuit, catalog, part, i, centreOf, drawn, swapOf(part.ref), photo)]);
+      fixed.set(part.ref, [withName(partGeometry(circuit, catalog, part, i, centreOf, drawn, swapOf(part.ref), photo), names)]);
       return;
     }
     const pieces = units.map((d) => gateGeometry(circuit, part, entry?.pins ?? readPins(circuit, part.ref), d, meanY));
@@ -1705,7 +1711,7 @@ function drawWith(circuit: Circuit, catalog: Catalog, drawn: boolean, { power = 
   });
   const chipPins = new Map([...fixed.values()].flat().flatMap((g) => g.pins.map((p) => [p.id, p.at] as const)));
   const whereIs = (pin: string) => chipPins.get(pin) ?? centreOf(pin);
-  circuit.parts.forEach((part, i) => parts.push(...(fixed.get(part.ref) ?? [partGeometry(circuit, catalog, part, i, whereIs, drawn, swapOf(part.ref))])));
+  circuit.parts.forEach((part, i) => parts.push(...(fixed.get(part.ref) ?? [withName(partGeometry(circuit, catalog, part, i, whereIs, drawn, swapOf(part.ref)), names)])));
   // Parts that work either way round, the way round their own wires are tidiest. Each is looked at
   // again after one of them turned over, until none does (or UNTANGLE_ROUNDS have gone by): then
   // drawing the same circuit again from where this one ends turns nothing over.
@@ -1715,7 +1721,7 @@ function drawWith(circuit: Circuit, catalog: Catalog, drawn: boolean, { power = 
     turned = false;
     parts.forEach((g, i) => {
       if (g.swapped === undefined || held?.[g.part.ref] !== undefined) return;
-      const other = partGeometry(circuit, catalog, g.part, circuit.parts.indexOf(g.part), g.part.kind === 'ic' ? centreOf : whereIs, drawn, !g.swapped, photo);
+      const other = withName(partGeometry(circuit, catalog, g.part, circuit.parts.indexOf(g.part), g.part.kind === 'ic' ? centreOf : whereIs, drawn, !g.swapped, photo), names);
       parts[i] = untangle(circuit, parts, i, g, other, netOf);
       if (parts[i] !== g) turned = true;
     });

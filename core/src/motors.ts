@@ -4,6 +4,8 @@
 
 import { boardFed, entryOf, isController } from './boards.ts';
 import type { JumperPlaces } from './boards.ts';
+import { BY_REF } from './called.ts';
+import type { Names } from './called.ts';
 import { labelOn, rangeSaid } from './catalog.ts';
 import type { Catalog, CatalogEntry } from './catalog.ts';
 import type { CheckResult } from './checks.ts';
@@ -30,7 +32,7 @@ export function motorsOn(c: Circuit, catalog: Catalog, ref: string, driver: Cata
 
 // `c`: with what its boards, modules and batteries give as supplies. `voltsOf`: of the wire a pin is on.
 // `plugged`: the servos on a servo driver, which run from what that does.
-export function motorChecks(c: Circuit, catalog: Catalog, places: JumperPlaces, voltsOf: (pin: string) => number | undefined, plugged: ReadonlySet<string> = new Set()): CheckResult[] {
+export function motorChecks(c: Circuit, catalog: Catalog, places: JumperPlaces, voltsOf: (pin: string) => number | undefined, plugged: ReadonlySet<string> = new Set(), names: Names = BY_REF): CheckResult[] {
   const out: CheckResult[] = [];
   const parts = [...c.parts].sort((a, b) => compareRefs(a.ref, b.ref)).flatMap((p) => {
     const entry = p.kind === 'ic' ? entryOf(p, catalog, places) : undefined;
@@ -39,7 +41,7 @@ export function motorChecks(c: Circuit, catalog: Catalog, places: JumperPlaces, 
   const modules = parts.filter((p) => p.entry.module);
   const netOf = (pin: string) => c.nets.find((n) => n.pins.includes(pin));
   const say = (code: CheckResult['code'], severity: CheckResult['severity'], refs: string[], ...messages: string[]) =>
-    void out.push({ severity, code, message: messages.find((m) => m.length <= 90) ?? messages.at(-1)!, refs });
+    void out.push({ severity, code, message: names.fit(90, ...messages), refs });
 
   // Fed by a board's own supply pin, or by the 5 V a motor driver gives out. Where no guide lets it, it needs a
   // supply of its own; where some do and some don't, that is all that is said. None speaks of a pin below 5 V.
@@ -133,16 +135,18 @@ export function motorChecks(c: Circuit, catalog: Catalog, places: JumperPlaces, 
     const mine = weak.filter((x) => x.driver === driver);
     const together = mine.some((x) => x.refs.length > 1);
     if (together) {
-      for (const x of mine) say('MOTOR_STALL', 'warning', [...x.refs, driver], stallSaid(x.refs, x.refs.length > 1 ? 'together ' : '', x.each.reduce((a, b) => a + b, 0), x.channel, driver));
+      for (const x of mine) say('MOTOR_STALL', 'warning', [...x.refs, driver], stallSaid(x.refs, x.refs.length > 1, x.each.reduce((a, b) => a + b, 0), x.channel, driver));
       continue;
     }
     const refs = mine.flatMap((x) => x.refs);
-    say('MOTOR_STALL', 'warning', [...refs, driver], stallSaid(refs, refs.length > 1 ? 'each ' : '', Math.max(...mine.flatMap((x) => x.each)), mine[0].channel, driver));
+    say('MOTOR_STALL', 'warning', [...refs, driver], stallSaid(refs, false, Math.max(...mine.flatMap((x) => x.each)), mine[0].channel, driver));
   }
   return out;
 }
 
-const stallSaid = (refs: string[], how: string, draws: number, gives: number, driver: string): string => `Blocked, ${few(refs)} can ${how}draw ${amps(draws)} A. A channel of ${driver} gives ${amps(gives)} A.`;
+// Of several motors, each on a channel of its own, any one that is blocked is meant; two on one channel draw together.
+const stallSaid = (refs: string[], together: boolean, draws: number, gives: number, driver: string): string =>
+  `If ${together ? `${few(refs)} are` : `${few(refs).replace(/ and (?=[^,]*$)/, ' or ')} is`} blocked, ${together ? 'they' : 'it'} can draw ${amps(draws)} A${together ? ' together' : ''}. A channel of ${driver} gives ${amps(gives)} A.`;
 
 // A motor with a plug, whose voltage is not that of its driver: a board made for 5 to 12 V drives a 5 V
 // stepper only from 5 V.

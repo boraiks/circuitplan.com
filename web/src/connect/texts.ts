@@ -8,6 +8,8 @@ export const SAYS = {
   noBoard: 'Connect needs a board, such as an Uno.',
   oneBoard: 'Connect takes one board only.',
   canMove: 'More fits if some wires move.',
+  notYet: "We can't pick its pins yet.",
+  finish: 'Check each wire against the labels on your parts.',
   noOther: 'No other pin can do this.',
   battery: 'Motors need their own battery.',
   servoBattery: 'Servos need their own battery.',
@@ -40,6 +42,7 @@ export const BUTTONS = {
   other: 'Other',
   connect: 'Connect it',
   start: 'Connect modules',
+  again: 'Connect again',
 } as const;
 export const PLACEHOLDER = 'Uno, HC-SR04, servo...';
 

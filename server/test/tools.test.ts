@@ -836,11 +836,16 @@ test('connect_parts gives the wires between a board and its modules, what is ask
   // With the answers, one by its id and one as it is printed there.
   const parts = [{ part: 'HC-SR04', ref: 'U2' }, { part: 'SG90', ref: 'M1', labels: first.questions[0].choices[0].labels }, { part: 'OLED-SSD1306', ref: 'U3', labels: 'GND VCC SCL SDA' }];
   const result = await call('connect_parts', { board: 'ARDUINO-UNO', parts });
-  assert.deepEqual([row(result, 'U2'), row(result, 'M1')], [row(first, 'U2'), ['red -> BT1 +', 'brown -> GND', 'orange -> 9']]);
-  assert.deepEqual([result.problems, result.checks, result.questions, result.added], [[], [], undefined, [{ ref: 'BT1', kind: 'battery', value: '6V' }]]);
+  assert.deepEqual([row(result, 'U2'), row(result, 'M1')], [row(first, 'U2'), ['red -> 6 V battery +', 'brown -> GND', 'orange -> 9']]);
+  assert.deepEqual([result.problems, result.checks, result.questions, result.added], [[], [], undefined, [{ ref: 'BT1', name: '6 V battery', kind: 'battery', value: '6V' }]]);
   assert.equal(result.pins, 'const int TRIG_PIN = 7;\nconst int ECHO_PIN = 8;\nconst int SERVO_PIN = 9;\n// SDA is A4, SCL is A5');
   assert.equal((await call('check_circuit', { circuit: result.circuit })).ok, true);
-  assert.doesNotMatch(JSON.stringify(await call('plan_breadboard', { circuit: result.circuit })), /undefined/);
+  const plan = await call('plan_breadboard', { circuit: result.circuit });
+  assert.doesNotMatch(JSON.stringify(plan), /undefined/);
+  // What is said has the names of the parts, and the data their refs.
+  assert.deepEqual(result.wires.map((g: { ref: string; name: string }) => [g.ref, g.name]), [['U2', 'HC-SR04'], ['M1', 'Micro servo'], ['U3', 'OLED display']]);
+  assert.deepEqual([plan.beside.map((b: { ref: string; name: string }) => [b.ref, b.name])[0], plan.wires.some((w: { from: string }) => w.from === 'HC-SR04 pin Trig')], [['U1', 'Uno'], true]);
+  for (const said of [plan.steps, plan.checks, plan.wires.flatMap((w: { from: string; to: string }) => [w.from, w.to])]) assert.doesNotMatch(JSON.stringify(said), /\b(?:U|M|R|BT)\d+\b/);
   assert.deepEqual(await openedFrom(result), result.circuit);
 
   // Without the first part, the others stay where they were.
@@ -850,9 +855,9 @@ test('connect_parts gives the wires between a board and its modules, what is ask
 
 test('connect_parts says what it can not wire, and refuses what is no list of parts', async () => {
   const esp = await call('connect_parts', { board: 'ESP32-DEVKITC', parts: ['HC-SR04'] });
-  assert.deepEqual(esp.wires[0].wires.find((w: { label: string }) => w.label === 'Echo').through, ['R1 (1k)', 'R2 (2k)']);
+  assert.deepEqual(esp.wires[0].wires.find((w: { label: string }) => w.label === 'Echo').through, ['1 kΩ resistor', '2 kΩ resistor']);
   const said = async (args: Record<string, unknown>) => (await call('connect_parts', args)).problems.map((p: { message: string }) => p.message);
-  assert.deepEqual(await said({ board: 'ESP32 DevKit V1', parts: ['HC-SR04'] }), ['U2 needs 5 V, which no pin of this board gives.']);
+  assert.deepEqual(await said({ board: 'ESP32 DevKit V1', parts: ['HC-SR04'] }), ['The HC-SR04 needs 5 V. This board has no steady 5 V pin.']);
   assert.deepEqual(await said({ board: 'toaster', parts: ['HC-SR04'] }), ['Connect needs a board, such as an Uno.']);
   assert.deepEqual(await said({ board: 'Pico', parts: ['frobnicator'] }), ['We don\'t know "frobnicator" yet.']);
   assert.deepEqual(await said({ board: 'Uno', parts: ['HC-SR04'], pins: { 'U2.Trig': 'D0' } }), ['Pin 0 is for the USB cable. Pick another pin.']);
@@ -916,7 +921,7 @@ test('the relay, the buzzer, the lamps, the reader, the matrix and the switches 
   const plan = await call('plan_breadboard', { circuit: { ...tilt, parts: tilt.parts.map((p) => (p.ref === 'U2' ? { ...p, labels: 'S - and one blank' } : p)) } });
   assert.ok(plan.wires.some((w: { from: string }) => w.from === 'U2 pin with no label'));
   assert.ok(plan.steps.some((s: string) => s.includes('The female end goes onto the pin with no label on U2.')));
-  assert.deepEqual((await call('connect_parts', { board: 'Uno', parts: ['RC522'] })).problems.map((p: { message: string }) => p.message), ["We can't pick the pins for U2 yet. Draw its wires instead."]);
+  assert.deepEqual((await call('connect_parts', { board: 'Uno', parts: ['RC522'] })).problems.map((p: { message: string }) => p.message), ["We can't pick the pins for the RFID reader yet. Draw its wires instead."]);
 });
 
 // Test dummies of robotics parts (core/test/robot-parts.ts), which the server never has.

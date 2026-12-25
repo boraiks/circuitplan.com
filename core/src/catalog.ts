@@ -452,6 +452,13 @@ export function pinSaid(e: CatalogEntry, p: CatalogPin, picked?: string): string
 
 // The supply a part takes, as it is said: "5 to 12 V", "5 V", or "5 V or less" where only the most is
 // known.
+// A motor with two wires that are alike, and one with a plug: they go on a driver, not on the board.
+export const isMotor = (e: CatalogEntry): boolean => e.module?.wires === 'alike';
+export const isStepper = (e: CatalogEntry): boolean => !!e.module && e.pins.some((p) => p.end === 'plug');
+// Whether Connect can pick the pins of a module. Not where its signals need what no board's entry says yet, such
+// as the pins of SPI an RFID reader goes to.
+export const canWire = (e: CatalogEntry): boolean => !!e.module && (!!e.module.connect?.length || isMotor(e) || isStepper(e));
+
 export const rangeSaid = ({ min, max }: { min?: number; max: number }): string => (min === undefined ? `${max} V or less` : min === max ? `${max} V` : `${min} to ${max} V`);
 
 // Two printed names that a student would take for the same: "Vcc" and "VCC".

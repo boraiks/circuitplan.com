@@ -13,6 +13,8 @@ import type { Catalog, CatalogEntry, Family } from './catalog.ts';
 import { unnamedFamily } from './devices.ts';
 import { mainsWire, powerOf, powerWarning } from './mains.ts';
 import { directJoins } from './direct.ts';
+import { namesOf } from './called.ts';
+import type { Names } from './called.ts';
 import { motorChecks, plugVolts } from './motors.ts';
 import { few } from './naming.ts';
 import { formatOhms, parseValue } from './values.ts';
@@ -53,6 +55,7 @@ export interface CheckResult {
     | 'JUMPER_CLASH'
     | 'MODULE_PIN_VOLTAGE'
     | 'MODULE_SIGNAL_LOW'
+    | 'MODULE_SUPPLY_LOW'
     | 'MODULE_NO_RESISTOR'
     | 'INPUT_ONLY_PIN'
     | 'OWN_SUPPLY'
@@ -427,7 +430,13 @@ export function unreadZeners(drawn: Circuit, catalog: Catalog): string[] {
   });
 }
 
-export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[] {
+// Names: what the parts are called in the findings, which the circuit itself says.
+export function electricalChecks(given: Circuit, catalog: Catalog, names: Names = namesOf(given, catalog)): CheckResult[] {
+  const found = checksOf(given, catalog, names);
+  return names.on ? found.map((x) => ({ ...x, message: names.in(x.message) })) : found;
+}
+
+function checksOf(given: Circuit, catalog: Catalog, names: Names): CheckResult[] {
   const drawn = finiteSupplies(given);
   // A wire joined to a controller board's 5 V or ground pin is a supply, drawn as one or not.
   const c = withBoardPower(drawn, catalog);
@@ -1246,6 +1255,9 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
       // The datasheet's range is what it recommends, not where it stops: a 741 on one 9 V battery
       // is below it and still works in a lab.
       out.push({ severity: 'warning', code: 'CHIP_UNDERVOLTAGE', message: `${ref} gets ${volts(v)} V${what}. ${entry.module ? 'Its guides agree on' : 'Its datasheet recommends'} ${volts(range.min)} V${range.min === range.max ? '' : ' or more'}.`, refs: [ref] });
+    } else if (v > 0 && v <= 3.3 && entry.module && entry.package.board?.holds?.some((x) => x.shape === 'lcd')) {
+      // Its guides agree on no least, as the adapter works at 3.3 V but only some LCDs do.
+      out.push({ severity: 'warning', code: 'MODULE_SUPPLY_LOW', message: `${ref} gets ${volts(v)} V${what}. Some of these screens stay blank at ${volts(v)} V.`, refs: [ref] });
     }
   }
 
@@ -1345,7 +1357,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
         once(`${to} least`, {
           severity: 'warning',
           code: 'MODULE_SIGNAL_LOW',
-          message: is!.wants === 'unsaid' ? `No guide says if the ${volts(signal)} V of ${ref} is enough for ${to}. Test it first.` : `Some guides want more than the ${volts(signal)} V that ${ref} sends to ${to}. Test it first.`,
+          message: is!.wants === 'unsaid' ? `No guide says if the ${volts(signal)} V of ${ref} is enough for ${to}. Test it first.` : names.fit(90, `Some guides want more than the ${volts(signal)} V that ${ref} sends to ${to}. Test it first.`, `Some guides want more than the ${volts(signal)} V of ${ref} for ${to}. Test it first.`),
           refs: [to, ref],
         });
       }
@@ -1417,7 +1429,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
       }).sort((x, y) => byName(x.ref, y.ref))[0];
       if (other) {
         const label = labelAt(`${other.ref}.${other.at.name}`);
-        out.push({ severity: 'warning', code: 'NO_COMMON_GROUND', message: `${ref} and ${other.ref} share no ground. Join ${ref} GND to ${isLoose(other.at.end) ? `the ${label} wire of ${other.ref}` : `${other.ref} ${label}`}.`, refs: [ref, other.ref] });
+        out.push({ severity: 'warning', code: 'NO_COMMON_GROUND', message: names.on ? `${ref} and ${other.ref} share no ground. Join them at ground.` : `${ref} and ${other.ref} share no ground. Join ${ref} GND to ${isLoose(other.at.end) ? `the ${label} wire of ${other.ref}` : `${other.ref} ${label}`}.`, refs: [ref, other.ref] });
       } else out.push({ severity: 'warning', code: 'BOARD_NO_GROUND', message: `${ref} pin GND isn't joined to the circuit's ground. Join it.`, refs: [ref] });
     }
     const v = vin && voltsOf(pin(vin.name));
@@ -1826,7 +1838,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
   switchInputChecks();
   collectorChecks();
   twoWireChecks();
-  out.push(...motorChecks(c, catalog, places, voltsOf, onDriver));
+  out.push(...motorChecks(c, catalog, places, voltsOf, onDriver, names));
   for (const { joins } of directJoins(drawn, catalog).filter((d) => d.plug && d.joins[0].row === undefined && entryOf(d.joins[0].from)?.limits)) {
     const [ref, host] = [joins[0].from, joins[0].to].map((x) => x.slice(0, x.indexOf('.')));
     // The contact its driver joins to its own supply.
@@ -1941,7 +1953,7 @@ export function electricalChecks(given: Circuit, catalog: Catalog): CheckResult[
       const key = `${m.dataNet?.name}|${m.clockNet?.name}`;
       const before = said.get(key);
       if (before) return void (before.refs.includes(m.ref) || before.refs.push(m.ref));
-      const found: CheckResult = { severity: 'warning', code, message: messages.find((x) => x.length <= 90) ?? messages.at(-1)!, refs: [m.ref, ...refs] };
+      const found: CheckResult = { severity: 'warning', code, message: names.fit(90, ...messages), refs: [m.ref, ...refs] };
       said.set(key, found);
       out.push(found);
     };
