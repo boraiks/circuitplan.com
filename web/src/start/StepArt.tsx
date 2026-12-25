@@ -1,6 +1,9 @@
+import type { ReactNode } from 'react';
+
 // The steps as the app itself shows them, drawn small: the phone reading a sheet (or a
 // file opening instead), the Check screen with one value put right, and the build guide's
-// step card beside the board (shown only where there is no 3D for BuildDemo.tsx). Theme colours throughout, so they follow the dark theme too.
+// step card beside the board (shown only where there is no 3D for BuildDemo.tsx).
+// For Connect, its picker and its wires. Theme colours throughout, so they follow the dark theme too.
 // All motion is CSS and stops at the finished picture for viewers who prefer less motion.
 
 // The schematic every step shows: a resistor, a capacitor to ground, a chip.
@@ -152,6 +155,119 @@ export function CheckUI() {
       <g className="ck2-pointer">
         <path d={POINTER} className="ui-pointer" />
       </g>
+    </svg>
+  );
+}
+
+// The Connect screen's picker: a board and a module picked, two more beside them.
+const Tile = ({ x, name, on, children }: { x: number; name: string; on?: boolean; children: ReactNode }) => (
+  <g transform={`translate(${x} 42)`}>
+    <rect width={53} height={76} rx={7} className={on ? 'cu-tile cu-on' : 'cu-tile'} />
+    {children}
+    <text x={26.5} y={67} textAnchor="middle" className={on ? 'ui-s cu-name' : 'ui-s'}>
+      {name}
+    </text>
+    {on && (
+      <g>
+        <circle cx={47} cy={6} r={6} className="ui-tick-bg" />
+        <path d="M44.2 6.2l1.9 1.9 3.5-3.8" className="ui-tick" />
+      </g>
+    )}
+  </g>
+);
+
+export function PickUI() {
+  return (
+    <svg viewBox="0 0 280 140" className="art ui pick-ui" role="img" aria-label="An Arduino Uno and an HC-SR04 distance sensor are picked from the boards and modules">
+      <rect x={14} y={5} width={252} height={130} rx={10} className="ui-card" />
+      <text x={27} y={21} className="ui-t ui-b">
+        What do you have?
+      </text>
+      <path d="M14 29H266" className="ui-rule" />
+      <Tile x={25} name="Arduino Uno" on>
+        <rect x={9} y={19} width={36} height={27} rx={2} className="cu-uno" />
+        <path d="M18 22H42M23 43H42" className="cu-header" />
+        <rect x={6} y={24} width={9} height={7} rx={1} className="cu-metal" />
+        <rect x={24} y={34} width={17} height={5} rx={1} className="cu-black" />
+      </Tile>
+      <Tile x={84} name="ESP32">
+        <rect x={7} y={22} width={39} height={21} rx={2} className="cu-black" />
+        <path d="M10 24.5H43M10 40.5H43" className="cu-pins" />
+        <rect x={28} y={27} width={14} height={11} rx={1} className="cu-metal" />
+      </Tile>
+      <Tile x={143} name="HC-SR04" on>
+        <Sensor x={8} y={23} />
+      </Tile>
+      <Tile x={202} name="Servo">
+        <path d="M9 30H44V34H9Z" className="cu-servo" />
+        <rect x={14} y={25} width={25} height={22} rx={2} className="cu-servo" />
+        <path d="M21 21H42" className="cu-horn" />
+        <circle cx={21} cy={21} r={1.2} className="cu-black" />
+      </Tile>
+    </svg>
+  );
+}
+
+// The distance sensor: its blue board and two eyes.
+const Sensor = ({ x, y }: { x: number; y: number }) => (
+  <g transform={`translate(${x} ${y})`}>
+    <rect width={37} height={19} rx={2} className="cu-module" />
+    {[9.5, 27.5].map((cx) => (
+      <g key={cx}>
+        <circle cx={cx} cy={9.5} r={7} className="cu-metal" />
+        <circle cx={cx} cy={9.5} r={4.4} className="cu-black" />
+      </g>
+    ))}
+  </g>
+);
+
+// Its four wires, as Connect itself puts them: from the pin on the Uno to the label on the module.
+const WIRES = [
+  { label: 'Echo', y: 37, d: 'M97 28V16Q97 12 101 12H168Q172 12 172 16V33Q172 37 176 37H191', at: [97, 28], c: 'cu-purple' },
+  { label: 'Trig', y: 57, d: 'M111 28V24Q111 20 115 20H158Q162 20 162 24V53Q162 57 166 57H191', at: [111, 28], c: 'cu-green' },
+  { label: 'GND', y: 77, d: 'M99 112V116Q99 120 103 120H158Q162 120 162 116V81Q162 77 166 77H191', at: [99, 112], c: 'cu-dark' },
+  { label: 'VCC', y: 97, d: 'M83 112V124Q83 128 87 128H168Q172 128 172 124V101Q172 97 176 97H191', at: [83, 112], c: 'cu-red' },
+];
+
+export function WiresUI() {
+  return (
+    <svg viewBox="-4 0 280 140" className="art ui wires-ui" role="img" aria-label="Four coloured wires from an Arduino Uno to an HC-SR04: 8 to Echo, 7 to Trig, GND to GND and 5V to VCC">
+      <rect x={18} y={22} width={126} height={96} rx={5} className="cu-uno" />
+      <rect x={8} y={36} width={28} height={21} rx={2} className="cu-metal" />
+      <rect x={12} y={88} width={24} height={18} rx={2} className="cu-black" />
+      <rect x={56} y={25} width={80} height={6} rx={1} className="cu-black" />
+      <rect x={66} y={109} width={70} height={6} rx={1} className="cu-black" />
+      <rect x={70} y={74} width={62} height={13} rx={1.5} className="cu-black" />
+      <text x={94} y={64} className="cu-uno-name">
+        UNO
+      </text>
+      {[
+        ['8', 97, 40],
+        ['7', 111, 40],
+        ['5V', 82, 105],
+        ['GND', 100, 105],
+      ].map(([pin, x, y]) => (
+        <text key={pin} x={x} y={y} textAnchor="middle" className="cu-pin">
+          {pin}
+        </text>
+      ))}
+      <rect x={200} y={22} width={72} height={90} rx={9} className="ui-card" />
+      <Sensor x={227} y={49} />
+      <text x={245.5} y={82} textAnchor="middle" className="ui-s ui-b">
+        HC-SR04
+      </text>
+      {WIRES.map((w) => (
+        <g key={w.label} className={w.c}>
+          <path d={w.d} className="cu-rim" />
+          <path d={w.d} className="cu-wire" />
+          <circle cx={w.at[0]} cy={w.at[1]} r={2.2} className="cu-end" />
+          <rect x={191} y={w.y - 7} width={29} height={14} rx={3.5} className="cu-label" />
+          <rect x={191} y={w.y - 7} width={3} height={14} rx={1.5} className="cu-end" />
+          <text x={207} y={w.y + 2.7} textAnchor="middle" className="ui-s cu-name">
+            {w.label}
+          </text>
+        </g>
+      ))}
     </svg>
   );
 }

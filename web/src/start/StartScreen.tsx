@@ -62,7 +62,7 @@ export function StartScreen({ onExample, onFiles, onDraw, onConnect, onHow, onPa
           </a>
         </div>
       </section>
-      <HowItWorks />
+      <HowItWorks onConnect={toConnect} />
       <Footer onExample={() => onExample(sampleCircuit)} onDraw={onDraw} onHow={onHow} onParts={onParts} />
     </main>
   );
