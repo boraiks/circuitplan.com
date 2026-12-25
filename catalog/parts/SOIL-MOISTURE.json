@@ -53,7 +53,7 @@
     "board": {
       "across": 15,
       "deep": 30,
-      "header": "angled",
+      "header": "upright",
       "holes": [
         { "x": 7.5, "y": 20.6, "across": 3, "ring": "metal" }
       ],
@@ -94,7 +94,7 @@
     "pinoutReference": "VCC = supply, GND = ground, DO = digital output, AO = analog output. The two pins at the other end are for the fork, marked + and - on some boards. They are no supply pins, and which fork wire goes to which does not matter (ProtoSupplies). On some boards the labels are at the edge, under the bent pins. Components101 shows a board with no labels on its face; its back was not seen. The forks in one piece with 3 pins (Waveshare, Keyestudio) and the capacitive sensors are other modules",
     "alsoReference": "On most boards the letter O and the digit 0 look the same, so A0 is AO and D0 is DO. Waveshare's sensor in one piece prints AOUT (waveshare.com/moisture-sensor.htm), and schematics may print it, or DOUT, too",
     "limitsReference": "3.3 to 5 V (ProtoSupplies, Last Minute Engineers). AO goes by the supply (both), so on a 3.3 V board, power it from 3.3 V. DO is listed so too, to be safe: neither gives its voltage. The fork corrodes faster while powered, so power it only while reading (both)",
-    "packageReference": "ProtoSupplies' page on the module gives 30 x 15 mm for the board with the pins. The parts on it by its photo, their heights by eye. The fork and its two wires are not drawn"
+    "packageReference": "ProtoSupplies' page on the module gives 30 x 15 mm for the board with the pins. The parts on it by its photo, their heights by eye. The fork and its two wires are not drawn. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
   },
   "reviews": [
     {

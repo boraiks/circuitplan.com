@@ -39,7 +39,7 @@
     "board": {
       "across": 45,
       "deep": 20,
-      "header": "angled-under",
+      "header": "upright",
       "holes": [
         { "x": 1.6, "y": 1.6, "across": 1.8, "ring": "metal" },
         { "x": 43.4, "y": 1.6, "across": 1.8, "ring": "metal" },
@@ -87,7 +87,7 @@
     "limitsPage": 6,
     "limitsReference": "5 V is what every page allows: Elecfreaks gives 5 V, Adafruit 5 V for best results, and Cytron 4.5 to 5.5 V, 5 V typical. Product Specification: operating voltage 4.50 to 5.5 V (typical 5.0), working current 10 to 20 mA. Page 7, Operation: Trig takes a high (5 V) pulse of at least 10 us, and Echo goes high (5 V) for a time in proportion to the distance",
     "packagePage": 5,
-    "packageReference": "The drawing on page 5: board 43 mm x 20 mm, 15 mm deep with its sensors, mounting holes 40 mm apart (page 3 gives 45 x 20 x 15 mm). The size of the round sensors, 16 mm across and 27 mm apart, is measured on Adafruit's photo, scaled by the 45.5 mm its product page (adafruit.com/product/3942) gives for the board"
+    "packageReference": "The drawing on page 5: board 43 mm x 20 mm, 15 mm deep with its sensors, mounting holes 40 mm apart (page 3 gives 45 x 20 x 15 mm). The size of the round sensors, 16 mm across and 27 mm apart, is measured on Adafruit's photo, scaled by the 45.5 mm its product page (adafruit.com/product/3942) gives for the board. On the real board the pins come from under it, bent over and out past the edge: here they are drawn standing up, for their labels to be read"
   },
   "reviews": [
     {

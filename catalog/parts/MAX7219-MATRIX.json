@@ -58,7 +58,7 @@
       "across": 32,
       "deep": 54,
       "colour": "green",
-      "header": "angled",
+      "header": "upright",
       "holes": [
         { "x": 3, "y": 51, "across": 3, "ring": "metal" },
         { "x": 29, "y": 51, "across": 3, "ring": "metal" }
@@ -93,7 +93,7 @@
     "needsReference": "DIN, CS and CLK are three signals that the board sends: data in, select and clock (the 3 wires of both readings). No page asks for pins of a kind",
     "alsoReference": "CS is sometimes called LOAD (ProtoSupplies)",
     "limitsReference": "5 V is what every page allows; QuartzComponents gives 3.7 to 5.3 V for one board. Up to 250 mA (ProtoSupplies), 320 mA (QuartzComponents) or 1 A (Last Minute Engineers) at full brightness: kept dim it can run from the microcontroller board, or it needs a supply of its own (ProtoSupplies, Last Minute Engineers). No page says whether signals of 3.3 V are enough, so the student is told to test it first",
-    "packageReference": "ProtoSupplies' page gives 32 x 32 mm for the display. About 32 x 54 mm for the board is measured on Last Minute Engineers' photo by that, so estimated. The parts on it by the same photo, their heights by eye. Drawn as the green board, with the chip beside the display"
+    "packageReference": "ProtoSupplies' page gives 32 x 32 mm for the display. About 32 x 54 mm for the board is measured on Last Minute Engineers' photo by that, so estimated. The parts on it by the same photo, their heights by eye. Drawn as the green board, with the chip beside the display. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
   },
   "reviews": [
     {

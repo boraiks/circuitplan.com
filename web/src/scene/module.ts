@@ -1,7 +1,7 @@
 // The 3D module: a little board from a starter kit, lying flat, with a row of pins along its edge.
 // One drawing for all modules, in the style of the Uno and the ESP32 boards and with what those are
-// drawn with (board-look.ts): its catalog entry says how big its board is, how its pins come out,
-// what is printed on it and what stands on it, from a short list of shapes
+// drawn with (board-look.ts): its catalog entry says how big its board is, whether it has a
+// header, what is printed on it and what stands on it, from a short list of shapes
 // (core/src/module-board.ts). What is printed at a pin is what counts: nothing here says anything
 // about the order of the pins, which differs between boards of one name. Built in the board's own
 // frame: x = u along it from its left edge, z = v across it from its far edge, y up from its underside.
@@ -10,8 +10,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { outlineOf, pinOn } from '../../../core/src/beside.ts';
-import { backBoard, columnsFace, isLoose, LED_LEGS, PINS_OUT } from '../../../core/src/module-board.ts';
-import type { ModuleThing, PinEnd, PinWay, Tone, Way } from '../../../core/src/module-board.ts';
+import { columnsFace, isLoose, LED_LEGS } from '../../../core/src/module-board.ts';
+import type { ModuleThing, PinEnd, Tone, Way } from '../../../core/src/module-board.ts';
 import type { BesidePack } from '../../../core/src/packages.ts';
 import { GROUND_SYMBOL, NO_LABEL } from '../../../core/src/catalog.ts';
 import { BOARD_THICK as THICK, crystalCan, LEGS, PRINT, printedBoard, STRIP, TINNED } from './board-look.ts';
@@ -22,44 +22,39 @@ import type { Bench } from './module-parts.ts';
 import { lens, lyingLed, moduleChip, powerChip, radioBoard, slotSensor, slottedBlock, smallPart, standingCapacitor, standingLed, trimmer } from './module-parts.ts';
 import { gearMotor, heatsink, holderBox, jumperCap, PLUG_LONG, pinColumns, plugBody, plugSocket, screwTerminals, SERVO_PLUG, servoBody, stepperBody, STRIP_HIGH } from './robotics.ts';
 import type { HousingMaterial, LegMaterial } from './legs.ts';
-import { strip, stripTurn, wire } from './metal.ts';
+import { wire } from './metal.ts';
 import { BOARD_FACE, leadColour, TONE, toneOf } from './module-colours.ts';
 
 const MM = 1 / 2.54;
 const PLASTIC = 0x111214;
-// The plastic round a pin that is bent over: as deep as it is wide, against the edge of the board, and
-// drawn lower than a real one, which would hide what is printed behind it. Its pin comes out of the
-// top of it and is bent over this far above the board.
-// Both low enough for the labels behind them to be seen from where the build is.
-const BLOCK = { wide: 0.94, high: 0.34 };
-const PIN_UP = 0.55;
-// How far a pin that stands on the board comes out under it.
+// The plastic round a pin, drawn much lower than a real one, which would hide what is printed right behind it.
+export const HEADER = { wide: 0.94, high: 0.2 };
+export const PIN_WIDE = 0.2;
+// How far a pin comes out under the board.
 const PIN_THROUGH = 0.14;
-// How far in from the edge the solder of a pin that goes in from below is.
-const SOLDER_IN = 0.6;
-// From the pins, or the plastic round them, to the middle of what is printed at them: further in on the board. For
-// pins that stand on it, right in front of them as the board is seen, where they don't hide them.
-const LABEL_IN = 1.05;
-const LABEL_OUT = 0.33;
-const LABEL_SIZE = 0.47;
+// From the pins to the middle of what is printed at them, further in on the board: as near as it is seen over that
+// plastic when the build is tilted, for it to be plain which pin it belongs to.
+const LABEL_IN = 0.95;
+export const LABEL_SIZE = 0.44;
+// No wider than this, for a pin with a wire on it to hide little of it.
+export const LABEL_WIDE = 0.58;
+// Where that is on the board: in line with its pin.
+export function labelSpot(pack: BesidePack, pin: number): { u: number; v: number } {
+  const { u, v } = pinOn(pack, pin);
+  return { u, v: v - LABEL_IN };
+}
+// The cap of a jumper that stays on a header pin, as high above the plastic as the end of a wire, not to hide its label.
+const CAP = { lift: 0.55, high: 1.3, wide: 0.9 };
 
-// How high the board's underside is above the table: on the solder under it, on what holds its bent
-// pins there. A strip with no header lies on it itself.
-const LIFT: Record<PinWay, number> = { angled: 0.6, 'angled-under': 1.2, behind: 1.2, upright: 0.6, none: 0 };
-// How far below its underside that of the second board is, where its pins come from there.
-const backAt = (pack: BesidePack): number => {
-  const back = pack.board!.header === 'behind' ? backBoard(pack.board!) : undefined;
-  return back ? ((back.from ?? 0) + back.high) * MM : 0;
-};
+// How high the board's underside is above the table: on the solder under it. A strip with no header lies on it itself.
+const LIFT = 0.6;
 // Higher where something that hangs under it needs more room.
 // A motor or a battery holder lies on the table itself.
-export const moduleLift = (pack: BesidePack): number => pack.board!.bare ? 0 : Math.max(LIFT[pack.board!.header] + backAt(pack), ...(pack.board!.holds ?? []).map((t) => (t.under ? ((t.from ?? 0) + t.high) * MM + 0.1 : 0)));
-// How a wire's female end goes onto its pins: from the side, where they pass its edge (pinOn), or from
-// above, over the plastic round them; and how high that is above its underside.
-export function modulePins(pack: BesidePack): { aside: boolean; y: number; reach: number } {
-  const { header } = pack.board!;
-  return header === 'upright' ? { aside: false, y: THICK + STRIP, reach: LEGS } : { aside: true, y: header === 'angled' ? THICK + PIN_UP : -backAt(pack) - PIN_UP, reach: PINS_OUT * MM };
-}
+export const moduleLift = (pack: BesidePack): number => pack.board!.bare ? 0 : Math.max(pack.board!.header === 'none' ? 0 : LIFT, ...(pack.board!.holds ?? []).map((t) => (t.under ? ((t.from ?? 0) + t.high) * MM + 0.1 : 0)));
+// How high above its underside a wire's female end sits on a header pin, pushed onto it from above: on plastic as high
+// as a real one's. And how high the pin itself goes.
+const PIN_SEAT = THICK + STRIP;
+export const PIN_TOP = THICK + HEADER.high + LEGS;
 // How far above the underside of its module a wire meets a pin that is no header pin: in the mouth of a screw
 // terminal or a socket, or a wire of its own, which runs level from where it comes out of the module to its end.
 const MOUTH = 3.6 * MM;
@@ -70,15 +65,14 @@ export function pinPose(pack: BesidePack, pin: number): { y: number; out: Way | 
   const spot = pack.spots?.pins[pin];
   // The wires of a servo leave the plug on such a row of pins at its top.
   if (spot?.end === 'column') return { y: THICK + STRIP_HIGH + SERVO_PLUG, out: 'up', end: 'column' };
-  if (!spot?.end) return modulePins(pack).aside ? { y: modulePins(pack).y, out: 'near' } : { y: modulePins(pack).y, out: 'up' };
+  if (!spot?.end) return { y: PIN_SEAT, out: 'up' };
   return { y: spot.end === 'screw' || spot.end === 'socket' ? THICK + MOUTH : leadHigh(pack), out: spot.out, end: spot.end };
 }
 // How high a thing on it reaches, and the tallest of them. A part that is no board has none under it.
 export const thingTop = (t: ModuleThing, bare = false): number => (t.under ? 0 : (bare ? 0 : THICK) + ((t.from ?? 0) + t.high) * MM);
 export function moduleTop(pack: BesidePack): number {
   const { bare, holds, header } = pack.board!;
-  const { y, aside, reach } = modulePins(pack);
-  return Math.max(bare ? 0 : THICK, header === 'none' ? 0 : aside ? y : y + reach, ...(holds ?? []).map((t) => thingTop(t, bare)));
+  return Math.max(bare ? 0 : THICK, header === 'none' ? 0 : PIN_TOP, ...(holds ?? []).map((t) => thingTop(t, bare)));
 }
 
 // How each tone shines, on the material of the parts it is seen on elsewhere.
@@ -97,9 +91,6 @@ const SMALL_PART: Partial<Record<Tone, 'resistor' | 'capacitor'>> = { dark: 'res
 // How long the plug on wires of a part's own is, and how thick those are.
 const FEMALE = 3.2;
 export const LEAD = 0.17;
-
-// The name of labels that only the view from above shows.
-export const LABELS_ABOVE = 'labels above';
 
 export interface ModulePin {
   number: number;
@@ -268,9 +259,6 @@ export function buildModule(
         }
       }
     }
-    // At the pins: a pad, or a frame round their plastic, and the label of each.
-    const at = header.map((p) => ({ mark: p.mark, ...pinOn(pack, p.number) }));
-    const row = board.header === 'angled' ? width - BLOCK.wide : board.header === 'upright' ? at[0].v : width - SOLDER_IN;
     // At a screw terminal its label is behind the block.
     for (const t of board.holds ?? []) {
       if (t.shape !== 'terminals') continue;
@@ -298,16 +286,10 @@ export function buildModule(
         text(p.mark, (u - dx * 0.95) * px, (v - dy * 0.95) * px, LABEL_SIZE * 1.1 * px, 0.8 * px);
       }
     }
-    if (board.header === 'angled') {
-      const us = at.map((p) => p.u);
-      const [u0, u1] = [Math.min(...us) - 0.6, Math.max(...us) + 0.6];
-      ctx.strokeStyle = ink(PRINT);
-      ctx.lineWidth = 0.07 * px;
-      ctx.strokeRect(u0 * px, (row - 0.1) * px, (u1 - u0) * px, 2 * px);
-    } else if (!board.hidden && board.header !== 'behind') for (const p of at) disc(p.u * px, row * px, 0.36 * px, TINNED);
-    if (!board.hidden) {
-      const v = board.header === 'upright' ? row + (turned ? -1 : 1) * (BLOCK.wide / 2 + LABEL_OUT) : row - LABEL_IN;
-      for (const p of at) labelAt(p.mark, p.u * px, v * px, LABEL_SIZE * px, 0.86 * px);
+    // At each header pin its label.
+    for (const p of board.hidden ? [] : header) {
+      const { u, v } = labelSpot(pack, p.number);
+      labelAt(p.mark, u * px, v * px, LABEL_SIZE * px, LABEL_WIDE * px);
     }
   };
   const edge = mat(hex(colour.edge), { roughness: 0.6 });
@@ -324,38 +306,19 @@ export function buildModule(
 
   // The pins, each with a block of the plastic round it, a small gap to the next.
   const plastic = mat(PLASTIC, { roughness: 0.8 });
-  const { aside, y: pinY, reach } = modulePins(pack);
-  const above = board.header === 'angled';
-  const behind = board.header === 'behind';
-  const inside = above || behind ? BLOCK.wide / 2 : SOLDER_IN;
-  const back = -backAt(pack);
-  const block = aside ? box(BLOCK.wide, BLOCK.high, BLOCK.wide) : box(BLOCK.wide, STRIP, BLOCK.wide);
-  const pin = aside
-    ? strip(kit, [[0, above ? THICK : back + (behind ? 0 : THICK + 0.05)], [0, pinY], [inside + reach, pinY]], 0.25, 0.25, 0.3)
-    : kit.track(new THREE.BoxGeometry(0.25, pinY + reach + PIN_THROUGH, 0.25));
+  const block = box(HEADER.wide, HEADER.high, HEADER.wide);
+  const pin = box(PIN_WIDE, PIN_TOP + PIN_THROUGH, PIN_WIDE);
   for (const p of header) {
     const { u, v } = pinOn(pack, p.number);
     const plug = new THREE.Mesh(block, housing?.(p.number, PLASTIC) ?? plastic);
-    // One whose jumper stays on it has that over its pin.
-    const cap = aside && pack.spots?.pins[p.number].cap;
-    const leg = new THREE.Mesh(cap ? box(0.98, 1.02, reach * 0.94) : pin, cap ? tone('dark') : legMaterial(p.number));
+    const leg = new THREE.Mesh(pin, legMaterial(p.number));
+    plug.position.set(u, THICK + HEADER.high / 2, v);
+    leg.position.set(u, (PIN_TOP - PIN_THROUGH) / 2, v);
     const parts = [plug, leg];
-    if (aside) {
-      plug.position.set(u, above ? THICK + BLOCK.high / 2 : back - BLOCK.high / 2, v - inside);
-      if (cap) leg.position.set(u, pinY, v + reach / 2 + 0.05);
-      else {
-        leg.position.set(u, 0, v - inside);
-        leg.rotation.y = stripTurn(1);
-      }
-    } else {
-      plug.position.set(u, THICK + STRIP / 2, v);
-      leg.position.set(u, (pinY + reach - PIN_THROUGH) / 2, v);
-    }
-    // Its solder, on the top of the board.
-    if (!above && !behind && aside) {
-      const solder = new THREE.Mesh(same('solder', () => new THREE.SphereGeometry(0.26, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2)), legMaterial(p.number));
-      solder.position.set(u, THICK, v - inside);
-      parts.push(solder);
+    if (pack.spots?.pins[p.number].cap) {
+      const cap = new THREE.Mesh(box(CAP.wide, CAP.high, CAP.wide), tone('dark'));
+      cap.position.set(u, PIN_SEAT + CAP.lift + CAP.high / 2, v);
+      parts.push(cap);
     }
     g.add(...parts);
     for (const part of parts) mark(part, p);
@@ -421,19 +384,6 @@ export function buildModule(
     name.rotation.set(-Math.PI / 2, 0, turned ? Math.PI : 0);
     return name;
   };
-
-  // From above their wires go over the labels in front of upright pins: that view has them behind the pins.
-  if (board.header === 'upright' && !board.hidden && !turned) {
-    for (const p of header) {
-      const { u, v } = pinOn(pack, p.number);
-      // As big as those in front.
-      const name = label(p.mark, 0.93, LABEL_SIZE / 0.62, PRINT);
-      name.name = LABELS_ABOVE;
-      name.position.set(u, THICK + 0.004, v - BLOCK.wide / 2 - LABEL_OUT);
-      name.visible = false;
-      g.add(name);
-    }
-  }
 
   // What stands on it, or hangs under it: each drawn standing at the origin and put in its place.
   for (const t of board.holds ?? []) {

@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { ANY_ORDER, asInCatalog, askLabels, CANT_WIRE, giveLabels, LABELS_ASKED, setsOf } from '../src/ask-labels.ts';
 import { twoWires } from '../src/boards.ts';
 import { boxOf, layModules, outlineOf } from '../src/beside.ts';
-import { pinsIn } from '../src/module-board.ts';
+import { PINS_IN } from '../src/module-board.ts';
 import type { ModuleToLay } from '../src/beside.ts';
 import { BOARD_EDGE, boardEnds, FULL_830, railY, rowY } from '../src/board.ts';
 import type { Point } from '../src/board.ts';
@@ -185,24 +185,23 @@ test('an entry that was checked already is taken again: a worker gets it so', ()
   assert.deepEqual(checkEntry(structuredClone(catalog.entry('HC-SR04'))), catalog.entry('HC-SR04'));
 });
 
-test('a module lies with its pins between its board and the breadboard, and its wires start there', () => {
+test('a module lies with its pins at the edge towards the breadboard, and its wires start there', () => {
   const p = placeCircuit(loadWaiting('fourteen-modules-arduino'), early);
   for (const b of p.beside.filter((x) => x.package.type === 'MODULE')) {
-    const { header, deep } = b.package.board!;
+    const { deep } = b.package.board!;
     const box = boxOf(b.package, b.lies);
     const above = b.lies.side === 'above';
-    // How far its pins, or its board where they stand on it, stay clear of the breadboard.
-    assert.ok(Math.abs((above ? BOARD_EDGE.top - box.maxZ : box.minZ - BOARD_EDGE.bottom) - 1.5) < 1e-9, b.part);
+    // How far its board stays clear of the breadboard, for the ends of the wires there not to hide its labels.
+    assert.ok(Math.abs((above ? BOARD_EDGE.top - box.maxZ : box.minZ - BOARD_EDGE.bottom) - 1.5 - 6 / 2.54) < 1e-9, b.part);
     const edge = b.lies.top + (above ? deep / 2.54 : 0);
     for (const { socket } of b.pins) {
       assert.ok(socket.kind === 'socket');
       const out = above ? socket.y - edge : edge - socket.y;
-      assert.ok(Math.abs(out - (header === 'upright' ? -pinsIn(b.package.board!) / 2.54 : 0)) < 1e-9, `${b.part} ${socket.mark}`);
+      assert.ok(Math.abs(out + PINS_IN / 2.54) < 1e-9, `${b.part} ${socket.mark}`);
     }
   }
-  assert.deepEqual(modules.filter((e) => e.package.board!.header !== 'angled').map((e) => [e.id, e.package.board!.header]), [
-    ['HC-SR04', 'angled-under'], ['HC-SR501', 'upright'], ['LCD1602-I2C', 'behind'], ['MPU-6050', 'upright'], ['MQ-2', 'angled-under'], ['OLED-SSD1306', 'upright'], ['TM1637', 'angled-under'], ['TTP223', 'upright'],
-  ]);
+  // None has pins that stick out to a side.
+  for (const e of modules) assert.equal(e.package.board!.header, e.pins.some((p) => !p.end) ? 'upright' : 'none', e.id);
 });
 
 test('a module is refused when a label could mean two pins, or was seen on no board', () => {
@@ -284,10 +283,10 @@ test('a module is refused when a label could mean two pins, or was seen on no bo
   refused((e) => (e.pins[1].i2c = 'data'), /one pin for data and one for the clock/);
   refused((e) => (e.pins[1].i2c = e.pins[2].i2c = 'clock'), /one pin for data and one for the clock/);
   refused((e) => (e.pins[2].optional = true), /openPinsReference/);
-  // A display, and pins from a board behind it.
+  // A display.
   refused((e) => Object.assign(e.package.board!.holds![0], { shape: 'lcd', deep: 20 }), /a shape and its size/);
   refused((e) => Object.assign(e.package.board!.holds![0], { shape: 'digits', deep: 20 }), /a shape and its size/);
-  refused((e) => (e.package.board!.header = 'behind'), /need a second one/);
+  refused((e) => ((e.package.board as { header: string }).header = 'angled'), /how its pins come out/);
   refused((e) => Object.assign(e.package.board!.holds![0], { shape: 'power', deep: 5 }), /a shape and its size/);
   refused((e) => e.package.board!.print!.push({ draw: 'waves', x: 5, y: 5, across: 5, count: 0 }), /printed on its board/);
   refused((e) => Object.assign(e.package.board!.holds![0], { shape: 'holder', deep: 20, count: 2, block: true }), /how many cells it has/);
@@ -360,7 +359,7 @@ test('the row above fills up first, then the row below, and nothing lies on anyt
       assert.deepEqual(verifyPlacement(c, catalog, p), [], c.title);
       assert.equal(sides(p).filter((s) => s === 'above').length, above, c.title);
       assert.equal(sides(p).filter((s) => s === 'below').length, count - above, c.title);
-      for (const b of p.beside.filter((x) => x.lies.side === 'below')) for (const pin of b.pins) assert.ok(pin.socket.y > BOARD_EDGE.bottom && pin.socket.y < BOARD_EDGE.bottom + 4, 'its pins are towards the breadboard');
+      for (const b of p.beside.filter((x) => x.lies.side === 'below')) for (const pin of b.pins) assert.ok(pin.socket.y > BOARD_EDGE.bottom && pin.socket.y < BOARD_EDGE.bottom + 5, 'its pins are towards the breadboard');
     }
   }
   assert.throws(() => placeCircuit(sonars(7, 'bench', 7), catalog), (e: unknown) => e instanceof PlacementError && e.code === 'NO_ROOM' && /^There is no room left beside the breadboard for U8\./.test(e.message));
@@ -941,7 +940,9 @@ test('a module on 5 V sends a 3.3 V board too much: said once, and what to do on
   const lower = ['danger BOARD_PIN_VOLTAGE: U2 is on 5 V, and U1 takes 3.3 V. Put U2 on 3.3 V.'];
   for (const name of ['flame-esp32', 'soil-moisture-esp32', 'oled-esp32', 'touch-esp32']) assert.deepEqual([said(load(name)), said(fedBy(name, '5V'))], [[], lower], name);
   for (const name of ['clock-pico', 'gyro-pico', 'ir-receiver-esp32', 'tilt-esp32', 'vibration-esp32']) assert.deepEqual([said(load(name)), said(fedBy(name, name.endsWith('pico') ? 'VBUS' : '5V'))], [[], lower], name);
-  for (const name of ['lcd-esp32', 'four-digits-esp32', 'line-esp32']) assert.deepEqual([said(load(name)), said(fedBy(name, '5V'))], [[], wrong], name);
+  for (const name of ['four-digits-esp32', 'line-esp32']) assert.deepEqual([said(load(name)), said(fedBy(name, '5V'))], [[], wrong], name);
+  // Only some LCDs work at 3.3 V.
+  assert.deepEqual([said(load('lcd-esp32')), said(fedBy('lcd-esp32', '5V'))], [['warning MODULE_SUPPLY_LOW: U2 gets 3.3 V. Some of these screens stay blank at 3.3 V.'], wrong]);
   assert.deepEqual(said(fedBy('dht11-esp32', '5V')), wrong);
   assert.deepEqual(said(fedBy('joystick-esp32', '5V')), wrong);
   assert.deepEqual(said(fedBy('rotary-encoder-esp32', '5V')), wrong);

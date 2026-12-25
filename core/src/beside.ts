@@ -29,8 +29,8 @@
 // far edge and J2 (3V3 to D23) along the near one, pin 1 of both at the USB end.
 //
 // A module: as big as its catalog entry says, its pins in one row along the middle of the edge
-// towards the breadboard, 2.54 mm apart. Most stick out past that edge, bent over, and a wire is
-// pushed onto one from the side (module-board.ts). Clones differ in the order of their pins, so the order here
+// towards the breadboard, 2.54 mm apart. They are drawn standing up, and a wire is
+// pushed onto one from above (module-board.ts). Clones differ in the order of their pins, so the order here
 // is only that of the drawing: the steps go by what is printed at a pin, and never say where it is.
 //
 // In hole pitches (2.54 mm): u along the board from its USB end, v across it from its far edge,
@@ -38,7 +38,7 @@
 
 import { BOARD_EDGE, boardEnds } from './board.ts';
 import type { BoardProfile, Socket } from './board.ts';
-import { columnsFace, isLoose, overhang, pinsIn } from './module-board.ts';
+import { columnsFace, isLoose, overhang, PINS_IN } from './module-board.ts';
 import type { BesidePack, BesidePackage, BoardPackage } from './packages.ts';
 
 // The board itself, and how far past its ends its USB socket and an antenna stick out.
@@ -109,15 +109,14 @@ export function socketAt(type: BoardPackage, pin: number): { u: number; v: numbe
 
 export const socketOf = (type: BoardPackage, ref: string, pin: { number: number; name: string }): Socket => socketIn({ type, pins: PINS[type] }, boardLies(type), ref, { ...pin, mark: markOf(type, pin) });
 
-// The same for a board or a module: where a pin is on it, and where that is once it lies there. One
-// that sticks out past a module's edge is where it passes that.
+// The same for a board or a module: where a pin is on it, and where that is once it lies there.
 export function pinOn(pack: BesidePack, pin: number): { u: number; v: number } {
   if (pack.type !== 'MODULE') return socketAt(pack.type, pin);
   if (!Number.isInteger(pin) || pin < 1 || pin > pack.pins) throw new RangeError(`Pin ${pin} does not exist on this module`);
   const spot = pack.spots?.pins[pin];
   if (spot) return { u: spot.x / 2.54, v: spot.y / 2.54 };
   const { length, width } = outlineOf(pack);
-  return { u: length / 2 - (pack.pins - 1) / 2 + pin - 1, v: width - (pack.board!.header === 'upright' ? pinsIn(pack.board!) / 2.54 : 0) };
+  return { u: length / 2 - (pack.pins - 1) / 2 + pin - 1, v: width - PINS_IN / 2.54 };
 }
 export function socketIn(pack: BesidePack, lies: Lies, ref: string, pin: { number: number; name: string; mark: string }): Socket {
   const { u, v } = pinOn(pack, pin.number);
@@ -133,10 +132,10 @@ export function rowOf(first: Socket, pack: BesidePack, lies: Lies, row: 1 | 2): 
   return { ...first, col: first.col + x * way, y: first.y + y * way, row };
 }
 
-// How far a module goes on past its board: away from the breadboard, and towards it with its pins; and to
-// its left and right, where screw terminals there need room for their wires.
+// How far a module goes on past its board: away from the breadboard, and towards it with its own wires; and to its
+// left and right, where screw terminals there need room for their wires.
 const past = (pack: BesidePack): { far: number; near: number; left: number; right: number } => {
-  const { far, near, left, right } = pack.spots?.room ?? { left: 0, right: 0, ...(pack.type === 'MODULE' ? overhang(pack.board!) : { far: 0, near: 0 }) };
+  const { far, near, left, right } = pack.spots?.room ?? { left: 0, right: 0, near: 0, far: pack.type === 'MODULE' ? overhang(pack.board!) : 0 };
   return { far: far / 2.54, near: near / 2.54, left: left / 2.54, right: right / 2.54 };
 };
 
@@ -156,9 +155,11 @@ export function boxOf(pack: BesidePack, { side, left, top }: Lies): Box {
   return { minX: left - usb - before, maxX: left + length + antenna + after, minZ: top - over, maxZ: top + width + under };
 }
 
-// Between the breadboard's edge and a module's pins, with room for the ends of its wires to turn up,
-// and between two modules in a row.
+// Between the breadboard's edge and what of a module comes nearest to it, and between two modules in a row.
 const AWAY = 1.5;
+// The board of one with a header lies further off: nearer by, the ends of the wires in the rails would stand in front
+// of its labels.
+const AWAY_LABELS = AWAY + 6 / 2.54;
 // From a plug or the ends of a part's own wires: a jumper wire goes on straight out of there, as long as its plastic
 // end, before it turns up beside the breadboard.
 const AWAY_WIRES = 4.5;
@@ -253,7 +254,7 @@ export function layModules(board: BoardProfile, modules: readonly ModuleToLay[])
     }
     row.forEach((m, i) => {
       const { width } = outlineOf(m.pack);
-      const off = awayOf(m.pack) + past(m.pack).near;
+      const off = Math.max(awayOf(m.pack) + past(m.pack).near, m.pack.board!.header === 'none' ? 0 : AWAY_LABELS);
       out.set(m.ref, { side, left: at[i] - inset(m, side), top: side === 'above' ? BOARD_EDGE.top - off - width : BOARD_EDGE.bottom + off });
     });
   }

@@ -39,7 +39,7 @@
     "board": {
       "across": 21,
       "deep": 40,
-      "header": "angled",
+      "header": "upright",
       "holes": [
         { "x": 2, "y": 2.1, "across": 2.4, "ring": "metal" },
         { "x": 19, "y": 2.1, "across": 2.4, "ring": "metal" },
@@ -75,7 +75,7 @@
     "needsReference": "CLK, DAT and RST go to three ordinary pins (first reading), not to SDA and SCL. The time is set and read over DAT, so its pin has to do both",
     "alsoReference": "Robu.in's board prints SCLK and I/O, and schematics may print those, or CE for RST",
     "limitsReference": "3.3 to 5 V on both pages (SunFounder, PiShop). No page says how high DAT goes at 5 V. It keeps the time from a CR2032 coin cell (first reading); PiShop calls that rechargeable, which it is not",
-    "packageReference": "Measured on SunFounder's photo of the board from above, by its pins 2.54 mm apart, so estimated: about 21 x 40 mm. The parts on it by the same photo, their heights by eye"
+    "packageReference": "Measured on SunFounder's photo of the board from above, by its pins 2.54 mm apart, so estimated: about 21 x 40 mm. The parts on it by the same photo, their heights by eye. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
   },
   "reviews": [
     {

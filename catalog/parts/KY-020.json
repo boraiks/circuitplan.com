@@ -51,7 +51,7 @@
       "across": 15,
       "deep": 19,
       "colour": "black",
-      "header": "angled",
+      "header": "upright",
       "print": [
         { "draw": "frame", "x": 2.6, "y": 11.2, "across": 2, "deep": 2.9 }
       ],
@@ -77,7 +77,7 @@
     "needsReference": "S is a digital output (both readings)",
     "alsoReference": "Other boards print DO at the signal, + or V at the supply and GND at the ground (Robocraze, Keyestudio, OpenELAB)",
     "limitsReference": "3.3 to 5 V on every page that gives a supply (Joy-IT, ProtoSupplies, arduinomodules.info). S is held up to the supply by a resistor on the board (ProtoSupplies, arduinomodules.info), so on a 3.3 V board, power it from 3.3 V",
-    "packageReference": "Joy-IT's page on the KY-020 gives 19 x 15 mm, and ProtoSupplies' 19 x 16 mm. The parts on it and their heights are estimated"
+    "packageReference": "Joy-IT's page on the KY-020 gives 19 x 15 mm, and ProtoSupplies' 19 x 16 mm. The parts on it and their heights are estimated. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
   },
   "reviews": [
     {

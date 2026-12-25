@@ -122,8 +122,8 @@ test('every circuit with one is laid out and passes the second check, with jumpe
   }
 });
 
-const STALL = 'Blocked, M1 and M2 can each draw 1.5 A. A channel of U2 gives 0.8 A.';
-const STALL_298 = 'Blocked, M1 and M2 can each draw 1.5 A. A channel of U2 gives 1 A.';
+const STALL = 'If M1 or M2 is blocked, it can draw 1.5 A. A channel of U2 gives 0.8 A.';
+const STALL_298 = 'If M1 or M2 is blocked, it can draw 1.5 A. A channel of U2 gives 1 A.';
 const one5V = (ref: string) => `Some guides want a supply of its own for ${ref}, not the 5 V pin of U1.`;
 test('what is found in them: what a driver can not give a blocked motor, a servo on the 5 V of a board, and what an L298N needs', () => {
   const said = Object.fromEntries(used.map((n) => [n, found(loadFixture(n))]).filter(([, x]) => x.length));
@@ -287,7 +287,7 @@ test('what motors and servos get, by the numbers of their guides', () => {
   assert.deepEqual(found(volts(l9110, '9V')), [STALL, 'M1 and M2 get up to 9 V through U2 and take 3 to 6 V: use a lower supply.']);
   // Two motors on one channel.
   const four = add(add(more(l298, { ref: 'M3', kind: 'ic', part: 'TT-MOTOR' }), 'A1', 'M3.1'), 'A2', 'M3.2');
-  assert.deepEqual(found(four), ['Blocked, M1 and M3 can together draw 3 A. A channel of U2 gives 1 A.', 'Blocked, M2 can draw 1.5 A. A channel of U2 gives 1 A.']);
+  assert.deepEqual(found(four), ['If M1 and M3 are blocked, they can draw 3 A together. A channel of U2 gives 1 A.', 'If M2 is blocked, it can draw 1.5 A. A channel of U2 gives 1 A.']);
   assert.deepEqual(found(drop(l298, 'U1.GND')), [STALL_298, 'U1 and U2 share no ground. Join U1 GND to U2 GND.']);
   // Guides disagree on one servo at the board's 5 V, and that is all that is said. None names its 3.3 V.
   assert.deepEqual(found(one), [one5V('M1')]);

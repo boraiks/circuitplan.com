@@ -52,7 +52,7 @@
       "across": 32,
       "deep": 35,
       "colour": "green",
-      "header": "angled",
+      "header": "upright",
       "holes": [
         { "x": 2.8, "y": 2.8, "across": 3, "ring": "metal" },
         { "x": 29.2, "y": 2.8, "across": 3, "ring": "metal" },
@@ -100,7 +100,7 @@
     "pinoutReference": "IN1 to IN4 = inputs, - = ground, + = the motor's supply. Robocraze's and Motorobit's boards print 1N1 to 1N4 for IN1 to IN4, which looks the same. The motor's plug goes into the white socket one way only (ProtoSupplies); the letters A to D on the board are its lamps', and the names of the contacts here are only this file's. The jumper next to - and + switches the motor's supply (Last Minute Engineers) and is in place on every photo. Other boards print VDD, In1 to In4 and GND (ProtoSupplies), IN1 to IN7, GND and VCC, or GND, - and +5/12V (both QuartzComponents): one publisher each, so they are no sets here",
     "needsReference": "IN1 to IN4 are control inputs, high or low (both readings)",
     "limitsReference": "5 V, as the motor that goes with it takes 5 V alone, by every page. The board itself is marked 5 to 12 V. Never from the microcontroller board's own 5 V: Last Minute Engineers and ProtoSupplies both ask for a supply of its own, and no page allows the board's. QuartzComponents gives 5 V for the inputs, ShillehTek names boards with 3.3 V as usable, and no page a number for those: the student is told to test it first",
-    "packageReference": "Measured on QuartzComponents' photo of the board from above, by its chip's legs 2.54 mm apart, so estimated: about 32 x 35 mm. What stands on it by the same photo, the heights by eye. The socket is drawn at its edge, open to that side"
+    "packageReference": "Measured on QuartzComponents' photo of the board from above, by its chip's legs 2.54 mm apart, so estimated: about 32 x 35 mm. What stands on it by the same photo, the heights by eye. The socket is drawn at its edge, open to that side. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
   },
   "reviews": [
     {

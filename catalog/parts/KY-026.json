@@ -71,7 +71,7 @@
       "across": 15,
       "deep": 36,
       "colour": "red",
-      "header": "angled",
+      "header": "upright",
       "holes": [
         { "x": 7.5, "y": 26, "across": 3, "ring": "metal" }
       ],
@@ -112,7 +112,7 @@
     "needsReference": "AO is an analog output and DO a digital one (both readings). Each says by itself that there is a flame",
     "alsoReference": "On most boards the letter O and the digit 0 look the same, so A0 is AO and D0 is DO. Waveshare's board prints AOUT and DOUT (waveshare.com/flame-sensor.htm), and schematics may too",
     "limitsReference": "3.3 to 5 V (ProtoSupplies, SunFounder, Robocraze, Keyestudio), which every page allows; arduinomodules.info goes up to 5.5 V in one of its two tables, and Joy-IT gives no range. AO falls when the flame is stronger (ProtoSupplies, SunFounder, Joy-IT, arduinomodules.info) and rests at about half the supply (ProtoSupplies), so it goes by the supply: on a 3.3 V board, power it from 3.3 V. DO is listed so too. Sources do not agree on what DO does at a flame (high in ProtoSupplies, Joy-IT and Robocraze, low in SunFounder and, on most boards, arduinomodules.info), so nothing is said of it. Heat damages it (SunFounder). Sunlight sets it off too (ProtoSupplies)",
-    "packageReference": "ProtoSupplies' page on the board gives 36 x 15 mm, and Robocraze's page on the blue one 32 x 14 mm. The parts on it by ProtoSupplies' photo, their heights by eye. Drawn as the red board"
+    "packageReference": "ProtoSupplies' page on the board gives 36 x 15 mm, and Robocraze's page on the blue one 32 x 14 mm. The parts on it by ProtoSupplies' photo, their heights by eye. Drawn as the red board. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
   },
   "reviews": [
     {

@@ -54,7 +54,7 @@
       "across": 15,
       "deep": 34,
       "colour": "red",
-      "header": "angled",
+      "header": "upright",
       "holes": [
         { "x": 7.5, "y": 24.4, "across": 3, "ring": "metal" }
       ],
@@ -93,7 +93,7 @@
     "needsReference": "AO is an analog output and DO a digital one (both readings). Each says by itself that there is a sound",
     "alsoReference": "On most boards the letter O and the digit 0 look the same, so A0 is AO and D0 is DO. Waveshare's board prints AOUT and DOUT (waveshare.com/sound-sensor.htm), and schematics may too",
     "limitsReference": "Only the most is given here: all that give a supply take 5 V and none says more, but they do not agree on the least. Envistia lists only 5 V for its board, Components101 gives 3.3 to 5 V, and Joy-IT no range, but wires it to boards of 5 V, 3.3 V and 3 V",
-    "packageReference": "Envistia's page on the board gives 34 x 15 mm, without its microphone and its pins. The parts on it by ShillehTek's photos, their heights by eye. Drawn with the microphone facing up"
+    "packageReference": "Envistia's page on the board gives 34 x 15 mm, without its microphone and its pins. The parts on it by ShillehTek's photos, their heights by eye. Drawn with the microphone facing up. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
   },
   "reviews": [
     {

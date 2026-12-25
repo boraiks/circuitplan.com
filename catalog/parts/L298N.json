@@ -57,13 +57,13 @@
       "across": 43,
       "deep": 43,
       "colour": "red",
-      "header": "angled",
+      "header": "upright",
       "row": 31.5,
       "holes": [
         { "x": 3, "y": 3, "across": 3, "ring": "metal" },
         { "x": 40, "y": 3, "across": 3, "ring": "metal" },
         { "x": 3, "y": 40, "across": 3, "ring": "metal" },
-        { "x": 40, "y": 40, "across": 3, "ring": "metal" }
+        { "x": 40.6, "y": 40.6, "across": 3, "ring": "metal" }
       ],
       "print": [
         { "draw": "text", "text": "L298N", "x": 31.5, "y": 34.4, "size": 1.6 },
@@ -115,7 +115,7 @@
     "alsoReference": "Other boards print VCC for +12V (joy-it.net, protosupplies.com), and guides write VS (Last Minute Engineers) or 12V for it",
     "openPinsReference": "ENA and ENB have a jumper each, which every photo shows in place: the motor is then always on, at full speed (Last Minute Engineers, HowToMechatronics, ProtoSupplies, SunFounder, Envistia). Under each jumper there are two pins, and boards don't print which of them is the input, so the jumpers stay and no wire goes there",
     "limitsReference": "With the 5 V jumper in place, 7 to 12 V is what every page allows: never above 12 V (Last Minute Engineers, HowToMechatronics, SunFounder, Envistia, QuartzComponents), from 6 V (Envistia) or 7 V (ProtoSupplies, The Pi Hut, QuartzComponents). The Pi Hut alone speaks of the regulator above 20 V. Off, 7 to 30 V: the pages go to 30 V (The Pi Hut), 35 V or 46 V. The +5V terminal then takes 5 V: Joy-IT and SunFounder give 5 V alone, Envistia 4 to 5.5 V, Last Minute Engineers 4.5 to 7 V. Never feed it with the jumper in place (ProtoSupplies: damage may result). Each motor can draw 1 A all the time by every page: The Pi Hut gives 1 A, and 2 A for a moment, the others 2 A. It keeps about 2 V for itself (Last Minute Engineers, HowToMechatronics, ProtoSupplies, Envistia). On inputs at 3.3 V the pages disagree: QuartzComponents takes 2.3 V as high, Envistia wants 4.5 to 5.5 V and asks for a level shifter. So the student is told to test it first. The chip gets warm (Envistia), quite warm (The Pi Hut), and switches itself off when too hot (Last Minute Engineers); every board has a heatsink",
-    "packageReference": "Envistia's page on the board gives 43 x 43 mm, 27 mm high. What stands on it by QuartzComponents' photos, the heights by eye. That a terminal of this size, 5 mm from the next, holds two thin wires is common knowledge of such terminals, not from a guide"
+    "packageReference": "Envistia's page on the board gives 43 x 43 mm, 27 mm high. What stands on it by QuartzComponents' photos, the heights by eye. That a terminal of this size, 5 mm from the next, holds two thin wires is common knowledge of such terminals, not from a guide. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read, and the hole beside them 0.6 mm further out, to be clear of ENB"
   },
   "reviews": [
     {

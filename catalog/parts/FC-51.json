@@ -43,7 +43,7 @@
     "board": {
       "across": 14,
       "deep": 33,
-      "header": "angled",
+      "header": "upright",
       "holes": [
         { "x": 7, "y": 23.6, "across": 3, "ring": "metal" }
       ],
@@ -85,7 +85,7 @@
     "pinoutReference": "VCC = supply, GND = ground, OUT = digital output. Many boards carry another name than FC-51, such as MH-B. The KY-032, sold under the same words, is another module: it prints GND, +, OUT and EN",
     "needsReference": "OUT is a digital output (both readings)",
     "limitsReference": "Supply 3.3 to 5 V (SunFounder, Microcontrollers Lab); ShillehTek gives none. OUT is low when something is in front (all three), though Microcontrollers Lab also says once that the output of its comparator goes high then. So nothing is said of what it does. None says how high OUT goes, so it is listed as going by the supply, to be safe: on a 3.3 V board, power it from 3.3 V",
-    "packageReference": "Measured on SunFounder's photo of the board from above, by its pins 2.54 mm apart, so estimated: about 14 x 33 mm. The parts on it by the same photo, their heights by eye. The pins are bent over and stick out past the edge"
+    "packageReference": "Measured on SunFounder's photo of the board from above, by its pins 2.54 mm apart, so estimated: about 14 x 33 mm. The parts on it by the same photo, their heights by eye. The pins are bent over and stick out past the edge. Here they are drawn standing up, for their labels to be read"
   },
   "reviews": [
     {

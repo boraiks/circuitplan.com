@@ -46,7 +46,7 @@
       "across": 24,
       "deep": 28,
       "colour": "green",
-      "header": "angled",
+      "header": "upright",
       "holes": [
         { "x": 2.2, "y": 4.6, "across": 2.6, "ring": "metal" },
         { "x": 21.8, "y": 4.6, "across": 2.6, "ring": "metal" }
@@ -82,7 +82,7 @@
     "needsReference": "OUT is a digital output that gives pulses (both readings). No page says how high it goes at 5 V, so there is no divider for it here",
     "alsoReference": "Boards of other kinds print VCC at the supply and DO or D0 at the output (docs.sunfounder.com, quartzcomponents.com), and schematics may too",
     "limitsReference": "4.75 to 5.25 V (ProtoSupplies), inside the 4.5 to 5.5 V of KitsGuru. No page says how high OUT goes at 5 V. Boards sold elsewhere can give more than one pulse a slot (ProtoSupplies)",
-    "packageReference": "ProtoSupplies' page on the board gives 24 x 28 mm, and a gap 6 mm wide and 8 mm high. What stands on it and the heights are estimated"
+    "packageReference": "ProtoSupplies' page on the board gives 24 x 28 mm, and a gap 6 mm wide and 8 mm high. What stands on it and the heights are estimated. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
   },
   "reviews": [
     {

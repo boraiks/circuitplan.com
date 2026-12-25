@@ -43,7 +43,7 @@
     "board": {
       "across": 20,
       "deep": 32,
-      "header": "angled-under",
+      "header": "upright",
       "hidden": true,
       "holes": [
         { "x": 2.4, "y": 2.4, "across": 2.2, "ring": "metal" },
@@ -81,7 +81,7 @@
     "pinoutReference": "VCC = supply, GND = ground, DO = digital output, AO = analog output. The labels are on the underside; the side with the metal can has none. Sources do not agree on what DO does when there is gas (low in Last Minute Engineers, high in Envistia), so nothing is said of it. Another board prints DOUT, AOUT, GND and VCC (Components101, both readings). The first reading had a photo of the underside at ShillehTek, the second found one of the sensor side alone, with no labels: until that page is opened again it is not counted",
     "alsoReference": "On most boards the letter O and the digit 0 look the same, so A0 is AO and D0 is DO. Waveshare's board prints AOUT and DOUT (on the page of Components101 named above), and schematics may too",
     "limitsReference": "5 V (Last Minute Engineers, SunFounder, Envistia). AO can reach about 5 V, so a 3.3 V board needs a divider (Envistia). Its heater draws up to 160 mA by Envistia, up to 190 mA by other notes. The metal can gets hot, and it is no safety alarm (Envistia). First use: 24 to 48 hours of warming for good readings, later some minutes (Last Minute Engineers, SunFounder, Envistia); 20 seconds in Components101. DO can be at 5 V (Components101), so it goes by the supply too",
-    "packageReference": "No source read gives a size, and none was measured on a photo: about 20 x 32 mm, the parts on it and their heights are estimated"
+    "packageReference": "No source read gives a size, and none was measured on a photo: about 20 x 32 mm, the parts on it and their heights are estimated. On the real board the pins come from under it, bent over and out past the edge: here they are drawn standing up"
   },
   "reviews": [
     {

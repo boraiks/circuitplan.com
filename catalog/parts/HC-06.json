@@ -42,7 +42,7 @@
     "board": {
       "across": 16,
       "deep": 37,
-      "header": "angled",
+      "header": "upright",
       "hidden": true,
       "holds": [
         { "shape": "radio", "x": 8, "y": 14.6, "across": 12.8, "deep": 26.8, "high": 1, "from": 0.2 },
@@ -75,7 +75,7 @@
     "needsReference": "RXD goes to a pin that sends serial data and TXD to one that receives it. The divider before RXD on a 5 V board is the one of the HC-05, one rule for both in the first reading",
     "alsoReference": "Schematics print RX and TX for them",
     "limitsReference": "3.6 to 5 V is what every source allows: The Pi Hut gives 3.3 to 6 V and its board prints 3.6V--6V, QuartzComponents 3.3 to 5 V; Robocraze gives none. It works at 3.3 V: QuartzComponents gives that as its logic level, and the first reading has one rule for the HC-05 and the HC-06, a divider before RXD on a 5 V board. 30 to 40 mA while it looks for a phone",
-    "packageReference": "As the HC-05, which is the same board with fewer pins: 37 x 16 mm on ProtoSupplies' page on that. Robocraze gives 5 x 2 x 1 cm. What stands on it and the heights are estimated"
+    "packageReference": "As the HC-05, which is the same board with fewer pins: 37 x 16 mm on ProtoSupplies' page on that. Robocraze gives 5 x 2 x 1 cm. What stands on it and the heights are estimated. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up"
   },
   "reviews": [
     {

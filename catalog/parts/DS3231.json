@@ -72,7 +72,7 @@
     "board": {
       "across": 22,
       "deep": 38,
-      "header": "angled",
+      "header": "upright",
       "holes": [
         { "x": 2.3, "y": 2.3, "across": 2.2, "ring": "metal" },
         { "x": 19.7, "y": 2.3, "across": 2.2, "ring": "metal" },
@@ -107,7 +107,7 @@
     "needsReference": "SDA and SCL are all it needs besides power; 32K and SQW are not needed to tell the time (both readings). Every page allows 3.3 V. Its address, 0x68, is in the second reading alone, so it is not entered",
     "openPinsReference": "SQW and 32K are not needed to tell the time",
     "limitsReference": "Every page that gives a supply allows 3.3 V, and all but one 5 V too, with 5.5 V the most: OpenELAB alone gives 3.3 V and no more, ProtoSupplies, Last Minute Engineers and Components101 2.3 to 5.5 V, Envistia 3.3 to 5.5 V, Robocraze 3.3 to 5.5 V and 2.7 to 5.5 V, and Random Nerd Tutorials 3.3 or 5 V. SDA, SCL, SQW and 32K are pulled up to VCC by 4.7K (ProtoSupplies), so on a 3.3 V board, power it from 3.3 V. It has a charging circuit made for a rechargeable LIR2032: with a non-rechargeable CR2032 its resistor must come off first (ProtoSupplies, Last Minute Engineers, Random Nerd Tutorials), or the battery may leak or explode (Last Minute Engineers). The other pages do not speak of it, and a board can have had that resistor taken off, so the step says it may charge. Components101: above 5 V may damage it",
-    "packageReference": "ProtoSupplies' and Envistia's pages on the board give 38 x 22 mm, OpenELAB's 34 x 23 mm. The battery holder and its height are estimated. Drawn with the battery up"
+    "packageReference": "ProtoSupplies' and Envistia's pages on the board give 38 x 22 mm, OpenELAB's 34 x 23 mm. The battery holder and its height are estimated. Drawn with the battery up. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
   },
   "reviews": [
     {

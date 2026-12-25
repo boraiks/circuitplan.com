@@ -46,7 +46,7 @@
       "across": 20,
       "deep": 60,
       "colour": "red",
-      "header": "angled",
+      "header": "upright",
       "outline": [[0, 0], [20, 0], [20, 42.3], [16.8, 45.6], [16.8, 52.2], [20, 55.5], [20, 60], [0, 60], [0, 55.5], [3.2, 52.2], [3.2, 45.6], [0, 42.3]],
       "holes": [
         { "x": 2.8, "y": 57.3, "across": 3, "ring": "metal" },
@@ -83,7 +83,7 @@
     "pinoutReference": "S = analog output, + = supply, - = ground. A board that prints G, V and A was seen from one publisher and is not entered (docs.sunfounder.com/projects/umsk, 25-component_water_level)",
     "needsReference": "S is an analog output (both readings)",
     "limitsReference": "Only the most is given here: SunFounder and Last Minute Engineers give 3.3 to 5 V, and Keyestudio lists only 5 V for its own board, so all take 5 V, none says more, and they do not agree on the least. The output rises with the water and changes with the supply voltage. Only the traces may get wet, and they corrode while powered (Last Minute Engineers)",
-    "packageReference": "Measured on SunFounder's photo of the board from above (docs.sunfounder.com/projects/vincent-kit, component_water_module), by its pins 2.54 mm apart, so estimated: about 20 x 60 mm. The parts on it by the same photo. The pins are bent over and stick out past the edge, there and on Last Minute Engineers' photo"
+    "packageReference": "Measured on SunFounder's photo of the board from above (docs.sunfounder.com/projects/vincent-kit, component_water_module), by its pins 2.54 mm apart, so estimated: about 20 x 60 mm. The parts on it by the same photo. The pins are bent over and stick out past the edge, there and on Last Minute Engineers' photo. Here they are drawn standing up, for their labels to be read"
   },
   "reviews": [
     {

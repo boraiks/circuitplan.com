@@ -56,7 +56,7 @@
           "across": 11,
           "deep": 36,
           "colour": "black",
-          "header": "angled",
+          "header": "upright",
           "holes": [
             { "x": 5.5, "y": 13.4, "across": 3, "ring": "metal" }
           ],
@@ -79,7 +79,7 @@
     "board": {
       "across": 14,
       "deep": 32,
-      "header": "angled",
+      "header": "upright",
       "holes": [
         { "x": 7, "y": 13.4, "across": 3, "ring": "metal" }
       ],
@@ -115,7 +115,7 @@
     "needsReference": "DO, or S, is a digital output and AO an analog one (both readings). Either tells a line from the floor",
     "alsoReference": "On most boards the letter O and the digit 0 look the same, so A0 is AO and D0 is DO. arduinomodules.info shows a board that prints OUT, and schematics may print that, AOUT or DOUT too",
     "limitsReference": "Every page that names a supply allows 5 V. They do not agree on the least, so none is given. For the board with S, V+ and G: 3.3 to 5 V (SunFounder, Pimoroni), 5 V alone (Keyestudio). For the one with VCC, GND, DO and AO: 3.3 to 5 V in the text of Robocraze and 3.5 to 5 V in its table; ShillehTek gives none. Both outputs are listed as going by the supply, to be safe: no page gives their voltage",
-    "packageReference": "Robocraze's page on the board with four pins gives 32 x 14 mm. No size is given for the one with three, about 11 x 36 mm. The parts on them and their heights are estimated. Drawn with the sensor up"
+    "packageReference": "Robocraze's page on the board with four pins gives 32 x 14 mm. No size is given for the one with three, about 11 x 36 mm. The parts on them and their heights are estimated. Drawn with the sensor up. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
   },
   "reviews": [
     {

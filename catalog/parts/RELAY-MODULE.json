@@ -41,7 +41,7 @@
     "board": {
       "across": 18,
       "deep": 43,
-      "header": "angled",
+      "header": "upright",
       "print": [
         { "draw": "frame", "x": 9, "y": 19.8, "across": 16.4, "deep": 19.8, "line": 0.15 }
       ],
@@ -76,7 +76,7 @@
     "alsoReference": "Black boards print S at the input (SunFounder, OpenELAB), and schematics may print that or SIG",
     "openPinsReference": "What is switched goes on COM and on NO or NC, so one of the two stays empty (roles in the first reading)",
     "limitsReference": "Supply 5 V on every page. About 70 mA while it is on (Last Minute Engineers, Envistia, SunFounder, arduinomodules.info), 80 mA in ProtoSupplies: from the 5 V pin, never from a signal pin. A signal of 3.3 V: ProtoSupplies measured that high needs about 4.2 V, and Envistia writes that 3.3 V may not switch it, while Robocraze lets 3 to 5 V do, so the student is told to test it first. What it switches: ProtoSupplies asks for 15 V or less, Joy-IT warns of anything over 30 V, and every page that speaks of mains warns of it, so it is for low voltage here",
-    "packageReference": "ProtoSupplies' page on the board gives 43 x 18 mm, 20 mm high. What stands on it by its photo"
+    "packageReference": "ProtoSupplies' page on the board gives 43 x 18 mm, 20 mm high. What stands on it by its photo. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
   },
   "reviews": [
     {

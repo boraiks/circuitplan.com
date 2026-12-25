@@ -6,7 +6,8 @@ import { loadCatalogEntries, loadFixture } from '../../core/test/helpers.ts';
 import { createCatalog } from '../../core/src/catalog.ts';
 import type { CatalogEntry } from '../../core/src/catalog.ts';
 import { placeCircuit } from '../../core/src/place.ts';
-import { bodiesOf, linesOf, passes, WireRoutes } from '../src/scene/wires.ts';
+import { closest, springPath } from '../src/scene/metal.ts';
+import { bodiesOf, linesOf, passes, WIRE_RADIUS, WireRoutes } from '../src/scene/wires.ts';
 
 const catalog = createCatalog(loadCatalogEntries() as CatalogEntry[], { minReviews: 2 });
 const fixtures = readdirSync(new URL('../../fixtures/circuits/', import.meta.url)).map((f) => f.replace('.json', ''));
@@ -49,4 +50,41 @@ test("a part's own wire goes on from its end in one line, with no kink", () => {
     }
   }
   assert.ok(seen > 20);
+});
+
+test('a long wire to a board beside the breadboard is one arc: no flat stretch, no hard turn at its end, not too high', () => {
+  let seen = 0;
+  for (const name of fixtures) {
+    for (const [id, w] of new WireRoutes(placeCircuit(loadFixture(name), catalog)).shapes()) {
+      const run = Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z);
+      if (!w.springy || run < 12) continue;
+      seen++;
+      const points = springPath(w.points, w.side);
+      const pieces = points.slice(1).map((p, i) => p.clone().sub(points[i]));
+      const long = pieces.map((p) => p.length());
+      const total = long.reduce((sum, l) => sum + l, 0);
+      // How tight its tightest bend is, over a stretch of six pieces, and how much of it turns by less than 15 degrees.
+      let [tight, flat] = [Infinity, 0];
+      for (let i = 0; i < pieces.length; i++) {
+        if (i >= 6) tight = Math.min(tight, long.slice(i - 6, i).reduce((sum, l) => sum + l, 0) / Math.max(1e-6, pieces[i].angleTo(pieces[i - 6])));
+        let on = 0;
+        for (let k = i; k < pieces.length && pieces[k].angleTo(pieces[i]) < Math.PI / 12; k++) on += long[k];
+        flat = Math.max(flat, on / total);
+      }
+      assert.ok(tight > Math.min(0.12 * run, 5), `${name} ${id}, ${run.toFixed(1)} long, turns within ${tight.toFixed(2)}`);
+      assert.ok(flat < 0.4, `${name} ${id}, ${run.toFixed(1)} long, runs flat for ${flat.toFixed(2)} of its way`);
+      const high = Math.max(...points.map((p) => p.y)) - Math.max(w.a.y, w.b.y);
+      assert.ok(high < 20, `${name} ${id} goes ${high.toFixed(1)} high`);
+    }
+  }
+  assert.ok(seen > 200);
+});
+
+test('no jumper wire goes through another', () => {
+  for (const name of fixtures) {
+    const wires = [...new WireRoutes(placeCircuit(loadFixture(name), catalog)).shapes()].filter(([, w]) => !w.flat && !w.limp);
+    wires.forEach(([id, w], i) => {
+      for (const [other, o] of wires.slice(i + 1)) assert.ok(closest(w.points, o.points, 1).gap > 2 * WIRE_RADIUS, `${name}: ${id} and ${other}`);
+    });
+  }
 });

@@ -49,7 +49,7 @@
       "across": 26,
       "deep": 34,
       "colour": "black",
-      "header": "angled",
+      "header": "upright",
       "holes": [
         { "x": 2.7, "y": 2.9, "across": 3.2, "ring": "metal" },
         { "x": 23.2, "y": 2.9, "across": 3.2, "ring": "metal" },
@@ -90,7 +90,7 @@
     "pinoutReference": "GND = ground, +5V = supply, VRx and VRy = analog outputs, SW = the switch under the stick, to ground. Boards with other labels are not entered: Joy-IT's photo reads GND and VCC, its other three hidden (sensorkit.joy-it.net/en/sensors/ky-023), and Keyestudio's X and +, the rest not read (Ks0008)",
     "needsReference": "VRx and VRy are analog outputs, and SW is a switch to ground (both readings)",
     "limitsReference": "Only the most is given here: ProtoSupplies, SunFounder, Keyestudio and Last Minute Engineers give 3.3 to 5 V, and Components101 and Robocraze name only 5 V, so all take 5 V, none says more, and they do not agree on the least. VRx and VRy go from 0 V to the supply voltage. SW needs a pull-up, the one inside the microcontroller is enough, and is low when pressed (ProtoSupplies, SunFounder, Joy-IT, Last Minute Engineers)",
-    "packageReference": "The board measured on SunFounder's photo of it from above, by its pins 2.54 mm apart, so estimated: about 26 x 34 mm. ProtoSupplies gives 40 x 22 mm, which its own photo of the board does not fit. The parts on it by the same photo, their heights by eye. The pins are bent over and stick out past the edge on the photos of both"
+    "packageReference": "The board measured on SunFounder's photo of it from above, by its pins 2.54 mm apart, so estimated: about 26 x 34 mm. ProtoSupplies gives 40 x 22 mm, which its own photo of the board does not fit. The parts on it by the same photo, their heights by eye. The pins are bent over and stick out past the edge on the photos of both. Here they are drawn standing up, for their labels to be read"
   },
   "reviews": [
     {

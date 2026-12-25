@@ -54,7 +54,7 @@
       "across": 20,
       "deep": 26,
       "colour": "black",
-      "header": "angled",
+      "header": "upright",
       "holes": [
         { "x": 2.9, "y": 4.2, "across": 3, "ring": "metal" },
         { "x": 2.9, "y": 16.4, "across": 3, "ring": "metal" }
@@ -97,7 +97,7 @@
     "pinoutReference": "CLK and DT = digital outputs that turn with the knob, SW = the switch under the knob, to ground, + = supply, GND = ground. SW needs a pull-up: turn on the one inside the microcontroller. Envistia says its board has one for SW and ProtoSupplies that only some boards do; with both on, SW works the same. If it counts the wrong way, CLK and DT are swapped, with no damage. Power it from the voltage the pins of the microcontroller work at, so CLK and DT are listed as going by its supply, and so is SW, which a pull-up on the board can hold up to it. Keyestudio's board prints + and -, its other three labels partly hidden, and is not entered (Ks0013).",
     "needsReference": "CLK and DT are digital outputs that turn with the knob, SW a switch to ground (both readings). No page of either reading names an interrupt pin, so none is preferred",
     "limitsReference": "Only the most is given here: 5 V is accepted by all, and 3.3 V too by ProtoSupplies, Envistia, Last Minute Engineers and Joy-IT, but Keyestudio lists only 5 V for its own board. None says more than 5 V",
-    "packageReference": "ProtoSupplies' page on the board gives 26 x 20 mm, and 30 mm to the top of the shaft. The parts on it by its photo and SunFounder's. The pins are bent over and stick out past the edge on both"
+    "packageReference": "ProtoSupplies' page on the board gives 26 x 20 mm, and 30 mm to the top of the shaft. The parts on it by its photo and SunFounder's. The pins are bent over and stick out past the edge on both. Here they are drawn standing up, for their labels to be read"
   },
   "reviews": [
     {

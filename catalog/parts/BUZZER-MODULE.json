@@ -54,7 +54,7 @@
     "board": {
       "across": 13,
       "deep": 32,
-      "header": "angled",
+      "header": "upright",
       "holes": [
         { "x": 6.5, "y": 17.6, "across": 3, "ring": "metal" }
       ],
@@ -84,7 +84,7 @@
     "needsReference": "I/O is a signal the board sends: a steady one for an active buzzer, a changing one for a passive one (both readings). Any pin that sends a signal is given",
     "alsoReference": "Black boards print S at the input (ProtoSupplies, arduinomodules.info), and schematics may print that, IO or SIG",
     "limitsReference": "Only the most is given here: all that give a supply take 5 V, but they do not agree on the least. 3.3 to 5 V in ProtoSupplies, Robocraze, OpenELAB and QuartzComponents for the active one, 4 to 8 V in QuartzComponents for the passive one. About 25 mA (ProtoSupplies)",
-    "packageReference": "ProtoSupplies' page on the board gives 32 x 13 mm, and QuartzComponents' 32 x 12 mm. What stands on it by ProtoSupplies' photo, the heights by eye"
+    "packageReference": "ProtoSupplies' page on the board gives 32 x 13 mm, and QuartzComponents' 32 x 12 mm. What stands on it by ProtoSupplies' photo, the heights by eye. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
   },
   "reviews": [
     {

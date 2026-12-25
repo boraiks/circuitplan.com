@@ -55,7 +55,7 @@
       "across": 15,
       "deep": 20,
       "colour": "black",
-      "header": "angled",
+      "header": "upright",
       "holes": [
         { "x": 2.4, "y": 2.4, "across": 2.2, "ring": "metal" },
         { "x": 12.6, "y": 2.4, "across": 2.2, "ring": "metal" }
@@ -87,7 +87,7 @@
     "needsReference": "R, G and B are each lit by a high signal that the board sends (ProtoSupplies, both readings). No page of either reading asks for PWM, which only mixes the colours",
     "alsoReference": "Some boards print GND for - (ProtoSupplies, OpenELAB), and schematics may write the colours out",
     "limitsReference": "It has no supply pin. Signals of 3.3 to 5 V (both readings). The board with a flat LED (KY-009) has no resistors, by every page that speaks of it, and needs one for each colour (Joy-IT, arduinomodules.info, ProtoSupplies); the one with a round LED (KY-016) has them by arduinomodules.info and ProtoSupplies, while Joy-IT asks for them there too. The labels are the same, so a resistor is asked for on every one. The values given go from 100 to 270 ohm, and 330 ohm is the usual one above all of them",
-    "packageReference": "ProtoSupplies' page on the board gives 20 x 15 mm. What stands on it by its photo, the heights by eye. Drawn with the flat LED"
+    "packageReference": "ProtoSupplies' page on the board gives 20 x 15 mm. What stands on it by its photo, the heights by eye. Drawn with the flat LED. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
   },
   "reviews": [
     {

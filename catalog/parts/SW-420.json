@@ -44,7 +44,7 @@
     "board": {
       "across": 14,
       "deep": 32,
-      "header": "angled",
+      "header": "upright",
       "holes": [
         { "x": 7, "y": 23, "across": 3, "ring": "metal" }
       ],
@@ -82,7 +82,7 @@
     "needsReference": "DO is a digital output (both readings)",
     "alsoReference": "On most boards the letter O and the digit 0 look the same, so D0 is DO",
     "limitsReference": "3.3 to 5 V on every page that gives a supply (SunFounder, QuartzComponents, ShillehTek). With 5 V on it, DO is at 5 V, so on a 3.3 V board, power it from 3.3 V (ShillehTek)",
-    "packageReference": "No source read gives a size. Measured on SunFounder's photo of the board from above, by its pins 2.54 mm apart, so estimated: about 14 x 32 mm. The parts on it by the same photo, their heights by eye"
+    "packageReference": "No source read gives a size. Measured on SunFounder's photo of the board from above, by its pins 2.54 mm apart, so estimated: about 14 x 32 mm. The parts on it by the same photo, their heights by eye. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
   },
   "reviews": [
     {

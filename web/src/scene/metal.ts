@@ -76,16 +76,18 @@ export function archPoints(a: THREE.Vector3, b: THREE.Vector3, low: number, high
 // The middle of a jumper wire that runs off the breadboard to a board beside it. Such a wire is
 // springy, not limp: held straight up at both ends, `low` above them, it takes the shape that
 // bends it least for its length (core/src/elastica.ts), one smooth curve with no kink, no
-// straight run and no sag. Its length is that of a curve leaning up from each end the same part
-// of the way between them, so that it keeps its shape at any length; a `bow` above 0 makes it
-// longer, so that it stands higher, to clear what is under it. Past LONG a wire rises little more for
-// being longer: one from an Arduino to the far end of the breadboard would stand as high as that is wide.
-const LONG = 24;
+// straight run and no sag. Its length is that of a curve leaning up from each end by a part of the way
+// between them (leanOf); a `bow` above 0 makes it longer, so that it stands higher, to clear what is under it.
+const [NEAR, LONG] = [8, 24];
+// How far up: a short wire three tenths of its way. A longer one more, or it would run flat for most of its way and
+// turn down sharply at its end. Past LONG it rises less for being longer: one from an Arduino to the far end of the
+// breadboard would stand as high as that is wide.
+const leanOf = (away: number): number => 0.3 * Math.min(away, NEAR) + 0.52 * THREE.MathUtils.clamp(away - NEAR, 0, LONG - NEAR) + 0.25 * Math.max(0, away - LONG);
 export function springPoints(a: THREE.Vector3, b: THREE.Vector3, low: number, bow: number): THREE.Vector3[] {
   const [ay, by] = [a.y + low, b.y + low];
   const run = Math.hypot(b.x - a.x, b.z - a.z);
   const away = Math.hypot(run, ay - by);
-  const lean = (0.3 + 0.1 * bow) * (Math.min(away, LONG) + 0.15 * Math.max(0, away - LONG));
+  const lean = leanOf(away) + 0.1 * bow * (Math.min(away, LONG) + 0.15 * Math.max(0, away - LONG));
   // In the upright plane through both ends: along the floor from a, and up.
   const guess = (t: number): Point2 => [
     run * (3 * t * t - 2 * t ** 3),
@@ -96,14 +98,27 @@ export function springPoints(a: THREE.Vector3, b: THREE.Vector3, low: number, bo
   return shape.map(([s, y]) => a.clone().lerp(b, run > 0 ? s / run : 0).setY(y));
 }
 
+// That wire held a little to one side on its way, by `side` in the middle, where it goes past another one instead of
+// over it. It still leaves both ends straight up.
+export function sway(line: THREE.Vector3[], side: number): THREE.Vector3[] {
+  const last = line.length - 1;
+  const [x, z] = [line[0].z - line[last].z, line[last].x - line[0].x];
+  const run = Math.hypot(x, z);
+  if (!side || !run) return line;
+  return line.map((p, i) => {
+    const far = (side / run) * Math.sin((i / last) * Math.PI) ** 2;
+    return new THREE.Vector3(p.x + x * far, p.y, p.z + z * far);
+  });
+}
+
 // Those points drawn as one smooth line, cut finer (smoothed in core/src/elastica.ts), so that the
 // wire does not swing out before it bends.
-export function springPath(points: THREE.Vector3[]): THREE.Vector3[] {
+export function springPath(points: THREE.Vector3[], side = 0): THREE.Vector3[] {
   const [a, b] = [points[0], points[points.length - 1]];
   const run = Math.hypot(b.x - a.x, b.z - a.z);
   const [ux, uz] = run > 0 ? [(b.x - a.x) / run, (b.z - a.z) / run] : [0, 0];
   const flat = points.map((p): Point2 => [(p.x - a.x) * ux + (p.z - a.z) * uz, p.y]);
-  return smoothed(flat).map(([s, y]) => new THREE.Vector3(a.x + ux * s, y, a.z + uz * s));
+  return sway(smoothed(flat).map(([s, y]) => new THREE.Vector3(a.x + ux * s, y, a.z + uz * s)), side);
 }
 
 // How far such a wire goes on the way its ends point.

@@ -51,7 +51,7 @@
     "board": {
       "across": 40,
       "deep": 60,
-      "header": "angled",
+      "header": "upright",
       "holes": [
         { "x": 4, "y": 36, "across": 3, "ring": "metal" },
         { "x": 36, "y": 36, "across": 3, "ring": "metal" },
@@ -99,7 +99,7 @@
     "alsoReference": "Guides and schematics write SS, CS or NSS for SDA and VCC for 3.3V (Last Minute Engineers, ShillehTek)",
     "openPinsReference": "IRQ is left without a wire (first reading)",
     "limitsReference": "3.3 V is what every page allows: Last Minute Engineers gives 2.5 to 3.3 V, ProtoSupplies 2.5 to 3.6 V, the others 3.3 V alone. 5 V on its supply pin can destroy it (Last Minute Engineers, ShillehTek). Signals of 5 V: Last Minute Engineers says its pins take them, ShillehTek that most boards do, ProtoSupplies asks for a level translator, and playfultechnology (first reading) says that they do not. So on a 5 V board that is said, once. 13 to 26 mA",
-    "packageReference": "ProtoSupplies' and OpenELAB's pages on the board give 40 x 60 mm. The parts on it and their heights are estimated"
+    "packageReference": "ProtoSupplies' and OpenELAB's pages on the board give 40 x 60 mm. The parts on it and their heights are estimated. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
   },
   "reviews": [
     {

@@ -45,7 +45,7 @@
     "board": {
       "across": 25.4,
       "deep": 62.5,
-      "header": "angled",
+      "header": "upright",
       "holes": [
         { "x": 3.2, "y": 3.2, "across": 2.6, "ring": "metal" },
         { "x": 22.2, "y": 3.2, "across": 2.6, "ring": "metal" },
@@ -112,7 +112,7 @@
     "needsReference": "SDA and SCL are all it needs of the board besides power for its chip; OE can stay open (both readings). Neither gives its address",
     "openPinsReference": "OE is pulled low on the board and can stay open (Adafruit). The pin marked V+ is joined to the terminal marked V+ (ProtoSupplies), but only the terminal is safe from a supply the wrong way round (printed on all three boards), so the servos' supply goes there",
     "limitsReference": "VCC takes 3.3 to 5 V on every page: Adafruit 3 to 5 V at the most, ProtoSupplies 3.3 or 5 V, the boards print 3-5V. V+ takes 5 to 6 V: the boards print 6V Max, ProtoSupplies gives 5 V and up to 6 V, Adafruit 5 to 6 V for servos and lets it go to 12 V in its text. VCC on V+ can damage the board (Adafruit). ProtoSupplies says the terminal's ground is not joined to the pin's, Adafruit has one ground for both: with a wire at each, both are right. VCC has to match the logic of the microcontroller board (Adafruit), so on a 3.3 V board it goes on 3.3 V. The Arduino's 5 V is for VCC alone, not for the servos (Adafruit), and no page says otherwise. Its inputs take up to 5.5 V (Robocraze)",
-    "packageReference": "ProtoSupplies' page on the board gives 63 x 26 mm. What stands on it by its photo, with the 16 rows in four groups, and the heights by eye"
+    "packageReference": "ProtoSupplies' page on the board gives 63 x 26 mm. What stands on it by its photo, with the 16 rows in four groups, and the heights by eye. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
   },
   "reviews": [
     {

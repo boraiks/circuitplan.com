@@ -138,7 +138,7 @@ from its far one, to the middle of a thing (`core/src/module-board.ts`):
 | `across`, `deep` | its size along its pins, and the other way |
 | `colour` | `blue`, `green`, `red` or `black` |
 | `outline` | its corners, where it is no plain rectangle |
-| `header` | how its pins come out: `angled` past its edge from on top of it, `angled-under` from under it, `behind` from a second board that hangs under it, or `upright`, straight up from the top of it. `none` where it has no header |
+| `header` | `upright` where it has a header, `none` where it has none. Its pins are always drawn standing up, near the edge, for all of them and their labels to be in sight; where a real board has them bent over or under it, `packageReference` says so |
 | `row` | where the middle of its header is, if that is not the middle of its edge |
 | `bare` | `true` for a motor or a servo, which is no board: only what it `holds` is drawn |
 | `wires` | where wires of its own come out of it, if not at the middle of its near edge, and how `high` above the table |

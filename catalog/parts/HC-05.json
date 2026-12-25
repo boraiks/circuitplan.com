@@ -50,7 +50,7 @@
     "board": {
       "across": 16,
       "deep": 37,
-      "header": "angled",
+      "header": "upright",
       "hidden": true,
       "holds": [
         { "shape": "radio", "x": 8, "y": 14.6, "across": 12.8, "deep": 26.8, "high": 1, "from": 0.2 },
@@ -87,7 +87,7 @@
     "alsoReference": "Envistia's board prints RX and TX (envistiamall.com/products/hc-05-bluetooth-wireless-rs-232-master-slave-rf-transceiver-module), and its text EN/KEY",
     "openPinsReference": "STATE and EN can stay empty in normal use: EN is for the settings mode (ProtoSupplies, Envistia)",
     "limitsReference": "4 to 6 V is what every page allows: 3.6 to 6 V printed on the board and given by ProtoSupplies, Last Minute Engineers and Envistia, 4 to 6 V by Components101. QuartzComponents writes both +3.3 V and VCC to the 5V pin, and its board prints 3.6 to 6 V. RXD works at 3.3 V, as the board prints: ProtoSupplies, Last Minute Engineers and Envistia (permanent damage) ask for a divider from a 5 V board, 1K and 2K. Components101 and QuartzComponents wire it without a warning, and none says that it takes 5 V. Its board prints LEVEL:3.3V, so TXD is at that. EN goes to 3.3 V for the settings mode (ProtoSupplies, Envistia). About 30 mA while it looks for a phone",
-    "packageReference": "ProtoSupplies' page on the board gives 37 x 16 mm. What stands on it by its photo, the heights by eye"
+    "packageReference": "ProtoSupplies' page on the board gives 37 x 16 mm. What stands on it by its photo, the heights by eye. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up"
   },
   "reviews": [
     {

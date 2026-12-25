@@ -56,7 +56,7 @@
     "board": {
       "across": 29.2,
       "deep": 23,
-      "header": "angled",
+      "header": "upright",
       "holes": [
         { "x": 2.6, "y": 14, "across": 2.8, "ring": "metal" },
         { "x": 26.6, "y": 14, "across": 2.8, "ring": "metal" }
@@ -94,7 +94,7 @@
     "needsReference": "Its four inputs are high or low (both readings). Neither reading speaks of PWM on them, so none is asked for",
     "alsoReference": "SunFounder's drawing writes B-IA and B-IB with the letter I, and Robocraze's table AIA, AIB, BIA and BIB",
     "limitsReference": "2.5 to 12 V on every page: SunFounder, Robocraze, QuartzComponents, Robojax, Electronic Clinic and the sheet of its chip (elecrow.com/download/datasheet-l9110.pdf). 800 mA to each motor on all but Robojax, which gives 1 A. On feeding it from an Arduino's 5 V the pages disagree: Robojax does, Electronic Clinic advises against it. So that some want a supply of its own is all that is said. Its inputs take 2.5 to 5.5 V (Robojax)",
-    "packageReference": "Robocraze's page on the board gives 29.2 x 23 mm. What stands on it by SunFounder's photo, the heights by eye"
+    "packageReference": "Robocraze's page on the board gives 29.2 x 23 mm. What stands on it by SunFounder's photo, the heights by eye. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
   },
   "reviews": [
     {

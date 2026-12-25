@@ -19,7 +19,7 @@ import { ADAPTER_HEIGHT } from './adapter.ts';
 import { BOARD_THICK } from './board-look.ts';
 import { DEVICE_HEIGHT } from './device.ts';
 import { ESP32_HEADER } from './esp32.ts';
-import { archPoints, closest, limpPoints, limpReach, springPath, springPoints } from './metal.ts';
+import { archPoints, closest, limpPoints, limpReach, springPath, springPoints, sway } from './metal.ts';
 import { LEAD, moduleLift, pinPose, thingTop } from './module.ts';
 import { UNO_SOCKET_TOP } from './uno.ts';
 
@@ -64,6 +64,11 @@ const WIRE_GAP = WIRE.gap;
 // Lifted by this much or more, a wire is looked at again once all are clear (settle).
 const SETTLE = 1.5;
 const WIRE_MAX = WIRE.most;
+// How far to a side and how much higher a wire may go to get past others, and what a pitch to a side counts as in the
+// second (pass).
+const SIDES = [0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1, 3, -3, 4, -4];
+const RISES = Array.from({ length: 17 }, (_, i) => i / 2);
+const SIDEWAYS = 0.6;
 // A flat wire lies on the board; where it crosses another one, it goes over it in a little hump
 // this long on each side.
 const FLAT_Y = WIRE_RADIUS + 0.01;
@@ -116,6 +121,8 @@ export interface WireShape {
   // A wire to a board beside the breadboard, which bends in one smooth curve instead of arching
   // over the breadboard; for it, `h` is how much wider the curve is (springPoints).
   springy: boolean;
+  // How far to one side of the straight way such a wire is in its middle (pass).
+  side?: number;
   // A wire of a part's own: which way it leaves each end. It is limp, so for it `h` is how much it rises.
   limp?: [THREE.Vector3, THREE.Vector3];
   // Which way it turns once it is out of its first end, and how far its other end is bare, down in a hole or a terminal.
@@ -137,8 +144,7 @@ export const TABLE = BESIDE_Y - 0.6;
 const SOCKET_Y = BESIDE_Y + UNO_SOCKET_TOP;
 // An ESP32 board stands on the table on its pins. A wire's female end is drawn pushed down onto a
 // pin from above, over the leg it goes onto, and the wire leaves from the top of it. So it is
-// on a module whose pins stand up. Most modules have theirs sticking out towards the breadboard, and a female end
-// goes onto one from there.
+// on the header of a module.
 const pinSeat = (b: PlacedBoard, pin: number): number => TABLE + (b.package.type === 'MODULE' ? moduleLift(b.package) + pinPose(b.package, pin).y : ESP32_HEADER.seat);
 // How much such a wire rises where nothing is in its way, and how thick it is.
 const LIMP_RISE = 0.5;
@@ -230,7 +236,7 @@ export function linesOf(w: WireShape): { points: THREE.Vector3[]; radius: number
   if (w.limp) return [{ points: w.points, radius: LIMP_RADIUS }];
   const ends = [[w.a, w.pinA, w.maleA], [w.b, w.pinB, w.maleB]] as const;
   return [
-    { points: w.springy ? springPath(w.points) : w.points, radius: WIRE_RADIUS },
+    { points: w.springy ? springPath(w.points, w.side) : w.points, radius: WIRE_RADIUS },
     ...ends.flatMap(([at, pin, male]) => {
       const held = pin ?? (male && { root: male, out: UP });
       return [
@@ -525,7 +531,7 @@ export class WireRoutes {
     }
     // The shape of a springy wire takes long to find, and it comes back to the same heights.
     const known = this.sprung.get(w) ?? this.sprung.set(w, new Map()).get(w)!;
-    w.points = known.get(w.h) ?? known.set(w.h, springPoints(w.a, w.b, WIRE_TIP, w.h)).get(w.h)!;
+    w.points = sway(known.get(w.h) ?? known.set(w.h, springPoints(w.a, w.b, WIRE_TIP, w.h)).get(w.h)!, w.side ?? 0);
   }
 
   // Raises a wire a step, or widens its curve. False when it can go no higher.
@@ -630,6 +636,7 @@ export class WireRoutes {
       changed = moved;
     }
     this.settle(list, room, box, boxes);
+    this.pass(list, room, boxes);
     // The wires of a plug are all as high as the highest of them.
     for (const plug of this.plugs) {
       const mine = list.filter((w) => w.plug === plug);
@@ -656,6 +663,35 @@ export class WireRoutes {
         this.route(w);
         boxes.delete(w);
         if (h === top || clear()) break;
+      }
+    }
+  }
+
+  // Two wires that cross near their ends are both steep there: lifting one far over the other makes it stand much higher
+  // than those beside it, and may not get it clear at all. Each springy one that is lifted, or touches another, takes the
+  // way clear of all others that is closest to how it lies by itself: a little to one side, or a little higher, or both.
+  private pass(list: WireShape[], room: number, boxes: Map<WireShape, THREE.Box3>): void {
+    const box = (w: WireShape) => boxes.get(w) ?? boxes.set(w, new THREE.Box3().setFromPoints(w.points).expandByScalar(room / 2)).get(w)!;
+    const near = (w: WireShape, others: WireShape[]) => others.some((o) => box(w).intersectsBox(box(o)) && closest(w.points, o.points, room).gap < room);
+    for (let round = 0; round < 2; round++) {
+      for (const w of list.filter((x) => x.springy).sort((p, q) => q.h - q.least - (p.h - p.least))) {
+        const others = list.filter((o) => o !== w && !o.flat);
+        const touches = near(w, others);
+        const was = { h: w.h, side: w.side, under: w.under };
+        const cost = touches ? Infinity : w.h - w.least + Math.abs(w.side ?? 0) * SIDEWAYS;
+        if (cost < 0.5) continue;
+        const sides = SIDES.filter((s) => Math.abs(s) <= w.len / 5);
+        const ways = sides.flatMap((side) => RISES.map((h) => ({ side, h: w.least + h, cost: h + Math.abs(side) * SIDEWAYS }))).filter((x) => x.h <= WIRE_MAX && x.cost < cost).sort((p, q) => p.cost - q.cost);
+        const put = (way: typeof was) => {
+          Object.assign(w, way);
+          this.route(w);
+          boxes.delete(w);
+        };
+        const found = ways.some(({ h, side }) => {
+          put({ h, side, under: side ? this.obstacles : was.under });
+          return !near(w, others) && !this.hitsBody(w) && !this.hitsTall(w);
+        });
+        if (!found) put(was);
       }
     }
   }

@@ -56,7 +56,7 @@
       "across": 15,
       "deep": 19,
       "colour": "black",
-      "header": "angled",
+      "header": "upright",
       "holes": [
         { "x": 2.3, "y": 2.3, "across": 2.2, "ring": "metal" },
         { "x": 12.7, "y": 2.3, "across": 2.2, "ring": "metal" }
@@ -93,7 +93,7 @@
     "needsReference": "S is a digital output (both readings)",
     "alsoReference": "Other boards print OUT, DAT or Y at the signal, + or V at the supply and GND at the ground (OpenELAB, SunFounder, ProtoSupplies, Keyestudio)",
     "limitsReference": "3.3 to 5 V on every page about this board that gives a supply: Joy-IT and QuartzComponents 3.3 to 5 V, arduinomodules.info 2.7 to 5.5 V. S is at about 4.5 V with 5 V on it (arduinomodules.info), so on a 3.3 V board, power it from 3.3 V",
-    "packageReference": "No source read gives a size, and none was measured on a photo: about 15 x 19 mm, as the other small boards of its kind, the parts on it and their heights are estimated. Drawn with the receiver lying flat"
+    "packageReference": "No source read gives a size, and none was measured on a photo: about 15 x 19 mm, as the other small boards of its kind, the parts on it and their heights are estimated. Drawn with the receiver lying flat. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
   },
   "reviews": [
     {

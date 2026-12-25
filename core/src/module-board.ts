@@ -7,13 +7,11 @@ const BOARD_COLOURS = ['blue', 'green', 'red', 'black'] as const;
 const TONES = ['dark', 'metal', 'steel', 'white', 'milky', 'clear', 'blue', 'sky', 'orange', 'yellow', 'tan', 'grey', 'green', 'amber', 'brass', 'red'] as const;
 export type Tone = (typeof TONES)[number];
 
-// How its pins come out. `angled`: from a strip of plastic on the board, bent over to stick out past
-// its edge. `angled-under`: the same from under the board, on which only their solder shows.
-// `behind`: bent over like those, from under a second board that hangs under this one.
-// `upright`: straight up from a strip of plastic on the board, in from its edge. A wire goes onto one from
-// above. Where a real board has them under it they are drawn so too, for all of them to be in sight.
+// How its pins are drawn. `upright`: straight up from a strip of plastic on the board, at its edge. A wire goes
+// onto one from above. Most real boards have them bent over, past the edge or from under the board: they are drawn
+// standing up all the same, for all of them and the labels behind them to be in sight.
 // `none`: it has no such pins, only screw terminals, a socket or wires of its own.
-const PIN_WAYS = ['angled', 'angled-under', 'behind', 'upright', 'none'] as const;
+const PIN_WAYS = ['upright', 'none'] as const;
 export type PinWay = (typeof PIN_WAYS)[number];
 
 // What a pin is, where it is no pin of a header, onto which the female end of a jumper wire goes.
@@ -166,11 +164,9 @@ export interface ModuleBoard {
   holds?: ModuleThing[];
 }
 
-// How far a pin that is bent over sticks out past the board's edge.
-export const PINS_OUT = 6;
-// How far in from the edge the pins that stand up on a board are: with room for their labels in front of them, where
-// the pins don't hide those, unless none are drawn.
-export const pinsIn = (board: ModuleBoard): number => (board.hidden ? 1.8 : 3);
+// How far in from the edge the pins that stand up on a board are: their plastic goes nearly up to it, and their labels
+// are behind them.
+export const PINS_IN = 1.5;
 // How far past the near edge the contacts at the ends of its own wires lie, and how much of a wire with a
 // bare end is seen there before it goes on to its place.
 export const WIRES_OUT = 16;
@@ -194,11 +190,8 @@ export function thingBox(t: ModuleThing): { x0: number; x1: number; y0: number; 
   return { x0: t.x - t.across / 2, x1: t.x + t.across / 2, y0, y1 };
 }
 
-// How far a module reaches past its board's far edge, and past the one its pins are at.
-export function overhang(board: ModuleBoard): { far: number; near: number } {
-  const far = Math.max(0, ...(board.holds ?? []).map((t) => -thingBox(t).y0));
-  return { far, near: board.header === 'upright' || board.header === 'none' ? 0 : PINS_OUT };
-}
+// How far a module reaches past its board's far edge.
+export const overhang = (board: ModuleBoard): number => Math.max(0, ...(board.holds ?? []).map((t) => -thingBox(t).y0));
 
 // Where each pin of a module is that has more than a header, by its number: x and y as on its board, where
 // a wire meets it, and which way out it points. And the room the module needs past its board's edges.
@@ -220,11 +213,10 @@ export interface Spots {
 // a pin with no place of its own is left out, which boardProblem tells.
 export function spotsOf(board: ModuleBoard, pins: readonly { number: number; name: string; end?: PinEnd; leave?: string }[]): Spots | undefined {
   if (board.row === undefined && pins.every((p) => !p.end)) return undefined;
-  const { across, deep, header } = board;
-  const { far, near } = overhang(board);
-  const out: Spots = { pins: {}, room: { near, far, left: 0, right: 0 } };
+  const { across, deep } = board;
+  const out: Spots = { pins: {}, room: { near: 0, far: overhang(board), left: 0, right: 0 } };
   const row = (of: typeof pins, middle: number, y: number) => of.forEach((p, i) => (out.pins[p.number] = { name: p.name, x: middle + (i - (of.length - 1) / 2) * PITCH, y, out: 'near', ...(p.end ? { end: p.end } : {}), ...(p.leave === 'jumper' ? { cap: true as const } : {}) }));
-  row(pins.filter((p) => !p.end), board.row ?? across / 2, header === 'upright' ? deep - pinsIn(board) : deep);
+  row(pins.filter((p) => !p.end), board.row ?? across / 2, deep - PINS_IN);
   const loose = pins.filter((p) => isLoose(p.end));
   if (loose.length) {
     const reach = loose.some((p) => p.end === 'female') ? WIRES_OUT : loose.some((p) => p.end === 'plug') ? PLUG_OUT : STUB;
@@ -255,9 +247,6 @@ export function spotsOf(board: ModuleBoard, pins: readonly { number: number; nam
   }
   return out;
 }
-
-// The second board that hangs under a module's own, from which its pins come where they do so `behind`.
-export const backBoard = (board: ModuleBoard): ModuleThing | undefined => board.holds?.find((t) => t.shape === 'board' && t.under);
 
 // What is wrong with a module's board as its entry describes it.
 export function boardProblem(board: ModuleBoard | undefined, pins: number, named: readonly { number: number; name: string; end?: PinEnd }[] = []): string | undefined {
@@ -290,6 +279,5 @@ export function boardProblem(board: ModuleBoard | undefined, pins: number, named
   }
   const held = (board.holds ?? []).flatMap((t) => t.pins ?? []);
   for (const p of named) if (Object.values(HELD).some((h) => h.end === p.end) && held.filter((n) => n === p.name).length !== 1) return `pin ${p.name} is in one block of its board`;
-  if (board.header === 'behind' && !backBoard(board)) return 'pins that come from behind a board need a second one there';
   return undefined;
 }

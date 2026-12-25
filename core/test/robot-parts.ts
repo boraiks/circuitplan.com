@@ -45,7 +45,7 @@ export const DRIVER = dummy('TEST-DRIVER', 'Test motor driver', {
   package: {
     type: 'MODULE', pins: 13,
     board: {
-      across: 43, deep: 43, colour: 'red', header: 'angled', row: 32,
+      across: 43, deep: 43, colour: 'red', header: 'upright', row: 32,
       holes: [[3, 3], [40, 3], [3, 40], [40, 40]].map(([x, y]) => ({ x, y, across: 3, ring: 'metal' as const })),
       holds: [
         { shape: 'terminals', x: 4, y: 21, across: 7.6, deep: 10.2, high: 10, tone: 'blue', faces: 'left', pins: ['OUT1', 'OUT2'] },
@@ -96,7 +96,7 @@ export const STEPPER_BOARD = dummy('TEST-STEPPER-BOARD', 'Test stepper board', {
   package: {
     type: 'MODULE', pins: 11,
     board: {
-      across: 35, deep: 32, colour: 'green', header: 'angled',
+      across: 35, deep: 32, colour: 'green', header: 'upright',
       holds: [
         { shape: 'socket', x: 17.5, y: 4, across: 15, deep: 6, high: 7, faces: 'far', pins: ['A', 'B', 'C', 'D', 'COM'] },
         { shape: 'chip', x: 17.5, y: 15, across: 20, deep: 7, high: 4, legs: 16 },

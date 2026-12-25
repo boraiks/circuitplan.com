@@ -49,7 +49,7 @@
       "across": 36,
       "deep": 80,
       "colour": "green",
-      "header": "behind",
+      "header": "upright",
       "row": 10.6,
       "hidden": true,
       "holes": [
@@ -88,7 +88,7 @@
     "pinoutReference": "GND = ground, VCC = supply, SDA = data, SCL = clock. The labels are on the adapter, on the side with its parts; the LCD itself has none for these four. LED, POWER, A0, A1 and A2, also printed on the adapter, are not pins to wire here. The 16 pins between the adapter and the LCD have no names",
     "needsReference": "SDA and SCL are all it needs besides power. Its address is 0x27 or 0x3F by the version of its chip (both readings)",
     "limitsReference": "Every page read allows 5 V. ProtoSupplies gives 2.5 to 6 V for the adapter and says it also works at 3.3 V, Keyestudio 5 V alone, and so do Robocraze and Last Minute Engineers. They do not agree on the least, so only the most is given. SDA and SCL are pulled up to VCC on the adapter (ProtoSupplies' own schematic of it, in the first reading alone), so on a 3.3 V board they must not be at 5 V. ProtoSupplies says only some LCDs work at 3.3 V. The address is 0x27 or 0x3F by the version of its chip, so none is said",
-    "packageReference": "ProtoSupplies' page on the adapter gives 42 x 19 mm. No source read gives the size of the LCD: about 36 x 80 mm, the parts on both and their heights are estimated. The pins stick out at the end of the LCD where the adapter has them"
+    "packageReference": "ProtoSupplies' page on the adapter gives 42 x 19 mm. No source read gives the size of the LCD: about 36 x 80 mm, the parts on both and their heights are estimated. On the real one the pins stick out from the adapter behind the LCD, at that end of it: here they are drawn standing up on the LCD's own board"
   },
   "reviews": [
     {
