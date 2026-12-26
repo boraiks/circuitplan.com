@@ -23,7 +23,7 @@ import { lens, lyingLed, moduleChip, powerChip, radioBoard, slotSensor, slottedB
 import { gearMotor, heatsink, holderBox, jumperCap, PLUG_LONG, pinColumns, plugBody, plugSocket, screwTerminals, SERVO_PLUG, servoBody, stepperBody, STRIP_HIGH } from './robotics.ts';
 import type { HousingMaterial, LegMaterial } from './legs.ts';
 import { wire } from './metal.ts';
-import { BOARD_FACE, leadColour, TONE, toneOf } from './module-colours.ts';
+import { BATTERY, BOARD_FACE, leadColour, TONE, toneOf } from './module-colours.ts';
 
 const MM = 1 / 2.54;
 const PLASTIC = 0x111214;
@@ -598,9 +598,12 @@ export function buildModule(
       case 'stepper':
         thing.add(stepperBody(kit, r, h, of, { shaft: tone('brass'), cover: tone('blue'), dent: tone('steel') }));
         break;
-      case 'holder':
-        thing.add(holderBox(kit, w, h, d, t.count!, of, tone('metal'), tone('steel'), tone('grey'), t.block));
+      case 'holder': {
+        const plastic = mat(hex(BATTERY.holder), { roughness: 0.7 });
+        const ribs = BATTERY.ribs === BATTERY.holder ? plastic : mat(hex(BATTERY.ribs), { roughness: 0.7 });
+        thing.add(holderBox(kit, w, h, d, t.count!, { plastic, ribs, metal: tone('metal'), steel: tone('steel'), print: mat(hex(BATTERY.print), { roughness: 0.7 }) }, t.block));
         break;
+      }
       case 'cell':
         coinCell(kit, r, h, { plastic: tone('dark'), steel: tone('metal'), clip: tone('steel'), print: '#6d7278' }, materials).forEach((m) => thing.add(m));
         break;

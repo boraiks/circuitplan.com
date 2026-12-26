@@ -3,7 +3,8 @@
 
 import { thingBox } from '../../../core/src/module-board.ts';
 import type { KitItem } from '../../../core/src/steps.ts';
-import { BOARD_FACE, TONE, toneOf } from '../scene/module-colours.ts';
+import { holderEntry } from '../../../core/src/table.ts';
+import { BATTERY, BOARD_FACE, TONE, toneOf } from '../scene/module-colours.ts';
 
 const BAND: Record<string, string> = {
   black: '#1b1b1b', brown: '#7a4a1e', red: '#d22f27', orange: '#f28c28', yellow: '#f5d327', green: '#3c9a3c',
@@ -12,7 +13,15 @@ const BAND: Record<string, string> = {
 const WIRE: Record<string, string> = { red: '#d93b3b', black: 'var(--wire-black)', blue: '#2f6fd6', other: '#1d9e75' };
 const LED: Record<string, string> = { red: '#e0302a', green: '#3c9a3c', yellow: '#f0c419', blue: '#2f63c9', white: '#f4f4f0' };
 
-export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'bands' | 'colour' | 'pack' | 'board'> & { label?: string }; size?: number }) {
+// What the 3D model of a battery is, by the voltage it is listed with.
+function holderOf(label = ''): { count: number; block: boolean } {
+  const value = /[\d.]+ V\b/.exec(label)?.[0];
+  const [holder] = holderEntry({ ref: 'BT1', kind: 'battery', value }).package.board!.holds!;
+  return { count: holder.count!, block: holder.block ?? false };
+}
+
+// `tint`: the colour of a wire that can have any, as the board shows it.
+export function PartIcon({ item, size = 56, tint }: { item: Pick<KitItem, 'kind' | 'bands' | 'colour' | 'pack' | 'board'> & { label?: string }; size?: number; tint?: string }) {
   const s = { fill: 'none', stroke: 'var(--text)', strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   const body = (() => {
     switch (item.kind) {
@@ -326,16 +335,38 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
           </>
         );
       }
-      case 'battery':
+      case 'battery': {
+        // In the colours of its 3D model (scene/robotics.ts): dark, gold at its plus end.
+        const { count, block } = holderOf(item.label);
         // A 9 V battery: its two snaps on top, the small round one plus.
+        if (block) {
+          return (
+            <>
+              <rect x={24} y={5} width={6} height={5} rx={1.5} {...s} fill={TONE.metal} />
+              <path d="M35 5H41L42.5 7.5L41 10H35L33.5 7.5Z" {...s} fill={TONE.metal} />
+              <rect x={20} y={10} width={24} height={32} rx={2} fill={BATTERY.sleeve} />
+              <path d="M20 20V12a2 2 0 0 1 2-2H42a2 2 0 0 1 2 2V20Z" fill={BATTERY.band} />
+              <path d="M24.8 15.2H29.2M27 13V17.4M35.8 15.2H40.2" stroke={BATTERY.sleeve} strokeWidth={1.4} />
+              <rect x={20} y={10} width={24} height={32} rx={2} {...s} />
+            </>
+          );
+        }
+        // An open holder from above, each cell the other way round from the one before it.
+        const wide = count * 9.4 + 3;
         return (
           <>
-            <rect x={20} y={10} width={24} height={32} rx={2} {...s} fill="#2b2d30" />
-            <rect x={20.8} y={22} width={22.4} height={9} fill="#d9a12b" />
-            <rect x={24} y={5} width={6} height={5} rx={1.5} {...s} fill="#c3c7cc" />
-            <path d="M35 5H41L42.5 7.5L41 10H35L33.5 7.5Z" {...s} fill="#c3c7cc" />
+            <rect x={32 - wide / 2} y={3} width={wide} height={38} rx={1.5} {...s} fill={BATTERY.holder} stroke="var(--chip-edge)" />
+            {Array.from({ length: count }, (_, i) => (
+              <g key={i} transform={`translate(${32 + (i - (count - 1) / 2) * 9.4} 22)${i % 2 ? ' rotate(180)' : ''}`}>
+                <rect x={-1.7} y={-16.4} width={3.4} height={3} fill={TONE.metal} />
+                <rect x={-3.9} y={-14.6} width={7.8} height={30.4} rx={0.8} fill={BATTERY.sleeve} />
+                <path d="M-3.9 -5.6V-13.8a.8 .8 0 0 1 .8 -.8H3.1a.8 .8 0 0 1 .8 .8V-5.6Z" fill={BATTERY.band} />
+                <path d="M-2.1 -10.1H2.1M0 -12.2V-8" stroke={BATTERY.sleeve} strokeWidth={1.3} />
+              </g>
+            ))}
           </>
         );
+      }
       case 'lamp':
         // A small clear bulb on two wire legs, its filament inside.
         return (
@@ -489,7 +520,7 @@ export function PartIcon({ item, size = 56 }: { item: Pick<KitItem, 'kind' | 'ba
           </>
         );
       case 'wire': {
-        const c = WIRE[item.colour ?? 'other'] ?? WIRE.other;
+        const c = (item.colour === 'other' && tint) || (WIRE[item.colour ?? 'other'] ?? WIRE.other);
         // A jumper wire arches; a flat wire is bent square, to lie on the board.
         const flat = item.label?.startsWith('Flat');
         const d = flat ? 'M12 32V20H52V32' : 'M12 30C12 6 52 6 52 30';

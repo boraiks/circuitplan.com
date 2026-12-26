@@ -22,7 +22,7 @@ const CHANNEL = '#f1efe9';
 const HOLE = { small: '#a8a49c', large: '#b0aca4' };
 
 // The line nearest the board's edge: the first one at the top, the last one at the bottom.
-export const edgesOf = (o: RailOrder): { top: Colour; bottom: Colour } => ({
+const edgesOf = (o: RailOrder): { top: Colour; bottom: Colour } => ({
   top: o.top.split('-')[0] as Colour,
   bottom: o.bottom.split('-')[1] as Colour,
 });
@@ -182,7 +182,7 @@ export function RailPicker({ chosen, onChoose, nudge = 0 }: { chosen: Partial<Bo
   return (
     <fieldset className="rails-pick" data-nudged={nudged ? '' : undefined}>
       <legend>How is your board marked?</legend>
-      <p>Hold it so that its numbers grow from left to right.</p>
+      <p>Hold it with its numbers growing from left to right.</p>
       <div className="rails-board">
         <Board edges={edges} lettering={letters} />
         <div className="edges">

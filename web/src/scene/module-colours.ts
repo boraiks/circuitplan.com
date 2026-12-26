@@ -21,7 +21,7 @@ export const TONE: Record<Tone, string> = {
   blue: '#2a66c6',
   sky: '#4a9be0',
   orange: '#ee8420',
-  yellow: '#efc41f',
+  yellow: '#e3b22c',
   tan: '#b59a6c',
   grey: '#5a6068',
   green: '#23935f',
@@ -29,6 +29,9 @@ export const TONE: Record<Tone, string> = {
   brass: '#cfa347',
   red: '#e0423b',
 };
+// A battery and the holder it lies in, in 3D and in the small picture: the holder with its ribs and the signs moulded in it,
+// the sleeve of a cell and the band at its plus end.
+export const BATTERY = { holder: '#686e75', ribs: '#686e75', print: '#c9cdd2', sleeve: '#34373c', band: '#c8993c' };
 const USUAL: Partial<Record<ModuleThing['shape'], Tone>> = { terminals: 'blue', socket: 'white', columns: 'yellow', servo: 'blue', gearmotor: 'yellow', stepper: 'metal', can: 'metal', mic: 'metal', basket: 'metal', dome: 'milky', fork: 'dark', radio: 'green', crystal: 'metal', shaft: 'metal' };
 // The colour of a wire of a part's own, by its name. One known by no colour is grey: a motor's two wires can
 // have any.

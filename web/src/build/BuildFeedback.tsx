@@ -17,7 +17,7 @@ import { copyText } from '../read/clipboard.ts';
 import { rowsDown } from './RailPicker.tsx';
 import { linkTo } from '../route.ts';
 
-const KINDS = ['A part goes in the wrong holes', 'A wire is wrong or missing', 'It read my schematic wrong', 'Something else'] as const;
+const KINDS = ['A part in the wrong holes', 'A wrong or missing wire', 'Schematic read wrong', 'Something else'] as const;
 const MAX = 1000;
 // GitHub turns away addresses much longer than this. A longer report is copied instead.
 const LONGEST_ISSUE = 7000;
@@ -80,10 +80,10 @@ export function BuildFeedback({ circuit, shared = false, lettering }: { circuit:
       <div className="feedback" role="status">
         {built > 0 && (
           <p className="feedback-thanks">
-            Counted on the community page: {built === 1 ? 'you are the first to build it' : `${built} people have built it`}.
+            {built === 1 ? 'You are the first to build it' : `${built} people have built it`}.
           </p>
         )}
-        <p className="feedback-thanks">Good to hear. A star on GitHub helps other students find it.</p>
+        <p className="feedback-thanks">A star on GitHub helps other students find it.</p>
         <GitHubStar />
       </div>
     );
@@ -119,22 +119,22 @@ export function BuildFeedback({ circuit, shared = false, lettering }: { circuit:
             }}
           />
         </label>
-        <div className="detail">The report has a link to this circuit. GitHub issues are public, so leave out names and other personal details.</div>
+        <div className="detail">It is public and links to this circuit. Leave out personal details.</div>
         <div className="snap-actions">
           {ready && !tooLong ? (
             <a className="btn next" href={issue} {...TO_GITHUB}>
-              Open on GitHub
+              Open GitHub
             </a>
           ) : (
             <button className="btn next" disabled>
-              Open on GitHub
+              Open GitHub
             </button>
           )}
           <button className="btn" onClick={copy} disabled={!ready}>
             {copied ? 'Copied' : 'Copy report'}
           </button>
         </div>
-        {ready && tooLong && <div className="detail">This circuit is too big for a GitHub link. Copy the report and paste it into a new issue.</div>}
+        {ready && tooLong && <div className="detail">This circuit is too big for a link. Paste the report into a new issue.</div>}
         {showText && <textarea className="paste-box" readOnly rows={6} value={report} onFocus={(e) => e.target.select()} aria-label="Your report" />}
       </div>
     );
@@ -147,7 +147,7 @@ export function BuildFeedback({ circuit, shared = false, lettering }: { circuit:
         It works
       </button>
       <button className="btn small" onClick={() => setAnswer('wrong')}>
-        Something was wrong
+        Didn't work
       </button>
     </div>
   );

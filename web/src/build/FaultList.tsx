@@ -41,7 +41,7 @@ export function FaultList({ title, checks, checked, onCheck, pointed, onPoint }:
       </div>
       {checks.every((c) => checked[c.text]) && (
         <p className="faults-done" role="status">
-          Still wrong? Use "Something was wrong" below.
+          Still wrong? Press "Didn't work" below.
         </p>
       )}
     </details>

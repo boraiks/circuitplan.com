@@ -5,7 +5,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { compact } from './compact.ts';
 import type { ModelKit } from './kit.ts';
+import { BATTERY, TONE } from './module-colours.ts';
 
 type Add = (geo: THREE.BufferGeometry, of: THREE.Material, x?: number, y?: number, z?: number) => THREE.Mesh;
 function group(kit: ModelKit): { g: THREE.Group; add: Add; box: (w: number, h: number, d: number, r?: number) => THREE.BufferGeometry; round: (r: number, h: number, sides?: number) => THREE.BufferGeometry } {
@@ -278,6 +280,13 @@ export function stepperBody(kit: ModelKit, r: number, h: number, of: THREE.Mater
 const WALL = 0.35;
 const FLOOR = 0.35;
 const cellAt = (w: number, count: number, i: number): number => ((i + 0.5) / count - 0.5) * (w - WALL);
+// An AA cell, 14.5 mm thick and 50.5 mm long with the nub at its plus end. It lies as high as the holder's top.
+const CELL = { r: 7.25 / 2.54, long: 50.5 / 2.54, nub: 0.47 };
+const middleOf = (h: number): number => h - CELL.r;
+// How far the plate at a cell's plus end stands off its wall, and what its dimple adds: there the nub touches, and the
+// spring at the other end is pressed a little shorter.
+const SEAT = 0.42;
+const PLATE = { half: 0.98, thick: 0.1, dimple: 0.21 };
 
 // The spring a cell is pressed against: a round wire wound into a cone, wide where it sits on its plate at y = 0 and
 // narrow at the cell. Its first and last turn lie flat, and both its ends are closed.
@@ -299,7 +308,7 @@ function spring(kit: ModelKit): THREE.BufferGeometry {
 
 // An open battery holder, empty: a tray with a rib between two cells, higher at its ends, a spring on a plate at
 // one end of each and a plate with a dimple at the other. Or, for a flat block battery, one with both contacts at its far end.
-export function holderBox(kit: ModelKit, w: number, h: number, d: number, count: number, of: THREE.Material, metal: THREE.Material, steel: THREE.Material, print: THREE.Material, block = false): THREE.Group {
+export function holderBox(kit: ModelKit, w: number, h: number, d: number, count: number, { plastic: of, ribs, metal, steel, print }: Record<'plastic' | 'ribs' | 'metal' | 'steel' | 'print', THREE.Material>, block = false): THREE.Group {
   const { g, add, box } = group(kit);
   add(box(w, FLOOR, d, 0.09), of, 0, FLOOR / 2, 0);
   const [ends, sides] = [h * 0.8, h * (block ? 0.62 : 0.5)];
@@ -316,21 +325,33 @@ export function holderBox(kit: ModelKit, w: number, h: number, d: number, count:
     signs(kit, add, print, [[-2.5, 1], [2.5, -1]].map(([x, sign]) => ({ x, sign, z: WALL + 2.4 - d / 2 })));
     return g;
   }
-  for (let i = 1; i < count; i++) add(box(0.22, h * 0.3, d - WALL), of, (i / count - 0.5) * (w - WALL), h * 0.15, 0);
+  const [middle, holder] = [middleOf(h), of];
+  // A rib between two cells, and two cradles across that they lie in.
+  for (let i = 1; i < count; i++) add(box(0.28, h * 0.56, d - WALL), ribs, (i / count - 0.5) * (w - WALL), h * 0.28, 0);
+  const [inside, high] = [(w - WALL) / count, h * 0.34];
+  const cradle = new THREE.Shape();
+  const [open, dip] = [CELL.r + 0.08, middle - high];
+  const from = Math.asin(dip / open);
+  cradle.moveTo(-inside / 2, FLOOR / 2).lineTo(-inside / 2, high);
+  cradle.absarc(0, middle, open, Math.PI + from, 2 * Math.PI - from, false);
+  cradle.lineTo(inside / 2, high).lineTo(inside / 2, FLOOR / 2);
+  const saddle = drawnOut(kit, cradle, 0.5, 8);
+  for (let i = 0; i < count; i++) for (const s of [-1, 1]) add(saddle, ribs, cellAt(w, count, i), 0, s * d * 0.15 - 0.25);
   const coil = spring(kit);
-  const [half, r, thick] = [0.98, 0.24, 0.1];
+  const [{ half, thick }, r] = [PLATE, 0.24];
   const face = new THREE.Shape();
   for (const [x, y, from] of [[1, -1, -0.5], [1, 1, 0], [-1, 1, 0.5], [-1, -1, 1]]) face.absarc(x * (half - r), y * (half - r), r, from * Math.PI, (from + 0.5) * Math.PI, false);
   face.closePath();
   const plate = drawnOut(kit, face, thick, 6, 0.03);
-  const dimple = turned(kit, [[0.5, 0], [0.47, 0.04], [0.38, 0.13], [0.24, 0.19], [0, 0.21]], 28);
-  const middle = h * 0.44;
+  const dimple = turned(kit, [[0.5, 0], [0.47, 0.04], [0.38, 0.13], [0.24, 0.19], [0, PLATE.dimple]], 28);
+  const seat = kit.track(new THREE.BoxGeometry(2.6, middle + half + 0.2, SEAT + 0.1));
   for (let i = 0; i < count; i++) {
     const turn = i % 2 ? -1 : 1;
     const x = cellAt(w, count, i);
     // Each contact is drawn standing on its wall, and faces the cell.
     for (const [side, on, of] of [[turn, coil, metal], [-turn, dimple, steel]] as const) {
-      const wall = side * (d / 2 - WALL);
+      const wall = side * (d / 2 - WALL - (on === dimple ? SEAT : 0));
+      if (on === dimple) add(seat, holder, x, (middle + half + 0.2) / 2, wall + (side * (SEAT + 0.1)) / 2);
       add(plate, steel, x, middle, side > 0 ? wall - thick : wall);
       add(on, of, x, middle, wall - side * (thick - 0.01)).rotation.x = (-side * Math.PI) / 2;
     }
@@ -348,28 +369,52 @@ function signs(kit: ModelKit, add: Add, of: THREE.Material, at: { x: number; z: 
   }
 }
 
-// The cells that go into it, their plus ends brass. Or the block, its contacts at the far end.
-export function holderCells(kit: ModelKit, w: number, h: number, d: number, count: number, { body, plus }: { body: THREE.Material; plus: THREE.Material }, block = false): THREE.Group {
+// The batteries that go into it, each a bare steel can in a dark sleeve with a gold band at its plus end. Or the one
+// block, its contacts at the far end. Those of one material are one shape.
+export type PaintOf = (color: number, shine: THREE.MeshStandardMaterialParameters) => THREE.Material;
+export function holderCells(kit: ModelKit, w: number, h: number, d: number, count: number, paint: PaintOf, block = false): THREE.Group {
   const { g, add, box } = group(kit);
+  const of = (colour: string, shine: THREE.MeshStandardMaterialParameters) => paint(new THREE.Color(colour).getHex(), shine);
+  const [sleeve, band, steel] = [of(BATTERY.sleeve, { roughness: 0.55 }), of(BATTERY.band, { metalness: 0.35, roughness: 0.45 }), of(TONE.metal, { metalness: 0.35, roughness: 0.4 })];
   if (block) {
-    const [wide, high, long] = [w - 2 * WALL - 0.2, h - FLOOR - 0.45, d - 2 * WALL - 1.1];
-    const y = FLOOR + high / 2;
-    const front = long * 0.3;
-    add(box(wide, high, long - front, 0.2), body, 0, y, front / 2 + 0.3);
-    add(box(wide, high, front, 0.2), plus, 0, y, (front - long) / 2 + 0.3);
-    for (const [s, r] of [[-1, 0.95], [1, 1.2]]) add(turned(kit, [[r, 0], [r, 0.6], [0, 0.6]], 24), plus, s * 2.5, h * 0.46, 0.35 - long / 2).rotation.x = -Math.PI / 2;
+    const [wide, high, long] = [26.5 / 2.54, 17.5 / 2.54, d - 2 * WALL - 1.1];
+    const [y, far] = [FLOOR + high / 2, 0.3 - long / 2];
+    const [rim, pale] = [0.3, long * 0.24];
+    add(box(wide - 0.16, high - 0.16, long - 0.1, 0.16), steel, 0, y, 0.3);
+    add(box(wide, high, long - rim - pale - 0.2, 0.16), sleeve, 0, y, far + (long + rim + pale - 0.2) / 2);
+    add(box(wide, high, pale + 0.3, 0.16), band, 0, y, far + rim + (pale + 0.3) / 2);
+    for (const [s, r] of [[-1, 0.95], [1, 1.2]]) add(turned(kit, [[r, 0], [r, 0.6], [0, 0.6]], 24), steel, s * 2.5, h * 0.46, far + 0.06).rotation.x = -Math.PI / 2;
+    marks(kit, add, sleeve, [[-2.5, 1], [2.5, -1]].map(([x, sign]) => ({ x, sign, z: far + rim + pale * 0.55 })), FLOOR + high + 0.004, 1.5);
+    compact(kit, g);
     return g;
   }
-  const [r, long] = [Math.min((w / count) * 0.47, h * 0.48), d - 2 * WALL - 0.9];
-  const top = long * 0.28;
-  const sleeve = turned(kit, [[0, 0], [r - 0.12, 0], [r, 0.12], [r, long - top]], 36);
-  const cap = turned(kit, [[r, long - top], [r, long - 0.14], [r - 0.14, long], [r * 0.36, long], [r * 0.36, long + 0.36], [r * 0.36 - 0.06, long + 0.42], [0, long + 0.42]], 36);
+  const { r, nub } = CELL;
+  const long = CELL.long - nub;
+  // From its minus end up: where the sleeve starts, the band, and where that ends.
+  const [low, pale, top] = [0.3, long * 0.78, long - 0.4];
+  const [can, pin] = [r - 0.1, 2.75 / 2.54];
+  const under = turned(kit, [[0, 0], [can - 0.14, 0], [can, 0.12], [can, low + 0.05]], 36);
+  const over = turned(kit, [[can, top - 0.05], [can, long - 0.16], [can - 0.16, long], [pin, long], [pin, long + nub - 0.08], [pin - 0.08, long + nub], [0, long + nub]], 36);
+  const around = turned(kit, [[can - 0.02, low], [r, low + 0.06], [r, pale]], 36);
+  const ring = turned(kit, [[r, pale], [r, top - 0.06], [can - 0.02, top]], 36);
+  // Its nub at the dimple of its plate.
+  const tip = d / 2 - WALL - SEAT - PLATE.thick - PLATE.dimple;
   for (let i = 0; i < count; i++) {
     const turn = i % 2 ? -1 : 1;
-    for (const [geo, of] of [[sleeve, body], [cap, plus]] as const) {
-      const cell = add(geo, of, cellAt(w, count, i), FLOOR + r, (turn * long) / 2);
-      cell.rotation.x = (-turn * Math.PI) / 2;
-    }
+    const x = cellAt(w, count, i);
+    const at = (up: number) => -turn * (tip - CELL.long + up);
+    for (const [geo, of] of [[under, steel], [around, sleeve], [ring, band], [over, steel]] as const) add(geo, of, x, middleOf(h), at(0)).rotation.x = (-turn * Math.PI) / 2;
+    marks(kit, add, sleeve, [{ x, z: at((pale + top) / 2), sign: 1 }], h, 1.7);
   }
+  compact(kit, g);
   return g;
+}
+
+// The plus and minus on a battery, lying on its top.
+function marks(kit: ModelKit, add: Add, of: THREE.Material, at: { x: number; z: number; sign: number }[], y: number, size: number): void {
+  const bar = kit.track(new THREE.BoxGeometry(size, 0.26, size * 0.22));
+  for (const { x, z, sign } of at) {
+    add(bar, of, x, y - 0.1, z);
+    if (sign > 0) add(bar, of, x, y - 0.1, z).rotation.y = Math.PI / 2;
+  }
 }

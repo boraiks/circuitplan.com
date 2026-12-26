@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { namesOf } from '../../../core/src/called.ts';
+import { electricalChecks } from '../../../core/src/checks.ts';
 import type { Circuit } from '../../../core/src/circuit.ts';
 import type { FaultCheck } from '../../../core/src/faults.ts';
 import type { Placement, WireStyle } from '../../../core/src/place.ts';
 import { buildSteps } from '../../../core/src/steps.ts';
 import type { BuildStep } from '../../../core/src/steps.ts';
+import { keptColours, wireColours } from '../connect/wire-colours.ts';
 import { layOutAside } from './aside.ts';
 import { BuildFeedback } from './BuildFeedback.tsx';
 import { askFor, catalog } from '../data.ts';
@@ -20,6 +22,7 @@ import { FINISH_MS } from '../scene/finish.ts';
 import { has3D } from '../scene/has3d.ts';
 import { SLIDE_MS } from '../scene/motion.ts';
 import type { BoardLook } from './RailPicker.tsx';
+import { savePng } from '../savePng.ts';
 import { ShareButton } from '../ShareButton.tsx';
 import { StepCard } from './StepCard.tsx';
 import { counted } from '../usage.ts';
@@ -154,7 +157,7 @@ function useAside(circuit: Circuit, wires: WireStyle, wanted: boolean, keep: (ma
 // Laying the circuit out can take many seconds on a crowded board, and it can still fail for a
 // circuit the Check screen let through (a board too small, say). Meanwhile Build says it is on
 // it, and the student can go back; if it fails, Build says so instead of breaking.
-export function BuildScreen({ circuit, from, shared, connected, onBack, onNew }: { circuit: Circuit; from: string; shared: boolean; connected: boolean; onBack: () => void; onNew: () => void }) {
+export function BuildScreen({ circuit, from, shared, connected, moved, onBack, onNew }: { circuit: Circuit; from: string; shared: boolean; connected: boolean; moved?: string[]; onBack: () => void; onNew: (toConnect: boolean) => void }) {
   // The wires the student has, jumper wires unless they have said so: the board is laid out
   // again when they change them.
   const [wires, setWires] = useState<WireStyle>(keptWires);
@@ -177,7 +180,7 @@ export function BuildScreen({ circuit, from, shared, connected, onBack, onNew }:
   const laid = shown === 'flat' ? fit : shown === 'jumper' ? jumper : undefined;
   if (!laid || laid.kind === 'checking') return <Waiting from={from} onBack={onBack} />;
   if (laid.kind === 'no') return <NoBoard laid={laid} from={from} onBack={onBack} />;
-  return <BuildBoard circuit={circuit} shared={shared} connected={connected} placement={laid.prepared.placement} steps={laid.prepared.steps} wires={shown ?? 'jumper'} onWires={chooseWires} flat={fit} onNew={onNew} />;
+  return <BuildBoard circuit={circuit} shared={shared} connected={connected} moved={moved} placement={laid.prepared.placement} steps={laid.prepared.steps} wires={shown ?? 'jumper'} onWires={chooseWires} flat={fit} onLeave={onBack} onNew={onNew} />;
 }
 
 // Why there is no board, told by whose it is (prepare.ts). A circuit that does not go on the
@@ -188,7 +191,7 @@ function NoBoard({ laid, from, onBack }: { laid: Extract<Laid, { kind: 'no' }>; 
   useEffect(() => {
     if (ours) console.error(`CircuitPlan could not show a board: ${laid.reason}`);
   }, [ours, laid.reason]);
-  const title = ours ? 'Something went wrong on our side' : laid.code === 'NO_ROOM' || laid.code === 'NO_FLAT' ? "This circuit doesn't fit on the breadboard" : "This circuit can't be laid out";
+  const title = ours ? 'Our mistake' : laid.code === 'NO_ROOM' || laid.code === 'NO_FLAT' ? "It doesn't fit the breadboard" : "It can't be laid out";
   // On a phone the board's row is at most 55vh high: the panel grows with its text instead, so
   // that a long message or the opened details never spill out of it.
   return (
@@ -197,10 +200,10 @@ function NoBoard({ laid, from, onBack }: { laid: Extract<Laid, { kind: 'no' }>; 
         <h1 className="title">{title}</h1>
         {ours ? (
           <>
-            <div className="detail">This is a mistake in CircuitPlan, not in your circuit. We made a board for it, but the board failed our own check, so we don't show it.</div>
+            <div className="detail">This is a mistake in CircuitPlan, not in your circuit.</div>
             {/* snap-note: its link in the text's own colour, as on the Snap screen. */}
             <div className="detail snap-note">
-              Go back and try again: the same circuit with a small change may work. If it keeps happening,{' '}
+              Go back and make a small change, or{' '}
               <a href={`${SOURCE_URL}/issues`} {...TO_GITHUB}>
                 report the problem
               </a>
@@ -251,10 +254,16 @@ function Waiting({ from, onBack }: { from: string; onBack: () => void }) {
   );
 }
 
-function BuildBoard({ circuit, shared, connected, placement, steps: laid, wires, onWires, flat, onNew }: { circuit: Circuit; shared: boolean; connected: boolean; placement: Placement; steps: BuildStep[]; wires: WireStyle; onWires: (w: WireStyle) => void; flat: FlatFit; onNew: () => void }) {
+function BuildBoard({ circuit, shared, connected, moved, placement, steps: laid, wires, onWires, flat, onLeave, onNew }: { circuit: Circuit; shared: boolean; connected: boolean; moved?: string[]; placement: Placement; steps: BuildStep[]; wires: WireStyle; onWires: (w: WireStyle) => void; flat: FlatFit; onLeave: () => void; onNew: (toConnect: boolean) => void }) {
   const [index, setIndex] = useRememberedStep(`circuitplan:step:${circuit.title}`, laid.length);
   // Seen from above, a phone shows every hole and its row and column; the tilt hides some of them.
   const [view, setView] = useState<ViewMode>(() => (isPhone() ? 'top' : 'tilted'));
+  // Counts the presses: the view that is on already goes back to the step too, from wherever it was moved to.
+  const [chosen, setChosen] = useState(0);
+  const choose = (v: ViewMode) => {
+    setView(v);
+    setChosen((n) => n + 1);
+  };
   // What the student's board looks like: the colours of its rails, and the letters by its rows.
   const [rails, setRails] = useState(keptRails);
   const [lettering, setLettering] = useState(keptLettering);
@@ -262,6 +271,10 @@ function BuildBoard({ circuit, shared, connected, placement, steps: laid, wires,
   // hole is named as their board prints it.
   const steps = useMemo(() => (rails && lettering ? buildSteps(circuit, catalog, placement, rails, lettering) : laid), [circuit, placement, laid, rails, lettering]);
   const names = useMemo(() => namesOf(circuit, catalog), [circuit]);
+  const colours = useMemo(() => wireColours(circuit, catalog, connected ? keptColours() : undefined), [circuit, connected]);
+  const findings = useMemo(() => electricalChecks(circuit, catalog, names).sort((a, b) => Number(b.severity === 'danger') - Number(a.severity === 'danger')), [circuit, names]);
+  // Also where someone else put it together there and sent a link.
+  const toConnect = connected || names.on;
   const shot = useRef<(() => string) | null>(null);
   // The line of the list on the last step that the board shows the part of.
   const [pointed, setPointed] = useState<FaultCheck>();
@@ -305,7 +318,7 @@ function BuildBoard({ circuit, shared, connected, placement, steps: laid, wires,
   // A finished build starts at its first step the next time it is opened.
   const startOver = () => {
     setIndex(0);
-    setTimeout(onNew);
+    setTimeout(() => onNew(toConnect));
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -320,12 +333,12 @@ function BuildBoard({ circuit, shared, connected, placement, steps: laid, wires,
   return (
     <main className="main build">
       <section className="panel scene-panel" aria-label="Breadboard">
-        <SceneView placement={placement} steps={steps} names={names} index={shown} view={view} pointed={steps[shown].finish && pointed} onPicked={unpoint} rails={rails} lettering={lettering} under={under} passing={running} shot={shot} />
+        <SceneView placement={placement} steps={steps} names={names} colours={colours} index={shown} view={view} chosen={chosen} pointed={steps[shown].finish && pointed} onPicked={unpoint} rails={rails} lettering={lettering} under={under} passing={running} shot={shot} />
         <ShareButton circuit={circuit} />
         {has3D && (
           <div className="views" role="group" aria-label="View">
             {VIEWS.map((v) => (
-              <button key={v.id} aria-pressed={view === v.id} onClick={() => setView(v.id)}>
+              <button key={v.id} aria-pressed={view === v.id} onClick={() => choose(v.id)}>
                 {v.label}
               </button>
             ))}
@@ -344,6 +357,7 @@ function BuildBoard({ circuit, shared, connected, placement, steps: laid, wires,
         index={shown}
         onBack={onBack}
         onNext={onNext}
+        onLeave={onLeave}
         passing={running}
         board={{ rails, lettering }}
         onBoard={chooseBoard}
@@ -354,18 +368,17 @@ function BuildBoard({ circuit, shared, connected, placement, steps: laid, wires,
         onPoint={has3D ? setPointed : undefined}
         onPicture={has3D ? () => savePicture(shot.current, circuit.title) : undefined}
         feedback={<BuildFeedback circuit={circuit} shared={shared} lettering={lettering} />}
-        connected={connected}
+        connected={toConnect}
         labelled={names.on}
         onNew={startOver}
+        wireColour={colours?.get(placement.jumpers.find((j) => steps[shown].item?.type === 'jumper' && j.id === steps[shown].item?.id)?.net ?? '')}
+        findings={findings}
+        moved={moved}
       />
     </main>
   );
 }
 
-function savePicture(take: (() => string) | null, title: string): void {
-  if (!take) return;
-  const link = document.createElement('a');
-  link.href = take();
-  link.download = `${title.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'breadboard'}.png`;
-  link.click();
-}
+const savePicture = (take: (() => string) | null, title: string): void => {
+  if (take) savePng(take(), title, 'breadboard');
+};

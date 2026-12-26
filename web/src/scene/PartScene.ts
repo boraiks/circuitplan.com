@@ -17,7 +17,6 @@ import { buildDevice, DEVICE_HEIGHT } from './device.ts';
 import { ModelKit } from './kit.ts';
 import { LegPaint } from './legs.ts';
 import { buildModule, moduleLift, moduleTop, pinPose } from './module.ts';
-import { TONE } from './module-colours.ts';
 import { buildPart } from './part.ts';
 import { holderCells } from './robotics.ts';
 import { buildEsp32, ESP32_LIFT, ESP32_TOP } from './esp32.ts';
@@ -192,8 +191,7 @@ function buildBoardView(kit: ModelKit, model: Extract<Model, { type: 'board' }>,
     group.add(module);
     const holder = model.cells && model.pack.board!.holds?.find((t) => t.shape === 'holder');
     if (holder) {
-      const of = (tone: 'dark' | 'brass') => kit.mat(new THREE.Color(TONE[tone]).getHex(), tone === 'brass' ? { metalness: 0.35, roughness: 0.45 } : {});
-      const cells = holderCells(kit, holder.across / 2.54, holder.high / 2.54, holder.deep! / 2.54, holder.count!, { body: of('dark'), plus: of('brass') }, holder.block);
+      const cells = holderCells(kit, holder.across / 2.54, holder.high / 2.54, holder.deep! / 2.54, holder.count!, (color, shine) => kit.mat(color, shine), holder.block);
       cells.position.set(length / 2, moduleLift(model.pack), width / 2);
       module.add(cells);
     }

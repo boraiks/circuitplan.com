@@ -1,14 +1,16 @@
-import { Fragment, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import type { CheckResult } from '../../../core/src/checks.ts';
 import type { FaultCheck } from '../../../core/src/faults.ts';
 import { groupOrder, sheetName } from '../../../core/src/steps.ts';
 import type { BuildStep, KitItem } from '../../../core/src/steps.ts';
+import { FindingList, movedChecks } from '../check/Findings.tsx';
 import { BUTTONS, SAYS } from '../connect/texts.ts';
 import { FinishTick } from '../FinishTick.tsx';
 import { FaultList } from './FaultList.tsx';
 import { PartIcon } from './PartIcon.tsx';
 import { useUpright } from '../phone.ts';
-import { edgesOf, RailPicker, rowsDown } from './RailPicker.tsx';
+import { RailPicker } from './RailPicker.tsx';
 import type { BoardLook } from './RailPicker.tsx';
 import { WirePicker } from './WirePicker.tsx';
 import type { WireStyle } from '../../../core/src/place.ts';
@@ -19,6 +21,8 @@ interface Props {
   index: number;
   onBack: () => void;
   onNext: () => void;
+  // Back from the first thing the build shows: to where it was opened from.
+  onLeave?: () => void;
   // The steps go by on their own.
   passing?: boolean;
   // The student's board, as much as they have said of it. Building starts once they have said
@@ -36,11 +40,17 @@ interface Props {
   onPicture?: () => void;
   // Asked on the last step: did it work?
   feedback?: ReactNode;
-  // It was put together on the Connect screen, and `onNew` goes back there.
+  // It was put together on the Connect screen, by the student or whoever sent it, and `onNew` goes there.
   connected: boolean;
   // There is no lab sheet to compare it with, also where someone else put it together there and sent a link.
   labelled: boolean;
   onNew: () => void;
+  // The colour the board shows this step's wire in, where Connect picked it.
+  wireColour?: string;
+  // What the checks said of the circuit, said once more before the power goes on.
+  findings?: CheckResult[];
+  // What a student who built it before has to move first: at the first step, and before the power goes on.
+  moved?: string[];
 }
 
 // A name that would not fit in a narrow box, or only cut in two.
@@ -53,7 +63,7 @@ const kitLabel = (k: KitItem) => (k.kind !== 'wire' ? k.label : `${colourOf(k)} 
 
 // One step, read the way a flat-pack manual is read: the big number, the part you need
 // in your hand, where it goes, and as few words as possible.
-export function StepCard({ steps, index, onBack, onNext, passing = false, board, onBoard, wires, onWires, flat, pointed, onPoint, onPicture, feedback, connected, labelled, onNew }: Props) {
+export function StepCard({ steps, index, onBack, onNext, onLeave, passing = false, board, onBoard, wires, onWires, flat, pointed, onPoint, onPicture, feedback, connected, labelled, onNew, wireColour, findings = [], moved = [] }: Props) {
   const step = steps[index];
   const { rails, lettering } = board;
   const ready = !!rails && !!lettering;
@@ -70,15 +80,30 @@ export function StepCard({ steps, index, onBack, onNext, passing = false, board,
     picker?.querySelector<HTMLButtonElement>('.edge[data-open] button')?.focus({ preventScroll: true });
   };
   const [checked, setChecked] = useState<Record<string, boolean>>({});
-  // A phone asks about the board on a screen of its own, before the parts.
+  // A phone asks about the board on a screen of its own, before the parts. Back from the parts goes there again.
   const upright = useUpright();
   const [told, setTold] = useState(ready);
   const asking = index === 0 && upright && !told;
+  // Past the parts, that has been answered, however it was passed.
+  useEffect(() => {
+    if (index > 0) setTold(true);
+  }, [index]);
+  const parts = index === 0 && upright && !asking;
+  const askAgain = useRef(false);
+  const back = () => {
+    if (index > 0) return onBack();
+    if (!parts) return onLeave?.();
+    askAgain.current = true;
+    setTold(false);
+  };
   // The card stays, with its bar and its buttons; what it says is new, from the top.
   const card = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     if (card.current) card.current.scrollTop = 0;
-  }, [index]);
+    // The keys go to the first answer, which can be changed there.
+    if (asking && askAgain.current) card.current?.querySelector<HTMLButtonElement>('.rails-pick button[aria-pressed="true"]')?.focus({ preventScroll: true });
+    askAgain.current = false;
+  }, [index, asking]);
 
   return (
     <section ref={card} className="panel step-panel step-card" aria-live={passing ? 'off' : 'polite'} data-first={index === 0 ? '' : undefined}>
@@ -105,7 +130,7 @@ export function StepCard({ steps, index, onBack, onNext, passing = false, board,
         )}
         <div>
           <h1 className="title">{asking ? 'Your breadboard' : step.title}</h1>
-          <div className="detail">{asking ? 'So the pictures look like yours' : step.detail}</div>
+          <div className="detail">{asking ? 'Make the pictures look like yours' : step.detail}</div>
         </div>
       </div>
 
@@ -126,7 +151,7 @@ export function StepCard({ steps, index, onBack, onNext, passing = false, board,
         )}
         {step.need && step.need.kind !== 'supply' && (
           <div className="need">
-            <PartIcon item={step.need} size={64} />
+            <PartIcon item={step.need} size={64} tint={wireColour} />
             <div>
               <div className="need-count">1×</div>
               <div className="need-label">{step.need.kind === 'wire' && step.need.colour !== 'other' ? `${step.need.colour} ${wireKind(step.need, 'jumper wire')}` : step.need.label}</div>
@@ -135,19 +160,12 @@ export function StepCard({ steps, index, onBack, onNext, passing = false, board,
         )}
       </div>
 
+      {index === 0 && moved.length > 0 && <FindingList checks={movedChecks(moved)} />}
       {index === 0 && (asking || !upright) && (
         <>
           <RailPicker chosen={board} onChoose={onBoard} nudge={nudge} />
           <WirePicker chosen={wires} onChoose={onWires} flat={flat} />
         </>
-      )}
-      {index === 0 && upright && !asking && rails && lettering && (
-        <button className="board-told" onClick={() => setTold(false)}>
-          <span>
-            {edgesOf(rails).top === 'red' ? 'Red' : 'Blue'} at the top edge, {edgesOf(rails).bottom} at the bottom, rows {rowsDown(lettering)} from the top. {wires === 'flat' ? 'Flat' : 'Jumper'} wires.
-          </span>
-          <span className="board-change">Change</span>
-        </button>
       )}
       {step.kit && !asking && (
         <ul className="kit">
@@ -168,6 +186,7 @@ export function StepCard({ steps, index, onBack, onNext, passing = false, board,
           ))}
         </ul>
       )}
+      {step.checklist && findings.length + moved.length > 0 && <FindingList checks={[...movedChecks(moved), ...findings]} />}
       {step.checklist && (
         <div className="checklist">
           {step.checklist.map((c) => (
@@ -192,7 +211,7 @@ export function StepCard({ steps, index, onBack, onNext, passing = false, board,
       )}
       {step.finish && (
         <div className="finish">
-          {step.finish.see.length > 0 ? step.finish.see.map((x) => <p key={x} className="finish-see">{x}</p>) : <p className="finish-see">{labelled ? SAYS.finish : 'Compare it with what your lab sheet says.'}</p>}
+          {step.finish.see.length > 0 ? step.finish.see.map((x) => <p key={x} className="finish-see">{x}</p>) : <p className="finish-see">{labelled ? SAYS.finish : 'Compare it with your lab sheet.'}</p>}
           <FaultList
             title={step.finish.see.length > 0 ? "It doesn't do that?" : "It doesn't work?"}
             checks={step.finish.checks}
@@ -203,7 +222,7 @@ export function StepCard({ steps, index, onBack, onNext, passing = false, board,
           />
           {onPicture && (
             <button className="finish-picture" onClick={onPicture}>
-              Save a picture of the board
+              Save picture
             </button>
           )}
           {feedback}
@@ -211,11 +230,11 @@ export function StepCard({ steps, index, onBack, onNext, passing = false, board,
       )}
       </Fragment>
       <div className="actions">
-        <button className="btn back" onClick={onBack} disabled={index === 0}>
+        <button className="btn back" onClick={back} disabled={index === 0 && !parts && !onLeave}>
           Back
         </button>
         <button className="btn next" onClick={!ready ? showPicker : asking ? () => setTold(true) : last ? onNew : onNext}>
-          {last ? (connected ? BUTTONS.again : 'New schematic') : asking ? 'Next' : !ready ? 'Set up your board' : index === 0 ? 'Start building' : 'Next'}
+          {last ? (connected ? BUTTONS.again : 'New schematic') : asking ? 'Next' : !ready ? 'Your board' : index === 0 ? 'Start building' : 'Next'}
         </button>
       </div>
     </section>
