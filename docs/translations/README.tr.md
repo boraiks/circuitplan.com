@@ -9,7 +9,7 @@
 
 Elinizdeki devre şemasını breadboard'a nasıl kuracağınızı adım adım gösterir.
 
-<a href="https://circuitplan.com"><img src="../hero.webp" width="960" alt="Bir devre şeması okunuyor, parçalar 3D breadboard'a tek tek takılıyor; bağlantılar jumper kabloyla ya da tek damarlı telle yapılıyor."></a>
+<a href="https://circuitplan.com"><img src="../hero.webp" width="720" height="405" alt="Bir devre şemasının fotoğrafı okunuyor, parçalar listelenip kontrol ediliyor, sonra 3D breadboard'a tek tek takılıyor; bağlantılar jumper kabloyla ya da tek damarlı telle yapılıyor. Sonda bir kart ve bir modül seçiliyor, kabloları beliriyor ve onlar da breadboard'da kuruluyor."></a>
 
 **[circuitplan.com](https://circuitplan.com)** · ücretsiz, üyelik yok · açık kaynak · [sponsor arıyorum](#sponsor-arıyorum)
 

@@ -9,7 +9,7 @@
 
 照着你的电路图，一步一步在面包板上搭出电路。
 
-<a href="https://circuitplan.com"><img src="../hero.webp" width="960" alt="读取一张电路图，然后在 3D 面包板上逐个插入元件，用杜邦线或硬跳线连接。"></a>
+<a href="https://circuitplan.com"><img src="../hero.webp" width="720" height="405" alt="读取一张电路图照片，列出并核对元件，然后在 3D 面包板上逐个插入，用杜邦线或硬跳线连接。最后选择一块开发板和一个模块，连线随即出现，并同样在面包板上搭建。"></a>
 
 **[circuitplan.com](https://circuitplan.com)** · 免费，无需注册 · 开源 · [寻求赞助](#寻求赞助)
 

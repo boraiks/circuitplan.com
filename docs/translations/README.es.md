@@ -9,7 +9,7 @@
 
 Te guía paso a paso para armar tu esquema en una protoboard.
 
-<a href="https://circuitplan.com"><img src="../hero.webp" width="960" alt="Se lee un esquema y los componentes se van colocando uno a uno en una protoboard en 3D, con cables jumper o puentes rígidos."></a>
+<a href="https://circuitplan.com"><img src="../hero.webp" width="720" height="405" alt="Se lee la foto de un esquema, los componentes se listan y se revisan, y luego se van colocando uno a uno en una protoboard en 3D, con cables jumper o puentes rígidos. Al final se eligen una placa y un módulo, aparecen sus cables y también se montan en una protoboard."></a>
 
 **[circuitplan.com](https://circuitplan.com)** · gratis, sin cuenta · código abierto · [busco patrocinadores](#busco-patrocinadores)
 

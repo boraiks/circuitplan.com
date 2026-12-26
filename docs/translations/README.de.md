@@ -9,7 +9,7 @@
 
 Zeigt dir Schritt für Schritt, wie du deinen Schaltplan auf dem Steckbrett aufbaust.
 
-<a href="https://circuitplan.com"><img src="../hero.webp" width="960" alt="Ein Schaltplan wird gelesen, dann landen die Bauteile nacheinander auf einem 3D-Steckbrett, verbunden mit Jumperkabeln oder Drahtbrücken."></a>
+<a href="https://circuitplan.com"><img src="../hero.webp" width="720" height="405" alt="Ein Foto eines Schaltplans wird gelesen, die Bauteile werden aufgelistet und geprüft und landen dann nacheinander auf einem 3D-Steckbrett, verbunden mit Jumperkabeln oder Drahtbrücken. Zum Schluss werden ein Board und ein Modul ausgewählt, ihre Kabel erscheinen, und auch sie kommen auf ein Steckbrett."></a>
 
 **[circuitplan.com](https://circuitplan.com)** · kostenlos, ohne Konto · Open Source · [Sponsoren gesucht](#sponsoren-gesucht)
 

@@ -9,7 +9,7 @@
 
 Turns a schematic into a breadboard layout you can build one step at a time.
 
-<a href="https://circuitplan.com"><img src="docs/hero.webp" width="960" alt="A schematic is read and its parts are placed on a 3D breadboard, one by one, with jumper wires or flat wires."></a>
+<a href="https://circuitplan.com"><img src="docs/hero.webp" width="720" height="405" alt="A photo of a schematic is read, its parts are listed and checked, then placed on a 3D breadboard one by one, with jumper wires or flat wires. At the end a board and a module are picked, their wires appear, and they go on a breadboard too."></a>
 
 **[circuitplan.com](https://circuitplan.com)** · free, no account · open source · [looking for sponsors](#sponsors-wanted)
 

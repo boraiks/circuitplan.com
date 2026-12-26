@@ -9,7 +9,7 @@
 
 Vous guide pas à pas pour monter votre schéma sur une plaque d'essai.
 
-<a href="https://circuitplan.com"><img src="../hero.webp" width="960" alt="Un schéma est lu, puis les composants se placent un par un sur une plaque d'essai en 3D, reliés par des câbles jumper ou des fils rigides."></a>
+<a href="https://circuitplan.com"><img src="../hero.webp" width="720" height="405" alt="La photo d'un schéma est lue, ses composants sont listés et vérifiés, puis placés un par un sur une plaque d'essai en 3D, reliés par des câbles jumper ou des fils rigides. À la fin, une carte et un module sont choisis, leurs fils apparaissent, et ils sont montés eux aussi sur une plaque d'essai."></a>
 
 **[circuitplan.com](https://circuitplan.com)** · gratuit, sans compte · open source · [je cherche des sponsors](#je-cherche-des-sponsors)
 

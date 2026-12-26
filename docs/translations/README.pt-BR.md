@@ -9,7 +9,7 @@
 
 Mostra passo a passo como montar o seu esquema na protoboard.
 
-<a href="https://circuitplan.com"><img src="../hero.webp" width="960" alt="Um esquema é lido e os componentes vão sendo encaixados um a um em uma protoboard em 3D, com jumpers ou fios rígidos."></a>
+<a href="https://circuitplan.com"><img src="../hero.webp" width="720" height="405" alt="A foto de um esquema é lida, os componentes são listados e conferidos e depois encaixados um a um em uma protoboard em 3D, com jumpers ou fios rígidos. No final, uma placa e um módulo são escolhidos, os fios aparecem e eles também são montados em uma protoboard."></a>
 
 **[circuitplan.com](https://circuitplan.com)** · grátis, sem cadastro · código aberto · [procuro patrocinadores](#procuro-patrocinadores)
 
