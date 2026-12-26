@@ -185,7 +185,7 @@ test('plan_breadboard gives a hole for every leg, the steps in words, and a link
   for (const part of plan.parts) for (const leg of part.legs) assert.match(leg.hole, hole);
   assert.ok(plan.wires.length > 0);
   assert.match(plan.steps[0], /^1\. Get your parts ready\..*1 x NE555P/);
-  assert.ok(plan.steps.some((s: string) => /^\d+\. Place U1 \(NE555P\)\..*Notch faces left/.test(s)));
+  assert.ok(plan.steps.some((s: string) => /^\d+\. Place U1 \(NE555P\)\..*The notch or dot faces left/.test(s)));
   assert.match(plan.steps.at(-1), /blinks/);
   // The check before power is a list to tick off.
   assert.match(plan.steps.find((s: string) => /Before you power on/.test(s)), /\[ \] U1 notch faces left\./);
@@ -226,7 +226,7 @@ test('plan_breadboard names the holes by the letters of the user\'s board, and s
   // the numbers of its row going up from it.
   const pin = (n: number) => jTop.chips[0].pins.find((p: { number: number }) => p.number === n).hole;
   assert.match(pin(1), /^e\d+$/);
-  assert.ok(jTop.steps.some((s: string) => s.includes(`Notch faces left. The dot marks pin 1, at ${pin(1)}.`)));
+  assert.ok(jTop.steps.some((s: string) => s.includes(`The notch or dot faces left, with pin 1 in ${pin(1)}.`)));
   assert.equal(Number(pin(2).slice(1)), Number(pin(1).slice(1)) + 1);
   assert.ok(aTop.wires.some((w: { from: string; to: string }) => [w.from, w.to].some((end) => / by column \d+$/.test(end))));
   for (const [a, j] of aTop.wires.map((w: { from: string; to: string }, i: number) => [w, jTop.wires[i]])) {
@@ -248,9 +248,9 @@ test('plan_breadboard joins the two halves of a rail used on both sides of the m
     for (const w of joins) {
       assert.match(w.from, /^(top|bottom) (red|blue) rail .* by column 29$/);
       assert.equal(w.to, w.from.replace(/29$/, '34'));
-      assert.match(w.note, /stops in the middle.*can be left out/);
+      assert.match(w.note, /^Joins the two halves of a rail\. Skip it/);
     }
-    assert.ok(plan.steps.some((s: string) => /^\d+\. Join the top red rail in the middle\. .*At column 29, column 34\. .*leave this wire out/.test(s)));
+    assert.ok(plan.steps.some((s: string) => /^\d+\. Join the top red rail in the middle\. .*At column 29, column 34\. .*Skip these wires/.test(s)));
   }
   const { doubts: _, ...blinker } = circuitOf('ne555-blinker');
   assert.ok(!(await call('plan_breadboard', { circuit: blinker })).wires.some((w: { note?: string }) => w.note));
@@ -323,7 +323,7 @@ test('import_schematic reads a SPICE netlist, with the model files its chips nee
 
 test('import_schematic speaks of the circuit, not of a next screen, which only the site has', async () => {
   const { notes } = await call('import_schematic', { name: 'ne555-astable.cir', text: fixture('files/ne555-astable.cir') });
-  assert.ok(notes.includes("A netlist doesn't say which capacitors are electrolytic. If C1 is, make it one in the circuit and check which leg is +."), notes.join('\n'));
+  assert.ok(notes.includes('C1 is usually electrolytic at this size. If so, change it in the circuit and check the + leg.'), notes.join('\n'));
   const { left } = await call('import_schematic', { name: 'opamp-inverting.cir', text: fixture('files/opamp-inverting.cir') });
   assert.doesNotMatch([...notes, ...left].join(' '), /screen/);
 });
@@ -391,7 +391,7 @@ test('a circuit on mains is warned about from the file to the link, also where o
   assert.match(result.next, /hurt someone/);
   const plan = await call('plan_breadboard', { circuit });
   assert.equal(plan.checks[0].code, 'MAINS');
-  assert.ok(plan.steps.some((s: string) => s.includes('[ ] Mains can kill: never plug this board into the wall.')));
+  assert.ok(plan.steps.some((s: string) => s.includes('[ ] Mains can kill. Never plug this board into the wall.')));
   assert.deepEqual((await openedFrom(plan)).runsOn, circuit.runsOn);
 
   const high = await call('check_circuit', { circuit: { ...LED({ a: 'D1.A', k: 'D1.K' }), runsOn: { is: 'high', words: '100 V' } } });
@@ -473,14 +473,14 @@ test('the last step says what to look at in this circuit, each line with its ste
   assert.equal(new Set(lines).size, lines.length);
   // Where nothing can be said of what it does, the lab sheet has to, as on the site.
   const { doubts: __, ...arduino } = circuitOf('arduino-blink');
-  assert.match((await call('plan_breadboard', { circuit: arduino })).steps.at(-1), /Compare it with what your lab sheet says\. It doesn't work\? \[ \] Unplug the USB cable first\./);
+  assert.match((await call('plan_breadboard', { circuit: arduino })).steps.at(-1), /Compare it with your lab sheet\. It doesn't work\? \[ \] Unplug the USB cable first\./);
 });
 
 test('the check before power gives the datasheet of each part only AI has read', async () => {
   const { doubts: _, ...arduino } = circuitOf('arduino-blink');
   const before = (await call('plan_breadboard', { circuit: arduino })).steps.find((s: string) => /Before you power on/.test(s));
   const { datasheet } = (await call('find_part', { query: 'ARDUINO-UNO' })).parts[0];
-  assert.ok(before.includes(`U1's pins against its datasheet: only AI has checked them. U1 board datasheet: ${datasheet.url}#page=${datasheet.page}`), before);
+  assert.ok(before.includes(`Compare U1's pins with its datasheet, as only AI has so far. U1 board datasheet: ${datasheet.url}#page=${datasheet.page}`), before);
 });
 
 test('plan_breadboard names no rail that nothing is on', async () => {
@@ -579,7 +579,7 @@ test('a module whose boards print different labels: which are on this one is ask
     const circuit = { ...on(labels), nets: flame.nets.map((n) => ({ ...n, pins: n.pins.map((p) => (p === 'U2.G' ? `U2.${ground}` : p)) })) };
     assert.equal((await call('check_circuit', { circuit })).ok, true, labels);
     const plan = await call('plan_breadboard', { circuit });
-    assert.ok(plan.steps.some((s: string) => s.includes(`The female end goes onto the pin marked ${ground} on U2.`)), labels);
+    assert.ok(plan.steps.some((s: string) => s.includes(`At U2 ${ground}, `)), labels);
     assert.ok(plan.wires.some((w: { from: string }) => w.from === `U2 pin ${ground}`));
     assert.equal((await fromShareCode(/#\/c\/([^/]+)/.exec(plan.link)![1], library.catalog)).parts[1].labels, ground === 'G' ? 'ao-g-plus-do' : 'vcc-gnd-do-ao');
   }
@@ -610,7 +610,7 @@ test('the MQ-2 is not offered while it waits for its second reading, and works o
 
   for (const query of ['gas', 'smoke', 'MQ2']) assert.equal((await early('find_part', { query })).result.parts[0]?.id, 'MQ-2', query);
   const [gas] = (await early('find_part', { query: 'MQ-2' })).result.parts;
-  assert.equal(gas.tell, 'The labels are on the underside. The metal can gets hot: do not touch it. Its first warm-up can take up to 48 hours.');
+  assert.equal(gas.tell, 'Do not touch the metal can, as it gets hot. The labels are on the underside. Its first warm-up can take up to 48 hours.');
   for (const name of ['gas-arduino', 'gas-esp32', 'nine-modules-arduino', 'fourteen-modules-arduino']) {
     const circuit = waitingOf(name);
     const { result } = await early('check_circuit', { circuit });
@@ -643,7 +643,7 @@ test('the displays, the clock, the gyroscope, the line and the touch sensor are 
   const part = async (query: string) => (await call('find_part', { query })).parts[0];
   const clock = await part('DS3231');
   assert.deepEqual(clock.pins.map((p: { name: string; optional?: true; goesTo?: string }) => [p.name, p.optional ?? p.goesTo]), [['32K', true], ['SQW', true], ['SCL', 'SCL'], ['SDA', 'SDA'], ['VCC', undefined], ['GND', undefined]]);
-  assert.equal(clock.tell, 'It may charge its battery: fit a rechargeable LIR2032, not a CR2032.');
+  assert.equal(clock.tell, 'Use a rechargeable LIR2032 in it, not a CR2032.');
   // All but one guide of it allow 5 V too, and none more than 5.5 V.
   assert.deepEqual(clock.limits, { supplyVolts: { min: 3.3, max: 5 }, absoluteMaxSupplyVolts: 5.5 });
   // What holds for one kind of board alone goes with its labels.
@@ -671,17 +671,17 @@ test('the displays, the clock, the gyroscope, the line and the touch sensor are 
   assert.deepEqual((await call('check_circuit', { circuit: wrong })).checks.map((c: { message: string }) => c.message), ['U2 SDA is on U1 pin D7. Move it to SDA (A4).']);
 });
 
-test('the DHT11 is asked about with one set of labels, as boards with others are known', async () => {
+test('the DHT11 is asked about with its two sets of labels, as boards with others are known', async () => {
   for (const query of ['dht11', 'humidity']) assert.equal((await call('find_part', { query })).parts[0]?.id, 'DHT11', query);
   assert.ok((await call('find_part', { query: 'temperature' })).parts.some((p: { id: string }) => p.id === 'DHT11'));
   const [found] = (await call('find_part', { query: 'dht11' })).parts;
-  assert.deepEqual(found.labelSets, [{ id: 'plus-out-minus', labels: '+ out -' }]);
+  assert.deepEqual(found.labelSets, [{ id: 'plus-out-minus', labels: '+ out -' }, { id: 'vcc-data-gnd', labels: 'VCC DATA GND' }]);
   for (const name of ['dht11-arduino', 'dht11-esp32']) {
     const circuit = circuitOf(name);
     const result = await call('check_circuit', { circuit });
     assert.deepEqual([result.ok, result.checks], [true, []], name);
     const plan = await call('plan_breadboard', { circuit });
-    assert.ok(plan.steps.some((s: string) => s.includes('The female end goes onto the pin marked out on U2.')), name);
+    assert.ok(plan.steps.some((s: string) => s.includes('At U2 out, ')), name);
     // Its labels go along in the link.
     assert.deepEqual((await fromShareCode(/#\/c\/([^/]+)/.exec(plan.link)![1], library.catalog)).parts[1], circuit.parts[1], name);
   }
@@ -689,7 +689,7 @@ test('the DHT11 is asked about with one set of labels, as boards with others are
   const on = (labels?: string) => ({ ...dht, parts: dht.parts.map(({ labels: _, ...p }) => (p.ref === 'U2' && labels ? { ...p, labels } : p)) });
   const open = await call('check_circuit', { circuit: on() });
   assert.equal(open.ok, false);
-  assert.deepEqual(open.questions[0].choices.map((c: { printed: string }) => c.printed), ['+ out -', 'Other']);
+  assert.deepEqual(open.questions[0].choices.map((c: { printed: string }) => c.printed), ['+ out -', 'VCC DATA GND', 'Other']);
   const plan = (labels?: string) => callTool('plan_breadboard', { circuit: on(labels) }, { library, site: 'https://circuitplan.com' }) as Promise<any>;
   assert.match((await plan()).error, /Say which labels are on U2 first\./);
   assert.match((await plan('other')).error, /We can't wire U2 safely yet\./);
@@ -705,7 +705,7 @@ test('check_circuit and plan_breadboard take a module by its labels', async () =
     plan.wires.filter((w: { from: string }) => w.from.startsWith('U2')).map((w: { from: string }) => w.from).sort(),
     ['U2 pin Echo', 'U2 pin GND', 'U2 pin Trig', 'U2 pin VCC'],
   );
-  assert.ok(plan.steps.some((s: string) => s.includes('The female end goes onto the pin marked Trig on U2.')));
+  assert.ok(plan.steps.some((s: string) => s.includes('At U2 Trig, ')));
   assert.ok(plan.steps.some((s: string) => s.includes('[ ] On U2, VCC goes to + and GND to -.')));
   assert.ok(plan.steps.at(-1).includes('U2: VCC wire on +, GND wire on -.'));
   assert.deepEqual((await openedFrom(plan)).nets, circuit.nets);
@@ -724,7 +724,7 @@ test('a circuit too crowded for flat wires comes with jumper wires, and says so'
   const circuit = { title: 'Crossed', supplies: [{ net: 'GND', volts: 0 }], parts: ['U1', 'U2'].map((ref) => ({ ref, kind: 'ic', part: 'CD4017BE' })), nets: [...nets, { name: 'GND', pins: [] }] };
   const plan = await call('plan_breadboard', { circuit, wires: 'flat' });
   assert.equal(plan.wireStyle, 'jumper');
-  assert.match(plan.note, /too crowded\. This board has jumper wires\./);
+  assert.match(plan.note, /too crowded for flat wires\. This board has jumper wires\./);
   assert.equal(plan.lengths, undefined);
   assert.ok(!plan.steps.some((s: string) => /Flat wire/.test(s)));
   assert.doesNotMatch(plan.link, /\/flat$/);
@@ -793,7 +793,7 @@ test('a reading by the client is asked about as the site asks about its own', as
   assert.match(given.turn.next, /swap its two pins/);
   assert.equal(given.legs.circuit.doubts[0].legs.length, 3);
   assert.match(given.legs.next, /as its "take" says/);
-  assert.match(given.battery.circuit.doubts[0].note, /battery minus and the ground symbol/);
+  assert.match(given.battery.circuit.doubts[0].note, /^The battery minus is joined to ground here/);
   assert.match(given.battery.next, /"away" list/);
   assert.ok(given.bare.notes.includes('VCC has no voltage on the schematic. Give the one you use.'));
 
@@ -836,8 +836,14 @@ test('connect_parts gives the wires between a board and its modules, what is ask
   // With the answers, one by its id and one as it is printed there.
   const parts = [{ part: 'HC-SR04', ref: 'U2' }, { part: 'SG90', ref: 'M1', labels: first.questions[0].choices[0].labels }, { part: 'OLED-SSD1306', ref: 'U3', labels: 'GND VCC SCL SDA' }];
   const result = await call('connect_parts', { board: 'ARDUINO-UNO', parts });
-  assert.deepEqual([row(result, 'U2'), row(result, 'M1')], [row(first, 'U2'), ['red -> 6 V battery +', 'brown -> GND', 'orange -> 9']]);
-  assert.deepEqual([result.problems, result.checks, result.questions, result.added], [[], [], undefined, [{ ref: 'BT1', name: '6 V battery', kind: 'battery', value: '6V' }]]);
+  assert.deepEqual([row(result, 'U2'), row(result, 'M1')], [row(first, 'U2'), ['red -> 5V', 'brown -> GND', 'orange -> 9']]);
+  assert.deepEqual([result.problems, result.checks.map((c: { code: string }) => c.code), result.added, result.need], [[], ['OWN_SUPPLY'], undefined, [{ name: 'Female-to-male jumper wire', count: 8 }]]);
+  assert.deepEqual(result.questions, [{ ask: 'What does the micro servo run from?', ref: 'M1', choices: [{ place: 'board', says: '5V pin' }, { place: 'battery', says: 'Battery' }], now: 'board', answer: 'Give M1 in parts "jumpers": { "power": the "place" of the choice the user picks }.', name: 'Micro servo' }]);
+  assert.match(result.next, /^It is wired by the choice named in "now"/);
+  assert.equal(result.moved, undefined);
+  const battery = await call('connect_parts', { board: 'ARDUINO-UNO', parts: parts.map((p) => (p.ref === 'M1' ? { ...p, jumpers: { power: 'battery' } } : p)), kept: result.kept });
+  assert.deepEqual([row(battery, 'M1')[0], battery.checks, battery.questions, battery.added], ['red -> 6 V battery +', [], undefined, [{ ref: 'BT1', name: '6 V battery', kind: 'battery', value: '6V' }]]);
+  assert.deepEqual(battery.need, [{ name: '6 V battery', count: 1 }, { name: 'Female-to-male jumper wire', count: 8 }]);
   assert.equal(result.pins, 'const int TRIG_PIN = 7;\nconst int ECHO_PIN = 8;\nconst int SERVO_PIN = 9;\n// SDA is A4, SCL is A5');
   assert.equal((await call('check_circuit', { circuit: result.circuit })).ok, true);
   const plan = await call('plan_breadboard', { circuit: result.circuit });
@@ -845,7 +851,7 @@ test('connect_parts gives the wires between a board and its modules, what is ask
   // What is said has the names of the parts, and the data their refs.
   assert.deepEqual(result.wires.map((g: { ref: string; name: string }) => [g.ref, g.name]), [['U2', 'HC-SR04'], ['M1', 'Micro servo'], ['U3', 'OLED display']]);
   assert.deepEqual([plan.beside.map((b: { ref: string; name: string }) => [b.ref, b.name])[0], plan.wires.some((w: { from: string }) => w.from === 'HC-SR04 pin Trig')], [['U1', 'Uno'], true]);
-  for (const said of [plan.steps, plan.checks, plan.wires.flatMap((w: { from: string; to: string }) => [w.from, w.to])]) assert.doesNotMatch(JSON.stringify(said), /\b(?:U|M|R|BT)\d+\b/);
+  for (const said of [plan.steps, plan.checks.map((c: { message: string }) => c.message), plan.wires.flatMap((w: { from: string; to: string }) => [w.from, w.to])]) assert.doesNotMatch(JSON.stringify(said), /\b(?:U|M|R|BT)\d+\b/);
   assert.deepEqual(await openedFrom(result), result.circuit);
 
   // Without the first part, the others stay where they were.
@@ -856,6 +862,9 @@ test('connect_parts gives the wires between a board and its modules, what is ask
 test('connect_parts says what it can not wire, and refuses what is no list of parts', async () => {
   const esp = await call('connect_parts', { board: 'ESP32-DEVKITC', parts: ['HC-SR04'] });
   assert.deepEqual(esp.wires[0].wires.find((w: { label: string }) => w.label === 'Echo').through, ['1 kΩ resistor', '2 kΩ resistor']);
+  // As the screen's "You also need": each once, with how many.
+  assert.deepEqual(esp.need, [{ name: '1 kΩ resistor', count: 1 }, { name: '2 kΩ resistor', count: 1 }, { name: 'Female-to-male jumper wire', count: 8 }]);
+  assert.deepEqual((await call('connect_parts', { board: 'Uno', parts: [{ part: 'ULN2003-BOARD', labels: 'in1-in4-minus-plus' }, '28BYJ-48'] })).need[0], { name: '5 V supply', count: 1 });
   const said = async (args: Record<string, unknown>) => (await call('connect_parts', args)).problems.map((p: { message: string }) => p.message);
   assert.deepEqual(await said({ board: 'ESP32 DevKit V1', parts: ['HC-SR04'] }), ['The HC-SR04 needs 5 V. This board has no steady 5 V pin.']);
   assert.deepEqual(await said({ board: 'toaster', parts: ['HC-SR04'] }), ['Connect needs a board, such as an Uno.']);
@@ -920,8 +929,32 @@ test('the relay, the buzzer, the lamps, the reader, the matrix and the switches 
   assert.deepEqual(open.questions[0].choices.map((c: { printed: string }) => c.printed), ['S - and one blank', 'Other']);
   const plan = await call('plan_breadboard', { circuit: { ...tilt, parts: tilt.parts.map((p) => (p.ref === 'U2' ? { ...p, labels: 'S - and one blank' } : p)) } });
   assert.ok(plan.wires.some((w: { from: string }) => w.from === 'U2 pin with no label'));
-  assert.ok(plan.steps.some((s: string) => s.includes('The female end goes onto the pin with no label on U2.')));
-  assert.deepEqual((await call('connect_parts', { board: 'Uno', parts: ['RC522'] })).problems.map((p: { message: string }) => p.message), ["We can't pick the pins for the RFID reader yet. Draw its wires instead."]);
+  assert.ok(plan.steps.some((s: string) => s.includes('At U2 pin with no label, ')));
+  assert.deepEqual((await call('connect_parts', { board: 'Uno', parts: ['RC522'] })).problems.map((p: { message: string }) => p.message), ['The RFID reader takes 3.3 V signals and the Uno sends 5 V. Use an ESP32 or a Pico.']);
+});
+
+test('connect_parts says which wires of a built circuit move first, when a second servo or a motor comes and when it goes', async () => {
+  const description = TOOLS.find((t) => t.name === 'connect_parts')!.description;
+  assert.match(description, /"moved" says which wires a user who built it has to move first/);
+  assert.doesNotMatch(description, /without moving a wire/);
+  const servo = (ref: string) => ({ part: 'SG90', ref, labels: 'brown-red-orange' });
+  for (const [board, pin] of [['Uno', '5V'], ['Pico', 'VBUS']]) {
+    const one = await call('connect_parts', { board, parts: [{ ...servo('M1'), jumpers: { power: 'board' } }, 'HC-SR04'] });
+    assert.deepEqual([one.moved, one.questions, one.kept.feeds['M1.VCC']], [undefined, undefined, `U1.${pin}`]);
+    // As an assistant gives it back.
+    const kept = JSON.parse(JSON.stringify(one.kept));
+    const parts = [{ ...servo('M1'), jumpers: { power: 'board' } }, { part: 'HC-SR04', ref: 'U2' }];
+    const two = await call('connect_parts', { board, parts: [...parts, servo('M2')], kept });
+    assert.deepEqual(two.moved, ['Micro servo 1 now runs from the 6 V battery. Its red wire moves.', 'The rails changed. Take the old wires off first.']);
+    assert.deepEqual([two.notes, two.questions], [[`The ${pin} pin can run one servo only.`], undefined]);
+    assert.match(two.next, /^First tell the user each line of "moved"/);
+    const back = await call('connect_parts', { board, parts, kept: two.kept });
+    assert.deepEqual(back.moved, [`The micro servo now runs from the ${pin} pin. Its red wire moves.`, 'The rails changed. Take the old wires off first.']);
+    const motor = await call('connect_parts', { board, parts: [...parts, { part: 'L9110S', labels: 'xx' }, 'TT-MOTOR'], kept });
+    assert.equal(motor.moved.length, 2);
+    // Where nothing that was built changes, nothing is said.
+    assert.equal((await call('connect_parts', { board, parts, kept })).moved, undefined);
+  }
 });
 
 // Test dummies of robotics parts (core/test/robot-parts.ts), which the server never has.
@@ -964,7 +997,7 @@ test('a servo is asked about by its colours, a motor driver by its jumper, and t
   assert.deepEqual(plan.straight.map((d: { joins: { from: string; to: string }[] }) => d.joins.map((j) => [j.from, j.to])), [[['M1 wire 1', 'U2 terminal OUT1']], [['M1 wire 2', 'U2 terminal OUT2']], [['BT1 red wire', 'U2 terminal VS']]]);
   assert.ok(plan.wires.some((w: { from: string }) => w.from === 'M3 white wire') && plan.wires.some((w: { from: string }) => w.from === 'U2 terminal GND'));
   assert.ok(plan.supplies.every((s: { from?: string }) => s.from === 'U1, over USB'));
-  assert.ok(plan.steps.some((s: string) => s.includes('Plug in the USB cable first, then put the batteries in BT1.')));
+  assert.ok(plan.steps.some((s: string) => s.includes('Plug in the USB cable, upload your program, then put the batteries in.')));
   const back = await fromShareCode(/#\/c\/([^/]+)/.exec(plan.link)![1], robotics.catalog);
   assert.deepEqual([back.parts.find((p) => p.ref === 'M3')!.labels, back.parts.find((p) => p.ref === 'U2')!.jumpers], ['black-red-white', { '5v-en': 'off' }]);
   // In place, the two 5 V would meet.

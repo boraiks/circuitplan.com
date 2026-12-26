@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "SN74121N",
   "printedAs": ["74121"],
-  "note": "Wire Rint to VCC to use the internal 2 kΩ timing resistor, or put your own from Rext/Cext to VCC; the timing capacitor goes between Cext (its + leg) and Rext/Cext.",
+  "note": "Wire Rint to VCC for its own 2 kΩ, or put your resistor from Rext/Cext to VCC. The timing capacitor goes from Cext, its + leg, to Rext/Cext.",
   "package": { "type": "DIP", "pins": 14 },
   "pins": [
     { "number": 1, "name": "Q'", "type": "output" },

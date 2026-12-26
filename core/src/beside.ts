@@ -289,8 +289,8 @@ export function whereOn(type: BoardPackage, pin: number): string {
       .sort((a, b) => socketAt(type, a).u - socketAt(type, b).u);
     return `in the row from ${PRINTED[type][row[0] - 1]} to ${PRINTED[type][row[row.length - 1] - 1]}`;
   }
-  const side = socketAt(type, pin).v < OUTLINE[type].width / 2 ? 'along the far side' : 'along the near side';
-  return `in its ${pin > 14 ? 'digital' : pin > 8 ? 'analog' : 'power'} header ${side}`;
+  const side = socketAt(type, pin).v < OUTLINE[type].width / 2 ? 'far' : 'near';
+  return `in the ${pin > 14 ? 'digital' : pin > 8 ? 'analog' : 'power'} header, along the ${side} side`;
 }
 
 // What the boards print beside their pins, in pin order: the DevKitC as the pin layout in its

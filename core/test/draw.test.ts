@@ -95,9 +95,9 @@ test('the rails take two supplies besides ground, of which one may be minus', ()
   assert.deepEqual(verifyPlacement(c, catalog, placed), []);
   let three = addPart(c, 'resistor', '1k').circuit;
   three = connectSupply(connectSupply(three, 'R3.1', 12), 'R3.2', 0);
-  assert.deepEqual(stillToDo(three, catalog).map((t) => [t.text, t.wrong]), [['+12 V, +9 V and +5 V: the board has room for two supplies besides ground.', true]]);
+  assert.deepEqual(stillToDo(three, catalog).map((t) => [t.text, t.wrong]), [['The board has room for two supplies besides ground, not +12 V, +9 V and +5 V.', true]]);
   const minus = setSupplyVolts(setSupplyVolts(three, '+5V', -5), '+12V', -12);
-  assert.deepEqual(stillToDo(minus, catalog).map((t) => [t.text, t.wrong]), [['-5 V and -12 V: the board has room for one minus supply.', true]]);
+  assert.deepEqual(stillToDo(minus, catalog).map((t) => [t.text, t.wrong]), [['The board has room for one minus supply, not -5 V and -12 V.', true]]);
 });
 
 test('a supply goes when nothing is joined to it', () => {

@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "SN74LS107AN",
   "printedAs": ["74107", "74LS107", "74LS107A"],
-  "note": "The same flip-flops as the 74LS73A, but on other legs: VCC is pin 14 and GND pin 7.",
+  "note": "It has the 74LS73A's flip-flops on other legs, with VCC on pin 14 and GND on pin 7.",
   "package": { "type": "DIP", "pins": 14 },
   "pins": [
     { "number": 1, "name": "1J", "type": "input", "unit": 1 },

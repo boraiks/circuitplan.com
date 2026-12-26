@@ -5,7 +5,7 @@
   "manufacturer": "several makers",
   "partNumber": "Vibration sensor",
   "printedAs": ["SW-420", "SW420", "SW-420 module"],
-  "note": "Try it first: boards differ in what they send when shaken.",
+  "note": "Test it first, as boards differ in what they send when shaken.",
   "family": "module",
   "module": {
     "does": "Tells when it is shaken.",

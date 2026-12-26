@@ -11,7 +11,7 @@
   "module": {
     "does": "Keeps the time and the date.",
     "words": "clock rtc real time real-time date calendar alarm i2c iic at24c32",
-    "tell": ["It may charge its battery: fit a rechargeable LIR2032, not a CR2032."],
+    "tell": ["Use a rechargeable LIR2032 in it, not a CR2032."],
     "connect": [["SDA", "SCL"]],
     "feed": 3.3,
     "facts": "seller-guide",

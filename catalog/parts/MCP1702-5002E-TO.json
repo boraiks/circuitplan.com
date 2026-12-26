@@ -5,7 +5,7 @@
   "manufacturer": "Microchip Technology",
   "partNumber": "MCP1702-5002E/TO",
   "printedAs": ["MCP1702-5002E", "MCP1702-50"],
-  "note": "Its legs are GND, IN, OUT from the left, not the 78L05 order.",
+  "note": "Its legs are not in the 78L05 order.",
   "family": "regulator",
   "outputVolts": 5,
   "package": { "type": "TO-92", "pins": 3 },

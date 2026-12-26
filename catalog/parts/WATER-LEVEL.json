@@ -5,7 +5,7 @@
   "manufacturer": "several makers",
   "partNumber": "Water level sensor",
   "printedAs": ["Water sensor"],
-  "note": "Power it only while you read it: its traces corrode.",
+  "note": "Power it only while you read it, as its traces corrode.",
   "family": "module",
   "module": {
     "does": "Gives a higher voltage the deeper it stands in water.",

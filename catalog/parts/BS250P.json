@@ -4,7 +4,7 @@
   "description": "P-channel MOSFET",
   "manufacturer": "Diodes Incorporated",
   "partNumber": "BS250P",
-  "note": "This E-Line body is printed on its rounded face, so with the printing towards you the legs are D, G, S from the left; the flat side is at the back.",
+  "note": "Its printing is on the rounded face, so it faces away from you. With the printing towards you, the legs are D, G, S from the left.",
   "family": "mosfet",
   "polarity": "p",
   "package": { "type": "TO-92", "pins": 3 },

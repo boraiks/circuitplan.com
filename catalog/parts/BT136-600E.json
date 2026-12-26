@@ -5,7 +5,7 @@
   "manufacturer": "WeEn Semiconductors",
   "partNumber": "BT136-600E",
   "printedAs": ["BT136", "BT136-600"],
-  "note": "The metal tab is joined to MT2. This E version turns on with at most 10 mA into its gate (25 mA when MT2 is negative and the gate positive); a BT136-600 without the E needs more.",
+  "note": "The metal tab is joined to MT2. Its gate needs up to 10 mA (25 mA with MT2 negative), more without the E.",
   "family": "triac",
   "package": { "type": "TO-220", "pins": 3 },
   "pins": [

@@ -5,7 +5,7 @@
   "manufacturer": "Unisonic Technologies",
   "partNumber": "2SA1015",
   "printedAs": ["A1015", "2SA1015-O", "2SA1015-Y", "2SA1015-GR", "2SA1015-BL", "A1015-Y", "A1015-GR"],
-  "note": "The middle leg is the collector (not the base as on a 2N3906), though one maker's datasheet shows the base there, so if it does not work, check the legs with a meter.",
+  "note": "The middle leg is the collector, not the base as on a 2N3906. One maker's datasheet shows the base there, so check with a meter if it fails.",
   "family": "transistor",
   "polarity": "pnp",
   "package": { "type": "TO-92", "pins": 3 },

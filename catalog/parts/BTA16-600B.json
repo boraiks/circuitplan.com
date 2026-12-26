@@ -5,7 +5,7 @@
   "manufacturer": "STMicroelectronics",
   "partNumber": "BTA16-600BRG",
   "printedAs": ["BTA16", "BTA16-600"],
-  "note": "The metal tab is insulated from all three legs (the BTB16 has it on MT2). Its gate needs up to 50 mA to turn it on (100 mA when MT2 is negative and the gate positive).",
+  "note": "The metal tab is insulated from the legs, unlike the BTB16's. Its gate needs up to 50 mA, or 100 mA with MT2 negative and the gate positive.",
   "family": "triac",
   "package": { "type": "TO-220", "pins": 3 },
   "pins": [

@@ -88,6 +88,18 @@ function valueOf({ kind, value }: Part): string | undefined {
 const shortName = (e: CatalogEntry): string =>
   isController(e) ? (e.partNumber.split(/[ -]/).find((w) => /\d/.test(w)) ?? e.partNumber.split(' ').at(-1)!) : e.partNumber.split(' with ')[0];
 
+// The boards whose signals are no more than that, as a sentence says it: "an ESP32 or a Pico". Nothing where there is none.
+export const signalVolts = (e: CatalogEntry): number => Math.max(...e.pins.flatMap((p) => (p.volts !== undefined && p.volts <= (e.limits?.pinMaxVolts ?? Infinity) ? [p.volts] : [])));
+export function boardsUpTo(volts: number, catalog: Pick<Catalog, 'entries'>): string {
+  const names = [...new Set(catalog.entries().filter((e) => isController(e) && e.connect && signalVolts(e) <= volts).map(shortName))].sort();
+  return few(names.map((n) => `${/^[AEIOU]/.test(n) ? 'an' : 'a'} ${n}`)).replace(/ and (?=[^,]*$)/, ' or ');
+}
+// A module whose inputs take less than the board sends, and what to do. The same on Connect and on Check.
+export function signalsTooHigh(ref: string, takes: number, board: string, sends: number, catalog: Pick<Catalog, 'entries'>): string {
+  const others = boardsUpTo(takes, catalog);
+  return `${ref} takes ${takes} V signals and ${board} sends ${sends} V.${others ? ` Use ${others}.` : ''}`;
+}
+
 function nameOf(p: Part, entry: CatalogEntry | undefined): { short: string; whole: string; proper?: true } {
   if (entry && isController(entry)) return { short: shortName(entry), whole: entry.partNumber, proper: true };
   if (entry && (entry.module || !entry.family || !FAMILIES[entry.family])) return { short: shortName(entry), whole: entry.partNumber };

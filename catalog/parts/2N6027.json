@@ -5,7 +5,7 @@
   "manufacturer": "onsemi",
   "partNumber": "2N6027",
   "printedAs": ["2N6027G"],
-  "note": "It switches on when the anode rises a little above the gate (typically 0.35 to 0.7 V), so the two resistors that hold the gate set the firing voltage. Keep it under 40 V.",
+  "note": "Keep it under 40 V. It fires when the anode is 0.35 to 0.7 V above the gate, which two resistors set.",
   "family": "put",
   "package": { "type": "TO-92", "pins": 3 },
   "pins": [

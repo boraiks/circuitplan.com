@@ -125,7 +125,7 @@ test('A5: display segments through a resistor network we do not know are not cal
   const unsure = found(driven, 'DISPLAY_NO_RESISTOR');
   assert.equal(unsure.length, 1);
   assert.equal(unsure[0].sure, false);
-  assert.match(unsure[0].message, /^DS1 may need resistors on segments a and b: Q1 may not limit them\.$/);
+  assert.match(unsure[0].message, /^DS1 may need resistors on segments a and b. Q1 may not limit them\.$/);
 });
 
 test('A6: an LED colour inside a longer value is the colour', () => {
@@ -165,7 +165,7 @@ test('A7: an LED fed by a current mirror needs no resistor; through a switching 
   assert.equal(r[0].sure, false);
   assert.equal(
     r[0].message,
-    'D1 may need a resistor: Q1 may not limit its current.',
+    'D1 may need a resistor. Q1 may not limit its current.',
   );
   // Straight from an output, with nothing else in its path, it is certain.
   const output = circuit({ VCC: 5, GND: 0 }, ['U1 ic SN74HC04N', 'D1 led red'], { VCC: 'U1.VCC D1.A', GND: 'U1.GND', K: 'D1.K U1.1Y', IN: 'U1.1A' }, { terminals: [{ name: 'IN', pin: 'U1.1A' }] });

@@ -18,6 +18,13 @@ export interface JumperAsk {
   ask: string;
   // The answers, each with the words on its button: "In place", "Taken off".
   places: { id: string; says: string }[];
+  // There are wires without an answer too: those of the place that is picked now.
+  optional?: true;
+  picked?: string;
+  // The student said it, and it holds: shown to be changed, not asked.
+  answered?: true;
+  // Why the place the student said can't be now, in one short sentence.
+  forced?: string;
 }
 
 const isOnOff = (j: ModuleJumper): boolean => j.places.some((x) => x.id === 'on') && j.places.some((x) => x.id === 'off');

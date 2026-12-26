@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD4098BE",
   "printedAs": ["4098", "CD4098", "CD4098B", "4098B", "HCF4098"],
-  "note": "Pins 1 and 15 (CX1, CX2) are joined to VSS inside the chip: each timing capacitor goes from RXCX to CX, and its resistor from RXCX to VDD.",
+  "note": "Each timing capacitor goes from RXCX to CX, its resistor from RXCX to VDD. Pins 1 and 15 (CX1, CX2) are joined to VSS inside.",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
     { "number": 1, "name": "CX1", "type": "terminal", "unit": 1 },

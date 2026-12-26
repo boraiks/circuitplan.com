@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "TPIC6B595N",
   "printedAs": ["TPIC6B595"],
-  "note": "The DRAIN outputs only pull down (up to 50 V, 150 mA each): put each load between its own supply and its DRAIN pin, and wire all three GND pins.",
+  "note": "Its outputs only pull down, so a load goes between its supply and a DRAIN pin. They take up to 50 V and 150 mA each, and all three GND pins need a wire.",
   "package": { "type": "DIP", "pins": 20 },
   "pins": [
     { "number": 1, "name": "NC", "type": "nc" },

@@ -22,6 +22,8 @@ const short = (message: string) => {
   // A pin's name in brackets may have a stop of its own: (EXT. RESET).
   assert.ok((message.replace(/\([^)]*\)/g, '').match(/[.!?](?=\s+[A-Z]|$)/g) ?? []).length <= 2, message);
   assert.doesNotMatch(message, /undefined|NaN|\d\.\d{4,}|\s\s/, message);
+  // Two sentences are two, not one with a colon or a semicolon in the middle.
+  assert.doesNotMatch(message.replace(/\(.*?\)/g, ''), /;|: [a-z]/, message);
 };
 const said = (c: Circuit): string[] => {
   const issues = [...validateCircuit(c, catalog), ...supplyIssues(c, catalog)];

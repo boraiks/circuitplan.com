@@ -70,7 +70,7 @@ const cellsOf = (volts: number): number => each(volts, 3.7) ?? Math.min(6, Math.
 // One of 9 V is the flat block with both contacts at one end, in a holder of its own.
 const isBlock = (volts: number): boolean => volts === 9;
 const holders = new Map<number, CatalogEntry>();
-function holderEntry(part: Part): CatalogEntry {
+export function holderEntry(part: Part): CatalogEntry {
   const volts = batteryVolts(part.value) ?? 6;
   const block = isBlock(volts);
   const cells = block ? 0 : cellsOf(volts);

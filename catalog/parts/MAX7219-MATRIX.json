@@ -5,12 +5,13 @@
   "manufacturer": "several makers",
   "partNumber": "LED matrix",
   "printedAs": ["MAX7219 module", "8x8 LED matrix", "MAX7219 dot matrix"],
-  "note": "Some come as a kit: solder it first.",
+  "note": "Some come as a kit to solder first.",
   "family": "module",
   "module": {
+    "milliamps": 1000,
     "does": "Shows small pictures or letters with 64 lamps.",
     "words": "max7219 dot matrix 8x8 led display fc-16 wcmcu scroll text pixel 64",
-    "tell": ["Use the pins beside DIN, not those beside DOUT.", "Keep it dim: at full brightness it needs its own supply."],
+    "tell": ["Use the pins beside DIN, not those beside DOUT.", "Keep it dim, as full brightness needs its own supply."],
     "connect": [["DIN", "CS", "CLK"]],
     "facts": "web-guide",
     "sets": [

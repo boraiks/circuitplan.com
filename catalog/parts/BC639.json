@@ -5,7 +5,7 @@
   "manufacturer": "onsemi",
   "partNumber": "BC639",
   "printedAs": ["BC639-16"],
-  "note": "The middle leg is the collector (E, C, B), not the base as on a BC547.",
+  "note": "The middle leg is the collector, not the base as on a BC547.",
   "family": "transistor",
   "polarity": "npn",
   "package": { "type": "TO-92", "pins": 3 },

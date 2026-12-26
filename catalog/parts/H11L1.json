@@ -4,7 +4,7 @@
   "description": "Optocoupler, Schmitt trigger logic output",
   "manufacturer": "onsemi",
   "partNumber": "H11L1M",
-  "note": "The output is open collector: put a pull-up resistor from pin 4 (VO) to VCC, and it goes low while the LED is lit.",
+  "note": "Put a pull-up resistor from pin 4 (VO) to VCC. The output goes low while the LED is lit.",
   "openOutput": true,
   "package": { "type": "DIP", "pins": 6 },
   "pins": [

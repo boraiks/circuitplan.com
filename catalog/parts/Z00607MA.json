@@ -5,7 +5,7 @@
   "manufacturer": "STMicroelectronics",
   "partNumber": "Z00607MA 1BA2",
   "printedAs": ["Z0607MA", "Z0607", "Z00607"],
-  "note": "The body is marked Z0607MA. Its gate needs at most 5 mA to turn it on (7 mA when MT2 is negative and the gate positive).",
+  "note": "The body is marked Z0607MA. Its gate needs up to 5 mA, or 7 mA with MT2 negative and the gate positive.",
   "family": "triac",
   "package": { "type": "TO-92", "pins": 3 },
   "pins": [

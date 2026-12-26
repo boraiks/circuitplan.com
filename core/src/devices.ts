@@ -135,18 +135,18 @@ export function resolveDevices(raw: Raw, catalog: Catalog, tell: Tell): Raw & { 
     if (family === 'potentiometer' && !value) tell.flag(`${ref} has no value on the schematic. Tap it and type one.`);
     connect(ref, family, entry, ends, !!entry && named(printed, entry));
     // One transistor of a chip, without the pin numbers that say which.
-    if (inside && !inside.family) tell.flag(`${ref} is inside a ${printed}, but its legs have no pin numbers, so nobody can tell which of its transistors it is.`);
+    if (inside && !inside.family) tell.flag(`${ref} is one of the transistors in a ${printed}. Its legs have no pin numbers to tell which.`);
     return [{ ...item, kind: 'ic', partNumber: entry?.id ?? (inside && !inside.family ? `${printed} ${NAMES[family]}` : printed || NAMES[family]), value: family === 'potentiometer' ? item.value : undefined }];
   });
   for (const [entry, refs] of built) {
-    tell.note(`${listed(refs)} ${refs.length === 1 ? 'is' : 'are'} built with the ${entry.id} (${entry.description.replace(/^[A-Z](?![A-Z])/, (c) => c.toLowerCase())}). Another maker's part works if its legs are the same.`);
+    tell.note(`${listed(refs)} ${refs.length === 1 ? 'is' : 'are'} built with the ${entry.id}. Another maker's part works if its legs are the same.`);
   }
   for (const { ref, entry, members } of chips) {
     const mean = (of: (m: { x: unknown; y: unknown }) => unknown) => members.reduce((sum, m) => sum + (typeof of(m) === 'number' ? (of(m) as number) : 500), 0) / members.length;
     parts.push({ ref, kind: 'ic', partNumber: entry.id, x: mean((m) => m.x), y: mean((m) => m.y) });
-    tell.note(`${listed(members.map((m) => m.ref))} ${members.length === 1 ? 'is' : 'are'} inside one chip, ${ref} (${entry.id}). It is drawn as a box.`);
+    tell.note(`${listed(members.map((m) => m.ref))} ${members.length === 1 ? 'is' : 'are'} inside one chip, ${ref} (${entry.id}), drawn as a box.`);
     const how = addPower({ ref, entry }, nets, supplies);
-    if (how) tell.note(`The power pins of ${ref} aren't drawn: ${how}.`);
+    if (how) tell.note(`The power pins of ${ref} aren't drawn, so ${how}.`);
   }
   return { ...raw, parts, nets, supplies, symbols };
 
@@ -224,7 +224,7 @@ export function resolveDevices(raw: Raw, catalog: Catalog, tell: Tell): Raw & { 
     };
     const drop = (e: End, why: string) => {
       e.pin.ref = '';
-      tell.flag(`${why} on ${ref}; a wire to it was left out.`);
+      tell.flag(`${why} on ${ref}, so a wire to it was left out.`);
     };
     const byName = (e: End, names: Record<string, string>): boolean => {
       const name = names[e.label];
@@ -243,7 +243,7 @@ export function resolveDevices(raw: Raw, catalog: Catalog, tell: Tell): Raw & { 
         if (byName(e, names)) continue;
         if (family === 'mosfet' && BODY.has(e.label)) {
           e.pin.ref = '';
-          if (e.net !== source) tell.flag(`The body of ${ref} isn't on its source, but in a part with three legs it always is. Check it.`);
+          if (e.net !== source) tell.flag(`The body of ${ref} isn't on its source, as it is in a part with three legs. Check it.`);
         } else if (!numbered(e)) drop(e, "Couldn't tell which leg is meant");
       }
       return;
@@ -287,12 +287,12 @@ export function resolveDevices(raw: Raw, catalog: Catalog, tell: Tell): Raw & { 
         const end = ends.find(endLeg) ?? ends[0];
         set(end, endLeg(end) ?? '1');
         set(ends.find((e) => e !== end)!, 'W');
-        tell.note(`${ref} is drawn as a variable resistor, so it uses an end leg and the middle leg (wiper): turning it changes the resistance.`);
+        tell.note(`${ref} is a variable resistor, so it uses its middle leg and one end leg.`);
         return;
       }
       const rest = ends.filter((e) => e !== wiper);
       if (wiper) set(wiper, 'W');
-      else if (ends.length > 2) tell.flag(`The middle leg (wiper) of ${ref} wasn't marked. Check its wires.`);
+      else if (ends.length > 2) tell.flag(`The middle leg of ${ref} wasn't marked. Check its wires.`);
       const free = ['1', '3'];
       for (const e of rest) {
         const want = e.number === 3 || e.label === '3' ? '3' : e.number === 1 || e.label === '1' ? '1' : free[0];
@@ -321,7 +321,7 @@ export function resolveDevices(raw: Raw, catalog: Catalog, tell: Tell): Raw & { 
       // One that only opens and closes uses the middle contact and one of the others.
       const said = ends.find((e) => /^(COM|COMMON|C|P|POLE|W)$/.test(e.label)) ?? (ends.length > 2 ? ends.find((e) => e.number === 2 || e.label === '2') : undefined);
       const com = said ?? ends[0];
-      if (!said && new Set(ends.map((e) => e.net)).size > 2) tell.flag(`The middle contact of ${ref} (the one that moves) wasn't marked. Check its wires.`);
+      if (!said && new Set(ends.map((e) => e.net)).size > 2) tell.flag(`The middle contact of ${ref} wasn't marked. Check its wires.`);
       const free = ['1', '3'];
       for (const e of ends) {
         if (e === com || e.net === com.net) {

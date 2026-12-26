@@ -5,7 +5,7 @@
   "manufacturer": "Infineon",
   "partNumber": "IR2111PBF",
   "printedAs": ["IR2111"],
-  "note": "VB and VS are the floating high-side supply: the bootstrap capacitor goes between them and VS goes to the point between the two transistors, not to ground.",
+  "note": "The bootstrap capacitor goes from VB to VS, which joins the two transistors, not ground.",
   "package": { "type": "DIP", "pins": 8 },
   "pins": [
     { "number": 1, "name": "VCC", "type": "supply" },

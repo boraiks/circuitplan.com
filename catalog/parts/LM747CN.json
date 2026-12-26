@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "LM747CN",
   "printedAs": ["LM747", "LM747C", "747"],
-  "note": "V+ A (pin 13) and V+ B (pin 9) are joined inside the chip; wire both to the positive supply.",
+  "note": "Wire V+ A (pin 13) and V+ B (pin 9) both to the positive supply.",
   "gate": "opamp",
   "package": { "type": "DIP", "pins": 14 },
   "pins": [

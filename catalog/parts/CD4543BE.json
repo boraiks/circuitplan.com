@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD4543BE",
   "printedAs": ["4543", "CD4543", "CD4543B", "4543B", "HEF4543", "HEF4543B", "MC14543", "MC14543B", "HCF4543"],
-  "note": "PHASE (pin 6) sets the output polarity: low for a common-cathode LED display, high for common-anode, or the backplane square wave for an LCD.",
+  "note": "PHASE (pin 6) is low for a common-cathode display and high for common-anode. An LCD needs its backplane square wave there.",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
     { "number": 1, "name": "LATCH DISABLE", "type": "input" },

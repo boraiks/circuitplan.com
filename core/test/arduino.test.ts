@@ -97,11 +97,10 @@ test('a Nano powers its own circuit over USB: no bench supply, its ground pin wi
   assert.ok(!kit.some((k) => k.startsWith('Bench supply')), kit.join(', '));
   const place = steps.find((s) => s.title === 'Place U1 (Arduino Nano)')!;
   assert.equal(place.group, 'Chips');
-  assert.ok(place.notes[0].includes('at the left end of the breadboard') && place.notes[0].includes('USB socket facing out'));
-  assert.ok(place.notes.includes('Pin D12 goes in d1, at the top left, by the USB socket, and D13 in h1, below it.'), place.notes.join(' | '));
+  assert.deepEqual(place.notes, ['The USB socket faces left, with pin D12 in d1.', 'Press both rows in evenly.']);
   const on = steps.find((s) => s.title === 'Power on')!;
   assert.equal(on.detail, 'USB');
-  assert.ok(on.notes[0].startsWith('Upload your program to U1'));
+  assert.deepEqual(on.notes, ['Plug in the USB cable, then upload your program.', 'If anything gets hot or smells, unplug the USB cable at once.']);
   assert.ok(steps.find((s) => s.title === 'Before you power on')!.checklist!.includes('The USB cable is unplugged.'));
 });
 
@@ -195,11 +194,11 @@ test('a board keeps the left end, its USB socket clear: parts, other chips and b
     const bridges = placement.jumpers.filter((j) => j.purpose === 'rail-bridge');
     const used = Math.max(...placement.ics.flatMap((i) => i.pins.map((p) => p.hole.col)), ...placement.parts.flatMap((p) => p.legs.map((l) => l.hole.col)));
     assert.ok(bridges.length > 0 && bridges.every((j) => j.from.col === j.to.col && j.from.col > used), `${part}: ${bridges.map((j) => j.from.col)} past ${used}`);
-    // The step says which way each one carries the supply.
+    // The step says which rail each one starts at.
     for (const j of bridges) {
       const step = steps.find((s) => s.item?.type === 'jumper' && s.item.id === j.id)!;
       const from = j.from.kind === 'rail' ? railHalf(j.from.rail) : '';
-      assert.ok(step.notes[0].startsWith(`This carries the supply from the ${from} rail`), step.notes[0]);
+      assert.ok(step.at[0].startsWith(`${from} `), step.at[0]);
     }
   }
 });
@@ -318,14 +317,14 @@ test('a Uno blink: the board beside the breadboard, a wire from each socket it u
   const place = steps.find((s) => s.title === 'Place U1 (Arduino Uno)')!;
   assert.equal(place.group, 'Chips');
   assert.deepEqual(place.targets, []);
-  assert.ok(place.notes.some((n) => n.includes('USB socket at the far left')));
+  assert.deepEqual(place.notes, ['The USB socket faces left, away from the breadboard.']);
   const wire = steps.find((s) => s.title === 'Wire U1 pin D13')!;
   assert.equal(wire.at[0], 'U1 13');
-  assert.ok(wire.notes[0].includes('socket marked 13') && wire.notes[0].includes('digital header'));
+  assert.deepEqual(wire.notes, ['Connects U1 pin 13 to the strip of R1.']);
   // The wires come after the board is laid down.
   assert.ok(steps.indexOf(wire) > steps.indexOf(place));
   const checklist = steps.find((s) => s.title === 'Before you power on')!.checklist!;
-  assert.ok(checklist.includes('U1 lies to the left of the breadboard, with its USB socket at the far left.'), checklist.join(' / '));
+  assert.ok(checklist.includes('U1 USB socket is on the left.'), checklist.join(' / '));
 });
 
 test("the Uno's 5V and GND each go straight to the one strip they are for, and an analog pin's part sits in the bottom half", () => {
@@ -427,7 +426,7 @@ test('two boards that go beside the breadboard are stopped at Check, before the 
     ],
   });
   const c = two('ESP32-DEVKITC', 'GPIO13');
-  assert.throws(() => placeCircuit(c, catalog), /each sit beside the breadboard, and there is room there for one/);
+  assert.throws(() => placeCircuit(c, catalog), /There is room for one board beside the breadboard, not for U1/);
   assert.deepEqual(validateCircuit(c, catalog), []);
   assert.deepEqual(
     supplyIssues(c, catalog).map((i) => `${i.code}: ${i.message}`),

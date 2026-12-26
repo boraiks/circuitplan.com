@@ -10,7 +10,7 @@
   "module": {
     "does": "Lights in any mix of red, green and blue.",
     "words": "rgb led colour color red green blue ky-016 ky-009 3 colour full color light",
-    "tell": ["G is green, not ground: ground is the pin marked -."],
+    "tell": ["G is green, and the pin marked - is ground."],
     "connect": [["R", "G", "B"]],
     "facts": "board-maker",
     "others": true,

@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "LM2907N-8",
   "printedAs": ["LM2907-8"],
-  "note": "This is the 8-pin LM2907; the 14-pin LM2907N has its pins in a different order. Pin 8 (TACH-/GND) is its ground and must be wired to ground.",
+  "note": "Wire pin 8 (TACH-/GND) to ground. The 14-pin LM2907N has its pins in another order.",
   "openOutput": true,
   "package": { "type": "DIP", "pins": 8 },
   "pins": [

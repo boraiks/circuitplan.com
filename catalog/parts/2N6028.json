@@ -5,7 +5,7 @@
   "manufacturer": "onsemi",
   "partNumber": "2N6028",
   "printedAs": ["2N6028G"],
-  "note": "Like the 2N6027, but it fires with far less current (at most 0.15 µA instead of 2 µA with RG = 1 MΩ), so it suits long delays with large resistors. Keep it under 40 V.",
+  "note": "Keep it under 40 V. It fires at 0.15 µA at most with RG = 1 MΩ, so it suits long delays.",
   "family": "put",
   "package": { "type": "TO-92", "pins": 3 },
   "pins": [

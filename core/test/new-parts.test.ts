@@ -67,7 +67,7 @@ test('a MOSFET and a switch are read, built, and nothing is wrong with them', ()
   assert.deepEqual([net(c, 'S1.1')?.name, net(c, 'S1.3')?.name].sort(), ['+5V', 'GND']);
   assert.deepEqual(codes(c), []);
   const steps = builds(c);
-  assert.ok(steps.some((s) => s.title === 'Place M1 (2N7000)' && s.notes.some((n) => /source in f\d+, gate in f\d+, drain in f\d+/.test(n))));
+  assert.ok(steps.some((s) => s.title === 'Place M1 (2N7000)' && s.notes.some((n) => /with source, gate and drain from the left/.test(n))));
 });
 
 test('a MOSFET read as a transistor, or a transistor read as a MOSFET, is what its number says', () => {

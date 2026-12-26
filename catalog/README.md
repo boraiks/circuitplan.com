@@ -106,10 +106,11 @@ comes from the readings, never from its name: AO and DO are both of the type `ou
 
 | Field | What it says |
 | --- | --- |
-| `needs` | on a signal pin, from the board's side: `digital-in` or `digital-out` (a pin that reads or sends), `digital` (both on one wire), `analog` (a changing voltage), `pwm`, `servo`, `rx` or `tx` (a pin that receives or sends serial data). SDA and SCL have `i2c` alone |
+| `needs` | on a signal pin, from the board's side: `digital-in` or `digital-out` (a pin that reads or sends), `digital` (both on one wire), `analog` (a changing voltage), `pwm`, `servo`, `rx` or `tx` (a pin that receives or sends serial data), `sck`, `mosi` or `miso` (the wires of SPI). SDA and SCL have `i2c` alone |
 | `prefers` | `interrupt`: an interrupt pin is better, where a reading says so |
 | `divider` | the two resistors that bring 5 V down for the other end, from the end that gives it and to ground, where a reading names a divider |
-| `module.connect` | the sets of signals that make it useful, the fullest first. Each set is enough: a flame sensor's `DO` or `AO`. Left out where its signals need what no board's entry says yet, as an RFID reader's SPI: Connect says that it can't pick those pins |
+| `module.connect` | the sets of signals that make it useful, the fullest first. Each set is enough: a flame sensor's `DO` or `AO`. Left out where its signals need what no board's entry says yet: Connect says that it can't pick those pins. An input that takes less than the board sends, with no `divider`, is refused there: an RFID reader on a 5 V board |
+| `module.milliamps` | the most it draws from a board's supply, where a guide gives more than 30 mA. A module without it counts as 30 mA, the most a guide gives for any of those. One servo runs from the board's 5 V pin only beside what draws less than 90 mA in all: 500 mA of USB, less 360 mA for the servo and 50 mA for the board. That holds for a servo that moves. A blocked one draws 360 mA at the least and 500 to 750 mA in most sources, which can reset the board |
 | `module.feed` | the board supply it gets where it can. For modules on SDA and SCL, which others share: where `limits` has no range, or where a lower voltage suits all of them |
 | `module.addresses` | every address its boards can have on SDA and SCL, only where two readings give the same |
 | `source.needsReference` | where all this was read |
@@ -165,7 +166,7 @@ only what both give with a source.
 
 | Field | What it says |
 | --- | --- |
-| `can` | `digital` (in and out, with a pull-up inside), `digital-in` (in alone, no pull-up), `analog`, `analog-no-wifi` (not while Wi-Fi is on), `pwm`, `interrupt`, `sda`, `scl`, `rx`, `tx` |
+| `can` | `digital` (in and out, with a pull-up inside), `digital-in` (in alone, no pull-up), `analog`, `analog-no-wifi` (not while Wi-Fi is on), `pwm`, `interrupt`, `sda`, `scl`, `rx`, `tx`, `sck`, `mosi`, `miso` |
 | `avoid` | why it is never handed out: `usb-serial` (the link that uploads the program), `boot` (it can keep the board from starting), `flash` (its own memory), `disputed` (its documents disagree) or `twin` (another pin again) |
 | `canFrom` | where both were read: a key of `connect.documents` and the page or place there (`pinout 3`) |
 | `bus`, `uart`, `pwmOut` | which I2C bus, serial link and PWM output a pin is, where the chip fixes that. Two pins with one `pwmOut` always carry the same signal |
@@ -173,7 +174,8 @@ only what both give with a source.
 | `connect.digital`, `connect.analog` | the pins in the order they are handed out, those that can do nothing scarcer first. The order is our choice, not a fact |
 | `connect.i2c` | its `data` and `clock` pins: `fixed`, the only ones, or `usual`, what its software takes unless told otherwise |
 | `connect.serial` | how serial links besides USB are made: by `software` on any digital pin, by the chip on `any` pin, or on the `pins` that say so. `most`: how many work at once |
-| `connect.servo` | what a servo's signal needs, `digital` or `pwm`, and in `stopsPwm` the pins that lose their PWM once a program has a servo |
+| `connect.servo` | what a servo's signal needs, `digital` or `pwm`, and in `stopsPwm` the pins that lose their PWM once a program has a servo. `feedsOne`: the documents of two publishers or more, in both readings, that let one micro servo run from this board's 5 V pin, while it moves freely. The sources against it are in the board's reviews. Without it a servo gets a battery |
+| `connect.spi` | its `sck`, `mosi` and `miso` pins: what its software takes unless told otherwise. Left out on the 5 V boards, where no module goes to them |
 
 ## Fields for the app
 

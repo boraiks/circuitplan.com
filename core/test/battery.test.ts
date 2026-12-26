@@ -55,7 +55,7 @@ test('a circuit with a battery and no ground is built, with the battery clipped 
   assert.ok(!kit.some((k) => k.startsWith('Bench supply')), kit.join(', '));
   const power = steps.find((s) => s.title === 'Power on')!;
   assert.equal(power.detail, 'Battery');
-  assert.deepEqual(power.at, ['BT1 plus to bottom red rail', 'BT1 minus to bottom blue rail']);
+  assert.deepEqual(power.at, ['BT1 plus to bottom red rail, left half', 'BT1 minus to bottom blue rail, left half']);
   assert.ok(steps.find((s) => s.title === 'Before you power on')!.checklist!.includes('The battery is not clipped on yet.'));
 });
 
@@ -81,7 +81,7 @@ test('two cells in a row give their sum, and the wire between them needs no rail
   assert.deepEqual(joins, [['BT1 minus', 'BT2 plus']]);
   const steps = buildSteps(c, catalog, placeCircuit(c, catalog));
   assert.equal(steps[0].kit!.find((k) => k.kind === 'battery')!.count, 2);
-  assert.ok(steps.find((s) => s.title === 'Power on')!.notes[0].startsWith('Join BT1 minus and BT2 plus'));
+  assert.ok(steps.find((s) => s.title === 'Power on')!.at.includes('BT1 minus to BT2 plus'));
 });
 
 test('a battery joins the ground and the supplies drawn, and says so when they disagree', () => {

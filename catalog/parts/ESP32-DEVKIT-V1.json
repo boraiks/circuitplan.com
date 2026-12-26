@@ -1,7 +1,7 @@
 {
   "id": "ESP32-DEVKIT-V1",
   "kind": "ic",
-  "description": "Wi-Fi and Bluetooth microcontroller board with an ESP-WROOM-32, 3.3 V, 30 pins",
+  "description": "Wi-Fi and Bluetooth board with 30 pins, 3.3 V",
   "manufacturer": "DOIT",
   "partNumber": "ESP32 DevKit V1",
   "printedAs": ["DOIT ESP32 DevKit V1", "DOIT DevKit V1", "ESP32 DevKit"],
@@ -32,13 +32,13 @@
     { "number": 21, "name": "GPIO16", "type": "input-output", "can": ["digital", "pwm", "sda", "scl", "rx", "tx", "interrupt"], "avoid": "disputed", "canFrom": ["esp32 37", "esp32 39", "esp32 48", "esp32 36", "gpio"] },
     { "number": 22, "name": "GPIO17", "type": "input-output", "can": ["digital", "pwm", "sda", "scl", "rx", "tx", "interrupt"], "avoid": "disputed", "canFrom": ["esp32 37", "esp32 39", "esp32 48", "esp32 36", "gpio"] },
     { "number": 23, "name": "GPIO5", "type": "input-output", "can": ["digital", "pwm", "sda", "scl", "rx", "tx", "interrupt"], "avoid": "boot", "canFrom": ["esp32 37", "esp32 39", "esp32 48", "esp32 36", "esp32 22"] },
-    { "number": 24, "name": "GPIO18", "type": "input-output", "can": ["digital", "pwm", "sda", "scl", "rx", "tx", "interrupt"], "canFrom": ["esp32 37", "esp32 39", "esp32 48", "esp32 36"] },
-    { "number": 25, "name": "GPIO19", "type": "input-output", "can": ["digital", "pwm", "sda", "scl", "rx", "tx", "interrupt"], "canFrom": ["esp32 37", "esp32 39", "esp32 48", "esp32 36"] },
+    { "number": 24, "name": "GPIO18", "type": "input-output", "can": ["digital", "pwm", "sda", "scl", "rx", "tx", "interrupt", "sck"], "canFrom": ["esp32 37", "esp32 39", "esp32 48", "esp32 36", "arduino"] },
+    { "number": 25, "name": "GPIO19", "type": "input-output", "can": ["digital", "pwm", "sda", "scl", "rx", "tx", "interrupt", "miso"], "canFrom": ["esp32 37", "esp32 39", "esp32 48", "esp32 36", "arduino"] },
     { "number": 26, "name": "GPIO21", "type": "input-output", "can": ["digital", "pwm", "sda", "scl", "rx", "tx", "interrupt"], "canFrom": ["esp32 37", "esp32 39", "esp32 48", "esp32 36"] },
     { "number": 27, "name": "GPIO3", "type": "input-output", "can": ["digital", "pwm", "sda", "scl", "rx", "interrupt"], "avoid": "usb-serial", "canFrom": ["esp32 37", "esp32 39", "esp32 48", "esp32 36", "gpio"] },
     { "number": 28, "name": "GPIO1", "type": "input-output", "can": ["digital", "pwm", "sda", "scl", "tx", "interrupt"], "avoid": "usb-serial", "canFrom": ["esp32 37", "esp32 39", "esp32 48", "esp32 36", "gpio"] },
     { "number": 29, "name": "GPIO22", "type": "input-output", "can": ["digital", "pwm", "sda", "scl", "rx", "tx", "interrupt"], "canFrom": ["esp32 37", "esp32 39", "esp32 48", "esp32 36"] },
-    { "number": 30, "name": "GPIO23", "type": "input-output", "can": ["digital", "pwm", "sda", "scl", "rx", "tx", "interrupt"], "canFrom": ["esp32 37", "esp32 39", "esp32 48", "esp32 36"] }
+    { "number": 30, "name": "GPIO23", "type": "input-output", "can": ["digital", "pwm", "sda", "scl", "rx", "tx", "interrupt", "mosi"], "canFrom": ["esp32 37", "esp32 39", "esp32 48", "esp32 36", "arduino"] }
   ],
   "limits": { "outputMilliamps": 20, "pinMaxVolts": 3.6 },
   "connect": {
@@ -47,9 +47,10 @@
       "gpio": { "title": "ESP-IDF Programming Guide, ESP32, GPIO page", "revision": "stable, read 2026-12-25", "url": "https://docs.espressif.com/" },
       "arduino": { "title": "Arduino core for the ESP32: its documentation, and pins_arduino.h of these boards", "revision": "master branch, read 2026-12-25", "url": "https://github.com/espressif/arduino-esp32" }
     },
-    "digital": ["GPIO18", "GPIO19", "GPIO23", "GPIO27", "GPIO26", "GPIO25", "GPIO14", "GPIO13", "GPIO4", "GPIO33", "GPIO32", "GPIO22", "GPIO21"],
+    "digital": ["GPIO27", "GPIO26", "GPIO25", "GPIO13", "GPIO4", "GPIO33", "GPIO32", "GPIO14", "GPIO19", "GPIO23", "GPIO18", "GPIO22", "GPIO21"],
     "analog": ["GPIO34", "GPIO35", "GPIO36", "GPIO39", "GPIO32", "GPIO33"],
     "i2c": { "data": "GPIO21", "clock": "GPIO22", "how": "usual", "from": ["esp32 37", "arduino pins_arduino.h"] },
+    "spi": { "sck": "GPIO18", "mosi": "GPIO23", "miso": "GPIO19", "from": ["arduino pins_arduino.h", "esp32 49"] },
     "serial": { "how": "any", "most": 2, "from": ["esp32 37"] },
     "servo": { "on": "pwm", "from": ["esp32 39", "esp32 48"] }
   },
@@ -80,6 +81,11 @@
       "by": "claude",
       "date": "2026-12-25",
       "method": "What each pin can do (can, avoid, connect) was read twice in Espressif's documents, by two AI models that saw neither each other nor this. Only what both give with a source is entered. Which pins are on the headers was taken from this file. GPIO16 and GPIO17 are never handed out: Espressif's documents disagree on them. The interrupts of GPIO36 and GPIO39 are left out, as both warn of them. That USB's 5 V is at VIN was found in no maker's document, so VIN gives none here. The order in which pins are handed out is a choice, not a fact from a document."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Its SPI pins (sck, mosi, miso) are in both of those readings of what its pins can do: GPIO18, GPIO23 and GPIO19 in the Arduino core, which are the pins of VSPI. Two new readings of guides that wire an RC522 to an ESP32 agree. They are now handed out late, before GPIO22 and GPIO21 alone, so that a reader that comes after another module still finds them free."
     }
   ]
 }

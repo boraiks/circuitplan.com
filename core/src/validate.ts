@@ -215,10 +215,10 @@ export function pinsNotThere(c: Circuit, catalog: Catalog): Issue[] {
     const kept = own.pins.filter((p) => p.leave && c.nets.some((n) => n.pins.includes(`${part.ref}.${p.name}`))).map((p): Issue => {
       const label = labelOn(own, p.name, part.labels);
       const message = p.leave === 'jumper'
-        ? `The jumper on ${label} of ${part.ref} stays there: take the wire off ${label}.`
+        ? `The jumper on ${label} of ${part.ref} stays there. Take the wire off ${label}.`
         : own.pins.some((x) => x.end === 'screw' && labelOn(own, x.name, part.labels) === label)
-          ? `Pin ${label} of ${part.ref} stays empty: move its wire to the terminal marked ${label}.`
-          : `Pin ${label} of ${part.ref} stays empty: take its wire off.`;
+          ? `Pin ${label} of ${part.ref} stays empty. Move its wire to the terminal marked ${label}.`
+          : `Pin ${label} of ${part.ref} stays empty. Take its wire off.`;
       return { code: 'PIN_STAYS_FREE', ref: part.ref, pin: p.name, message };
     });
     if (kept.length || own.pins.length === all.pins.length) return kept;

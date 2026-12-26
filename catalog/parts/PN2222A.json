@@ -5,7 +5,7 @@
   "manufacturer": "onsemi",
   "partNumber": "PN2222A",
   "printedAs": ["2N2222", "2N2222A", "PN2222", "KN2222"],
-  "note": "A P2N2222A or a 2N2222 from another maker can have its legs the other way round. Read what is printed on yours.",
+  "note": "Another maker's 2N2222, or a P2N2222A, can have its legs turned, so read yours.",
   "usual": true,
   "family": "transistor",
   "polarity": "npn",

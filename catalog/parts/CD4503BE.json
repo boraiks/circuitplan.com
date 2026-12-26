@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD4503BE",
   "printedAs": ["4503", "CD4503", "CD4503B", "4503B", "MC14503", "MC14503B", "HCF4503"],
-  "note": "DIS A (pin 1) controls buffers 1 to 4 and DIS B (pin 15) buffers 5 and 6: wire them low for the outputs to drive; high leaves the outputs open.",
+  "note": "Wire DIS A (pin 1) and DIS B (pin 15) low for the outputs to drive. DIS A is for buffers 1 to 4, and DIS B for 5 and 6.",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
     { "number": 1, "name": "DIS A", "type": "input" },

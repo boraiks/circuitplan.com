@@ -5,7 +5,7 @@
   "manufacturer": "STMicroelectronics",
   "partNumber": "Z0103MA 1AA2",
   "printedAs": ["Z0103"],
-  "note": "Its gate needs at most 3 mA to turn it on (5 mA when MT2 is negative and the gate positive), so a microcontroller pin can drive it through a resistor.",
+  "note": "Its gate needs up to 3 mA, so a board's pin can drive it through a resistor. It needs 5 mA with MT2 negative and the gate positive.",
   "family": "triac",
   "package": { "type": "TO-92", "pins": 3 },
   "pins": [

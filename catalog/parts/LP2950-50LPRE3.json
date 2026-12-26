@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "LP2950-50LPRE3",
   "printedAs": ["LP2950-50", "LP2950-50LP", "LP2950-5.0"],
-  "note": "It needs a capacitor of at least 1 µF (2.2 µF is the usual value) from OUT to GND, or its output can oscillate.",
+  "note": "It needs at least 1 µF from OUT to GND, and 2.2 µF is usual.",
   "family": "regulator",
   "outputVolts": 5,
   "package": { "type": "TO-92", "pins": 3 },

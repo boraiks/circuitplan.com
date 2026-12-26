@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "NE5534P",
   "printedAs": ["NE5534", "5534"],
-  "note": "It is stable on its own only at a gain of 3 or more; for a lower gain, such as a voltage follower, put a small capacitor between COMP (pin 5) and COMP/BAL (pin 8).",
+  "note": "It is stable on its own only at a gain of 3 or more. Below that, put a small capacitor between COMP (pin 5) and COMP/BAL (pin 8).",
   "gate": "opamp",
   "package": { "type": "DIP", "pins": 8 },
   "pins": [

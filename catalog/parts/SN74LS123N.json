@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "SN74LS123N",
   "printedAs": ["74123", "74LS123"],
-  "note": "The timing capacitor goes between Cext and Rext/Cext (a polarized one with its + leg on Rext/Cext) and the timing resistor from Rext/Cext to VCC.",
+  "note": "The timing capacitor goes from Cext to Rext/Cext, with a + leg on Rext/Cext. The timing resistor goes from Rext/Cext to VCC.",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
     { "number": 1, "name": "1A", "type": "input", "unit": 1 },

@@ -4,7 +4,7 @@
   "description": "N-channel JFET",
   "manufacturer": "Central Semiconductor",
   "partNumber": "J201",
-  "note": "Other makers' J201 may have drain and source the other way round, so check the datasheet of the brand you have.",
+  "note": "Another maker's may have drain and source swapped, so check its datasheet.",
   "family": "jfet",
   "polarity": "n",
   "package": { "type": "TO-92", "pins": 3 },

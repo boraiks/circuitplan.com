@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD4043BE",
   "printedAs": ["4043", "CD4043", "CD4043B", "4043B", "HEF4043", "HEF4043B", "MC14043", "MC14043B", "HCF4043"],
-  "note": "ENABLE (pin 5) must be high for the Q outputs to drive; low leaves them open.",
+  "note": "ENABLE (pin 5) must be high for the Q outputs to drive. Low leaves them open.",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
     { "number": 1, "name": "Q4", "type": "output" },

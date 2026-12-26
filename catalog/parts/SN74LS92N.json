@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "SN74LS92N",
   "printedAs": ["7492", "74LS92"],
-  "note": "Its pins differ from the 74LS90 and 74LS93: the reset inputs R0(1) and R0(2) are pins 6 and 7, and QB, QC, QD are pins 11, 9 and 8.",
+  "note": "Its pins differ from the 74LS90 and 74LS93. R0(1) and R0(2) are pins 6 and 7, and QB, QC and QD pins 11, 9 and 8.",
   "package": { "type": "DIP", "pins": 14 },
   "pins": [
     { "number": 1, "name": "CKB", "type": "input" },

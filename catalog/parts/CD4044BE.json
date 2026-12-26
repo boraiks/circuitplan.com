@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD4044BE",
   "printedAs": ["4044", "CD4044", "CD4044B", "4044B", "HEF4044", "HEF4044B", "MC14044", "MC14044B", "HCF4044"],
-  "note": "S and R are active low (a low sets or resets the latch), and ENABLE (pin 5) must be high for the Q outputs to drive; low leaves them open.",
+  "note": "A low on S or R sets or resets its latch. ENABLE (pin 5) must be high for the Q outputs to drive.",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
     { "number": 1, "name": "Q4", "type": "output" },

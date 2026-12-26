@@ -146,4 +146,4 @@ export function powerWarning(p: Power): string {
   return p.words ? mainsNote(p.words) : 'This looks like house wiring. Mains can kill.';
 }
 // And once more, first in the list to go through before the power goes on.
-export const powerReminder = (p: Power): string => (p.is === 'mains' ? 'Mains can kill: never plug this board into the wall.' : `${what(p)} can hurt you: never touch the board while it is on.`);
+export const powerReminder = (p: Power): string => (p.is === 'mains' ? 'Mains can kill. Never plug this board into the wall.' : `${what(p)} can hurt you. Never touch the board while it is on.`);

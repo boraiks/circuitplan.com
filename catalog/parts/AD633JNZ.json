@@ -5,7 +5,7 @@
   "manufacturer": "Analog Devices",
   "partNumber": "AD633JNZ",
   "printedAs": ["AD633", "AD633JN"],
-  "note": "The SOIC version of the AD633 has its legs in a different order; this is the PDIP pinout.",
+  "note": "This is the PDIP pinout. The SOIC version has its legs in another order.",
   "package": { "type": "DIP", "pins": 8 },
   "pins": [
     { "number": 1, "name": "X1", "type": "input" },

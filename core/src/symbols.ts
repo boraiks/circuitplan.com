@@ -131,7 +131,7 @@ export function groupSymbols(raw: { parts: unknown[]; nets: unknown[]; supplies:
   for (const item of raw.parts) {
     const symbol = asSymbol(item, catalog, bases, labels, powerOf);
     if (!symbol) rest.push(item);
-    else if (symbols.has(symbol.ref)) tell.flag(`Two symbols were both read as ${symbol.ref}; the second one was left out. Check it.`);
+    else if (symbols.has(symbol.ref)) tell.flag(`Two symbols were both read as ${symbol.ref}, so the second one was left out. Check it.`);
     else symbols.set(symbol.ref, symbol);
   }
   if (symbols.size === 0) return { ...raw, units: new Map() };
@@ -194,7 +194,7 @@ export function groupSymbols(raw: { parts: unknown[]; nets: unknown[]; supplies:
     const how = addPower(chip, nets, supplies);
     if (how) powered.set(how, [...(powered.get(how) ?? []), chip.ref]);
   }
-  for (const [how, refs] of powered) tell.note(`The power pins of ${listed(refs)} aren't drawn: ${how}.`);
+  for (const [how, refs] of powered) tell.note(`The power pins of ${listed(refs)} aren't drawn, so ${how}.`);
   const railed = chips.flatMap((chip) => {
     const rails = chip.entry.gate === 'opamp' ? toRails(chip, nets) : undefined;
     return rails ? [{ ref: chip.ref, rails }] : [];
@@ -202,7 +202,7 @@ export function groupSymbols(raw: { parts: unknown[]; nets: unknown[]; supplies:
   if (railed.length) {
     const one = railed.length === 1;
     const rails = [...new Set(railed.flatMap((r) => r.rails))];
-    tell.note(`No supply was read for ${listed(railed.map((r) => r.ref))}, so ${one ? 'its' : 'their'} supply pins are put on ${listed(rails)}. Connect ${listed(rails)} to the supply your schematic shows.`);
+    tell.note(`No supply was read for ${listed(railed.map((r) => r.ref))}. Connect ${listed(rails)} to the supply your schematic shows.`);
   }
   return { parts, nets, supplies, units };
 }
@@ -452,7 +452,7 @@ function formChips(symbols: Symbol[], rest: unknown[], catalog: Catalog, tell: T
   for (const [entry, refs] of foreign) {
     const one = refs.length === 1;
     const ends = entry.gate === 'opamp' ? ' (+, - and out)' : '';
-    tell.flag(`The pin numbers on ${listed(refs)} don't fit the ${entry.id}, so ${one ? 'its' : 'their'} pins are taken by what the symbol shows${ends}. Check them.`);
+    tell.flag(`The pin numbers on ${listed(refs)} don't fit the ${entry.id}. Check ${one ? 'its' : 'their'} wires${ends}.`);
   }
 
   // One sentence for the chips that nothing printed asked for, and one for each taken by its pin numbers.
@@ -460,7 +460,7 @@ function formChips(symbols: Symbol[], rest: unknown[], catalog: Catalog, tell: T
   for (const c of chips) {
     if (c.printed) continue;
     if (c.members.some((m) => byNumbers.has(m.symbol))) {
-      tell.note(`No part number is printed for ${c.ref}, but its pin numbers fit the ${c.entry.id} (${GATE_NAME[c.entry.gate!]}s), so it is built with that. If yours is another chip, change it.`);
+      tell.note(`No part number is printed for ${c.ref}, so it is built with the ${c.entry.id}. Change it if yours is another.`);
     } else picked.set(c.entry, (picked.get(c.entry) ?? 0) + 1);
   }
   if (picked.size) {
@@ -559,7 +559,7 @@ function connect(s: Symbol, unit: number, chip: Chip, tell: Tell): void {
     delete e.pin.label;
     if (!pin) {
       e.pin.ref = '';
-      tell.flag(`One end of ${s.ref} doesn't fit a pin of the ${chip.entry.id}; it was left out.`);
+      tell.flag(`One end of ${s.ref} doesn't fit a pin of the ${chip.entry.id}, so it was left out.`);
       continue;
     }
     e.pin.number = pin.number;

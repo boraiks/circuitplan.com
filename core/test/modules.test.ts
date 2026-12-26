@@ -112,9 +112,9 @@ const OTHERS: Record<string, { pins: string[]; supply?: { min?: number; max: num
     by: ['ProtoSupplies', 'Joy-IT', 'arduinomodules.info', 'ShillehTek', 'Elegoo'],
     also: { labels: ['AO', 'GND', 'VCC', 'DO'], by: ['SunFounder', 'Robocraze'] },
   },
-  // The board that prints only S and -, and nothing at its middle pin, is not one of its sets, nor is
-  // the one with VCC, DATA and GND, which one publisher showed in both readings.
-  'DHT11': { pins: ['+ supply', 'out input-output by its supply', '- ground'], supply: { max: 5 }, by: ['Last Minute Engineers', 'SunFounder', 'Components101'] },
+  // The board that prints only S and -, and nothing at its middle pin, is not one of its sets: not every page
+  // agrees on what that pin is.
+  'DHT11': { pins: ['+ supply', 'out input-output by its supply', '- ground'], supply: { max: 5 }, by: ['Last Minute Engineers', 'SunFounder', 'Components101'], also: { labels: ['VCC', 'DATA', 'GND'], by: ['ProtoSupplies', 'City Tech OpenLab'] } },
   'SOIL-MOISTURE': { pins: ['VCC supply', 'GND ground', 'DO output by its supply', 'AO output by its supply'], supply: { min: 3.3, max: 5 }, by: ['Random Nerd Tutorials', 'Last Minute Engineers', 'ProtoSupplies', 'ShillehTek'] },
   'MQ-2': { pins: ['VCC supply', 'GND ground', 'DO output by its supply', 'AO output by its supply'], supply: { min: 5, max: 5 }, by: ['Last Minute Engineers', 'Components101'] },
   'LCD1602-I2C': { pins: ['GND ground', 'VCC supply', 'SDA input-output data by its supply', 'SCL input clock by its supply'], supply: { max: 5 }, by: ['ProtoSupplies', 'ShillehTek', 'Robocraze', 'Random Nerd Tutorials'] },
@@ -476,12 +476,14 @@ test('the steps of the HC-SR04 on an Arduino, word for word', () => {
   assert.deepEqual([place.title, place.at, place.notes], [
     'Place U2 (HC-SR04)',
     ['Above the breadboard'],
-    ['Lay it flat above the breadboard, its pins towards it.', 'Your pins may be in another order: go by the labels.'],
+    ['Lay it flat, pins towards the breadboard.', 'Go by the labels, not by the order of the pins.'],
   ]);
   const wires = steps.filter((s) => /^Wire U2/.test(s.title));
   // Its power goes in last, plus after ground.
   assert.deepEqual(wires.map((s) => s.title), ['Wire U2 pin Trig', 'Wire U2 pin Echo', 'Wire U2 pin GND', 'Wire U2 pin VCC']);
-  assert.deepEqual(wires.map((s) => s.notes[0]), ['Trig', 'Echo', 'GND', 'VCC'].map((l) => `The female end goes onto the pin marked ${l} on U2.`));
+  assert.deepEqual(wires.map((s) => s.at[0]), ['U2 Trig', 'U2 Echo', 'U2 GND', 'U2 VCC']);
+  // How one goes on is said once.
+  assert.deepEqual(wires.map((s) => s.notes), [['Push the female end onto the pin.'], [], [], []]);
   assert.ok(wires.every((s) => s.need?.label === 'Female-to-male jumper wire'));
   assert.equal(steps.findLast((s) => s.group === 'Wires'), wires.at(-1));
   assert.ok(steps[0].kit!.some((k) => k.kind === 'module' && k.label === 'HC-SR04'));
@@ -532,35 +534,36 @@ test('a wire on a pin the picked kind does not have stops the build, said once, 
 });
 
 // The lines of the step that lays each of the others down, and of one of its wires.
-const ORDER = 'Your pins may be in another order: go by the labels.';
 const VCC_GND = 'On U2, VCC goes to + and GND to -.';
 const LAID: Record<string, { place: string; at: string[]; notes: string[]; wire: string; wires?: number; power: string; fault: string }> = {
-  'joystick-arduino': { place: 'Joystick', notes: ['Your pins may be in another order: go by the labels.', 'Turn on the pull-up for SW in your code.'], at: ['Above the breadboard'], wire: 'VRx', power: 'On U2, +5V goes to + and GND to -.', fault: 'U2: +5V wire on +, GND wire on -.' },
-  'pir-arduino': { place: 'HC-SR501', notes: ['Lift the white dome to read the labels.', 'Your pins may be in another order: go by the labels.'], at: ['Above the breadboard'], wire: 'OUT', power: 'On U2, VCC goes to + and GND to -.', fault: 'U2: VCC wire on +, GND wire on -.' },
-  'ir-obstacle-arduino': { place: 'IR obstacle sensor', notes: ['Your pins may be in another order: go by the labels.'], at: ['Above the breadboard'], wire: 'OUT', power: 'On U2, VCC goes to + and GND to -.', fault: 'U2: VCC wire on +, GND wire on -.' },
+  'joystick-arduino': { place: 'Joystick', notes: ['Go by the labels, not by the order of the pins.', 'Turn on the pull-up for SW in your code.'], at: ['Above the breadboard'], wire: 'VRx', power: 'On U2, +5V goes to + and GND to -.', fault: 'U2: +5V wire on +, GND wire on -.' },
+  'pir-arduino': { place: 'HC-SR501', notes: ['Go by the labels, not by the order of the pins.', 'Lift the white dome to read the labels.'], at: ['Above the breadboard'], wire: 'OUT', power: 'On U2, VCC goes to + and GND to -.', fault: 'U2: VCC wire on +, GND wire on -.' },
+  'ir-obstacle-arduino': { place: 'IR obstacle sensor', notes: ['Lay it flat, pins towards the breadboard.', 'Go by the labels, not by the order of the pins.'], at: ['Above the breadboard'], wire: 'OUT', power: 'On U2, VCC goes to + and GND to -.', fault: 'U2: VCC wire on +, GND wire on -.' },
   // Printed signs are told apart from the rails.
-  'water-level-arduino': { place: 'Water level sensor', notes: ['Only its bare metal traces may get wet.', 'Your pins may be in another order: go by the labels.'], at: ['Above the breadboard'], wire: 'S', power: 'On U2, pin + goes to rail + and pin - to rail -.', fault: 'U2: pin + on rail +, pin - on rail -.' },
-  'sound-arduino': { place: 'Sound sensor', notes: ['Your pins may be in another order: go by the labels.'], at: ['Above the breadboard'], wire: 'AO', power: 'On U2, pin + goes to rail + and pin G to rail -.', fault: 'U2: pin + on rail +, pin G on rail -.' },
-  'flame-arduino': { place: 'Flame sensor', notes: ['Keep it back from the flame: heat damages it.', 'Your pins may be in another order: go by the labels.'], at: ['Above the breadboard'], wire: 'G', power: 'On U2, pin + goes to rail + and pin G to rail -.', fault: 'U2: pin + on rail +, pin G on rail -.' },
-  'flame-esp32': { place: 'Flame sensor', notes: ['Keep it back from the flame: heat damages it.', 'Your pins may be in another order: go by the labels.'], at: ['Above the breadboard'], wire: 'GND', power: 'On U2, VCC goes to + and GND to -.', fault: 'U2: VCC wire on +, GND wire on -.' },
-  'gas-arduino': { place: 'MQ-2', notes: ['The labels are on the underside.', 'The metal can gets hot: do not touch it.', 'Its first warm-up can take up to 48 hours.', 'Your pins may be in another order: go by the labels.'], at: ['Above the breadboard'], wire: 'AO', power: 'On U2, VCC goes to + and GND to -.', fault: 'U2: VCC wire on +, GND wire on -.' },
-  'dht11-arduino': { place: 'DHT11', notes: ['Your pins may be in another order: go by the labels.'], at: ['Above the breadboard'], wire: 'out', power: 'On U2, pin + goes to rail + and pin - to rail -.', fault: 'U2: pin + on rail +, pin - on rail -.' },
-  'dht11-esp32': { place: 'DHT11', notes: ['Your pins may be in another order: go by the labels.'], at: ['Above the breadboard'], wire: 'out', power: 'On U2, pin + goes to rail + and pin - to rail -.', fault: 'U2: pin + on rail +, pin - on rail -.' },
-  'soil-moisture-arduino': { place: 'Soil moisture sensor', notes: ['Two wires join the fork to the other two pins, either way round.', 'The labels may be under the pins.', 'Your pins may be in another order: go by the labels.'], at: ['Above the breadboard'], wire: 'AO', power: 'On U2, VCC goes to + and GND to -.', fault: 'U2: VCC wire on +, GND wire on -.' },
-  'rotary-encoder-arduino': { place: 'Rotary encoder', notes: ['Your pins may be in another order: go by the labels.', 'Turn on the pull-up for SW in your code.'], at: ['Above the breadboard'], wire: 'CLK', power: 'On U2, pin + goes to rail + and pin GND to rail -.', fault: 'U2: pin + on rail +, pin GND on rail -.' },
-  'lcd-arduino': { place: 'LCD 1602 with I2C', notes: ['The labels are on the small board on its back.', ORDER], at: ['Above the breadboard'], wire: 'SDA', power: VCC_GND, fault: 'U2: VCC wire on +, GND wire on -.' },
-  'oled-arduino': { place: 'OLED display', notes: [ORDER], at: ['Above the breadboard'], wire: 'SCL', power: VCC_GND, fault: 'U2: VCC wire on +, GND wire on -.' },
-  'four-digits-arduino': { place: '4-digit display', notes: ['On most boards the labels are on the back.', ORDER], at: ['Above the breadboard'], wire: 'DIO', power: VCC_GND, fault: 'U2: VCC wire on +, GND wire on -.' },
-  'clock-arduino': { place: 'DS3231', notes: ['It may charge its battery: fit a rechargeable LIR2032, not a CR2032.', ORDER, 'Leave 32K and SQW without a wire.'], at: ['Above the breadboard'], wire: 'SDA', wires: 4, power: VCC_GND, fault: 'U2: VCC wire on +, GND wire on -.' },
-  'gyro-arduino': { place: 'MPU-6050', notes: [ORDER, 'Leave XDA, XCL, AD0 and INT without a wire.'], at: ['Above the breadboard'], wire: 'SCL', wires: 4, power: VCC_GND, fault: 'U2: VCC wire on +, GND wire on -.' },
-  'line-arduino': { place: 'Line sensor', notes: ['The labels are on the side with the sensor.', ORDER], at: ['Above the breadboard'], wire: 'AO', power: VCC_GND, fault: 'U2: VCC wire on +, GND wire on -.' },
-  'line-three-arduino': { place: 'Line sensor', notes: [ORDER], at: ['Above the breadboard'], wire: 'S', wires: 3, power: 'On U2, V+ goes to + and G to -.', fault: 'U2: V+ wire on +, G wire on -.' },
-  'bluetooth-arduino': { place: 'HC-05', notes: ['The labels are on the underside.', ORDER, 'Leave STATE and EN without a wire.'], at: ['Above the breadboard'], wire: 'RXD', wires: 4, power: VCC_GND, fault: 'U2: VCC wire on +, GND wire on -.' },
-  'bluetooth-esp32': { place: 'HC-05', notes: ['The labels are on the underside.', ORDER, 'Leave STATE and EN without a wire.'], at: ['Above the breadboard'], wire: 'TXD', wires: 4, power: VCC_GND, fault: 'U2: VCC wire on +, GND wire on -.' },
-  'bluetooth-hc06-arduino': { place: 'HC-06', notes: ['The labels are on the underside.', 'STATE and EN are printed there too, but have no pins.', ORDER], at: ['Above the breadboard'], wire: 'RXD', power: VCC_GND, fault: 'U2: VCC wire on +, GND wire on -.' },
-  'speed-arduino': { place: 'Speed sensor', notes: ['The labels may be under the pins.', ORDER], at: ['Above the breadboard'], wire: 'OUT', power: 'On U2, 5V goes to + and GND to -.', fault: 'U2: 5V wire on +, GND wire on -.' },
-  'speed-esp32': { place: 'Speed sensor', notes: ['The labels may be under the pins.', ORDER], at: ['Above the breadboard'], wire: 'OUT', power: 'On U2, 5V goes to + and GND to -.', fault: 'U2: 5V wire on +, GND wire on -.' },
-  'touch-arduino': { place: 'Touch sensor', notes: ['The labels are on the side with the chip.', ORDER], at: ['Above the breadboard'], wire: 'I/O', power: VCC_GND, fault: 'U2: VCC wire on +, GND wire on -.' },
+  'water-level-arduino': { place: 'Water level sensor', notes: ['Go by the labels, not by the order of the pins.', 'Only its bare metal traces may get wet.'], at: ['Above the breadboard'], wire: 'S', power: 'On U2, pin + goes to rail + and pin - to rail -.', fault: 'U2: pin + on rail +, pin - on rail -.' },
+  'sound-arduino': { place: 'Sound sensor', notes: ['Lay it flat, pins towards the breadboard.', 'Go by the labels, not by the order of the pins.'], at: ['Above the breadboard'], wire: 'AO', power: 'On U2, pin + goes to rail + and pin G to rail -.', fault: 'U2: pin + on rail +, pin G on rail -.' },
+  'flame-arduino': { place: 'Flame sensor', notes: ['Go by the labels, not by the order of the pins.', 'Keep it back from the flame.'], at: ['Above the breadboard'], wire: 'G', power: 'On U2, pin + goes to rail + and pin G to rail -.', fault: 'U2: pin + on rail +, pin G on rail -.' },
+  'flame-esp32': { place: 'Flame sensor', notes: ['Go by the labels, not by the order of the pins.', 'Keep it back from the flame.'], at: ['Above the breadboard'], wire: 'GND', power: 'On U2, VCC goes to + and GND to -.', fault: 'U2: VCC wire on +, GND wire on -.' },
+  'gas-arduino': { place: 'MQ-2', notes: ['Do not touch the metal can, as it gets hot.', 'The labels are on the underside.'], at: ['Above the breadboard'], wire: 'AO', power: 'On U2, VCC goes to + and GND to -.', fault: 'U2: VCC wire on +, GND wire on -.' },
+  'dht11-arduino': { place: 'DHT11', notes: ['Lay it flat, pins towards the breadboard.', 'Go by the labels, not by the order of the pins.'], at: ['Above the breadboard'], wire: 'out', power: 'On U2, pin + goes to rail + and pin - to rail -.', fault: 'U2: pin + on rail +, pin - on rail -.' },
+  'dht11-vcc-arduino': { place: 'DHT11', notes: ['Lay it flat, pins towards the breadboard.', 'Go by the labels, not by the order of the pins.'], at: ['Above the breadboard'], wire: 'DATA', power: 'On U2, VCC goes to + and GND to -.', fault: 'U2: VCC wire on +, GND wire on -.' },
+  'dht11-vcc-esp32': { place: 'DHT11', notes: ['Lay it flat, pins towards the breadboard.', 'Go by the labels, not by the order of the pins.'], at: ['Above the breadboard'], wire: 'DATA', power: 'On U2, VCC goes to + and GND to -.', fault: 'U2: VCC wire on +, GND wire on -.' },
+  'dht11-esp32': { place: 'DHT11', notes: ['Lay it flat, pins towards the breadboard.', 'Go by the labels, not by the order of the pins.'], at: ['Above the breadboard'], wire: 'out', power: 'On U2, pin + goes to rail + and pin - to rail -.', fault: 'U2: pin + on rail +, pin - on rail -.' },
+  'soil-moisture-arduino': { place: 'Soil moisture sensor', notes: ['Two wires join the fork to the other two pins, either way round.', 'The labels may be under the pins.'], at: ['Above the breadboard'], wire: 'AO', power: 'On U2, VCC goes to + and GND to -.', fault: 'U2: VCC wire on +, GND wire on -.' },
+  'rotary-encoder-arduino': { place: 'Rotary encoder', notes: ['Go by the labels, not by the order of the pins.', 'Turn on the pull-up for SW in your code.'], at: ['Above the breadboard'], wire: 'CLK', power: 'On U2, pin + goes to rail + and pin GND to rail -.', fault: 'U2: pin + on rail +, pin GND on rail -.' },
+  'lcd-arduino': { place: 'LCD 1602 with I2C', notes: ['Go by the labels, not by the order of the pins.', 'The labels are on the small board on its back.'], at: ['Above the breadboard'], wire: 'SDA', power: VCC_GND, fault: 'U2: VCC wire on +, GND wire on -.' },
+  'oled-arduino': { place: 'OLED display', notes: ['Lay it flat, pins towards the breadboard.', 'Go by the labels, not by the order of the pins.'], at: ['Above the breadboard'], wire: 'SCL', power: VCC_GND, fault: 'U2: VCC wire on +, GND wire on -.' },
+  'four-digits-arduino': { place: '4-digit display', notes: ['Go by the labels, not by the order of the pins.', 'On most boards the labels are on the back.'], at: ['Above the breadboard'], wire: 'DIO', power: VCC_GND, fault: 'U2: VCC wire on +, GND wire on -.' },
+  'clock-arduino': { place: 'DS3231', notes: ['Use a rechargeable LIR2032 in it, not a CR2032.', 'Leave 32K and SQW without a wire.'], at: ['Above the breadboard'], wire: 'SDA', wires: 4, power: VCC_GND, fault: 'U2: VCC wire on +, GND wire on -.' },
+  'gyro-arduino': { place: 'MPU-6050', notes: ['Go by the labels, not by the order of the pins.', 'Leave XDA, XCL, AD0 and INT without a wire.'], at: ['Above the breadboard'], wire: 'SCL', wires: 4, power: VCC_GND, fault: 'U2: VCC wire on +, GND wire on -.' },
+  'line-arduino': { place: 'Line sensor', notes: ['Go by the labels, not by the order of the pins.', 'The labels are on the side with the sensor.'], at: ['Above the breadboard'], wire: 'AO', power: VCC_GND, fault: 'U2: VCC wire on +, GND wire on -.' },
+  'line-three-arduino': { place: 'Line sensor', notes: ['Lay it flat, pins towards the breadboard.', 'Go by the labels, not by the order of the pins.'], at: ['Above the breadboard'], wire: 'S', wires: 3, power: 'On U2, V+ goes to + and G to -.', fault: 'U2: V+ wire on +, G wire on -.' },
+  'bluetooth-arduino': { place: 'HC-05', notes: ['The labels are on the underside.', 'Leave STATE and EN without a wire.'], at: ['Above the breadboard'], wire: 'RXD', wires: 4, power: VCC_GND, fault: 'U2: VCC wire on +, GND wire on -.' },
+  'bluetooth-esp32': { place: 'HC-05', notes: ['The labels are on the underside.', 'Leave STATE and EN without a wire.'], at: ['Above the breadboard'], wire: 'TXD', wires: 4, power: VCC_GND, fault: 'U2: VCC wire on +, GND wire on -.' },
+  'bluetooth-hc06-arduino': { place: 'HC-06', notes: ['The labels are on the underside.', 'STATE and EN are printed there too, but have no pins.'], at: ['Above the breadboard'], wire: 'RXD', power: VCC_GND, fault: 'U2: VCC wire on +, GND wire on -.' },
+  'speed-arduino': { place: 'Speed sensor', notes: ['Go by the labels, not by the order of the pins.', 'The labels may be under the pins.'], at: ['Above the breadboard'], wire: 'OUT', power: 'On U2, 5V goes to + and GND to -.', fault: 'U2: 5V wire on +, GND wire on -.' },
+  'speed-esp32': { place: 'Speed sensor', notes: ['Go by the labels, not by the order of the pins.', 'The labels may be under the pins.'], at: ['Above the breadboard'], wire: 'OUT', power: 'On U2, 5V goes to + and GND to -.', fault: 'U2: 5V wire on +, GND wire on -.' },
+  'touch-arduino': { place: 'Touch sensor', notes: ['Go by the labels, not by the order of the pins.', 'The labels are on the side with the chip.'], at: ['Above the breadboard'], wire: 'I/O', power: VCC_GND, fault: 'U2: VCC wire on +, GND wire on -.' },
 };
 for (const [name, is] of Object.entries(LAID)) {
   test(`${name}: nothing wrong with it, and its steps word for word`, () => {
@@ -569,8 +572,8 @@ for (const [name, is] of Object.entries(LAID)) {
     const p = placeCircuit(c, catalog);
     const steps = buildSteps(c, catalog, p);
     const place = steps.find((s) => s.item?.id === 'U2')!;
-    assert.deepEqual([place.title, place.at, place.notes], [`Place U2 (${is.place})`, is.at, ['Lay it flat above the breadboard, its pins towards it.', ...is.notes]]);
-    assert.equal(steps.find((s) => s.title === `Wire U2 pin ${is.wire}`)!.notes[0], `The female end goes onto the pin marked ${is.wire} on U2.`);
+    assert.deepEqual([place.title, place.at, place.notes], [`Place U2 (${is.place})`, is.at, is.notes]);
+    assert.equal(steps.find((s) => s.title === `Wire U2 pin ${is.wire}`)!.at[0], `U2 ${is.wire}`);
     const wires = is.wires ?? catalog.entry(c.parts[1].part!)!.pins.length;
     assert.equal(steps.filter((s) => s.title.startsWith('Wire U2') && s.need?.label === 'Female-to-male jumper wire').length, wires);
     assert.ok(steps.find((s) => s.checklist)!.checklist!.includes(is.power));
@@ -598,13 +601,13 @@ test('no step ever says where a pin of a module is, and every line about one is 
     const look = steps.at(-1)!.finish!.look;
     for (const l of look) assert.ok(l.length <= LONGEST_CHECK, `${l.length}: ${l}`);
     // Where the other end goes may name a chip's pin by its number.
-    const lines = [...about.flatMap((s) => [s.title, ...s.notes.filter((n) => !n.startsWith('The other end'))]), ...steps.flatMap((s) => s.checklist ?? []).filter((l) => refs.some((r) => l.startsWith(`On ${r},`))), ...look.filter((l) => refs.some((r) => l.includes(r)))];
+    const lines = [...about.flatMap((s) => [s.title, ...s.notes.filter((n) => !n.startsWith('Connects'))]), ...steps.flatMap((s) => s.checklist ?? []).filter((l) => refs.some((r) => l.startsWith(`On ${r},`))), ...look.filter((l) => refs.some((r) => l.includes(r)))];
     for (const l of lines) {
       assert.ok(l.length <= LONGEST_CHECK, `${l.length}: ${l}`);
       assert.doesNotMatch(l, /\bpin \d(?!V\b|\.3V\b)|\d(st|nd|rd|th)\b|from the (left|right)|left to right|—|–|!/, l);
     }
     for (const n of about.flatMap((s) => s.notes)) assert.ok(n.length <= LONGEST_CHECK, n);
-    for (const s of about.filter((x) => x.title.startsWith('Wire'))) assert.equal(s.notes[0], `The female end goes onto ${{ 'no label': 'the pin with no label', 'ground symbol': 'the pin with the ground symbol' }[mark(p, s.item!.id)] ?? `the pin marked ${mark(p, s.item!.id)}`} on ${s.title.split(' ')[1]}.`);
+    for (const s of about.filter((x) => x.title.startsWith('Wire'))) assert.equal(s.at[0], `${s.title.split(' ')[1]} ${{ 'no label': 'pin with no label', 'ground symbol': 'pin with the ground symbol' }[mark(p, s.item!.id)] ?? mark(p, s.item!.id)}`);
   }
 });
 
@@ -707,12 +710,12 @@ test('the steps, the check before power, the fault list and the drawn board all 
     const steps = buildSteps(c, catalog, p);
     return {
       marks: p.beside[1].pins.map((x) => x.socket.mark),
-      wires: steps.filter((s) => /^Wire U2/.test(s.title)).flatMap((s) => [s.title, s.notes[0]]),
+      wires: steps.filter((s) => /^Wire U2/.test(s.title)).flatMap((s) => [s.title, s.at[0]]),
       before: steps.find((s) => s.checklist)!.checklist!.find((l) => l.startsWith('On U2')),
       fault: steps.at(-1)!.finish!.checks.find((x) => x.text.startsWith('U2'))!.text,
     };
   };
-  const wire = (l: string) => [`Wire U2 pin ${l}`, `The female end goes onto the pin marked ${l} on U2.`];
+  const wire = (l: string) => [`Wire U2 pin ${l}`, `U2 ${l}`];
   assert.deepEqual(said(PLUS), { marks: ['AO', 'G', '+', 'DO'], wires: ['AO', 'DO', 'G', '+'].flatMap(wire), before: 'On U2, pin + goes to rail + and pin G to rail -.', fault: 'U2: pin + on rail +, pin G on rail -.' });
   assert.deepEqual(said(VCC), { marks: ['AO', 'GND', 'VCC', 'DO'], wires: ['AO', 'DO', 'GND', 'VCC'].flatMap(wire), before: 'On U2, VCC goes to + and GND to -.', fault: 'U2: VCC wire on +, GND wire on -.' });
 });
@@ -815,7 +818,6 @@ const ONE_SET: Record<string, { fixture: string; labels: string }> = {
   'DS3231': { fixture: 'clock-arduino', labels: '32K SQW SCL SDA VCC GND' },
   'OLED-SSD1306': { fixture: 'oled-arduino', labels: 'VCC GND SCL SDA' },
   'TTP223': { fixture: 'touch-arduino', labels: 'GND I/O VCC' },
-  'DHT11': { fixture: 'dht11-arduino', labels: '+ out -' },
   'KY-023': { fixture: 'joystick-arduino', labels: 'GND +5V VRx VRy SW' },
   'KY-037': { fixture: 'sound-arduino', labels: 'AO G + DO' },
   'KY-040': { fixture: 'rotary-encoder-arduino', labels: 'CLK DT SW + GND' },
@@ -839,7 +841,7 @@ const LOOK: Record<string, string> = {
 
 test('a module with one set is asked about where boards with other labels are known, as one with several is', () => {
   const asking = modules.filter((e) => e.module!.others);
-  assert.deepEqual(asking.map((e) => e.id).sort(), [...Object.keys(ONE_SET), 'KY-026', 'LINE-SENSOR', 'MQ-2', 'SOIL-MOISTURE'].sort());
+  assert.deepEqual(asking.map((e) => e.id).sort(), [...Object.keys(ONE_SET), 'DHT11', 'KY-026', 'LINE-SENSOR', 'MQ-2', 'SOIL-MOISTURE'].sort());
   // None was seen of these.
   for (const id of ['HC-SR04', 'LCD1602-I2C', 'TM1637', 'MPU-6050', 'HC-06', 'RC522', 'MAX7219-MATRIX']) assert.deepEqual(setsOf(catalog.entry(id)), [], id);
   for (const [part, { fixture, labels }] of Object.entries(ONE_SET)) {
@@ -863,11 +865,11 @@ test('a module with one set is asked about where boards with other labels are kn
 });
 
 test('the DHT11 is asked about with whole lists of labels: a board that prints S and - has none of them', () => {
-  const sets = [{ id: SIGNS, labels: '+ out -' }];
+  const sets = [{ id: SIGNS, labels: '+ out -' }, { id: 'vcc-data-gnd', labels: 'VCC DATA GND' }];
   assert.deepEqual(askLabels(dht(), catalog), [{ ref: 'U2', name: 'DHT11', sets }]);
   assert.deepEqual(askLabels(dht('other'), catalog), [{ ref: 'U2', name: 'DHT11', sets, other: true }]);
   assert.deepEqual(askLabels(dht(SIGNS), catalog), []);
-  for (const said of ['S -', '- S', 'S + -', 'VCC DATA GND', 'vcc-data-gnd']) assert.equal(askLabels(asInCatalog(dht(said), catalog), catalog).length, 1, said);
+  for (const said of ['S -', '- S', 'S + -', 'S - and one blank', 'VCC DOUT GND', 'VCC OUT GND']) assert.equal(askLabels(asInCatalog(dht(said), catalog), catalog).length, 1, said);
   // Nor is it built with Other, or before it was asked.
   assert.deepEqual(supplyIssues(dht('other'), catalog).map((i) => i.message), ["We can't wire U2 safely yet. Its labels are not ones we know."]);
   assert.deepEqual(supplyIssues(dht(), catalog).map((i) => i.message), ['Say which labels are on U2 first.']);
@@ -875,10 +877,12 @@ test('the DHT11 is asked about with whole lists of labels: a board that prints S
 });
 
 test('the DHT11 is told by the labels picked, and its data pin by any name a schematic has for it', () => {
-  const wires = (labels: string) => buildSteps(dht(labels), catalog, placeCircuit(dht(labels), catalog)).filter((s) => /^Wire U2/.test(s.title)).map((s) => s.notes[0]);
-  const at = (l: string) => `The female end goes onto the pin marked ${l} on U2.`;
+  const wires = (labels: string) => buildSteps(dht(labels), catalog, placeCircuit(dht(labels), catalog)).filter((s) => /^Wire U2/.test(s.title)).map((s) => s.at[0]);
+  const at = (l: string) => `U2 ${l}`;
   assert.deepEqual(wires(SIGNS), ['out', '-', '+'].map(at));
+  assert.deepEqual(wires('vcc-data-gnd'), ['DATA', 'GND', 'VCC'].map(at));
   for (const said of ['+ out -', '- OUT +']) assert.equal(asInCatalog(dht(said), catalog).parts[1].labels, SIGNS, said);
+  for (const said of ['VCC DATA GND', 'gnd data vcc', 'vcc-data-gnd']) assert.equal(asInCatalog(dht(said), catalog).parts[1].labels, 'vcc-data-gnd', said);
   for (const labels of [['+', 'out', '-'], ['VCC', 'DATA', 'GND'], ['VCC', 'DOUT', 'GND'], ['5V', 'S', 'GND'], ['VCC', 'DAT', 'GND']]) {
     const { circuit, notes } = checkReading(
       {
@@ -979,12 +983,12 @@ test('which of the two is said of each module, or that its output needs a divide
       const found = electricalChecks(c, early).filter((f) => f.code === 'BOARD_PIN_VOLTAGE').map((f) => f.message);
       // Both outputs of an MQ-2 need a divider.
       assert.ok(found.length <= (e.id === 'MQ-2' ? 2 : 1) && found.every((m) => m.length <= 90), e.id);
-      return [e.id, found[0]?.replace(/^.*?(?=Put|Keep|Add)/, '')];
+      return [e.id, found[0]?.replace(/^(?!No guide).*?(?=Put|Keep|Add)/, '')];
     }),
   );
   const [lower, keep, divide] = ['Put U2 on 3.3 V.', 'Keep its outputs at 3.3 V or less.', 'Add a divider.'];
   // No guide says how high its output goes.
-  const unsaid = 'No guide says how high U2 OUT goes: keep it at 3.3 V or less for U1.';
+  const unsaid = 'No guide says how high U2 OUT goes. Keep it at 3.3 V or less for U1.';
   assert.deepEqual(kinds, {
     'HC-SR04': divide, 'MQ-2': divide,
     DHT11: keep, 'KY-023': keep, 'KY-037': keep, 'KY-040': keep, 'WATER-LEVEL': keep,
@@ -997,7 +1001,7 @@ test('which of the two is said of each module, or that its output needs a divide
     'HC-SR501': undefined,
     // They send nothing back.
     'BUZZER-MODULE': undefined, 'MAX7219-MATRIX': undefined,
-    DS1302: 'No guide says how high U2 DAT goes: keep it at 3.3 V or less for U1.',
+    DS1302: 'No guide says how high U2 DAT goes. Keep it at 3.3 V or less for U1.',
     // These work at 3.3 V whatever their supply.
     'HC-05': undefined, 'HC-06': undefined,
     'SPEED-SENSOR': unsaid,
@@ -1140,8 +1144,8 @@ test('more than any guide allows is found on every module, and less where they a
   }
   for (const name of ['flame-arduino', 'soil-moisture-arduino']) assert.deepEqual([on(name, 9), on(name, 3.3), on(name, 5)], [['U2 gets 9 V. Give it 3.3 to 5 V.'], [], []], name);
   // These run from both, and no guide allows 9 V.
-  for (const name of ['clock-arduino', 'gyro-arduino']) assert.deepEqual([on(name, 9), on(name, 5), on(name, 3.3)], [['U2 gets 9 V, more than any guide allows: give it 3.3 to 5 V.'], [], []], name);
-  assert.deepEqual([on('hcsr04-arduino', 4.5), on('hcsr04-arduino', 5), on('hcsr04-arduino', 9)], [['U2 gets 4.5 V. Its guides agree on 5 V.'], [], ['U2 gets 9 V, more than any guide allows: give it 5 V.']]);
+  for (const name of ['clock-arduino', 'gyro-arduino']) assert.deepEqual([on(name, 9), on(name, 5), on(name, 3.3)], [['U2 gets 9 V, more than any guide allows. Give it 3.3 to 5 V.'], [], []], name);
+  assert.deepEqual([on('hcsr04-arduino', 4.5), on('hcsr04-arduino', 5), on('hcsr04-arduino', 9)], [['U2 gets 4.5 V. Its guides agree on 5 V.'], [], ['U2 gets 9 V, more than any guide allows. Give it 5 V.']]);
   for (const name of ['lcd-arduino', 'four-digits-arduino', 'line-arduino', 'line-three-arduino']) assert.deepEqual([on(name, 9), on(name, 5)], [['U2 gets 9 V. Give it 5 V or less.'], []], name);
   assert.deepEqual([on('gas-arduino', 9), on('gas-arduino', 3.3), on('gas-arduino', 5)], [['U2 gets 9 V. Give it 5 V.'], ['U2 gets 3.3 V. Its guides agree on 5 V.'], []]);
 });

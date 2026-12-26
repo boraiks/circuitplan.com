@@ -5,7 +5,7 @@
   "manufacturer": "onsemi",
   "partNumber": "UC3842BN",
   "printedAs": ["UC3842B", "UC3842BNG"],
-  "note": "It starts only when VCC rises above about 16 V (14.5 to 17.5 V) and then keeps running down to about 10 V, so a 12 V supply does not start it; the UC3843B is the version that starts at 8.4 V.",
+  "note": "It starts only above about 16 V, so a 12 V supply does not start it. It then runs down to about 10 V, and the UC3843B starts at 8.4 V.",
   "package": { "type": "DIP", "pins": 8 },
   "pins": [
     { "number": 1, "name": "Compensation", "type": "output" },

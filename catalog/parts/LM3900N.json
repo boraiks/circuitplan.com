@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "LM3900N",
   "printedAs": ["LM3900"],
-  "note": "A Norton (current-input) amplifier with its own pin order: it is not a drop-in for an LM324.",
+  "note": "This Norton amplifier has its own pin order and is no swap for an LM324.",
   "package": { "type": "DIP", "pins": 14 },
   "pins": [
     { "number": 1, "name": "1IN+", "type": "input", "unit": 1 },

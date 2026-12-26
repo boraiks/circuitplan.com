@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "ADC0809CCN",
   "printedAs": ["ADC0809", "ADC0809CC"],
-  "note": "CLOCK (pin 10) needs a clock signal of 10 kHz to 1280 kHz (640 kHz typical), and VREF(+) (pin 12) and VREF(-) (pin 16) set the input range, normally wired to VCC and GND.",
+  "note": "CLOCK (pin 10) needs 10 kHz to 1280 kHz, 640 kHz typical. VREF(+) (pin 12) usually goes to VCC, and VREF(-) (pin 16) to GND.",
   "package": { "type": "DIP", "pins": 28, "wide": true },
   "pins": [
     { "number": 1, "name": "IN3", "type": "input" },

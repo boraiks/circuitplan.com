@@ -160,7 +160,7 @@ export function batteryPower(c: Circuit, apart: ReadonlySet<string> = new Set())
 // On most drawings with one battery and a ground symbol, the ground symbol is the battery's minus,
 // though nothing on the paper joins the two, and a reading leaves them apart. They are joined, and
 // the Check screen asks: removing the join puts them apart again.
-export const GROUND_NOTE = 'The battery minus and the ground symbol were read as two wires. On most schematics the ground symbol is the battery minus, so they are joined here. Remove the join if your schematic keeps them apart.';
+export const GROUND_NOTE = 'The battery minus is joined to ground here. Remove that wire if your schematic keeps them apart.';
 
 export function groundToMinus(c: Circuit): Circuit {
   const batteries = c.parts.filter(isBattery);

@@ -5,7 +5,7 @@
   "manufacturer": "Renesas",
   "partNumber": "ICL8038CCPD",
   "printedAs": ["ICL8038"],
-  "note": "The square-wave output (pin 9) is open collector and needs a load resistor to a supply; the datasheet marks the part obsolete.",
+  "note": "The square-wave output (pin 9) needs a load resistor to a supply. The datasheet marks this part obsolete.",
   "openOutput": true,
   "package": { "type": "DIP", "pins": 14 },
   "pins": [

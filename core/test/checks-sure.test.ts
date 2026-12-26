@@ -220,7 +220,7 @@ test('the segments of a display are listed as a reader says them, and a segment 
 test('an LED the wrong way round in a row between two supplies is caught', () => {
   const row = (second: string) => circuit({ V: 9, GND: 0 }, ['R1 resistor 330', 'D1 led red', 'D2 led red'], { V: 'R1.1', A: 'R1.2 D1.A', M: `D1.K D2.${second}`, GND: `D2.${second === 'A' ? 'K' : 'A'}` });
   assert.deepEqual(said(row('K'), 'LED_REVERSED'), [
-    'warning: D2 looks the wrong way round: its anode leads to 0 V. Turn it.',
+    'warning: D2 looks the wrong way round, as its anode leads to 0 V. Turn it.',
   ]);
   silent(row('A'), 'LED_REVERSED');
   // A row that branches can't be told.

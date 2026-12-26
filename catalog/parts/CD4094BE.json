@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD4094BE",
   "printedAs": ["4094", "CD4094", "CD4094B", "4094B", "HEF4094", "HEF4094B", "MC14094", "MC14094B", "HCF4094"],
-  "note": "Q'S (pin 10) is not an inverted output: it gives the same serial data as QS (pin 9), half a clock later, for chaining chips.",
+  "note": "Q'S (pin 10) is not an inverted output. It gives the data of QS (pin 9) half a clock later, for chaining chips.",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
     { "number": 1, "name": "STROBE", "type": "input" },

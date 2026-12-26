@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD74HC238E",
   "printedAs": ["74HC238"],
-  "note": "The same pins as the 74HC138, but the selected output goes high and the others stay low.",
+  "note": "It has the 74HC138's pins, but its selected output goes high, not low.",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
     { "number": 1, "name": "A0", "type": "input" },

@@ -106,7 +106,7 @@ test("with flat wires, an Arduino's wires are jumper wires and go in last, after
   assert.equal(d13.group, 'Jumpers');
   assert.match(d13.detail, /^Jumper wire/);
   // The parts are in by then, so the strip is named by what is in it.
-  assert.match(d13.notes[1], /the strip of R1/);
+  assert.match(d13.notes[0], /the strip of R1/);
   const kit = steps[0].kit!.map((k) => k.label);
   assert.ok(kit.includes('Flat wire') && kit.includes('Jumper wire'), kit.join(', '));
 });
@@ -332,7 +332,7 @@ test('a part lying over a flat wire says so, and the second check lets a wire pa
   });
   assert.ok(found.length > 0, 'a test board has a resistor lying over a flat wire');
   const { circuit, placement, step, r, y, under, k, col, up } = found[0];
-  assert.ok(step.notes.includes('It lies on top of the flat wire under it.'), step.notes.join(' '));
+  assert.ok(buildSteps(circuit, catalog, placement).some((s) => s.notes.includes('It goes over the flat wire.')));
   // That wire made to jog along under it: along its column to the resistor's row, one hole along,
   // a row on and back, and on along its column.
   const jog = [
@@ -438,10 +438,7 @@ test('the steps name flat wires, their length and their bends', () => {
   const steps = buildSteps(circuit, catalog, placement);
   const wires = steps.filter((s) => s.item?.type === 'jumper');
   assert.ok(wires.length > 0);
-  for (const s of wires) {
-    assert.match(s.detail, /^Flat wire, .+, \d+ mm$/);
-    assert.ok(s.notes.some((n) => /^It lies flat, (straight|with one bend|with \d+ bends), \d+ mm from hole to hole\.$/.test(n)), s.notes.join(' '));
-  }
+  for (const s of wires) assert.match(s.detail, /^Flat wire, .+, \d+ mm$/);
   // How to bend one is said once, on the first.
   assert.equal(wires.filter((s) => s.notes.some((n) => n.startsWith('Bend its ends'))).length, 1);
   assert.ok(wires[0].notes.some((n) => n.startsWith('Bend its ends')));

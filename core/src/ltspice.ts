@@ -374,16 +374,16 @@ export function readLtspice(text: string, title: string, symbolFiles: Record<str
     if (role.is === 'voltage') runsOn ??= sourcePower(value, params);
     if (volts === 0) {
       joins.join(netOf(p.at(plus)), netOf(p.at(minus)));
-      notes.push(`The 0 V source ${ref} is how LTspice measures a current. On the board it is a plain wire.`);
+      notes.push(`The 0 V source ${ref} is a plain wire on the board.`);
     } else if (volts !== undefined) {
       dc.push({ ref, plus: keyOf(p.at(plus)), minus: keyOf(p.at(minus)), volts, place: p });
     } else {
       const kind = role.is === 'current' ? 'current source' : /^(\w+)\s*\(/.exec(value)?.[1].toLowerCase() ?? '';
       const what = role.is === 'current' ? 'current source' : kind ? `${kind} source` : sweep || (value && !value.startsWith('{') && !DEFAULT_VALUES.has(value.toUpperCase())) ? 'signal source' : 'source';
       signals.push({ ref, plus: p.at(plus), minus: p.at(minus), what });
-      if (role.is === 'current') flagsOut.push(`The current source ${ref} is shown as an open end: breadboards are powered by voltage.`);
-      else if (what === 'source' && value.startsWith('{')) flagsOut.push(`The voltage of ${ref} is a parameter in the file, so it is shown as an open end. If it is a supply, set its voltage.`);
-      else if (what === 'source') flagsOut.push(`The source ${ref} has no voltage in the file, so it is shown as an open end. If it is a supply, set its voltage.`);
+      if (role.is === 'current') flagsOut.push(`The current source ${ref} is an open end here, as a breadboard runs on voltage.`);
+      else if (what === 'source' && value.startsWith('{')) flagsOut.push(`The voltage of ${ref} is a parameter in the file. If it is a supply, set its voltage.`);
+      else if (what === 'source') flagsOut.push(`The source ${ref} has no voltage in the file. If it is a supply, set its voltage.`);
     }
   }
 
@@ -391,8 +391,8 @@ export function readLtspice(text: string, title: string, symbolFiles: Record<str
   const root = (key: string) => joins.find(key);
   const ground = named.has('GND') ? [root(named.get('GND')!)] : [];
   const { volts, loose, clash } = voltagesFrom(ground, dc.map((s) => ({ ...s, plus: root(s.plus), minus: root(s.minus) })));
-  if (dc.length && ground.length === 0) flagsOut.push('The schematic has no ground (a 0 flag), so the supply voltages are not known. Set them on the next screen.');
-  else if (loose.length) flagsOut.push(`The source${loose.length === 1 ? '' : 's'} ${loose.join(', ')} ${loose.length === 1 ? "isn't" : "aren't"} tied to ground, so ${loose.length === 1 ? 'its' : 'their'} voltage is not known.`);
+  if (dc.length && ground.length === 0) flagsOut.push('The schematic has no ground, a 0 flag. Set the supply voltages on the next screen.');
+  else if (loose.length) flagsOut.push(`The source${loose.length === 1 ? '' : 's'} ${loose.join(', ')} ${loose.length === 1 ? "isn't" : "aren't"} tied to ground. Set ${loose.length === 1 ? 'its' : 'their'} voltage on the next screen.`);
   if (clash.length) flagsOut.push(`The source${clash.length === 1 ? '' : 's'} ${clash.join(', ')} ${clash.length === 1 ? 'disagrees' : 'disagree'} with another source on the same wires. Check the supplies.`);
 
   const labelOf = new Map<string, string>();
@@ -403,7 +403,7 @@ export function readLtspice(text: string, title: string, symbolFiles: Record<str
     else if (name === 'GND') {
       notes.push(`The wire named ${had} is also ground, so it is read as GND.`);
       labelOf.set(r, name);
-    } else notes.push(`The wire named ${had} is also named ${name}; it is read as ${had}.`);
+    } else notes.push(`The wire named ${had} is also named ${name}, and is read as ${had}.`);
   }
   const supplies: ReadSupply[] = [];
   const supplyNets = new Set(dc.flatMap((s) => [root(s.plus), root(s.minus)]));
@@ -426,7 +426,7 @@ export function readLtspice(text: string, title: string, symbolFiles: Record<str
     if (!/^VSS$/i.test(name) || ground.includes(r) || volts.get(r) !== undefined) continue;
     open.set(r, name);
     labelOf.delete(r);
-    flagsOut.push(`The file doesn't say what voltage ${name} is, so it is shown as an open end. Connect it to a supply on the next screen.`);
+    flagsOut.push(`The file doesn't say what voltage ${name} is. Connect it to a supply on the next screen.`);
   }
 
   // Parts.
@@ -504,30 +504,28 @@ export function readLtspice(text: string, title: string, symbolFiles: Record<str
     // LTspice's own symbols are in its lib\sym folder, in a subfolder named as in the file.
     const folder = symbol.includes('\\') ? `\\${symbol.slice(0, symbol.lastIndexOf('\\'))}` : '';
     left.push(
-      `The LTspice symbol ${symbol} (${list.join(', ')}) has pins CircuitPlan doesn't know, so ${list.length === 1 ? 'that part was' : 'those parts were'} left out. ` +
-        `To read ${list.length === 1 ? 'it' : 'them'}, open the .asc again together with ${shortName(symbol)}.asy: LTspice keeps its symbols in lib\\sym${folder} ` +
-        `(on Windows usually in AppData\\Local\\LTspice); a symbol you were given comes with the schematic.`,
+      `We don't know the pins of ${symbol} (${list.join(', ')}). Open the .asc together with ${shortName(symbol)}.asy, which LTspice keeps in lib\\sym${folder}.`,
     );
   }
-  for (const [symbol, list] of strange) flagsOut.push(`The symbol ${symbol} (${list.join(', ')}) is not a kind of part CircuitPlan can build, so ${list.length === 1 ? 'that part was' : 'those parts were'} left out.`);
+  for (const [symbol, list] of strange) flagsOut.push(`We can't build the symbol ${symbol} (${list.join(', ')}), so ${list.length === 1 ? 'that part was' : 'those parts were'} left out.`);
   for (const [symbol, list] of blocks) {
     const one = list.length === 1;
-    flagsOut.push(`The block ${symbol} (${list.join(', ')}) is a schematic of its own, so ${one ? 'it was' : 'they were'} left out here. Open ${shortName(symbol)}.asc on its own to see what is inside.`);
+    flagsOut.push(`The block ${symbol} (${list.join(', ')}) ${one ? 'was' : 'were'} left out. Open ${shortName(symbol)}.asc on its own to see inside.`);
   }
   if (simulated.size) {
     const all = [...simulated.values()].flat();
     const named = [...simulated].map(([symbol, list]) => `${symbol} (${list.join(', ')})`).join(', ');
     // A switch a source opens and closes is how LTspice draws a button or a switch someone presses.
     const switches = [...simulated].filter(([symbol]) => /^c?sw$/.test(baseName(symbol))).flatMap(([, list]) => list);
-    const pressed = switches.length ? ` If ${switches.length === 1 ? `${switches[0]} stands` : `${switches.join(' and ')} stand`} for a button or a switch, add one on the next screen.` : '';
-    flagsOut.push(`The simulation element${all.length === 1 ? '' : 's'} ${named} ${all.length === 1 ? 'has' : 'have'} no part to put on a breadboard, so ${all.length === 1 ? 'it was' : 'they were'} left out.${pressed}`);
+    const pressed = switches.length ? ` If ${switches.length === 1 ? `${switches[0]} stands` : `${switches.join(' and ')} stand`} for a button or a switch, add one.` : '';
+    flagsOut.push(`${named} ${all.length === 1 ? 'is' : 'are'} only for the simulation and left out.${pressed}`);
   }
   if (unvalued.length) flagsOut.push(`The value of ${unvalued.join(', ')} is a parameter in the file. Type the value on the next screen.`);
   // Many draw an electrolytic capacitor with the plain symbol, which has no + leg.
   if (big.length) {
     const one = big.length === 1;
     const names = one ? big[0] : `${big.slice(0, -1).join(', ')} and ${big.at(-1)}`;
-    notes.push(`${names} ${one ? 'is' : 'are'} drawn as ${one ? 'a plain capacitor' : 'plain capacitors'}. Capacitors this big are usually electrolytic: if ${one ? 'it is' : 'they are'}, make ${one ? 'it' : 'them'} one on the next screen and check which leg is +.`);
+    notes.push(`${names} ${one ? 'is' : 'are'} usually electrolytic at this size. If so, change ${one ? 'it' : 'them'} on the next screen and check the + leg.`);
   }
 
   // Signals, generators and current sources: open ends for the student's own instruments.

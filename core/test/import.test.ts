@@ -204,7 +204,7 @@ const TIMER_ASC = ['Version 4', 'SHEET 1 880 680', 'SYMBOL Misc\\\\MyTimer 0 0 R
 test('an LTspice symbol CircuitPlan does not know is named; with its .asy file it is read', () => {
   const without = importSchematic([{ name: 'timer.asc', text: TIMER_ASC }], catalog);
   // Named as in the file, with the folder LTspice keeps it in.
-  assert.ok(without.left.some((n) => n.includes('symbol Misc\\MyTimer (U1)') && n.includes('together with MyTimer.asy:') && n.includes('lib\\sym\\Misc ')));
+  assert.ok(without.left.some((n) => n.includes('pins of Misc\\MyTimer (U1)') && n.includes('together with MyTimer.asy,') && n.includes('lib\\sym\\Misc.')));
   assert.ok(!without.circuit.parts.some((p) => p.ref === 'U1'));
 
   const { circuit } = importSchematic([{ name: 'timer.asc', text: TIMER_ASC }, { name: 'MyTimer.asy', text: TIMER_ASY }], catalog);
@@ -836,11 +836,11 @@ test('LTspice: odd part names, simulation elements and blocks are told apart', (
   const read = readLtspice(asc, 'odd', { 'myblock.asy': BLOCK_ASY });
   assert.deepEqual(read.reading.parts.map((p) => p.ref), ['R1', 'R2', 'R3']);
   assert.ok(read.notes.some((n) => n.includes('"/", "."') && n.includes("can't name a pin")));
-  assert.ok(read.flags.some((f) => f.startsWith('The simulation elements bv (B1), sw (S1) have no part')));
-  assert.ok(read.flags.some((f) => f.startsWith('The block myblock (X1) is a schematic of its own')));
+  assert.ok(read.flags.some((f) => f.startsWith('bv (B1), sw (S1) are only for the simulation')));
+  assert.ok(read.flags.some((f) => f.startsWith('The block myblock (X1) was left out. Open myblock.asc')));
   assert.ok(!read.flags.some((f) => f.includes('bv.asy') || f.includes('sw.asy')), 'no symbol file is asked for');
   // A switch a source works is often a button.
-  assert.ok(read.flags.some((f) => f.endsWith('If S1 stands for a button or a switch, add one on the next screen.')));
+  assert.ok(read.flags.some((f) => f.endsWith('If S1 stands for a button or a switch, add one.')));
 });
 
 test("LTspice's NE555 is read pin by pin, and a VSS with no source is an open end", () => {
@@ -959,7 +959,7 @@ test('a chip whose model is not there is left out, with the nodes of its legs an
   assert.ok(!notes.some((n) => n.startsWith('The model of U1')));
   const note = left.find((n) => n.startsWith('The model of U1'));
   assert.ok(note?.includes('uA741, on 0, inv, vcc, vee, out'), note);
-  assert.ok(note?.includes('takes its models from uA741.lib'), note);
+  assert.ok(note?.includes('Open the netlist together with uA741.lib'), note);
   assert.ok(unclear >= 1);
 });
 
@@ -1166,11 +1166,11 @@ test('LTspice: .param on the sheet gives a value, a swept one does not, and an e
 test('LTspice: a symbol whose folder has spaces is named with them; a big plain capacitor may be electrolytic; _Q is Q with a line over it', () => {
   const spaced = ['Version 4.1', 'SHEET 1 880 680', 'SYMBOL My\\ parts\\ \\ lib\\\\timer 0 0 R0', 'SYMATTR InstName X1', res('R1', 200, 0), 'FLAG 200 0 A', 'FLAG 200 80 0'].join('\n');
   const { left } = importSchematic([{ name: 'spaced.asc', text: spaced }], catalog);
-  assert.ok(left.some((n) => n.includes('symbol My parts  lib\\timer (X1)') && n.includes('lib\\sym\\My parts  lib ')), left.join('\n'));
+  assert.ok(left.some((n) => n.includes('pins of My parts  lib\\timer (X1)') && n.includes('lib\\sym\\My parts  lib.')), left.join('\n'));
 
   const caps = ['Version 4', 'SHEET 1 880 680', 'SYMBOL cap 0 0 R0', 'SYMATTR InstName C1', 'SYMATTR Value 470µ', 'SYMBOL cap 100 0 R0', 'SYMATTR InstName C2', 'SYMATTR Value 100n', 'SYMBOL polcap 200 0 R0', 'SYMATTR InstName C3', 'SYMATTR Value 10µ'].join('\n');
   const read = readLtspice(caps, 'caps');
-  assert.deepEqual(read.notes.filter((n) => n.includes('electrolytic')), ['C1 is drawn as a plain capacitor. Capacitors this big are usually electrolytic: if it is, make it one on the next screen and check which leg is +.']);
+  assert.deepEqual(read.notes.filter((n) => n.includes('electrolytic')), ['C1 is usually electrolytic at this size. If so, change it on the next screen and check the + leg.']);
 
   // A D flip-flop of a CD4013B wired to divide by two: D to _Q.
   const FLOP = ['Version 4', 'SymbolType CELL', 'SYMATTR Value CD4013B', 'SYMATTR Prefix X', 'SYMATTR Description D-type flip-flop with set and reset', 'PIN 0 0 TOP 34', 'PINATTR PinName PRE', 'PIN -96 112 NONE 50', 'PINATTR PinName CP', 'PIN -96 80 LEFT 40', 'PINATTR PinName D', 'PIN 0 224 BOTTOM 32', 'PINATTR PinName CLR', 'PIN 96 80 RIGHT 38', 'PINATTR PinName Q', 'PIN 96 144 RIGHT 38', 'PINATTR PinName _Q'].join('\n');
@@ -1252,7 +1252,7 @@ test("netlist models: a plain .model is no part number, ngspice's thermal MOSFET
   assert.deepEqual([part('D1')?.value, part('D2')?.value], [undefined, '1N4148']);
   assert.equal(part('M1')?.partNumber, 'IRFP240');
   assert.equal(part('Rsense')?.value, '0.47');
-  assert.ok(read.flags.some((f) => f.startsWith('The switch model S1 has no part') && f.endsWith('If S1 stands for a button or a switch, add one on the next screen.')), read.flags.join('\n'));
+  assert.ok(read.flags.some((f) => f.startsWith('The switch model S1 is only for the simulation') && f.endsWith('If S1 stands for a button or a switch, add one.')), read.flags.join('\n'));
   assert.ok(!read.notes.some((n) => n.includes('body')), read.notes.join('\n'));
   assert.deepEqual([part('OP')?.kind, part('OP')?.gate], ['gate', 'opamp']);
   assert.deepEqual(netNamed(read.reading, 'GND').filter((e) => e.startsWith('OP')), ['OP.V-']);

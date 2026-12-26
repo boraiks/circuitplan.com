@@ -160,7 +160,7 @@ test('a circuit on one side of the board has its leads there, and no step that j
     assert.ok(!steps.some((s) => s.group === 'Power' || s.title.startsWith('Join')));
     assert.ok(!groupOrder(steps).includes('Power'));
     const power = steps.find((s) => s.title === 'Power on')!;
-    assert.deepEqual(power.at, ['+5 V to bottom red rail', 'Ground to bottom blue rail']);
+    assert.deepEqual(power.at, ['+5 V to bottom red rail, left half', 'Ground to bottom blue rail, left half']);
     assert.deepEqual(power.power!.leads.map((l) => railHalf(l.at.rail)), ['bottom', 'bottom']);
   }
 });
@@ -192,7 +192,7 @@ test('an Arduino wires its ground straight to its only user, and to a rail when 
   const one = build(blink);
   assert.deepEqual(one.placement.jumpers.map((j) => j.purpose), ['board', 'board']);
   assert.ok(!one.steps.some((s) => s.at.some((a) => a.includes('rail'))));
-  assert.match(one.steps.find((s) => s.title === 'Wire U1 pin GND')!.notes[1], /the strip of D1/);
+  assert.match(one.steps.find((s) => s.title === 'Wire U1 pin GND')!.notes[0], /the strip of D1/);
 
   const ground = blink.nets.find((n) => n.pins.includes('U1.GND'))!;
   // With a signal to connect, its ground stays on a rail, and the step says which.

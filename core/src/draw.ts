@@ -124,10 +124,10 @@ export function stillToDo(drawn: Circuit, catalog: Catalog): ToDo[] {
   const signal = c.terminals?.some((t) => supplyNamed(t.name) === undefined);
   if (of(0).length === 0 && !battery) out.push({ words: 'Ground', text: 'Nothing goes to ground yet.' });
   if (of(1).length + of(-1).length === 0 && !battery && !signal && !hasController(c, catalog)) out.push({ words: 'Plus', text: 'Nothing goes to plus yet.' });
-  if (of(-1).length > 1) out.push({ words: say(of(-1)), text: `${say(of(-1))}: the board has room for one minus supply.`, wrong: true });
+  if (of(-1).length > 1) out.push({ words: say(of(-1)), text: `The board has room for one minus supply, not ${say(of(-1))}.`, wrong: true });
   else if (of(1).length + of(-1).length > 2) {
     const all = [...of(1), ...of(-1)];
-    out.push({ words: say(all), text: `${say(all)}: the board has room for two supplies besides ground.`, wrong: true });
+    out.push({ words: say(all), text: `The board has room for two supplies besides ground, not ${say(all)}.`, wrong: true });
   }
   return out;
 }

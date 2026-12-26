@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD4049UBE",
   "printedAs": ["4049", "CD4049", "CD4049UB", "4049UB", "HEF4049", "HEF4049B", "MC14049", "MC14049UB", "HCF4049"],
-  "note": "Its supply goes to pin 1, not to pin 16 as on most 16-pin chips, and pins 13 and 16 are not connected.",
+  "note": "Its supply goes to pin 1, not to pin 16 as on most chips. Pins 13 and 16 are not connected.",
   "gate": "not",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [

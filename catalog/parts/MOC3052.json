@@ -5,7 +5,7 @@
   "manufacturer": "onsemi",
   "partNumber": "MOC3052M",
   "printedAs": ["MOC3051"],
-  "note": "Leave pin 5 unconnected, and give the LED between 15 mA and 60 mA so the triac surely turns on.",
+  "note": "Leave pin 5 without a wire. Give the LED 15 to 60 mA, so that the triac surely turns on.",
   "package": { "type": "DIP", "pins": 6 },
   "pins": [
     { "number": 1, "name": "A", "type": "terminal" },

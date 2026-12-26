@@ -13,7 +13,7 @@ import type { Catalog, CatalogEntry, Family } from './catalog.ts';
 import { unnamedFamily } from './devices.ts';
 import { mainsWire, powerOf, powerWarning } from './mains.ts';
 import { directJoins } from './direct.ts';
-import { namesOf } from './called.ts';
+import { namesOf, signalsTooHigh } from './called.ts';
 import type { Names } from './called.ts';
 import { motorChecks, plugVolts } from './motors.ts';
 import { few } from './naming.ts';
@@ -944,7 +944,7 @@ function checksOf(given: Circuit, catalog: Catalog, names: Names): CheckResult[]
         out.push({
           severity: 'danger',
           code: 'TRANSISTOR_UPSIDE_DOWN',
-          message: `${ref} looks upside down: its source is on ${signed(vs)}. Check its legs.`,
+          message: `${ref} looks upside down, as its source is on ${signed(vs)}. Check its legs.`,
           refs: [ref],
         });
       }
@@ -971,7 +971,7 @@ function checksOf(given: Circuit, catalog: Catalog, names: Names): CheckResult[]
         out.push({
           severity: 'danger',
           code: 'TRANSISTOR_UPSIDE_DOWN',
-          message: `${ref} looks upside down: its emitter is on ${signed(ve)}. Check its legs.`,
+          message: `${ref} looks upside down, as its emitter is on ${signed(ve)}. Check its legs.`,
           refs: [ref],
         });
       }
@@ -993,7 +993,7 @@ function checksOf(given: Circuit, catalog: Catalog, names: Names): CheckResult[]
           severity: 'warning',
           code: 'DISPLAY_NO_RESISTOR',
           message: transistors.length
-            ? `${ref} may need ${bare.length > 1 ? `resistors on ${bare.length > 3 ? `${bare.length} segments` : `segments ${few(bare)}`}` : `a resistor on segment ${bare[0]}`}: ${transistors.length > 1 ? 'its transistors' : transistors[0]} may not limit ${bare.length > 1 ? 'them' : 'it'}.`
+            ? `${ref} may need ${bare.length > 1 ? `resistors on ${bare.length > 3 ? `${bare.length} segments` : `segments ${few(bare)}`}` : `a resistor on segment ${bare[0]}`}. ${transistors.length > 1 ? 'Its transistors' : transistors[0]} may not limit ${bare.length > 1 ? 'them' : 'it'}.`
             : `${ref} has no resistor on ${bare.length > 1 ? 'segments' : 'segment'} ${few(bare)}. Add one ${bare.length > 1 ? 'to each' : 'there'}.`,
           refs: [ref],
           ...(transistors.length ? { sure: false as const } : {}),
@@ -1239,16 +1239,16 @@ function checksOf(given: Circuit, catalog: Catalog, names: Names): CheckResult[]
         message: !entry.module
           ? `${gets}. Give it ${rangeSaid(range ?? { max: most! })}.`
           : over
-            ? `${gets}, more than any guide allows: ${range ? `give it ${rangeSaid(range)}` : 'use a lower supply'}.`
+            ? `${gets}, more than any guide allows. ${range ? `Give it ${rangeSaid(range)}` : 'Use a lower supply'}.`
             : most !== undefined
               ? `${gets}, more than some guides allow. ${rangeSaid(range!)} suits them all.`
               : `${gets}. Give it ${rangeSaid(range!)}.`,
         refs: [ref],
       });
     } else if (mostGuides && v > mostGuides.max) {
-      out.push({ severity: 'warning', code: 'CHIP_OVERVOLTAGE', message: `${gets}, more than most guides allow: use a lower supply.`, refs: [ref] });
+      out.push({ severity: 'warning', code: 'CHIP_OVERVOLTAGE', message: `${gets}, more than most guides allow. Use a lower supply.`, refs: [ref] });
     } else if (mostGuides?.min !== undefined && v > 0 && v < mostGuides.min) {
-      out.push({ severity: 'warning', code: 'CHIP_UNDERVOLTAGE', message: `${gets}, less than most guides allow: use a higher supply.`, refs: [ref] });
+      out.push({ severity: 'warning', code: 'CHIP_UNDERVOLTAGE', message: `${gets}, less than most guides allow. Use a higher supply.`, refs: [ref] });
     } else if ((range || mostGuides || most !== undefined) && v === 0) {
       out.push({ severity: 'warning', code: 'CHIP_UNDERVOLTAGE', message: `${ref} gets 0 V${what}. Check its power pins.`, refs: [ref] });
     } else if (range?.min !== undefined && v < range.min) {
@@ -1335,7 +1335,8 @@ function checksOf(given: Circuit, catalog: Catalog, names: Names): CheckResult[]
     const low = Math.max(...entry.pins.flatMap((x) => (x.volts !== undefined && most !== undefined && x.volts <= most ? [x.volts] : [])));
     const moved = new Set<string>();
     // The other way round: more than an input of a module takes, as at an HC-05's RXD. Through a divider that
-    // is on another wire. Where guides disagree on it, that is said once for all of a module's inputs. And less
+    // is on another wire. Where guides disagree on it, Connect doesn't wire it, and the same is said here, once for
+    // all of a module's inputs. And less
     // than some guides want there, or no guide says that it is enough: not where the module itself runs from no
     // more than that.
     const told = new Set<string>();
@@ -1348,8 +1349,8 @@ function checksOf(given: Circuit, catalog: Catalog, names: Names): CheckResult[]
         if (takes === undefined || !Number.isFinite(signal)) continue;
         const to = q.slice(0, q.indexOf('.'));
         if (signal > takes) {
-          if (is!.disputed) once(`${to} most`, { severity: 'warning', code: 'MODULE_PIN_VOLTAGE', message: `Guides disagree on ${volts(signal)} V signals at ${to}: a level shifter to ${volts(takes)} V is safest.`, refs: [to, ref] });
-          else out.push({ severity: 'danger', code: 'MODULE_PIN_VOLTAGE', message: `${ref} pin ${p.name} gives ${volts(signal)} V and ${to} ${labelAt(q)} takes ${volts(takes)} V: put a divider between them.`, refs: [to, ref] });
+          if (is!.disputed) once(`${to} most`, { severity: 'danger', code: 'MODULE_PIN_VOLTAGE', message: signalsTooHigh(to, takes, ref, signal, catalog), refs: [to, ref] });
+          else out.push({ severity: 'danger', code: 'MODULE_PIN_VOLTAGE', message: `${ref} pin ${p.name} gives ${volts(signal)} V and ${to} ${labelAt(q)} takes ${volts(takes)} V. Put a divider between them.`, refs: [to, ref] });
         }
         const runs = entryOf(q)!.pins.find((x) => x.type === 'supply');
         const own = runs && voltsOf(`${to}.${runs.name}`);
@@ -1386,7 +1387,7 @@ function checksOf(given: Circuit, catalog: Catalog, names: Names): CheckResult[]
         const high = supply && voltsOf(`${from}.${supply.name}`);
         if (high === undefined || high <= most!) continue;
         if (pinOf(q)!.drive === 'unsaid') {
-          out.push({ severity: 'warning', code: 'BOARD_PIN_VOLTAGE', message: `No guide says how high ${from} ${labelAt(q)} goes: keep it at ${volts(low)} V or less for ${ref}.`, refs: [from, ref] });
+          out.push({ severity: 'warning', code: 'BOARD_PIN_VOLTAGE', message: `No guide says how high ${from} ${labelAt(q)} goes. Keep it at ${volts(low)} V or less for ${ref}.`, refs: [from, ref] });
           continue;
         }
         const range = supply!.takes ?? other!.limits?.supplyVolts;
@@ -1403,7 +1404,7 @@ function checksOf(given: Circuit, catalog: Catalog, names: Names): CheckResult[]
               !lower
                 ? `${from} on ${volts(high)} V can send ${ref} too much. Keep its outputs at ${volts(low)} V or less.`
                 : supply!.takes
-                ? `${from} ${labelAt(`${from}.${supply!.name}`)} is on ${volts(high)} V, and ${ref} takes ${volts(low)} V: put it on ${volts(low)} V.`
+                ? `${from} ${labelAt(`${from}.${supply!.name}`)} is on ${volts(high)} V, and ${ref} takes ${volts(low)} V. Put it on ${volts(low)} V.`
                 : `${from} is on ${volts(high)} V, and ${ref} takes ${volts(low)} V. Put ${from} on ${volts(low)} V.`,
             refs: [from, ref],
           });
@@ -1458,7 +1459,7 @@ function checksOf(given: Circuit, catalog: Catalog, names: Names): CheckResult[]
       });
     }
     for (const p of entry.pins.filter((x) => x.type === 'ground' || x.type === 'terminal')) {
-      if (!netOf(pin(p.name))) out.push({ severity: 'warning', code: 'PIN_OPEN', message: `${ref} pin ${p.number} (${p.name}) has no wire. ${p.type === 'ground' ? 'Join it to ground.' : 'Join it: it sets the output voltage.'}`, refs: [ref] });
+      if (!netOf(pin(p.name))) out.push({ severity: 'warning', code: 'PIN_OPEN', message: `${ref} pin ${p.number} (${p.name}) has no wire. ${p.type === 'ground' ? 'Join it to ground.' : 'Join it, as it sets the output voltage.'}`, refs: [ref] });
     }
     const net = netOf(pin(output.name));
     const supply = c.supplies.find((s) => s.net === net?.name);
@@ -1602,7 +1603,7 @@ function checksOf(given: Circuit, catalog: Catalog, names: Names): CheckResult[]
           severity: 'warning',
           code: 'LED_NO_RESISTOR',
           message: via.length
-            ? `${few(leds)} may need a resistor: ${few(via)} may not limit ${many ? 'their' : 'its'} current.`
+            ? `${few(leds)} may need a resistor. ${few(via)} may not limit ${many ? 'their' : 'its'} current.`
             : `${few(leds)} ${many ? 'are in a row with' : 'has'} no resistor. Most LEDs need one.`,
           refs: leds,
           ...(via.length ? { sure: false as const } : {}),
@@ -1898,7 +1899,7 @@ function checksOf(given: Circuit, catalog: Catalog, names: Names): CheckResult[]
         const own = supplyOf(other);
         const high = is.gives ?? (own && voltsOf(`${from}.${own.name}`));
         if (high === undefined || high <= p.maxVolts) continue;
-        out.push({ severity: p.disputed ? 'warning' : 'danger', code: 'MODULE_PIN_VOLTAGE', message: `${from} can send ${volts(high)} V to ${ref} ${labelAt(pin(p.name))}, which takes ${volts(p.maxVolts)} V: put a divider between.`, refs: [ref, from] });
+        out.push({ severity: p.disputed ? 'warning' : 'danger', code: 'MODULE_PIN_VOLTAGE', message: `${from} can send ${volts(high)} V to ${ref} ${labelAt(pin(p.name))}, which takes ${volts(p.maxVolts)} V. Put a divider between.`, refs: [ref, from] });
       }
     }
     for (const { v, takes, disputed, pins } of held.values()) {
@@ -1910,7 +1911,7 @@ function checksOf(given: Circuit, catalog: Catalog, names: Names): CheckResult[]
         refs: [ref],
       });
     }
-    if (bare.length) out.push({ severity: 'warning', code: 'MODULE_NO_RESISTOR', message: `Put a resistor on ${ref} ${few(bare)}: some of these boards have none.`, refs: [ref] });
+    if (bare.length) out.push({ severity: 'warning', code: 'MODULE_NO_RESISTOR', message: `Put a resistor on ${ref} ${few(bare)}, as some of these boards have none.`, refs: [ref] });
     if (entry.module!.fromSignal) return;
     for (const p of entry.pins.filter((x) => x.type === 'supply')) {
       if (voltsOf(pin(p.name)) !== undefined) continue;
@@ -2401,7 +2402,7 @@ function checksOf(given: Circuit, catalog: Catalog, names: Names): CheckResult[]
 // voltage that leg leads to. Always as something that looks so: what is sure is said by its own check.
 function turned(refs: string[], leg?: string, at?: number): string {
   const many = refs.length > 1;
-  const why = leg && at !== undefined ? `: ${many ? `their ${leg}s lead` : `its ${leg} leads`} to ${signed(at)}` : '';
+  const why = leg && at !== undefined ? `, as ${many ? `their ${leg}s lead` : `its ${leg} leads`} to ${signed(at)}` : '';
   return `${few(refs)} ${many ? 'look' : 'looks'} the wrong way round${why}. Turn ${many ? 'them' : 'it'}${why ? '' : ' round'}.`;
 }
 

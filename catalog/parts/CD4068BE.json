@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD4068BE",
   "printedAs": ["4068", "CD4068", "CD4068B", "4068B", "HEF4068", "HEF4068B", "MC14068", "MC14068B", "HCF4068"],
-  "note": "Pin 13 (J) is the NAND of the eight inputs and pin 1 (K) is their AND.",
+  "note": "Pin 13 (J) is the NAND of the eight inputs, and pin 1 (K) their AND.",
   "package": { "type": "DIP", "pins": 14 },
   "pins": [
     { "number": 1, "name": "K", "type": "output" },

@@ -5,7 +5,7 @@
   "manufacturer": "Toshiba",
   "partNumber": "TBD62083APG",
   "printedAs": ["TBD62083A", "TBD62083"],
-  "note": "Toshiba's replacement for its ULN2803APG, with the same pin order as a ULN2803A. Its outputs only pull down: the load goes between your supply and the O pin, and for motors and relays COMMON (pin 10) goes to their supply.",
+  "note": "Its outputs only pull down, so a load goes between your supply and the O pin. For motors and relays, wire COMMON (pin 10) to their supply.",
   "openOutput": true,
   "package": { "type": "DIP", "pins": 18 },
   "pins": [

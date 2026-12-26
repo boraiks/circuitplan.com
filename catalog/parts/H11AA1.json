@@ -4,7 +4,7 @@
   "description": "Optocoupler, AC input",
   "manufacturer": "onsemi",
   "partNumber": "H11AA1M",
-  "note": "Two LEDs face opposite ways between pins 1 and 2, so the input works with AC or with DC either way round; it still needs a series resistor.",
+  "note": "Its input works with AC, or with DC either way round. It still needs a series resistor.",
   "package": { "type": "DIP", "pins": 6 },
   "pins": [
     { "number": 1, "name": "AC1", "type": "terminal" },

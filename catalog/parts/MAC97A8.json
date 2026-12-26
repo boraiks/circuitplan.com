@@ -5,7 +5,7 @@
   "manufacturer": "onsemi",
   "partNumber": "MAC97A8",
   "printedAs": ["MAC97A8G", "MAC97"],
-  "note": "Its gate needs at most 5 mA to turn it on (7 mA when MT2 is negative and the gate positive), so a microcontroller pin can drive it through a resistor.",
+  "note": "Its gate needs up to 5 mA, so a board's pin can drive it through a resistor. It needs 7 mA with MT2 negative and the gate positive.",
   "family": "triac",
   "package": { "type": "TO-92", "pins": 3 },
   "pins": [

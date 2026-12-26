@@ -75,8 +75,8 @@ test('flat parts go in before standing ones', () => {
 test('polarized parts and the chip say which way round they go', () => {
   const all = steps();
   const note = (ref: string) => all.find((s) => s.item?.id === ref)!.notes.join(' ');
-  assert.match(note('U1'), /Notch faces left/);
-  assert.match(note('D1'), /Long leg \(anode\)/);
+  assert.match(note('U1'), /notch or dot faces left, with pin 1 in/);
+  assert.match(note('D1'), /^Long leg in \w+, short leg in \w+\.$/);
   assert.match(note('C1'), /stripe marks the minus leg/);
 });
 
@@ -179,12 +179,12 @@ test('the wires across the middle come right after the rails are joined, and say
     );
     assert.equal(at[3] - at[0], 3);
     assert.equal(all[at[0] - 1].title, 'Join the blue rails');
-    for (const i of at) assert.ok(all[i].notes.some((n) => n.includes('leave this wire out')));
-    assert.ok(all.find((s) => s.title === 'Power on')!.notes.includes('Any hole along the same rail works.'));
+    assert.equal(all[at[0]].notes[0], 'Skip these wires if the rails on your board have no gap.');
+    assert.ok(all.find((s) => s.title === 'Power on')!.at.every((a) => !a.includes('half')));
   }
   // A short circuit has no such wire, so only its own half of the rail works.
   assert.ok(!steps().some((s) => s.title.endsWith('in the middle')));
-  assert.ok(steps().find((s) => s.title === 'Power on')!.notes.includes('Any hole along the same rail works, on the same half of the board.'));
+  assert.deepEqual(steps().find((s) => s.title === 'Power on')!.at, ['+9 V to top red rail, left half', 'Ground to top blue rail, left half']);
 });
 
 test('flat wires are listed in the order the 3D view lays them, so a wire that crosses another goes in after it', () => {
@@ -254,16 +254,17 @@ test('a minus supply on a red rail is said to be minus, in its wire step, the ch
   };
   const placement = placeCircuit(circuit, catalog);
   const all = buildSteps(circuit, catalog, placement);
-  const said = 'The bottom red rail carries -12 V, the minus supply, not plus. It is not the blue rail next to it, which is ground.';
+  const said = 'The bottom red rail carries -12 V here, not plus.';
   const wire = all.find((s) => s.title === 'Wire to the bottom red rail')!;
   assert.ok(wire.notes.includes(said));
   assert.ok(!all.find((s) => s.title === 'Wire to the top red rail')!.notes.some((n) => n.includes('minus')));
   const [check, power, done] = all.slice(-3);
   assert.ok(check.checklist!.includes(said));
-  assert.ok(power.notes.includes('The -12 V lead goes to the bottom red rail, not to the blue rail next to it: on this board that red rail is the minus supply.'));
+  assert.equal(power.notes[0], said);
+  assert.ok(power.at.some((a) => a.startsWith('-12 V to bottom red rail')));
   // The diode's stripe is checked before power on too.
   const d1 = placement.parts.find((p) => p.ref === 'D1')!;
-  assert.ok(check.checklist!.includes(`D1 stripe (cathode) is in ${holeName(d1.legs.find((l) => l.pin === 'K')!.hole)}.`));
+  assert.ok(check.checklist!.includes(`D1 stripe is in ${holeName(d1.legs.find((l) => l.pin === 'K')!.hole)}.`));
   // And after it, with each lead of the supply on a rail of its own.
   assert.deepEqual(done.finish!.look.slice(0, 3), [
     'Switch the supply off first.',
@@ -291,8 +292,8 @@ test('a battery that gives the minus supply is said to go on the red rail too', 
     ],
   };
   const power = buildSteps(circuit, catalog, placeCircuit(circuit, catalog)).find((s) => s.title === 'Power on')!;
-  assert.ok(power.at.includes('BT2 minus to bottom red rail'), power.at.join('; '));
-  assert.ok(power.notes.includes('The -9 V lead goes to the bottom red rail, not to the blue rail next to it: on this board that red rail is the minus supply.'));
+  assert.ok(power.at.some((a) => a.startsWith('BT2 minus to bottom red rail')), power.at.join('; '));
+  assert.ok(power.notes.includes('The bottom red rail carries -9 V here, not plus.'));
 });
 
 // What to check when it doesn't work (faults.ts).

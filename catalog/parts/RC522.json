@@ -5,12 +5,13 @@
   "manufacturer": "several makers",
   "partNumber": "RFID reader",
   "printedAs": ["RC522", "MFRC522", "RFID-RC522", "HW-126"],
-  "note": "It runs from 3.3 V only: 5 V can destroy it.",
+  "note": "It runs from 3.3 V only, and 5 V can destroy it.",
   "family": "module",
   "module": {
     "does": "Reads the number of a card or a key tag held near it.",
     "words": "rfid nfc card tag key reader writer 13.56 mhz spi access lock",
-    "tell": ["Its 8 pins may come loose: solder them on first.", "Its SDA is not the SDA pin of your board."],
+    "tell": ["Solder its 8 pins on first if they are loose.", "Its SDA is not the SDA pin of your board."],
+    "connect": [["SDA", "SCK", "MOSI", "MISO", "RST"]],
     "facts": "web-guide",
     "sets": [
       {
@@ -79,13 +80,13 @@
     }
   },
   "pins": [
-    { "name": "SDA", "type": "input", "maxVolts": 3.3, "disputed": true, "labels": ["SDA"], "also": ["SS", "CS", "NSS"] },
-    { "name": "SCK", "type": "input", "maxVolts": 3.3, "disputed": true, "labels": ["SCK"] },
-    { "name": "MOSI", "type": "input", "maxVolts": 3.3, "disputed": true, "labels": ["MOSI"] },
-    { "name": "MISO", "type": "output", "drive": "supply", "labels": ["MISO"] },
+    { "name": "SDA", "type": "input", "maxVolts": 3.3, "disputed": true, "labels": ["SDA"], "also": ["SS", "CS", "NSS"], "needs": "digital-out" },
+    { "name": "SCK", "type": "input", "maxVolts": 3.3, "disputed": true, "labels": ["SCK"], "needs": "sck" },
+    { "name": "MOSI", "type": "input", "maxVolts": 3.3, "disputed": true, "labels": ["MOSI"], "needs": "mosi" },
+    { "name": "MISO", "type": "output", "drive": "supply", "labels": ["MISO"], "needs": "miso" },
     { "name": "IRQ", "type": "output", "optional": true, "drive": "supply", "labels": ["IRQ"] },
     { "name": "GND", "type": "ground", "labels": ["GND"] },
-    { "name": "RST", "type": "input", "maxVolts": 3.3, "disputed": true, "labels": ["RST"] },
+    { "name": "RST", "type": "input", "maxVolts": 3.3, "disputed": true, "labels": ["RST"], "needs": "digital-out" },
     { "name": "3.3V", "type": "supply", "labels": ["3.3V"], "also": ["VCC", "3V3"] }
   ],
   "limits": { "supplyVolts": { "min": 3.3, "max": 3.3 }, "absoluteMaxSupplyVolts": 3.6 },
@@ -97,8 +98,9 @@
     "pinoutView": "LABELS_ON_THE_BOARD",
     "pinoutReference": "3.3V = supply, GND = ground, SDA = chip select, though it is called like the data pin of another bus, SCK, MOSI and MISO = the three wires of SPI, RST = reset, IRQ = an output that is left open. Guides call the supply pin VCC and SDA also SS, which no board prints. No other set of labels was seen in either reading",
     "alsoReference": "Guides and schematics write SS, CS or NSS for SDA and VCC for 3.3V (Last Minute Engineers, ShillehTek)",
-    "openPinsReference": "IRQ is left without a wire (first reading)",
-    "limitsReference": "3.3 V is what every page allows: Last Minute Engineers gives 2.5 to 3.3 V, ProtoSupplies 2.5 to 3.6 V, the others 3.3 V alone. 5 V on its supply pin can destroy it (Last Minute Engineers, ShillehTek). Signals of 5 V: Last Minute Engineers says its pins take them, ShillehTek that most boards do, ProtoSupplies asks for a level translator, and playfultechnology (first reading) says that they do not. So on a 5 V board that is said, once. 13 to 26 mA",
+    "openPinsReference": "IRQ is left without a wire: the guides of both readings leave it open (one calls that optional), and the readme of the library miguelbalboa/rfid lists its use under what does not work",
+    "needsReference": "SCK, MOSI and MISO go to the SPI pins of the board. SDA (chip select) and RST can go to any pin that sends a signal, and the program says which: the library's readme calls them configurable, and its guides use pins 5, 17, 21, 22, 27 and others (both readings of 25 December 2026). RST gets a wire of its own, as in every guide: low, it keeps the chip off",
+    "limitsReference": "3.3 V is what every page allows: Last Minute Engineers gives 2.5 to 3.3 V, ProtoSupplies 2.5 to 3.6 V, the others 3.3 V alone. 5 V on its supply pin can destroy it (Last Minute Engineers, ShillehTek). Signals of 5 V: Last Minute Engineers says its pins take them, ShillehTek that most boards do, ProtoSupplies asks for a level translator, and playfultechnology (first reading) says that they do not. So on a 5 V board that is said, once. NXP's MFRC522 datasheet (Rev. 3.9, page 74) allows its inputs the supply and 0.5 V more, so 3.8 V: Connect wires it only on boards that send 3.3 V. 13 to 26 mA",
     "packageReference": "ProtoSupplies' and OpenELAB's pages on the board give 40 x 60 mm. The parts on it and their heights are estimated. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
   },
   "reviews": [
@@ -111,6 +113,11 @@
       "by": "claude",
       "date": "2026-12-25",
       "method": "Read again from the pages by another AI model that had not seen the first reading. All eight labels were the same on five publishers, and so was 3.3 V as the supply. They do not agree on signals of 5 V."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "Which pin of a board each signal needs, and what its inputs take, was read twice, by two AI models that saw neither each other nor this: in NXP's datasheet, the library's readme and guides for the ESP32, the Pico, the Uno and the Nano. Both give the same limits, and the same SPI pins for the ESP32, the Uno and the Nano; for the Pico guides differ, so the ones its software takes by default are used. No guide that lets 5 V signals in gives a figure for that."
     }
   ]
 }

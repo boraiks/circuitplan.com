@@ -5,7 +5,7 @@
   "manufacturer": "STMicroelectronics",
   "partNumber": "TYN612RG",
   "printedAs": ["TYN612TRG"],
-  "note": "The TYN612RG needs up to 15 mA into its gate to turn on, the TYN612TRG up to 5 mA. The metal tab is the anode.",
+  "note": "The metal tab is the anode. The TYN612RG needs up to 15 mA into its gate, the TYN612TRG up to 5 mA.",
   "family": "scr",
   "package": { "type": "TO-220", "pins": 3 },
   "pins": [

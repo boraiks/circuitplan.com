@@ -5,7 +5,7 @@
   "manufacturer": "Vishay",
   "partNumber": "IL300",
   "printedAs": ["IL300-DEFG", "IL300-EF", "IL300-E", "IL300-F", "IL300-G"],
-  "note": "Pins 1 and 2 are the LED, pins 3 and 4 the feedback photodiode and pins 5 and 6 the output photodiode; it is used with op-amps that servo the LED current.",
+  "note": "Pins 1 and 2 are the LED, 3 and 4 the feedback photodiode, 5 and 6 the output one. Op-amps control the LED current.",
   "package": { "type": "DIP", "pins": 8 },
   "pins": [
     { "number": 1, "name": "K", "type": "terminal" },

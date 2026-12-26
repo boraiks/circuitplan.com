@@ -124,7 +124,7 @@ test('every circuit with one is laid out and passes the second check, with jumpe
 
 const STALL = 'If M1 or M2 is blocked, it can draw 1.5 A. A channel of U2 gives 0.8 A.';
 const STALL_298 = 'If M1 or M2 is blocked, it can draw 1.5 A. A channel of U2 gives 1 A.';
-const one5V = (ref: string) => `Some guides want a supply of its own for ${ref}, not the 5 V pin of U1.`;
+const one5V = (ref: string) => `If U1 resets when ${ref} moves, use a battery.`;
 test('what is found in them: what a driver can not give a blocked motor, a servo on the 5 V of a board, and what an L298N needs', () => {
   const said = Object.fromEntries(used.map((n) => [n, found(loadFixture(n))]).filter(([, x]) => x.length));
   assert.deepEqual(said, { 'motors-l298n-arduino': [STALL_298], 'motors-l9110s-arduino': [STALL], 'robot-car-arduino': [STALL, one5V('M3')], 'servo-arduino': [one5V('M1')] });
@@ -148,18 +148,15 @@ test('every line about them is short and plain, and says nothing of where a pin 
 test('an L298N, step by step: where its labels are, the jumpers that stay, and two wires in one terminal', () => {
   const c = loadFixture('motors-l298n-arduino');
   assert.deepEqual(notes(c, 'Place U2 (L298N)'), [
-    'Lay it flat above the breadboard.',
+    'Keep the 5 V, ENA and ENB jumpers in place.',
     'Its power labels are on the underside.',
-    'The 5 V jumper is not the one on ENA or ENB.',
-    'Its metal fins can get hot.',
-    'Your pins may be in another order: go by the labels.',
-    'Keep the 5 V jumper in place.',
-    'Keep the jumpers on ENA and ENB in place.',
   ]);
-  assert.deepEqual(notes(c, 'Place M1 (DC motor)').slice(1), ['Solder a wire to each of its two metal tabs if it has none.']);
-  assert.equal(notes(c, 'Wire M1, one wire')[0], 'Push one wire of M1 into the terminal marked OUT1 on U2 and tighten it.');
-  assert.deepEqual(notes(c, 'Wire U2 terminal GND'), ['Push one end into the terminal marked GND on U2, its screw still loose.', 'The other end goes into the top blue rail (ground).', 'The black wire of BT1 goes in there too, in a later step.']);
-  assert.deepEqual(notes(c, 'Wire BT1 black'), ['Push the black wire of BT1 into the terminal marked GND on U2 and tighten it.', 'The jumper wire is in there too: pull each one gently.']);
+  // What has no room there is on its first wire.
+  assert.ok(stepsOf(c).some((s) => s.title.startsWith('Wire U2') && s.notes.includes('Its metal fins can get hot.')));
+  assert.deepEqual(notes(c, 'Place M1 (DC motor)').slice(-1), ['Solder a wire to each metal tab if it has none.']);
+  assert.deepEqual(stepsOf(c).find((s) => s.title === 'Wire M1, one wire')!.at[1], 'U2 OUT1');
+  assert.deepEqual(notes(c, 'Wire U2 terminal GND'), ['Leave the screw loose.', 'The black wire of BT1 goes in there too.']);
+  assert.deepEqual(notes(c, 'Wire BT1 black'), ['Tighten the screw on both wires.']);
   const wires = stepsOf(c).filter((s) => s.group === 'Wires').map((s) => s.title);
   assert.deepEqual(wires.slice(-7), ['Wire M1, one wire', 'Wire M1, the other wire', 'Wire M2, one wire', 'Wire M2, the other wire', 'Wire U2 terminal GND', 'Wire BT1 black', 'Wire BT1 red']);
   assert.deepEqual(stepsOf(c).find((s) => s.title === 'Power on')!.at, ['U1 to your computer over USB', 'Batteries into BT1']);
@@ -197,8 +194,8 @@ test('the battery holder lies next to what it feeds, off the breadboard, the Uno
 
 test('an L9110S has one label for two terminals, and either is right', () => {
   const c = loadFixture('motors-l9110s-arduino');
-  assert.deepEqual(notes(c, 'Wire M1, one wire'), ['Push one wire of M1 into either terminal marked MOTOR A on U2 and tighten it.', 'Its two wires can go either way round.']);
-  assert.deepEqual(notes(c, 'Wire M1, the other wire'), ['The other wire of M1 goes into the other terminal marked MOTOR A on U2.', 'Push it in and tighten the screw.']);
+  assert.deepEqual(notes(c, 'Wire M1, one wire'), ['Push the wire in and tighten the screw.', 'Use either terminal marked MOTOR A.']);
+  assert.deepEqual(notes(c, 'Wire M1, the other wire'), ['Its two wires can go either way round.', 'Use the other terminal marked MOTOR A.']);
   // By the labels of the student's own board.
   const other = giveLabels(c, 'U2', 'b-1a-b-2a');
   assert.ok(stepsOf(other).some((s) => s.title === 'Wire U2 pin B-2A') && !stepsOf(other).some((s) => [s.title, ...s.at, ...s.notes].join(' ').includes('B-1B')));
@@ -218,8 +215,8 @@ test('with a battery for the motors, the 5 V of the Arduino has a red rail of it
 test('a servo on a servo driver goes on with its plug, and on nothing with half of it', () => {
   const c = loadFixture('servos-pca9685-arduino');
   assert.deepEqual(directJoins(c, catalog).map((d) => d.joins.map((j) => `${j.from} ${j.to}${j.row ? ` ${j.row}` : ''}`)), [['BT1.+ U2.V+'], ['M1.PWM U2.0', 'M1.VCC U2.0 1', 'M1.GND U2.0 2'], ['M2.PWM U2.1', 'M2.VCC U2.1 1', 'M2.GND U2.1 2']]);
-  assert.deepEqual(notes(c, 'Plug M1 into U2'), ['Push the plug of M1 onto the three pins of number 0 on U2.', 'Its brown wire goes in the row marked GND, its orange one in PWM.']);
-  assert.deepEqual(notes(c, 'Place U2 (PCA9685)').slice(2), ['Leave the pin marked V+ empty.', 'Leave OE without a wire.']);
+  assert.deepEqual(notes(c, 'Plug M1 into U2'), ['Its brown wire goes at GND, its orange one at PWM.']);
+  assert.deepEqual(notes(c, 'Place U2 (PCA9685)').slice(-1), ['Leave pins OE and V+ without a wire.']);
   assert.ok(stepsOf(c).find((s) => s.checklist)!.checklist!.includes('On U2, VCC goes to +, GND to - and terminal GND to -.'));
   // The other way round, or without its plus.
   const codes = (change: (p: Placement) => void) => {
@@ -230,18 +227,18 @@ test('a servo on a servo driver goes on with its plug, and on nothing with half 
   const plug = (p: Placement) => p.direct!.find((d) => d.plug)!.joins;
   assert.ok(codes((p) => ([plug(p)[0].to, plug(p)[2].to] = [plug(p)[2].to, plug(p)[0].to])).has('WRONG_END'));
   assert.ok(codes((p) => plug(p).pop()).has('WRONG_END'));
-  assert.deepEqual(issues(add(drop(c, 'M1.VCC'), '5V', 'M1.VCC')), ['The plug of M1 goes onto U2 as a whole: wire its power to U2 V+ and GND.']);
+  assert.deepEqual(issues(add(drop(c, 'M1.VCC'), '5V', 'M1.VCC')), ['The plug of M1 goes onto U2 as a whole. Wire its power to U2 V+ and GND.']);
   const led = add(add(more(drop(c, 'M1.PWM', 'M1.VCC', 'M1.GND'), { ref: 'R1', kind: 'resistor', value: '330' }), 'S0', 'R1.1'), 'GND', 'R1.2');
   assert.deepEqual(issues({ ...led, parts: led.parts.filter((p) => p.ref !== 'M1') }), ['Only the plug of a servo goes onto number 0 of U2.']);
 });
 
 test('a pin that is never wired stops the build with a wire on it, in one line', () => {
   const ena = add(loadFixture('motors-l298n-arduino'), 'EN', 'U1.D5', 'U2.ENA');
-  const says = 'The jumper on ENA of U2 stays there: take the wire off ENA.';
+  const says = 'The jumper on ENA of U2 stays there. Take the wire off ENA.';
   assert.deepEqual([issues(ena), stillToDo(ena, catalog).map((t) => t.text)], [[says], [says]]);
   assert.throws(() => placeCircuit(ena, catalog), (e: unknown) => e instanceof PlacementError && e.message === says);
   const pca = loadFixture('servos-pca9685-arduino');
-  assert.ok(issues(add(pca, 'VS', 'U2.V+ pin')).includes('Pin V+ of U2 stays empty: move its wire to the terminal marked V+.'));
+  assert.ok(issues(add(pca, 'VS', 'U2.V+ pin')).includes('Pin V+ of U2 stays empty. Move its wire to the terminal marked V+.'));
 });
 
 test('drawing one wire of a plug brings the others along', () => {
@@ -271,7 +268,7 @@ test("the L298N's 5 V terminal on an Arduino's 5 V: asked about, and never both"
   assert.deepEqual(electricalChecks(on, catalog).map((x) => [x.severity, x.message]), [['danger', 'U2 +5V and U1 5V both feed one wire. Take the 5 V jumper off.'], ['warning', STALL_298]]);
   const off = giveJumper(c, 'U2', '5v', 'off');
   assert.deepEqual([issues(off), found(off)], [[], [STALL_298]]);
-  assert.ok(notes(off, 'Place U2 (L298N)').includes('Take the 5 V jumper off.'));
+  assert.ok(notes(off, 'Place U2 (L298N)').includes('Take the 5 V jumper off, not the ones on ENA and ENB.'));
   // The cap is gone from its board then.
   const caps = (x: Circuit) => placeCircuit(x, catalog).beside.find((b) => b.ref === 'U2')!.package.board!.holds!.filter((t) => t.shape === 'jumper').length;
   assert.deepEqual([caps(off), caps(loadFixture('motors-l298n-arduino'))], [0, 1]);
@@ -281,25 +278,25 @@ test("the L298N's 5 V terminal on an Arduino's 5 V: asked about, and never both"
 
 test('what motors and servos get, by the numbers of their guides', () => {
   const [l298, l9110, one] = ['motors-l298n-arduino', 'motors-l9110s-arduino', 'servo-arduino'].map(loadFixture);
-  assert.deepEqual(found(volts(l298, '9V')), [STALL_298, 'M1 and M2 get about 7 V through U2 and take 3 to 6 V: use a lower supply.']);
+  assert.deepEqual(found(volts(l298, '9V')), [STALL_298, 'M1 and M2 get about 7 V through U2 and take 3 to 6 V. Use a lower supply.']);
   // Too much for the driver is said of that alone.
   assert.deepEqual(found(volts(l298, '24V')), [STALL_298, 'U2 gets 24 V at +12V. Give it 7 to 12 V.']);
-  assert.deepEqual(found(volts(l9110, '9V')), [STALL, 'M1 and M2 get up to 9 V through U2 and take 3 to 6 V: use a lower supply.']);
+  assert.deepEqual(found(volts(l9110, '9V')), [STALL, 'M1 and M2 get up to 9 V through U2 and take 3 to 6 V. Use a lower supply.']);
   // Two motors on one channel.
   const four = add(add(more(l298, { ref: 'M3', kind: 'ic', part: 'TT-MOTOR' }), 'A1', 'M3.1'), 'A2', 'M3.2');
   assert.deepEqual(found(four), ['If M1 and M3 are blocked, they can draw 3 A together. A channel of U2 gives 1 A.', 'If M2 is blocked, it can draw 1.5 A. A channel of U2 gives 1 A.']);
   assert.deepEqual(found(drop(l298, 'U1.GND')), [STALL_298, 'U1 and U2 share no ground. Join U1 GND to U2 GND.']);
-  // Guides disagree on one servo at the board's 5 V, and that is all that is said. None names its 3.3 V.
+  // One servo at the board's 5 V: what it looks like when that is too weak, and what to do. No guide names its 3.3 V.
   assert.deepEqual(found(one), [one5V('M1')]);
   assert.deepEqual(found(add(drop(one, 'U1.5V'), '5V', 'U1.3V3')), ['M1 needs a supply of its own, not the 3.3 V pin of U1.']);
   const two = add(add(add(more(one, servo('M2')), '5V', 'M2.VCC'), 'GND', 'M2.GND'), 'P2', 'U1.D10', 'M2.PWM');
   assert.deepEqual(found(two), ['M1 and M2 need a supply of their own, not the 5 V pin of U1.']);
   const onBattery = (v: string) => add(add(more(drop(one, 'U1.5V', 'M1.VCC'), { ref: 'BT1', kind: 'battery', value: v }), 'V', 'BT1.+', 'M1.VCC'), 'GND', 'BT1.-');
-  const most = (v: string) => [`M1 gets ${v} V, more than most guides allow: use a lower supply.`];
-  assert.deepEqual([found(onBattery('6.6V')), found(onBattery('7.2V')), found(onBattery('3V'))], [most('6.6'), most('7.2'), ['M1 gets 3 V, less than most guides allow: use a higher supply.']]);
-  assert.deepEqual([found(onBattery('6V')), found(onBattery('9V'))], [[], ['M1 gets 9 V, more than any guide allows: use a lower supply.']]);
+  const most = (v: string) => [`M1 gets ${v} V, more than most guides allow. Use a lower supply.`];
+  assert.deepEqual([found(onBattery('6.6V')), found(onBattery('7.2V')), found(onBattery('3V'))], [most('6.6'), most('7.2'), ['M1 gets 3 V, less than most guides allow. Use a higher supply.']]);
+  assert.deepEqual([found(onBattery('6V')), found(onBattery('9V'))], [[], ['M1 gets 9 V, more than any guide allows. Use a lower supply.']]);
   const pin: Circuit = { ...one, parts: [one.parts[0], { ref: 'M1', kind: 'ic', part: 'TT-MOTOR' }], nets: [{ name: 'A', pins: ['U1.D9', 'M1.1'] }, { name: 'GND', pins: ['U1.GND', 'M1.2'] }] };
-  assert.deepEqual(electricalChecks(pin, catalog).map((x) => [x.severity, x.message]), [['danger', "M1 is on U1 pin D9, which can't drive a motor: put a motor driver between."]]);
+  assert.deepEqual(electricalChecks(pin, catalog).map((x) => [x.severity, x.message]), [['danger', "M1 is on U1 pin D9, which can't drive a motor. Put a motor driver between."]]);
   const pca = loadFixture('servos-pca9685-arduino');
   assert.deepEqual(found(volts(pca, '9V')), ['U2 gets 9 V at V+. Give it 5 to 6 V.']);
 });
@@ -307,26 +304,26 @@ test('what motors and servos get, by the numbers of their guides', () => {
 test('a stepper on the wrong supply: from the board, or at more than its 5 V', () => {
   const c = loadFixture('stepper-arduino');
   assert.deepEqual(found(add({ ...c, supplies: [] }, 'VM', 'U1.5V')), ['U2 needs a supply of its own, not the 5 V pin of U1.']);
-  assert.deepEqual(electricalChecks({ ...c, supplies: [{ net: 'VM', volts: 12 }, { net: 'GND', volts: 0 }] }, catalog).map((x) => [x.severity, x.message]), [['danger', 'M1 takes 5 V and gets 12 V through U2: use a lower supply.']]);
+  assert.deepEqual(electricalChecks({ ...c, supplies: [{ net: 'VM', volts: 12 }, { net: 'GND', volts: 0 }] }, catalog).map((x) => [x.severity, x.message]), [['danger', 'M1 takes 5 V and gets 12 V through U2. Use a lower supply.']]);
 });
 
 test('5 V into RXD of a Bluetooth module, and a speed sensor on a 3.3 V board', () => {
   for (const name of ['bluetooth-arduino', 'bluetooth-hc06-arduino']) {
     const c = loadFixture(name);
     const straight: Circuit = { ...c, parts: c.parts.slice(0, 2), nets: [c.nets[0], c.nets[1], { name: 'TX', pins: ['U1.D11', 'U2.RXD'] }, { name: 'GND', pins: ['U1.GND', 'U2.GND'] }] };
-    assert.deepEqual(electricalChecks(straight, catalog).map((x) => [x.severity, x.message]), [['danger', 'U1 pin D11 gives 5 V and U2 RXD takes 3.3 V: put a divider between them.']], name);
+    assert.deepEqual(electricalChecks(straight, catalog).map((x) => [x.severity, x.message]), [['danger', 'U1 pin D11 gives 5 V and U2 RXD takes 3.3 V. Put a divider between them.']], name);
     assert.deepEqual(found(c), [], name);
   }
   // So does a servo driver on a 5 V supply with a 3.3 V board.
   const pca = loadFixture('servos-pca9685-arduino');
   const esp = { 'U1.5V': 'U1.5V', 'U1.A4': 'U1.GPIO21', 'U1.A5': 'U1.GPIO22', 'U1.GND': 'U1.GND' } as Record<string, string>;
   const onEsp: Circuit = { ...pca, parts: [{ ...pca.parts[0], part: 'ESP32-DEVKITC' }, ...pca.parts.slice(1)], nets: pca.nets.map((n) => ({ ...n, pins: n.pins.map((p) => esp[p] ?? p) })) };
-  assert.deepEqual(found(onEsp), ['U2 VCC is on 5 V, and U1 takes 3.3 V: put it on 3.3 V.']);
+  assert.deepEqual(found(onEsp), ['U2 VCC is on 5 V, and U1 takes 3.3 V. Put it on 3.3 V.']);
   assert.deepEqual(found({ ...onEsp, nets: onEsp.nets.map((n) => ({ ...n, pins: n.pins.map((p) => (p === 'U1.5V' ? 'U1.3V3' : p)) })) }), []);
   // A board that works at 3.3 V needs none.
   assert.deepEqual(found(loadFixture('bluetooth-esp32')), []);
   const c = loadFixture('speed-esp32');
-  assert.deepEqual(found({ ...c, parts: c.parts.slice(0, 2), nets: [c.nets[0], { name: 'OUT', pins: ['U2.OUT', 'U1.GPIO18'] }, { name: 'GND', pins: ['U1.GND', 'U2.GND'] }] }), ['No guide says how high U2 OUT goes: keep it at 3.3 V or less for U1.']);
+  assert.deepEqual(found({ ...c, parts: c.parts.slice(0, 2), nets: [c.nets[0], { name: 'OUT', pins: ['U2.OUT', 'U1.GPIO18'] }, { name: 'GND', pins: ['U1.GND', 'U2.GND'] }] }), ['No guide says how high U2 OUT goes. Keep it at 3.3 V or less for U1.']);
 });
 
 test('no finding about them is longer than 90 characters, whatever is left out or on whatever supply', () => {

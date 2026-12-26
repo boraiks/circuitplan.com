@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD4099BE",
   "printedAs": ["4099", "CD4099", "CD4099B", "4099B", "HEF4099", "HEF4099B", "MC14099", "MC14099B", "HCF4099"],
-  "note": "Keep RESET (pin 2) low to use it as a latch; the addressed latch takes DATA only while WRITE DISABLE (pin 4) is low.",
+  "note": "Keep RESET (pin 2) low to use it as a latch. The addressed latch takes DATA only while WRITE DISABLE (pin 4) is low.",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
     { "number": 1, "name": "Q7", "type": "output" },

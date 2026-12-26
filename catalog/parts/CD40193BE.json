@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD40193BE",
   "printedAs": ["40193", "CD40193", "CD40193B", "40193B", "HEF40193", "HEF40193B", "HCF40193"],
-  "note": "To count, hold RESET (pin 14) low, PRESET ENABLE' (pin 11) high, and the clock input you are not using high.",
+  "note": "To count, hold RESET (pin 14) low and PRESET ENABLE' (pin 11) high. Hold the clock input you are not using high.",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
     { "number": 1, "name": "J2", "type": "input" },

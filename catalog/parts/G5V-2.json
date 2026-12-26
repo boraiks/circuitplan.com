@@ -4,7 +4,7 @@
   "description": "Relay with two changeover contacts (DPDT), 5 V coil",
   "manufacturer": "Omron",
   "partNumber": "G5V-2 DC5",
-  "note": "This is the one with a 5 V coil. The coil takes 100 mA, more than a chip's output gives, so drive it through a transistor, with a diode across the coil.",
+  "note": "Drive its 100 mA coil through a transistor, with a diode across the coil. This is the one with a 5 V coil.",
   "family": "relay",
   "package": { "type": "RELAY", "pins": 8 },
   "pins": [

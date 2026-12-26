@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD4053BE",
   "printedAs": ["4053", "CD4053", "CD4053B", "4053B", "HEF4053", "HEF4053B", "MC14053", "MC14053B", "HCF4053"],
-  "note": "On a single supply, tie VEE (pin 7) to VSS (ground) as well; the switched signals can swing from VEE to VDD.",
+  "note": "On a single supply, wire VEE (pin 7) to VSS too. The switched signals can go from VEE to VDD.",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
     { "number": 1, "name": "BY IN/OUT", "type": "input-output", "unit": 2 },

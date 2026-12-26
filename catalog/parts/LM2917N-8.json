@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "LM2917N-8",
   "printedAs": ["LM2917-8"],
-  "note": "This is the 8-pin LM2917; the 14-pin LM2917N has its pins in a different order. A 7.6 V zener sits across V+ (pin 6), so above that feed V+ through a resistor (470 Ω in the datasheet), and wire pin 8 (TACH-/GND) to ground.",
+  "note": "Wire pin 8 (TACH-/GND) to ground, and feed V+ (pin 6) through 470 Ω above 7.6 V. The 14-pin LM2917N has its pins in another order.",
   "openOutput": true,
   "package": { "type": "DIP", "pins": 8 },
   "pins": [

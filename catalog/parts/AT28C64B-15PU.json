@@ -5,7 +5,7 @@
   "manufacturer": "Microchip Technology",
   "partNumber": "AT28C64B-15PU",
   "printedAs": ["AT28C64B", "28C64B"],
-  "note": "The older AT28C64 (without the B) has a RDY/BUSY' output on pin 1, which is not connected on the AT28C64B.",
+  "note": "The older AT28C64 has RDY/BUSY' on pin 1, which is not connected here.",
   "package": { "type": "DIP", "pins": 28, "wide": true },
   "pins": [
     { "number": 1, "name": "NC", "type": "nc" },

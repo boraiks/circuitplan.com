@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "SN754410NE",
   "printedAs": ["SN754410", "754410"],
-  "note": "VCC1 (pin 16) is the 5 V for its logic and VCC2 (pin 8) the motors' supply, 4.5 to 36 V: don't swap them. Wire all four GND pins, which also take its heat away.",
+  "note": "VCC1 (pin 16) is 5 V for its logic, VCC2 (pin 8) 4.5 to 36 V for the motors. Never swap them, and wire all four GND pins, which take its heat away.",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
     { "number": 1, "name": "1,2EN", "type": "input" },

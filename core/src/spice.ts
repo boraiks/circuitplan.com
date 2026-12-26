@@ -290,7 +290,7 @@ export function readSpice(files: SpiceFile[], stem: string): FileReading {
     if (!files.some((f) => isNetlistFile(f.name))) throw new ImportError('This file holds only models. Open it together with the netlist that uses it.');
     // A netlist file can hold nothing but models too, as one that an LTspice schematic includes.
     if (parsed.some((p) => p.parsed.subckts.length || p.parsed.models.size)) throw new ImportError('This file holds only models. Open it together with the netlist that uses it.');
-    throw new ImportError("This doesn't look like a SPICE netlist: there are no parts in it.");
+    throw new ImportError("This doesn't look like a SPICE netlist, as it has no parts.");
   }
   if (mains.length > 1) throw new ImportError('Open one netlist at a time, with any model files it needs.');
   const main = mains[0].parsed;
@@ -452,41 +452,40 @@ export function readSpice(files: SpiceFile[], stem: string): FileReading {
         if (letter === 'V') runsOn ??= sourcePower(spec, params);
         if (source.volts === 0) {
           nets.join(plus, minus);
-          notes.push(`The 0 V source ${ref} measures a current in the simulation. On the board it is a plain wire.`);
+          notes.push(`The 0 V source ${ref} is a plain wire on the board.`);
         } else if (source.volts !== undefined) {
           dc.push({ ref, plus, minus, volts: source.volts, at: [plus, minus] });
         } else {
           signals.push({ ref, plus, minus, what: source.what ?? 'source' });
-          if (letter === 'I') flags.push(`The current source ${ref} is shown as an open end: breadboards are powered by voltage.`);
-          else if (source.param) flags.push(`The voltage of ${ref} is a parameter in the file, so it is shown as an open end. If it is a supply, set its voltage.`);
-          else if (!source.what) flags.push(`The source ${ref} has no voltage in the file, so it is shown as an open end. If it is a supply, set its voltage.`);
+          if (letter === 'I') flags.push(`The current source ${ref} is an open end here, as a breadboard runs on voltage.`);
+          else if (source.param) flags.push(`The voltage of ${ref} is a parameter in the file. If it is a supply, set its voltage.`);
+          else if (!source.what) flags.push(`The source ${ref} has no voltage in the file. If it is a supply, set its voltage.`);
         }
         break;
       }
     }
   }
 
-  if (unread.length && parts.length === 0) throw new ImportError("This doesn't look like a SPICE netlist: its lines aren't parts.");
+  if (unread.length && parts.length === 0) throw new ImportError("This doesn't look like a SPICE netlist, as its lines aren't parts.");
   if (unread.length) flags.push(`${unread.length} ${s(unread.length, "line isn't a part", "lines aren't parts")} CircuitPlan can read, and ${s(unread.length, 'was', 'were')} left out.`);
   if (renamed.length) notes.push(`The part ${s(renamed.length, 'name', 'names')} ${list(renamed)} in the file can't name a pin, so ${s(renamed.length, 'that part was', 'those parts were')} numbered here.`);
   if (short.length) flags.push(`The ${s(short.length, 'line', 'lines')} for ${list(short)} ${s(short.length, 'has', 'have')} too few nodes, so ${s(short.length, 'that part was', 'those parts were')} left out.`);
   for (const [what, names] of simulated) {
     // A switch model is how a simulation draws a button or a switch someone presses.
-    const pressed = what === 'switch model' ? ` If ${list(names)} ${s(names.length, 'stands', 'stand')} for a button or a switch, add one on the next screen.` : '';
-    flags.push(`The ${what}${s(names.length, '', 's')} ${list(names)} ${s(names.length, 'has', 'have')} no part to put on a breadboard, so ${s(names.length, 'it was', 'they were')} left out.${pressed}`);
+    const pressed = what === 'switch model' ? ` If ${list(names)} ${s(names.length, 'stands', 'stand')} for a button or a switch, add one.` : '';
+    flags.push(`The ${what}${s(names.length, '', 's')} ${list(names)} ${s(names.length, 'is', 'are')} only for the simulation and left out.${pressed}`);
   }
   const left: string[] = [];
   if (noModel.length) {
-    const from = main.includes.length ? ` The netlist takes its models from ${list(main.includes)}.` : '';
+    const from = main.includes.length ? list(main.includes) : 'its model file';
     left.push(
-      `The model of ${list(noModel)} isn't in the file, so the order of ${s(noModel.length, 'its', 'their')} legs isn't known and ${s(noModel.length, 'that part was', 'those parts were')} left out.${from} ` +
-        `Open the netlist again together with the model file (.lib, .sub or .mod), or add ${s(noModel.length, 'the part', 'them')} on the next screen. An LTspice or KiCad schematic opens best as its own file (.asc or .kicad_sch).`,
+      `The model of ${list(noModel)} isn't in the file. Open the netlist together with ${from}, or add ${s(noModel.length, 'the part', 'them')} on the next screen.`,
     );
   }
-  if (unnamed.length) left.push(`The model of ${list(unnamed)} numbers ${s(unnamed.length, 'its', 'their')} legs without saying what they are, so ${s(unnamed.length, 'that part was', 'those parts were')} left out. Add ${s(unnamed.length, 'it', 'them')} on the next screen.`);
+  if (unnamed.length) left.push(`The model of ${list(unnamed)} numbers ${s(unnamed.length, 'its', 'their')} legs without saying what they are. Add ${s(unnamed.length, 'it', 'them')} on the next screen.`);
   if (valueParams.length) flags.push(`The value of ${list(valueParams)} is a parameter in the file. Type the value on the next screen.`);
-  if (bodies.length) notes.push(`The body of ${list(bodies)} is on another node than ${s(bodies.length, 'its', 'their')} source in the file. On a MOSFET for a breadboard it is tied to the source inside.`);
-  if (big.length) notes.push(`A netlist doesn't say which capacitors are electrolytic. If ${list(big)} ${s(big.length, 'is', 'are')}, make ${s(big.length, 'it', 'them')} one on the next screen and check which leg is +.`);
+  if (bodies.length) notes.push(`The body of ${list(bodies)} is on another node in the file. In a breadboard MOSFET it is tied to the source.`);
+  if (big.length) notes.push(`${list(big)} ${s(big.length, 'is', 'are')} usually electrolytic at this size. If so, change ${s(big.length, 'it', 'them')} on the next screen and check the + leg.`);
   if (parts.length === 0) throw new ImportError(flags.length + left.length ? [...flags, ...left].join(' ') : 'None of the parts in this netlist can be built.');
 
   // Supplies: the voltage of every net a DC source ties to ground.
@@ -494,8 +493,8 @@ export function readSpice(files: SpiceFile[], stem: string): FileReading {
   const hasGround = spelled.has('0');
   const ground = hasGround ? [root('0')] : [];
   const { volts, loose, clash } = voltagesFrom(ground, dc.map((d) => ({ ...d, plus: root(d.at[0]), minus: root(d.at[1]) })));
-  if (dc.length && !hasGround) flags.push('The netlist has no ground (node 0), so the supply voltages are not known. Set them on the next screen.');
-  else if (loose.length) flags.push(`The ${s(loose.length, 'source', 'sources')} ${list(loose)} ${s(loose.length, "isn't", "aren't")} tied to ground, so ${s(loose.length, 'its', 'their')} voltage is not known.`);
+  if (dc.length && !hasGround) flags.push('The netlist has no ground, node 0. Set the supply voltages on the next screen.');
+  else if (loose.length) flags.push(`The ${s(loose.length, 'source', 'sources')} ${list(loose)} ${s(loose.length, "isn't", "aren't")} tied to ground. Set ${s(loose.length, 'its', 'their')} voltage on the next screen.`);
   if (clash.length) flags.push(`The ${s(clash.length, 'source', 'sources')} ${list(clash)} ${s(clash.length, 'disagrees', 'disagree')} with another source on the same nodes. Check the supplies.`);
 
   // Names: ground is GND; a supply with no name of its own is named for its voltage.

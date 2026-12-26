@@ -44,7 +44,7 @@ test('an LED whose anode leads to ground and cathode to the supply is a warning'
     ],
   };
   const found = electricalChecks(c, catalog).filter((r) => r.code === 'LED_REVERSED');
-  assert.deepEqual(found.map((r) => r.message), ['D1 looks the wrong way round: its anode leads to 0 V. Turn it.']);
+  assert.deepEqual(found.map((r) => r.message), ['D1 looks the wrong way round, as its anode leads to 0 V. Turn it.']);
   // The right way round, it passes.
   const right = { ...c, nets: [c.nets[0], c.nets[1], { name: 'N1', pins: ['SW1.1', 'D1.K'] }, { name: 'N2', pins: ['D1.A', 'R1.2'] }] };
   assert.deepEqual(codes(right), []);
@@ -145,7 +145,7 @@ test('an inductor straight across the supply is a danger', () => {
 
 test('an electrolytic whose legs lead to the supply the wrong way round through resistors is a warning', () => {
   const backwards = circuit(NINE, ['C1 capacitor-polarized 100u', 'R1 resistor 1k'], { VCC: 'C1.-', X: 'C1.+ R1.1', GND: 'R1.2' });
-  assert.deepEqual(electricalChecks(backwards, catalog).map((r) => r.message), ['C1 looks the wrong way round: its plus leg leads to 0 V. Turn it.']);
+  assert.deepEqual(electricalChecks(backwards, catalog).map((r) => r.message), ['C1 looks the wrong way round, as its plus leg leads to 0 V. Turn it.']);
   const right = circuit(NINE, ['C1 capacitor-polarized 10u', 'R1 resistor 1k', 'R2 resistor 1k'], { VCC: 'R1.1', P: 'R1.2 C1.+', M: 'C1.- R2.1', GND: 'R2.2' });
   assert.deepEqual(codes(right), []);
 });

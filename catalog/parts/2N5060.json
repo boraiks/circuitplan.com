@@ -5,7 +5,7 @@
   "manufacturer": "onsemi",
   "partNumber": "2N5060",
   "printedAs": ["2N5060G"],
-  "note": "It blocks at most 30 V. Its gate needs only 200 µA, so a resistor from a logic output is enough.",
+  "note": "It blocks at most 30 V. Its gate needs only 200 µA, so a logic output can drive it through a resistor.",
   "family": "scr",
   "package": { "type": "TO-92", "pins": 3 },
   "pins": [

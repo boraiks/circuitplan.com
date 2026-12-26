@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "ULN2003AN",
   "printedAs": ["ULN2003A", "ULN2003"],
-  "note": "Its outputs only pull down: the load goes between your supply and the C pin. For motors and relays, wire COM (pin 9) to their supply.",
+  "note": "Its outputs only pull down, so a load goes between your supply and the C pin. For motors and relays, wire COM (pin 9) to their supply.",
   "openOutput": true,
   "package": { "type": "DIP", "pins": 16 },
   "pins": [

@@ -309,7 +309,7 @@ test('a part whose legs the Check screen asks to pick takes the choice the drawi
 
   const led = answer([{ ref: 'D1', kind: 'led' }, r('R1')], { A: ['R1.2', 'D1.A'] });
   const diode = reading([{ ref: 'D1', kind: 'diode' }, r('R1')], { A: ['R1.2', 'D1.A'] });
-  const notes = ['D1 was read as a diode twice and an LED once; it is shown as a diode. Check it.'];
+  const notes = ['D1 was read as a diode twice and an LED once. It is shown as a diode. Check it.'];
   const asked = questionsIn(diode, notes);
   assert.deepEqual(asked.kinds.map((k) => [k.name, ...k.kinds]), [['D1', 'diode', 'led']]);
   const k = score(diode, led, catalog, [], [], { kinds: asked.kinds });
@@ -336,7 +336,7 @@ test('a value the Check screen asks to pick is right once answered where the dra
   // Neither choice is the drawn value: still wrong after.
   assert.equal(score(read, drawn, catalog, [], [{ name: 'C1', seen: ['470n', '470m'] }]).partsAfter, 1);
   // The questions in a read's notes, while the part still has one of the values.
-  const notes = ['C1 was read as 470n, which is unusual for an electrolytic capacitor; it may be 470u. Check it.', 'C2 was read as 1u once and 2u once; 1u is used. Check it.', 'Only one of the two reads saw R1. Remove it if it isn\'t on your schematic.'];
+  const notes = ['C1 was read as 470n, which is unusual for an electrolytic capacitor. It may be 470u. Check it.', 'C2 was read as 1u once and 2u once. 1u is used. Check it.', 'Only one of the two reads saw R1. Remove it if it isn\'t on your schematic.'];
   const asked = questionsIn(read, notes);
   assert.deepEqual([asked.parts, asked.values.map((v) => [v.name, ...v.seen])], [['R1'], [['C1', '470n', '470u']]]);
 });
@@ -346,7 +346,7 @@ test('a part number the Check screen proposes for one that is no part is right o
   const nets = { C: ['R1.2', 'Q1.C', 'Q2.B'], E: ['Q1.E', 'Q2.E', 'R1.1'] };
   const drawn = answer(parts('BC547'), nets);
   const read = reading(parts('BC 5467'), nets);
-  const notes = ["Q1 and Q2 are marked BC 5467, which isn't a part we know; it may be BC547. Check it."];
+  const notes = ["Q1 and Q2 are marked BC 5467, which isn't a part we know. It may be BC547. Check it."];
   const asked = questionsIn(read, notes);
   assert.deepEqual(asked.numbers.map((n) => [n.refs, n.near]), [[['Q1', 'Q2'], 'BC547']]);
   const s = score(read, drawn, catalog, [], [], { numbers: asked.numbers });

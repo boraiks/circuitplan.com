@@ -5,7 +5,7 @@
   "manufacturer": "onsemi",
   "partNumber": "PN2907A",
   "printedAs": ["2N2907", "2N2907A", "PN2907"],
-  "note": "A P2N2907A or a 2N2907 from another maker can have its legs the other way round. Read what is printed on yours.",
+  "note": "Another maker's 2N2907, or a P2N2907A, can have its legs turned, so read yours.",
   "family": "transistor",
   "polarity": "pnp",
   "package": { "type": "TO-92", "pins": 3 },

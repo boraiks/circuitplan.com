@@ -5,7 +5,7 @@
   "manufacturer": "several makers",
   "partNumber": "IR obstacle sensor",
   "printedAs": ["FC-51"],
-  "note": "Try it first: see what OUT does when something is near.",
+  "note": "Test first what OUT does when something is near.",
   "family": "module",
   "module": {
     "does": "Tells when something is close in front of it, by infrared light.",

@@ -5,7 +5,7 @@
   "manufacturer": "Vishay",
   "partNumber": "6N137",
   "printedAs": ["6N137M"],
-  "note": "Put a 0.1 µF capacitor between pin 8 (VCC) and pin 5 (GND) close to the chip, and a pull-up resistor of 330 Ω to 4 kΩ from the output to VCC.",
+  "note": "Put 0.1 µF between pin 8 (VCC) and pin 5 (GND), close to the chip. Put a pull-up of 330 Ω to 4 kΩ from the output to VCC.",
   "openOutput": true,
   "package": { "type": "DIP", "pins": 8 },
   "pins": [

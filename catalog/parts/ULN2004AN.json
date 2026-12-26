@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "ULN2004AN",
   "printedAs": ["ULN2004A", "ULN2004"],
-  "note": "Its inputs are made for 6 to 15 V CMOS (a 5 V input only guarantees 125 mA), so from 5 V logic use the ULN2003A. Its outputs only pull down: the load goes between your supply and the C pin, and for motors and relays COM (pin 9) goes to their supply.",
+  "note": "It is made for 6 to 15 V inputs, so use a ULN2003A from 5 V logic. Its outputs only pull down, and COM (pin 9) goes to the supply of a motor or relay.",
   "openOutput": true,
   "package": { "type": "DIP", "pins": 16 },
   "pins": [

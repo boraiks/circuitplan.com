@@ -4,7 +4,7 @@
   "description": "Low peak-current unijunction transistor (UJT), 35 V",
   "manufacturer": "Central Semiconductor",
   "partNumber": "2N2647",
-  "note": "The emitter is the middle leg and B2 the outer leg nearer the tab. B2 goes towards the supply (at most 35 V above B1), and the emitter fires once it reaches roughly 0.68 to 0.82 of that voltage.",
+  "note": "B2 is the outer leg nearer the tab and goes towards the supply. Its emitter fires at 0.68 to 0.82 of the voltage across B1 and B2, 35 V at most.",
   "family": "ujt",
   "package": { "type": "TO-18", "pins": 3 },
   "pins": [

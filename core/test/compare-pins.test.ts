@@ -32,7 +32,7 @@ const datasheetLines = (c: Circuit) => check(c).checklist!.filter((l) => /datash
 
 test('a part only AI has read is an action to do, with its datasheet open at its pins', () => {
   const step = check(loadFixture('arduino-blink'));
-  assert.equal(step.compare!.line, "Check U1's pins against its datasheet: only AI has checked them.");
+  assert.equal(step.compare!.line, "Compare U1's pins with its datasheet, as only AI has so far.");
   assert.ok(step.checklist!.includes(step.compare!.line));
   const { source } = catalog.entries().find((e) => e.package.type === 'UNO')!;
   assert.deepEqual(step.compare!.sheets, [{ refs: ['U1'], kind: 'board', url: `${source.url}#page=${source.pinoutPage}` }]);
@@ -49,11 +49,11 @@ test('a part a person has read, and a button, a switch or a buzzer, ask for noth
 
 test('many parts are one line, a link for each datasheet, and no part number', () => {
   const step = check(board([['Q2', '2N3904'], ['K1', 'G5V-2'], ['Q1', '2N3904'], ['SW1', 'B3F-1000']]));
-  assert.equal(step.compare!.line, 'Check the pins of K1, Q1 and Q2 against their datasheets: only AI has checked them.');
+  assert.equal(step.compare!.line, 'Compare the pins of K1, Q1 and Q2 with their datasheets, as only AI has so far.');
   assert.deepEqual(step.checklist!.filter((l) => /datasheet/.test(l)), [step.compare!.line]);
   assert.deepEqual(step.compare!.sheets.map(sheetName), ['K1 relay datasheet', 'Q1 and Q2 transistor datasheet']);
   for (const words of [...step.checklist!, ...step.compare!.sheets.map(sheetName)]) assert.doesNotMatch(words, /G5V|2N3904|B3F/);
-  assert.equal(check(board([['Q1', '2N3904'], ['Q2', '2N3904']])).compare!.line, 'Check the pins of Q1 and Q2 against their datasheet: only AI has checked them.');
+  assert.equal(check(board([['Q1', '2N3904'], ['Q2', '2N3904']])).compare!.line, 'Compare the pins of Q1 and Q2 with their datasheet, as only AI has so far.');
 });
 
 test('three or more in a row are said as a range, so the line stays short', () => {

@@ -4,7 +4,7 @@
   "description": "Speaker, 8 ohm, 15 mm",
   "manufacturer": "PUI Audio",
   "partNumber": "AST-01508MR-R",
-  "note": "It takes 0.3 W, 0.5 W at most: drive it through an amplifier such as the LM386, or through a resistor and a capacitor, never straight from a supply. It is made for 1.7 kHz and up, so low notes come out quiet.",
+  "note": "Drive it through an LM386, or a resistor and a capacitor, not from a supply. It takes 0.5 W at most, and notes under 1.7 kHz come out quiet.",
   "family": "speaker",
   "package": { "type": "SPEAKER", "pins": 2 },
   "pins": [

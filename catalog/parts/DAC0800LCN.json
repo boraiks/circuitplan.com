@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "DAC0800LCN",
   "printedAs": ["DAC0800", "DAC0800LC", "DAC08", "DAC-08"],
-  "note": "It has no ground pin and runs on V+ and V- (for example +15 V and -15 V); Figure 1 of the datasheet ties THRESHOLD CONTROL (pin 1) to ground for TTL inputs and puts 0.01 µF from COMPENSATION (pin 16) to V-.",
+  "note": "It has no ground pin and runs on V+ and V-, such as +15 V and -15 V. Figure 1 of its datasheet grounds pin 1 for TTL and puts 0.01 µF from pin 16 to V-.",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
     { "number": 1, "name": "THRESHOLD CONTROL, VLC", "type": "input" },

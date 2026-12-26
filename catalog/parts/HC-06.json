@@ -8,6 +8,7 @@
   "note": "RXD goes to your board's TX pin, and TXD to its RX pin.",
   "family": "module",
   "module": {
+    "milliamps": 40,
     "does": "Lets a phone or a computer talk to your board over Bluetooth.",
     "words": "bluetooth wireless serial radio phone remote bt hc06 robot car",
     "tell": ["The labels are on the underside.", "STATE and EN are printed there too, but have no pins."],

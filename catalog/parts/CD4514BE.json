@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD4514BE",
   "printedAs": ["4514", "CD4514", "CD4514B", "4514B", "HEF4514", "HEF4514B", "MC14514", "MC14514B", "HCF4514"],
-  "note": "The selected output goes high and the others stay low; the CD4515B has the same pins but the opposite outputs.",
+  "note": "The selected output goes high and the others stay low. The CD4515B has the same pins and the opposite outputs.",
   "package": { "type": "DIP", "pins": 24, "wide": true },
   "pins": [
     { "number": 1, "name": "STROBE", "type": "input" },

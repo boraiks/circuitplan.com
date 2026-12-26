@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "TLC555CP",
   "printedAs": ["TLC555", "TLC555C"],
-  "note": "A CMOS 555 with the NE555's pins, but its output can give out at most 15 mA, so a relay or a loudspeaker needs a transistor.",
+  "note": "Its output gives at most 15 mA, so a relay or a loudspeaker needs a transistor.",
   "package": { "type": "DIP", "pins": 8 },
   "pins": [
     { "number": 1, "name": "GND", "type": "ground" },

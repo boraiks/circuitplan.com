@@ -70,7 +70,7 @@ test('two drawn op-amps are one chip on one adapter, and it is built', () => {
   assert.ok(steps[0].kit?.some((k) => k.kind === 'adapter' && k.label === 'TLV9062IDR on an adapter board'));
   assert.equal(step.detail, 'Two op-amps, 8-pin chip on an adapter board');
   assert.equal(step.need?.kind, 'adapter');
-  assert.match(step.notes.join(' '), /Its pin 1 goes in f\d+, at the bottom left/);
+  assert.match(step.notes.join(' '), /^Pin 1, with a 1 or a square pad, goes in f\d+\.$/);
 });
 
 test('more than 6 V between its power pins is a danger', () => {

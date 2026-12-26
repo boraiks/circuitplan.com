@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "TLC556CN",
   "printedAs": ["TLC556", "TLC556C"],
-  "note": "A CMOS 556 with the NE556's pins, but each output can give out at most 15 mA, so a relay or a loudspeaker needs a transistor.",
+  "note": "Each output gives at most 15 mA, so a relay or a loudspeaker needs a transistor.",
   "package": { "type": "DIP", "pins": 14 },
   "pins": [
     { "number": 1, "name": "1 DISCH", "type": "output", "unit": 1 },

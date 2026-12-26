@@ -8,6 +8,7 @@ import type { CatalogEntry, PinCan } from '../src/catalog.ts';
 import { electricalChecks } from '../src/checks.ts';
 import { CIRCUIT_FORMAT } from '../src/circuit.ts';
 import { freePins, rearrange } from '../src/connect.ts';
+import type { Circuit } from '../src/circuit.ts';
 import type { ConnectAsk, ConnectCode, ConnectResult } from '../src/connect.ts';
 import { placeCircuit } from '../src/place.ts';
 import { fromShareCode, toShareCode } from '../src/share.ts';
@@ -73,9 +74,7 @@ test('every capability says where it was read, and each board that it was read t
   for (const board of BOARDS) {
     const e = catalog.entry(board)!;
     for (const p of e.pins.filter((x) => x.can || x.avoid)) assert.ok(p.canFrom!.length, `${board} ${p.name}`);
-    const review = e.reviews.at(-1)!;
-    assert.equal(review.date, '2026-12-25');
-    assert.match(review.method, /was read twice/);
+    assert.ok(e.reviews.some((r) => r.date === '2026-12-25' && /was read twice/.test(r.method)), board);
     // All that may be handed out is in the order it is handed out in.
     const { digital, analog } = e.connect!;
     assert.deepEqual([...digital].sort(), able(board, 'digital'), board);
@@ -115,11 +114,6 @@ test("a board or a module whose pins say what they can't is refused", () => {
 test('every signal of a module that is wired says what it needs, and the rest may stay open', () => {
   for (const id of MODULES) {
     const e = catalog.entry(id)!;
-    // No board's entry says which of its pins are for SPI, so Connect says that it can't wire this one.
-    if (!e.module!.connect && !e.module!.wires && id !== '28BYJ-48') {
-      assert.equal(id, 'RC522');
-      continue;
-    }
     for (const p of e.pins.filter((x) => ['input', 'output', 'input-output'].includes(x.type) && !x.needs && !x.i2c)) {
       assert.ok(p.optional || (p.type === 'output' && p.end), `${id} ${p.name}`);
     }
@@ -146,7 +140,7 @@ test('every module and robotics part on every board, with every set of labels', 
         const ask = asked(board, [id], [set]);
         const r = connect(ask, catalog);
         holds(ask, r, what);
-        assert.deepEqual(r.questions, [], what);
+        assert.deepEqual(r.questions.filter((q) => !('optional' in q)), [], what);
         if (isWired(r)) builds(r, what);
         assert.equal(isWired(r), !r.problems.length, what);
         return r.problems.length ? WORDS[r.problems[0].code] ?? r.problems[0].code : 'connected';
@@ -158,7 +152,7 @@ test('every module and robotics part on every board, with every set of labels', 
     table.push(`${id.padEnd(16)}${row.map((x) => x.padEnd(17)).join('')}`);
   }
   for (const line of table) t.diagnostic(line);
-  assert.deepEqual(Object.fromEntries(count), { connected: 156, 'needs a driver': 10, 'no 5 V pin': 7, 'too many volts': 2, 'not yet': 5 });
+  assert.deepEqual(Object.fromEntries(count), { connected: 159, 'needs a driver': 10, 'no 5 V pin': 7, 'too many volts': 4 });
 });
 
 test('the voltage each gets: what it takes, and never more on a pin of the board than that takes', () => {
@@ -202,9 +196,9 @@ test('two resistors go in where a reading has a divider: at Echo on a 3.3 V boar
   const echo = go('ESP32-DEVKITC', 'HC-SR04');
   assert.deepEqual(echo.added, [{ ref: 'R1', kind: 'resistor', value: '1k' }, { ref: 'R2', kind: 'resistor', value: '2k' }]);
   const row = echo.wires[0].rows.find((r) => r.pin === 'Echo')!;
-  assert.deepEqual([row.at, row.by], ['19', ['R1', 'R2']]);
+  assert.deepEqual([row.at, row.by], ['26', ['R1', 'R2']]);
   const net = (r: ConnectResult, pin: string) => r.circuit.nets.find((n) => n.pins.includes(pin))!.pins;
-  assert.deepEqual([net(echo, 'U2.Echo'), net(echo, 'U1.GPIO19')], [['U2.Echo', 'R1.1'], ['R1.2', 'R2.1', 'U1.GPIO19']]);
+  assert.deepEqual([net(echo, 'U2.Echo'), net(echo, 'U1.GPIO26')], [['U2.Echo', 'R1.1'], ['R1.2', 'R2.1', 'U1.GPIO26']]);
   assert.ok(net(echo, 'U2.GND').includes('R2.2'));
   assert.ok(echo.reasons.some((x) => x.pin === 'U2.Echo' && x.text === 'The 1 kΩ resistor and the 2 kΩ resistor bring 5 V down to 3.3 V.'));
   assert.deepEqual(go('ARDUINO-UNO', 'HC-SR04').added, []);
@@ -213,7 +207,7 @@ test('two resistors go in where a reading has a divider: at Echo on a 3.3 V boar
   assert.deepEqual(go('ESP32-DEVKITC', 'HC-05').added, []);
 });
 
-test('one resistor goes in for each colour of an RGB LED, a strip gets a supply of its own, and an RFID reader is not wired yet', () => {
+test('one resistor goes in for each colour of an RGB LED, and a strip gets a supply of its own', () => {
   for (const board of BOARDS) {
     const rgb = go(board, 'RGB-LED');
     assert.deepEqual(rgb.added.map((p) => p.value), ['330', '330', '330'], board);
@@ -221,9 +215,107 @@ test('one resistor goes in for each colour of an RGB LED, a strip gets a supply 
     const strip = go(board, 'WS2812-STRIP');
     assert.deepEqual([strip.circuit.supplies, strip.wires[0].rows.find((r) => r.is === 'supply')!.at], [[{ net: 'VM', volts: 5 }, { net: 'GND', volts: 0 }], '5 V supply'], board);
     assert.ok(strip.reasons.some((x) => x.text === 'A long strip needs its own 5 V supply.'));
-    const rfid = go(board, 'RC522', 'KY-020');
-    assert.deepEqual([messages(rfid), rfid.wires.map((g) => g.rows.length)], [["We can't pick the pins for the RFID reader yet. Draw its wires instead."], [0, 3]], board);
   }
+});
+
+test('an RFID reader goes on the SPI pins of a 3.3 V board, and is refused on a 5 V one', () => {
+  const rows = (board: string) => go(board, 'RC522').wires[0].rows.map((r) => `${r.label} -> ${r.at}`);
+  const esp = ['3.3V -> 3V3', 'GND -> GND', 'SDA -> 27', 'SCK -> 18', 'MOSI -> 23', 'MISO -> 19', 'RST -> 26'];
+  assert.deepEqual(rows('ESP32-DEVKITC'), esp);
+  assert.deepEqual(rows('ESP32-DEVKIT-V1'), esp.map((x) => x.replace(/ (\d+)$/, ' D$1')));
+  assert.deepEqual(rows('RPI-PICO'), ['3.3V -> 3V3', 'GND -> GND', 'SDA -> GP2', 'SCK -> GP18', 'MOSI -> GP19', 'MISO -> GP16', 'RST -> GP3']);
+  const r = go('ESP32-DEVKITC', 'RC522', 'OLED-SSD1306');
+  assert.ok(r.reasons.some((x) => x.pin === 'U2.SCK' && x.text === 'Pin 18 is the usual SCK pin of this board.'));
+  assert.deepEqual(electricalChecks(r.circuit, catalog), []);
+  // Its SDA is no SDA of the board, so the program never has it by that name alone.
+  assert.equal(pinBlock(r), ['const int RFID_READER_SDA_PIN = 27;', 'const int SCK_PIN = 18;', 'const int MOSI_PIN = 23;', 'const int MISO_PIN = 19;', 'const int RST_PIN = 26;', '// SDA is pin 21, SCL is pin 22'].join('\n'));
+  for (const board of ['ARDUINO-UNO', 'ARDUINO-NANO']) {
+    const five = go(board, 'RC522', 'KY-020');
+    assert.deepEqual([messages(five), five.wires.map((g) => g.rows.length)], [[`The RFID reader takes 3.3 V signals and the ${board.endsWith('UNO') ? 'Uno' : 'Nano'} sends 5 V. Use an ESP32 or a Pico.`], [0, 3]], board);
+  }
+  // Check says the same of the same wiring.
+  const drawn: Circuit = { ...go('ARDUINO-UNO', 'KY-020').circuit, parts: [{ ref: 'U1', kind: 'ic', part: 'ARDUINO-UNO' }, { ref: 'U2', kind: 'ic', part: 'RC522' }], nets: [{ name: 'U2_SDA', pins: ['U1.D10', 'U2.SDA'] }] };
+  assert.deepEqual(electricalChecks(drawn, catalog).slice(0, 1).map((x) => [x.severity, x.message]), [['danger', messages(go('ARDUINO-UNO', 'RC522'))[0]]]);
+  // One reader has those pins.
+  assert.deepEqual(messages(go('RPI-PICO', 'RC522', 'RC522')), ['No free SPI pin on this board for RFID reader 2.']);
+  // They are handed out late, so that a reader finds them free after any other module.
+  for (const board of BOARDS.slice(2)) for (const id of MODULES.filter((x) => x !== 'RC522')) assert.ok(!messages(go(board, id, 'RC522')).some((m) => /SPI/.test(m)), `${board} ${id}`);
+});
+
+test('one micro servo runs from the 5 V pin where two sources let it, or from a battery if the student says so', () => {
+  const ask = answered('ARDUINO-UNO', 'SG90');
+  const says = (power: string): ConnectAsk => ({ ...ask, answers: { M1: { ...ask.answers!.M1, jumpers: { power } } } });
+  const r = connect(ask, catalog);
+  assert.deepEqual([at(r, 'M1.VCC'), r.added, r.problems], ['5V', [], []]);
+  const question = { ref: 'M1', name: 'Micro servo', jumper: 'power', printed: 'power', ask: 'What does the micro servo run from?', places: [{ id: 'board', says: '5V pin' }, { id: 'battery', says: 'Battery' }], optional: true };
+  assert.deepEqual(r.questions, [{ ...question, picked: 'board' }]);
+  assert.ok(r.reasons.some((x) => x.pin === 'M1.VCC' && x.text === 'One small servo may run from 5V. Use a battery for more.'));
+  assert.deepEqual(electricalChecks(r.circuit, catalog).map((x) => [x.severity, x.code]), [['warning', 'OWN_SUPPLY']]);
+  assert.equal(electricalChecks(r.circuit, catalog)[0].message, 'If the Uno resets when the micro servo moves, use a battery.');
+  assert.equal(electricalChecks(go('RPI-PICO', 'SG90').circuit, catalog)[0].message, 'If the Pico resets when the micro servo moves, use a battery.');
+  // The answer is in the wires, not in the circuit, and stays there to be changed.
+  assert.deepEqual([connect(says('board'), catalog).circuit, connect(says('board'), catalog).questions], [r.circuit, [{ ...question, picked: 'board', answered: true }]]);
+  const battery = connect(says('battery'), catalog);
+  assert.deepEqual([at(battery, 'M1.VCC'), battery.added, battery.questions, battery.circuit.parts[1]], ['BT1.+', [{ ref: 'BT1', kind: 'battery', value: '6V' }], [{ ...question, picked: 'battery', answered: true }], { ref: 'M1', kind: 'ic', part: 'SG90', labels: 'brown-red-orange' }]);
+  assert.ok(battery.reasons.some((x) => x.pin === 'M1.VCC' && x.text === 'You picked a battery for it.'));
+  builds(battery, 'battery');
+  assert.equal(at(go('RPI-PICO', 'SG90'), 'M1.VCC'), 'VBUS');
+  // On no other board, with no other servo, motor or driver, nor beside what draws much: whatever was said.
+  const never = [['ARDUINO-NANO', 'SG90'], ['ESP32-DEVKITC', 'SG90'], ['ESP32-DEVKIT-V1', 'SG90'], ...[['SG90'], ['L9110S'], ['TT-MOTOR'], ['ULN2003-BOARD'], ['28BYJ-48'], ['PCA9685'], ['MAX7219-MATRIX'], ['RELAY-MODULE', 'TM1637']].map((x) => ['ARDUINO-UNO', 'SG90', ...x])];
+  for (const [board, ...parts] of never) {
+    const a = answered(board, ...parts);
+    for (const jumpers of [undefined, { power: 'board' }]) {
+      const s = connect({ ...a, answers: { ...a.answers, M1: { ...a.answers!.M1, ...(jumpers ? { jumpers } : {}) } } }, catalog);
+      assert.equal(at(s, 'M1.VCC'), 'BT1.+', `${board} ${parts}`);
+      // What the student said is not passed over: it is still there, with why it can't be.
+      const [q, ...more] = s.questions;
+      if (!jumpers || board !== 'ARDUINO-UNO') assert.equal(q, undefined);
+      else {
+        assert.ok(q && !more.length && 'jumper' in q && q.picked === 'battery' && !q.answered && q.forced, `${parts}`);
+        short(q.forced, 80);
+      }
+    }
+  }
+  // Beside one or two sensors, or one relay. A module no guide gives a current for counts as 30 mA, and all of them
+  // together stay under 90.
+  for (const beside of [['RELAY-MODULE'], ['HC-SR04'], ['LCD1602-I2C'], ['HC-SR04', 'DHT11'], ['OLED-SSD1306', 'HC-SR501'], ['HC-06', 'HC-SR04'], ['HC-SR04', 'WS2812-STRIP'], ['HC-SR04', 'DHT11', 'RC522']]) assert.equal(at(go('ARDUINO-UNO', 'SG90', ...beside), 'M1.VCC'), '5V', beside.join());
+  for (const beside of [['HC-SR04', 'DHT11', 'KY-026'], ['RELAY-MODULE', 'HC-SR04'], ['TM1637', 'DHT11'], ['MQ-2'].filter((x) => MODULES.includes(x)), ['RELAY-MODULE', 'HC-05', 'LCD1602-I2C', 'HC-SR04', 'RGB-LED', 'IR-RECEIVER', 'KY-037']]) if (beside.length) assert.equal(at(go('ARDUINO-UNO', 'SG90', ...beside), 'M1.VCC'), 'BT1.+', beside.join());
+  // One that is on a battery stays there, also once it is the only one again.
+  const two = connect(answered('ARDUINO-UNO', 'SG90', 'SG90'), catalog);
+  const left = connect({ ...ask, kept: two.kept }, catalog);
+  assert.deepEqual([at(left, 'M1.VCC'), left.notices, left.questions], ['BT1.+', [], [{ ...question, picked: 'battery' }]]);
+  assert.ok(left.reasons.some((x) => x.text === 'It stays on the battery it had.'));
+});
+
+test('a servo that is built on the 5 V pin moves to a battery only with a word, and so back', () => {
+  const RAILS = 'The rails changed. Take the old wires off first.';
+  const told = (r: ConnectResult) => r.notices.map((n) => n.message);
+  for (const [board, pin] of [['ARDUINO-UNO', '5V'], ['RPI-PICO', 'VBUS']]) for (const beside of [[], ['HC-SR04']]) {
+    const ask = answered(board, 'SG90', ...beside);
+    ask.answers = { ...ask.answers, M1: { ...ask.answers!.M1, jumpers: { power: 'board' } } };
+    const one = connect(ask, catalog);
+    assert.deepEqual([at(one, 'M1.VCC'), told(one)], [pin, []]);
+    const more = (kept: ConnectResult['kept'], ...parts: string[]) => connect({ ...ask, parts: [...ask.parts, ...parts], kept }, catalog);
+    // Before the new part has its own labels, too.
+    const two = more(one.kept, 'SG90');
+    assert.deepEqual([at(two, 'M1.VCC'), told(two)], ['BT1.+', ['Micro servo 1 now runs from the 6 V battery. Its red wire moves.', RAILS]]);
+    for (const parts of [['TT-MOTOR'], ['L9110S'], ['L298N'], ['RELAY-MODULE', 'TM1637']]) assert.deepEqual(told(more(one.kept, ...parts)), ['The micro servo now runs from the 6 V battery. Its red wire moves.', RAILS], `${board} ${parts}`);
+    // Nothing changes: nothing is said, also of a part that is asked about in between.
+    assert.deepEqual(told(more(two.kept, 'SG90')), []);
+    const asks = connect({ ...ask, answers: {}, kept: one.kept }, catalog);
+    assert.deepEqual([told(asks), asks.kept.feeds!['M1.VCC']], [[], `U1.${pin}`]);
+    assert.equal(told(connect({ ...ask, parts: [...ask.parts, 'SG90'], kept: asks.kept }, catalog)).length, 2);
+    // The student's choice holds again once it can, with the same word.
+    assert.deepEqual([at(connect({ ...ask, kept: two.kept }, catalog), 'M1.VCC'), told(connect({ ...ask, kept: two.kept }, catalog))], [pin, [`The micro servo now runs from the ${pin} pin. Its red wire moves.`, RAILS]]);
+    // And when all is looked at anew.
+    assert.deepEqual(told(rearrange({ ...ask, parts: [...ask.parts, 'SG90'], kept: one.kept }, catalog)), told(two));
+  }
+  // The rails alone: a motor's battery takes the one the sensor's 5 V was on.
+  const sensor = go('ARDUINO-UNO', 'HC-SR04');
+  assert.deepEqual(told(connect({ ...answered('ARDUINO-UNO', 'HC-SR04', 'L9110S'), kept: sensor.kept }, catalog)), [RAILS]);
+  // What was kept before there was any of this, from 0.7.0.
+  const { feeds: _, rails: __, ...old } = sensor.kept;
+  assert.deepEqual(told(connect({ ...answered('ARDUINO-UNO', 'HC-SR04', 'L9110S'), kept: old }, catalog)), []);
 });
 
 // --- several ---
@@ -272,10 +364,10 @@ test('the wires for an Uno with an HC-SR04, a servo and a display, and the lines
   const r = go('ARDUINO-UNO', 'HC-SR04', 'SG90', 'OLED-SSD1306');
   assert.deepEqual(r.wires.map((g) => [g.ref, g.name, g.rows.map((x) => `${x.label} -> ${x.at}`)]), [
     ['U2', 'HC-SR04', ['VCC -> 5V', 'GND -> GND', 'Trig -> 7', 'Echo -> 8']],
-    ['M1', 'Micro servo', ['red -> 6 V battery +', 'brown -> GND', 'orange -> 9']],
+    ['M1', 'Micro servo', ['red -> 5V', 'brown -> GND', 'orange -> 9']],
     ['U3', 'OLED display', ['VCC -> 3.3V', 'GND -> GND', 'SCL -> A5', 'SDA -> A4']],
   ]);
-  assert.deepEqual([r.problems, r.questions], [[], []]);
+  assert.deepEqual([r.problems, r.questions.map((q) => 'jumper' in q && q.optional)], [[], [true]]);
   assert.equal(pinBlock(r), 'const int TRIG_PIN = 7;\nconst int ECHO_PIN = 8;\nconst int SERVO_PIN = 9;\n// SDA is A4, SCL is A5');
   assert.ok(r.reasons.some((x) => x.pin === 'U3.SDA' && x.text === 'A4 is the SDA pin of this board.'));
   assert.ok(go('ESP32-DEVKITC', 'OLED-SSD1306').reasons.some((x) => x.text === 'Pin 21 is the usual SDA pin of this board.'));
@@ -293,7 +385,7 @@ test('it says how many female-to-male wires to get, as many as the list of parts
 });
 
 test('the lines for a program name each pin once, and as that board does', () => {
-  assert.equal(pinBlock(go('ESP32-DEVKIT-V1', 'KY-026', 'TTP223', 'LINE-SENSOR')), ['const int FLAME_SENSOR_AO_PIN = 34;', 'const int FLAME_SENSOR_DO_PIN = 18;', 'const int IO_PIN = 19;', 'const int LINE_SENSOR_DO_PIN = 23;', 'const int LINE_SENSOR_AO_PIN = 35;'].join('\n'));
+  assert.equal(pinBlock(go('ESP32-DEVKIT-V1', 'KY-026', 'TTP223', 'LINE-SENSOR')), ['const int FLAME_SENSOR_AO_PIN = 34;', 'const int FLAME_SENSOR_DO_PIN = 27;', 'const int IO_PIN = 26;', 'const int LINE_SENSOR_DO_PIN = 25;', 'const int LINE_SENSOR_AO_PIN = 35;'].join('\n'));
   assert.equal(pinBlock(go('RPI-PICO', 'WATER-LEVEL')), 'const int S_PIN = 26;');
   assert.equal(pinBlock(go('ARDUINO-UNO', 'WATER-LEVEL')), 'const int S_PIN = A0;');
   assert.match(pinBlock(go('ARDUINO-UNO', 'L9110S')), /^const int B_1A_PIN = 4;$|^const int A_1A_PIN = \d+;$/m);
@@ -305,7 +397,7 @@ test('the lines for a program name each pin once, and as that board does', () =>
 
 // --- motors and servos ---
 
-test('motors, servos and drivers run from a battery with its ground joined, never from the board', () => {
+test('motors, two servos and drivers run from a battery with its ground joined, never from the board', () => {
   const r = go('ARDUINO-UNO', 'L9110S', 'TT-MOTOR', 'TT-MOTOR', 'SG90', 'SG90');
   // One battery for all that take the same.
   assert.deepEqual(r.added, [{ ref: 'BT1', kind: 'battery', value: '6V' }]);
@@ -329,7 +421,7 @@ test('an L298N with its 5 V jumper off gets 5 V from the board, where that has a
 
 test('a module is one we can wire just where Connect does not say that it is not yet', () => {
   const not = MODULES.filter((id) => !canWire(catalog.entry(id)!));
-  assert.deepEqual(not, ['RC522']);
+  assert.deepEqual(not, []);
   for (const id of MODULES) assert.equal(codes(go('ARDUINO-UNO', id)).includes('NOT_YET'), not.includes(id), id);
 });
 

@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "SN74LS26N",
   "printedAs": ["7426", "74LS26"],
-  "note": "Its open-collector outputs may be pulled up to as much as 15 V (for example to a 12 V circuit), while VCC stays at 5 V.",
+  "note": "Its open-collector outputs may be pulled up to 15 V, while VCC stays at 5 V.",
   "gate": "nand",
   "openOutput": true,
   "package": { "type": "DIP", "pins": 14 },

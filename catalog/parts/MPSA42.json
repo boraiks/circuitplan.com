@@ -5,7 +5,7 @@
   "manufacturer": "onsemi",
   "partNumber": "MPSA42",
   "printedAs": ["MPSA43"],
-  "note": "Other makers' MPSA42 may have the legs in a different order, so check the datasheet of the brand you have.",
+  "note": "Another maker's legs may be in another order, so check its datasheet.",
   "family": "transistor",
   "polarity": "npn",
   "package": { "type": "TO-92", "pins": 3 },

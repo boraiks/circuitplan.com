@@ -201,14 +201,15 @@ test('the steps: signals, then the motors, then the power, a battery at the very
     'Wire M3 brown', 'Wire M3 red', 'Wire U2 terminal GND', 'Wire BT1 black', 'Wire BT1 red',
   ]);
   const notes = (title: string) => steps.find((s) => s.title === title)!.notes;
-  assert.deepEqual(notes('Wire M1, one wire'), ['Push one wire of M1 into the terminal marked OUT1 on U2 and tighten it.', 'Its two wires can go either way round.']);
-  assert.deepEqual(notes('Wire M1, the other wire'), ['Push the other wire of M1 into the terminal marked OUT2 on U2 and tighten it.']);
-  assert.equal(notes('Wire M3 orange')[0], 'Push one end into the plug on the orange wire of M3.');
-  assert.equal(notes('Wire U2 terminal GND')[0], 'Push one end into the terminal marked GND on U2 and tighten it.');
-  assert.deepEqual(notes('Wire BT1 red'), ['Push the red wire of BT1 into the terminal marked VS on U2 and tighten it.']);
-  assert.match(notes('Wire BT1 black')[0], /^The black wire of BT1 goes into the (top|bottom) blue rail \(ground\)\.$/);
+  assert.deepEqual(notes('Wire M1, one wire'), ['Its two wires can go either way round.', 'Push the wire in and tighten the screw.']);
+  assert.deepEqual(notes('Wire M1, the other wire'), []);
+  // How a wire goes into a plug or a screw terminal is said once; where it goes is on each card.
+  assert.deepEqual([notes('Wire M3 orange')[0], notes('Wire M3 brown'), notes('Wire U2 terminal GND')], ['Push one end into the plug.', [], []]);
+  const at = (title: string) => steps.find((s) => s.title === title)!.at;
+  assert.deepEqual(at('Wire BT1 red'), ['BT1 red', 'U2 VS']);
+  assert.match(at('Wire BT1 black')[1], /^(top|bottom) blue rail \(ground\)$/);
   assert.ok(notes('Place U2 (Test motor driver)').includes('Keep the 5V-EN jumper in place.'));
-  assert.deepEqual(notes('Place BT1 (6 V battery)').slice(1), ['Leave the batteries out of BT1 until the last step.']);
+  assert.deepEqual(notes('Place BT1 (6 V battery)').slice(-1), ['Leave all batteries out until the last step.']);
   // No jumper wire in the kit for a wire that is there already.
   const kit = steps[0].kit!.filter((k) => k.kind === 'wire').reduce((n, k) => n + k.count, 0);
   assert.equal(kit, placeCircuit(robot(), catalog).jumpers.filter((j) => !j.own).length);
@@ -218,25 +219,25 @@ test('the power goes on in one order, the USB cable and then the batteries', () 
   const steps = stepsOf(robot());
   const on = steps.find((s) => s.title === 'Power on')!;
   assert.deepEqual([on.detail, on.at], ['USB and batteries', ['U1 to your computer over USB', 'Batteries into BT1']]);
-  assert.ok(on.notes.includes('Plug in the USB cable first, then put the batteries in BT1.'));
+  assert.ok(on.notes.includes('Plug in the USB cable, upload your program, then put the batteries in.'));
   assert.deepEqual(on.power, { leads: [], usb: ['U1'], batteries: ['BT1'] });
   const before = steps.find((s) => s.title === 'Before you power on')!.checklist!;
-  for (const line of ['The USB cable is unplugged.', 'The batteries are not in BT1 yet.', 'On U2, the 5V-EN jumper is in place.', 'Each screw terminal holds its wire: pull each one gently.', 'On BT1, red goes to U2 VS and black to -.', 'On M3, red goes to + and brown to -.']) assert.ok(before.includes(line), line);
+  for (const line of ['The USB cable is unplugged.', 'The batteries are not in BT1 yet.', 'On U2, the 5V-EN jumper is in place.', 'Each wire in a screw terminal holds when you pull it.', 'On BT1, red goes to U2 VS and black to -.', 'On M3, red goes to + and brown to -.']) assert.ok(before.includes(line), line);
   const checks = steps.at(-1)!.finish!.checks.map((x) => x.text);
   assert.equal(checks[0], 'Unplug the USB cable and take the batteries out first.');
   // Without a board there are only the batteries.
   const alone = without({ ...oneMotor(), parts: oneMotor().parts.filter((p) => p.ref !== 'U1') }, 'U1.D7', 'U1.D8', 'U1.GND', 'U2.IN1', 'U2.IN2');
   const last = stepsOf(alone).find((s) => s.title === 'Power on')!;
-  assert.deepEqual([last.detail, last.need?.kind, last.notes[0]], ['Batteries', 'battery', 'Put the batteries in BT1.']);
+  assert.deepEqual([last.detail, last.need?.kind, last.notes[0]], ['Batteries', 'battery', 'Put the batteries in.']);
 });
 
 test('a plug is one step with no hole in it, and a motor on a transistor goes into the breadboard itself', () => {
   const plug = stepsOf(stepper()).find((s) => s.title === 'Plug M1 into U2')!;
-  assert.deepEqual([plug.at, plug.notes], [['M1 plug', 'U2 socket'], ['Push the plug of M1 into the socket on U2.']]);
+  assert.deepEqual([plug.at, plug.notes], [['M1 plug', 'U2 socket'], ['It fits one way only.']]);
   assert.equal(plug.need, undefined);
   const own = stepsOf(onTransistor()).filter((s) => s.title.startsWith('Wire M1'));
   assert.equal(own.length, 2);
-  assert.match(own[1].notes[0], /^The other wire of M1 goes into [a-j]\d+\.$/);
+  assert.match(own[1].at[1], /^[a-j]\d+$/);
   for (const s of own) assert.equal(s.need, undefined);
 });
 
@@ -268,7 +269,7 @@ test('the colours of the wires are asked, and the steps go by the answer', () =>
   const other = giveLabels(c, 'M3', 'other');
   assert.deepEqual([labelsAsked(askLabels(other, catalog)[0]), issues(other)], ["We can't wire this part safely yet.", ["We can't wire M3 safely yet. Its colours are not ones we know."]]);
   const second = giveLabels(c, 'M3', 'black-red-white');
-  assert.ok(stepsOf(second).some((s) => s.title === 'Wire M3 white' && s.notes[0] === 'Push one end into the plug on the white wire of M3.'));
+  assert.ok(stepsOf(second).some((s) => s.title === 'Wire M3 white' && s.at[0] === 'M3 white'));
   assert.ok(!stepsOf(second).some((s) => /orange|brown/.test(JSON.stringify(s.notes))));
   // Until then its wires go by what they do, as on a schematic.
   assert.equal(labelOn(catalog.entry('TEST-SERVO')!, 'PWM'), 'PWM');

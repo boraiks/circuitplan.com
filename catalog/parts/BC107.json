@@ -5,7 +5,7 @@
   "manufacturer": "Central Semiconductor",
   "partNumber": "BC107",
   "printedAs": ["BC107A", "BC107B"],
-  "note": "The emitter is the leg next to the metal tab, the base is the middle leg and the collector the far one.",
+  "note": "The emitter is the leg next to the metal tab.",
   "family": "transistor",
   "polarity": "npn",
   "package": { "type": "TO-18", "pins": 3 },

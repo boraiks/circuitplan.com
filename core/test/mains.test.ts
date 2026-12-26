@@ -143,8 +143,8 @@ test('such a circuit still gets its build steps, with one line before the power 
   const plain = stepsOf(circuit());
   const mains = stepsOf(circuit({ runsOn: { is: 'mains', words: '230V AC' } }));
   assert.deepEqual(mains.map((s) => s.title), plain.map((s) => s.title));
-  assert.equal(before(circuit({ runsOn: { is: 'mains', words: '230V AC' } }))[0], 'Mains can kill: never plug this board into the wall.');
-  assert.equal(before(circuit({ supplies: [{ net: 'VCC', volts: 300 }, { net: 'GND', volts: 0 }] }))[0], '300 V can hurt you: never touch the board while it is on.');
+  assert.equal(before(circuit({ runsOn: { is: 'mains', words: '230V AC' } }))[0], 'Mains can kill. Never plug this board into the wall.');
+  assert.equal(before(circuit({ supplies: [{ net: 'VCC', volts: 300 }, { net: 'GND', volts: 0 }] }))[0], '300 V can hurt you. Never touch the board while it is on.');
   assert.ok(!before(circuit()).some((line) => /kill|hurt/.test(line)));
 });
 

@@ -89,9 +89,9 @@ test('pins drawn as boards and schematics print them: 23, IO4, D2, TX, VP, GPIO_
 });
 
 // Each pin by the name printed beside it, its row, and its place from the USB end.
-for (const [part, title, row, onto] of [
-  ['ESP32-DEVKITC', 'ESP32-DevKitC V4', 'from CLK to GND', 'The female end goes onto the pin marked 2 on U1, the 5th from the USB end in the row from CLK to GND.'],
-  ['ESP32-DEVKIT-V1', 'ESP32 DevKit V1', 'from 3V3 to D23', 'The female end goes onto the pin marked D2 on U1, the 4th from the USB end in the row from 3V3 to D23.'],
+for (const [part, title, onto] of [
+  ['ESP32-DEVKITC', 'ESP32-DevKitC V4', 'It is the 5th from the USB end, in the row from CLK to GND.'],
+  ['ESP32-DEVKIT-V1', 'ESP32 DevKit V1', 'It is the 4th from the USB end, in the row from 3V3 to D23.'],
 ] as const) {
   test(`${title} blink: the board beside the breadboard, a female-to-male wire from each pin it uses`, () => {
     const c = blink(part);
@@ -106,14 +106,11 @@ for (const [part, title, row, onto] of [
     assert.ok(kit.some((k) => k.label === title) && kit.some((k) => k.label === 'USB cable, Micro-B'), kit.map((k) => k.label).join(', '));
     assert.equal(kit.filter((k) => k.label === 'Female-to-male jumper wire').reduce((n, k) => n + k.count, 0), 2);
     const place = steps.find((s) => s.title === `Place U1 (${title})`)!;
-    assert.ok(place.notes.some((n) => n.startsWith('Lay it on the table') && n.includes('USB socket at the far left')));
-    assert.ok(place.notes.some((n) => n.includes('onto a pin under the board') && n.includes('on top of the board')));
-    assert.ok(place.notes.some((n) => n.includes(row)));
-    assert.ok(place.notes.some((n) => n.includes('female-to-male')));
+    assert.deepEqual(place.notes, ['The USB socket faces left, away from the breadboard.', 'Its wires go on from below, not on top as drawn.']);
     const wire = steps.find((s) => s.title === 'Wire U1 pin GPIO2')!;
     assert.match(wire.detail, /^Female-to-male jumper wire/);
     assert.equal(wire.at[0], `U1 ${part === 'ESP32-DEVKITC' ? '2' : 'D2'}`);
-    assert.equal(wire.notes[0], onto);
+    assert.ok(wire.notes.includes(onto), wire.notes.join(' | '));
     assert.ok(steps.indexOf(wire) > steps.indexOf(place));
   });
 }

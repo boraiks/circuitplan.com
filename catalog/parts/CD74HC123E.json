@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD74HC123E",
   "printedAs": ["74HC123"],
-  "note": "The timing capacitor goes between CX and RXCX and the timing resistor from RXCX to VCC.",
+  "note": "The timing capacitor goes from CX to RXCX, its resistor from RXCX to VCC.",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
     { "number": 1, "name": "1A'", "type": "input", "unit": 1 },

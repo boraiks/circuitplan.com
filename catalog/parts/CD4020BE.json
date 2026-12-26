@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD4020BE",
   "printedAs": ["4020", "CD4020", "CD4020B", "4020B", "HEF4020", "HEF4020B", "MC14020", "MC14020B", "HCF4020"],
-  "note": "There are no Q2 and Q3 pins: the outputs are Q1 and Q4 to Q14.",
+  "note": "There are no Q2 and Q3 pins. The outputs are Q1 and Q4 to Q14.",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
     { "number": 1, "name": "Q12", "type": "output" },

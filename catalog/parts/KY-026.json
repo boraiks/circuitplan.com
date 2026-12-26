@@ -10,7 +10,7 @@
   "module": {
     "does": "Sees a flame by its infrared light.",
     "words": "fire infrared ir burning candle heat detector",
-    "tell": ["Keep it back from the flame: heat damages it."],
+    "tell": ["Keep it back from the flame."],
     "connect": [["AO", "DO"], ["DO"], ["AO"]],
     "facts": "seller-guide",
     "others": true,

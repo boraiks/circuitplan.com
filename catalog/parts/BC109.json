@@ -5,7 +5,7 @@
   "manufacturer": "Central Semiconductor",
   "partNumber": "BC109B",
   "printedAs": ["BC109C"],
-  "note": "The emitter is the leg next to the metal tab, the base is the middle leg and the collector the far one. It takes at most 25 V between collector and emitter.",
+  "note": "The emitter is the leg next to the metal tab. It takes at most 25 V between collector and emitter.",
   "family": "transistor",
   "polarity": "npn",
   "package": { "type": "TO-18", "pins": 3 },

@@ -5,7 +5,7 @@
   "manufacturer": "onsemi",
   "partNumber": "MC1496P",
   "printedAs": ["MC1496"],
-  "note": "There is no positive supply pin: the positive supply reaches the chip through the load resistors on the outputs (pins 6 and 12) and the bias resistors on the inputs, as in the datasheet's circuits.",
+  "note": "It has no positive supply pin. The supply comes in through resistors on pins 6 and 12 and on the inputs.",
   "package": { "type": "DIP", "pins": 14 },
   "pins": [
     { "number": 1, "name": "Signal Input", "type": "input" },

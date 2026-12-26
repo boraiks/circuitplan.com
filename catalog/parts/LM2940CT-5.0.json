@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "LM2940CT-5.0",
   "printedAs": ["LM2940-5.0", "LM2940C-5.0"],
-  "note": "It needs a capacitor of at least 22 µF from OUT to GND, or its output can oscillate.",
+  "note": "It needs at least 22 µF from OUT to GND.",
   "family": "regulator",
   "outputVolts": 5,
   "package": { "type": "TO-220", "pins": 3 },

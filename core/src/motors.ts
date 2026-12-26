@@ -10,6 +10,7 @@ import { labelOn, rangeSaid } from './catalog.ts';
 import type { Catalog, CatalogEntry } from './catalog.ts';
 import type { CheckResult } from './checks.ts';
 import type { Circuit } from './circuit.ts';
+import { servoPlug } from './direct.ts';
 import { compareRefs } from './mounting.ts';
 import { few } from './naming.ts';
 
@@ -72,6 +73,11 @@ export function motorChecks(c: Circuit, catalog: Catalog, places: JumperPlaces, 
       continue;
     }
     const some = v >= 5 && refs.length <= fromBoard!;
+    // One small servo on a board's 5 V: what it looks like when that is too weak, and what to do then.
+    if (some && servoPlug(entry) && isController(parts.find((p) => p.ref === board)!.entry)) {
+      say('OWN_SUPPLY', 'warning', [...refs, board], `If ${board} resets when ${refs[0]} moves, use a battery.`);
+      continue;
+    }
     say('OWN_SUPPLY', 'warning', [...refs, board], some ? `Some guides want a supply of ${own} own for ${few(refs)}, not ${pin} of ${board}.` : `${few(refs)} ${many ? 'need' : 'needs'} a supply of ${own} own, not ${pin} of ${board}.`);
   }
 
@@ -84,7 +90,7 @@ export function motorChecks(c: Circuit, catalog: Catalog, places: JumperPlaces, 
       const other = parts.find((p) => q.startsWith(`${p.ref}.`));
       return isController(other?.entry) && ['input-output', 'output', 'input'].includes(other!.entry.pins.find((p) => q === `${other!.ref}.${p.name}`)?.type ?? '');
     });
-    if (on) say('MOTOR_ON_PIN', 'danger', [ref, on.slice(0, on.indexOf('.'))], `${ref} is on ${on.replace('.', ' pin ')}, which can't drive a motor: put a motor driver between.`);
+    if (on) say('MOTOR_ON_PIN', 'danger', [ref, on.slice(0, on.indexOf('.'))], `${ref} is on ${on.replace('.', ' pin ')}, which can't drive a motor. Put a motor driver between.`);
   }
   // Too much or too little for them, and which driver it comes through.
   const got = new Map<string, { v: number; entry: CatalogEntry; driver?: string; about: 'about' | 'up to' | ''; refs: string[] }>();
@@ -126,7 +132,7 @@ export function motorChecks(c: Circuit, catalog: Catalog, places: JumperPlaces, 
     const many = refs.length > 1;
     const less = v < (range.min ?? 0);
     const is = `${few(refs)} ${many ? 'get' : 'gets'} ${about ? `${about} ` : ''}${volts(v)} V${driver ? ` through ${driver}` : ''} and ${many ? 'take' : 'takes'} ${rangeSaid(range)}`;
-    say('MOTOR_VOLTAGE', 'warning', [...refs, ...(driver ? [driver] : [])], `${is}: use a ${less ? 'higher' : 'lower'} supply.`, `${is}.`);
+    say('MOTOR_VOLTAGE', 'warning', [...refs, ...(driver ? [driver] : [])], `${is}. Use a ${less ? 'higher' : 'lower'} supply.`, `${is}.`);
   }
   // What a motor draws when it is held still, against what its channel gives: said once for a driver whose
   // channels all have as much.
@@ -153,5 +159,5 @@ const stallSaid = (refs: string[], together: boolean, draws: number, gives: numb
 export function plugVolts(ref: string, entry: CatalogEntry, host: string, v: number): CheckResult | undefined {
   const range = entry.limits?.supplyVolts;
   if (!range || (v <= range.max && v >= (range.min ?? 0))) return undefined;
-  return { severity: v > range.max ? 'danger' : 'warning', code: 'MOTOR_VOLTAGE', message: `${ref} takes ${rangeSaid(range)} and gets ${volts(v)} V through ${host}: use a ${v > range.max ? 'lower' : 'higher'} supply.`, refs: [ref, host] };
+  return { severity: v > range.max ? 'danger' : 'warning', code: 'MOTOR_VOLTAGE', message: `${ref} takes ${rangeSaid(range)} and gets ${volts(v)} V through ${host}. Use a ${v > range.max ? 'lower' : 'higher'} supply.`, refs: [ref, host] };
 }

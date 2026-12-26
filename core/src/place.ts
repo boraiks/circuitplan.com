@@ -189,8 +189,8 @@ const boardInWords = (board: BoardProfile): string => {
 // the biggest.
 const whatToDo = (board: BoardProfile): string =>
   board.columns < FULL_830.columns
-    ? `Use a ${boardInWords(FULL_830)}, take some parts off, or build the circuit as two smaller ones.`
-    : 'Take some parts off, or build the circuit as two smaller ones.';
+    ? `Use a ${boardInWords(FULL_830)}, take some parts off, or build it as two circuits.`
+    : 'Take some parts off, or build it as two circuits.';
 
 // A supply by its volts ("+5 V", "ground"), any other wire by what it joins.
 const MOST_NAMED = 4;
@@ -492,7 +492,7 @@ function assignRails(circuit: Circuit, fed: Map<string, string>, groundAside: bo
   if ((gnd.length !== 1 && !groundAside) || neg.length > 1 || pos.length + neg.length > 2) {
     throw new PlacementError(
       'UNSUPPORTED_SUPPLIES',
-      'The breadboard takes one ground and at most two other supplies: two plus ones, or one plus and one minus. Change the circuit so it needs no more than that.',
+      'A breadboard has room for ground and two more supplies, one of them minus at most.',
     );
   }
   const g = gnd[0] as (typeof gnd)[number] | undefined;
@@ -826,7 +826,7 @@ function givenBy(table: Table, catalog: Catalog, board: BoardProfile, crowded = 
   const besides = circuit.parts.filter((p) => p.kind === 'ic' && isBoard(catalog.entry(p.part!)!.package.type));
   if (besides.length > 1) {
     const named = besides.map((p) => `${p.ref} (${catalog.entry(p.part!)!.partNumber})`);
-    throw new PlacementError('NO_ROOM', `${listed(named)} each sit beside the breadboard, and there is room there for one. Remove one of them, or build them as two circuits.`);
+    throw new PlacementError('NO_ROOM', `There is room for one board beside the breadboard, not for ${listed(named)}. Remove one, or build two circuits.`);
   }
   const boards = besides.map((part) => {
     const entry = catalog.entry(part.part!)!;
@@ -834,7 +834,7 @@ function givenBy(table: Table, catalog: Catalog, board: BoardProfile, crowded = 
   });
   const modules = modulesOf(table, catalog);
   const [none] = withoutRoom(board, modules.map((m) => m.lay));
-  if (none) throw new PlacementError('NO_ROOM', `There is no room left beside the breadboard for ${none}. Remove a module, or build them as two circuits.`);
+  if (none) throw new PlacementError('NO_ROOM', `There is no room left beside the breadboard for ${none}. Remove a module, or build two circuits.`);
   const moduleNets = new Set(modules.flatMap(({ part, entry }) => entry.pins.flatMap((p) => netOfPin.get(`${part.ref}.${p.name}`) ?? [])));
   const chipNets = new Set(circuit.parts.filter((p) => p.kind === 'ic').flatMap((p) => catalog.entry(p.part!)!.pins.map((pin) => netOfPin.get(`${p.ref}.${pin.name}`))));
   return { netOfPin, rails, supplies, supplyNets: new Set(supplies.map((s) => s.net)), boards, modules, moduleNets, directs, chipNets };
@@ -905,8 +905,7 @@ function arrange(circuit: Circuit, catalog: Catalog, board: BoardProfile, strate
       lastEdge = bodyEnds(packageBody(pack, col))[1];
     }
     if (col + columnsOf(pack) - 1 > board.columns) {
-      const before = placed.length === 1 ? 'the part before it takes' : `the ${placed.length} parts before it take`;
-      const why = placed.length ? `There is no room left for ${chip.ref}: ${before} up the whole length of the ${boardInWords(board)}.` : `${chip.ref} is too long for a ${boardInWords(board)}.`;
+      const why = placed.length ? `There is no room left for ${chip.ref} on the ${boardInWords(board)}.` : `${chip.ref} is too long for a ${boardInWords(board)}.`;
       throw new PlacementError('NO_ROOM', `${why} ${whatToDo(board)}`);
     }
     placed.push({ part: chip, startCol: col });
@@ -1284,7 +1283,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
       throw new PlacementError('SHORTED_PART', `Both legs of ${part.ref} are on the same wire, so it does nothing. Check its wires.`);
     }
     const spot = bestSpot(part);
-    if (!spot) throw new PlacementError('NO_ROOM', `There is no room left for ${part.ref}: the parts before it fill the ${boardInWords(board)}. ${whatToDo(board)}`);
+    if (!spot) throw new PlacementError('NO_ROOM', `There is no room left for ${part.ref} on the ${boardInWords(board)}. ${whatToDo(board)}`);
     put(i, spot);
   });
 
@@ -1628,7 +1627,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
           });
         }
       }
-      if (!pick) throw new NoHoleForWire(`There is no free hole left for ${wireInWords(circuit, catalog, net)}: the strips it joins are full. ${whatToDo(board)}`);
+      if (!pick) throw new NoHoleForWire(`There is no free hole left for ${wireInWords(circuit, catalog, net)}. ${whatToDo(board)}`);
       addJumper(net, 'link', pick.from, pick.to);
       joined.push(...rest.splice(pick.strip, 1));
     }
@@ -1719,7 +1718,7 @@ function placeWith(circuit: Circuit, catalog: Catalog, board: BoardProfile, give
           state.assignStrip(key, net);
         }
         for (const key of state.strips(net)) for (const to of freeHoles(key)) consider(to);
-        if (!pick) throw new NoHoleForWire(`There is no free hole left for the wire from ${side.ref} pin ${pin.name}: the strips it could go to are full. ${whatToDo(board)}`);
+        if (!pick) throw new NoHoleForWire(`There is no free hole left for the wire from ${side.ref} pin ${pin.name}. ${whatToDo(board)}`);
       }
       addJumper(net, 'board', from, pick.to);
       if (pinsOf.get(side.ref)!.find((p) => p.name === pin.name)?.end === 'bare') jumpers[jumpers.length - 1].own = true;
@@ -2144,5 +2143,5 @@ function layOut(drawn: Circuit, catalog: Catalog, board: BoardProfile, { wires =
     if (gap !== fitGap && best.placement.ics.length < 2) break;
     wireFlat(distinct.slice(0, FLAT_WIDER_TRIES), FLAT_WIDER_GOES, gap === fitGap ? CLEAR_ROWS.slice(2) : CLEAR_ROWS.slice(1), gap);
   }
-  return (flatBest as { placement: Placement } | undefined)?.placement ?? { ...best.placement, noFlat: 'Flat wires find no way through this circuit: it is too crowded.' };
+  return (flatBest as { placement: Placement } | undefined)?.placement ?? { ...best.placement, noFlat: 'This circuit is too crowded for flat wires.' };
 }

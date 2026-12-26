@@ -34,6 +34,22 @@
             "seen": "The photo of a board inside the pinout picture: the same three labels on the board itself"
           }
         ]
+      },
+      {
+        "id": "vcc-data-gnd",
+        "labels": { "+": "VCC", "out": "DATA", "-": "GND" },
+        "seen": [
+          {
+            "by": "ProtoSupplies",
+            "url": "https://protosupplies.com/product/dht11-humidity-and-temp-sensor-module/",
+            "seen": "A blue board with a red LED, the front from above: VCC, DATA and GND, all three clear in every reading"
+          },
+          {
+            "by": "City Tech OpenLab",
+            "url": "https://openlab.citytech.cuny.edu/cet4711/dht11/",
+            "seen": "Its second board, blue with a red LED: the same three labels, in both readings"
+          }
+        ]
       }
     ]
   },
@@ -60,9 +76,9 @@
     }
   },
   "pins": [
-    { "name": "+", "type": "supply", "labels": ["+"] },
-    { "name": "out", "type": "input-output", "drive": "supply", "labels": ["out"], "also": ["DATA", "DOUT", "DAT", "S"], "needs": "digital" },
-    { "name": "-", "type": "ground", "labels": ["-"] }
+    { "name": "+", "type": "supply", "labels": ["+", "VCC"] },
+    { "name": "out", "type": "input-output", "drive": "supply", "labels": ["out", "DATA"], "also": ["DOUT", "DAT", "S"], "needs": "digital" },
+    { "name": "-", "type": "ground", "labels": ["-", "GND"] }
   ],
   "limits": {
     "supplyVolts": { "max": 5 }
@@ -73,11 +89,11 @@
     "revision": "web page, read 24 December 2026",
     "url": "https://protosupplies.com/product/dht11-humidity-and-temp-sensor-module/",
     "pinoutView": "LABELS_ON_THE_BOARD",
-    "pinoutReference": "+ = supply, out = data, - = ground. A blue board prints VCC, DATA and GND, as on the page named here (ProtoSupplies): the second reading saw all three whole from that publisher only, so it is not entered. The board of many 37 in 1 kits prints only S and - and nothing at its middle pin (SunFounder, arduinomodules.info), so no step could name that pin: it is not entered, and its owner picks Other. Nor are two other sets, shown by one publisher each: DOUT, GND, VCC (OpenELAB) and S, V, G (Keyestudio Ks0034)",
+    "pinoutReference": "+ or VCC = supply, out or DATA = data, - or GND = ground. The board of many 37 in 1 kits prints only S and - and nothing at its middle pin. Three publishers or more show it in both readings of 25 December 2026 (SunFounder, Circuit Basics, arduinomodules.info, Elektronik-Kompendium, Robotistan), and nearly every page calls that pin the supply, but not all: Cirkit Designer draws this board and lists its pins as VCC, DATA, GND, and Elegoo's wiki warns that some batches swap the middle and outer pins. So it is not entered, and its owner picks Other. The same board with S alone (ProtoSupplies, SparkFun) has two pins with nothing at them. Nor are the sets of one publisher each entered: DOUT, GND, VCC (Waveshare), S, V, G (Keyestudio Ks0034) and VCC, OUT, GND (The Geek Pub)",
     "needsReference": "One data wire that both ends drive: single-wire and bi-directional (SunFounder), digital on every page of the second reading. So it is listed as in and out, and a pin that can only read is no pin for it",
-    "alsoReference": "Other boards print DATA (the page named here), DOUT (openelab.io/products/dht11-temperature-humidity-sensor) or S (wiki.keyestudio.com/Ks0034_keyestudio_DHT11_Temperature_and_Humidity_Sensor) at the data pin, and SunFounder's second photo reads DAT, its last letter hidden (docs.sunfounder.com/projects/umsk, 19-component_dht11). Schematics may too",
+    "alsoReference": "Other boards print DOUT (openelab.io/products/dht11-temperature-humidity-sensor) or S (wiki.keyestudio.com/Ks0034_keyestudio_DHT11_Temperature_and_Humidity_Sensor) at the data pin, and SunFounder's second photo reads DAT, its last letter hidden (docs.sunfounder.com/projects/umsk, 19-component_dht11). Schematics may too",
     "limitsReference": "5 V at most, which every page allows. They do not agree on the least: SunFounder, ProtoSupplies, Last Minute Engineers and arduinomodules.info say 3.3 V, Components101 3.5 V, and Keyestudio names only 5 V for its own board, so none is given. The data line rests at the supply through a resistor on the board, so on a 3.3 V board, power it from 3.3 V. That resistor is on the board on every page that speaks of it (10k in Last Minute Engineers, 1k in arduinomodules.info), so no step asks for one. Read it no faster than once a second (ProtoSupplies, Last Minute Engineers)",
-    "packageReference": "The board measured on Last Minute Engineers' photo of its front, by its pins 2.54 mm apart, so estimated: about 13 x 28 mm. What is on it by the same photo and the one of its back, the heights by eye. Drawn as the long black board that has these labels. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
+    "packageReference": "The board measured on Last Minute Engineers' photo of its front, by its pins 2.54 mm apart, so estimated: about 13 x 28 mm. What is on it by the same photo and the one of its back, the heights by eye. Drawn as the long black board that has +, out and -; boards marked VCC, DATA and GND are blue or black, and none was measured. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
   },
   "reviews": [
     {
@@ -89,6 +105,11 @@
       "by": "claude",
       "date": "2026-12-24",
       "method": "Read again from photos and pages by another AI model that had not seen the first reading. +, out and - were the same on all three publishers named in module. VCC, DATA and GND were whole on one publisher only, so that set was taken out. The pages do not agree on the least supply, so only the most is given."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-25",
+      "method": "The labels were read again on about 30 photos by two AI models that saw neither each other nor this. VCC, DATA and GND were whole on ProtoSupplies and City Tech OpenLab in both, and mean supply, data and ground on every page with that board, so that set was added. +, out and - were the same again. The board with S, - and a pin with no label was left out: one page's table disagrees on that pin."
     }
   ]
 }

@@ -151,7 +151,7 @@ export function plugsAstray(c: Circuit, catalog: Catalog): { ref: string; messag
       });
       const { supply, ground } = entry!.module!.columns!;
       return servo && others.length === 1
-        ? [{ ref: servo, message: namesOf(c, catalog).fit(90, `The plug of ${servo} goes onto ${part.ref} as a whole: wire its power to ${part.ref} ${pinMark(entry!, supply)} and ${pinMark(entry!, ground)}.`, `The plug of ${servo} goes onto ${part.ref} as a whole. Check its wires.`) }]
+        ? [{ ref: servo, message: namesOf(c, catalog).fit(90, `The plug of ${servo} goes onto ${part.ref} as a whole. Wire its power to ${part.ref} ${pinMark(entry!, supply)} and ${pinMark(entry!, ground)}.`, `The plug of ${servo} goes onto ${part.ref} as a whole. Check its wires.`) }]
         : [{ ref: part.ref, message: `Only the plug of a servo goes onto number ${p.name} of ${part.ref}.` }];
     }
     const contacts = entry?.pins.filter((p) => p.end === 'plug' || p.end === 'socket') ?? [];

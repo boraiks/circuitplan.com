@@ -95,8 +95,7 @@ test('a Pico blink: the board goes in first, over USB, its ground feeding the ra
   assert.ok(kit.includes('Raspberry Pi Pico') && kit.includes('USB cable, Micro-B'), kit.join(', '));
   const place = steps.find((s) => s.title === 'Place U1 (Raspberry Pi Pico)')!;
   const gp0 = holeName(placement.ics[0].pins.find((p) => p.name === 'GP0')!.hole);
-  const vbus = holeName(placement.ics[0].pins.find((p) => p.name === 'VBUS')!.hole);
-  assert.ok(place.notes.includes(`Pin 1 (GP0) goes in ${gp0}, at the bottom left, by the USB socket, and VBUS in ${vbus}, above it.`), place.notes.join(' | '));
+  assert.equal(place.notes[0], `The USB socket faces left, with pin GP0 in ${gp0}.`);
   assert.equal(steps.find((s) => s.title === 'Power on')!.detail, 'USB');
 });
 

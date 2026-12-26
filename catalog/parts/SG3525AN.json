@@ -5,7 +5,7 @@
   "manufacturer": "onsemi",
   "partNumber": "SG3525AN",
   "printedAs": ["SG3525A", "SG3525", "SG3525ANG"],
-  "note": "VCC (pin 15) powers the chip and VC (pin 13) its two output stages: wire both.",
+  "note": "Wire both VCC (pin 15), for the chip, and VC (pin 13), for its output stages.",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
     { "number": 1, "name": "Inv. Input", "type": "input" },

@@ -5,7 +5,7 @@
   "manufacturer": "several makers",
   "partNumber": "Soil moisture sensor",
   "printedAs": ["YL-69", "HL-69"],
-  "note": "Power it only while you read it: its fork corrodes.",
+  "note": "Power it only while you read it, as its fork corrodes.",
   "family": "module",
   "module": {
     "does": "Tells how wet the soil is.",

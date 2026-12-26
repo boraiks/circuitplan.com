@@ -5,7 +5,7 @@
   "manufacturer": "Infineon",
   "partNumber": "IR2110PBF",
   "printedAs": ["IR2110"],
-  "note": "VB and VS are the floating high-side supply: the bootstrap capacitor goes between them and VS goes to the point between the two transistors, not to ground. VCC and COM are the 10 to 20 V gate supply, VDD and VSS the logic supply.",
+  "note": "The bootstrap capacitor goes from VB to VS, which joins the two transistors, not ground. VCC and COM are the 10 to 20 V gate supply, VDD and VSS the logic supply.",
   "package": { "type": "DIP", "pins": 14 },
   "pins": [
     { "number": 1, "name": "LO", "type": "output" },

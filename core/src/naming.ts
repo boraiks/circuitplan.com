@@ -265,10 +265,10 @@ export function nearPart(printed: string, catalog: Catalog, fits: (e: CatalogEnt
 
 // The note that proposes such a part, which the Check screen asks about, and the proposals in notes.
 export const nearNote = (refs: string[], printed: string, id: string): string =>
-  `${listed(refs)} ${refs.length === 1 ? 'is' : 'are'} marked ${printed}, which isn't a part we know; it may be ${id}. Check it.`;
+  `${listed(refs)} ${refs.length === 1 ? 'is' : 'are'} marked ${printed}, which isn't a part we know. It may be ${id}. Check it.`;
 export const readNear = (notes: string[]): { note: string; refs: string[]; printed: string; near: string }[] =>
   notes.flatMap((note) => {
-    const m = /^([A-Z]+\d+[A-Z]?(?:(?:, | and )[A-Z]+\d+[A-Z]?)*) (?:is|are) marked (.+), which isn't a part we know; it may be (\S+)\. Check it\.$/.exec(note);
+    const m = /^([A-Z]+\d+[A-Z]?(?:(?:, | and )[A-Z]+\d+[A-Z]?)*) (?:is|are) marked (.+), which isn't a part we know[;.] [iI]t may be (\S+)\. Check it\.$/.exec(note);
     return m ? [{ note, refs: m[1].split(/, | and /), printed: m[2], near: m[3] }] : [];
   });
 

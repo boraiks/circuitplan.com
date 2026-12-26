@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "SN74LS51N",
   "printedAs": ["74LS51"],
-  "note": "The 7451 and 74S51 are a different chip, two 2-wide 2-input gates with their legs in another order, so wire this way only a 74LS51.",
+  "note": "Wire only a 74LS51 this way. The 7451 and 74S51 are another chip, with their legs in another order.",
   "package": { "type": "DIP", "pins": 14 },
   "pins": [
     { "number": 1, "name": "1A", "type": "input" },

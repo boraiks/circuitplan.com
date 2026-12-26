@@ -5,7 +5,7 @@
   "manufacturer": "several makers",
   "partNumber": "PCA9685",
   "printedAs": ["PCA9685 module", "PCA9685 servo driver", "HW-170"],
-  "note": "VCC is for its chip, V+ for the servos: never swap them.",
+  "note": "VCC is for its chip and V+ for the servos, so never swap them.",
   "family": "module",
   "module": {
     "does": "Drives up to 16 servos over two wires.",

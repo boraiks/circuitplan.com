@@ -82,11 +82,11 @@ function seenAt(c: Circuit, ref: string): { x: number; y: number } | undefined {
 // A polarized part the two reads saw the other way round, named by its first leg.
 const FIRST_LEG: Record<string, string> = { '+': 'plus leg', A: 'anode', C: 'collector', D: 'drain' };
 export const turnNote = (ref: string, leg: string) =>
-  `The two reads saw ${ref} the other way round. Keep it if its ${FIRST_LEG[leg] ?? `leg ${leg}`} is on the wire your schematic shows; otherwise turn it round.`;
+  `The two reads saw ${ref} the other way round. Keep it if its ${FIRST_LEG[leg] ?? `leg ${leg}`} is on the wire your schematic shows, or turn it round.`;
 // A transistor's legs, as the choices name them.
 const LEG_WORDS: Record<string, string> = { C: 'collector', B: 'base', E: 'emitter', D: 'drain', G: 'gate', S: 'source' };
-export const middleNote = (ref: string) => `The reads put the middle leg of ${ref}, the one its arm starts at, on different wires. Pick the one your schematic shows.`;
-export const legsNote = (ref: string) => `The reads put the legs of ${ref} on different wires. Pick the one your schematic shows.`;
+export const middleNote = (ref: string) => `Which wire is the middle leg of ${ref} on? Its arm starts there.`;
+export const legsNote = (ref: string) => `Which wires are the legs of ${ref} on? The reads differ.`;
 
 // The legs of a part with three legs whose order only its type tells: a transistor, a MOSFET or
 // a JFET, with or without a part number.
@@ -105,7 +105,7 @@ const seenOnceNote = (ref: string) => `Only one of the two reads saw ${ref}. Rem
 // A part the closer look didn't see: it is left out, and the student may add it.
 const leftOutNote = (p: Part) => {
   const marked = p.kind === 'ic' ? p.part : p.value;
-  return `One read saw ${A_KIND[p.kind]}${marked ? ` marked ${marked}` : ''} that the stronger read didn't, so it is left out. Add it if it is on your schematic.`;
+  return `Only one read saw ${A_KIND[p.kind]}${marked ? ` marked ${marked}` : ''}. Add it if it is on your schematic.`;
 };
 export const seenOnce = (notes: string[]): string[] => notes.flatMap((n) => /^Only one of the two reads saw (\S+)\. Remove it/.exec(n)?.[1] ?? []);
 // The values and supply voltages the two reads saw differently: the part or supply wire, and what
@@ -113,21 +113,21 @@ export const seenOnce = (notes: string[]): string[] => notes.flatMap((n) => /^On
 // read, the value it more likely has, and what it is unusual for.
 export const readTwoWays = (notes: string[]): { note: string; name: string; seen: [string, string]; unusual?: string }[] =>
   notes.flatMap((note) => {
-    const m = /^(\S+) was read as (.+?) (?:once|twice) and (.+?) once; (?!it is shown)(.+) is used\. Check it\.$/.exec(note);
+    const m = /^(\S+) was read as (.+?) (?:once|twice) and (.+?) once[;.] (?![iI]t is shown)(.+) is used\. Check it\.$/.exec(note);
     if (m) return [{ note, name: m[1], seen: [m[2], m[3]] as [string, string] }];
-    const u = /^(\S+) was read as (.+?), which is unusual for (.+?); it may be (.+?)\. Check it\.$/.exec(note);
+    const u = /^(\S+) was read as (.+?), which is unusual for (.+?)[;.] [iI]t may be (.+?)\. Check it\.$/.exec(note);
     return u ? [{ note, name: u[1], seen: [u[2], u[4]] as [string, string], unusual: u[3] }] : [];
   });
 
 // Which kind a part is, where the reads saw it as different kinds: the kind shown first, then the others.
 const kindNote = (ref: string, shown: PartKind, seen: PartKind[]) => {
   const said = seen.map((k) => `${A_KIND[k]} ${seen.filter((x) => x === k).length === 2 ? 'twice' : 'once'}`).filter((s, i, all) => all.indexOf(s) === i);
-  return `${ref} was read as ${listed(said)}; it is shown as ${A_KIND[shown]}. Check it.`;
+  return `${ref} was read as ${listed(said)}. It is shown as ${A_KIND[shown]}. Check it.`;
 };
 const KIND_OF = new Map(Object.entries(A_KIND).map(([k, a]) => [a, k as PartKind]));
 export const readKinds = (notes: string[]): { note: string; name: string; kinds: PartKind[] }[] =>
   notes.flatMap((note) => {
-    const m = /^(\S+) was read as (.+); it is shown as (.+?)\. Check it\.$/.exec(note);
+    const m = /^(\S+) was read as (.+)[;.] [iI]t is shown as (.+?)\. Check it\.$/.exec(note);
     const said = m?.[2].split(/, | and /).map((s) => KIND_OF.get(s.replace(/ (?:once|twice)$/, '')));
     const shown = m && KIND_OF.get(m[3]);
     if (!m || !shown || !said?.length || said.some((k) => !k)) return [];
@@ -143,7 +143,7 @@ export function takeUsual<T extends ReadingResult>(result: T): T {
   const parts = result.circuit.parts.map((p) => {
     const likely = p.value && !disputed.has(p.ref) ? usualCapacitance(p.kind, p.value) : undefined;
     if (!likely) return p;
-    notes.push(`${p.ref} was read as ${p.value}, which is unusual for ${A_KIND[p.kind]}, so ${likely} is used. Check it.`);
+    notes.push(`${p.ref} was read as ${p.value}, which is unusual. ${likely} is used, so check it.`);
     return { ...p, value: likely };
   });
   return notes.length ? { ...result, circuit: { ...result.circuit, parts }, notes: [...result.notes, ...notes] } : result;
@@ -154,7 +154,7 @@ export function askUnusual<T extends ReadingResult>(result: T): T {
   const asked = new Set(readTwoWays(result.notes).map((d) => d.name));
   const notes = result.circuit.parts.flatMap((p) => {
     const likely = p.value && !asked.has(p.ref) ? usualCapacitance(p.kind, p.value) : undefined;
-    return likely ? [`${p.ref} was read as ${p.value}, which is unusual for ${A_KIND[p.kind]}; it may be ${likely}. Check it.`] : [];
+    return likely ? [`${p.ref} was read as ${p.value}, which is unusual for ${A_KIND[p.kind]}. It may be ${likely}. Check it.`] : [];
   });
   return notes.length ? { ...result, notes: [...result.notes, ...notes] } : result;
 }
@@ -209,7 +209,7 @@ export function askReversed<T extends ReadingResult>(result: T, catalog: Catalog
     const [plus, minus] = [`${p.ref}.+`, `${p.ref}.-`];
     const [base, collector] = [on(plus, 'B'), on(minus, 'C')];
     if (p.kind !== 'capacitor-polarized' || !base || !collector || c.doubts?.some((d) => d.turn && d.pins.includes(plus))) return [];
-    const note = `${p.ref} looks the wrong way round: its plus leg is on the base of ${refOf(base)} and its minus leg on the collector of ${refOf(collector)}, which is the higher side. Keep it if your schematic shows it so; otherwise turn it round.`;
+    const note = `${p.ref} looks the wrong way round between ${refOf(base)} and ${refOf(collector)}. Keep it if your schematic shows it so, or turn it round.`;
     return [{ pins: [plus, minus], note, turn: true }];
   });
   // An LED that can never light as read, and could turned round (checks.ts).
@@ -225,8 +225,8 @@ export function askReversed<T extends ReadingResult>(result: T, catalog: Catalog
 // put the middle leg on the first wire one of its legs was read on and said so. Nothing read tells
 // which leg the arm starts at, so it is asked, with each of its three wires to pick from, in place
 // of that note. Not where its legs are asked about already.
-const UNMARKED_MIDDLE = /^The middle contact of (\S+) \(the one that moves\) wasn't marked\. Check its wires\.$/;
-export const commonNote = (ref: string) => `The middle leg of ${ref}, the one its arm starts at, isn't marked on the schematic. Pick the one your schematic shows.`;
+const UNMARKED_MIDDLE = /^The middle contact of (\S+) (?:\(the one that moves\) )?wasn't marked\. Check its wires\.$/;
+export const commonNote = (ref: string) => `Which leg of ${ref} is the middle one? Its arm starts there.`;
 export function askCommon<T extends ReadingResult>(result: T, catalog: Catalog): T {
   const c = result.circuit;
   const doubts: Doubt[] = [];
@@ -249,7 +249,7 @@ export function askCommon<T extends ReadingResult>(result: T, catalog: Catalog):
   return { ...result, circuit: { ...c, doubts: [...(c.doubts ?? []), ...doubts] }, notes: result.notes.filter((n) => !asked.has(n)) };
 }
 
-export const ledNote = (ref: string) => `${ref} looks the wrong way round: as shown, its anode is never higher than its cathode, so it can't light. Keep it if your schematic shows it so; otherwise turn it round.`;
+export const ledNote = (ref: string) => `${ref} looks the wrong way round and can't light. Keep it if your schematic shows it so, or turn it round.`;
 
 // "U1 OUT", "U1 OUT and R3 1", "U1 OUT, R3 1 and C2 2", "5 pins".
 function pinList(pins: string[]): string {
@@ -645,12 +645,12 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
       if (sameChip(q.part, p.part) && third?.get(q.ref)?.part === p.part) {
         parts.push({ ...q, part: p.part });
         redrawn.add(q.ref);
-        flag(`${q.ref} was read as ${p.part} twice and ${q.part} once; it is shown as ${p.part}. Check it.`);
+        flag(`${q.ref} was read as ${p.part} twice and ${q.part} once. It is shown as ${p.part}. Check it.`);
         continue;
       }
       const part = usesOther(q, p, catalog) ? p.part : q.part;
       parts.push({ ...q, part });
-      flag(`${q.ref} was read as ${q.part ?? 'no part number'} once and ${p.part ?? 'no part number'} once; it is shown as ${part}. Check it.`);
+      flag(`${q.ref} was read as ${q.part ?? 'no part number'} once and ${p.part ?? 'no part number'} once. It is shown as ${part}. Check it.`);
       continue;
     }
     // The part in the third read, where there is one and it saw the part.
@@ -662,7 +662,7 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
     const kind = voted ? (seen.find((k) => seen.filter((x) => x === k).length >= 2) ?? q.kind) : q.kind;
     const out: Part = { ...q, kind };
     if (kind !== q.kind) flag(kindNote(q.ref, kind, seen));
-    else if (q.kind !== p.kind) flag(`One read took ${q.ref} for ${A_KIND[q.kind]}, the other for ${A_KIND[p.kind]}; it is shown as ${A_KIND[q.kind]}. Check it.`);
+    else if (q.kind !== p.kind) flag(`One read took ${q.ref} for ${A_KIND[q.kind]}, the other for ${A_KIND[p.kind]}. It is shown as ${A_KIND[q.kind]}. Check it.`);
     // A diode's type is no LED's colour: the value is the one the reads of the kind shown saw.
     if (!sameMeaning(q.kind, kind)) {
       const value = [p, w].find((x) => x?.kind === kind && x.value)?.value;
@@ -671,7 +671,7 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
       parts.push(out);
       continue;
     }
-    const lone = (value: string) => `Only one of three reads saw a value for ${q.ref} (${value}), so it has none. Add it if your schematic shows one.`;
+    const lone = (value: string) => `Only one of three reads saw ${value} at ${q.ref}. Add it if your schematic shows it.`;
     const pv = sameMeaning(p.kind, kind) ? p.value : undefined;
     const wv = w && sameMeaning(w.kind, kind) ? w : undefined;
     // A value one read of three gave, where the other two saw the part without one, isn't taken: a
@@ -697,7 +697,7 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
       else {
         if (twice === pv && backed(kind, pv, q.value) && onSeries(kind, pv)) out.value = pv;
         const once = twice === pv ? q.value : pv;
-        if (twice !== q.value) flag(twice ? `${q.ref} was read as ${twice} twice and ${once} once; ${out.value} is used. Check it.` : `${q.ref} was read as ${q.value} once and ${pv} once; ${out.value} is used. Check it.`);
+        if (twice !== q.value) flag(twice ? `${q.ref} was read as ${twice} twice and ${once} once. ${out.value} is used. Check it.` : `${q.ref} was read as ${q.value} once and ${pv} once. ${out.value} is used. Check it.`);
       }
     }
     parts.push(out);
@@ -864,7 +864,7 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
       if (power[rb] && power[rj] && power[rb] !== power[rj]) {
         const list = groups[j].pins;
         flag(
-          `The reads disagree on whether ${pinList(list)} ${list.length === 1 ? 'is' : 'are'} on ${power[rj]} or on ${power[rb]}; ${list.length === 1 ? 'it is' : 'they are'} shown on ${power[rj]}. Check it.`,
+          `The reads put ${pinList(list)} on ${power[rj]} and on ${power[rb]}. Check ${list.length === 1 ? 'it' : 'them'}, as ${power[rj]} is shown.`,
         );
         continue;
       }
@@ -880,7 +880,7 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
   }
   if (keptApart.size) {
     const refs = [...keptApart].sort();
-    flag(`The two reads joined the legs of ${listed(refs)} in different ways, so ${refs.length === 1 ? 'its wires follow' : 'their wires follow'} the first read. Check ${refs.length === 1 ? 'them' : 'each one'}.`);
+    flag(`The two reads joined the legs of ${listed(refs)} in different ways. Check ${refs.length === 1 ? 'its' : 'their'} wires.`);
   }
 
   // The doubts each read raised, in the result's names.
@@ -1049,7 +1049,7 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
     if (!names.has(net)) continue;
     const have = supplies.find((x) => x.net === net);
     if (!have) supplies.push({ net, volts: s.volts });
-    else if (have.volts !== s.volts) flag(`${net} was read as ${have.volts} V once and ${s.volts} V once; ${have.volts} V is used. Check it.`);
+    else if (have.volts !== s.volts) flag(`${net} was read as ${have.volts} V once and ${s.volts} V once. ${have.volts} V is used. Check it.`);
   }
 
   // Layout: the main read's, plus where the other read saw what only it saw.
@@ -1100,7 +1100,7 @@ export function compareReadings(main: ReadingResult, other: ReadingResult, catal
   notes.unshift(
     disagreements === 0
       ? 'The two reads agree on every wire.'
-      : `The two reads disagree on ${disagreements} wire${disagreements === 1 ? '' : 's'}; decide on ${disagreements === 1 ? 'it' : 'each one'} below.`,
+      : `The two reads disagree on ${disagreements} wire${disagreements === 1 ? '' : 's'}. Decide on ${disagreements === 1 ? 'it' : 'each one'} below.`,
   );
   // Mains that only the other read saw is still warned about.
   const theirs = a.runsOn || powerOf(a) ? undefined : powerOf(b);

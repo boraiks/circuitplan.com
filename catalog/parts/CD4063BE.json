@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD4063BE",
   "printedAs": ["4063", "CD4063", "CD4063B", "4063B", "HCF4063"],
-  "note": "With one chip (or the lowest chip of a chain), wire (A=B)IN (pin 3) to VDD and (A<B)IN (pin 2) and (A>B)IN (pin 4) to VSS.",
+  "note": "For one chip, or the lowest of a chain, wire (A=B)IN (pin 3) to VDD. Wire (A<B)IN (pin 2) and (A>B)IN (pin 4) to VSS.",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
     { "number": 1, "name": "B3", "type": "input" },

@@ -5,7 +5,7 @@
   "manufacturer": "onsemi",
   "partNumber": "BC558",
   "printedAs": ["BC558A", "BC558B", "BC558C"],
-  "note": "Other makers' BC558 may have the legs in a different order, so check the datasheet of the brand you have.",
+  "note": "Another maker's legs may be in another order, so check its datasheet.",
   "family": "transistor",
   "polarity": "pnp",
   "package": { "type": "TO-92", "pins": 3 },

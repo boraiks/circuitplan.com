@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD4029BE",
   "printedAs": ["4029", "CD4029", "CD4029B", "4029B", "HEF4029", "HEF4029B", "MC14029", "MC14029B", "HCF4029"],
-  "note": "CARRY IN' (pin 5) is active low: wire it to VSS when it is not used, or the counter does not count.",
+  "note": "Wire CARRY IN' (pin 5) to VSS when it is not used, or it does not count.",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
     { "number": 1, "name": "PRESET ENABLE", "type": "input" },

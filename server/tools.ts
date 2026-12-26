@@ -22,6 +22,7 @@ import type { CheckResult } from '../core/src/checks.ts';
 import { CIRCUIT_FORMAT, mayStayOpen, PART_KINDS } from '../core/src/circuit.ts';
 import type { Circuit, Doubt, PartKind, Power } from '../core/src/circuit.ts';
 import { namesFor, namesOf } from '../core/src/called.ts';
+import type { Names } from '../core/src/called.ts';
 import { connect, pinBlock, rearrange } from '../core/src/connect.ts';
 import type { ConnectAsk, ConnectResult } from '../core/src/connect.ts';
 import { askCommon, askReversed, askUnusual, askVolts } from '../core/src/compare.ts';
@@ -41,6 +42,7 @@ import { buildSteps, sheetName } from '../core/src/steps.ts';
 import type { BuildStep, KitItem } from '../core/src/steps.ts';
 import { supplyIssues, validateCircuit } from '../core/src/validate.ts';
 import type { Issue } from '../core/src/validate.ts';
+import { formatOhms, parseValue } from '../core/src/values.ts';
 import { verifyPlacement } from '../core/src/verify.ts';
 
 // --- the catalog ---
@@ -299,11 +301,13 @@ and line sensors, displays, clocks, joysticks, Bluetooth, servos, motors and the
 verified catalog, and the same parts always get the same wires. Boards: Arduino Uno and Nano, ESP32-DevKitC V4, ESP32 DevKit V1 (30 pins), Raspberry Pi Pico. Not for chips,
 LEDs or resistors: write a circuit with those for check_circuit.
 Gives "wires", for each part the label printed at its pin and the pin of the board it goes to, with "why" in a few words, and "through" where resistors go between;
-"circuit", for plan_breadboard as it is; "added", what the user needs besides their parts, such as a battery for motors or two resistors; "pins", lines for the user's own
+"circuit", for plan_breadboard as it is; "added", the batteries and resistors in it, and "need", all the user needs besides their parts, the jumper wires too, with how many of each; "pins", lines for the user's own
 program; and "link", which opens the circuit on circuitplan.com. "problems" are what could not be wired, and why: tell the user each of them. "questions" are what only
 the user knows, such as which labels are printed on their module: ask them, never guess, then call again with the answers in "parts". A part that is asked about has no wires
 until then; the others have theirs. "checks" are as in check_circuit.
-To add or remove a part later without moving a wire the user may have built, call again with all the parts, each with its "ref", and the "kept" of the last answer.
+To add or remove a part later, call again with all the parts, each with its "ref", and the "kept" of the last answer: the signal wires stay on their pins. What a part runs from can still
+change, as when a second servo makes the first one move to a battery. Then "moved" says which wires a user who built it has to move first: tell them each line of it before anything else.
+"notes" say why an answer the user gave can't be now.
 Each part has a "name", such as "HC-SR04" or "DC motor 2": use that with the user, who has never seen a "ref". Refs are for the next call.
 Tell the user where a wire goes by the label printed on the module, never by where the pin is: that differs from board to board.`,
     inputSchema: {
@@ -331,7 +335,7 @@ Tell the user where a wire goes by the label printed on the module, never by whe
           },
         },
         pins: { type: 'object', additionalProperties: { type: 'string' }, description: 'Only where the user wants a certain pin of the board for a signal: { "U2.Trig": "D9" }. One that can\'t do it is refused in "problems".' },
-        kept: { type: 'object', description: 'The "kept" of an earlier answer, as it came, so that the wires of those parts stay where they are.', properties: { pins: { type: 'object' }, volts: { type: 'object' } } },
+        kept: { type: 'object', description: 'The "kept" of an earlier answer, as it came, so that the signal wires of those parts stay on their pins, and "moved" can say what else changes.', properties: { pins: { type: 'object' }, volts: { type: 'object' }, feeds: { type: 'object' }, rails: { type: 'object' } } },
       },
     },
     annotations: HANDS_OFF,
@@ -676,6 +680,8 @@ interface Question {
   // The module it is about.
   ref?: string;
   pins?: PowerAsk['pins'];
+  // The choice it is wired by until it is answered.
+  now?: string;
   answer: string;
 }
 
@@ -710,6 +716,7 @@ const ofModules = (labels: LabelsAsk[], jumpers: JumperAsk[]): Question[] => [
     ask: x.ask,
     ref: x.ref,
     choices: x.places.map(({ id, says }) => ({ place: id, says })),
+    ...(x.picked ? { now: x.picked } : {}),
     answer: `Give ${x.ref} in parts "jumpers": { "${x.jumper}": the "place" of the choice the user picks }.`,
   })),
 ];
@@ -771,7 +778,7 @@ function stepLine(s: BuildStep, i: number): string {
   }
   if (s.finish) {
     const { see, checks } = s.finish;
-    parts.push(...(see.length ? see.map(sentence) : ['Compare it with what your lab sheet says.']));
+    parts.push(...(see.length ? see.map(sentence) : ['Compare it with your lab sheet.']));
     // Each with the step that put it in, which the site shows on the board.
     if (checks.length) parts.push(see.length ? "It doesn't do that?" : "It doesn't work?", ...checks.map((c) => `[ ] ${sentence(c.text)}${c.step === undefined ? '' : ` (step ${c.step + 1})`}`));
   }
@@ -785,7 +792,7 @@ function railName(rail: string, placement: Placement): string {
 }
 
 // What a wire from one half of a rail to the other is for.
-const JOIN_NOTE = 'Joins the two halves of a rail: on many full-size boards each rail stops in the middle, where its red or blue line has a gap. On a board whose lines run on without a gap it can be left out.';
+const JOIN_NOTE = 'Joins the two halves of a rail. Skip it if the rails on your board have no gap.';
 
 // Whether the wires of a board beside the breadboard go onto its pins, or into sockets as an Uno's do.
 const hasPins = (ref: string, placement: Placement): boolean => placement.beside.some((b) => b.ref === ref && malePins(b.package.type));
@@ -936,12 +943,26 @@ function connectAsk(args: Obj, catalog: Catalog): ConnectAsk {
     board: matchPart(board, catalog).entry?.id ?? board,
     parts: parts.map(({ part, ref }) => ({ part, ...(ref ? { ref } : {}) })),
     pins: named(args.pins, 'pins'),
-    ...(kept ? { kept: { pins: named(kept.pins, 'pins in kept'), volts } } : {}),
+    ...(kept ? { kept: { pins: named(kept.pins, 'pins in kept'), volts, feeds: named(kept.feeds, 'feeds in kept'), rails: named(kept.rails, 'rails in kept') } } : {}),
   };
   // Each part's answers go by its name, which it may only get now. The labels can be given as they are printed.
   const refs = connect({ board: ask.board, parts: ask.parts }, catalog).refs;
   const said = asInCatalog({ format: CIRCUIT_FORMAT, title: '', supplies: [], nets: [], parts: parts.map(({ part, labels }, i) => ({ ref: refs[i], kind: 'ic' as const, part, ...(labels ? { labels } : {}) })) }, catalog).parts;
   return { ...ask, parts: parts.map(({ part }, i) => ({ part, ref: refs[i] })), answers: Object.fromEntries(parts.map(({ jumpers }, i) => [refs[i], { ...(said[i].labels ? { labels: said[i].labels } : {}), ...(jumpers ? { jumpers } : {}) }])) };
+}
+
+// What the screen lists under "You also need", each once, with how many: batteries, a supply, resistors and jumper
+// wires.
+function needOf({ added, circuit, femaleWires }: ConnectResult, names: Names): { name: string; count: number }[] {
+  const count = new Map<string, number>();
+  for (const p of added) {
+    const ohms = p.kind === 'resistor' ? parseValue(p.value ?? '') : undefined;
+    const name = ohms === undefined ? names.of(p.ref) : `${formatOhms(ohms)} resistor`;
+    count.set(name, (count.get(name) ?? 0) + 1);
+  }
+  for (const s of circuit.supplies.filter((x) => x.volts > 0)) count.set(`${s.volts} V supply`, 1);
+  if (femaleWires) count.set('Female-to-male jumper wire', femaleWires);
+  return [...count].map(([name, n]) => ({ name, count: n }));
 }
 
 async function connectParts(args: Obj, { library: { catalog }, site }: ToolContext) {
@@ -952,10 +973,16 @@ async function connectParts(args: Obj, { library: { catalog }, site }: ToolConte
   const { circuit, wires, reasons, problems, added, kept } = result;
   const wired = circuit.nets.length > 0;
   const names = namesFor(result.all, catalog);
-  const questions = ofModules(result.questions.filter((q): q is LabelsAsk => 'sets' in q), result.questions.filter((q): q is JumperAsk => 'places' in q)).map((q) => ({ ...q, name: names.of(q.ref!) }));
+  // One that is answered stays on the screen to be changed. Here the user has said it already.
+  const asked = result.questions.filter((q) => !('places' in q && (q.answered || q.forced)));
+  const questions = ofModules(asked.filter((q): q is LabelsAsk => 'sets' in q), asked.filter((q): q is JumperAsk => 'places' in q)).map((q) => ({ ...q, name: names.of(q.ref!) }));
+  const notes = result.questions.flatMap((q) => ('places' in q && q.forced ? [q.forced] : []));
   const checks = wired ? checksOf(circuit, catalog, names) : [];
   const link = wired ? await linkTo(circuit, site) : undefined;
   const pins = pinBlock(result);
+  const need = needOf(result, names);
+  // Wired as it is, the user may still want it the other way.
+  const settled = asked.every((q) => 'optional' in q && q.optional);
   return {
     wires: wires.map((g) => ({
       ref: g.ref,
@@ -967,20 +994,25 @@ async function connectParts(args: Obj, { library: { catalog }, site }: ToolConte
       }),
       ...(g.asks ? { waits: 'for the answer to its question' } : {}),
     })),
+    ...(result.notices.length ? { moved: result.notices.map((n) => n.message) } : {}),
     problems: problems.map(({ code, refs, message }) => ({ code, message, ...(refs.length ? { refs } : {}) })),
     ...(questions.length ? { questions } : {}),
+    ...(notes.length ? { notes } : {}),
     ...(added.length ? { added: added.map((p) => ({ ref: p.ref, name: names.of(p.ref), kind: p.kind, value: p.value })) } : {}),
+    ...(need.length ? { need } : {}),
     ...(pins ? { pins } : {}),
     checks,
     circuit,
     kept,
     ...(result.canMove ? { canMove: 'More of the parts can be wired if other wires move: call again without "kept", once the user agrees to rebuild.' } : {}),
     ...(link ? { link } : {}),
-    next: questions.length
+    next: (result.notices.length ? 'First tell the user each line of "moved": wires they may have built have to move before new ones go in. ' : '') + (questions.length && settled && !problems.length
+      ? 'It is wired by the choice named in "now" of each question. If the user wants the other, call connect_parts again with all the parts, each with its "ref", and that answer. Then give "circuit" to plan_breadboard.'
+      : questions.length
       ? 'Ask the user the questions, then call connect_parts again with all the parts, each with its "ref", and the answers.'
       : problems.length
         ? 'Tell the user about each problem. What is wired can go into plan_breadboard as it is.'
-        : 'Give "circuit" to plan_breadboard for the holes and the steps, or give the user the link.',
+        : 'Give "circuit" to plan_breadboard for the holes and the steps, or give the user the link.'),
   };
 }
 

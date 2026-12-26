@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD4050BE",
   "printedAs": ["4050", "CD4050", "CD4050B", "4050B", "HEF4050", "HEF4050B", "MC14050", "MC14050B", "HCF4050"],
-  "note": "Its supply goes to pin 1, not to pin 16 as on most 16-pin chips, and pins 13 and 16 are not connected.",
+  "note": "Its supply goes to pin 1, not to pin 16 as on most chips. Pins 13 and 16 are not connected.",
   "gate": "buffer",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [

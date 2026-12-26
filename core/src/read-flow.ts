@@ -56,9 +56,9 @@ export interface ReadOutcome extends ReadingResult {
   turn?: Turn;
 }
 
-export const SECOND_READ_NOTE = 'The first read was unclear in places, so the schematic was read a second time and the two reads were compared.';
-export const THIRD_READ_NOTE = 'The first two reads differed or were unclear in places, so the schematic was read once more, by a stronger AI.';
-export const TURNED_NOTE = 'The page lay turned in the photo, so it was turned upright and read again.';
+export const SECOND_READ_NOTE = 'The schematic was read twice, as the first read was unclear in places.';
+export const THIRD_READ_NOTE = 'A stronger AI read the schematic once more, as two reads differed or were unclear.';
+export const TURNED_NOTE = 'The page lay turned, so it was turned upright and read again.';
 
 const isAbort = (e: unknown) => (e as Error)?.name === 'AbortError';
 

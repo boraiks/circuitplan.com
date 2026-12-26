@@ -46,18 +46,18 @@ test('a part with no room left is named, with what to do about it', () => {
       { name: 'GND', pins: Array.from({ length: n }, (_, i) => `D${i + 1}.K`) },
     ],
   });
-  assert.match(message, /^There is no room left for [RD]\d+: the parts before it fill the full-size breadboard \(830 holes\)\. Take some parts off, or build the circuit as two smaller ones\.$/);
+  assert.match(message, /^There is no room left for [RD]\d+ on the full-size breadboard \(830 holes\)\. Take some parts off, or build it as two circuits\.$/);
   assert.doesNotMatch(message, /\bN\d+\b|top:|bottom:|VCC/);
 });
 
 test('a chip past the end of the board is named, with what to do about it', () => {
   assert.equal(
     noRoom(timers(14)),
-    'There is no room left for U12: the 11 parts before it take up the whole length of the full-size breadboard (830 holes). Take some parts off, or build the circuit as two smaller ones.',
+    'There is no room left for U12 on the full-size breadboard (830 holes). Take some parts off, or build it as two circuits.',
   );
   // On the half-size board, the full-size one is the first thing to try.
   assert.equal(
     noRoom(timers(6), HALF_400),
-    'There is no room left for U6: the 5 parts before it take up the whole length of the half-size breadboard (400 holes). Use a full-size breadboard (830 holes), take some parts off, or build the circuit as two smaller ones.',
+    'There is no room left for U6 on the half-size breadboard (400 holes). Use a full-size breadboard (830 holes), take some parts off, or build it as two circuits.',
   );
 });

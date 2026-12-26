@@ -463,7 +463,7 @@ export function readKicad(text: string, title: string, catalog: Catalog = NO_CAT
     }
   }
   const sheets = lists(root, 'sheet').map((s) => str(lists(s, 'property').find((p) => p[1] === 'Sheetname' || p[1] === 'Sheet name')?.[2]));
-  if (sheets.length) flags.push(`This schematic has ${sheets.length === 1 ? 'a sub-sheet' : 'sub-sheets'} (${sheets.filter(Boolean).join(', ') || 'unnamed'}). Only this sheet was read; open each sheet's file to see its parts.`);
+  if (sheets.length) flags.push(`The sub-sheet${sheets.length === 1 ? '' : 's'} ${sheets.filter(Boolean).join(', ') || 'without a name'} ${sheets.length === 1 ? 'was' : 'were'} not read. Open each sheet's own file.`);
 
   // KiCad 6 and 7 keep the references of a whole project in its top sheet, by symbol.
   const listed = new Map<string, { ref: string; value: string }>();
@@ -528,11 +528,11 @@ export function readKicad(text: string, title: string, catalog: Catalog = NO_CAT
     } else seen.set(p.ref, [...before, p]);
   }
   const left: string[] = [];
-  if (missing.size) left.push(`The file has no copy of the symbol${missing.size === 1 ? '' : 's'} ${[...missing].join(', ')}, so ${missing.size === 1 ? 'that part was' : 'those parts were'} left out. Save the schematic again in KiCad and open it here.`);
+  if (missing.size) left.push(`The file has no copy of the symbol${missing.size === 1 ? '' : 's'} ${[...missing].join(', ')}. Save it again in KiCad and open it here.`);
   if (!placed.some((p) => !p.lib.power)) throw new ImportError('There are no parts in this schematic.');
   // A sheet of a KiCad 6 or 7 project keeps no names of its own: they are in the top sheet.
   const keepsNames = sheets.length > 0 || !!list(root, 'symbol_instances') || !!list(root, 'sheet_instances') || lists(root, 'symbol').some((s) => list(s, 'instances'));
-  if (unnumbered && !keepsNames) flags.push("This looks like one sheet of a bigger schematic: KiCad 6 and 7 keep its parts' names and values in the top sheet. Open the top sheet's file to read them; here the parts were numbered without values.");
+  if (unnumbered && !keepsNames) flags.push('This looks like one sheet of a bigger schematic. Open the top sheet, which has the names and values.');
   else if (unnumbered) notes.push("The schematic isn't annotated yet (R?, U?), so the parts were numbered here.");
   if (shared) notes.push('Some parts in the file share a reference, so the second of each was numbered here.');
 
@@ -596,21 +596,21 @@ export function readKicad(text: string, title: string, catalog: Catalog = NO_CAT
       minus = p.pins.find((x) => x.pin.number === second);
     }
     if (!plus || !minus) {
-      flags.push(`Couldn't tell which leg of ${p.ref} is +, so it was left out. Add the supply on the next screen.`);
+      flags.push(`Couldn't tell which leg of ${p.ref} is +. Add this supply on the next screen.`);
       continue;
     }
     const volts = role.current ? undefined : sourceVolts(p.props, libName);
     if (volts === 0) {
       joins.join(key(plus.at), key(minus.at));
-      notes.push(`The 0 V source ${p.ref} is how simulations measure a current. On the board it is a plain wire.`);
+      notes.push(`The 0 V source ${p.ref} is a plain wire on the board.`);
     } else if (volts !== undefined) {
       dc.push({ ref: p.ref, plus: key(plus.at), minus: key(minus.at), volts });
     } else {
       const kind = { SIN: 'sine', PULSE: 'pulse', PWL: 'PWL', EXP: 'exponential', AM: 'AM', FM: 'FM', SFFM: 'FM' }[/^V(SIN|PULSE|PWL|EXP|AM|FM|SFFM)$/i.exec(libName)?.[1].toUpperCase() ?? ''];
       const what = role.current ? 'current source' : `${kind ?? 'signal'} source`;
       signals.push({ ref: p.ref, plus: plus.at, minus: minus.at, what });
-      if (role.current) flags.push(`The current source ${p.ref} is shown as an open end: breadboards are powered by voltage.`);
-      else if (/^BATTERY/i.test(libName)) flags.push(`The battery ${p.ref} has no voltage in the file, so it is shown as an open end. Set its voltage on the next screen.`);
+      if (role.current) flags.push(`The current source ${p.ref} is an open end here, as a breadboard runs on voltage.`);
+      else if (/^BATTERY/i.test(libName)) flags.push(`The battery ${p.ref} has no voltage in the file. Set it on the next screen.`);
     }
   }
 
@@ -626,7 +626,7 @@ export function readKicad(text: string, title: string, catalog: Catalog = NO_CAT
       if (isGround(x.name) && !isGround(had)) {
         notes.push(`The wire named ${had} is also ground, so it is read as GND.`);
         labelOf.set(r, x.name);
-      } else if (!isGround(had)) notes.push(`The wire named ${had} is also named ${x.name}; it is read as ${had}.`);
+      } else if (!isGround(had)) notes.push(`The wire named ${had} is also named ${x.name}, and is read as ${had}.`);
     }
   }
   for (const [r, name] of labelOf) if (isGround(name)) labelOf.set(r, 'GND');
@@ -636,8 +636,8 @@ export function readKicad(text: string, title: string, catalog: Catalog = NO_CAT
   // Without a ground symbol, CMOS circuits count from VSS.
   const zero = grounds.length ? grounds : [...labelOf].filter(([, name]) => /^VSS$/i.test(name)).map(([r]) => r);
   const { volts, loose, clash } = voltagesFrom(zero, dc.map((s) => ({ ...s, plus: netOf(s.plus), minus: netOf(s.minus) })));
-  if (dc.length && zero.length === 0) flags.push('The schematic has no ground symbol, so the supply voltages are not known. Set them on the next screen.');
-  else if (loose.length) flags.push(`The source${loose.length === 1 ? '' : 's'} ${loose.join(', ')} ${loose.length === 1 ? "isn't" : "aren't"} tied to ground, so ${loose.length === 1 ? 'its' : 'their'} voltage is not known.`);
+  if (dc.length && zero.length === 0) flags.push('The schematic has no ground symbol. Set the supply voltages on the next screen.');
+  else if (loose.length) flags.push(`The source${loose.length === 1 ? '' : 's'} ${loose.join(', ')} ${loose.length === 1 ? "isn't" : "aren't"} tied to ground. Set ${loose.length === 1 ? 'its' : 'their'} voltage on the next screen.`);
   if (clash.length) flags.push(`The source${clash.length === 1 ? '' : 's'} ${clash.join(', ')} ${clash.length === 1 ? 'disagrees' : 'disagree'} with another source on the same wires. Check the supplies.`);
 
   const supplies: ReadSupply[] = [];
@@ -651,7 +651,7 @@ export function readKicad(text: string, title: string, catalog: Catalog = NO_CAT
     const fromSource = volts.get(r);
     const fromName = name ? voltsInName(name) : undefined;
     if (fromSource !== undefined && fromName !== undefined && Math.abs(fromSource - fromName) > 1e-9) {
-      flags.push(`The supply ${name} is ${fromSource} V from the sources in the file, not ${fromName} V as its name says. Check the supplies.`);
+      flags.push(`The supply ${name} is ${fromSource} V in the file, not ${fromName} V. Check the supplies.`);
     }
     const v = fromSource ?? fromName;
     if (v === undefined) {
@@ -674,7 +674,7 @@ export function readKicad(text: string, title: string, catalog: Catalog = NO_CAT
   }
   if (noVolts.length) {
     const one = noVolts.length === 1;
-    flags.push(`The file doesn't say what voltage ${noVolts.join(', ')} ${one ? 'is' : 'are'}, so ${one ? 'it is' : 'they are'} shown as an open end. Connect ${one ? 'it' : 'them'} to a supply on the next screen.`);
+    flags.push(`The file doesn't say what voltage ${noVolts.join(', ')} ${one ? 'is' : 'are'}. Connect ${one ? 'it' : 'them'} to a supply on the next screen.`);
   }
 
   // Parts. The units of one chip (U1A, U1B) share a reference and become one part.
@@ -830,7 +830,7 @@ export function readKicad(text: string, title: string, catalog: Catalog = NO_CAT
     }
     for (const e of ends) addPin(netOf(key(e.at)), e.pin);
   }
-  if (renamed.size) notes.push(`Names in the file were read as the parts they stand for: ${[...renamed].join(', ')}.`);
+  if (renamed.size) notes.push(`Read by their names in the file: ${[...renamed].join(', ')}.`);
   if (connectors.length) notes.push(`The pins of the connector${connectors.length === 1 ? '' : 's'} ${connectors.join(', ')} are shown as open ends.`);
 
   for (const s of signals) {

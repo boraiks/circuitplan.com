@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD4076BE",
   "printedAs": ["4076", "CD4076", "CD4076B", "4076B", "HEF4076", "HEF4076B", "MC14076", "MC14076B", "HCF4076"],
-  "note": "M and N (pins 1, 2) must both be low for the Q outputs to drive, and G1 and G2 (pins 9, 10) both low for the clock to load the DATA inputs.",
+  "note": "M and N (pins 1, 2) must be low for the Q outputs to drive. G1 and G2 (pins 9, 10) must be low for the clock to load the DATA inputs.",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
     { "number": 1, "name": "M", "type": "input" },

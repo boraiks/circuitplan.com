@@ -5,7 +5,7 @@
   "manufacturer": "STMicroelectronics",
   "partNumber": "LD1117V33",
   "printedAs": ["LD1117V33C", "LD1117-3.3"],
-  "note": "Its legs are not in the 7805 order: GND, OUT, IN from the left, and the metal tab is joined to OUT.",
+  "note": "Its legs are not in the 7805 order, and its tab is joined to OUT.",
   "family": "regulator",
   "outputVolts": 3.3,
   "package": { "type": "TO-220", "pins": 3 },

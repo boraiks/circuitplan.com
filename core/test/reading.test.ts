@@ -35,7 +35,7 @@ test('a chip printed without a part number is named by its pins when their names
   });
   const named = checkReading(driver([['HO', 7], ['HIN', 10], ['LIN', 12], ['SD', 11], ['VCC', 3], ['COM', 2]]), catalog);
   assert.equal(named.circuit.parts.find((p) => p.ref === 'U1')?.part, 'IR2110PBF');
-  assert.ok(named.notes.some((n) => n.includes('named and numbered as on the IR2110PBF')));
+  assert.ok(named.notes.some((n) => n.includes('so it is built with the IR2110PBF')));
   // Too few to tell, or a name on a number the chip has under another name: no chip is guessed.
   assert.equal(checkReading(driver([['HO', 7], ['HIN', 10], ['LIN', 12]]), catalog).circuit.parts.find((p) => p.ref === 'U1')?.part, undefined);
   assert.equal(checkReading(driver([['HO', 7], ['HIN', 10], ['LIN', 12], ['SD', 11], ['VCC', 4]]), catalog).circuit.parts.find((p) => p.ref === 'U1')?.part, undefined);
@@ -165,9 +165,9 @@ test("a regulator's legs labelled by what they do are its pins: U+ comes in, +1,
   const left = checkReading(box(['U+', '', 'OV']), catalog);
   assert.deepEqual(connectivity(left.circuit), ['C1.1 U1.INPUT', 'R1.1 U1.OUTPUT', 'R1.2 R2.1 U1.ADJUST']);
   assert.deepEqual(left.circuit.doubts?.map((d) => d.note), [
-    'This pin is labelled U+ on the schematic; it was taken for INPUT, pin 3 of the LM317KCS.',
-    'This wire to U1 has no pin number or label; it was taken for OUTPUT, pin 2 of the LM317KCS.',
-    'This pin is labelled OV on the schematic; it was taken for ADJUST, pin 1 of the LM317KCS.',
+    'This pin is labelled U+ on the schematic. It was taken for INPUT, pin 3 of the LM317KCS.',
+    'This wire to U1 has no pin number or label. It was taken for OUTPUT, pin 2 of the LM317KCS.',
+    'This pin is labelled OV on the schematic. It was taken for ADJUST, pin 1 of the LM317KCS.',
   ]);
   // The input drawn on the right of the box: nothing is taken from its label, and what can't be told is left out.
   const right = checkReading(box(['U+', 'X', '0V'], { right: ['U+'], left: ['X'] }), catalog);
@@ -440,7 +440,7 @@ test('a box with a name but no part number and no wires is left out', () => {
   );
   // A chip with a part number stays, wires or not: it is asked about.
   assert.deepEqual(circuit.parts.map((p) => p.ref), ['U2', 'C1', 'R1']);
-  assert.ok(notes.includes("U1 (音楽プレーヤー) has no wires and isn't a part for the breadboard, so it was left out."), notes.join(' | '));
+  assert.ok(notes.includes("U1 (音楽プレーヤー) has no wires, so it was left out."), notes.join(' | '));
 });
 
 // Two lines that cross: R1 to R2 along one, R3 to R4 and R5 along the other.
@@ -541,7 +541,7 @@ test('an 8:1 MUX with no part number is built with the 74151, and the student is
     const { circuit, notes } = checkReading(selector([{ pins: [{ ref: 'R1' }, { ref: 'U1', label: 'I3' }] }], printed), catalog);
     assert.equal(circuit.parts.find((p) => p.ref === 'U1')!.part, 'SN74LS151N', printed);
     assert.deepEqual(connectivity(circuit), ['R1.1 U1.D3']);
-    assert.ok(notes.includes(`U1 is marked "${printed}" with no part number, so it is built with the SN74LS151N, the usual 8 to 1 data selector. If yours is another chip, change it.`), notes.join(' | '));
+    assert.ok(notes.includes(`U1 is marked "${printed}" with no part number, so it is built with the SN74LS151N. Change it if yours is another.`), notes.join(' | '));
   }
   const other = checkReading(selector([{ pins: [{ ref: 'R1' }, { ref: 'U1', label: 'I3' }] }], '4:1 MUX'), catalog);
   assert.equal(other.circuit.parts.find((p) => p.ref === 'U1')!.part, '4:1 MUX');
@@ -554,7 +554,7 @@ test('a supply marked 1 on a logic drawing is logic high: the chips get 5 V', ()
   ];
   const { circuit, notes } = checkReading(selector(power, '74151', [{ label: 'VCC', volts: 1 }, { label: 'GND', volts: 0 }]), catalog);
   assert.deepEqual(circuit.supplies, [{ net: 'VCC', volts: 5 }, { net: 'GND', volts: 0 }]);
-  assert.ok(notes.includes('VCC was read as 1 V, but on a logic drawing a 1 means high, not 1 V. SN74LS151N runs on 5 V, so VCC is +5 V. Check it.'), notes.join(' | '));
+  assert.ok(notes.includes('VCC was read as 1 V, but a 1 means high here. Check it as +5 V, which SN74LS151N runs on.'), notes.join(' | '));
   // A 555 is not a logic chip: 1 V stays what was read, and the checks say it is too little.
   const timer = tiny([{ label: 'VCC', pins: [{ ref: 'U1', number: 8 }, { ref: 'R1' }] }]);
   timer.supplies = [{ label: 'VCC', volts: 1 }];
@@ -566,11 +566,11 @@ test("a chip drawn as a box gets the power pins the drawing leaves out, from the
   const inputs: Reading['nets'] = [{ label: 'VCC', pins: [{ ref: 'U1', label: 'I2' }, { ref: 'R1' }] }, { label: 'GND', pins: [{ ref: 'U1', label: 'I7' }] }];
   const none = checkReading(selector(inputs, '74151', supplies), catalog);
   assert.deepEqual(connectivity(none.circuit), ['R1.1 U1.D2 U1.VCC', 'U1.D7 U1.GND']);
-  assert.ok(none.notes.includes("The power pins of U1 aren't drawn: pin 16 (VCC) goes to +5 V and pin 8 (GND) to ground."), none.notes.join(' | '));
+  assert.ok(none.notes.includes("The power pins of U1 aren't drawn, so pin 16 (VCC) goes to +5 V and pin 8 (GND) to ground."), none.notes.join(' | '));
 
   const half = checkReading(selector([{ label: 'VCC', pins: [{ ref: 'U1', number: 16 }, { ref: 'R1' }] }, inputs[1]], '74151', supplies), catalog);
   assert.deepEqual(connectivity(half.circuit), ['R1.1 U1.VCC', 'U1.D7 U1.GND']);
-  assert.ok(half.notes.includes("The power pin of U1 isn't drawn: pin 8 (GND) goes to ground."), half.notes.join(' | '));
+  assert.ok(half.notes.includes("The power pin of U1 isn't drawn, so pin 8 (GND) goes to ground."), half.notes.join(' | '));
 
   // With no supply drawn there is nothing to join them to.
   assert.deepEqual(connectivity(checkReading(selector([{ pins: [{ ref: 'U1', label: 'I2' }, { ref: 'R1' }] }]), catalog).circuit), ['R1.1 U1.D2']);
@@ -773,7 +773,7 @@ test('a display whose wires all go to ends no 7-segment display has is an instru
     );
   const { circuit, notes } = counter(['CLK', 'RST']);
   assert.ok(!circuit.parts.some((p) => p.ref === 'U2'));
-  assert.ok(notes.includes('U2 is drawn as a display, but its wires go to CLK and RST, which no 7-segment display has. It looks like a counter or meter drawn on the circuit, so it was left out. Add it if it is a part you build.'), notes.join(' | '));
+  assert.ok(notes.includes('U2 looks like a counter or a meter, with CLK and RST, so it was left out. Add it if you build it.'), notes.join(' | '));
   // One wire to a segment, and it is a display.
   assert.ok(counter(['a', 'COM']).circuit.parts.some((p) => p.ref === 'U2'));
 });

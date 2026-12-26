@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD4555BE",
   "printedAs": ["4555", "CD4555", "CD4555B", "4555B", "HEF4555", "HEF4555B", "MC14555", "MC14555B", "HCF4555"],
-  "note": "The selected output goes high and the others stay low while E' is low; the CD4556B has the same pins but the opposite outputs.",
+  "note": "While E' is low, the selected output goes high and the others stay low. The CD4556B has the same pins and the opposite outputs.",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
     { "number": 1, "name": "1E'", "type": "input", "unit": 1 },

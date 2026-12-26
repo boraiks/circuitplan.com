@@ -129,7 +129,7 @@ test('an LED that can never light on an output or a transistor is said to be the
   const pin = (nets: Record<string, string>) => circuit({}, ['U1 ic ARDUINO-UNO', 'R1 resistor 330', 'D1 led red'], { ...nets });
   // From D13 through the resistor into the cathode, the anode on ground.
   assert.deepEqual(said(pin({ D13: 'U1.D13 R1.1', L: 'R1.2 D1.K', GND: 'D1.A U1.GND' }), 'LED_REVERSED'), [
-    'warning: D1 looks the wrong way round: its anode leads to 0 V. Turn it.',
+    'warning: D1 looks the wrong way round, as its anode leads to 0 V. Turn it.',
   ]);
   // Sinking from 5 V into the pin is right; with the LED turned round it never lights.
   silent(pin({ V: 'U1.5V R1.1', L: 'R1.2 D1.A', D13: 'D1.K U1.D13', GND: 'U1.GND' }), 'LED_REVERSED');
@@ -139,7 +139,7 @@ test('an LED that can never light on an output or a transistor is said to be the
     circuit({ VCC: 5, GND: 0 }, ['Q1 ic BC547', 'R1 resistor 330', 'R2 resistor 10k', 'D1 led red'], { VCC: 'R1.1', L: `R1.2 D1.${a}`, C: `D1.${k} Q1.C`, B: 'R2.2 Q1.B', GND: 'Q1.E' }, { terminals: [{ name: 'IN', pin: 'R2.1' }] });
   silent(collector('A', 'K'), 'LED_REVERSED');
   assert.deepEqual(said(collector('K', 'A'), 'LED_REVERSED'), [
-    'warning: D1 looks the wrong way round: its cathode leads to +5 V. Turn it.',
+    'warning: D1 looks the wrong way round, as its cathode leads to +5 V. Turn it.',
   ]);
   // An op-amp on two supplies drives its output below ground too, so either way round lights.
   const amp = circuit({ VP: 12, VM: -12, GND: 0 }, ['U1 ic UA741CP', 'R1 resistor 1k', 'D1 led red'], { VP: 'U1.VCC+', VM: 'U1.VCC-', GND: 'U1.IN+ D1.A', O: 'U1.OUT U1.IN- R1.1', L: 'R1.2 D1.K' });
@@ -150,7 +150,7 @@ test('an electrolytic the wrong way round on a 555 timing pin', () => {
   const base = { VCC: 'U1.VCC U1.RESET R1.1', DISCH: 'R1.2 R2.1 U1.DISCH' };
   const turned = circuit({ VCC: 9, GND: 0 }, ['U1 ic NE555P', 'R1 resistor 1k', 'R2 resistor 47k', 'C1 capacitor-polarized 10u'], { ...base, TIMING: 'R2.2 U1.THRES U1.TRIG C1.-', GND: 'U1.GND C1.+' });
   assert.deepEqual(said(turned, 'CAP_REVERSED'), [
-    'warning: C1 looks the wrong way round: its plus leg leads to 0 V. Turn it.',
+    'warning: C1 looks the wrong way round, as its plus leg leads to 0 V. Turn it.',
   ]);
   silent(astable([], {}), 'CAP_REVERSED');
   // On the control pin, plus at the pin, and one across the supply.

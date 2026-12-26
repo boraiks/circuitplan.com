@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD4052BE",
   "printedAs": ["4052", "CD4052", "CD4052B", "4052B", "HEF4052", "HEF4052B", "MC14052", "MC14052B", "HCF4052"],
-  "note": "Wire VEE (pin 7) to VSS (pin 8) when the signals stay between ground and VDD; it needs a negative supply only for signals below ground.",
+  "note": "Wire VEE (pin 7) to VSS (pin 8) unless the signals go below ground. Those need a negative supply at VEE.",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
     { "number": 1, "name": "Y CH 0 IN/OUT", "type": "input-output" },

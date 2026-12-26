@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD4086BE",
   "printedAs": ["4086", "CD4086", "CD4086B", "4086B"],
-  "note": "For a plain 4-wide AND-OR-INVERT gate, wire INHIBIT/EXP' (pin 10) to VSS and ENABLE/EXP (pin 11) to VDD.",
+  "note": "For a plain AND-OR-INVERT gate, wire INHIBIT/EXP' (pin 10) to VSS. Wire ENABLE/EXP (pin 11) to VDD.",
   "package": { "type": "DIP", "pins": 14 },
   "pins": [
     { "number": 1, "name": "A", "type": "input" },

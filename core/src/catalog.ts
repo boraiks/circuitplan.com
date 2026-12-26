@@ -71,16 +71,17 @@ export const drawnAs = (gate: Inside): Gate => (gate === 'comparator' || gate ==
 // What a signal pin of a controller can do, as far as two readings of its documents agree. `digital` is in
 // and out, with a pull-up inside that a program can turn on; `digital-in` in alone, without one.
 // `analog-no-wifi` reads a changing voltage only while Wi-Fi is off. The others are what they are called:
-// data and clock of I2C, and the two wires of a serial link.
-export const PIN_CAN = ['digital', 'digital-in', 'analog', 'analog-no-wifi', 'pwm', 'interrupt', 'sda', 'scl', 'rx', 'tx'] as const;
+// data and clock of I2C, the two wires of a serial link, and the three wires of SPI.
+export const PIN_CAN = ['digital', 'digital-in', 'analog', 'analog-no-wifi', 'pwm', 'interrupt', 'sda', 'scl', 'rx', 'tx', 'sck', 'mosi', 'miso'] as const;
 export type PinCan = (typeof PIN_CAN)[number];
 // Why a pin of a controller is never handed out: it is the USB link that uploads the program, it can keep the
 // board from starting, it is its flash memory's, its documents disagree on it, or it is another pin again.
 export const PIN_AVOID = ['usb-serial', 'boot', 'flash', 'disputed', 'twin'] as const;
 export type PinAvoid = (typeof PIN_AVOID)[number];
 // What a signal pin of a module needs of the board's pin it goes to, from the board's side: `digital` is in
-// and out on one wire, `rx` a pin that receives and `tx` one that sends. SDA and SCL have `i2c` instead.
-export const PIN_NEEDS = ['digital-in', 'digital-out', 'digital', 'analog', 'pwm', 'servo', 'rx', 'tx'] as const;
+// and out on one wire, `rx` a pin that receives and `tx` one that sends, `sck`, `mosi` and `miso` the wires of
+// SPI. SDA and SCL have `i2c` instead.
+export const PIN_NEEDS = ['digital-in', 'digital-out', 'digital', 'analog', 'pwm', 'servo', 'rx', 'tx', 'sck', 'mosi', 'miso'] as const;
 export type PinNeed = (typeof PIN_NEEDS)[number];
 
 export interface CatalogPin {
@@ -238,7 +239,13 @@ export interface CatalogModule {
   feed?: number;
   // Every address its boards can have on those wires, where two readings give the same.
   addresses?: string[];
+  // The most it draws from the board, where a guide gives more than 30 mA: a servo on its 5 V pin leaves little.
+  milliamps?: number;
 }
+
+// What a module counts as where its entry gives no current: the most a guide gives for one of those (an HC-05 that
+// looks for a phone, 30 mA; a buzzer 25, an HC-SR04 20).
+export const SMALL_LOAD = 30;
 
 // What a controller gives a circuit put together from modules (connect.ts). Every `from` names documents here.
 export interface BoardConnect {
@@ -253,8 +260,11 @@ export interface BoardConnect {
   // Serial links besides USB: made by software on any digital pin, by the chip on any pin, or on the pins that
   // say so. `most`: how many work at once.
   serial: { how: 'software' | 'any' | 'pins'; most: number; from: string[] };
-  // What a servo's signal needs, and the pins whose PWM stops once a program has a servo.
-  servo: { on: 'digital' | 'pwm'; stopsPwm?: string[]; from: string[] };
+  // Its SPI pins, those its software takes unless told otherwise. Left out where no module goes there.
+  spi?: { sck: string; mosi: string; miso: string; from: string[] };
+  // What a servo's signal needs, and the pins whose PWM stops once a program has a servo. `feedsOne`: where two
+  // publishers or more, in both readings, let one micro servo run from this board's 5 V pin.
+  servo: { on: 'digital' | 'pwm'; stopsPwm?: string[]; from: string[]; feedsOne?: string[] };
 }
 
 export interface CatalogSource {
@@ -455,8 +465,7 @@ export function pinSaid(e: CatalogEntry, p: CatalogPin, picked?: string): string
 // A motor with two wires that are alike, and one with a plug: they go on a driver, not on the board.
 export const isMotor = (e: CatalogEntry): boolean => e.module?.wires === 'alike';
 export const isStepper = (e: CatalogEntry): boolean => !!e.module && e.pins.some((p) => p.end === 'plug');
-// Whether Connect can pick the pins of a module. Not where its signals need what no board's entry says yet, such
-// as the pins of SPI an RFID reader goes to.
+// Whether Connect can pick the pins of a module. Not where its signals need what no board's entry says yet.
 export const canWire = (e: CatalogEntry): boolean => !!e.module && (!!e.module.connect?.length || isMotor(e) || isStepper(e));
 
 export const rangeSaid = ({ min, max }: { min?: number; max: number }): string => (min === undefined ? `${max} V or less` : min === max ? `${max} V` : `${min} to ${max} V`);
@@ -635,7 +644,7 @@ function checkBoard(id: string, e: CatalogEntry): void {
     const has = (...of: PinCan[]) => of.some((c) => p.can!.includes(c));
     if (has('digital') && has('digital-in')) fail(id, `pin ${p.name} is in and out, or in alone`);
     // An input has no way to send.
-    if (p.type === 'input' ? has('digital', 'pwm', 'sda', 'scl', 'tx') : p.type !== 'input-output') fail(id, `pin ${p.name} can't do that: it is ${p.type === 'input' ? 'an input' : 'no signal pin'}`);
+    if (p.type === 'input' ? has('digital', 'pwm', 'sda', 'scl', 'tx', 'sck', 'mosi') : p.type !== 'input-output') fail(id, `pin ${p.name} can't do that: it is ${p.type === 'input' ? 'an input' : 'no signal pin'}`);
     if ((p.bus !== undefined && !has('sda', 'scl')) || (p.uart !== undefined && !has('rx', 'tx')) || (p.pwmOut !== undefined && !has('pwm'))) fail(id, `pin ${p.name} is on a bus it can't use`);
   }
   const can = (name: string, c: PinCan) => e.pins.some((p) => p.name === name && p.can?.includes(c) && !p.avoid);
@@ -648,12 +657,21 @@ function checkBoard(id: string, e: CatalogEntry): void {
   read(b.serial.from, 'how its serial links are made');
   if (!b.servo || (b.servo.on !== 'digital' && b.servo.on !== 'pwm') || (b.servo.stopsPwm && !b.servo.stopsPwm.every((name) => can(name, 'pwm')))) fail(id, 'what a servo needs of it is a digital or a PWM pin');
   read(b.servo.from, 'what a servo needs of it');
+  if (b.servo.feedsOne !== undefined) {
+    read(b.servo.feedsOne, 'that it feeds a servo');
+    if (!e.pins.some((p) => p.volts === 5)) fail(id, 'only a 5 V pin feeds a servo');
+    if (new Set(b.servo.feedsOne.map((x) => x.split(' ')[0])).size < 2) fail(id, 'that it feeds a servo needs two publishers');
+  }
+  if (b.spi) {
+    if (!(['sck', 'mosi', 'miso'] as const).every((c) => can(b.spi![c], c))) fail(id, 'its SPI pins are pins that can be those');
+    read(b.spi.from, 'which its SPI pins are');
+  }
 }
 
 // What each signal of a module needs, and which of them make it useful.
 function checkNeeds(id: string, e: CatalogEntry): void {
   const m = e.module!;
-  const fits: Record<string, readonly PinNeed[]> = { input: ['digital-out', 'digital', 'pwm', 'servo', 'tx'], output: ['digital-in', 'digital', 'analog', 'rx'], 'input-output': ['digital'] };
+  const fits: Record<string, readonly PinNeed[]> = { input: ['digital-out', 'digital', 'pwm', 'servo', 'tx', 'sck', 'mosi'], output: ['digital-in', 'digital', 'analog', 'rx', 'miso'], 'input-output': ['digital'] };
   for (const p of e.pins) {
     if (p.needs !== undefined && (!PIN_NEEDS.includes(p.needs) || !fits[p.type]?.includes(p.needs) || p.i2c || (p.end && p.end !== 'female'))) fail(id, `pin ${p.name} can't need that of a board`);
     if (p.prefers !== undefined && (p.prefers !== 'interrupt' || p.needs !== 'digital-in')) fail(id, `pin ${p.name}: only a signal that is read prefers an interrupt pin`);
@@ -663,8 +681,12 @@ function checkNeeds(id: string, e: CatalogEntry): void {
   if ((m.connect || e.pins.some((p) => p.needs)) && !e.source.needsReference) fail(id, 'what its signals need of a board needs needsReference');
   if ((!m.connect && e.pins.some((p) => p.needs)) || (m.connect && !(Array.isArray(m.connect) && m.connect.every((set) => Array.isArray(set) && set.length && new Set(set).size === set.length && set.every((name) => signals.some((p) => p.name === name)))))) fail(id, 'the signals that make a module useful are signals of it that say what they need');
   if (m.feed !== undefined && !(m.feed > 0 && (!e.limits?.supplyVolts || (m.feed >= (e.limits.supplyVolts.min ?? 0) && m.feed <= e.limits.supplyVolts.max)))) fail(id, 'the supply it gets is one it takes');
+  if (m.milliamps !== undefined && !(m.milliamps > SMALL_LOAD)) fail(id, `what it draws is given above ${SMALL_LOAD} mA`);
   if (m.addresses !== undefined && !(Array.isArray(m.addresses) && m.addresses.length && m.addresses.every((a) => /^0x[0-9A-F]{2}$/.test(a)) && e.pins.some((p) => p.i2c))) fail(id, 'an address is written as 0x3C, and only of a module with a data and a clock pin');
 }
+
+// A module's pins have no numbers in its file: they get them here, in the order they are listed.
+const counted = (e: CatalogEntry): CatalogEntry => ({ ...e, pins: e.pins.map((p, i) => ({ ...p, number: i + 1 })) });
 
 // Checks one entry's shape. Throws on the first problem: a half-valid pinout is worse than none.
 export function checkEntry(raw: unknown): CatalogEntry {
@@ -673,7 +695,7 @@ export function checkEntry(raw: unknown): CatalogEntry {
   if (e?.module && Array.isArray(e.pins)) {
     // One that was checked before has them already.
     if (e.pins.some((p, i) => p.number !== undefined && p.number !== i + 1)) fail(id, "a module's pins have labels, not numbers");
-    e = { ...e, pins: e.pins.map((p, i) => ({ ...p, number: i + 1 })) };
+    e = counted(e);
   }
 
   if (e.kind !== 'ic') fail(id, `unsupported kind "${String(e.kind)}"`);
@@ -785,20 +807,26 @@ export interface Catalog extends PinCatalog {
   entries(): CatalogEntry[];
   // Entries that are well-formed but don't have enough independent reviews yet.
   awaitingReview(): string[];
+  // Those too: every well-formed entry there is.
+  every(): CatalogEntry[];
 }
 
 // minReviews is how many separate readings of the datasheet a part needs before the app may
 // use it. A reading by AI counts, but the app never calls it a person. For a module it is the photos of
 // its boards and its guides that are read.
+const taken = (e: CatalogEntry): CatalogEntry => spotted(e.module ? counted(e) : e);
 const readEnough = (e: CatalogEntry, least: number): boolean => readings(e) >= least;
-export function createCatalog(rawEntries: unknown[], options: { minReviews: number; blankPins?: boolean }): Catalog {
+// `checked`: the entries passed these same checks when the site was built (server/catalog-files.ts), so a
+// visitor's browser doesn't go through all of them again before anything shows.
+export function createCatalog(rawEntries: unknown[], options: { minReviews: number; blankPins?: boolean; checked?: boolean }): Catalog {
   const all = new Map<string, CatalogEntry>();
   const printed = new Map<string, string>();
   for (const raw of rawEntries) {
-    const entry = checkEntry(raw);
+    const entry = options.checked ? taken(raw as CatalogEntry) : checkEntry(raw);
     if (entry.module?.blank && !(options.blankPins ?? SHOW_BLANK_PINS)) continue;
     if (all.has(entry.id)) throw new CatalogError(`Catalog entry ${entry.id} is defined twice`);
     all.set(entry.id, entry);
+    if (options.checked) continue;
     // One printed name must never mean two chips.
     for (const name of new Set([entry.id, entry.partNumber, ...(entry.printedAs ?? [])])) {
       const key = name.toUpperCase();
@@ -823,5 +851,6 @@ export function createCatalog(rawEntries: unknown[], options: { minReviews: numb
     entries: () => [...all.values()].filter((e) => usable(e)),
     pins: (id) => entry(id)?.pins.filter((p) => p.type !== 'nc').map((p) => p.name),
     awaitingReview: () => [...all.values()].filter((e) => !readEnough(e, options.minReviews)).map((e) => e.id),
+    every: () => [...all.values()],
   };
 }

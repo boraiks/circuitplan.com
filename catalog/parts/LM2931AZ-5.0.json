@@ -5,7 +5,7 @@
   "manufacturer": "onsemi",
   "partNumber": "LM2931AZ-5.0",
   "printedAs": ["LM2931AZ-5.0G"],
-  "note": "It needs at least 10 µF (22 µF is best) from OUT to GND or its output can oscillate, and the TO-220 LM2931 has IN and OUT the other way round.",
+  "note": "It needs at least 10 µF from OUT to GND, and 22 µF is best. The TO-220 LM2931 has IN and OUT the other way round.",
   "family": "regulator",
   "outputVolts": 5,
   "package": { "type": "TO-92", "pins": 3 },

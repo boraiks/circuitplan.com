@@ -8,13 +8,10 @@
   "note": "It is not a safety alarm.",
   "family": "module",
   "module": {
+    "milliamps": 190,
     "does": "Senses smoke and gas that can burn.",
     "words": "lpg flammable air leak detector heater mq2",
-    "tell": [
-      "The labels are on the underside.",
-      "The metal can gets hot: do not touch it.",
-      "Its first warm-up can take up to 48 hours."
-    ],
+    "tell": ["Do not touch the metal can, as it gets hot.", "The labels are on the underside.", "Its first warm-up can take up to 48 hours."],
     "facts": "web-guide",
     "others": true,
     "look": "Look on the underside.",

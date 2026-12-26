@@ -111,7 +111,7 @@ const RAIL_ABOVE_GROUND = /^(?:\+.+|V\+|VS\+?|U\+|U(?:CC|B)\+?|V(?:CC|DD|BAT|IN|
 
 export const DOUBT_UNSURE = "The reading wasn't sure about this wire.";
 export const DOUBT_TWO_WIRES = 'The reading put this pin on two different wires.';
-export const DOUBT_CROSSING = "The reading couldn't tell whether these two lines are joined. Keep it if they meet at a dot or a T; remove it if one only crosses the other.";
+export const DOUBT_CROSSING = 'Keep it if these two lines meet at a dot or a T. Remove it if one only crosses the other.';
 
 const KINDS = new Set<PartKind>(PART_KINDS);
 const POLARIZED = new Set<PartKind>(['capacitor-polarized', 'led', 'diode', 'zener', 'photodiode', 'phototransistor', 'microphone', 'battery']);
@@ -161,8 +161,8 @@ function powerPin(entry: CatalogEntry, label: string): CatalogPin | undefined {
 function chipPin(ref: string, entry: CatalogEntry, number: number | undefined, label: string): PinPlan {
   if (number !== undefined && !entry.module) {
     const pin = entry.pins.find((p) => p.number === number);
-    if (!pin) return { problem: `${ref} has no pin ${number}; a wire to it was left out.` };
-    if (pin.type === 'nc') return { problem: `Pin ${number} of ${ref} is not connected inside the chip; a wire to it was left out.` };
+    if (!pin) return { problem: `${ref} has no pin ${number}, so a wire to it was left out.` };
+    if (pin.type === 'nc') return { problem: `Pin ${number} of ${ref} is not connected inside the chip, so a wire to it was left out.` };
     const another = (p: CatalogPin) => p !== pin && p.type !== 'nc' && (labelAgrees(label, p) || shortFor(label, p.name));
     if (label && !labelAgrees(label, pin) && entry.pins.some(another)) {
       return { pin: pin.name, doubt: `Pin ${number} is labelled ${label} on the schematic, but pin ${number} of the ${entry.id} is ${pin.name}.` };
@@ -184,10 +184,10 @@ function chipPin(ref: string, entry: CatalogEntry, number: number | undefined, l
     const other = pins.filter((p) => otherName(label, p) && !(entry.module && p.name === 'G'));
     if (other.length === 1 && entry.family) return { pin: other[0].name };
     const short = other.length ? other : pins.filter((p) => shortFor(label, p.name));
-    if (short.length === 1) return { pin: short[0].name, doubt: `This pin is labelled ${label} on the schematic; it was taken for ${entry.module ? short[0].name : `${short[0].name}, pin ${short[0].number}`} of the ${entry.id}.` };
-    return { problem: `Couldn't tell which pin of ${ref} "${label}" is; a wire to it was left out.` };
+    if (short.length === 1) return { pin: short[0].name, doubt: `This pin is labelled ${label} on the schematic. It was taken for ${entry.module ? short[0].name : `${short[0].name}, pin ${short[0].number}`} of the ${entry.id}.` };
+    return { problem: `Couldn't tell which pin of ${ref} "${label}" is, so a wire to it was left out.` };
   }
-  return { problem: `A wire to ${ref} had no pin number or label; it was left out.` };
+  return { problem: `A wire to ${ref} had no pin number or label, so it was left out.` };
 }
 
 // What labels that name no pin of a regulator say about its legs: a voltage is what a leg puts out,
@@ -327,7 +327,7 @@ function offBoard<T extends { parts: unknown[]; nets: unknown[]; supplies: unkno
     return mine.length && mine.every((e) => typeof e.number !== 'number') && labels.every((l) => l && !DISPLAY_END.test(normCode(l))) ? [{ ref: normRef(p.ref), labels }] : [];
   });
   for (const { ref, labels } of meters) {
-    note(`${ref} is drawn as a display, but its wires go to ${listed(labels)}, which no 7-segment display has. It looks like a counter or meter drawn on the circuit, so it was left out. Add it if it is a part you build.`);
+    note(`${ref} looks like a counter or a meter, with ${listed(labels)}, so it was left out. Add it if you build it.`);
   }
   if (meters.length) {
     const gone = new Set(meters.map((m) => m.ref));
@@ -347,7 +347,7 @@ function offBoard<T extends { parts: unknown[]; nets: unknown[]; supplies: unkno
   });
   if (named.length) {
     const one = named.length === 1;
-    note(`${listed(named.map((d) => `${d.ref} (${d.name})`))} ${one ? 'has' : 'have'} no wires and ${one ? "isn't a part" : "aren't parts"} for the breadboard, so ${one ? 'it was' : 'they were'} left out.`);
+    note(`${listed(named.map((d) => `${d.ref} (${d.name})`))} ${one ? 'has' : 'have'} no wires, so ${one ? 'it was' : 'they were'} left out.`);
     const gone = new Set(named.map((d) => d.ref));
     raw = { ...raw, parts: raw.parts.filter((p) => !isObject(p) || !gone.has(normRef(p.ref))) };
   }
@@ -451,7 +451,7 @@ function logicHigh<T extends { parts: unknown[]; supplies: unknown[] }>(raw: T, 
     const name = isObject(s) ? normNet(text(s.label)) : '';
     if (!isObject(s) || s.volts !== 1 || !name) return s;
     const ids = [...chips].map((e) => e.id);
-    flag(`${name} was read as 1 V, but on a logic drawing a 1 means high, not 1 V. ${listed(ids)} ${ids.length === 1 ? 'runs' : 'run'} on 5 V, so ${name} is +5 V. Check it.`);
+    flag(`${name} was read as 1 V, but a 1 means high here. Check it as +5 V, which ${listed(ids)} ${ids.length === 1 ? 'runs' : 'run'} on.`);
     return { ...s, volts: 5 };
   });
   return { ...raw, supplies };
@@ -505,7 +505,7 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
       const prefix = ref.replace(/\d+$/, '') || 'X';
       let n = 1;
       while (read.has(`${prefix}${n}`)) n++;
-      flag(`Two parts were both read as ${ref}; the second one is now ${prefix}${n}.`);
+      flag(`Two parts were both read as ${ref}, so the second one is now ${prefix}${n}.`);
       ref = `${prefix}${n}`;
     }
     const part: WholePart = {
@@ -529,8 +529,8 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
       const byPins = found.entry || part.partNumber ? undefined : chipFromPins(ends, catalog);
       const entry = found.entry ?? usual ?? byPins;
       const widened = found.widened;
-      if (usual) flag(`${ref} is marked "${part.partNumber}" with no part number, so it is built with the ${usual.id}, the usual ${usual.description.toLowerCase()}. If yours is another chip, change it.`);
-      if (byPins) flag(`No part number was read for ${ref}, but its pins are named and numbered as on the ${byPins.id}, so it is built with that. If yours is another chip, change it.`);
+      if (usual) flag(`${ref} is marked "${part.partNumber}" with no part number, so it is built with the ${usual.id}. Change it if yours is another.`);
+      if (byPins) flag(`No part number was read for ${ref}, so it is built with the ${byPins.id}. Change it if yours is another.`);
       if (entry) {
         out.part = entry.id;
         entries.set(ref, entry);
@@ -539,8 +539,8 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
       } else {
         if (part.partNumber) out.part = part.partNumber;
         if (part.partNumber) unknown.set(part.partNumber, [...(unknown.get(part.partNumber) ?? []), ref]);
-        else if (regulatorBox([...new Set(ends.map((e) => e.label))])) flag(`No part number was read for ${ref}. Its legs are those of a voltage regulator, and each type has its own leg order, so pick the one you have.`);
-        else flag(`No part number was read for ${ref}, so it can't be built until you add one.`);
+        else if (regulatorBox([...new Set(ends.map((e) => e.label))])) flag(`No part number was read for ${ref}, a voltage regulator. Pick the one you have.`);
+        else flag(`No part number was read for ${ref}. Add one to build it.`);
       }
       if (part.unsure && part.partNumber) flag(`The part number of ${ref} was hard to read (read as ${part.partNumber}). Check it.`);
     } else {
@@ -565,10 +565,10 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
   }
   for (const { refs, printed, entry } of shownAs.values()) {
     const one = refs.length === 1;
-    notes.push(`${listed(refs)} ${one ? 'was' : 'were'} read as ${printed}; ${one ? 'it is' : 'they are'} shown as the ${entry.id} (${entry.package.type}-${entry.package.pins}) from our parts list.`);
+    notes.push(`${listed(refs)} ${one ? 'was' : 'were'} read as ${printed}, and ${one ? 'is' : 'are'} shown as the ${entry.id} from our parts list.`);
   }
   for (const [name, refs] of unknown) {
-    if (isUnnamed(name)) flag(`${listed(refs)} ${refs.length === 1 ? 'has' : 'have'} no part number on the schematic. Each type of ${name} has its own leg order, so pick the one you have.`);
+    if (isUnnamed(name)) flag(`${listed(refs)} ${refs.length === 1 ? 'has' : 'have'} no part number on the schematic. Pick the ${name} you have.`);
     else if (isGateName(name)) {
       const one = refs.length === 1;
       flag(`${listed(refs)} ${one ? `${/^[aeiou]/i.test(name) ? 'is an' : 'is a'} ${name}` : `are ${name}s`} with no part number on the schematic. Pick the chip you have to build ${one ? 'it' : 'them'}.`);
@@ -600,7 +600,7 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
       const ref = normRef(p.ref);
       const part = read.get(ref);
       if (!part) {
-        if (ref) flag(`A wire went to ${ref}, which wasn't read as a part; it was left out.`);
+        if (ref) flag(`A wire went to ${ref}, which wasn't read as a part, so it was left out.`);
         continue;
       }
       const number = typeof p.number === 'number' && Number.isInteger(p.number) ? p.number : undefined;
@@ -650,7 +650,7 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
         continue;
       }
       const what = u.label ? `This pin is labelled ${u.label} on the schematic` : `This wire to ${ref} has no pin number or label`;
-      const mark = plain ? undefined : `${what}; it was taken for ${entry.module ? pin.name : `${pin.name}, pin ${pin.number}`} of the ${entry.id}.`;
+      const mark = plain ? undefined : `${what}. It was taken for ${entry.module ? pin.name : `${pin.name}, pin ${pin.number}`} of the ${entry.id}.`;
       ends.push({ net: u.net, ref, pin: pin.name, unsure: u.unsure || !plain, mark });
     }
     if (plain && roles.size) {
@@ -697,7 +697,7 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
         if (e.net !== net) continue;
         e.pin = p.name;
         e.unsure = true;
-        e.mark = `Pin ${pin.number} of ${ref} is written twice on the schematic and pin ${p.number} nowhere, so the ${pin.number} on this wire was taken for pin ${p.number} (${p.name}).`;
+        e.mark = `Pin ${pin.number} of ${ref} is written twice on the schematic. This one was taken for pin ${p.number} (${p.name}).`;
       }
     }
   }
@@ -717,7 +717,7 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
     const unique = list.filter((e, i) => list.findIndex((o) => o.net === e.net) === i);
     for (const e of unique) e.pin = undefined;
     if (unique.length > 2) {
-      flag(`${ref} was read as connected in more than two places; check its wires.`);
+      flag(`${ref} was read as connected in more than two places. Check its wires.`);
     }
     // A marked leg is that leg, even if the same mark shows up on two wires: the nets
     // step below then joins those wires and doubts the join.
@@ -902,7 +902,7 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
       const { volts } = supplies.find((s) => s.net === net)!;
       return `${names.join(', ')} (${volts > 0 ? '+' : ''}${volts} V)`;
     });
-    notes.push(`Supplies with the same voltage are joined into one: ${list.join('; ')}.`);
+    notes.push(`Supplies with the same voltage are joined: ${list.join(', ')}.`);
   }
 
   // A chip drawn as a box whose power pins aren't drawn gets them, as a chip drawn gate by gate
@@ -924,7 +924,7 @@ export function checkReading(raw: unknown, catalog: Catalog, photo?: { width: nu
   }
   for (const [how, { refs, pins }] of powered) {
     const many = pins > 1 || refs.length > 1;
-    notes.push(`The power ${many ? 'pins' : 'pin'} of ${listed(refs)} ${many ? "aren't" : "isn't"} drawn: ${how}.`);
+    notes.push(`The power ${many ? 'pins' : 'pin'} of ${listed(refs)} ${many ? "aren't" : "isn't"} drawn, so ${how}.`);
   }
 
   // Names printed at wires (A, VIN, OUT): where the circuit meets switches, signals and meters.

@@ -5,7 +5,7 @@
   "manufacturer": "Renesas",
   "partNumber": "ICL7107CPLZ",
   "printedAs": ["ICL7107", "7107"],
-  "note": "The ICL7106 has the same pinout but drives an LCD from a single 9 V supply, and its pin 21 is the LCD backplane where the ICL7107 has ground, so the two cannot be swapped.",
+  "note": "It is no swap for the ICL7106, which drives an LCD from 9 V. Pin 21 is ground here and the LCD backplane there.",
   "package": { "type": "DIP", "pins": 40, "wide": true },
   "pins": [
     { "number": 1, "name": "V+", "type": "supply" },

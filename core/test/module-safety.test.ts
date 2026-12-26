@@ -74,7 +74,7 @@ test('a clock and a gyroscope: 3.3 V and 5 V are right, 9 V suits no guide, and 
   for (const [part, name] of [['DS3231', 'clock-arduino'], ['MPU-6050', 'gyro-arduino']]) {
     const nets = { G: 'U2.GND, U1.GND', SDA: 'U2.SDA, U1.A4', SCL: 'U2.SCL, U1.A5' };
     const at = (v: number) => found(circuit([UNO, ic('U2', part)], { V: 'U2.VCC', ...nets }, { V: v }));
-    assert.deepEqual([at(3.3), at(5), at(9), at(12)], [[], [], ['danger: U2 gets 9 V, more than any guide allows: give it 3.3 to 5 V.'], ['danger: U2 gets 12 V, more than any guide allows: give it 3.3 to 5 V.']], part);
+    assert.deepEqual([at(3.3), at(5), at(9), at(12)], [[], [], ['danger: U2 gets 9 V, more than any guide allows. Give it 3.3 to 5 V.'], ['danger: U2 gets 12 V, more than any guide allows. Give it 3.3 to 5 V.']], part);
     // Beside a 12 V motor supply, and beside the 5 V of the board.
     const open = circuit([UNO, ic('U2', part), ic('U3', 'HC-SR04')], { M: 'U1.VIN', FIVE: 'U1.5V, U3.VCC', ...nets, G: `${nets.G}, U3.GND` }, { M: 12 });
     const ask = askPower(open, catalog)!;
@@ -148,9 +148,9 @@ test('RXD and EN of a Bluetooth module on a 5 V supply, or on the output of a pa
   const both = circuit([UNO, ic('U2', 'HC-05')], { ...base, V: `${base.V}, U2.RXD, U2.EN` });
   assert.deepEqual(found(both), ['danger: U2 RXD and EN are on +5 V and take 3.3 V. Take them off that supply.']);
   const en = circuit([UNO, ic('U2', 'HC-05')], { ...base, E: 'U1.D8, U2.EN', R: 'U1.3V3, U2.RXD' });
-  assert.deepEqual(found(en), ['danger: U1 pin D8 gives 5 V and U2 EN takes 3.3 V: put a divider between them.']);
+  assert.deepEqual(found(en), ['danger: U1 pin D8 gives 5 V and U2 EN takes 3.3 V. Put a divider between them.']);
   const chip = circuit([UNO, ic('U2', 'HC-05'), { ref: 'U3', kind: 'ic', part: 'SN74HC04N' }], { ...base, V: `${base.V}, U3.VCC`, G: `${base.G}, U3.GND`, R: 'U3.1Y, U2.RXD', A: 'U1.D9, U3.1A' });
-  assert.ok(found(chip).includes('danger: U3 can send 5 V to U2 RXD, which takes 3.3 V: put a divider between.'), found(chip).join('\n'));
+  assert.ok(found(chip).includes('danger: U3 can send 5 V to U2 RXD, which takes 3.3 V. Put a divider between.'), found(chip).join('\n'));
   // The motor supply on an input of a driver.
   const c = loadFixture('motors-l298n-arduino');
   const vm: Circuit = { ...c, nets: c.nets.map((n) => (n.pins.includes('U2.IN1') ? { ...n, pins: ['U2.IN1'] } : n)).flatMap((n) => (n.pins.includes('U2.+12V') ? [{ ...n, pins: [...n.pins, 'U2.IN1'] }] : n.pins.join() === 'U2.IN1' ? [] : [n])) };
@@ -190,18 +190,18 @@ test('a data pin that goes both ways, or an input, does nothing on a pin that ca
 
 // --- the parts of 25 December ---
 
-test('an RFID reader: 5 V on its supply is a danger, and 5 V signals are told once, as guides disagree', () => {
+test('an RFID reader: 5 V on its supply is a danger, and so are 5 V signals, told once and with what to use', () => {
   const c = loadFixture('rfid-arduino');
-  const signals = 'warning: Guides disagree on 5 V signals at U2: a level shifter to 3.3 V is safest.';
+  const signals = 'danger: U2 takes 3.3 V signals and U1 sends 5 V. Use an ESP32 or a Pico.';
   assert.deepEqual([found(c), found(loadFixture('rfid-esp32'))], [[signals], []]);
   const five: Circuit = { ...c, nets: c.nets.map((n) => (n.name === '3V3' ? { ...n, pins: ['U1.5V', 'U2.3.3V'] } : n)) };
-  assert.deepEqual(found(five), ['danger: U2 gets 5 V, more than any guide allows: give it 3.3 V.', signals]);
+  assert.deepEqual(found(five), ['danger: U2 gets 5 V, more than any guide allows. Give it 3.3 V.', signals]);
 });
 
 test('an RGB LED needs a resistor for each colour, on a pin or on a supply', () => {
   const bare = (nets: Record<string, string>) => found(circuit([UNO, ic('U2', 'RGB-LED')], { G: 'U1.GND, U2.-', ...nets }));
-  assert.ok(bare({ R: 'U2.R, U1.D3', GR: 'U2.G, U1.D5', B: 'U2.B, U1.D6' }).includes('warning: Put a resistor on U2 R, G and B: some of these boards have none.'));
-  assert.ok(bare({ R: 'U2.R, U1.5V' }).includes('warning: Put a resistor on U2 R: some of these boards have none.'));
+  assert.ok(bare({ R: 'U2.R, U1.D3', GR: 'U2.G, U1.D5', B: 'U2.B, U1.D6' }).includes('warning: Put a resistor on U2 R, G and B, as some of these boards have none.'));
+  assert.ok(bare({ R: 'U2.R, U1.5V' }).includes('warning: Put a resistor on U2 R, as some of these boards have none.'));
   for (const name of ['rgb-led-arduino', 'rgb-led-esp32']) assert.deepEqual(found(loadFixture(name)), [], name);
 });
 
@@ -240,8 +240,8 @@ test('the modules with a pin that has no label: which they are, how that pin is 
     const c = loadFixture(name);
     const steps = buildSteps(c, catalog, placeCircuit(c, catalog));
     // Told once.
-    assert.equal(steps.flatMap((s) => s.notes ?? []).filter((n) => n === 'One pin has no label: it is the supply.').length, 1, id);
-    assert.equal(steps.find((s) => s.title === 'Wire U2 pin with no label')!.notes[0], 'The female end goes onto the pin with no label on U2.');
+    assert.equal(steps.flatMap((s) => s.notes ?? []).filter((n) => n === 'The pin with no label is the supply.').length, 1, id);
+    assert.equal(steps.find((s) => s.title === 'Wire U2 pin with no label')!.at[0], 'U2 pin with no label');
     assert.deepEqual(found({ ...c, nets: c.nets.filter((n) => !n.pins.includes('U2.VCC')) }), ['warning: U2 pin with no label has no wire. Join it to the supply.']);
     const [ask] = askLabels(giveLabels(c, 'U2'), catalog);
     assert.deepEqual(ask.sets, [{ id: 's-blank-minus', labels: 'S - and one blank' }]);
@@ -252,7 +252,7 @@ test('the modules with a pin that has no label: which they are, how that pin is 
 test('the pin with the symbol for ground is told by that', () => {
   const c = loadFixture('vibration-arduino');
   const steps = buildSteps(c, catalog, placeCircuit(c, catalog));
-  assert.equal(steps.find((s) => s.title === 'Wire U2 pin with the ground symbol')!.notes[0], 'The female end goes onto the pin with the ground symbol on U2.');
+  assert.equal(steps.find((s) => s.title === 'Wire U2 pin with the ground symbol')!.at[0], 'U2 pin with the ground symbol');
   assert.ok(steps.find((s) => s.checklist)!.checklist!.includes('On U2, VCC goes to + and the pin with the ground symbol to -.'));
   assert.ok(steps.at(-1)!.finish!.checks.some((x) => x.text === 'U2: VCC wire on +, the pin with the ground symbol on -.'));
 });
@@ -262,8 +262,8 @@ test('what Connect wires for each of these has none of these dangers, on any boa
     for (const e of modules.filter((x) => x.reviews.length > 1)) {
       const r = connect({ board, parts: [{ part: e.id, ref: 'X1' }], answers: { X1: asksLabels(e) ? { labels: e.module!.sets[0].id } : {} } }, catalog);
       const said = r.circuit.nets.length ? electricalChecks(r.circuit, catalog) : [];
-      // Guides that disagree on 3.3 V, for a signal or for an LCD, are all that is left to say.
-      assert.deepEqual(said.filter((x) => x.code !== 'MODULE_SIGNAL_LOW' && x.code !== 'MODULE_SUPPLY_LOW').map((x) => x.message), [], `${board} ${e.id}`);
+      // Guides that disagree on 3.3 V, for a signal or for an LCD, or on one servo at the 5 V pin, are all that is left to say.
+      assert.deepEqual(said.filter((x) => !(x.code === 'OWN_SUPPLY' && e.id === 'SG90') && x.code !== 'MODULE_SIGNAL_LOW' && x.code !== 'MODULE_SUPPLY_LOW').map((x) => x.message), [], `${board} ${e.id}`);
     }
   }
 });

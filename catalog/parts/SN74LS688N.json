@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "SN74LS688N",
   "printedAs": ["74688", "74LS688"],
-  "note": "Q0 to Q7 are inputs (the second 8-bit word), not outputs; the only output is P = Q' on pin 19, low when the two words match.",
+  "note": "Q0 to Q7 are inputs, the second 8-bit word. The only output is P = Q' (pin 19), low when the two words match.",
   "package": { "type": "DIP", "pins": 20 },
   "pins": [
     { "number": 1, "name": "G'", "type": "input" },

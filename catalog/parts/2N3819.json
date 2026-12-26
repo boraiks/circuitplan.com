@@ -4,7 +4,7 @@
   "description": "N-channel JFET",
   "manufacturer": "InterFET",
   "partNumber": "2N3819",
-  "note": "Other makers' 2N3819 may have the legs in a different order, so check the datasheet of the brand you have.",
+  "note": "Another maker's legs may be in another order, so check its datasheet.",
   "family": "jfet",
   "polarity": "n",
   "package": { "type": "TO-92", "pins": 3 },

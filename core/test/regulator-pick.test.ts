@@ -38,7 +38,7 @@ const legsOf = (c: { nets: { name: string; pins: string[] }[] }) => Object.fromE
 
 test('a box with the legs of a regulator and no part number is built with the one picked', () => {
   const { circuit, notes } = checkReading(drawn(['VI', 'VO', 'GND'], 9), catalog);
-  assert.ok(notes.some((n) => /No part number was read for U1\..*pick the one you have/.test(n)), notes.join('\n'));
+  assert.ok(notes.some((n) => /^No part number was read for U1, a voltage regulator\. Pick the one you have\.$/.test(n)), notes.join('\n'));
   const [m, ...rest] = missingChips(circuit, catalog);
   assert.equal(rest.length, 0);
   assert.equal(m.regulator, true);

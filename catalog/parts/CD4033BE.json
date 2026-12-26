@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "CD4033BE",
   "printedAs": ["4033", "CD4033", "CD4033B", "4033B", "HEF4033", "HEF4033B", "MC14033", "MC14033B", "HCF4033"],
-  "note": "RIPPLE BLANKING IN (pin 3) must be high for a 0 to show (low blanks it), and LAMP TEST (pin 14) high lights all seven segments.",
+  "note": "RIPPLE BLANKING IN (pin 3) must be high for a 0 to show. LAMP TEST (pin 14) high lights all seven segments.",
   "package": { "type": "DIP", "pins": 16 },
   "pins": [
     { "number": 1, "name": "CLOCK", "type": "input" },

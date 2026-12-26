@@ -5,7 +5,7 @@
   "manufacturer": "Texas Instruments",
   "partNumber": "LM337KCSE3",
   "printedAs": ["LM337", "LM337T", "LM337KCS"],
-  "note": "Its legs are not in the LM317 order: ADJ, IN, OUT from the left, and the metal tab is joined to IN.",
+  "note": "Its legs are not in the LM317 order, and its tab is joined to IN.",
   "family": "regulator",
   "package": { "type": "TO-220", "pins": 3 },
   "pins": [

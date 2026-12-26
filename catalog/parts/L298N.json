@@ -10,7 +10,7 @@
   "module": {
     "does": "Drives two motors from a supply of their own.",
     "words": "motor driver h-bridge bridge dual dc stepper robot car wheel controller",
-    "tell": ["Its power labels are on the underside.", "The 5 V jumper is not the one on ENA or ENB.", "Its metal fins can get hot."],
+    "tell": ["Its power labels are on the underside.", "Its metal fins can get hot."],
     "look": "Look on the underside.",
     "connect": [["IN1", "IN2", "IN3", "IN4"]],
     "facts": "web-guide",

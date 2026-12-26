@@ -259,7 +259,7 @@ test('four op-amps whose pin numbers only a quad has are one LM324N, with a note
   for (const refs of [['U1A', 'U1B', 'U1C', 'U1D'], ['U1', 'U2', 'U3', 'U4']]) {
     const { circuit, notes } = checkReading(quad(refs), catalog);
     assert.deepEqual(circuit.parts.filter((p) => p.kind === 'ic').map((p) => [p.ref, p.part]), [['U1', 'LM324N']], refs.join());
-    assert.ok(notes.includes('No part number is printed for U1, but its pin numbers fit the LM324N (op-amps), so it is built with that. If yours is another chip, change it.'), notes.join(' | '));
+    assert.ok(notes.includes('No part number is printed for U1, so it is built with the LM324N. Change it if yours is another.'), notes.join(' | '));
     assert.ok(circuit.nets.some((n) => n.pins.includes('U1.4OUT') && n.pins.includes('U1.4IN-') && n.pins.includes('U1.4IN+')));
     assert.ok(circuit.nets.find((n) => n.name === '+12V')?.pins.includes('U1.VCC+'));
   }
@@ -293,7 +293,7 @@ test('two "1/4 TL074" op-amps printed with a single op-amp\'s pin numbers are on
   assert.ok(net('U1.1IN+')?.includes('U1.2IN+'));
   assert.ok(circuit.terminals?.some((t) => t.name === 'OUT' && t.pin === 'U1.2OUT'));
   assert.deepEqual(circuit.layout?.units?.U1.map((u) => u.unit), [1, 2]);
-  assert.ok(notes.includes("The pin numbers on U1 and U2 don't fit the TL074CN, so their pins are taken by what the symbol shows (+, - and out). Check them."), notes.join(' | '));
+  assert.ok(notes.includes("The pin numbers on U1 and U2 don't fit the TL074CN. Check their wires (+, - and out)."), notes.join(' | '));
   assert.ok(notes.includes('U1 and U2 are parts of one chip, U1 (TL074CN).'), notes.join(' | '));
   assert.ok(!notes.some((n) => n.includes("can't be built")));
   // Printed as whole chips, U1 and U2 stay two, each wired by its symbol.
@@ -340,7 +340,7 @@ test('op-amps whose supply pins no read gave share a V+ and a V- wire, with no v
   assert.deepEqual(net('V+'), ['U1.VCC+', 'U2.VCC+']);
   assert.deepEqual(net('V-'), ['U1.VCC-', 'U2.VCC-']);
   assert.deepEqual(circuit.supplies, [{ net: 'GND', volts: 0 }]);
-  assert.ok(notes.includes('No supply was read for U1 and U2, so their supply pins are put on V+ and V-. Connect V+ and V- to the supply your schematic shows.'), notes.join(' | '));
+  assert.ok(notes.includes('No supply was read for U1 and U2. Connect V+ and V- to the supply your schematic shows.'), notes.join(' | '));
   // The pins are wired, to rails whose voltage the student is asked for: nothing is wrong with them.
   assert.ok(!electricalChecks(circuit, catalog).some((c) => c.code === 'CHIP_UNPOWERED'));
   assert.deepEqual(bareSupplies(askVolts(read, catalog).notes).map((d) => d.name), ['V+', 'V-']);
@@ -516,7 +516,7 @@ const lm833 = (first: [number, number], second: [number, number]): Reading => ({
 test('op-amps marked with a part number and more after it are that part, two to each dual chip, with a note', () => {
   const { circuit, notes, unclear } = checkReading(lm833([300, 280], [700, 280]), catalog);
   assert.deepEqual(circuit.parts.filter((p) => p.kind === 'ic').map((p) => `${p.ref} ${p.part}`), ['U1 LM833N', 'U2 LM833N']);
-  assert.ok(notes.includes('U1 and U2 were read as LM833/MC SUB5; they are shown as the LM833N (DIP-8) from our parts list.'), notes.join(' | '));
+  assert.ok(notes.includes('U1 and U2 were read as LM833/MC SUB5, and are shown as the LM833N from our parts list.'), notes.join(' | '));
   // V+ and V- on the symbols are the chips' +VCC and -VEE: no end is left out.
   assert.equal(unclear, 0);
   assert.deepEqual(circuit.nets.find((n) => n.name === 'V+')?.pins.sort(), ['U1.+VCC', 'U2.+VCC']);

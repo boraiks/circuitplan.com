@@ -5,7 +5,7 @@
   "manufacturer": "several makers",
   "partNumber": "Stepper driver",
   "printedAs": ["ULN2003 module", "ULN2003 board", "ULN2003 driver board"],
-  "note": "A 28BYJ-48 is a 5 V motor: give the board 5 V.",
+  "note": "A 28BYJ-48 is a 5 V motor, so give the board 5 V.",
   "family": "module",
   "module": {
     "does": "Drives a small stepper motor.",

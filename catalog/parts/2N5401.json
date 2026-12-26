@@ -4,7 +4,7 @@
   "description": "High-voltage PNP transistor",
   "manufacturer": "onsemi",
   "partNumber": "2N5401",
-  "note": "A 2N5401C has the collector in the middle (emitter, collector, base), and other makers' 2N5401 may differ too, so check the datasheet of the brand you have.",
+  "note": "Another maker's legs may be in another order, so check its datasheet. A 2N5401C has the collector in the middle.",
   "family": "transistor",
   "polarity": "pnp",
   "package": { "type": "TO-92", "pins": 3 },

@@ -4,6 +4,7 @@
 
 import { readdirSync, readFileSync } from 'node:fs';
 import type { Plugin } from 'vite';
+import { createCatalog } from '../core/src/catalog.ts';
 import { CATALOG_FILE } from './tools.ts';
 import type { CatalogFiles } from './tools.ts';
 
@@ -20,6 +21,10 @@ export function catalogInBuild(): Plugin {
   return {
     name: 'circuitplan-catalog-file',
     apply: 'build',
+    // Every entry is checked here, and a wrong one stops the build: the site takes them as they are (web/src/data.ts).
+    buildStart() {
+      createCatalog(readCatalogFiles().parts, { minReviews: 0 });
+    },
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: CATALOG_FILE, source: JSON.stringify(readCatalogFiles()) });
     },

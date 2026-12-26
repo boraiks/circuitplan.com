@@ -5,7 +5,7 @@
   "manufacturer": "Microchip Technology",
   "partNumber": "MIC2981YN",
   "printedAs": ["MIC2981/82YN", "MIC2981", "MIC2982", "MIC2981/82"],
-  "note": "Its outputs only pull up, to VS (pin 9): the load goes between the OUT pin and ground, the opposite of a ULN2803A.",
+  "note": "Its outputs only pull up, to VS (pin 9), the opposite of a ULN2803A. The load goes between the OUT pin and ground.",
   "package": { "type": "DIP", "pins": 18 },
   "pins": [
     { "number": 1, "name": "IN1", "type": "input", "unit": 1 },

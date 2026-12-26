@@ -5,7 +5,7 @@
   "manufacturer": "onsemi",
   "partNumber": "MOC3041M",
   "printedAs": ["MOC3031"],
-  "note": "Leave pin 5 unconnected and give the LED between 15 mA and 60 mA; it only turns on while the voltage across pins 4 and 6 is below 20 V, near the zero crossing of the AC.",
+  "note": "Leave pin 5 without a wire, and give the LED 15 to 60 mA. It turns on only below 20 V across pins 4 and 6, near the zero crossing of the AC.",
   "package": { "type": "DIP", "pins": 6 },
   "pins": [
     { "number": 1, "name": "A", "type": "terminal" },

@@ -4,7 +4,7 @@
   "description": "High-voltage NPN transistor",
   "manufacturer": "onsemi",
   "partNumber": "2N5551",
-  "note": "Other makers' 2N5551 may have the legs in a different order, so check the datasheet of the brand you have.",
+  "note": "Another maker's legs may be in another order, so check its datasheet.",
   "family": "transistor",
   "polarity": "npn",
   "package": { "type": "TO-92", "pins": 3 },

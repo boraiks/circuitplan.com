@@ -106,11 +106,11 @@ test('a transistor switch with a button is read, checked and built', () => {
   const placement = builds(circuit);
   const steps = buildSteps(circuit, catalog, placement);
   const q = steps.find((s) => s.title === 'Place Q1 (2N3904)')!;
-  assert.match(q.notes.join(' '), /emitter in f\d+, base in f\d+, collector in f\d+/);
+  assert.match(q.notes.join(' '), /with emitter, base and collector from the left/);
   // Said before the power goes on, for a part no person has checked yet whose pins matter: not the button.
   assert.equal(checkedBy(catalog.entry('2N3904')!), 'ai');
   const check = steps.find((s) => s.checklist)!;
-  assert.ok(check.checklist!.includes("Check Q1's pins against its datasheet: only AI has checked them."), check.checklist!.join(' / '));
+  assert.ok(check.checklist!.includes("Compare Q1's pins with its datasheet, as only AI has so far."), check.checklist!.join(' / '));
   // Its jumper wires go in after the parts.
   const groups = steps.map((s) => s.group);
   assert.ok(groups.lastIndexOf('Parts') < groups.indexOf('Wires'));
@@ -139,7 +139,7 @@ test('a type printed where the part number goes ("NPN") is no part number: the s
     const { circuit, notes } = checkReading(r, catalog);
     assert.equal(circuit.parts.find((p) => p.ref === 'Q1')?.part, 'transistor', printed);
     assert.equal(circuit.layout?.symbols?.Q1, symbol, printed);
-    assert.ok(notes.includes('Q1 has no part number on the schematic. Each type of transistor has its own leg order, so pick the one you have.'), notes.join(' | '));
+    assert.ok(notes.includes('Q1 has no part number on the schematic. Pick the transistor you have.'), notes.join(' | '));
     assert.ok(!notes.some((n) => n.includes("can't be built")));
     assert.deepEqual(missingChips(circuit, catalog).map((m) => [m.part, m.symbol]), [['transistor', symbol]]);
   }
@@ -154,7 +154,7 @@ test('a part number one character off a transistor of the kind drawn is asked ab
   const { circuit, notes, unclear } = checkReading(r, catalog);
   assert.ok(unclear > 0);
   assert.deepEqual(circuit.parts.filter((p) => p.ref.startsWith('Q')).map((p) => p.part), ['BC 5467', 'BC 5467']);
-  assert.ok(notes.includes("Q1 and Q2 are marked BC 5467, which isn't a part we know; it may be BC547. Check it."), notes.join(' | '));
+  assert.ok(notes.includes("Q1 and Q2 are marked BC 5467, which isn't a part we know. It may be BC547. Check it."), notes.join(' | '));
   assert.ok(!notes.some((n) => n.includes("can't be built")));
   assert.deepEqual(readNear(notes), [{ note: notes.find((n) => n.startsWith('Q1 and Q2 are marked'))!, refs: ['Q1', 'Q2'], printed: 'BC 5467', near: 'BC547' }]);
   // Drawn as a PNP, the BC547 isn't one: no proposal.
@@ -221,7 +221,7 @@ test('a variable resistor, drawn with two legs, is built with an end and the wip
   assert.equal(net(circuit, 'RS.1'), net(circuit, 'R1.2'));
   assert.equal(net(circuit, 'RS.W'), 'GND');
   assert.equal(net(circuit, 'RS.3'), undefined);
-  assert.ok(notes.includes('RS is drawn as a variable resistor, so it uses an end leg and the middle leg (wiper): turning it changes the resistance.'));
+  assert.ok(notes.includes('RS is a variable resistor, so it uses its middle leg and one end leg.'));
   builds(circuit);
 });
 
@@ -330,7 +330,7 @@ test('an SCR: its legs by its part number, and without one the student picks it'
     assert.deepEqual(electricalChecks(circuit, catalog), [], id);
     const placement = builds(circuit);
     const steps = buildSteps(circuit, catalog, placement).map((s) => [s.title, ...s.notes].join(' ')).join(' ');
-    assert.match(steps, id === '2N5060' ? /cathode in f\d+, gate in f\d+, anode in f\d+/ : /cathode in f\d+, anode in f\d+, gate in f\d+/, id);
+    assert.match(steps, id === '2N5060' ? /with cathode, gate and anode from the left/ : /with cathode, anode and gate from the left/, id);
   }
   // Every type has its own leg order: without a number it isn't guessed.
   const { circuit } = checkReading(reading(), catalog);
@@ -488,7 +488,7 @@ test('a diac goes in either way round, like a resistor', () => {
   assert.equal(circuit.parts[1].kind, 'diac');
   const placement = builds(circuit);
   const step = buildSteps(circuit, catalog, placement).find((s) => s.title.includes('D1'))!;
-  assert.match([step.detail, ...step.notes].join(' '), /Diac, DB3.*Either direction works/);
+  assert.match([step.detail, ...step.notes].join(' '), /^Diac, DB3 A diac works either way round\.$/);
 });
 
 test('a phototransistor, a photodiode and a microphone: each leg by its mark, and the steps tell them apart', () => {
@@ -524,13 +524,13 @@ test('a phototransistor, a photodiode and a microphone: each leg by its mark, an
     const step = steps.find((s) => s.title === `Place ${ref}`)!;
     return [step.detail, ...step.notes].join(' ');
   };
-  assert.match(words('Q1'), /^Phototransistor Short leg \(collector, on the flat side of the rim\) in \w+, long leg \(emitter\) in \w+\. Not the way round of an LED\.$/);
-  assert.match(words('D1'), /^Photodiode Short leg \(cathode, on the flat side of the rim\) in \w+, long leg \(anode\) in \w+\.$/);
-  assert.match(words('MK1'), /^Electret microphone The minus pin, the one joined to the metal case, in \w+/);
+  assert.match(words('Q1'), /^Phototransistor The short leg, on the flat side, goes in \w+\. An LED goes the other way round\.$/);
+  assert.match(words('D1'), /^Photodiode The short leg, on the flat side, goes in \w+\.$/);
+  assert.match(words('MK1'), /^Electret microphone The pin joined to the metal case goes in \w+\.$/);
   // The holes the steps name are the holes of those legs.
   const hole = (pin: string) => placement.parts.find((p) => p.ref === pin.split('.')[0])!.legs.find((l) => l.pin === pin.split('.')[1])!.hole;
-  assert.ok(words('Q1').includes(`collector, on the flat side of the rim) in ${holeName(hole('Q1.C'))},`));
-  assert.ok(words('MK1').includes(`metal case, in ${holeName(hole('MK1.-'))};`));
+  assert.ok(words('Q1').includes(`on the flat side, goes in ${holeName(hole('Q1.C'))}.`));
+  assert.ok(words('MK1').includes(`metal case goes in ${holeName(hole('MK1.-'))}.`));
   assert.deepEqual(electricalChecks(circuit, catalog).filter((c) => c.severity === 'danger'), []);
 });
 
@@ -561,7 +561,8 @@ test('a DIP switch sits over the channel like a chip, ON away from you, each swi
   assert.deepEqual([at('1').row, at('8').row, at('8').col - at('1').col, at('4').col - at('1').col, at('5').col - at('4').col], ['f', 'e', 0, 3, 0]);
   const steps = buildSteps(circuit, catalog, placement);
   const step = steps.find((s) => s.title === 'Place SW1 (206-4)')!;
-  assert.match(step.notes.join(' '), new RegExp(`side marked ON away from you.*joins ${holeName(at('1'))} and ${holeName(at('8'))}`));
+  assert.deepEqual(step.notes, ['The side marked ON faces away from you.', 'Switch 1 is on the left.']);
+  assert.equal(at('1').col, at('8').col);
   assert.equal(step.need?.label, 'DIP switch, 4 ways (206-4)');
   assert.ok(steps.find((s) => s.title === 'Before you power on')!.checklist!.includes('SW1 side marked ON is away from you.'));
 });
@@ -593,7 +594,7 @@ test('a UJT and a PUT: their legs by their part numbers, and without one the stu
     assert.equal(net(circuit, 'Q1.E'), net(circuit, 'C1.1') ?? net(circuit, 'C1.2'));
     const placement = builds(circuit);
     const steps = buildSteps(circuit, catalog, placement).map((s) => [s.title, ...s.notes].join(' ')).join(' ');
-    assert.match(steps, /tab on the rim of the can points left.*base 2 in f\d+, emitter in f\d+, base 1 in f\d+/, id);
+    assert.match(steps, /tab on the rim points left, with base 2, emitter and base 1 from the left/, id);
   }
   const { circuit } = checkReading(ujt(), catalog);
   assert.equal(circuit.parts[0].part, 'UJT');
@@ -621,7 +622,7 @@ test('a UJT and a PUT: their legs by their part numbers, and without one the stu
   assert.equal(read.unclear, 0);
   const placement = builds(read.circuit);
   const steps = buildSteps(read.circuit, catalog, placement).map((s) => [s.title, ...s.notes].join(' ')).join(' ');
-  assert.match(steps, /anode in f\d+, gate in f\d+, cathode in f\d+/);
+  assert.match(steps, /with anode, gate and cathode from the left/);
 });
 
 test('a wide chip goes over the channel with its legs in rows c and g, and nothing lands under it', () => {
@@ -653,7 +654,7 @@ test('a wide chip goes over the channel with its legs in rows c and g, and nothi
   const used = [...placement.parts.flatMap((p) => p.legs.map((l) => l.hole)), ...placement.jumpers.flatMap((j) => [j.from, j.to])].filter((h) => h.kind === 'hole');
   assert.ok(used.every((h) => !under.has(`${h.row}${h.col}`)));
   const step = buildSteps(circuit, catalog, placement).find((s) => s.title.includes('U1'))!;
-  assert.match(step.notes.join(' '), /rows c and g/);
+  assert.deepEqual(step.at.map((a) => a[0]), ['c', 'g']);
 });
 
 test('a triac: its legs by its part number, and without one the student picks it', () => {
@@ -685,7 +686,7 @@ test('a triac: its legs by its part number, and without one the student picks it
     assert.equal(net(circuit, 'Q1.MT2'), net(circuit, 'D1.K'));
     const placement = builds(circuit);
     const steps = buildSteps(circuit, catalog, placement).map((s) => [s.title, ...s.notes].join(' ')).join(' ');
-    assert.match(steps, id === 'BT136-600E' ? /main terminal 1 in f\d+, main terminal 2 in f\d+, gate in f\d+/ : /main terminal 1 in f\d+, gate in f\d+, main terminal 2 in f\d+/, id);
+    assert.match(steps, id === 'BT136-600E' ? /with MT1, MT2 and gate from the left/ : /with MT1, gate and MT2 from the left/, id);
   }
   // A printed BT136 is the BT136-600E, with a note about it.
   assert.equal(checkReading(reading('BT136'), catalog).circuit.parts[0].part, 'BT136-600E');

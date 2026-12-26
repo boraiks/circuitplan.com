@@ -47,7 +47,7 @@ for (const board of [FULL_830, HALF_400]) {
 
     // And the step says so: pin 1 in the hole printed there, the chip's rows from the left end.
     const step = buildSteps(circuit, catalog, placement, undefined, 'j-top').find((s) => s.item?.id === 'U1')!;
-    assert.deepEqual(step.notes, ['It straddles the center channel.', `Notch faces left. The dot marks pin 1, at ${bottom[0]}.`]);
+    assert.deepEqual(step.notes, [`The notch or dot faces left, with pin 1 in ${bottom[0]}.`]);
     const [low, high] = [number(bottom[0]), number(bottom.at(-1)!)];
     assert.deepEqual(step.at, [`e${low}-e${high}`, `f${low}-f${high}`]);
     assert.deepEqual(step.targets, [u1.pins.find((p) => p.number === 1)!.hole]);
@@ -93,9 +93,10 @@ test('a long circuit with j at the top: its rails joined in the middle by their 
     assert.deepEqual(joins(jTop), joins(aTop));
     for (const s of joins(jTop)) {
       assert.deepEqual(s.at, [`column ${RAIL_BREAK.left}`, `column ${RAIL_BREAK.right}`]);
-      assert.ok(s.notes.includes('No gap in the line on your board? Then you can leave this wire out.'));
     }
-    assert.ok(jTop.find((s) => s.title === 'Power on')!.notes.includes('Any hole along the same rail works.'));
+    // Said once, for all of them.
+    assert.deepEqual(joins(jTop).map((s) => s.notes[0]), ['Skip these wires if the rails on your board have no gap.', undefined, undefined, undefined]);
+    assert.ok(jTop.find((s) => s.title === 'Power on')!.at.every((a) => !a.includes('half')));
     assert.ok(jTop.at(-1)!.finish!.look.includes('Each rail with a gap in the middle has a wire across it.'));
     // Everything else as on a short circuit: the same steps, each hole by its other letter.
     const pointsAt = (s: BuildStep) => ({ group: s.group, title: s.title, detail: s.detail, item: s.item, targets: s.targets, kit: s.kit, need: s.need, leds: s.finish?.leds, see: s.finish?.see, shows: s.finish?.checks.map((c) => c.step) });
@@ -143,9 +144,8 @@ test('a Nano at the left end on both kinds of board, its pins named by the lette
   assert.equal(placement.ics[0].startCol, 1);
   const place = (lettering: Lettering) => buildSteps(blink, catalog, placement, undefined, lettering).find((s) => s.title === 'Place U1 (Arduino Nano)')!;
   const [aTop, jTop] = [place('a-top'), place('j-top')];
-  for (const step of [aTop, jTop]) assert.ok(step.notes[0].includes('at the left end of the breadboard') && step.notes[0].includes('USB socket facing out'), step.notes[0]);
-  assert.ok(aTop.notes.includes('Pin D12 goes in d1, at the top left, by the USB socket, and D13 in h1, below it.'), aTop.notes.join(' | '));
-  assert.ok(jTop.notes.includes('Pin D12 goes in g1, at the top left, by the USB socket, and D13 in c1, below it.'), jTop.notes.join(' | '));
+  assert.equal(aTop.notes[0], 'The USB socket faces left, with pin D12 in d1.');
+  assert.equal(jTop.notes[0], 'The USB socket faces left, with pin D12 in g1.');
   assert.deepEqual(aTop.at, ['d1-d15', 'h1-h15']);
   assert.deepEqual(jTop.at, ['c1-c15', 'g1-g15']);
   assert.deepEqual(jTop.targets, aTop.targets);
@@ -161,13 +161,13 @@ test('parts, wires and rails in both letterings', () => {
     const step = (ref: string) => steps.find((s) => s.item?.id === ref)!;
     // A part: its holes from left to right, and which leg goes where.
     const d1 = step('D1');
-    assert.ok(d1.notes.includes(`Long leg (anode) in ${name(leg('D1', 'A'))}, short leg (cathode) in ${name(leg('D1', 'K'))}.`), d1.notes.join(' | '));
+    assert.ok(d1.notes.includes(`Long leg in ${name(leg('D1', 'A'))}, short leg in ${name(leg('D1', 'K'))}.`), d1.notes.join(' | '));
     assert.deepEqual(d1.at, [leg('D1', 'A'), leg('D1', 'K')].sort((a, b) => a.col - b.col).map(name));
     const c1 = step('C1');
-    assert.ok(c1.notes.includes(`The stripe marks the minus leg: minus in ${name(leg('C1', '-'))}, plus in ${name(leg('C1', '+'))}.`), c1.notes.join(' | '));
+    assert.ok(c1.notes.includes(`The stripe marks the minus leg, which goes in ${name(leg('C1', '-'))}.`), c1.notes.join(' | '));
     const check = steps.find((s) => s.title === 'Before you power on')!;
     assert.ok(check.checklist!.includes(`D1 short leg is in ${name(leg('D1', 'K'))}.`));
-    assert.ok(check.checklist!.includes(`C1 stripe faces ${name(leg('C1', '-'))}.`));
+    assert.ok(check.checklist!.includes(`C1 minus leg, by the stripe, is in ${name(leg('C1', '-'))}.`));
     // A wire: both its ends as the board prints them, a rail by its colour alone.
     for (const j of placement.jumpers) {
       const s = step(j.id);
@@ -181,7 +181,7 @@ test('parts, wires and rails in both letterings', () => {
     );
     // The rails: joined, and the supply clipped on, by their colours only, the same on both boards.
     for (const bridge of steps.filter((s) => s.group === 'Power')) for (const a of bridge.at) assert.match(a, /^(top|bottom) (red|blue) rail/);
-    assert.deepEqual(steps.find((s) => s.title === 'Power on')!.at, ['+9 V to top red rail', 'Ground to top blue rail']);
+    assert.deepEqual(steps.find((s) => s.title === 'Power on')!.at, ['+9 V to top red rail, left half', 'Ground to top blue rail, left half']);
   }
 });
 
@@ -212,15 +212,10 @@ test('a TO-92 transistor, flat side to you: towards row j on one kind, row a on 
   assert.equal(q1.package.type, 'TO-92');
   const said = (lettering: Lettering) => buildSteps(circuit, catalog, placement, undefined, lettering).find((s) => s.item?.id === 'Q1')!;
   const [aTop, jTop] = [said('a-top'), said('j-top')];
-  assert.equal(aTop.notes[0], 'The flat side faces you (towards row j). Spread the legs to three holes.');
-  assert.equal(jTop.notes[0], 'The flat side faces you (towards row a). Spread the legs to three holes.');
   // The same legs in the same order, left to right, the numbers going up on both.
-  const order = (step: BuildStep) => step.notes.find((n) => n.startsWith('From left to right: '))!;
   const legs: Record<string, string> = { E: 'emitter', B: 'base', C: 'collector' };
-  assert.equal(order(aTop), `From left to right: ${q1.pins.map((p) => `${legs[p.name]} in ${by(p.hole, 'a-top')}`).join(', ')}.`);
-  assert.equal(order(jTop), mirrored(order(aTop)));
-  const numbers = (note: string) => [...note.matchAll(/ in [a-j](\d+)/g)].map((m) => Number(m[1]));
-  assert.deepEqual(numbers(order(jTop)), [...numbers(order(aTop))].sort((a, b) => a - b));
+  const [first, second, third] = q1.pins.map((p) => legs[p.name]);
+  for (const step of [aTop, jTop]) assert.equal(step.notes[0], `The flat side faces you, with ${first}, ${second} and ${third} from the left.`);
   assert.deepEqual(jTop.at, [q1.pins.map((p) => by(p.hole, 'j-top')).join(', ')]);
 });
 
@@ -250,14 +245,8 @@ test('a wide chip: the rows its legs are in and the rows it covers, by the lette
   const [first, last] = [u1.startCol, u1.startCol + u1.pins.length / 2 - 1];
   const said = (lettering: Lettering) => buildSteps(circuit, catalog, placement, undefined, lettering).find((s) => s.item?.id === 'U1')!;
   const [aTop, jTop] = [said('a-top'), said('j-top')];
-  assert.deepEqual(aTop.notes, [
-    'It is a wide chip: it straddles the center channel with its legs in rows c and g, over rows d, e and f.',
-    `Notch faces left. The dot marks pin 1, at g${pin1.col}.`,
-  ]);
-  assert.deepEqual(jTop.notes, [
-    'It is a wide chip: it straddles the center channel with its legs in rows d and h, over rows e, f and g.',
-    `Notch faces left. The dot marks pin 1, at d${pin1.col}.`,
-  ]);
+  assert.deepEqual(aTop.notes, [`The notch or dot faces left, with pin 1 in g${pin1.col}.`]);
+  assert.deepEqual(jTop.notes, [`The notch or dot faces left, with pin 1 in d${pin1.col}.`]);
   assert.deepEqual(aTop.at, [`c${first}-c${last}`, `g${first}-g${last}`]);
   assert.deepEqual(jTop.at, [`d${first}-d${last}`, `h${first}-h${last}`]);
   assert.deepEqual(jTop.targets, aTop.targets);
@@ -284,7 +273,9 @@ test('a DIP switch: its ON side away from you, towards row a on one kind and row
   const sw = placement.ics.find((i) => i.ref === 'SW1')!;
   const col = sw.pins.find((p) => p.name === '1')!.hole.col;
   const said = (lettering: Lettering) => buildSteps(circuit, catalog, placement, undefined, lettering).find((s) => s.title === 'Place SW1 (206-4)')!;
-  const ways = (step: BuildStep) => step.notes[0];
-  assert.equal(ways(said('a-top')), `It sits across the channel like a chip, with the side marked ON away from you (towards row a). Switch 1 is then on the left: slid to ON it joins f${col} and e${col}.`);
-  assert.equal(ways(said('j-top')), `It sits across the channel like a chip, with the side marked ON away from you (towards row j). Switch 1 is then on the left: slid to ON it joins e${col} and f${col}.`);
+  // Away from the student is the top on both, whatever its row is called.
+  for (const lettering of ['a-top', 'j-top'] as const) {
+    assert.deepEqual(said(lettering).notes, ['The side marked ON faces away from you.', 'Switch 1 is on the left.']);
+    assert.ok(said(lettering).at.every((a) => a.includes(String(col))));
+  }
 });

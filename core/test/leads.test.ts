@@ -27,7 +27,7 @@ test('the power step shows a hole for each lead, in the rail its words name', ()
   const { step, steps, placement } = powerOf(loadFixture('ne555-blinker'));
   const { leads, usb } = step.power!;
   assert.deepEqual(leads.map((l) => [l.label, l.at.rail]), [['+9 V', 'top+'], ['GND', 'top-']]);
-  assert.deepEqual(step.at, ['+9 V to top red rail', 'Ground to top blue rail']);
+  assert.deepEqual(step.at, ['+9 V to top red rail, left half', 'Ground to top blue rail, left half']);
   assert.deepEqual(step.targets, leads.map((l) => l.at));
   assert.deepEqual(usb, []);
   // Just past the circuit, side by side.
@@ -40,7 +40,7 @@ test('the power step shows a hole for each lead, in the rail its words name', ()
 test('the leads of a bench supply are clips on a short wire, those of a battery go into the holes', () => {
   const { step: bench, steps } = powerOf(loadFixture('ne555-blinker'));
   assert.ok(bench.power!.leads.every((l) => l.clip));
-  assert.ok(bench.notes.some((n) => n.includes('clip onto')));
+  assert.ok(bench.notes.some((n) => n.startsWith('Clip each lead')));
   // The parts list asks for the supply only, not for its clips or the short wires they hold.
   const kit = steps[0].kit!;
   assert.deepEqual(kit.filter((k) => k.kind === 'supply').map((k) => k.label), ['Bench supply, +9 V']);
@@ -65,7 +65,7 @@ test('the leads of a bench supply are clips on a short wire, those of a battery 
   const battery = powerOf(cell).step;
   assert.equal(battery.power!.leads.length, 2);
   assert.ok(battery.power!.leads.every((l) => !l.clip));
-  assert.ok(!battery.notes.some((n) => n.includes('clip onto')));
+  assert.ok(!battery.notes.some((n) => n.startsWith('Clip each lead')));
 });
 
 test('a lead never goes into a hole that is taken or not there, on a full board either', () => {
@@ -144,5 +144,5 @@ test('a battery, a minus supply and a USB cable are shown too', () => {
   // What a board gives comes out of its own pins: only its cable.
   const uno = powerOf(loadFixture('arduino-blink'));
   assert.deepEqual(uno.step.power, { leads: [], usb: ['U1'] });
-  assert.ok(!uno.step.notes.some((n) => n.startsWith('Any hole')));
+  assert.deepEqual(uno.step.at, ['U1 to your computer over USB']);
 });

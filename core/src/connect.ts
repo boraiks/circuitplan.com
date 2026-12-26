@@ -5,7 +5,10 @@
 // their catalog entries, each read twice (catalog/README.md), and a signal nobody read stays without a wire.
 //
 // The parts are wired in the order they are given, each on pins that are free by then, so one more part at the
-// end moves no wire. Within a part the scarcest signals go first: SDA and SCL, changing voltages, PWM and
+// end moves no signal wire. What a part runs from can change: a servo on the board's 5 V pin goes to a battery
+// once it is not alone there, and a new supply can take the rail another one had. Each such change is told in
+// `notices`, by what was kept: a student who built it before has to move those wires first.
+// Within a part the scarcest signals go first: SDA and SCL, changing voltages, PWM and
 // servos, serial, interrupts, plain signals. A board's plain pins are handed out in an order that keeps the
 // scarce ones for last. Where that leaves a part out, a new search over all of them may still place it: that
 // moves wires, so it is a call of its own (rearrange), and the result only says that it would help (canMove).
@@ -16,8 +19,8 @@ import { askLabels, labelsMissing } from './ask-labels.ts';
 import type { LabelsAsk } from './ask-labels.ts';
 import { markOf } from './beside.ts';
 import { isController } from './boards.ts';
-import { BOARD_AT, namesFor, partAt, wireOf } from './called.ts';
-import { afterRef, asksLabels, canWire, isMotor, isStepper, labelOn, labelsPicked, rangeSaid, withJumpers } from './catalog.ts';
+import { BOARD_AT, namesFor, partAt, signalsTooHigh, signalVolts, wireOf } from './called.ts';
+import { afterRef, asksLabels, canWire, isMotor, isStepper, labelOn, labelsPicked, rangeSaid, SMALL_LOAD, withJumpers } from './catalog.ts';
 import type { BoardConnect, Catalog, CatalogEntry, CatalogPin, PinCan, PinNeed } from './catalog.ts';
 import { electricalChecks } from './checks.ts';
 import { CIRCUIT_FORMAT } from './circuit.ts';
@@ -26,6 +29,7 @@ import { servoPlug } from './direct.ts';
 import { few, labelNames } from './naming.ts';
 import { isBoard } from './packages.ts';
 import { placeCircuit, PlacementError } from './place.ts';
+import type { Placement } from './place.ts';
 import { femaleWires } from './steps.ts';
 import { supplyIssues, validateCircuit } from './validate.ts';
 
@@ -36,15 +40,26 @@ export interface ConnectPart {
   ref?: string;
 }
 export interface ConnectAnswer {
-  // The id of the set of labels on it, or "other", and where its jumpers are, as a circuit keeps them.
+  // The id of the set of labels on it, or "other", and where its jumpers are, as a circuit keeps them. What a
+  // servo runs from is answered as a jumper is (POWER), but no circuit keeps that: its wires say it.
   labels?: string;
   jumpers?: Record<string, string>;
 }
 // What a result had, so that the next one leaves it where it is, whatever comes or goes: the pin of each
-// signal, and the voltage each part runs from and each battery has.
+// signal, and the voltage each part runs from and each battery has. And what may change, to tell the student when it
+// does: where each supply wire goes ("M1.VCC": "U1.5V"), and the supply each red rail carries ("top+": "5V 5").
 export interface Kept {
   pins: Record<string, string>;
   volts: Record<string, number>;
+  feeds?: Record<string, string>;
+  rails?: Record<string, string>;
+}
+// A wire that may be built already and now goes elsewhere, or rails that now carry something else.
+export interface ConnectNotice {
+  // The part it is about and where its wire goes now, or "rails" and what those carry.
+  about: string;
+  to: string;
+  message: string;
 }
 export interface ConnectAsk {
   board?: string;
@@ -111,6 +126,10 @@ export interface ConnectResult {
   // How many female-to-male jumper wires the build takes, once it is known to fit.
   femaleWires?: number;
   kept: Kept;
+  // What changed of what was kept, but for the pins of signals. Empty where nothing a student may have built moves.
+  notices: ConnectNotice[];
+  // The supply each red rail carries now, without what was kept of before: as in `kept`.
+  rails?: Record<string, string>;
   // A new search over all the parts would leave out less, but moves wires.
   canMove?: true;
 }
@@ -119,6 +138,13 @@ const NEEDS_A_BOARD = 'Connect needs a board, such as an Uno.';
 // What a battery holder or a pack gives, the usual ones first. A stepper motor for 5 V gets a supply of 5 V.
 const BATTERIES = [6, 7.4, 9, 12];
 const OWN_FIVE = 5;
+// What one micro servo runs from, where the board's 5 V pin will do: that pin or a battery.
+export const POWER = 'power';
+// What the other parts draw has to stay under this. USB gives 500 mA, and the board itself takes about 50. The servo is
+// taken at 360 mA, more than the 100 to 250 it draws while it moves. That is not enough for a blocked one: 360 mA is
+// the lowest figure for that, measured by ProtoSupplies, and most sources give 500 to 750. So a blocked servo can still
+// reset the board, which the checks say (motors.ts).
+const BESIDE_SERVO = 90;
 
 interface Item {
   ref: string;
@@ -139,7 +165,8 @@ interface Signal {
 }
 
 const needOf = (p: CatalogPin): Signal['need'] | undefined => (p.i2c === 'data' ? 'sda' : p.i2c === 'clock' ? 'scl' : p.needs);
-const RANK: Record<Signal['need'], number> = { sda: 0, scl: 0, analog: 1, pwm: 2, servo: 2, tx: 3, rx: 3, 'digital-in': 5, 'digital-out': 5, digital: 5 };
+const RANK: Record<Signal['need'], number> = { sda: 0, scl: 0, analog: 1, pwm: 2, servo: 2, tx: 3, rx: 3, 'digital-in': 5, 'digital-out': 5, digital: 5, sck: 0, mosi: 0, miso: 0 };
+const isSpi = (need: Signal['need']): boolean => need === 'sck' || need === 'mosi' || need === 'miso';
 const rankOf = (s: Signal): number => (s.pin.prefers === 'interrupt' ? 4 : RANK[s.need]);
 const byRank = (a: Signal, b: Signal): number => rankOf(a) - rankOf(b);
 const hasKey = (set: readonly Signal[], { key }: Signal): boolean => set.some((s) => s.key === key);
@@ -264,6 +291,9 @@ const CANT: Record<Signal['need'], string> = {
   scl: 'is no SCL pin',
   rx: "can't receive serial data",
   tx: "can't send serial data",
+  sck: 'is no SCK pin',
+  mosi: 'is no MOSI pin',
+  miso: 'is no MISO pin',
 };
 
 // --- the search ---
@@ -315,7 +345,7 @@ class Search {
     return this.board.limits?.pinMaxVolts;
   }
   get signal(): number {
-    return Math.max(...this.volts().filter((v) => this.most === undefined || v <= this.most));
+    return signalVolts(this.board);
   }
 
   // The student's choices that name a signal and a pin.
@@ -435,7 +465,7 @@ class Search {
         return chosen;
       }
     }
-    if (found === undefined) return none('NO_PIN', `No free ${need === 'analog' ? 'analog ' : need === 'pwm' || (need === 'servo' && servo.on === 'pwm') ? 'PWM ' : ''}pin on this board for ${ref}.`);
+    if (found === undefined) return none('NO_PIN', `No free ${isSpi(need) ? 'SPI ' : need === 'analog' ? 'analog ' : need === 'pwm' || (need === 'servo' && servo.on === 'pwm') ? 'PWM ' : ''}pin on this board for ${ref}.`);
     pins.take(found, signal);
     if (held) {
       pins.taken.delete(found);
@@ -618,8 +648,52 @@ class Search {
     return this.ownSupply(item) ?? this.onto(item);
   }
 
-  unread({ whole, ref }: Item): ConnectProblem | undefined {
-    return canWire(whole) ? undefined : { code: 'NOT_YET', refs: [ref], message: `We can't pick the pins for ${ref} yet. Draw its wires instead.` };
+  unread(item: Item): ConnectProblem | undefined {
+    const { whole, ref } = item;
+    if (!canWire(whole)) return { code: 'NOT_YET', refs: [ref], message: `We can't pick the pins for ${ref} yet. Draw its wires instead.` };
+    // What the board sends is more than it takes, and no reading has a divider for that.
+    const low = whole.module!.connect?.length ? this.sets(item).at(-1)!.find(({ pin }) => pin.maxVolts !== undefined && pin.maxVolts < this.signal && !pin.divider) : undefined;
+    return low && { code: 'TOO_MANY_VOLTS', refs: [ref], message: signalsTooHigh(ref, low.pin.maxVolts!, 'U1', this.signal, this.catalog) };
+  }
+
+  // The 5 V pin a servo can run from, on a board where that was read.
+  servoPin(item: Item): CatalogPin | undefined {
+    return isServo(item.whole) && this.board.connect!.servo.feedsOne ? this.board.pins.find((p) => p.volts === OWN_FIVE && !p.joined) : undefined;
+  }
+  // Why it can't be that one now: only for one servo alone, with no motor or driver there and nothing else that draws
+  // much. A strip has a supply of its own, and a part we can't wire draws nothing.
+  crowded(item: Item, pin: CatalogPin): string | undefined {
+    const at = `The ${printed(this.board, pin)} pin`;
+    const others = this.items.filter((x) => x !== item);
+    if (others.some((x) => isServo(x.whole))) return `${at} can run one servo only.`;
+    if (others.some(({ whole: e }) => isMotor(e) || isStepper(e) || isDriver(e) || hasSocket(e) || e.module!.columns)) return `${at} can't run a servo next to a motor or a driver.`;
+    const draws = others.reduce((n, x) => n + (isStrip(x.whole) || this.unread(x) ? 0 : x.whole.module!.milliamps ?? SMALL_LOAD), 0);
+    return draws < BESIDE_SERVO ? undefined : `The other parts leave too little on the ${printed(this.board, pin)} pin for a servo.`;
+  }
+  // From that pin, unless it can't, the student says battery, or it had one before.
+  fromBoard(item: Item): boolean {
+    const pin = this.servoPin(item);
+    if (!pin || this.crowded(item, pin)) return false;
+    const said = item.jumpers?.[POWER];
+    return said === 'battery' ? false : said === 'board' || this.fresh || this.ask.kept?.volts[`${item.ref} own`] === undefined;
+  }
+  // Always there to be changed where either will do, and where the student said the pin and it can't be that now.
+  powerAsks(): JumperAsk[] {
+    return this.items.flatMap((item) => {
+      const pin = item.asks || this.out.has(item.ref) || this.on.has(item.ref) ? undefined : this.servoPin(item);
+      if (!pin) return [];
+      const said = item.jumpers?.[POWER];
+      const forced = this.crowded(item, pin);
+      if (forced && said !== 'board') return [];
+      const places = [{ id: 'board', says: `${printed(this.board, pin)} pin` }, { id: 'battery', says: 'Battery' }];
+      return [{ ref: item.ref, name: item.whole.partNumber, jumper: POWER, printed: POWER, ask: `What does ${item.ref} run from?`, places, optional: true as const, picked: this.fromBoard(item) ? 'board' : 'battery', ...(forced ? { forced } : said === 'board' || said === 'battery' ? { answered: true as const } : {}) }];
+    });
+  }
+  // Why a servo is on a battery.
+  onBattery(item: Item): string {
+    const pin = this.servoPin(item);
+    if (!pin || this.crowded(item, pin)) return 'Servos need their own battery.';
+    return item.jumpers?.[POWER] === 'battery' ? 'You picked a battery for it.' : 'It stays on the battery it had.';
   }
 
   // The supply of its own that a servo, a driver or the servos of a servo driver run from.
@@ -627,6 +701,10 @@ class Search {
     const { whole, own, ref } = item;
     const columns = whole.module!.columns;
     let volts: number | undefined;
+    if (this.fromBoard(item)) {
+      this.keep.volts[ref] = OWN_FIVE;
+      return undefined;
+    }
     if (isServo(whole)) volts = this.load(item, own.limits?.supplyVolts, () => false);
     else if (columns) volts = this.load(item, own.pins.find((p) => p.name === columns.supply)?.takes, () => false);
     else if (isDriver(whole)) volts = this.load(item, own.pins.find((p) => p.type === 'supply')?.takes ?? own.limits?.supplyVolts, isMotor);
@@ -805,7 +883,10 @@ function itemsOf(ask: ConnectAsk, catalog: Catalog, problems: ConnectProblem[], 
   });
 }
 
-const partOf = ({ ref, id, labels, jumpers }: Item): Part => ({ ref, kind: 'ic', part: id, ...(labels !== undefined ? { labels } : {}), ...(jumpers && Object.keys(jumpers).length ? { jumpers } : {}) });
+function partOf({ ref, id, labels, jumpers }: Item): Part {
+  const { [POWER]: _, ...own } = jumpers ?? {};
+  return { ref, kind: 'ic', part: id, ...(labels !== undefined ? { labels } : {}), ...(Object.keys(own).length ? { jumpers: own } : {}) };
+}
 
 // --- the circuit ---
 
@@ -895,13 +976,17 @@ function build(search: Search, waits: ReadonlySet<string>): Made {
         join(fed(v), pinOf(p));
         row(p, { to: `U1.${supplyPin(v).name}`, at: printed(board, supplyPin(v)), is: 'supply' });
         why(p, `The ${printed(board, supplyPin(v))} pin gives it ${said(v)} V.`);
+      } else if (p.name === loadPin && !host && search.fromBoard(item)) {
+        join(fed(OWN_FIVE), pinOf(p));
+        row(p, { to: `U1.${supplyPin(OWN_FIVE).name}`, at: printed(board, supplyPin(OWN_FIVE)), is: 'supply' });
+        why(p, 'One small servo may run from 5V. Use a battery for more.');
       } else if (p.name === loadPin) {
         // A servo on a driver runs from what that does.
         const { net, ref: battery } = pack(search.own.get(host?.ref ?? ref)!);
         join(net, pinOf(p));
         if (host) row(p, { to: `${host.ref}.${host.own.module!.columns!.supply}`, at: `${host.ref} V+ row`, is: 'supply' });
         else row(p, battery ? { to: `${battery}.+`, at: `${battery} +`, is: 'supply' } : { to: net, at: '5 V supply', is: 'supply' });
-        why(p, battery ? `${isServo(own) || own.module!.columns ? 'Servos' : 'Motors'} need their own battery.` : isStrip(own) ? 'A long strip needs its own 5 V supply.' : 'This motor needs a 5 V supply of its own.');
+        why(p, battery ? (isServo(own) ? search.onBattery(host ?? item) : `${own.module!.columns ? 'Servos' : 'Motors'} need their own battery.`) : isStrip(own) ? 'A long strip needs its own 5 V supply.' : 'This motor needs a 5 V supply of its own.');
       } else {
         const v = search.logic.get(pinOf(p));
         if (v === undefined) continue;
@@ -948,7 +1033,7 @@ function build(search: Search, waits: ReadonlySet<string>): Made {
         join(wireOf(ref, p.name), pinOf(p), `${r}.1`);
         join(`${ref}_${p.name}_PIN`, `${r}.2`, `U1.${name}`);
         row(p, { ...wire, by: [r] });
-        why(p, `${r} keeps the current low: some of these have no resistors.`);
+        why(p, `${r} keeps the current low, as some of these have no resistors.`);
       } else {
         join(s.need === 'sda' || s.need === 'scl' ? s.need.toUpperCase() : wireOf(ref, p.name), pinOf(p), ...(nets.some((n) => n.pins.includes(`U1.${name}`)) ? [] : [`U1.${name}`]));
         row(p, wire);
@@ -982,6 +1067,7 @@ function reasonFor(search: Search, { need }: Signal, pin: CatalogPin, mark: stri
     case 'digital': return `${name} can send and read a signal.`;
     case 'rx': return `${name} can receive serial data${serial.how === 'software' ? ' by software' : ''}.`;
     case 'tx': return `${name} can send serial data${serial.how === 'software' ? ' by software' : ''}.`;
+    case 'sck': case 'mosi': case 'miso': return `${name} is the usual ${need.toUpperCase()} pin of this board.`;
     default: {
       const as = need.toUpperCase();
       const own = pin.name === (need === 'sda' ? i2c.data : i2c.clock);
@@ -1012,7 +1098,7 @@ function work(ask: ConnectAsk, catalog: Catalog, fresh: boolean): ConnectResult 
   const board = ask.board === undefined ? undefined : catalog.entry(ask.board);
   if (!isController(board) || !board!.connect) {
     problems.unshift({ code: 'NO_BOARD', refs: [], message: NEEDS_A_BOARD });
-    return withNames({ refs, names: {}, all: unnamed.parts, circuit: { ...unnamed, parts: [], layout: { parts: {} } }, wires: items.map((x) => ({ ref: x.ref, part: x.id, name: x.whole.partNumber, rows: [], ...(x.asks ? { asks: true as const } : {}) })), reasons: [], problems, questions: labels, added: [], kept: ask.kept ?? { pins: {}, volts: {} } }, catalog);
+    return withNames({ refs, names: {}, all: unnamed.parts, circuit: { ...unnamed, parts: [], layout: { parts: {} } }, wires: items.map((x) => ({ ref: x.ref, part: x.id, name: x.whole.partNumber, rows: [], ...(x.asks ? { asks: true as const } : {}) })), reasons: [], problems, questions: labels, added: [], kept: ask.kept ?? { pins: {}, volts: {} }, notices: [] }, catalog);
   }
   const search = new Search(ask, catalog, board!, items, fresh);
   search.run();
@@ -1028,7 +1114,7 @@ function work(ask: ConnectAsk, catalog: Catalog, fresh: boolean): ConnectResult 
     const danger = wrong.length ? [] : electricalChecks(made.circuit, catalog, namesFor(all, catalog)).filter((x) => x.severity === 'danger');
     for (const x of [...wrong, ...danger]) problems.push({ code: 'CIRCUIT', refs: x.refs, message: x.message });
   }
-  return withNames({ refs, names: {}, all, ...made, problems, questions: [...labels, ...jumpers], kept: search.keep }, catalog);
+  return withNames({ refs, names: {}, all, ...made, problems, questions: [...labels, ...jumpers, ...search.powerAsks()], kept: search.keep, notices: [] }, catalog);
 }
 
 // All that a student reads of it, with the names of the parts: also of those with no wires yet, so that a second
@@ -1045,30 +1131,69 @@ function withNames(r: ConnectResult, catalog: Catalog): ConnectResult {
   };
 }
 
+// --- what a student may have built already ---
+
+// The supply each red rail has a wire on: a rail nothing goes to carries nothing.
+function railsOf({ rails, jumpers, supplies }: Placement): Record<string, string> {
+  const used = new Set([...jumpers.flatMap((j) => [j.from, j.to]), ...supplies.filter((s) => !s.by).map((s) => ({ kind: 'rail' as const, rail: s.rail }))].flatMap((p) => (p.kind === 'rail' ? [p.rail] : [])));
+  return Object.fromEntries((['top+', 'bottom+'] as const).flatMap((r) => (used.has(r) && rails[r] ? [[r, `${rails[r]} ${supplies.find((s) => s.net === rails[r])?.volts}`] as const] : [])));
+}
+
+const RAILS_CHANGED = 'The rails changed. Take the old wires off first.';
+// What of a circuit that was built is no longer so: each supply wire that goes elsewhere, and rails that now carry
+// another supply.
+export function movedSince(was: Pick<Kept, 'feeds' | 'rails'> | undefined, now: ConnectResult, catalog: Catalog): ConnectNotice[] {
+  const names = namesFor(now.all, catalog);
+  const told = (about: string, to: string, text: string): ConnectNotice => ({ about, to, message: names.in(text) });
+  const notices = now.wires.flatMap(({ ref, rows }) => rows.filter((r) => r.is === 'supply').flatMap((r) => {
+    const before = was?.feeds?.[`${ref}.${r.pin}`];
+    if (before === undefined || before === r.to) return [];
+    const from = r.to.startsWith('U1.') ? `the ${r.at} pin` : r.to === 'VM' ? 'a 5 V supply' : r.to.slice(0, r.to.indexOf('.'));
+    return [told(ref, r.to, `${ref} now runs from ${from}. Its ${r.label} wire moves.`)];
+  }));
+  const rails = Object.entries(now.rails ?? {});
+  if (rails.some(([rail, net]) => was?.rails?.[rail] !== undefined && was.rails[rail] !== net)) notices.push(told('rails', rails.flat().join(' '), RAILS_CHANGED));
+  return notices;
+}
+
+// The result with where its supply wires go and what its rails carry, and with what of that is no longer as it was
+// kept. A part that is asked about again, and a rail nothing is on now, keep what they had until then: the student's
+// wires are still there.
+function withMoves(result: ConnectResult, ask: ConnectAsk, catalog: Catalog, placement?: Placement): ConnectResult {
+  const was = ask.kept;
+  const rows = result.wires.flatMap((g) => g.rows.filter((r) => r.is === 'supply').map((r) => ({ ref: g.ref, r, key: `${g.ref}.${r.pin}` })));
+  const waiting = new Set(result.wires.filter((g) => !g.rows.length).map((g) => g.ref));
+  const feeds = { ...Object.fromEntries(Object.entries(was?.feeds ?? {}).filter(([key]) => waiting.has(key.slice(0, key.indexOf('.'))))), ...Object.fromEntries(rows.map(({ key, r }) => [key, r.to])) };
+  const rails: Record<string, string> = { ...(result.wires.length ? was?.rails : {}), ...(placement ? railsOf(placement) : {}) };
+  return { ...result, kept: { ...result.kept, feeds, rails }, notices: movedSince(was, { ...result, rails }, catalog), ...(placement ? { rails: railsOf(placement) } : {}) };
+}
+
 // How much is left out for want of a pin: a whole part counts far more than one signal of it.
 const LEFT_OUT: Partial<Record<ConnectCode, number>> = { NO_PIN: 100, DATA_VOLTS: 100, SERVO_PWM: 100, NO_PIN_FOR_ALL: 1 };
 const stuck = (r: ConnectResult): number => r.problems.reduce((n, p) => n + (LEFT_OUT[p.code] ?? 0), 0);
 
 // With what one breadboard can't hold said too: a wire that finds no hole there. That is only known once it is
 // laid out.
-function withRoom(result: ConnectResult, catalog: Catalog): ConnectResult {
-  if (!result.circuit.nets.length || result.problems.some((p) => p.code === 'CIRCUIT')) return result;
+function withRoom(result: ConnectResult, ask: ConnectAsk, catalog: Catalog): ConnectResult {
+  if (!result.circuit.nets.length || result.problems.some((p) => p.code === 'CIRCUIT')) return withMoves(result, ask, catalog);
   try {
-    return { ...result, femaleWires: femaleWires(placeCircuit(result.circuit, catalog)) };
+    const placement = placeCircuit(result.circuit, catalog);
+    return withMoves({ ...result, femaleWires: femaleWires(placement) }, ask, catalog, placement);
   } catch (e) {
     if (!(e instanceof PlacementError)) throw e;
-    return { ...result, problems: [...result.problems, { code: 'NO_ROOM', refs: [], message: "One breadboard can't hold all these wires. Take a part off." }] };
+    const full = withMoves(result, ask, catalog);
+    return { ...full, problems: [...result.problems, { code: 'NO_ROOM', refs: [], message: "One breadboard can't hold all these wires. Take a part off." }] };
   }
 }
 
 export function connect(ask: ConnectAsk, catalog: Catalog): ConnectResult {
-  const result = withRoom(work(ask, catalog, false), catalog);
+  const result = withRoom(work(ask, catalog, false), ask, catalog);
   return stuck(result) && stuck(work(ask, catalog, true)) < stuck(result) ? { ...result, canMove: true } : result;
 }
 
 // The same parts with every wire looked at anew, but for the pins the student chose. Only ever on their word:
 // wires they may have built already can move.
-export const rearrange = (ask: ConnectAsk, catalog: Catalog): ConnectResult => withRoom(work(ask, catalog, true), catalog);
+export const rearrange = (ask: ConnectAsk, catalog: Catalog): ConnectResult => withRoom(work(ask, catalog, true), ask, catalog);
 
 // The pins of the board the student can move a signal to ("U2.Trig"): those that can do it and are free, or its
 // own. Each by its name, and as it is printed.
@@ -1099,7 +1224,8 @@ const constant = (label: string): string => label.toUpperCase().replace(/\//g, '
 export function pinBlock(result: Pick<ConnectResult, 'wires' | 'names'>): string {
   const rows = result.wires.flatMap((g) => g.rows.filter((r) => r.is === 'signal' && r.code !== undefined).map((r) => ({ ref: g.ref, r })));
   const named = rows.filter(({ r }) => r.needs !== 'sda' && r.needs !== 'scl').map(({ ref, r }) => ({ ref, r, name: r.needs === 'servo' ? 'SERVO' : constant(r.label) }));
-  const twice = (name: string) => named.filter((x) => x.name === name).length > 1;
+  // Never "SDA" alone for a pin that isn't the board's, such as the chip select of an RFID reader.
+  const twice = (name: string) => name === 'SDA' || name === 'SCL' || named.filter((x) => x.name === name).length > 1;
   // With the name of its part where a name comes twice: HC_SR04_VCC_PIN, MICRO_SERVO_1_PIN. None starts with a digit.
   const its = (ref: string) => constant(result.names[ref]).replace(/^\d+_?(?=[A-Z])/, '');
   const lines = named.map(({ ref, r, name }) => `const int ${twice(name) && r.needs === 'servo' ? its(ref) : twice(name) || /^\d/.test(name) ? `${its(ref)}_${name}` : name}_PIN = ${r.code};`);

@@ -8,6 +8,7 @@
   "note": "DIO and CLK are not SDA and SCL.",
   "family": "module",
   "module": {
+    "milliamps": 80,
     "does": "Shows four digits, such as the time.",
     "words": "screen number numbers digit digits 7 segment seven segment led clock time counter score",
     "tell": ["On most boards the labels are on the back."],

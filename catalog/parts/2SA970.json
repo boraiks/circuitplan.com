@@ -5,7 +5,7 @@
   "manufacturer": "Foshan Blue Rocket Electronics",
   "partNumber": "2SA970",
   "printedAs": ["A970", "2SA970-GR", "2SA970-BL"],
-  "note": "The middle leg is the collector (not the base as on a 2N3906), though one maker's datasheet shows the base there, so if it does not work, check the legs with a meter.",
+  "note": "The middle leg is the collector, not the base as on a 2N3906. One maker's datasheet shows the base there, so check with a meter if it fails.",
   "family": "transistor",
   "polarity": "pnp",
   "package": { "type": "TO-92", "pins": 3 },
