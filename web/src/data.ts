@@ -13,13 +13,13 @@ import type { Ask, Laid } from './build/prepare.ts';
 
 const catalogFiles = import.meta.glob('../../catalog/parts/*.json', { eager: true, import: 'default' });
 
-export const catalog = createCatalog(Object.values(catalogFiles), { minReviews: 2 });
+export const catalog = createCatalog(Object.values(catalogFiles), { minReviews: 2, checked: import.meta.env.PROD });
 
 // Every part there is a page for: those the app may use.
 export const everyChip = catalog.entries();
 // Those only AI has compared with the datasheet so far, the ones not in the app yet too: the review
 // page is where a person does.
-export const awaitingPerson = createCatalog(Object.values(catalogFiles), { minReviews: 0 }).entries().filter((e) => checkedBy(e) === 'ai');
+export const awaitingPerson = catalog.every().filter((e) => checkedBy(e) === 'ai');
 
 export { examples, sampleCircuit } from './samples.ts';
 export type { Example } from './samples.ts';

@@ -52,10 +52,10 @@ export function StartScreen({ onExample, onFiles, onDraw, onConnect, onHow, onPa
               {e.name}
             </button>
           ))}
-          <button onClick={() => onConnect(['ARDUINO-UNO', 'HC-SR04'])}>Distance sensor</button>
+          <button data-warm onClick={() => onConnect(['ARDUINO-UNO', 'HC-SR04'])}>Distance sensor</button>
         </div>
         <div className="start-sponsor">
-          <span>CircuitPlan is free and has no ads. Sponsors keep it that way.</span>
+          <span>Sponsors keep CircuitPlan free, with no ads.</span>
           <a className="btn small" href={SPONSOR_PAGE}>
             <Heart />
             Sponsor

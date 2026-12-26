@@ -77,10 +77,10 @@ test('the real ones are drawn without the pins that are never wired, and their p
   assert.deepEqual(names('L9110S').filter((n) => n.startsWith('MOTOR')), ['MOTOR A', 'MOTOR A', 'MOTOR B', 'MOTOR B']);
   assert.equal(names('PCA9685').length, 23);
   assert.match(page('L298N'), /\+12V ?Power \(\+\), a screw terminal, 7 to 12 V/);
-  assert.match(page('L298N'), /\+5V ?Power in or out: the 5 V jumper decides/);
+  assert.match(page('L298N'), /\+5V ?Power in or out, as the 5 V jumper says/);
   assert.match(page('L298N'), /ENA ?Its jumper stays on it/);
   assert.ok(page('L298N').includes('boards from Envistia Mall and QuartzComponents.'));
-  assert.match(page('PCA9685'), /V\+ ?Stays empty: use the screw terminal/);
+  assert.match(page('PCA9685'), /V\+ ?Stays empty, as the screw terminal is used/);
   assert.match(page('PCA9685'), /V\+ ?Power \(\+\), a screw terminal, 5 to 6 V/);
   assert.match(page('HC-05'), /RXD ?Input, 3\.3 V at most/);
   assert.match(page('SG90'), /All 3 wires .*What its wires do is from a seller's guide/);

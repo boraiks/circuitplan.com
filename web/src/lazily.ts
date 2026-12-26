@@ -23,6 +23,6 @@ export function lazily<P extends object>(load: () => Promise<ComponentType<P>>) 
   const now = (m: Loaded<P>) => ({ then: (done: (m: Loaded<P>) => void) => done(m) }) as unknown as Promise<Loaded<P>>;
   return Object.assign(
     lazy(() => (loaded ? now(loaded) : preload())),
-    { preload },
+    { preload, ready: () => !!loaded },
   );
 }

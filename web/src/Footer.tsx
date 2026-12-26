@@ -37,7 +37,7 @@ export function Footer({ onExample, onDraw, onHow, onParts }: { onExample: () =>
               <Logo size={42} />
               <span className="wordmark">CircuitPlan</span>
             </div>
-            <p>Breadboard guides that never guess a pin. Snap your lab schematic or pick your modules. Check it, build it step by step. Free and open source.</p>
+            <p>Breadboard guides that never guess a pin. Free and open source.</p>
             <a className="foot-mail" href={`mailto:${MAIL}`}>
               <svg viewBox="0 0 18 14" aria-hidden="true">
                 <path d="M2.5 1h13A1.5 1.5 0 0 1 17 2.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 1 11.5v-9A1.5 1.5 0 0 1 2.5 1ZM1.4 2.2 9 8l7.6-5.8" />
@@ -48,8 +48,8 @@ export function Footer({ onExample, onDraw, onHow, onParts }: { onExample: () =>
           <nav className="foot-cols" aria-label="Footer">
             <div>
               <div className="foot-h">Build</div>
-              <button onClick={onExample}>Try the example</button>
-              <button onClick={onDraw}>Draw a circuit</button>
+              <button onClick={onExample}>Example</button>
+              <button onClick={onDraw}>Draw</button>
               <a href="/schematic-checker">Schematic check</a>
               <button onClick={onHow}>How it works</button>
               <button onClick={onParts}>Parts</button>

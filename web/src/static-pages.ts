@@ -203,7 +203,7 @@ export function partPage(item: LibraryItem, usedIn: { name: string }[] = []): Pa
     `      ${legsOf(item)}`,
     dip
       ? `      <h2>On a breadboard</h2>
-      <p>It straddles the center channel, one row of pins on each side, so no two of its pins are joined. Pin 1 is beside the notch or the dot, and the pins count up from there around the chip, counterclockwise as seen from the top.</p>`
+      <p>It sits across the center channel, one row of pins on each side. Pin 1 is beside the notch or the dot, and the pins count up counterclockwise from there.</p>`
       : '',
     usedIn.length ? `      <h2>Built step by step</h2>\n      <ul>${usedIn.map((e) => `<li><a href="/${examplePath(e.name)}">${esc(e.name)}</a></li>`).join('')}</ul>` : '',
     `      <h2>Where this comes from</h2>`,
@@ -225,7 +225,7 @@ export function partsIndex(groups: { name: string; items: LibraryItem[] }[]): Pa
   const modules = items.some((i) => i.chip?.module);
   const body = [
     `      <h1>Parts</h1>`,
-    `      <p class="lead">Everything CircuitPlan knows: ${count}. The pins of a part come from the maker's datasheet, and its page says who compared them with it.${modules ? ' A module has no such datasheet: its pins are the labels on the board.' : ''}</p>`,
+    `      <p class="lead">Everything CircuitPlan knows: ${count}. The pins of a part come from the maker's datasheet.${modules ? ' Those of a module are the labels on its board.' : ''}</p>`,
     ...groups.map((g) => `      <h2>${esc(g.name)}</h2>\n      <ul class="parts">\n${g.items.map((i) => `        <li><a href="/${partPath(i)}">${esc(i.name)}</a> <span>${esc(i.short)}</span></li>`).join('\n')}\n      </ul>`),
   ].join('\n');
   return {
@@ -269,7 +269,7 @@ function stepOf(s: BuildStep, n: number): string {
 
 // The steps here name the holes of a board with row a at the top; the app asks.
 export const LETTERED =
-  'The holes are named as on a board with rows a to j from the top, held so that its numbers grow from left to right. Boards are lettered both ways: if yours has row j at the top, build it in CircuitPlan, which names the holes as your board does.';
+  'The holes are named for a board with row a at the top. If yours has row j there, build it in CircuitPlan.';
 
 export function examplePage(e: ExamplePage): Page {
   const kit = e.steps[0]?.kit ?? [];

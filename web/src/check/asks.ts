@@ -1,6 +1,6 @@
 // What the Check screen asks about a schematic read from a photo, apart from the parts themselves.
 //
-// Every part is shown to the student one at a time ("Same as mine" or "Fix it"), so nothing that
+// Every part is shown to the student one at a time ("It matches" or "Fix it"), so nothing that
 // card covers is asked again: which value a part has, which kind it is, which way round it goes or
 // where its legs go. What is left is asked one question at a time, in plain words about the
 // schematic: a wire one read alone saw or didn't, which part a part with no number is, a part
@@ -26,7 +26,7 @@ export const noNumber = (m: { part: string; regulator?: true }): boolean => isUn
 
 // A note about a part that its card covers: the value or the kind the reads saw differently, or a
 // value taken for one more usual. Not shown among the notes.
-const USUAL_TAKEN = /^\S+ was read as .+, which is unusual for .+, so .+ is used\. Check it\.$/;
+const USUAL_TAKEN = /^\S+ was read as .+, which is unusual(?: for .+, so .+ is used\. Check it|\. .+ is used, so check it)\.$/;
 export const coveredByCard = (c: Circuit, note: string): boolean =>
   USUAL_TAKEN.test(note) || readKinds([note]).length > 0 || readTwoWays([note]).some((d) => c.parts.some((p) => p.ref === d.name));
 

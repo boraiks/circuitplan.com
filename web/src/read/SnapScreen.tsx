@@ -35,20 +35,20 @@ type Phase = 'idle' | ReadStep | 'done';
 const STEPS: Record<ReadStep, string> = {
   reading: 'Reading your schematic',
   checking: 'Checking the parts',
-  turning: 'The page lies turned, reading it upright',
-  rereading: 'Some spots are unclear, looking closer',
+  turning: 'Turning the page upright',
+  rereading: 'Looking closer at unclear spots',
   comparing: 'Comparing the reads',
 };
 
-const UNREADABLE = "Couldn't make out a schematic in this photo. Try a sharper, straighter photo with the whole circuit in view, or a screenshot.";
-const NOT_SCHEMATIC = "This doesn't look like a schematic. Take a photo of the circuit drawing on your lab sheet.";
+const UNREADABLE = "We can't read this photo. Try a sharper one of the whole circuit, or a screenshot.";
+const NOT_SCHEMATIC = "This doesn't look like a schematic. Take a photo of the circuit drawing.";
 const FAILED: Record<ReadError, string> = {
-  off: 'Reading is off right now. Read it with your own AI chat instead.',
-  limit: "Today's free reads are used up. Read it with your own AI chat instead, or come back tomorrow.",
+  off: 'Reading is off right now. Use your own AI chat instead.',
+  limit: "Today's free reads are used up. Use your own AI chat, or come back tomorrow.",
   busy: 'The reader is busy. Try again in a minute.',
   unreadable: UNREADABLE,
   'bad-request': "This photo couldn't be sent. Try another one.",
-  failed: 'Reading failed. Try again, or read it with your own AI chat.',
+  failed: 'Reading failed. Try again, or use your own AI chat.',
 };
 
 // Stage 1, Snap: the photo the student chose, and one button to read it. Where the site's own
@@ -233,11 +233,11 @@ export function SnapScreen({ photo, imageError, onFiles, pasting, onPasting, onR
               )}
               <div className="snap-actions">
                 <button className="btn next" disabled={!readers} onClick={demo ? () => onPasting(true) : read}>
-                  {demo ? 'Read with my AI chat' : 'Read this schematic'}
+                  {demo ? 'Use my AI' : 'Read schematic'}
                 </button>
                 {error && !demo && (
                   <button className="btn" onClick={() => onPasting(true)}>
-                    Read with my AI chat
+                    Use my AI
                   </button>
                 )}
               </div>
@@ -249,14 +249,14 @@ export function SnapScreen({ photo, imageError, onFiles, pasting, onPasting, onR
               )}
               <div className="detail snap-note">
                 {demo ? (
-                  <button onClick={read}>Show a demo with the example</button>
+                  <button onClick={read}>Show demo</button>
                 ) : told ? (
                   <span role="status">
                     An AI reads it. It is normally deleted within 30 days and not used for training.{' '}
                     <a href={`${SOURCE_URL}#privacy`} {...TO_GITHUB}>
                       Privacy
                     </a>{' '}
-                    <button onClick={() => onPasting(true)}>Use my own AI chat</button>
+                    <button onClick={() => onPasting(true)}>Use my AI</button>
                   </span>
                 ) : (
                   <>
@@ -274,7 +274,7 @@ export function SnapScreen({ photo, imageError, onFiles, pasting, onPasting, onR
                 <span style={{ width: `${percent}%` }} />
               </div>
               <p className="detail">
-                <strong className="read-percent">{percent}%</strong> · Usually about a minute. Keep this page open.
+                <strong className="read-percent">{percent}%</strong> · About a minute. Keep this page open.
               </p>
               <button className="btn" onClick={cancel} disabled={phase === 'done'}>
                 Cancel

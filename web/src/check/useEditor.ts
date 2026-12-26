@@ -233,7 +233,7 @@ export function useEditor({ circuit, onChange, drawn = false, tidy, onShown, onW
   const withVolts = (): Circuit | undefined => {
     if (!supply || supply.volts === 0) return circuit;
     const volts = parseVolts(draft);
-    if (!volts) return void setError('Enter a voltage like 5, 9 or -12.');
+    if (!volts) return void setError('Enter a voltage like 5 or -12.');
     return setSupplyVolts(circuit, supply.net, volts);
   };
   const keepVolts = () => {

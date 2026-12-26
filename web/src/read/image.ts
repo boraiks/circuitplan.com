@@ -73,7 +73,7 @@ export async function prepareImage(file: Blob): Promise<PreparedImage> {
   } catch {
     throw new ImageError(
       /hei[cf]/i.test(file.type)
-        ? "This browser can't open HEIC photos. Take a screenshot of it and open that."
+        ? "This browser can't open HEIC photos. Open a screenshot of it instead."
         : "That image couldn't be opened. Try a JPG or PNG.",
     );
   }

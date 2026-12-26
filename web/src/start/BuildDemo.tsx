@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import { HALF_400 } from '../../../core/src/board.ts';
 import { namesOf } from '../../../core/src/called.ts';
+import { wireColours } from '../connect/wire-colours.ts';
 import { catalog, examples, prepare } from '../data.ts';
 import { SceneView } from '../SceneView.tsx';
 import { has3D } from '../scene/has3d.ts';
@@ -21,23 +23,47 @@ const short = (at: string) => at.replace(/(?:top|bottom) (red|blue) rail.*$/, '$
 const schematic = () => {
   const { placement, steps } = prepare(examples[0].circuit, { board: HALF_400, centred: true });
   const shown = steps.flatMap((s, i) => (i === 0 || s.item || s.power || s.finish ? [i] : []));
-  return { placement, steps, shown, still: Math.max(0, shown.findIndex((i) => steps[i].item?.type === 'part')), names: undefined };
+  return { placement, steps, shown, still: Math.max(0, shown.findIndex((i) => steps[i].item?.type === 'part')), names: undefined, colours: undefined };
 };
 // The sensor and the Uno picked in the steps before: from the sensor lying down, wire by wire.
 const modules = () => {
   const { placement, steps } = prepare(moduleCircuit, { board: HALF_400, centred: true });
   const from = steps.findIndex((s) => s.item?.id === 'U2');
   const shown = steps.flatMap((s, i) => (i >= from && (s.item || s.finish) ? [i] : []));
-  return { placement, steps, shown, still: shown.findIndex((i) => steps[i].title.endsWith('Trig')), names: namesOf(moduleCircuit, catalog) };
+  return { placement, steps, shown, still: shown.findIndex((i) => steps[i].title.endsWith('Trig')), names: namesOf(moduleCircuit, catalog), colours: wireColours(moduleCircuit, catalog) };
 };
+
+type Way = 'schematic' | 'modules';
+
+// The last picture of the other way, where it was, until the board of this one is drawn: taken just before the page
+// changes, which only a class is told of.
+class Before extends Component<{ way: Way; drawn?: Way; take: RefObject<(() => string) | null> }, { before?: { way: Way; src: string } }> {
+  state: { before?: { way: Way; src: string } } = {};
+  getSnapshotBeforeUpdate(was: { way: Way }): string | null {
+    return was.way === this.props.way ? null : (this.props.take.current?.() ?? null);
+  }
+  componentDidUpdate(was: { way: Way }, _: unknown, src?: string | null) {
+    if (src) this.setState({ before: { way: was.way, src } });
+  }
+  render() {
+    const { way, drawn } = this.props;
+    const { before } = this.state;
+    if (!before || before.way === way || drawn === way) return null;
+    return (
+      <div className="b3-scene" data-way={before.way}>
+        <img className="scene-host" src={before.src} alt="" />
+      </div>
+    );
+  }
+}
 
 // How it works, step 3, in the real 3D guide: a circuit built part by part, the first example
 // or, for modules, the sensor on its Uno. Each part lands on its green rings, with the step card
 // beside it as the guide shows it. The scene starts only when the card comes near the screen, and the build pauses out of view.
 // With reduced motion it stays on one part and its rings; without 3D it is the drawing.
 // It is a board, not the visitor's: rows a to j from the top, as its steps name the holes.
-export function BuildDemo({ way }: { way: 'schematic' | 'modules' }) {
-  const { placement, steps, shown, still, names } = useMemo(() => (way === 'modules' ? modules() : schematic()), [way]);
+export function BuildDemo({ way }: { way: Way }) {
+  const { placement, steps, shown, still, names, colours } = useMemo(() => (way === 'modules' ? modules() : schematic()), [way]);
   const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   // Each way starts at its own beginning.
   const [now, setNow] = useState({ way, at: 0 });
@@ -45,6 +71,9 @@ export function BuildDemo({ way }: { way: 'schematic' | 'modules' }) {
   const [near, setNear] = useState(false);
   const [visible, setVisible] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const take = useRef<(() => string) | null>(null);
+  const [drawn, setDrawn] = useState<Way>();
+  const onShown = useCallback(() => setDrawn(way), [way]);
 
   useEffect(() => {
     const el = box.current;
@@ -77,8 +106,11 @@ export function BuildDemo({ way }: { way: 'schematic' | 'modules' }) {
   const finish = step.finish;
 
   return (
-    <div className="b3" data-way={way} ref={box} role="img" aria-label="The 3D guide builds a circuit one part at a time; green rings show where each part goes">
-      <div className="b3-scene">{near && <SceneView placement={placement} steps={steps} names={names} index={index} view="tilted" lettering="a-top" demo="close" />}</div>
+    <div className="b3" ref={box} role="img" aria-label="The 3D guide builds a circuit one part at a time; green rings show where each part goes">
+      <div className="b3-scene" data-way={way}>
+        {near && <SceneView placement={placement} steps={steps} names={names} colours={colours} index={index} view="tilted" lettering="a-top" demo="close" shot={take} onShown={onShown} />}
+      </div>
+      <Before way={way} drawn={drawn} take={take} />
       <div className="b3-card" aria-hidden="true">
         <div key={index} className="b3-step">
           {finish ? (

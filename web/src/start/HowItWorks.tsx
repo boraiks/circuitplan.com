@@ -1,4 +1,4 @@
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ConnectIcon } from '../connect/ConnectIcon.tsx';
 import { lazily } from '../lazily.ts';
@@ -24,16 +24,16 @@ const build = (way: 'schematic' | 'modules'): Step => ({ t: 'Build', d: 'Place o
 const WAYS: { name: string; line: string; steps: Step[] }[] = [
   {
     name: 'Schematic',
-    line: 'Three steps from the sheet on your desk to a working circuit.',
+    line: 'From your lab sheet to a working circuit.',
     steps: [
-      { t: 'Snap', d: 'Take a photo of the schematic, use a screenshot, or open an LTspice, KiCad or SPICE netlist file.', art: <SnapUI /> },
+      { t: 'Snap', d: 'Take a photo, or open an LTspice, KiCad or SPICE file.', art: <SnapUI /> },
       { t: 'Check', d: 'Tap anything that was read wrong and fix it.', art: <CheckUI /> },
       build('schematic'),
     ],
   },
   {
     name: 'Modules',
-    line: 'Three steps from the parts in your kit to a working circuit.',
+    line: 'From the parts in your kit to a working circuit.',
     steps: [
       { t: 'Pick', d: 'Choose the board and the modules you have.', art: <PickUI /> },
       { t: 'Connect', d: 'See which wire goes where, by the printed labels.', art: <WiresUI /> },
@@ -59,6 +59,23 @@ const Words = ({ of, at }: { of: string[]; at: number }) => (
 // switch above them tells it for a schematic, or for modules without one.
 export function HowItWorks({ onConnect }: { onConnect: () => void }) {
   const [at, setAt] = useState(0);
+  // The first two cards move only while one of them is on the screen, and together: for modules the second goes
+  // on from what is clicked in the first. The 3D of the last one looks after itself (BuildDemo.tsx).
+  const list = useRef<HTMLOListElement>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (!('IntersectionObserver' in window)) return setSeen(true);
+    const on = new Set<Element>();
+    const watch = new IntersectionObserver(
+      (es) => {
+        for (const e of es) on[e.isIntersecting ? 'add' : 'delete'](e.target);
+        setSeen(on.size > 0);
+      },
+      { threshold: 0.3 },
+    );
+    list.current?.querySelectorAll('li:not(:last-child) > .how-art').forEach((el) => watch.observe(el));
+    return () => watch.disconnect();
+  }, [at]);
   return (
     <section className="how" id="how" aria-labelledby="how-title">
       <div className="how-head">
@@ -75,7 +92,7 @@ export function HowItWorks({ onConnect }: { onConnect: () => void }) {
           ))}
         </div>
       </div>
-      <ol className="how-steps">
+      <ol className="how-steps" ref={list} data-seen={seen || undefined}>
         {WAYS[at].steps.map((s, i) => (
           <li key={s.t}>
             <div className="how-art">{s.art}</div>
@@ -99,7 +116,7 @@ export function HowItWorks({ onConnect }: { onConnect: () => void }) {
         ))}
       </ol>
       {at === 1 && (
-        <button className="sheet-go sheet-connect how-go" onClick={onConnect}>
+        <button className="sheet-go sheet-connect how-go" data-warm onClick={onConnect}>
           <ConnectIcon />
           Connect
         </button>

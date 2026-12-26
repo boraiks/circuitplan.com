@@ -63,7 +63,7 @@ const refOf = (to: string): string => (to.includes('.') ? to.slice(0, to.indexOf
 
 // The colour of each place a signal goes to. One that has a colour keeps it, whatever comes or goes; a new one
 // gets the colour used least, and none that its module has already while there is another.
-export function colourSignals(result: Pick<ConnectResult, 'wires'>, was: Map<string, string>): void {
+export function colourSignals(result: { wires: { rows: Pick<WireRow, 'is' | 'to' | 'label'>[] }[] }, was: Map<string, string>): void {
   const all = result.wires.map((g) => g.rows.filter((r) => r.is === 'signal' && !NAMED[r.label]).map((r) => r.to));
   const now = new Set(all.flat());
   for (const to of [...was.keys()]) if (!now.has(to)) was.delete(to);

@@ -160,14 +160,12 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .rescue-actions { display: flex; gap: 8px; }
 
 /* Hover card: the name, one short line, a dot in the part's colour. Nothing else. */
-.tip { position: absolute; pointer-events: none; transform: translate(14px, calc(-100% - 12px)); display: flex; align-items: center; gap: 9px; padding: 7px 12px 7px 10px; background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 18px rgba(22, 25, 29, 0.12); white-space: nowrap; animation: tip-in 0.12s ease-out; }
-/* On the right half it opens to the left, so it stays inside the view. */
-.tip-left { translate: calc(-100% - 28px) 0; }
+.tip { position: absolute; left: 0; top: 0; pointer-events: none; display: flex; align-items: center; gap: 9px; padding: 7px 12px 7px 10px; background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 18px rgba(22, 25, 29, 0.12); white-space: nowrap; animation: tip-in 0.12s ease-out; }
 .tip-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px var(--dot-edge); }
 .tip-text { display: flex; flex-direction: column; }
 .tip-title { font-size: 13px; font-weight: 600; line-height: 1.2; }
 .tip-sub { font-size: 12px; color: var(--text-2); line-height: 1.3; }
-@keyframes tip-in { from { opacity: 0; transform: translate(14px, calc(-100% - 6px)); } }
+@keyframes tip-in { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .tip { animation: none; } }
 
 .views { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
@@ -605,10 +603,10 @@ html:has(.app[data-page]) { overflow-y: scroll; }
 .kinds button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
 .found { display: flex; flex-direction: column; gap: 8px; }
 .checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.checks button { width: 100%; text-align: left; border: 1px solid; border-radius: 10px; padding: 9px 11px; font-size: 13px; line-height: 1.4; }
-.checks .warning button { background: var(--warn-soft); border-color: var(--warn-line); color: var(--warn-text); }
-.checks .unchecked button { background: var(--bg); border-color: var(--line); color: var(--text-2); }
-.checks .danger button { background: var(--error-soft); border-color: var(--error-line); color: var(--error); }
+.checks :is(button, p) { width: 100%; margin: 0; text-align: left; border: 1px solid; border-radius: 10px; padding: 9px 11px; font-size: 13px; line-height: 1.4; }
+.checks .warning :is(button, p) { background: var(--warn-soft); border-color: var(--warn-line); color: var(--warn-text); }
+.checks .unchecked :is(button, p) { background: var(--bg); border-color: var(--line); color: var(--text-2); }
+.checks .danger :is(button, p) { background: var(--error-soft); border-color: var(--error-line); color: var(--error); }
 
 /* Flat-pack manual style for the build steps. */
 .step-head { display: flex; gap: 14px; align-items: flex-start; }
@@ -841,6 +839,7 @@ a:active > .heart { transform: scale(1.5); }
 .su-pill text { fill: var(--on-accent); font-size: 6.5px; font-weight: 600; }
 .ck2-caret { fill: var(--accent); }
 .ck2-ripple { fill: none; stroke: var(--accent); stroke-width: 1.4; }
+.cu-tile { fill: var(--card); stroke: var(--line-2); stroke-width: 1; }
 .cu-picked { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.3; }
 .cu-name { fill: var(--text); font-weight: 600; }
 .cu-uno { fill: #1f8796; }
@@ -882,7 +881,9 @@ a:active > .heart { transform: scale(1.5); }
 /* Step 3 in the real 3D guide (BuildDemo.tsx), its step card at the right. */
 .how-art:has(.b3) { padding: 0; }
 .b3 { position: relative; height: 100%; }
-.b3-scene { position: absolute; inset: 0 96px 0 0; -webkit-mask-image: linear-gradient(to right, #000 72%, transparent); mask-image: linear-gradient(to right, #000 72%, transparent); }
+.b3-scene { position: absolute; inset: 0 96px 0 0; }
+/* The picture fades into the step card; the name of a part in it does not. */
+.b3-scene .scene-host { -webkit-mask-image: linear-gradient(to right, #000 72%, transparent); mask-image: linear-gradient(to right, #000 72%, transparent); }
 .b3-card { position: absolute; top: 50%; right: 16px; translate: 0 -50%; width: 116px; display: flex; flex-direction: column; padding: 12px; border: 1px solid var(--line-2); border-radius: 13px; background: var(--card); box-shadow: 0 10px 22px -12px rgba(22, 25, 29, 0.28); }
 .b3-step { display: flex; flex-direction: column; gap: 3px; min-height: 74px; }
 .b3-n { font-size: 24px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
@@ -898,13 +899,16 @@ a:active > .heart { transform: scale(1.5); }
 @media (prefers-reduced-motion: no-preference) { .b3-step { animation: stage-step 0.3s ease-out; } }
 /* For modules the picture is larger than its panel, cut to the sensor and the end of the Uno its
    wires come from. The sensor is at its right end, so it ends where the step card starts. */
-.b3[data-way='modules'] .b3-scene { right: 124px; -webkit-mask-image: linear-gradient(to left, transparent, #000 20px); mask-image: linear-gradient(to left, transparent, #000 20px); }
-.b3[data-way='modules'] .scene-host { inset: -14% 0 auto auto; height: 148%; aspect-ratio: 1.36; }
+.b3-scene[data-way='modules'] { right: 124px; }
+.b3-scene[data-way='modules'] .scene-host { inset: -14% 0 auto auto; height: 148%; aspect-ratio: 1.36; -webkit-mask-image: linear-gradient(to left, transparent, #000 20px); mask-image: linear-gradient(to left, transparent, #000 20px); }
+.b3-scene img { width: 100%; height: 100%; }
+.b3-scene[data-way='modules'] img { width: auto; }
 /* A narrow card (three across on a small laptop): a smaller step card, without the button. */
 .how-art:has(.b3) { container-type: inline-size; }
 @container (max-width: 330px) {
   .b3-scene { right: 76px; }
-  .b3[data-way='modules'] .b3-scene { right: 102px; }
+  .b3-scene[data-way='modules'] { right: 102px; }
+  .b3-scene[data-way='modules'] .scene-host { inset: -4% 0 auto auto; height: 118%; }
   .b3-card { right: 12px; width: 98px; padding: 10px; border-radius: 11px; }
   .b3-step { min-height: 64px; }
   .b3-n { font-size: 20px; }
@@ -942,12 +946,29 @@ a:active > .heart { transform: scale(1.5); }
   .ck2-r1 { animation: ck2-r1 7s infinite ease-out; }
   .ck2-r2 { animation: ck2-r2 7s infinite ease-out; }
 
+  .pk-press, .pk-tick, .pk-ripple1, .pk-ripple2 { transform-box: fill-box; transform-origin: center; }
+  .pk-pointer { animation: pk-pointer 8s infinite ease-in-out; }
+  .pk-press1 { animation: pk-press1 8s infinite; }
+  .pk-press2 { animation: pk-press2 8s infinite; }
+  .pk-on1 { animation: pk-on1 8s infinite; }
+  .pk-on2 { animation: pk-on2 8s infinite; }
+  .pk-tick1 { animation: pk-tick1 8s infinite; }
+  .pk-tick2 { animation: pk-tick2 8s infinite; }
+  .pk-ripple1 { animation: pk-ripple1 8s infinite ease-out; }
+  .pk-ripple2 { animation: pk-ripple2 8s infinite ease-out; }
+  .wr-draw { stroke-dasharray: 1 2; animation: wr-draw 8s calc(var(--n) * 45ms) infinite both; }
+  .wr-end { animation: wr-end 8s calc(var(--n) * 45ms) infinite both; }
+  .wr-edge { animation: wr-edge 8s infinite; }
+  .wr-pin { animation: wr-pin 8s infinite; }
+
   .bu-ring { animation: bu-ring 6s infinite; }
   .bu-res { animation: bu-res 6s infinite; }
   .bu-glow { animation: bu-glow 6s infinite; }
   .bu-progress { animation: bu-progress 6s infinite; }
   .bu-next { animation: bu-next 6s infinite; }
 }
+/* Out of view they wait. */
+.how-steps:not([data-seen]) .art * { animation-play-state: paused; }
 /* Snap: the line runs down the screen, each part is boxed as it passes, then the count. */
 @keyframes su-line { 0% { opacity: 0; transform: translateY(0); } 3% { opacity: 1; } 42% { opacity: 1; } 46%, 100% { opacity: 0; transform: translateY(120px); } }
 @keyframes su-b1 { 0%, 13% { opacity: 0; transform: scale(0.85); } 17%, 90% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; } }
@@ -985,6 +1006,28 @@ a:active > .heart { transform: scale(1.5); }
 @keyframes ck2-btn { 0%, 62% { transform: none; } 64% { transform: scale(0.94); } 67%, 100% { transform: none; } }
 @keyframes ck2-r1 { 0%, 21% { opacity: 0; transform: scale(0.3); } 22% { opacity: 0.9; } 30%, 100% { opacity: 0; transform: scale(1.5); } }
 @keyframes ck2-r2 { 0%, 62% { opacity: 0; transform: scale(0.3); } 63% { opacity: 0.9; } 71%, 100% { opacity: 0; transform: scale(1.5); } }
+/* Pick: the pointer clicks the board, then the module. */
+@keyframes pk-pointer {
+  0%, 2% { opacity: 0; transform: translate(150px, 134px); }
+  6% { opacity: 1; }
+  15%, 20% { transform: translate(84px, 88px); }
+  31%, 38% { opacity: 1; transform: translate(203px, 88px); }
+  46%, 100% { opacity: 0; transform: translate(219px, 104px); }
+}
+@keyframes pk-press1 { 0%, 16% { transform: none; } 17.5% { transform: scale(0.97); } 20%, 100% { transform: none; } }
+@keyframes pk-press2 { 0%, 32% { transform: none; } 33.5% { transform: scale(0.97); } 36%, 100% { transform: none; } }
+@keyframes pk-on1 { 0%, 17% { opacity: 0; } 19.5%, 93% { opacity: 1; } 97%, 100% { opacity: 0; } }
+@keyframes pk-on2 { 0%, 33% { opacity: 0; } 35.5%, 93% { opacity: 1; } 97%, 100% { opacity: 0; } }
+@keyframes pk-tick1 { 0%, 17% { opacity: 0; transform: scale(0.4); } 20% { opacity: 1; transform: scale(1.15); } 22.5%, 93% { opacity: 1; transform: none; } 97%, 100% { opacity: 0; } }
+@keyframes pk-tick2 { 0%, 33% { opacity: 0; transform: scale(0.4); } 36% { opacity: 1; transform: scale(1.15); } 38.5%, 93% { opacity: 1; transform: none; } 97%, 100% { opacity: 0; } }
+@keyframes pk-ripple1 { 0%, 16.5% { opacity: 0; transform: scale(0.3); } 17.5% { opacity: 0.9; } 24%, 100% { opacity: 0; transform: scale(1.5); } }
+@keyframes pk-ripple2 { 0%, 32.5% { opacity: 0; transform: scale(0.3); } 33.5% { opacity: 0.9; } 40%, 100% { opacity: 0; transform: scale(1.5); } }
+/* Connect: once the module is picked its wires are drawn, as on the Connect screen (cn-draw): each from its
+   label to the board in 0.55s, 45ms after the one before it, its end once it is there. */
+@keyframes wr-draw { 0%, 36% { stroke-dashoffset: -1; opacity: 0; animation-timing-function: step-start; } 36.01% { stroke-dashoffset: -1; opacity: 1; animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); } 42.9%, 93% { stroke-dashoffset: 0; opacity: 1; } 97%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes wr-end { 0%, 42.25% { opacity: 0; } 44.5%, 93% { opacity: 1; } 97%, 100% { opacity: 0; } }
+@keyframes wr-edge { 0%, 35% { opacity: 0; } 37%, 93% { opacity: 1; } 97%, 100% { opacity: 0; } }
+@keyframes wr-pin { 0%, 40.4% { opacity: 0; } 42.9%, 93% { opacity: 1; } 97%, 100% { opacity: 0; } }
 /* Build: the rings pulse where the part goes, it drops in, the LED lights, step done. */
 @keyframes bu-ring { 0%, 30% { opacity: 1; transform: scale(1); } 15% { opacity: 1; transform: scale(1.3); } 38% { opacity: 0.35; transform: scale(1); } 92% { opacity: 0.35; } 100% { opacity: 1; } }
 @keyframes bu-res { 0%, 18% { opacity: 0; transform: translateY(-24px); } 24% { opacity: 1; } 36% { transform: translateY(0); } 39% { transform: translateY(-1.5px); } 42%, 90% { opacity: 1; transform: none; } 97%, 100% { opacity: 0; transform: none; } }
@@ -1025,7 +1068,7 @@ a:active > .heart { transform: scale(1.5); }
 .cat-key .cat-state.ai { justify-content: center; width: 20px; height: 20px; }
 .cat-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .cat-count { font-size: 14px; color: var(--text-2); }
-.cat-view { display: flex; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.cat-view { display: flex; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
 .cat-view button { display: grid; place-items: center; width: 32px; height: 28px; border: 0; border-radius: 7px; background: none; color: var(--text-2); }
 .cat-view button:hover { color: var(--text); }
 .cat-view button[aria-pressed='true'] { background: var(--soft); color: var(--text); }
@@ -1093,7 +1136,7 @@ a.cat-card { color: inherit; text-decoration: none; }
 @media (hover: none) { .post-report, .post-share { opacity: 1; } }
 .post-gone { display: grid; place-items: center; align-content: center; gap: 10px; min-height: 120px; padding: 20px; border: 1.5px dashed color-mix(in srgb, var(--text-2) 40%, transparent); border-radius: 16px; font-size: 13.5px; line-height: 1.4; color: var(--text-2); text-align: center; }
 .post-gone .btn { border-color: color-mix(in srgb, var(--text-2) 45%, transparent); color: var(--text); font-weight: 600; }
-.post-sort { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.post-sort { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
 .post-sort button { padding: 4px 10px; border: 0; border-radius: 8px; background: none; color: var(--text-2); font-size: 13px; font-weight: 600; }
 .post-sort button[aria-pressed='true'] { background: var(--soft); color: var(--text); }
 .post-empty { margin: 28px 0; font-size: 15px; color: var(--text-2); }
@@ -1627,8 +1670,6 @@ html:has(.menu[open]) { overflow: hidden; }
   /* Before anything goes on the board, the first step has the screen to itself. */
   .step-card[data-first] { inset: 0; max-height: none; border-radius: 0; box-shadow: none; gap: 14px; }
   .main.build:has(.step-card[data-first]) .views { display: none; }
-  .board-told { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--text-2); font-size: 14px; text-align: left; }
-  .board-change { color: var(--accent-text); font-weight: 600; }
 }
 
 /* A phone held sideways: the board and the step next to each other, like on a computer. */
@@ -1768,6 +1809,18 @@ html:has(.menu[open]) { overflow: hidden; }
 .cn-off { position: absolute; top: 6px; right: 6px; z-index: 1; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-2); }
 .cn-off:hover { background: var(--soft); color: var(--text); }
 .cn-left .cn-off { top: 9px; right: 9px; }
+/* What moved of what was built: a note over the picture. */
+.cn-moved { position: relative; display: flex; gap: 10px; padding: 10px 44px 10px 13px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); font-size: 14.5px; line-height: 1.45; }
+.cn-moved p { margin: 0; }
+.cn-moved-icon { flex: none; margin-top: 1.5px; color: var(--accent); }
+.cn-moved .cn-off { top: 8px; right: 8px; }
+/* What the checks advise about a part. */
+.cn-advice { position: relative; margin: 0; padding-left: 16px; font-size: 13.5px; line-height: 1.4; color: var(--text-2); }
+.cn-advice::before { content: ''; position: absolute; left: 1px; top: 0.45em; width: 7px; height: 7px; border-radius: 50%; background: var(--unsure); }
+.cn-group .cn-advice { margin-top: 4px; padding: 8px 2px 4px 18px; border-top: 1px solid var(--line); }
+.cn-group .cn-advice::before { left: 3px; top: calc(8px + 0.45em); }
+.cn-ask .asks-pills button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.cn-ask .asks-pills button:disabled { opacity: 0.5; }
 .cn-body { display: grid; grid-template-columns: 318px minmax(0, 1fr); gap: 14px; align-items: start; }
 
 .cn-shelf { position: sticky; top: calc(var(--top-h) + 10px); height: calc(100vh - var(--top-h) - 24px); padding: 14px 12px 16px 14px; overflow-y: auto; scrollbar-width: thin; }
@@ -1793,8 +1846,12 @@ html:has(.menu[open]) { overflow: hidden; }
 
 .cn-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .cn-stage { position: relative; overflow: hidden; background: var(--card); }
-.cn-bench { position: relative; display: flex; flex-direction: column; min-height: 440px; }
-.cn-bench[data-wide] { display: grid; grid-template-columns: var(--cols, 196px minmax(0, 1fr) 196px); align-items: center; min-height: 500px; padding: 12px; }
+.cn-stage-empty { display: grid; place-items: center; min-height: 330px; padding: 24px var(--side); }
+.cn-stage-empty .cn-hint { position: static; }
+.cn-bench { position: relative; display: grid; grid-template-columns: var(--cols, 196px minmax(0, 1fr) 196px); align-items: center; justify-content: center; min-height: 500px; padding: 12px; }
+.cn-fit[data-small] { overflow: hidden; }
+.cn-fit > .cn-bench { transform-origin: 0 0; }
+.cn-fit[data-small] .cn-mod .cn-off::after { content: ''; position: absolute; inset: -5px; }
 .cn-side { position: relative; z-index: 1; display: flex; flex-direction: column; align-self: stretch; gap: 10px; }
 /* A module beside the pins it goes to: some at the top of the column, some at its foot, the others in the middle. */
 .cn-mod[data-pull='middle']:first-child, .cn-mod[data-pull='top'] + .cn-mod:not([data-pull='top']), .cn-mod[data-pull='middle'] + .cn-mod[data-pull='bottom'], .cn-mod[data-pull='bottom']:first-child { margin-top: auto; }
@@ -1839,14 +1896,17 @@ html:has(.menu[open]) { overflow: hidden; }
 /* Room for a resistor from one wire to the next. */
 .cn-mod[data-split] .cn-chips { gap: 13px; }
 .cn-ask { display: flex; flex-direction: column; gap: 6px; margin-top: 7px; padding: 9px; border-radius: 9px; background: var(--accent-soft); font-size: 13px; line-height: 1.3; }
+.cn-ask-short { display: block; width: 100%; margin-top: 6px; padding: 5px 8px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--card); color: var(--text-2); font-size: 12.5px; font-weight: 600; }
+.cn-ask-short[data-open] { border-color: transparent; background: var(--accent-soft); color: var(--accent-text); }
+.cn-ask-short:hover { border-color: var(--accent); }
 .cn-ask[data-other] { background: var(--warn-soft); color: var(--warn-text); }
 .cn-ask > span { color: var(--text-2); }
 .cn-ask .asks-pills { gap: 5px; }
 .cn-ask .asks-pills button { min-width: 0; padding: 5px 10px; font-size: 12.5px; }
 
 .cn-wires { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-.cn-wire { transition: opacity 0.18s; }
-.cn-wire[data-dim] { opacity: 0.16; }
+.cn-under, .cn-wire { transition: opacity 0.18s; }
+.cn-bench[data-focus] .cn-under, .cn-wire[data-dim] { opacity: 0.16; }
 .cn-wire > path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 /* Where two cross, the one above has a gap on each side of it; where two join there is a dot. */
 .cn-wire-edge { stroke: var(--card); stroke-width: 7; }
@@ -1890,6 +1950,13 @@ html:has(.menu[open]) { overflow: hidden; }
 .cn-actions .share-button:disabled { color: var(--off); }
 .cn-actions .share-button:disabled svg { color: inherit; }
 @media (min-width: 901px) { .cn-actions.check-actions .share { position: relative; top: 0; right: 0; max-width: none; } .cn-actions.check-actions .share-panel { left: 0; right: auto; max-width: none; } }
+.cn-picture { align-self: center; }
+.cn-picture:disabled { color: var(--off); }
+.cn-picture:disabled svg { color: inherit; }
+.cn-actions > .btn > svg { display: none; }
+/* Back to all the wires, while only some are lit. */
+.cn-all { position: absolute; z-index: 4; left: 50%; bottom: 12px; translate: -50% 0; height: 34px; padding: 0 16px; border: 1px solid var(--accent); border-radius: 999px; background: var(--card); color: var(--accent-text); font-size: 14px; font-weight: 600; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12); }
+.cn-all:hover { background: var(--accent-soft); }
 .cn-actions .field-error { align-self: center; margin: 0; font-size: 14px; }
 .cn-can { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 14px; }
 .cn-can .btn { font-weight: 600; }
@@ -1914,7 +1981,7 @@ button.cn-line:hover strong { color: var(--accent); }
 .cn-extra + .cn-extra { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .cn-extra p { margin: 1px 0 2px; font-size: 14px; line-height: 1.4; color: var(--text-2); }
 .cn-code { grid-column: span 1; }
-.cn-code pre { margin: 0 0 4px; padding: 10px 12px; border-radius: 9px; background: var(--bg); font-size: 12.5px; line-height: 1.6; overflow-x: auto; }
+.cn-code pre { margin: 0 0 4px; padding: 10px; border-radius: 9px; background: var(--bg); font-size: 11.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .cn-code p { margin: 0 0 4px; font-size: 13px; color: var(--text-2); }
 @media (prefers-reduced-motion: no-preference) {
   /* A wire is drawn from its module to the board; its end comes once it is there. */
@@ -1935,26 +2002,25 @@ button.cn-line:hover strong { color: var(--accent); }
 /* The second way in, beside the photo. */
 .sheet-go.sheet-connect { padding: 9px 18px; border: 2px solid var(--accent); background: var(--card); color: var(--accent-text); }
 
-/* No room beside the board: it is on top, with the modules in a row to swipe under it. */
-.cn-bench:not([data-wide]) { min-height: 330px; }
-.cn-bench:not([data-wide]) .cn-middle { flex: 1; padding: 48px 36px calc(64px + var(--under, 0px)); }
-.cn-bench:not([data-wide]) .cn-row { position: relative; z-index: 1; display: flex; align-items: flex-start; gap: 10px; padding: 0 var(--side) 14px; overflow-x: auto; scrollbar-width: none; }
-.cn-bench:not([data-wide]) .cn-row::before, .cn-bench:not([data-wide]) .cn-row::after { content: ''; flex: 1 0 0; }
-.cn-bench:not([data-wide]) .cn-mod { flex: none; min-width: 156px; }
-.cn-bench:not([data-wide]) .cn-mod-name { min-height: 30px; padding: 0 30px; align-content: center; }
-.cn-bench:not([data-wide]) .cn-mod-body { flex-direction: column-reverse; gap: 5px; }
-.cn-bench:not([data-wide]) .cn-mod .cn-off { top: auto; bottom: 3px; left: auto; right: 3px; width: 34px; height: 34px; }
-.cn-bench:not([data-wide]) .cn-mod-pic img { width: 104px; }
-.cn-bench:not([data-wide]) .cn-chips { flex-direction: row; gap: 3px; }
-.cn-bench:not([data-wide]) .cn-mod[data-split] .cn-chips { gap: 11px; }
-/* Read from the bottom up, as a board prints them. */
-.cn-bench:not([data-wide]) .cn-chip, .cn-bench:not([data-wide]) .cn-mod[data-side] .cn-chip { justify-content: center; writing-mode: vertical-rl; height: auto; min-width: 23px; min-height: 40px; padding: 6px 0; border: 1px solid var(--line-2); border-bottom: 4px solid var(--wire); rotate: 180deg; font-size: 12px; }
-.cn-bench:not([data-wide]) .cn-chip:not([data-place]) + .cn-chip[data-place], .cn-bench:not([data-wide]) .cn-chip[data-place] + .cn-chip:not([data-place]) { margin: 0 0 0 5px; }
-/* What a pin is, and where else its wire can go: a sheet at the bottom, so that the board stays in sight. */
-.cn-bench:not([data-wide]) .cn-pop { position: fixed; z-index: 6; inset: auto 0 0 !important; translate: none; width: auto; max-height: 56vh; padding: 14px var(--side) calc(16px + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px -12px rgba(22, 25, 29, 0.35); overflow-y: auto; }
-.cn-bench:not([data-wide]) .cn-pop .cn-off { width: 40px; height: 40px; }
-.cn-bench:not([data-wide]) .cn-ask { width: 214px; font-size: 14px; }
-.cn-bench:not([data-wide]) .cn-mod[data-asks] .cn-off { top: 3px; bottom: auto; }
+/* On a phone the board stays on top, and its pins are marked for the block that is read. */
+.cn-strip { position: sticky; top: var(--top-h); z-index: 3; margin: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.cn-strip-in { position: relative; margin: 0 12px; }
+.cn-strip-board { position: relative; }
+.cn-strip-board > img, .cn-strip-board > .cn-board-plain { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.cn-strip-pins { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.cn-strip-pins circle { stroke: #fff; stroke-width: 1.5; }
+.cn-strip-pins circle[data-dim] { opacity: 0; }
+.cn-strip-pins path { fill: none; stroke-width: 2.6; stroke-linecap: round; }
+.cn-strip-pins .cn-strip-rim { stroke: var(--rim); stroke-width: 4.2; }
+.cn-flag { position: absolute; translate: -50% 0; display: grid; place-items: center; height: 24px; border: 2px solid var(--wire); border-radius: 7px; box-shadow: 0 0 0 1px var(--rim); background: var(--card); color: var(--text); font-size: 13.5px; line-height: 1; font-weight: 700; white-space: nowrap; pointer-events: none; }
+.cn-strip-says { position: absolute; left: 0; right: 0; bottom: -29px; margin: 0; font-size: 13.5px; line-height: 1.3; text-align: center; color: var(--text-2); }
+.cn-table[data-list] .cn-group { scroll-margin-top: var(--read, 380px); transition: border-color 0.15s, box-shadow 0.15s; }
+.cn-table[data-list] .cn-group[data-tile] { cursor: pointer; }
+.cn-group[data-lit] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.cn-group[data-out] { border-color: var(--warn-line); background: var(--warn-soft); }
+.cn-group .cn-off { position: relative; inset: auto; flex: none; }
+.cn-group > .cn-ask { margin: 4px 0 8px; font-size: 15px; }
+.cn-group > .cn-none { margin: 4px 0 6px; }
 
 @media (max-width: 1080px) { .cn-body { grid-template-columns: 236px minmax(0, 1fr); } .cn-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) {
@@ -1963,35 +2029,63 @@ button.cn-line:hover strong { color: var(--accent); }
   .cn-head h1 { font-size: 28px; }
   .cn-head p { margin-top: 3px; font-size: 15px; }
   .cn-body { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
-  /* The shelf in two rows to swipe. */
+  /* The parts are a page of their own, down which one scrolls. */
   .cn-shelf { position: static; height: auto; padding: 0; border: 0; background: none; overflow: visible; }
-  .cn-shelf h2 { margin-bottom: 6px; font-size: 15px; }
-  .cn-shelf section + section { position: relative; margin-top: 10px; }
-  .cn-boards, .cn-groups { display: flex; gap: 8px; margin: 0 calc(-1 * var(--side)); padding: 2px var(--side); overflow-x: auto; scrollbar-width: none; }
-  .cn-groups { gap: 18px; scroll-padding-left: var(--side); }
-  .cn-kind { position: relative; flex: none; }
-  .cn-kind + .cn-kind { margin-top: 0; }
-  .cn-kind h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .cn-kind .cn-tiles { display: flex; gap: 8px; }
-  .cn-boards .cn-tile, .cn-tile-box { flex: none; width: 98px; }
-  .cn-boards .cn-tile { width: 98px; }
+  .cn[data-step='parts'] .cn-head { gap: 8px; margin-bottom: 8px; }
+  .cn-shelf h2 { margin-bottom: 5px; font-size: 16px; }
+  .cn-shelf section + section { margin-top: 12px; }
+  .cn-kind { scroll-margin-top: calc(var(--top-h) + 10px); }
+  .cn-kind + .cn-kind { margin-top: 10px; }
+  .cn-kind h3 { margin-bottom: 4px; font-size: 14px; }
+  /* Four side by side, or three on the narrowest: small pictures, and names of two lines at most. */
+  .cn-tiles { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+  .cn-tile { border-radius: 10px; }
+  .cn-pic { height: 44px; padding-top: 3px; aspect-ratio: auto; }
+  .cn-tile-name { min-height: 34px; padding: 2px 3px 4px; line-height: 1.15; }
+  .cn-tick { top: 3px; right: 3px; width: 18px; height: 18px; }
   /* Beside the heading, as small as they look and as big as a finger. */
-  .cn-mods-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .cn-mods-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px; margin-bottom: 5px; }
   .cn-mods-head h2 { flex: none; margin: 0; }
-  .cn-kinds { display: flex; flex: none; flex-wrap: nowrap; gap: 5px; }
-  .cn-kinds button { position: relative; min-height: 0; padding: 3px 9px; font-size: 12.5px; }
-  .cn-kinds button::after { content: ''; position: absolute; inset: -9px -2px; }
-  .cn-count { height: 26px; padding: 0 9px; }
+  .cn-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+  .cn-kinds button { position: relative; min-height: 36px; padding: 0 12px; font-size: 14px; }
+  .cn-kinds button::after { content: ''; position: absolute; inset: -5px -3px; }
+  .cn-count { top: 3px; right: 3px; height: 24px; padding: 0 7px; gap: 4px; font-size: 13px; }
+  .cn-count::after { inset: -4px -4px -16px -6px; }
   .cn-stage { margin: 0 calc(-1 * var(--side)); border-width: 1px 0; border-radius: 0; }
   .cn-title { min-height: 36px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .cn-over { display: none; }
-  .cn-title .cn-over { display: block; }
+  .cn-title .cn-over { position: relative; display: block; }
+  .cn-title .cn-over::after { content: ''; position: absolute; inset: -4px 0; }
   .cn-actions { position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; flex-wrap: wrap; padding: 10px var(--side) calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--card); }
-  .cn-actions > .btn, .cn-actions > .btn.next { flex: 1; padding: 11px; }
-  .cn-actions > .btn.next { flex: 1.6; }
+  .cn-actions > .btn.next { flex: 1; min-width: 96px; min-height: 52px; padding: 8px 14px; font-size: 17px; }
+  .cn-have { flex: 1.1; align-self: center; font-size: 15px; line-height: 1.3; font-weight: 600; }
+  .cn[data-step='parts'] .cn-actions { flex-wrap: nowrap; }
+  /* The other three as small as they can be: a sign over a word. */
+  .cn-actions .share { position: static; }
+  .cn-actions .share-panel { right: var(--side); max-width: calc(100% - 2 * var(--side)); }
+  .cn-actions > .btn:not(.next, .cn-over), .cn-actions .share-button { display: flex; flex: none; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 58px; height: 52px; min-width: 0; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--text); font-size: 13px; line-height: 1.2; font-weight: 600; }
+  .cn-actions > .btn:not(.next, .cn-over) > svg { display: block; }
+  .cn-actions :is(.btn:not(.next), .share-button):disabled { color: var(--off); }
+  .cn-actions > .cn-over { display: none; }
+  .cn-actions { align-items: center; gap: 4px; }
   .cn-actions .field-error { order: -1; flex-basis: 100%; }
-  .cn-table { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
-  .cn-line { min-height: 44px; font-size: 15px; }
+  .cn-table { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+  .cn-strip { margin: 0 calc(-1 * var(--side)); border-width: 1px 0; border-radius: 0; }
+  .cn-group { padding: 12px 14px 8px; }
+  .cn-group h3 { min-height: 44px; font-size: 18px; }
+  .cn-group-pic { width: 60px; height: 43px; }
+  .cn-group .cn-off { width: 44px; height: 44px; margin-right: -10px; }
+  .cn-line { grid-template-columns: 18px minmax(0, 1fr) 18px minmax(0, 1.75fr) 12px; min-height: 48px; font-size: 17px; }
+  .cn-line i { width: 18px; height: 7px; border-radius: 4px; }
+  .cn-group li .cn-pin { padding-left: 2px; font-size: 15.5px; }
+  .cn-extra p { font-size: 15.5px; }
+  .cn-extra > strong { font-size: 16px; }
+  .cn-code pre { font-size: 13px; }
+  .cn-ask .asks-pills button { min-height: 44px; padding: 0 14px; font-size: 15px; }
   .cn-pins button { min-width: 44px; height: 44px; font-size: 15px; }
-  .cn-change { padding: 12px 0; }
+  .cn-change { min-height: 44px; padding: 0 4px; font-size: 14px; }
 }
+/* A phone on its side, or a very short window: the board goes up with the page. */
+@media (max-height: 560px) { .cn-strip { position: static; } .cn-table[data-list] .cn-group { scroll-margin-top: calc(var(--top-h) + 10px); } }
+/* The title on one line beside "Start over". */
+@media (max-width: 350px) { .cn-head h1 { font-size: 21px; } .cn-kinds { gap: 4px; } .cn-kinds button { padding: 0 9px; font-size: 13.5px; } .cn-line { gap: 7px; font-size: 16px; } }

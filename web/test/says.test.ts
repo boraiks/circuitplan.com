@@ -201,5 +201,5 @@ test('a finding is called and coloured the same wherever it is listed: only one 
     assert.doesNotMatch(source(screen), /className="checks|'Danger'/, screen);
   }
   const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
-  for (const [tone, colour] of [['danger', 'error'], ['warning', 'warn']]) assert.match(css, new RegExp(`^\\.checks \\.${tone} button \\{ background: var\\(--${colour}-soft\\)`, 'm'));
+  for (const [tone, colour] of [['danger', 'error'], ['warning', 'warn']]) assert.match(css, new RegExp(`^\\.checks \\.${tone} :is\\(button, p\\) \\{ background: var\\(--${colour}-soft\\)`, 'm'));
 });

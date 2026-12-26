@@ -5,8 +5,6 @@
 // round that side, no two of them need to cross; what is out of order is what crosses. That can be counted without
 // drawing any wire, so many ways are tried.
 
-import { labelOn, labelsPicked } from '../../../core/src/catalog.ts';
-import type { CatalogEntry } from '../../../core/src/catalog.ts';
 import { GROUND } from './bench.ts';
 import type { Cable, Chip, Tile } from './bench.ts';
 
@@ -39,6 +37,12 @@ const PITCH = 13;
 const CROSSING = 90;
 const STRAYED = 200;
 
+// The whole of it is on the screen at once: it is drawn smaller where it is higher than there is room for, but never so
+// small that its labels can't be read. A label is 11.5 pixels high, and so 8 at the least. What is still higher makes the
+// stage longer.
+export const SMALLEST = 0.7;
+export const fitOf = (high: number, room: number): number => Math.max(SMALLEST, Math.min(1, Math.floor((100 * room) / high) / 100));
+
 const labelsOf = (t: Tile): Chip[] => [...t.chips, ...t.places];
 const highOf = (t: Tile): number => Math.max(TILE, labelsOf(t).length * LABEL + 14);
 
@@ -53,11 +57,6 @@ function pullOf(group: Tile[], cables: readonly Cable[], pins: Pins): Pull {
 const onSide = (p: PinSpot, side: Edge, half: number): number => {
   const near = ((side === 'right' ? p.x : -p.x) + half) / (2 * half);
   return p.row === 'bottom' ? 1 + near : 3 - near;
-};
-// On a phone the labels are under the board, from left to right. The upper edge is reached round its nearer end.
-const onRow = (p: PinSpot, half: number): number => {
-  const x = (p.x + half) / (2 * half);
-  return p.row === 'bottom' ? 3 - x : p.x < 0 ? 3 + x : 1 + x / 2;
 };
 
 interface Chord {
@@ -251,48 +250,4 @@ export function arrange(tiles: readonly Tile[], cables: readonly Cable[], pins: 
     return sides[side].flatMap((g, i) => g.map((t) => ({ ...t, pull: pullAt(i) })));
   };
   return { left: laid('left'), right: laid('right') };
-}
-
-// The pins of a module as its board has them in a row, each with its label: as the set the student picked lists them.
-export interface PrintedPin {
-  pin: string;
-  label: string;
-}
-export function printedOn(e: CatalogEntry, picked?: string): PrintedPin[] {
-  const set = labelsPicked(e, picked) ?? e.module?.sets[0];
-  const names = Object.keys(set?.labels ?? {});
-  // Names that are numbers come first in an object, wherever they were written: then the pins of the part say it.
-  const inSet = names.some((n) => /^\d+$/.test(n)) ? [] : names;
-  const all = [...inSet, ...e.pins.map((p) => p.name).filter((n) => !inSet.includes(n))];
-  return all.map((pin) => ({ pin, label: labelOn(e, pin, picked) }));
-}
-
-// On a phone the labels are in a row right over the module, and read as its pins do: so they are in the order that is
-// printed on it, whatever crosses then. Its places for the wires of others are where they are printed too, and those
-// that are not printed as they are called come last.
-export interface InRow extends Tile {
-  row: (Chip & { place?: true })[];
-}
-export function arrangeRow(tiles: readonly Tile[], cables: readonly Cable[], pins: Pins, printed: ReadonlyMap<string, readonly PrintedPin[]>): InRow[] {
-  const all = tiles.map((t): InRow => {
-    const order = printed.get(t.ref) ?? [];
-    const spot = (c: Chip & { place?: true }): number => {
-      const n = order.findIndex((p) => (c.place ? p.label === c.label : `${t.ref}.${p.pin}` === c.key));
-      return n < 0 ? order.length : n;
-    };
-    const row = [...t.chips, ...t.places.map((c) => ({ ...c, place: true as const }))];
-    return { ...t, row: order.length ? row.sort((a, b) => spot(a) - spot(b)) : row };
-  });
-  // The wires of a motor are alike, so either may come first.
-  const half = halfOf(pins);
-  const cost = (): number => {
-    const at = new Map(all.flatMap((t) => t.row).map((c, i) => [c.key, i / 1000]));
-    return crossed(cables.flatMap((c): Chord[] => {
-      const [a, pin] = [at.get(c.from), pins.get(c.to)];
-      const b = pin ? onRow(pin, half) : at.get(c.to);
-      return a === undefined || b === undefined ? [] : [{ a: Math.min(a, b), b: Math.max(a, b), to: c.to }];
-    }));
-  };
-  for (const t of all) if (t.row.every((c) => c.label === t.row[0].label)) settle(t.row, cost);
-  return all;
 }

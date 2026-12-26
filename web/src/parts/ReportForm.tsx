@@ -7,7 +7,7 @@ import { SOURCE_URL, TO_GITHUB } from '../Footer.tsx';
 import { copyText } from '../read/clipboard.ts';
 import type { LibraryItem, LibraryLeg } from './library.ts';
 
-const KINDS = ['A leg is wrong', 'A voltage limit is wrong', 'The 3D picture is wrong', 'Something else'] as const;
+const KINDS = ['A leg is wrong', 'A voltage is wrong', 'The picture is wrong', 'Something else'] as const;
 const MAX = 1000;
 
 export function ReportForm({ item, leg, onClose }: { item: LibraryItem; leg?: LibraryLeg; onClose: () => void }) {
@@ -16,7 +16,7 @@ export function ReportForm({ item, leg, onClose }: { item: LibraryItem; leg?: Li
   const [copied, setCopied] = useState(false);
   const [showText, setShowText] = useState(false);
 
-  const kinds = KINDS.filter((k) => item.chip || k !== 'A voltage limit is wrong');
+  const kinds = KINDS.filter((k) => item.chip || k !== 'A voltage is wrong');
   const chip = item.chip?.source;
   const basic = item.basic?.source;
   const source = chip ? `${chip.document}, ${chip.revision}${atPage(chip.pinoutPage)}` : basic ? `${basic.maker} ${basic.document}, ${basic.revision}, page ${basic.page}` : '';
@@ -67,15 +67,15 @@ export function ReportForm({ item, leg, onClose }: { item: LibraryItem; leg?: Li
           }}
         />
       </label>
-      <div className="detail">GitHub issues are public, so leave out names and other personal details.</div>
+      <div className="detail">It is public. Leave out personal details.</div>
       <div className="snap-actions">
         {ready ? (
           <a className="btn next" href={issue} {...TO_GITHUB}>
-            Open on GitHub
+            Open GitHub
           </a>
         ) : (
           <button className="btn next" disabled>
-            Open on GitHub
+            Open GitHub
           </button>
         )}
         <button className="btn" onClick={copy} disabled={!ready}>

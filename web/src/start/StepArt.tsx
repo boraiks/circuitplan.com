@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 // The steps as the app itself shows them, drawn small: the phone reading a sheet (or a
 // file opening instead), the Check screen with one value put right, and the build guide's
@@ -147,7 +147,7 @@ export function CheckUI() {
       <g className="ck2-btn">
         <rect x={164} y={106} width={88} height={18} rx={9} className="ui-primary" />
         <text x={208} y={117.8} textAnchor="middle" className="ui-on-primary">
-          Same as mine
+          It matches
         </text>
       </g>
       <circle className="ck2-ripple ck2-r1" cx={64} cy={73.5} r={9} />
@@ -184,19 +184,26 @@ const Sensor = () => (
   </g>
 );
 
-const Picked = ({ x, name, children }: { x: number; name: string; children: ReactNode }) => (
+// A tile of the picker; `n` is which of the two clicks picks it.
+const Tile = ({ n, x, name, children }: { n: 1 | 2; x: number; name: string; children: ReactNode }) => (
   <g transform={`translate(${x} 40)`}>
-    <rect width={107} height={84} rx={8} className="cu-picked" />
-    {children}
-    <text x={53.5} y={74} textAnchor="middle" className="ui-t">
-      {name}
-    </text>
-    <circle cx={95} cy={12} r={5.5} className="ui-tick-bg" />
-    <path d="M92.4 12.2l1.8 1.8 3.3-3.5" className="ui-tick" />
+    <g className={`pk-press pk-press${n}`}>
+      <rect width={107} height={84} rx={8} className="cu-tile" />
+      <rect width={107} height={84} rx={8} className={`cu-picked pk-on${n}`} />
+      {children}
+      <text x={53.5} y={74} textAnchor="middle" className="ui-t">
+        {name}
+      </text>
+      <g className={`pk-tick pk-tick${n}`}>
+        <circle cx={95} cy={12} r={5.5} className="ui-tick-bg" />
+        <path d="M92.4 12.2l1.8 1.8 3.3-3.5" className="ui-tick" />
+      </g>
+    </g>
   </g>
 );
 
-// The Connect screen's question, answered with a board and a module.
+// The Connect screen's question, answered with a board and a module. The wires of the next drawing come
+// after the second click: both go by one clock, the 8 seconds of the pk- and wr- rules in styles.css.
 export function PickUI() {
   return (
     <svg viewBox="0 0 280 140" className="art ui pick-ui" role="img" aria-label="On the Connect screen an Arduino Uno and an HC-SR04 distance sensor are picked">
@@ -205,16 +212,21 @@ export function PickUI() {
         What do you have?
       </text>
       <path d="M14 29H266" className="ui-rule" />
-      <Picked x={27} name="Arduino Uno">
+      <Tile n={1} x={27} name="Arduino Uno">
         <g transform="translate(21 14) scale(0.46)">
           <Uno />
         </g>
-      </Picked>
-      <Picked x={146} name="HC-SR04">
+      </Tile>
+      <Tile n={2} x={146} name="HC-SR04">
         <g transform="translate(26 22) scale(1.5)">
           <Sensor />
         </g>
-      </Picked>
+      </Tile>
+      <circle className="ck2-ripple pk-ripple1" cx={84} cy={88} r={10} />
+      <circle className="ck2-ripple pk-ripple2" cx={203} cy={88} r={10} />
+      <g className="ck2-pointer pk-pointer">
+        <path d={POINTER} className="ui-pointer" />
+      </g>
     </svg>
   );
 }
@@ -242,7 +254,7 @@ export function WiresUI() {
         ['5V', 90, 105],
         ['GND', 111, 105],
       ].map(([pin, x, y]) => (
-        <text key={pin} x={x} y={y} textAnchor="middle" className="cu-pin">
+        <text key={pin} x={x} y={y} textAnchor="middle" className="cu-pin wr-pin">
           {pin}
         </text>
       ))}
@@ -253,13 +265,13 @@ export function WiresUI() {
       <text x={239.5} y={87} textAnchor="middle" className="ui-s">
         HC-SR04
       </text>
-      {WIRES.map((w) => (
-        <g key={w.label} className={w.c}>
-          <path d={w.d} className="cu-rim" />
-          <path d={w.d} className="cu-wire" />
-          <circle cx={w.at[0]} cy={w.at[1]} r={2.2} className="cu-end" />
+      {WIRES.map((w, i, all) => (
+        <g key={w.label} className={w.c} style={{ '--n': all.length - 1 - i } as CSSProperties}>
+          <path d={w.d} pathLength={1} className="cu-rim wr-draw" />
+          <path d={w.d} pathLength={1} className="cu-wire wr-draw" />
+          <circle cx={w.at[0]} cy={w.at[1]} r={2.2} className="cu-end wr-end" />
           <rect x={185} y={w.y - 7} width={29} height={14} rx={3.5} className="cu-label" />
-          <rect x={185} y={w.y - 7} width={3} height={14} rx={1.5} className="cu-end" />
+          <rect x={185} y={w.y - 7} width={3} height={14} rx={1.5} className="cu-end wr-edge" />
           <text x={201} y={w.y + 2.7} textAnchor="middle" className="ui-s cu-name">
             {w.label}
           </text>

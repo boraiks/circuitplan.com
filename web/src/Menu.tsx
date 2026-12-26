@@ -91,7 +91,7 @@ export function Menu({ at, circuit, sharing, onCircuit, onNew, onDraw, onConnect
   );
   return (
     <>
-      <button className="menu-button" aria-label="Menu" aria-haspopup="dialog" onClick={() => drawer.current?.showModal()}>
+      <button className="menu-button" data-warm aria-label="Menu" aria-haspopup="dialog" onClick={() => drawer.current?.showModal()}>
         <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
           <path d="M3 5.5h16M3 11h16M3 16.5h16" />
         </svg>
@@ -113,7 +113,7 @@ export function Menu({ at, circuit, sharing, onCircuit, onNew, onDraw, onConnect
               item(
                 <BackIcon />,
                 <>
-                  Back to your circuit
+                  Your circuit
                   <small>{circuit}</small>
                 </>,
                 onCircuit,
@@ -125,7 +125,7 @@ export function Menu({ at, circuit, sharing, onCircuit, onNew, onDraw, onConnect
             )}
             {item(<NewIcon />, 'New schematic', onNew, at === 'start')}
             {item(<ConnectIcon />, 'Connect', onConnect, at === 'connect')}
-            {item(<DrawIcon />, 'Draw a circuit', onDraw, at === 'draw')}
+            {item(<DrawIcon />, 'Draw', onDraw, at === 'draw')}
             {item(<HowIcon />, 'How it works', onHow)}
             {item(<PartsIcon />, 'Parts', onParts, at === 'parts')}
             {item(<CommunityIcon />, 'Community', onCommunity, at === 'community')}

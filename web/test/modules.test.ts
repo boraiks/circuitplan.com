@@ -120,8 +120,8 @@ test('each module is drawn as a box with its labels, and its page says where the
   for (const id of ['KY-023', 'WATER-LEVEL', 'KY-040', 'KY-037', 'DHT11', 'LCD1602-I2C', 'TM1637', 'LINE-SENSOR']) assert.ok(page(id).includes('Up to 5 V supply'), id);
   assert.ok(page('MQ-2').includes('5 V supply') && !page('MQ-2').includes('5 to 5'));
   // What each kind of board prints at a pin.
-  assert.ok(page('DHT11').includes('boards from Last Minute Engineers, SunFounder and Components101.'));
-  assert.doesNotMatch(page('DHT11'), /\bDATA\b/);
+  assert.ok(page('DHT11').includes('boards from Last Minute Engineers, SunFounder, Components101, ProtoSupplies and City Tech OpenLab.'));
+  assert.match(page('DHT11'), /out DATA/);
   assert.ok(page('SOIL-MOISTURE').includes('3.3 to 5 V supply'));
   assert.match(page('KY-026'), /G GND ?Ground/);
   assert.match(page('KY-026'), /\+ VCC ?Power/);

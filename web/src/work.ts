@@ -26,7 +26,9 @@ export interface Work {
   // someone else's link, from an LTspice, KiCad or netlist file, or is drawn by the student.
   // Nothing for one of our own. Connected: put together on the Connect screen. Left: what a file had that couldn't be brought in, until the
   // student has added it or chosen to build without it. Unsure: what is not asked again.
-  reading: { notes: string[]; demo: boolean; shared?: boolean; drawn?: boolean; connected?: boolean; file?: FileKind; left?: string[]; unsure?: Unsure } | null;
+  // FromConnect: from a link, and put together on the Connect screen by whoever sent it. Moved: what a student who built it
+  // before one more part came has to move first. Built: what to keep of it once it is opened in Build.
+  reading: { notes: string[]; demo: boolean; shared?: boolean; drawn?: boolean; connected?: boolean; fromConnect?: boolean; file?: FileKind; left?: string[]; unsure?: Unsure; moved?: string[]; built?: unknown } | null;
   // The parts found the same as on the student's schematic, and what they were joined to then.
   same?: Record<string, string>;
 }
@@ -87,6 +89,17 @@ export function storedDrawing(): Circuit | null {
 // catalog (connect/state.ts).
 export const keepConnect = (said: unknown): void => keep(CONNECT, said);
 export const keptConnect = (): unknown => kept(CONNECT);
+// What the Connect screen hands over with a circuit: what moved since the last build, and what to keep of this one.
+export interface Handed {
+  moved: string[];
+  built: unknown;
+}
+// It was opened in Build: from now on the Connect screen tells what no longer is as it was there. It lasts as long as
+// the parts do: over a reload, and not into a new tab or past "Start over".
+export function keepBuilt(built: unknown): void {
+  const said = kept(CONNECT);
+  if (said && typeof said === 'object') keep(CONNECT, { ...said, built, closed: [] });
+}
 
 interface KeptPhoto {
   data: string;

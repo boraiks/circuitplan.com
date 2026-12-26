@@ -7,15 +7,20 @@ import { test } from 'node:test';
 import { createCatalog, OTHER_LABELS } from '../../core/src/catalog.ts';
 import { loadCatalogEntries } from '../../core/test/helpers.ts';
 import { drawSchematic } from '../src/check/schematic.ts';
-import { arrange, arrangeRow, printedOn } from '../src/connect/arrange.ts';
-import type { InRow, PinSpot, Was } from '../src/connect/arrange.ts';
+import { arrange, fitOf, SMALLEST } from '../src/connect/arrange.ts';
+import type { PinSpot, Was } from '../src/connect/arrange.ts';
 import { benchOf, colourSignals, GROUND, NAMED, PLUS, SIGNALS } from '../src/connect/bench.ts';
 import { faceOf } from '../src/connect/face.ts';
 import { boardsIn, KINDS, kindOf, modulesIn, offeredIn } from '../src/connect/have.ts';
-import { EDGE, joinsOf, loom, pathOf, resistorRoom, resistorsOn, STEP, SYMBOL, tagsOf } from '../src/connect/loom.ts';
+import { BEND, EDGE, joinsOf, liftOf, loom, pathOf, resistorRoom, resistorsOn, STEP, SYMBOL, tagsOf } from '../src/connect/loom.ts';
 import type { ChipEnd, PinEnd, Pt, ResistorOn, Room, Strand } from '../src/connect/loom.ts';
 import { parseHave, typedNow } from '../src/connect/parse.ts';
-import { addParts, answer, fromLink, movePin, moveWires, nothing, pickBoard, removePart, reopened } from '../src/connect/state.ts';
+import { after, isLit, litOf, pickerOf, tileIn } from '../src/connect/pick.ts';
+import type { Act } from '../src/connect/pick.ts';
+import { COLUMNS, columnsOf, GAP, highOf, wireList } from '../src/connect/picture.ts';
+import { CARD, sheetOf } from '../src/connect/sheet.ts';
+import { spread } from '../src/connect/strip.ts';
+import { addParts, answer, askAgain, builtOf, closeNotices, fromLink, movedIn, movePin, moveWires, nothing, openNotices, pickBoard, removePart, reopened, waitedFor } from '../src/connect/state.ts';
 import type { Connected } from '../src/connect/state.ts';
 import * as texts from '../src/connect/texts.ts';
 import type { Basic } from '../src/data.ts';
@@ -111,9 +116,8 @@ test('every module is in one of the groups, motors and what drives them together
   assert.equal(boards.length, 5);
 });
 
-test('only a module Connect can wire is offered, but the others are still known when they are typed', () => {
-  assert.deepEqual(modules.filter((m) => !offeredIn(library).includes(m)).map((m) => m.id), ['RC522']);
-  assert.equal(offeredIn(library).length, modules.length - 1);
+test('every module Connect can wire is offered: now that is all of them', () => {
+  assert.deepEqual(offeredIn(library), modules);
   assert.deepEqual(ids('rc522'), ['RC522']);
 });
 
@@ -122,8 +126,8 @@ test('only a module Connect can wire is offered, but the others are still known 
 const start = (...have: string[]): Connected => fromLink(nothing(catalog), have, catalog);
 // With each question answered by its first answer.
 const labelled = (now: Connected): Connected => {
-  for (let i = 0; i < 20 && now.result.questions.length; i++) {
-    const q = now.result.questions[0];
+  for (let i = 0; i < 20 && waitedFor(now.result.questions).length; i++) {
+    const q = waitedFor(now.result.questions)[0];
     now = answer(now, q.ref, 'jumper' in q ? { jumpers: { [q.jumper]: q.places[0].id } } : { labels: q.sets[0].id }, catalog);
   }
   return now;
@@ -159,6 +163,88 @@ test('a module that is asked about has no wires until it is answered, and the ot
   const other = answer(asked, 'U3', { labels: OTHER_LABELS }, catalog);
   assert.deepEqual([...wires(other)], [...before]);
   assert.deepEqual([...wires(answer(other, 'U3', { labels: undefined }, catalog))], [...before]);
+});
+
+test('the build does not wait for a question that has wires without an answer', () => {
+  // Its labels are asked first, and the build waits for those.
+  const fresh = start('ARDUINO-UNO', 'SG90');
+  const [first] = fresh.result.questions;
+  assert.equal(waitedFor(fresh.result.questions).length, 1);
+  assert.ok('sets' in first);
+  const servo = answer(fresh, first.ref, { labels: first.sets[0].id }, catalog);
+  const asks = servo.result.questions;
+  assert.equal(asks.length, 1);
+  assert.ok('jumper' in asks[0] && asks[0].optional);
+  assert.ok(servo.result.circuit.nets.length);
+  assert.deepEqual(waitedFor(asks), []);
+  const battery = answer(servo, 'M1', { jumpers: { [asks[0].jumper]: 'battery' } }, catalog);
+  // It stays, to go back with one tap, and asking for its labels again leaves it as it was answered.
+  const [power] = battery.result.questions;
+  assert.ok('jumper' in power && power.picked === 'battery' && power.answered);
+  const again = askAgain(battery, 'M1', catalog);
+  assert.ok('sets' in again.result.questions[0]);
+  const same = answer(again, 'M1', { labels: first.sets[0].id }, catalog);
+  assert.deepEqual(wires(same), wires(battery));
+  assert.equal(wires(answer(battery, 'M1', { jumpers: { [power.jumper]: 'board' } }, catalog)).get('M1.red'), '5V');
+  assert.ok(battery.result.added.some((p) => p.kind === 'battery'));
+  assert.equal(waitedFor(start('ARDUINO-UNO', 'KY-026').result.questions).length, 1);
+});
+
+// As App.tsx does each time Build opens, and the Connect screen after it: what is kept goes through text.
+const opened = (now: Connected): Connected => reopened(JSON.parse(JSON.stringify({ ...now.said, built: builtOf(now), closed: [] })), catalog);
+
+test('while parts are only picked, nothing is said of wires that move', () => {
+  const said = (now: Connected) => openNotices(now, catalog).map((n) => n.message);
+  for (const board of ['ARDUINO-UNO', 'RPI-PICO', 'ESP32-DEVKITC']) {
+    // One after the other, as they are tapped, with each question answered, and off again.
+    let now = labelled(start(board));
+    for (const id of ['KY-037', 'L9110S', 'TT-MOTOR', 'SG90', 'HC-SR04', 'SG90', 'OLED-SSD1306']) {
+      now = addParts(now, [id], catalog);
+      assert.deepEqual(said(now), [], `${board} ${id}`);
+      now = labelled(now);
+      assert.deepEqual([said(now), said(reopened(JSON.parse(JSON.stringify(now.said)), catalog))], [[], []], `${board} ${id}`);
+    }
+    for (const { ref } of now.said.parts) {
+      now = removePart(now, ref, catalog);
+      assert.deepEqual(said(now), [], `${board} without ${ref}`);
+    }
+  }
+  const servo = labelled(start('ARDUINO-UNO', 'SG90'));
+  assert.deepEqual(said(answer(servo, 'M1', { jumpers: { power: 'battery' } }, catalog)), []);
+});
+
+test('once it was opened in Build, what moved since then is said until it is closed, and no longer than it is so', () => {
+  const said = (now: Connected) => openNotices(now, catalog).map((n) => n.message);
+  const one = opened(answer(labelled(start('ARDUINO-UNO', 'SG90', 'HC-SR04')), 'M1', { jumpers: { power: 'board' } }, catalog));
+  assert.deepEqual(said(one), []);
+  const both = ['Micro servo 1 now runs from the 6 V battery. Its red wire moves.', 'The rails changed. Take the old wires off first.'];
+  const two = addParts(one, ['SG90'], catalog);
+  assert.deepEqual(said(two), both);
+  assert.deepEqual(said(addParts(one, ['L9110S', 'TT-MOTOR'], catalog)), [both[0].replace('Micro servo 1', 'The micro servo'), both[1]]);
+  // The answer for the new one, one more part and a page that is loaded again leave it there.
+  const more = reopened(JSON.parse(JSON.stringify(labelled(addParts(labelled(two), ['DHT11'], catalog)).said)), catalog);
+  assert.deepEqual(said(more), both);
+  // Closed, it stays so; the build is given it all the same.
+  const closed = closeNotices(more, catalog);
+  assert.deepEqual([said(closed), movedIn(closed, catalog).map((n) => n.message)], [[], both]);
+  assert.deepEqual([said(reopened(closed.said, catalog)), said(addParts(closed, ['KY-020'], catalog))], [[], []]);
+  // As it was built: there is nothing to say.
+  assert.deepEqual(said(removePart(two, 'M2', catalog)), []);
+  // Opened in Build again, that is the one it is held against from then on: also on the way back.
+  const again = opened(labelled(two));
+  assert.deepEqual([said(again), said(removePart(again, 'M2', catalog))], [[], ['The micro servo now runs from the 5V pin. Its red wire moves.', both[1]]]);
+  // Another board, or all over again, is a new start.
+  assert.deepEqual([said(pickBoard(more, 'RPI-PICO', catalog)), pickBoard(more, 'RPI-PICO', catalog).said.built, nothing(catalog).said.built], [[], undefined, undefined]);
+});
+
+test('the build says what moved at its first step and before the power goes on, and opening it is what counts as built', () => {
+  const source = (file: string) => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
+  const card = source('build/StepCard.tsx');
+  assert.match(card, /\{index === 0 && moved\.length > 0 && <FindingList checks=\{movedChecks\(moved\)\} \/>\}/);
+  assert.match(card, /step\.checklist && findings\.length \+ moved\.length > 0 && <FindingList checks=\{\[\.\.\.movedChecks\(moved\)/);
+  // From the Connect screen, and by way of Check.
+  assert.equal(source('App.tsx').match(/keepBuilt\(/g)!.length, 2);
+  assert.doesNotMatch(source('connect/ConnectScreen.tsx'), /keepBuilt/);
 });
 
 test('a pin the student chose stays through all that follows, and another board starts anew', () => {
@@ -267,8 +353,6 @@ test('a motor is beside its driver, and a part that comes sends none that has it
   assert.equal(side(now).get('M3'), first.get('U2'));
 });
 
-const printedOf = ({ said }: Connected) => new Map(said.parts.map(({ ref, part }) => [ref, printedOn(catalog.entry(part)!, said.answers[ref]?.labels)] as const));
-
 test('the tiles of the picture have the labels they had, in whatever order', () => {
   const now = labelled(start('ARDUINO-UNO', 'L298N', 'TT-MOTOR', 'TT-MOTOR', 'HC-SR04', 'OLED-SSD1306'));
   const b = bench(now);
@@ -277,7 +361,6 @@ test('the tiles of the picture have the labels they had, in whatever order', () 
   const was = said(b.tiles);
   const s = arrange(b.tiles, b.cables, spots, new Map());
   assert.deepEqual(said([...s.left, ...s.right]), was);
-  assert.deepEqual(said(arrangeRow(b.tiles, b.cables, spots, printedOf(now))), was);
   // The bench itself, which the table is made from, stays as it is.
   assert.deepEqual(b, bench(now));
 });
@@ -356,67 +439,41 @@ test('a label past the edge of the board has a straight way over to its pin', ()
   assert.deepEqual([...lines.values()].map((p) => p.length), [3, 3, 3]);
 });
 
-test('on a phone they come up from the row under the board', () => {
-  const under: Room = { board: { x0: 40, y0: 60, x1: 350, y1: 280 }, left: [0, 40], right: [350, 390], above: [0, 60], below: [280, 350] };
-  const strands: Strand[] = [
-    { key: 'a', from: chip('row', 100, 350), to: { pin: '7', row: 'top', x: 240, y: 70 } },
-    { key: 'b', from: chip('row', 126, 350), to: { pin: 'GND', row: 'bottom', x: 220, y: 270 } },
-    { key: 'c', from: chip('row', 152, 350), to: { pin: '13', row: 'top', x: 120, y: 70 } },
-  ];
-  const lines = loom(strands, under);
-  assert.ok(lines.get('a')!.some((p) => p.x > 350 && p.y < 60));
-  assert.ok(lines.get('c')!.some((p) => p.x < 40 && p.y < 60));
-  for (const points of lines.values()) for (const p of points.slice(1, -1)) assert.ok(p.x < 40 || p.x > 350 || p.y < 60 || p.y > 280);
-});
-
-// The page as styles.css and Bench.tsx lay it out: the tiles beside the board or, on a phone, in a row under it, their
-// labels so far apart, and room for the lanes and the resistors. `only`: the module in the middle of that row, where
-// just its wires are drawn.
+// The page as styles.css and Bench.tsx lay it out: the tiles beside the board, their labels so far apart, and room for
+// the lanes and the resistors.
 const laidOut = new Map<string, ReturnType<typeof layOut>>();
-function pageOf(now: Connected, phone: boolean, only?: string) {
-  const key = JSON.stringify([now.said, phone, only]);
-  if (!laidOut.has(key)) laidOut.set(key, layOut(now, phone, only));
+function pageOf(now: Connected, page?: number) {
+  const key = JSON.stringify([now.said, page]);
+  if (!laidOut.has(key)) laidOut.set(key, layOut(now, page));
   return laidOut.get(key)!;
 }
-function layOut(now: Connected, phone: boolean, only?: string) {
+function layOut(now: Connected, PAGE = 884) {
   const b = bench(now);
   const { face, pack, spots } = spotsOf(now);
   const resisted = b.cables.flatMap((c) => (c.by ? [{ ...c, by: c.by, tile: c.refs[0] }] : []));
   const sides = arrange(b.tiles, b.cables, spots, new Map());
-  const row = arrangeRow(b.tiles, b.cables, spots, printedOf(now));
-  const on = (side: ChipEnd['side']) => (side === 'row' ? row : sides[side]);
-  const space = (side: ChipEnd['side']) => resistorRoom(resisted.filter((r) => on(side).some((t) => t.ref === r.tile)));
+  const space = (side: ChipEnd['side']) => resistorRoom(resisted.filter((r) => sides[side].some((t) => t.ref === r.tile)));
   const pad = (side: 'left' | 'right') => {
     const own = new Set(sides[side].map((t) => t.ref));
     return own.size ? 2 * EDGE + STEP * Math.min(8, Math.max(4, new Set(b.cables.filter((c) => own.has(c.refs[0])).map((c) => c.to)).size - 1)) + space(side) : 34;
   };
   const ends = new Map<string, ChipEnd>();
   const tiles: { x0: number; x1: number; y0: number; y1: number }[] = [];
-  const pitchOf = (ref: string) => (resisted.some((r) => r.tile === ref && r.split) ? 34 : phone ? 26 : 24);
-  const labels = (t: (typeof b.tiles)[number] & Partial<InRow>) => t.row ?? [...t.chips, ...t.places];
+  const pitchOf = (ref: string) => (resisted.some((r) => r.tile === ref && r.split) ? 34 : 24);
+  const labels = (t: (typeof b.tiles)[number]) => [...t.chips, ...t.places];
   const highOf = (t: (typeof b.tiles)[number]) => Math.max(112, labels(t).length * pitchOf(t.ref) + 14);
   const used = (list: typeof b.tiles) => list.reduce((n, t) => n + highOf(t) + 10, -10);
-  const PAGE = phone ? 375 : 884;
   const full = Math.max(476, used(sides.left), used(sides.right));
-  const edge = { left: sides.left.length ? 196 : 0, right: PAGE - (sides.right.length ? 196 : 0) };
-  const most = Math.min(face.wide * 2 * (phone ? 17 : 19), (345 * face.wide) / face.high);
-  const [from, to] = phone ? [36, PAGE - 36] : [edge.left + pad('left'), edge.right - pad('right')];
+  const most = Math.min(face.wide * 2 * 19, (345 * face.wide) / face.high);
+  // One alone comes as near as its wires let it, and what is left over is at both ends.
+  const spare = b.tiles.length === 1 ? Math.max(0, PAGE - 196 - Math.round(most) - pad('left') - pad('right')) / 2 : 0;
+  const edge = { left: spare + (sides.left.length ? 196 : 0), right: PAGE - spare - (sides.right.length ? 196 : 0) };
+  const [from, to] = [edge.left + pad('left'), edge.right - pad('right')];
   const w = Math.min(most, to - from);
   const h = (w * face.high) / face.wide;
-  const [x0, y0] = [(from + to - w) / 2, phone ? 48 : (full - h) / 2];
-  const under = y0 + h + 64 + space('row');
-  if (phone) {
-    const wideOf = (t: (typeof b.tiles)[number]) => Math.max(156, labels(t).length * pitchOf(t.ref) + 14) + 10;
-    const total = row.reduce((n, t) => n + wideOf(t), 30);
-    const first = row.slice(0, Math.max(0, row.findIndex((t) => t.ref === only))).reduce((n, t) => n + wideOf(t), 20);
-    // Swiped to where that one is in the middle.
-    const swiped = only ? Math.max(0, Math.min(total - PAGE, first + wideOf(row.find((t) => t.ref === only)!) / 2 - PAGE / 2)) : 0;
-    let at = Math.max(20, (PAGE - total) / 2 + 20) - swiped;
-    for (const t of row) {
-      labels(t).forEach((c, k) => ends.set(c.key, { side: 'row', x: at + (wideOf(t) - 10) / 2 + (k - (labels(t).length - 1) / 2) * pitchOf(t.ref), y: under }));
-      at += wideOf(t);
-    }
-  } else for (const side of ['left', 'right'] as const) {
+  const x0 = (from + to - w) / 2;
+  let y0 = (full - h) / 2;
+  for (const side of ['left', 'right'] as const) {
     const list = sides[side];
     const of = (pull: string) => list.filter((t) => t.pull === pull);
     // What is left over is before the first that is not at the top, and before the first at the foot.
@@ -426,29 +483,31 @@ function layOut(now: Connected, phone: boolean, only?: string) {
     list.forEach((t, i) => {
       if ((t.pull === 'middle' && i === breaks[0]) || (t.pull === 'bottom' && i === breaks[1])) y += (full - used(list)) / Math.max(1, auto);
       const high = highOf(t);
-      tiles.push(side === 'left' ? { x0: 0, x1: 196, y0: y, y1: y + high } : { x0: edge.right, x1: PAGE, y0: y, y1: y + high });
+      tiles.push(side === 'left' ? { x0: spare, x1: edge.left, y0: y, y1: y + high } : { x0: edge.right, x1: PAGE - spare, y0: y, y1: y + high });
       const all = labels(t);
       all.forEach((c, k) => ends.set(c.key, { side, x: edge[side], y: y + high / 2 + (k - (all.length - 1) / 2) * pitchOf(t.ref) }));
       y += high + 10;
     });
   }
+  const rowOf = (to: string) => spots.get(to)?.row;
+  y0 += liftOf(b.cables.flatMap((c) => (rowOf(c.to) ? [{ side: ends.get(c.from)!.side, y: ends.get(c.from)!.y, row: rowOf(c.to)! }] : [])), { y0, y1: y0 + h });
   const pitch = w / (face.wide * 2);
   const pins = new Map(boards.find((x) => x.id === now.said.board)!.chip!.pins.map((p): [string, PinEnd] => {
     const at = face.at.get(p.number)!;
     return [`U1.${p.name}`, { pin: p.name, row: at.row, x: x0 + w / 2 + at.x * pitch, y: y0 + h / 2 + at.y * pitch }];
   }));
-  const cables = b.cables.filter((c) => !only || c.refs.includes(only));
+  const { cables } = b;
   const strands = cables.map((c): Strand => ({ key: c.key, from: ends.get(c.from)!, to: pins.get(c.to) ?? ends.get(c.to)! }));
   const board = { x0, y0, x1: x0 + w, y1: y0 + h };
   const lines = loom(strands, {
     board,
-    left: phone ? [0, x0] : [edge.left + (sides.left.length ? space('left') : 0), x0],
-    right: phone ? [x0 + w, PAGE] : [x0 + w, edge.right - (sides.right.length ? space('right') : 0)],
-    above: [phone ? 0 : Math.max(0, y0 - 84), y0],
-    below: [y0 + h, phone ? under - 6 - space('row') : y0 + h + 84],
+    left: [edge.left + (sides.left.length ? space('left') : 0), x0],
+    right: [x0 + w, edge.right - (sides.right.length ? space('right') : 0)],
+    above: [Math.max(0, y0 - 84), y0],
+    below: [y0 + h, y0 + h + 84],
   });
   const chips = b.tiles.flatMap((t) => t.chips.map((c) => ({ tile: t.ref, at: ends.get(c.key)!, ground: c.colour === GROUND })));
-  return { lines, on: resistorsOn(resisted.map((r) => ({ ...r, from: ends.get(r.from)! })), chips), resisted, cables, board, tiles, sides, pitch, printedUp: pack.type === 'UNO' };
+  return { lines, on: resistorsOn(resisted.map((r) => ({ ...r, from: ends.get(r.from)! })), chips), resisted, cables, board, tiles, ends, sides, pitch, printedUp: pack.type === 'UNO' };
 }
 
 // How many times wires to different places cross, how long all of them are, and how many run along one line.
@@ -493,10 +552,9 @@ test('each resistor is on its wire, its leads in line with it, and none touches 
     [b.id, ...new Set(withThem.filter(([x]) => x === b.id).map(([, m]) => m))],
   ])];
   let most = 0;
-  for (const have of sets) for (const phone of [false, true]) {
-    const now = labelled(start(...have));
-    const { lines, on, resisted } = pageOf(now, phone);
-    const what = `${have.join(', ')}${phone ? ', on a phone' : ''}`;
+  for (const have of sets) {
+    const { lines, on, resisted } = pageOf(labelled(start(...have)));
+    const what = have.join(', ');
     const all: { of: ResistorOn; wire: Pt[]; key: string }[] = [];
     for (const r of resisted) {
       const { symbols, stub } = on.get(r.key)!;
@@ -507,16 +565,14 @@ test('each resistor is on its wire, its leads in line with it, and none touches 
       if (symbols[1]) {
         assert.ok(stub, what);
         all.push({ of: symbols[1], wire: stub, key: `${r.key} ground` });
-        const [across, along] = phone ? (['x', 'y'] as const) : (['y', 'x'] as const);
-        assert.equal(stub[0][across], first[0][across], what);
-        assert.ok((stub[0][along] - first[0][along]) * (stub[0][along] - first[1][along]) < 0, `${what}: it leaves the wire on its first piece`);
+        assert.equal(stub[0].y, first[0].y, what);
+        assert.ok((stub[0].x - first[0].x) * (stub[0].x - first[1].x) < 0, `${what}: it leaves the wire on its first piece`);
         // Beside the board it goes to the ground label next to it: over no wire on the way.
         const own = r.key.slice(0, r.key.indexOf('.') + 1);
-        const between = [...lines].filter(([k]) => k !== r.key && k.startsWith(own)).map(([, p]) => p[0][across]).filter((y) => (y - stub[0][across]) * (y - stub[1][across]) < 0);
-        // On a phone the labels are as they are printed, and ground may not be the next.
-        if (!phone) assert.equal(between.length, 0, `${what}: ${r.key} to ground goes over another wire`);
+        const between = [...lines].filter(([k]) => k !== r.key && k.startsWith(own)).map(([, p]) => p[0].y).filter((y) => (y - stub[0].y) * (y - stub[1].y) < 0);
+        assert.equal(between.length, 0, `${what}: ${r.key} to ground goes over another wire`);
         // Past the first resistor where that is before the pin, and before it where that is before the module.
-        assert.equal(Math.abs(stub[0][along] - first[0][along]) > Math.abs(symbols[0].at[along] - first[0][along]), r.split === 'pin', what);
+        assert.equal(Math.abs(stub[0].x - first[0].x) > Math.abs(symbols[0].at.x - first[0].x), r.split === 'pin', what);
       }
     }
     most = Math.max(most, all.length);
@@ -544,20 +600,16 @@ const PAIRS = boards.flatMap((b) => USUAL.flatMap((m, i) => USUAL.slice(i).map((
 const MANY = boards.flatMap((b) => [3, 4, 5, 6, 7, 8].map((n) => [b.id, ...EIGHT.slice(1, n + 1)]));
 
 test('no wire goes through a tile or over the board, and no two along one line', () => {
-  for (const have of [...boards.flatMap((b) => offeredIn(library).map((m) => [b.id, m.id])), ...PAIRS, ...MANY]) for (const phone of [false, true]) {
-    const what = `${have.join(', ')}${phone ? ', on a phone' : ''}`;
-    const { lines, cables, board, tiles } = pageOf(labelled(start(...have)), phone);
+  for (const have of [...boards.flatMap((b) => offeredIn(library).map((m) => [b.id, m.id])), ...PAIRS, ...MANY]) {
+    const what = have.join(', ');
+    const { lines, cables, board, tiles } = pageOf(labelled(start(...have)));
     const wires = cables.map((c) => ({ net: c.to, points: lines.get(c.key)! }));
-    if (!phone) assert.equal(tangle(wires).shared, 0, what);
-    else for (const ref of new Set(cables.map((c) => c.refs[0]))) {
-      const one = pageOf(labelled(start(...have)), true, ref);
-      assert.equal(tangle(one.cables.map((c) => ({ net: c.to, points: one.lines.get(c.key)! }))).shared, 0, `${what}: ${ref}`);
-    }
+    assert.equal(tangle(wires).shared, 0, what);
     for (const { key, to } of cables) {
       const points = lines.get(key)!;
-      // Three to a pin, and one more between two sides or, on a phone, round the board.
+      // Three to a pin, and one more between two sides of it.
       const across = !to.startsWith('U1.') && points[0].x !== points.at(-1)!.x;
-      assert.ok(points.length <= (phone || across ? 6 : 5), `${what}: ${key} has ${points.length - 2} corners`);
+      assert.ok(points.length <= (across ? 6 : 5), `${what}: ${key} has ${points.length - 2} corners`);
       for (let i = 1; i < points.length; i++) {
         const [a, b] = [points[i - 1], points[i]];
         const box = { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y) };
@@ -570,51 +622,143 @@ test('no wire goes through a tile or over the board, and no two along one line',
   }
 });
 
-test('on a phone the labels of every module are in the order they are printed', () => {
-  const sets = offeredIn(library).flatMap((m) => (m.chip!.module!.sets.length > 1 ? m.chip!.module!.sets.map((s) => [m.id, s.id] as const) : [[m.id, undefined] as const]));
+// Two corners of a wire closer together than BEND: the piece between them is neither the one from its label nor the one
+// onto its pin.
+// Two that come to one pin from either side, all but level: together they look like one.
+const uneven = (wires: Pt[][]): boolean => {
+  const over = wires.filter((p) => p.length > 2 && p.at(-1)!.x === p.at(-2)!.x).map((p) => ({ x: p.at(-1)!.x, y: p.at(-2)!.y, left: p.at(-3)!.x < p.at(-1)!.x }));
+  return over.some((a) => over.some((b) => a.left !== b.left && Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) > 0.02 && Math.abs(a.y - b.y) < BEND - 0.01));
+};
+const kinks = (points: Pt[]): number => points.slice(1).filter((b, i) => i > 0 && i < points.length - 2 && Math.abs(b.x - points[i].x) + Math.abs(b.y - points[i].y) < BEND - 0.01).length;
+// Always the same numbers.
+const counted = (seed: number) => () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+
+test('no wire has a kink: two corners closer than there is room for', () => {
+  assert.equal(BEND, 12);
+  const ids = offeredIn(library).map((m) => m.id);
+  const next = counted(20261226);
+  const one = <T>(of: readonly T[]): T => of[Math.floor(next() * of.length)];
+  const random = Array.from({ length: 60 }, () => [one(boards).id, ...Array.from({ length: 3 + Math.floor(next() * 5) }, () => one(ids))]);
+  const OWN = ['ARDUINO-UNO', 'KY-037', 'L9110S', 'TT-MOTOR'];
   let seen = 0;
-  for (const b of boards) for (const [id, set] of sets) {
-    let now = start(b.id, id, ...(id === 'L298N' || id === 'L9110S' ? ['TT-MOTOR', 'TT-MOTOR'] : id === 'PCA9685' ? ['SG90', 'SG90'] : []));
-    if (set) now = answer(now, now.said.parts[0].ref, { labels: set }, catalog);
-    now = labelled(now);
-    const { ref } = now.said.parts[0];
-    const picked = catalog.entry(id)!.module!.sets.find((s) => s.id === now.said.answers[ref]?.labels) ?? catalog.entry(id)!.module!.sets[0];
-    const { tiles, cables } = bench(now);
-    const row = arrangeRow(tiles, cables, spotsOf(now).spots, printedOf(now)).find((t) => t.ref === ref)!.row;
-    // Read from the set itself: each label comes after the one before it. A driver's columns are called by number.
-    const line = Object.entries(picked.labels).filter(([name]) => !/^\d+$/.test(name));
-    const at = row.filter((c) => line.some(([name, label]) => c.key === `${ref}.${name}` || (c.place && c.label === label))).map((c) => line.findIndex(([name, label]) => (c.place ? c.label === label : c.key === `${ref}.${name}`)));
-    assert.deepEqual(at, [...at].sort((x, y) => x - y), `${b.id} ${id} ${set ?? ''}: ${row.map((c) => c.label)}`);
-    if (id !== 'PCA9685' && line.length) assert.equal(at.length, row.filter((c) => c.label !== 'socket').length, `${b.id} ${id}: ${row.map((c) => c.label)}`);
-    seen += at.length;
-  }
-  assert.ok(seen > 400, String(seen));
-  // As a student reads them.
-  const read = (...have: string[]) => {
+  const look = (have: string[], pages: number[]) => {
     const now = labelled(start(...have));
-    const { tiles, cables } = bench(now);
-    return arrangeRow(tiles, cables, spotsOf(now).spots, printedOf(now)).find((t) => t.ref === 'U2')!.row.map((c) => c.label).join(' ');
+    for (const page of pages) {
+      const { lines, cables, ends } = layOut(now, page);
+      for (const c of cables) {
+        const [points, from, to] = [lines.get(c.key)!, ends.get(c.from)!, ends.get(c.to)];
+        const what = `${have.join(', ')} at ${page}: ${c.key}`;
+        assert.equal(kinks(points), 0, `${what} ${JSON.stringify(points)}`);
+        // It still starts in the middle of its label.
+        assert.ok(Math.abs(points[0].x - from.x) < 0.02 && Math.abs(points[0].y - from.y) < 0.02, what);
+        if (to) assert.ok(Math.abs(points.at(-1)!.y - to.y) < 0.02, what);
+        seen++;
+      }
+      for (const place of new Set(cables.map((c) => c.to))) assert.ok(!uneven(cables.filter((c) => c.to === place).map((c) => lines.get(c.key)!)), `${have.join(', ')} at ${page}: ${place}`);
+    }
   };
-  for (const b of ['ARDUINO-UNO', 'ESP32-DEVKITC']) assert.equal(read(b, 'HC-SR04'), 'VCC Trig Echo GND');
-  assert.equal(read('ARDUINO-UNO', 'L298N', 'TT-MOTOR', 'TT-MOTOR'), 'OUT1 OUT2 +12V GND IN1 IN2 IN3 IN4 OUT3 OUT4');
+  for (const have of [OWN, ...boards.flatMap((b) => ids.map((m) => [b.id, m])), ...MANY, ...random]) look(have, [884, 940, 1067, 1100]);
+  // Every two modules there are, each two on one board or more: all of them on every board take minutes.
+  for (const [k, b] of boards.entries()) for (const [i, m] of ids.entries()) for (const [j, n] of ids.slice(i).entries()) if ((i + j) % 4 === k % 4) look([b.id, m, n], [1067]);
+  assert.ok(seen > 12000, String(seen));
+});
+
+test('the whole diagram is drawn as large as fits, never too small to read, and then the stage is longer', () => {
+  assert.deepEqual([fitOf(500, 700), fitOf(700, 700), fitOf(1000, 800), fitOf(984, 720)], [1, 1, 0.8, 0.73]);
+  assert.equal(SMALLEST, 0.7);
+  // What it is not made smaller for, the stage is longer by.
+  assert.equal(fitOf(2000, 500), SMALLEST);
+  for (let high = 480; high < 2600; high += 37) for (const room of [420, 544, 724, 904]) {
+    const fit = fitOf(high, room);
+    assert.ok(fit >= SMALLEST && fit <= 1 && (high * fit <= room || fit === SMALLEST), `${high} in ${room}`);
+  }
+});
+
+test('every card and every wire is inside the diagram, on the page and in the picture, with up to twelve modules', () => {
+  const ids = offeredIn(library).map((m) => m.id);
+  const next = counted(12);
+  const one = <T>(of: readonly T[]): T => of[Math.floor(next() * of.length)];
+  const random = Array.from({ length: 30 }, () => [one(boards).id, ...Array.from({ length: 4 + Math.floor(next() * 9) }, () => one(ids))]);
+  const OWNERS = ['ESP32-DEVKITC', 'DHT11', 'DHT11', 'HC-SR04', 'HC-SR04', 'HC-SR04', 'HC-SR04', 'DHT11', 'DHT11', 'HC-SR501', 'HC-SR04', 'HC-SR04'];
+  for (const have of [OWNERS, ...boards.flatMap((b) => ids.map((m) => [b.id, m])), ...PAIRS, ...MANY, ...random]) {
+    const now = labelled(start(...have));
+    const what = have.join(', ');
+    const inside = (p: Pt, wide: number, from: number, to: number) => assert.ok(p.x >= 0 && p.x <= wide && p.y >= from && p.y <= to, `${what}: ${JSON.stringify(p)} is not in ${wide} x ${to}`);
+    for (const page of have.length > 3 ? [884, 1067] : [1067]) {
+      const { lines, tiles, board } = layOut(now, page);
+      // No wire runs up or down right along a tile.
+      for (const points of lines.values()) for (let i = 1; i < points.length; i++) {
+        const [a, b] = [points[i - 1], points[i]];
+        if (a.x === b.x) for (const t of tiles) if (Math.min(a.y, b.y) < t.y1 && Math.max(a.y, b.y) > t.y0) assert.ok(Math.min(Math.abs(a.x - t.x0), Math.abs(a.x - t.x1)) > EDGE - 1.5, `${what}: a wire along a tile`);
+      }
+      // As high as its columns, and there are 12 pixels more on every side of it.
+      const high = Math.max(476, ...tiles.map((t) => t.y1));
+      assert.ok(Math.max(0, ...tiles.map((t) => t.x1)) <= page && Math.min(0, ...tiles.map((t) => t.y0)) >= 0 && board.y0 > 0 && board.y1 < high, what);
+      for (const points of lines.values()) for (const p of points) inside(p, page, -12, high + 12);
+    }
+    const drawn = bench(now);
+    const sheet = sheetOf(drawn, boards.find((b) => b.id === now.said.board)!.chip!);
+    assert.deepEqual(sheet.cards.map((c) => c.tile.ref).sort(), drawn.tiles.map((t) => t.ref).sort(), what);
+    for (const c of sheet.cards) assert.ok(c.x >= 0 && c.x + CARD <= sheet.wide && c.y >= 0 && c.y + c.high <= sheet.high + 0.01, `${what}: ${c.tile.name}`);
+    // Every wire is there, from its label to its pin, with no kink and inside the page.
+    const wires = sheet.nets.flatMap((n) => n.wires);
+    assert.equal(wires.length, drawn.cables.length, what);
+    for (const n of sheet.nets) assert.ok(!uneven(n.wires.map((w) => w.points)), `${what}: ${n.wires[0].cable.to}`);
+    for (const w of wires) {
+      assert.equal(kinks(w.points), 0, `${what}: ${w.cable.key}`);
+      for (const p of w.points) inside(p, sheet.wide, -12, sheet.high + 12);
+    }
+    // And in words: each wire of the table once, by name.
+    const blocks = wireList(now.result, drawn, new Map());
+    const groups = blocks.flatMap((b) => b.group ?? []);
+    const needs = blocks.flatMap((b) => b.needs ?? []);
+    assert.deepEqual([...groups.map((g) => g.name), ...drawn.extras.map((x) => x.name)].sort(), drawn.tiles.map((t) => t.name).sort(), what);
+    for (const g of now.result.wires) {
+      const said = groups.find((x) => x.name === g.name)!.rows;
+      assert.deepEqual(new Set(said.map((r) => r.at)), new Set(g.rows.map((r) => r.at)), `${what}: ${g.name}`);
+    }
+    // What else is needed is one block, the last: the battery, the resistors and the wires to buy.
+    assert.deepEqual(needs.map((n) => n.name), [...drawn.extras.map((x) => x.name), ...(now.result.added.some((p) => p.kind === 'resistor') ? ['Resistors'] : []), ...(now.result.femaleWires ? ['Jumper wires'] : [])], what);
+    assert.ok(blocks.filter((b) => b.needs).length <= 1 && blocks.findIndex((b) => b.needs) === (needs.length ? blocks.length - 1 : -1));
+    for (const g of [...groups, ...needs]) for (const r of g.rows) assert.doesNotMatch(`${g.name} ${r.label} ${r.at}`, /(?<![\w-])(?:U|M|R|BT)\d+(?![\w-])|undefined/, what);
+    // Each block is whole in one column, and no column is longer than another by more than a block.
+    const columns = columnsOf(blocks);
+    assert.equal(columns.length, COLUMNS);
+    assert.deepEqual(new Set(columns.flat()), new Set(blocks));
+    assert.equal(columns.flat().length, blocks.length);
+    const high = columns.map((c) => c.reduce((n, b) => n + highOf(b) + GAP, 0));
+    assert.ok(Math.max(...high) - Math.min(...high) <= Math.max(...blocks.map(highOf)) + GAP, what);
+  }
+});
+
+test('the picture is made on the page: nothing is fetched or counted for it', () => {
+  for (const file of ['connect/picture.ts', 'connect/sheet.ts', 'savePng.ts']) assert.doesNotMatch(readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8'), /fetch\(|https?:|counted/, file);
 });
 
 test('the picture beside the board is as it was agreed on', () => {
   // Which side, in what order, with which labels, and every corner of every wire. A change here is one that shows.
-  const said = [...boards.flatMap((b) => offeredIn(library).map((m) => [b.id, m.id])), ...PAIRS, ...MANY].map((have) => {
+  const alone: string[] = [];
+  const said = [...boards.flatMap((b) => offeredIn(library).map((m) => [b.id, m.id])), ...PAIRS, ...MANY].flatMap((have) => {
     const now = labelled(start(...have));
-    const { lines, sides } = pageOf(now, false);
+    const { lines, sides } = pageOf(now);
     const side = (e: 'left' | 'right') => sides[e].map((t) => `${t.ref} ${t.pull} ${[...t.chips, ...t.places].map((c) => c.key)}`);
-    return [have.join(), side('left').join('; '), side('right').join('; '), ...[...lines].map(([key, points]) => `${key} ${points.map((p) => `${Math.round(p.x)} ${Math.round(p.y)}`)}`)].join('\n');
+    const all = [have.join(), side('left').join('; '), side('right').join('; '), ...[...lines].map(([key, points]) => `${key} ${points.map((p) => `${Math.round(p.x)} ${Math.round(p.y)}`)}`)].join('\n');
+    if (sides.left.length + sides.right.length > 1) return [all];
+    alone.push(all);
+    return [];
   });
-  assert.equal(createHash('sha256').update(said.join('\n')).digest('hex').slice(0, 16), '462f93ae06fce7ab');
+  const print = (texts: string[]) => createHash('sha256').update(texts.join('\n')).digest('hex').slice(0, 16);
+  // One module alone, which was brought nearer after the others were agreed on. Recorded anew on 26 December: other pins
+  // on the ESP32 boards, whose SPI pins are kept for last, and a battery for the servo next to three modules or more.
+  // And once more that day: no wire has a kink, so some lanes are elsewhere, and the board up to 12 pixels higher or lower.
+  assert.deepEqual([print(said), print(alone)], ['c512d1dc2b210d28', 'c52681c609837109']);
 });
 
 test('the wires cross far less than they did, and are no longer', () => {
   // What the lanes before these came to for the same parts on the same page: crossings, and length in pixels.
   const BEFORE = { pairs: { crossings: 2199, length: 733288 }, many: { crossings: 1264, length: 238475 } };
   const sum = (sets: string[][]) => sets.map((have) => {
-    const { lines, cables } = pageOf(labelled(start(...have)), false);
+    const { lines, cables } = pageOf(labelled(start(...have)));
     return tangle(cables.map((c) => ({ net: c.to, points: lines.get(c.key)! })));
   }).reduce((a, b) => ({ crossings: a.crossings + b.crossings, length: a.length + b.length }), { crossings: 0, length: 0 });
   const [pairs, many] = [sum(PAIRS), sum(MANY)];
@@ -624,12 +768,101 @@ test('the wires cross far less than they did, and are no longer', () => {
 });
 
 test('the name at a pin stays in its own place, clear of its neighbours', () => {
-  for (const b of boards) for (const phone of [false, true]) {
-    const { pitch, printedUp } = pageOf(labelled(start(b.id, ...EIGHT.slice(1))), phone);
+  for (const b of boards) {
+    const { pitch, printedUp } = pageOf(labelled(start(b.id, ...EIGHT.slice(1))));
     const tags = [...tagsOf(['3.3V', 'GND', '7'], pitch, printedUp).values()];
     for (const t of tags) assert.ok((t.upright ? t.high : t.long) <= pitch, `${b.id} ${pitch}`);
     assert.equal(new Set(tags.map((t) => t.upright)).size, 1);
   }
+});
+
+// --- what is lit ---
+
+test('a click keeps a module lit, and the same again, an empty place or Escape shows all', () => {
+  const run = (...acts: Act[]) => acts.reduce(after, {});
+  const over = (what: string): Act => ({ do: 'over', what });
+  const tap = (what: string): Act => ({ do: 'tap', what });
+  // The mouse only looks: away again, nothing is lit.
+  assert.equal(litOf(run(over('U2'))), 'U2');
+  assert.equal(litOf(run(over('U2'), over('U2.Trig'), { do: 'out', back: 'U2' })), 'U2');
+  assert.equal(litOf(run(over('U2'), { do: 'out' })), undefined);
+  // Kept, it stays lit wherever the mouse goes.
+  assert.equal(litOf(run(over('U2'), tap('U2'), { do: 'out' }, over('U3'))), 'U2');
+  assert.equal(litOf(run(tap('U2'), over('U3'), { do: 'out' })), 'U2');
+  assert.equal(litOf(run(tap('U2'), tap('U3'))), 'U3');
+  // Let go: also with the mouse still on it.
+  assert.deepEqual(run(over('U2'), tap('U2'), tap('U2')), {});
+  assert.deepEqual(run(over('U2'), tap('U2'), over('U3'), { do: 'clear' }), {});
+  // A wire that is opened is lit until it is closed, unless something else was clicked since.
+  assert.deepEqual(run(tap('U2'), { do: 'keep', what: 'U3.SDA' }, { do: 'let', what: 'U3.SDA' }), {});
+  assert.equal(litOf(run({ do: 'keep', what: 'U3.SDA' }, tap('U2'), { do: 'let', what: 'U3.SDA' })), 'U2');
+  // On a phone the block that is scrolled to takes over from the one that was tapped.
+  assert.equal(litOf(run(tap('U2'), { do: 'read', what: 'U3' })), 'U3');
+  // Taken away, it is not lit any more.
+  assert.deepEqual(run(tap('U2'), { do: 'only', there: (x) => x !== 'U2' }), { kept: undefined, over: undefined });
+});
+
+test('what is lit is told only when it changes, and which wires it is', () => {
+  const picker = pickerOf();
+  let told = 0;
+  const stop = picker.listen(() => told++);
+  picker.act({ do: 'over', what: 'U2' });
+  picker.act({ do: 'over', what: 'U2' });
+  picker.act({ do: 'tap', what: 'U2' });
+  picker.act({ do: 'only', there: () => true });
+  picker.act({ do: 'clear' });
+  picker.act({ do: 'clear' });
+  assert.equal(told, 3);
+  stop();
+  picker.act({ do: 'tap', what: 'U3' });
+  assert.equal(told, 3);
+  const { cables } = bench(labelled(start('ARDUINO-UNO', 'HC-SR04', 'DHT11')));
+  const lit = (what?: string) => cables.filter((c) => isLit(c, what)).map((c) => c.from).sort();
+  assert.equal(lit().length, cables.length);
+  assert.deepEqual(lit('U2'), ['U2.Echo', 'U2.GND', 'U2.Trig', 'U2.VCC']);
+  assert.deepEqual(lit('U2.Trig'), ['U2.Trig']);
+  // A pin that several share lights all of them.
+  const shared = cables.map((c) => c.to).find((to, i, all) => all.indexOf(to) !== i)!;
+  assert.deepEqual(lit(shared), cables.filter((c) => c.to === shared).map((c) => c.from).sort());
+  assert.deepEqual([tileIn('U2'), tileIn('U2.Trig'), tileIn('U2>MOTOR A'), tileIn('U1.D7'), tileIn()], ['U2', 'U2', 'U2', undefined, undefined]);
+});
+
+test('what is lit never lays the wires out again', () => {
+  const source = readFileSync(new URL('../src/connect/Bench.tsx', import.meta.url), 'utf8');
+  // Only what is drawn for it alone listens to it: neither the stage nor the wires under it.
+  const part = (from: string, to: string) => source.slice(source.indexOf(from), source.indexOf(to));
+  assert.doesNotMatch(part('const Wires = memo(', 'function Picture('), /useLit|useKept/);
+  assert.doesNotMatch(source.slice(source.indexOf('export const Bench = memo(')), /useLit|useKept/);
+  assert.doesNotMatch(readFileSync(new URL('../src/connect/ConnectScreen.tsx', import.meta.url), 'utf8'), /useLit|useKept/);
+  assert.equal(source.match(/\bloom\(/g)!.length, 1);
+});
+
+test('twelve modules are laid out in little time', () => {
+  const now = labelled(start('ESP32-DEVKITC', 'HC-SR04', 'DHT11', 'HC-SR501', 'OLED-SSD1306', 'KY-037', 'FC-51', 'RELAY-MODULE', 'SW-420', 'KY-023', 'RGB-LED', 'HC-SR04', 'DHT11'));
+  layOut(now);
+  const took = Array.from({ length: 5 }, () => {
+    const from = performance.now();
+    layOut(now);
+    return performance.now() - from;
+  }).sort((a, b) => a - b)[2];
+  console.log(`# twelve modules arranged and wired in ${took.toFixed(1)} ms`);
+  // Far more than it takes, for a slow machine with other work: this is for a change that makes it many times slower.
+  assert.ok(took < 1000, String(took));
+});
+
+test('on a phone the names of the pins are side by side, each as near its pin as they fit', () => {
+  const next = counted(7);
+  for (let n = 0; n < 400; n++) {
+    const flags = Array.from({ length: 1 + Math.floor(next() * 7) }, () => ({ x: next() * 320, wide: 26 + next() * 16 }));
+    const at = spread(flags, 320);
+    const order = flags.map((f, i) => ({ ...f, at: at[i] })).sort((a, b) => a.x - b.x);
+    order.forEach((f, i) => {
+      assert.ok(f.at - f.wide / 2 >= -0.01 && f.at + f.wide / 2 <= 320.01);
+      if (i) assert.ok(f.at - f.wide / 2 - (order[i - 1].at + order[i - 1].wide / 2) >= 4.99);
+    });
+  }
+  assert.deepEqual(spread([{ x: 100, wide: 30 }, { x: 200, wide: 30 }], 320), [100, 200]);
+  assert.deepEqual(spread([], 320), []);
 });
 
 // --- what it says ---
@@ -641,7 +874,7 @@ test('a button is one or two words, and all else is one short plain sentence', (
     assert.ok(s.split(' ').length <= 2, s);
   }
   const word = 'w'.repeat(200);
-  const says = [...Object.values(texts.SAYS), texts.unknownSaid(word), texts.notModuleSaid(word), texts.resistorsSaid(['1k', '2k']), texts.resistorsSaid(['1k', '2k', '1k', '2k']), texts.jumpersSaid(1), texts.jumpersSaid(24)];
+  const says = [...Object.values(texts.SAYS), texts.unknownSaid(word), texts.notModuleSaid(word), texts.resistorsSaid(['1k', '2k']), texts.resistorsSaid(['1k', '2k', '1k', '2k']), texts.jumpersSaid(1), texts.jumpersSaid(24), ...modules.flatMap((m) => [texts.goesToSaid(m.name), texts.showsSaid(m.name)])];
   for (const s of says) {
     plain(s);
     assert.ok(s.length <= 80, `${s.length}: ${s}`);

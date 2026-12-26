@@ -13,6 +13,11 @@
           theme = localStorage.getItem('circuitplan:theme');
         } catch (e) {}
         document.documentElement.dataset.theme = theme === 'dark' ? 'dark' : 'light';
+        // The plain page below stays away while the app starts.
+        document.documentElement.dataset.starting = '';
+        setTimeout(function () {
+          delete document.documentElement.dataset.starting;
+        }, 4000);
       })();
     </script>
     <script>
@@ -50,18 +55,13 @@
       html[data-theme='dark'] { background: #121517; }
       /* The page as plain text, until the app replaces it. It shows only if the app still hasn't
          started after 4 seconds, so that a first visit, which takes about a second, never sees it
-         flash; and at once where JavaScript is off (below). */
-      .plain { max-width: 640px; margin: 0 auto; padding: 48px 20px; color: #16191d; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; opacity: 0; animation: plain-in 0.2s 4s forwards; }
+         flash, nor waits for it to be laid out; and at once where JavaScript is off. */
+      .plain { max-width: 640px; margin: 0 auto; padding: 48px 20px; color: #16191d; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+      html[data-starting] .plain { display: none; }
       html[data-theme='dark'] .plain { color: #eceeec; }
       .plain a { color: #0e7a62; }
       html[data-theme='dark'] .plain a { color: #35c49d; }
-      @keyframes plain-in { to { opacity: 1; } }
     </style>
-    <noscript>
-      <style>
-        .plain { opacity: 1; animation: none; }
-      </style>
-    </noscript>
     <title>CircuitPlan: Schematic to Breadboard, Step by Step</title>
     <meta name="description" content="Turn a photo of a lab schematic into a breadboard, one step at a time in 3D, or just check it for common mistakes: an LED without a resistor, a reversed capacitor, a chip without power. Free and open source." />
     <link rel="canonical" href="https://circuitplan.com/" />
@@ -103,24 +103,24 @@
         <h1>CircuitPlan: Paper in. Breadboard out.</h1>
         <p>Your lab schematic becomes a step-by-step breadboard guide that never guesses a pin.</p>
         <h2>How it works</h2>
-        <p>Three steps from the sheet on your desk to a working circuit.</p>
+        <p>From your lab sheet to a working circuit.</p>
         <ol>
-          <li><strong>Snap.</strong> Take a photo of the schematic, use a screenshot, or open an LTspice, KiCad or SPICE netlist file.</li>
+          <li><strong>Snap.</strong> Take a photo, or open an LTspice, KiCad or SPICE file.</li>
           <li><strong>Check.</strong> Tap anything that was read wrong and fix it.</li>
           <li><strong>Build.</strong> Place one part at a time. Green rings show where.</li>
         </ol>
-        <p>Three steps from the parts in your kit to a working circuit.</p>
+        <p>From the parts in your kit to a working circuit.</p>
         <ol>
           <li><strong>Pick.</strong> Choose the board and the modules you have.</li>
           <li><strong>Connect.</strong> See which wire goes where, by the printed labels.</li>
           <li><strong>Build.</strong> Place one part at a time. Green rings show where.</li>
         </ol>
         <p><a href="/#/connect">Connect</a></p>
-        <p>Breadboard guides that never guess a pin. Snap your lab schematic or pick your modules. Check it, build it step by step. Free and open source.</p>
+        <p>Breadboard guides that never guess a pin. Free and open source.</p>
         <p>Or try <a href="/examples/first-light">First light</a> · <a href="/examples/led-blinker">LED blinker</a> · <a href="/examples/two-led-flasher">Two-LED flasher</a> · <a href="/examples/arduino-blink">Arduino blink</a></p>
         <p>No breadboard yet? Find mistakes in a schematic first. <a href="/schematic-checker">Schematic check</a></p>
         <p><a href="/parts">Parts</a> · <a href="/about">About CircuitPlan</a> · <a href="https://github.com/boraiks/circuitplan.com">Source code</a></p>
-        <p>CircuitPlan is free and has no ads. Sponsors keep it that way. <a href="/sponsor">Sponsor</a></p>
+        <p>Sponsors keep CircuitPlan free, with no ads. <a href="/sponsor">Sponsor</a></p>
         <p>CircuitPlan is an independent project. Part numbers, datasheets and trademarks belong to their manufacturers.</p>
         <noscript><p>CircuitPlan runs in your browser and needs JavaScript.</p></noscript>
       </main>

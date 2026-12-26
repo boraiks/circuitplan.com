@@ -9,8 +9,12 @@ interface Props {
   // Dangers first.
   checks?: CheckResult[];
   unchecked?: Unchecked[];
-  onPick: (ref: string) => void;
+  // Left out where there is nothing to pick.
+  onPick?: (ref: string) => void;
 }
+
+// What moved of what the student may have built before, as findings: on the Connect screen and in the build.
+export const movedChecks = (messages: readonly string[]): CheckResult[] => messages.map((message) => ({ severity: 'warning', code: 'OWN_SUPPLY', message, refs: [] }));
 
 export function FindingList({ checks = [], unchecked = [], onPick }: Props) {
   const rows = [...checks.map((x) => ({ tone: x.severity, message: x.message, ref: x.refs[0] })), ...unchecked.map((u) => ({ tone: 'unchecked' as const, message: u.message, ref: u.ref }))];
@@ -18,9 +22,15 @@ export function FindingList({ checks = [], unchecked = [], onPick }: Props) {
     <ul className="checks">
       {rows.map(({ tone, message, ref }) => (
         <li key={message} className={tone}>
-          <button onClick={() => ref && onPick(ref)}>
-            <strong>{CALLED[tone]}</strong> {message}
-          </button>
+          {onPick ? (
+            <button onClick={() => ref && onPick(ref)}>
+              <strong>{CALLED[tone]}</strong> {message}
+            </button>
+          ) : (
+            <p>
+              <strong>{CALLED[tone]}</strong> {message}
+            </p>
+          )}
         </li>
       ))}
     </ul>

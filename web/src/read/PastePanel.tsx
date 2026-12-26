@@ -78,8 +78,8 @@ export function PastePanel({ photo, onRead, onBack }: Props) {
       onRead(await readSchematic({ first: async () => first.raw, second: async () => raw, photo }, catalog));
     } catch (e) {
       if (e instanceof PasteError) setError(e.message);
-      else if (e instanceof NotSchematicError) setError("The AI says the photo shows no schematic. Try a photo of the circuit drawing.");
-      else if (e instanceof ReadingError) setError("The AI didn't find a circuit in the photo. Try a sharper photo, or another AI.");
+      else if (e instanceof NotSchematicError) setError('The AI saw no schematic. Try a photo of the circuit drawing.');
+      else if (e instanceof ReadingError) setError("The AI didn't find a circuit. Try a sharper photo, or another AI.");
       else throw e;
     }
   };
@@ -88,15 +88,15 @@ export function PastePanel({ photo, onRead, onBack }: Props) {
     return (
       <>
         <div>
-          <h1 className="title">Read, with a few things to check</h1>
-          <div className="detail">You can fix them yourself on the next screen. Or get a second answer, and CircuitPlan shows you where the two differ.</div>
+          <h1 className="title">A few things to check</h1>
+          <div className="detail">Fix them on the next screen, or get a second answer to compare.</div>
         </div>
         <div className="snap-actions">
           <button className="btn next" onClick={() => onRead(takeUsual(first.result))}>
-            Go to Check
+            Check it
           </button>
           <button className="btn" onClick={() => setSecond(true)}>
-            Get a second answer
+            Second answer
           </button>
         </div>
       </>
@@ -106,10 +106,10 @@ export function PastePanel({ photo, onRead, onBack }: Props) {
   return (
     <>
       <div>
-        <h1 className="title">{second ? 'Get a second answer' : 'Read it with your own AI chat'}</h1>
+        <h1 className="title">{second ? 'Second answer' : 'Use your own AI chat'}</h1>
         <div className="detail">
           {second
-            ? 'Use a new chat or another AI, so it reads the photo fresh.'
+            ? 'Use a new chat or another AI.'
             : 'Any AI chat that sees pictures works. Your photo only goes to the chat you pick.'}
         </div>
       </div>
@@ -123,7 +123,7 @@ export function PastePanel({ photo, onRead, onBack }: Props) {
         </li>
         {showPrompt && (
           <li className="paste-wide">
-            <span>Your browser won't copy by itself. Copy the text from this box.</span>
+            <span>Copy the text from this box.</span>
             <textarea ref={promptBox} className="paste-box" readOnly rows={4} value={COPY_PROMPT} onFocus={(e) => e.target.select()} aria-label="The prompt" />
           </li>
         )}
@@ -167,7 +167,7 @@ export function PastePanel({ photo, onRead, onBack }: Props) {
 
       <div className="snap-actions">
         <button className="btn next" onClick={submit} disabled={!answer.trim()}>
-          Use this answer
+          Use answer
         </button>
         <button className="btn" onClick={second ? () => setSecond(false) : onBack}>
           Back

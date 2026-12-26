@@ -19,6 +19,22 @@ export const MARK = {
 const INK = '#16191d';
 const LED = '#0e7a62';
 
+// The strip at the foot of a picture that is sent or kept: the mark and the address, small, where they cover nothing. Its
+// top left is at (x, y), and it is 1.8 times as high as the mark.
+export function drawStrip(g: CanvasRenderingContext2D, x: number, y: number, mark: number, font: string): void {
+  const left = x + Math.round(mark * 0.6);
+  const middle = y + (mark * 1.8) / 2;
+  g.save();
+  g.globalAlpha = 0.8;
+  drawMark(g, left, middle - mark / 2, mark);
+  g.font = `600 ${Math.round(mark * 0.55)}px ${font}`;
+  g.fillStyle = '#5b6169';
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+  g.fillText('circuitplan.com', left + mark * 1.25, middle);
+  g.restore();
+}
+
 // The mark, size pixels square with its top left at (x, y), in the colours of the light theme.
 export function drawMark(g: CanvasRenderingContext2D, x: number, y: number, size: number): void {
   g.save();

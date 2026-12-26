@@ -130,10 +130,10 @@ const ESP32_WORDS: Record<string, string> = {
   GPIO3: 'Serial in (RX) from the USB chip, or a pin you program',
 };
 const esp32Words = (board: Exclude<BoardPackage, 'UNO'>, p: CatalogPin): string => {
-  if (p.reserved) return 'Used inside by the flash memory: leave it free';
+  if (p.reserved) return "Used by the board's own memory, so leave it free";
   if (p.type === 'ground') return TYPE_WORDS.ground;
   if (ESP32_WORDS[p.name]) return ESP32_WORDS[p.name];
-  if (p.type === 'input') return 'An input only: it reads a voltage but cannot drive one';
+  if (p.type === 'input') return 'An input only, which reads a voltage but gives none';
   const mark = markOf(board, p);
   if (mark === 'RX2') return 'Serial 2 in (RX2), or a pin you program';
   if (mark === 'TX2') return 'Serial 2 out (TX2), or a pin you program';
@@ -145,7 +145,7 @@ const esp32Words = (board: Exclude<BoardPackage, 'UNO'>, p: CatalogPin): string 
 const PICO_WORDS: Record<string, string> = {
   VBUS: '5 V from the USB cable, 0 V without it',
   VSYS: '1.8 to 5.5 V in, instead of USB',
-  '3V3': '3.3 V out; keep the load under 300 mA',
+  '3V3': '3.3 V out, at most 300 mA',
   '3V3_EN': 'Turns the 3.3 V off when joined to ground',
   ADC_VREF: 'Top of the range of the analog inputs',
   AGND: 'Ground for the analog inputs GP26 to GP28',
@@ -170,12 +170,12 @@ const legWords = (e: CatalogEntry, p: CatalogPin): string => {
   }
   if (e.family === 'controller' && !LEG_WORDS.controller![name]) return /^A\d$/.test(name) ? 'Analog input, or a pin you program' : 'A pin you program, in or out';
   if (p.pullUp) return 'A switch to ground. Turn on the pull-up in your code';
-  if (p.leave) return p.leave === 'jumper' ? 'Its jumper stays on it' : 'Stays empty: use the screw terminal';
+  if (p.leave) return p.leave === 'jumper' ? 'Its jumper stays on it' : 'Stays empty, as the screw terminal is used';
   if (p.end === 'column') return 'Three pins for the plug of a servo';
   if (p.end === 'plug') return 'A wire of its plug, which goes in as a whole';
   if (e.module?.wires === 'alike') return 'Either way round';
   const jumper = e.module?.jumpers?.find((j) => new Set(j.places.map((x) => x.pins[p.name]?.type)).size > 1);
-  if (jumper) return `Power in or out: the ${jumper.name} jumper decides`;
+  if (jumper) return `Power in or out, as the ${jumper.name} jumper says`;
   if (e.module) {
     const words = p.i2c ? `Goes to your board's ${p.i2c === 'data' ? 'SDA' : 'SCL'} pin` : p.maxVolts ? `${TYPE_WORDS[type]}, ${p.maxVolts} V at most` : p.end === 'screw' ? `${TYPE_WORDS[type]}, a screw terminal${p.takes ? `, ${rangeSaid(p.takes)}` : ''}` : p.takes ? `${TYPE_WORDS[type]}, ${rangeSaid(p.takes)}` : TYPE_WORDS[type];
     return p.labels && e.module.sets.some((s) => !(name in s.labels)) ? `${words}. Not on every board` : p.optional ? `${words}. It can stay open` : words;
@@ -186,21 +186,21 @@ const DEVICE: Record<Family, { group: string; name?: string; about: string }> = 
   potentiometer: { group: 'Basics', name: 'Potentiometer', about: 'A resistor you set with a screw. The middle leg moves along it.' },
   button: { group: 'Basics', name: 'Push button', about: 'Joins two wires while you press it.' },
   switch: { group: 'Basics', name: 'Slide switch', about: 'Joins its middle leg to one end or the other, and stays there.' },
-  dipswitch: { group: 'Basics', name: 'DIP switch', about: 'A row of small slide switches in one body, over the channel like a chip. Slid to ON, each joins the two pins across the channel from each other. Labs use it to set the inputs of logic chips.' },
+  dipswitch: { group: 'Basics', name: 'DIP switch', about: 'A row of small switches, for setting the inputs of logic chips. Slid to ON, each joins the two pins across from each other.' },
   buzzer: { group: 'Basics', name: 'Buzzer', about: 'Sounds by itself when it gets power. It has a plus and a minus.' },
-  speaker: { group: 'Basics', name: 'Speaker', about: 'Makes the sound of the signal you give it: a tone, music or a voice. It needs an amplifier or a resistor in front, and either way round is the same.' },
+  speaker: { group: 'Basics', name: 'Speaker', about: 'Makes the sound of the signal you give it. It needs an amplifier or a resistor in front.' },
   transistor: { group: 'Transistors', about: 'A small current into the base lets a large one through. Every type has its own leg order.' },
   mosfet: { group: 'Transistors', about: 'A voltage on the gate lets a large current through. Every type has its own leg order.' },
   jfet: { group: 'Transistors', about: 'Lets current through until a voltage on the gate holds it back. Every type has its own leg order.' },
-  scr: { group: 'Others', about: 'A diode that only conducts once a small current goes into its gate, and then goes on conducting until the current through it stops. Every type has its own leg order.' },
-  triac: { group: 'Others', about: 'Two SCRs back to back with one gate, so it switches AC: once a small current goes into or out of its gate, it conducts either way until the current through it stops. Every type has its own leg order.' },
-  put: { group: 'Others', about: 'An SCR with its gate on the anode side: it fires once the anode rises above the gate, so two resistors set the voltage it fires at. Used in timers and pulse makers. Every type has its own leg order.' },
-  ujt: { group: 'Others', about: 'A bar of silicon with a base at each end and an emitter in between: the emitter fires once it rises to a set part of the voltage across the bar. With a capacitor and a resistor it makes pulses.' },
-  relay: { group: 'Others', about: 'A switch worked by a coil: current through the coil moves its contacts, and the circuit it switches stays apart from the one that drives it. The coil needs a diode across it.' },
+  scr: { group: 'Others', about: 'A diode that a small current into its gate turns on, until the current through it stops. Every type has its own leg order.' },
+  triac: { group: 'Others', about: 'Switches AC when a small current goes into or out of its gate. Every type has its own leg order.' },
+  put: { group: 'Others', about: 'Fires once its anode rises above its gate, for timers and pulses. Every type has its own leg order.' },
+  ujt: { group: 'Others', about: 'Fires once its emitter reaches a set part of the voltage across its bases. With a capacitor and a resistor it makes pulses.' },
+  relay: { group: 'Others', about: 'A switch that a current through its coil works. The coil needs a diode across it.' },
   regulator: { group: 'Regulators', about: 'Makes a steady voltage from a larger one.' },
   sensor: { group: 'Others', about: 'Turns the temperature into a voltage.' },
   display: { group: 'Displays', about: 'Seven LEDs that make a digit. Each needs its own resistor.' },
-  controller: { group: 'Boards', about: 'A small computer you program over USB. It powers the breadboard from the USB cable and turns its pins on and off as your program says.' },
+  controller: { group: 'Boards', about: 'A small computer you program over USB. It powers the breadboard too.' },
   // Each module says itself what it does.
   module: { group: 'Modules', about: 'Its pins are the labels on your board.' },
 };
@@ -306,7 +306,7 @@ const fromChip = (e: CatalogEntry): LibraryItem => ({
   name: e.partNumber,
   group: groupOf(e),
   short: e.description,
-  about: `${e.description}. ${e.package.pins}-pin ${e.package.type} chip from ${e.manufacturer}.${e.package.type === 'SOIC' ? ' It is made for soldering, so on a breadboard it needs a small adapter board.' : ''}`,
+  about: `${e.description}. ${e.package.pins}-pin ${e.package.type} chip from ${e.manufacturer}.${e.package.type === 'SOIC' ? ' On a breadboard it needs an adapter board.' : ''}`,
   note: e.note,
   also: alsoOf(e),
   state: checkedBy(e),
@@ -358,13 +358,15 @@ const order = (e: CatalogEntry): [number, number, number] => [
   /^(CD4|SN74HC)/.test(e.partNumber) ? (e.partNumber.startsWith('CD') ? 2 : 1) : 0,
   e.usual ? 0 : 1,
 ];
+// One for all of them: asked for by localeCompare, it is looked up again at every comparison.
+export const byName = new Intl.Collator('en', { numeric: true }).compare;
 function inOrder(a: LibraryItem, b: LibraryItem): number {
   const groups = GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group);
   if (groups || !a.chip || !b.chip) return groups;
   const [p, q] = [order(a.chip), order(b.chip)];
   const at = p.findIndex((n, i) => n !== q[i]);
   const bare = (e: CatalogEntry) => e.partNumber.replace(/^(SN|DM)/, '');
-  return at >= 0 ? p[at] - q[at] : bare(a.chip).localeCompare(bare(b.chip), 'en', { numeric: true });
+  return at >= 0 ? p[at] - q[at] : byName(bare(a.chip), bare(b.chip));
 }
 
 export const libraryOf = (basics: Basic[], chips: CatalogEntry[]): LibraryItem[] => [...basics.map(fromBasic), ...chips.map((e) => (e.family ? fromDevice(e, e.family) : fromChip(e)))].sort(inOrder);

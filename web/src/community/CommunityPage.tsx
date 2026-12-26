@@ -226,7 +226,7 @@ function PostCard({ post, onOpen }: { post: Posted; onOpen: (code: string) => vo
       <div className="post-actions">
         <button className="post-share" data-done={copied || undefined} aria-label="Copy the link to this circuit" title="Copy the link" onClick={copyLink}>
           <ShareIcon done={copied === 'yes'} />
-          <span aria-live="polite">{copied === 'yes' ? 'Link copied' : copied === 'no' ? 'Can’t copy here' : ''}</span>
+          <span aria-live="polite">{copied === 'yes' ? 'Link copied' : copied === 'no' ? 'Can’t copy' : ''}</span>
         </button>
         <button className="post-report" data-sure={report === 'sure' || undefined} disabled={report === 'sending'} aria-label={report === 'sure' ? 'Press again to report this post' : 'Report this post'} title="Report this post" onClick={() => (report === 'sure' ? send() : setReport('sure'))}>
           <FlagIcon />
@@ -288,7 +288,7 @@ export function CommunityPage({ onOpen }: { onOpen: (code: string) => void }) {
         <div>
           <h1>Community</h1>
           <p>
-            Circuits people shared. Open one to check it against your schematic and build it. <span className="nowrap">To post yours, press Share on its Build screen.</span>
+            Circuits people shared. <span className="nowrap">To post yours, press Share on its Build screen.</span>
           </p>
         </div>
         <div className="search cat-search">
@@ -327,7 +327,7 @@ export function CommunityPage({ onOpen }: { onOpen: (code: string) => void }) {
           {state === 'off' ? (
             <p className="post-empty">The community can’t be reached right now. Try again in a moment.</p>
           ) : state === 'ready' && !posts.length ? (
-            <p className="post-empty">{topics.length || q ? 'Nothing found. Try another topic or word.' : 'Nothing here yet. Build a circuit, press Share and post it: it will be the first.'}</p>
+            <p className="post-empty">{topics.length || q ? 'Nothing found. Try another topic or word.' : 'Nothing here yet. Post the first one with Share.'}</p>
           ) : (
             <ul className="cat-grid">
               {posts.map((p) => (

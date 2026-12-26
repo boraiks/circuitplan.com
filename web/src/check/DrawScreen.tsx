@@ -125,7 +125,7 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
     // Put down on the paper by hand, its legs may land on others.
     const told = ed.settle(movePart(there, ref, spot), at ? [ref] : [], value ? { kind: 'part', ref, key: ref } : undefined);
     if (value || told) return;
-    setSaid(`${named(p, ref)} is in the drawing. Drag it where you want it, or ${isPhone() ? 'tap' : 'drag from'} a leg to join it.`);
+    setSaid(`${named(p, ref)} is in the drawing. ${isPhone() ? 'Tap' : 'Drag from'} a leg to join it.`);
     setRinged(ref);
   };
 
@@ -242,7 +242,7 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
   const build = () => {
     if (todo.length) {
       setRinged(todo[0].ref);
-      return setBlocked(todo.length > 1 ? `${todo[0].text} And ${todo.length - 1} more under Still to do.` : todo[0].text);
+      return setBlocked(todo.length > 1 ? `${todo[0].text} And ${todo.length - 1} more to do.` : todo[0].text);
     }
     if (checks.some((x) => x.severity === 'danger') && !dangerOk) {
       setDangerOk(true);
@@ -272,13 +272,13 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
   const hint =
     joining ? ed.wiringHint
     : said ||
-      (drawing.wires.length + drawing.supplies.length === 0 ? (phone ? 'Tap a leg, then the leg it goes to. For power, tap a leg, then plus or ground.' : 'Drag from one leg to another to join them. Tap a leg for power.')
+      (drawing.wires.length + drawing.supplies.length === 0 ? (phone ? 'Tap a leg, then the leg it goes to, or plus or ground.' : 'Drag from one leg to another to join them. Tap a leg for power.')
       : phone ? 'Drag a part to move it. Tap anything to change it.'
-      : zoomed ? 'Hold Space and drag, or drag with the middle button, to move around. Fit shows all of it.'
-      : 'Drag a part to move it, or a box around several. Tap anything to change it.');
+      : zoomed ? 'Hold Space and drag to move around. Fit shows all of it.'
+      : 'Drag a part to move it. Tap anything to change it.');
   // A thing still to do that was tapped, and how to do it.
   const toldNow = told && todo.find((t) => t.text === told);
-  const toldText = toldNow && `${toldNow.text}${toldNow.ref ? ' Tap it again to open it.' : toldNow.words === 'Ground' ? ' Tap a leg, then Ground.' : toldNow.words === 'Plus' ? ' Tap a leg, then a plus voltage, like +9 V.' : ''}`;
+  const toldText = toldNow && `${toldNow.text}${toldNow.ref ? ' Tap it again to open it.' : toldNow.words === 'Ground' ? ' Tap a leg, then Ground.' : toldNow.words === 'Plus' ? ' Tap a leg, then a plus voltage.' : ''}`;
   const list = <AddPart volts={volts} onAdd={add} onSupply={(v) => ed.join(undefined, v)} onCancel={upright ? () => ed.setAdding(false) : undefined} onGrab={upright ? undefined : grab} />;
 
   return (
@@ -286,11 +286,11 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
       <section className="panel sch-panel" aria-label="Your drawing">
         <div className="sch-bar">
           <div className="edit-tools" role="toolbar" aria-label="Drawing tools">
-            <button aria-pressed={wiring} disabled={empty} title="A wire from one leg to another (Esc stops it)" onClick={() => (wiring ? ed.setJoining(undefined) : ed.join())}>
+            <button aria-pressed={wiring} disabled={empty} title="Draw a wire" onClick={() => (wiring ? ed.setJoining(undefined) : ed.join())}>
               <WireIcon />
               <span>Wire</span>
             </button>
-            <button disabled={!ed.turnable} title="Turn what is selected (R)" onClick={turn}>
+            <button disabled={!ed.turnable} title="Turn (R)" onClick={turn}>
               <svg {...TOOL}>
                 <path d="M12.6 8.4A4.8 4.8 0 1 1 11.2 4.6M12.4 2.2v2.9H9.5" />
               </svg>
@@ -298,7 +298,7 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
             </button>
             {/* On a phone, what is selected is removed in its panel, away from the tools tapped often. */}
             {!upright && (
-              <button disabled={!canRemove} title="Delete what is selected (Del)" onClick={remove}>
+              <button disabled={!canRemove} title="Delete (Del)" onClick={remove}>
                 <svg {...TOOL}>
                   <path d="M2.8 4.4h10.4M6.3 4.4V2.8h3.4v1.6M4.4 4.4l.7 8.8h5.8l.7-8.8M6.7 7v3.8M9.3 7v3.8" />
                 </svg>
@@ -313,7 +313,7 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
         </div>
         {clearing && !empty && (
           <div className="start-over-ask" role="group" aria-label="Start over">
-            <span>Take away all {circuit.parts.length === 1 ? 'of it' : `${circuit.parts.length} parts`} and start again? Undo brings it back.</span>
+            <span>Take away all {circuit.parts.length === 1 ? 'of it' : `${circuit.parts.length} parts`} and start again?</span>
             <div>
               <button className="btn small" autoFocus onClick={() => setClearing(false)}>
                 Keep it
@@ -367,7 +367,7 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
                   {phone ? 'Tap a leg, then the leg it goes to.' : 'Drag from one leg to another to join them.'}
                 </li>
                 <li>
-                  <span>3</span>Give it power: a leg to plus, one to ground.
+                  <span>3</span>Join one leg to plus and one to ground.
                 </li>
               </ol>
             </div>
@@ -389,7 +389,7 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
         ) : upright ? (
           // What a thing still to do that was tapped means is said here, where there is room.
           <div className="draw-hint" role="status">
-            {empty ? said || 'Add parts and join their legs. Then build it on a board.' : toldText || hint}
+            {empty ? said || 'Add parts and join their legs.' : toldText || hint}
           </div>
         ) : (
           list
@@ -444,12 +444,12 @@ export function DrawScreen({ circuit, onChange, onBuild }: Props) {
             {blocked && <div className="field-error">{blocked}</div>}
             {upright && (
               <button className={ready ? 'btn' : 'btn next'} onClick={() => ed.setAdding(true)}>
-                Add a part
+                Add part
               </button>
             )}
             {!(upright && empty) && (
               <button className={armed ? 'btn sure' : ready ? 'btn next' : 'btn skip'} disabled={empty} onClick={build}>
-                {armed ? 'Yes, build it anyway' : 'Build it'}
+                {armed ? 'Build anyway' : 'Build it'}
               </button>
             )}
           </div>

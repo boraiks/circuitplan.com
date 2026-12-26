@@ -43,9 +43,9 @@ function ownerCase(): { circuit: Circuit; notes: string[] } {
   };
   const notes = [
     'The first two reads differed or were unclear in places, so the schematic was read once more, by a stronger AI.',
-    'V1 was read as 5 once and 5V once; 5 is used. Check it.',
-    'V3 was read as 24 twice and 24V once; 24 is used. Check it.',
-    'C1 was read as 1037 once and 1.037 once; 1037 is used. Check it.',
+    'V1 was read as 5 once and 5V once. 5 is used. Check it.',
+    'V3 was read as 24 twice and 24V once. 24 is used. Check it.',
+    'C1 was read as 1037 once and 1.037 once. 1037 is used. Check it.',
   ];
   return { circuit, notes };
 }
@@ -95,10 +95,10 @@ test('a supply read as two voltages, a number that is no part and a supply with 
     terminals: [{ name: 'VEE', pin: 'R1.2' }],
   };
   const notes = [
-    'VCC was read as 9 V once and 12 V once; 9 V is used. Check it.',
-    'U1 is marked LM385, which isn\'t a part we know; it may be LM358. Check it.',
+    'VCC was read as 9 V once and 12 V once. 9 V is used. Check it.',
+    'U1 is marked LM385, which isn\'t a part we know. It may be LM358. Check it.',
     'VEE has no voltage on the schematic. Give the one you use.',
-    'R1 was read as 1k once and 10k once; 1k is used. Check it.',
+    'R1 was read as 1k once and 10k once. 1k is used. Check it.',
   ];
   const read = readQuestions(c, notes);
   assert.deepEqual(read.volts.map((d) => d.name), ['VCC']);
@@ -114,8 +114,8 @@ test('a supply read as two voltages, a number that is no part and a supply with 
   // The value of R1 is for its own card.
   assert.equal(coveredByCard(c, notes[3]), true);
   assert.equal(coveredByCard(c, notes[0]), false);
-  assert.equal(coveredByCard(c, 'D1 was read as an LED once and a diode twice; it is shown as a diode. Check it.'), true);
-  assert.equal(coveredByCard(c, 'C2 was read as 470n, which is unusual for an electrolytic capacitor, so 470u is used. Check it.'), true);
+  assert.equal(coveredByCard(c, 'D1 was read as an LED once and a diode twice. It is shown as a diode. Check it.'), true);
+  assert.equal(coveredByCard(c, 'C2 was read as 470n, which is unusual. 470u is used, so check it.'), true);
 });
 
 test('"2 of 6" counts those answered here', () => {

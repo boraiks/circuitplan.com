@@ -62,9 +62,9 @@ export function Stage({ onFiles, onDraw, onConnect, error, drawing, board, box }
               <path d="M8 9h7l3-6h12l3 6h7a5 5 0 0 1 5 5v18a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5V14a5 5 0 0 1 5-5Z" />
               <circle cx="24" cy="22.5" r="7.5" />
             </svg>
-            {touch ? 'Take a photo of yours' : 'Use your schematic'}
+            {touch ? 'Take photo' : 'Open schematic'}
           </button>
-          <button className="sheet-go sheet-connect" onClick={onConnect}>
+          <button className="sheet-go sheet-connect" data-warm onClick={onConnect}>
             <ConnectIcon />
             Connect modules
           </button>
@@ -78,7 +78,7 @@ export function Stage({ onFiles, onDraw, onConnect, error, drawing, board, box }
             )}
             , or <button onClick={onDraw}>draw it</button>
           </span>
-          {!touch && <span className="sheet-files">LTspice, KiCad and SPICE netlist files open too, read without AI.</span>}
+          {!touch && <span className="sheet-files">LTspice, KiCad and SPICE files open too.</span>}
         </div>
         {drop.over && <div className="sheet-drop">Let go to open it</div>}
         <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={pick} />

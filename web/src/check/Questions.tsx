@@ -231,7 +231,7 @@ export function Questions({ question: q, names, answered, left, pinLabel, onDoub
           </button>
         </form>
       )}
-      {wrong && <div className="field-error">Enter a voltage like 5, 9 or -12.</div>}
+      {wrong && <div className="field-error">Enter a voltage like 5 or -12.</div>}
     </div>
   );
 }

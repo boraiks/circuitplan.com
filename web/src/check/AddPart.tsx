@@ -253,12 +253,12 @@ export function AddPart({ volts, onAdd, onSupply, onCancel, onGrab }: Props) {
             onKeyDown={(e) => e.key === 'Enter' && addSupply()}
           />
         </label>
-        {wrong && <div className="field-error">Enter a voltage like 5, 9 or -12.</div>}
+        {wrong && <div className="field-error">Enter a voltage like 5 or -12.</div>}
         <button className="btn next" onClick={addSupply}>
           Next
         </button>
         <div className="editor-more">
-          <button onClick={() => setTyped(undefined)}>Back to all parts</button>
+          <button onClick={() => setTyped(undefined)}>All parts</button>
         </div>
       </div>
     );
@@ -267,7 +267,7 @@ export function AddPart({ volts, onAdd, onSupply, onCancel, onGrab }: Props) {
   return (
     <div className="editor add-part">
       <div className="editor-head">
-        <strong>Add a part</strong>
+        <strong>Add part</strong>
         {onCancel && (
           <button className="btn small" onClick={onCancel}>
             Cancel
@@ -321,14 +321,13 @@ export function AddPart({ volts, onAdd, onSupply, onCancel, onGrab }: Props) {
         <div className="add-list">
           {searching ? (
             <>
-              {wire && <div className="detail add-told">A wire is not in this list. Tap a leg in the drawing, then the leg it goes to: the wire is drawn for you.</div>}
+              {wire && <div className="detail add-told">To draw a wire, tap a leg, then the leg it goes to.</div>}
               {results.length > 0
                 ? tiles(results, true)
                 : !wire && (
                     <>
                       <div className="detail add-told">
-                        Nothing found for "{text.trim()}". {near.length ? 'Is it one of these?' : 'Try another word, like resistor, LED or button, or pick a kind of part.'}
-                        {!near.length && ' A chip that is not in our list cannot be built yet.'}
+                        Nothing found for "{text.trim()}". {near.length ? 'Is it one of these?' : 'Try another word, or pick a kind of part.'}
                       </div>
                       {near.length > 0 && tiles(near, true)}
                     </>

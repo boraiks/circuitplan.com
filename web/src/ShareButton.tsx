@@ -6,7 +6,6 @@ import type { ShareError } from '../../core/src/share.ts';
 import { MAX_TOPICS, TITLE_LENGTH, TOPICS, titleOf } from '../../server/protocol.ts';
 import type { Topic } from '../../server/protocol.ts';
 import { postCircuit, topicsFor } from './community/community.ts';
-import { catalog } from './data.ts';
 import { copyTextLater } from './read/clipboard.ts';
 import { linkTo } from './route.ts';
 import { shortLink } from './shortLink.ts';
@@ -101,9 +100,9 @@ function useShare(circuit: Circuit, community: boolean) {
 
 const HEAD: Record<Sent, string> = { copied: 'Link copied', shared: 'Link sent', 'by-hand': 'Copy this link:' };
 const WHY: Record<string, string> = {
-  title: `Write a title of ${TITLE_LENGTH.min} to ${TITLE_LENGTH.max} letters, without links or addresses.`,
-  limit: 'Your network has made all the links it can today. Try again tomorrow.',
-  taken: 'This circuit was taken off the community page, so it can’t be posted again.',
+  title: `Write a title of ${TITLE_LENGTH.min} to ${TITLE_LENGTH.max} letters, with no links.`,
+  limit: 'No more links today from your network. Try again tomorrow.',
+  taken: 'This circuit was taken off the page and can’t be posted again.',
   off: 'The community can’t be reached right now. Try again later.',
 };
 
@@ -124,7 +123,16 @@ function ShareHead({ says, onClose }: { says: string; onClose: () => void }) {
 function SharePanel({ circuit, code, link, sent, community, onClose }: { circuit: Circuit; code: string; link: string; sent: Sent; community: boolean; onClose: () => void }) {
   const [step, setStep] = useState<'link' | 'form' | 'posting' | 'posted'>('link');
   const [title, setTitle] = useState(circuit.title);
-  const [topics, setTopics] = useState<Topic[]>(() => topicsFor(circuit, catalog));
+  const [topics, setTopics] = useState<Topic[]>([]);
+  // The catalog comes only where a circuit can be posted: the Connect screen has no other use for all of it.
+  useEffect(() => {
+    if (!community) return;
+    let gone = false;
+    import('./data.ts').then(({ catalog }) => gone || setTopics(topicsFor(circuit, catalog)), () => {});
+    return () => {
+      gone = true;
+    };
+  }, [circuit, community]);
   const [why, setWhy] = useState('');
   // The post's own link, when its new title made it another circuit.
   const [posted, setPosted] = useState('');
@@ -152,7 +160,7 @@ function SharePanel({ circuit, code, link, sent, community, onClose }: { circuit
       <input readOnly value={posted || link} aria-label="Link" autoFocus={sent === 'by-hand'} onFocus={(e) => e.target.select()} />
       {step === 'link' && community && (
         <button className="share-post" onClick={() => setStep('form')}>
-          Post it in the community
+          Post it
         </button>
       )}
       {(step === 'form' || step === 'posting') && (
@@ -171,7 +179,7 @@ function SharePanel({ circuit, code, link, sent, community, onClose }: { circuit
               ))}
             </div>
           </fieldset>
-          <p className="share-note">Anyone can see it on the community page. It shows the circuit and its title, nothing about you.</p>
+          <p className="share-note">Anyone can see the circuit and its title. It says nothing about you.</p>
           {why && (
             <p className="share-why" role="alert">
               {why}
@@ -184,7 +192,7 @@ function SharePanel({ circuit, code, link, sent, community, onClose }: { circuit
       )}
       {step === 'posted' && (
         <p className="share-done" role="status">
-          {posted ? 'It’s on the community page by its new title, at the link above.' : 'It’s on the community page.'}{' '}
+          {posted ? 'It’s on the community page, at the link above.' : 'It’s on the community page.'}{' '}
           <a href="#/community" onClick={toCommunity}>
             See it
           </a>
@@ -222,7 +230,7 @@ export function ShareItem({ circuit, community = true }: { circuit: Circuit; com
         <span className="nav-dot">
           <ShareIcon done={copied} />
         </span>
-        <span aria-live="polite">{copied ? 'Link copied' : 'Share this circuit'}</span>
+        <span aria-live="polite">{copied ? 'Link copied' : 'Share'}</span>
       </button>
       {box}
     </>

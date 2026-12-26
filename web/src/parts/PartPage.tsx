@@ -224,8 +224,8 @@ export function PartPage({ item, onBack, onReview, onConnect }: { item: LibraryI
         ) : (
           <div className="part-foot">
             <span data-state={item.state}>{(chip?.module ? MODULE_STATE : STATE)[item.state]}</span>
-            {item.state === 'ai' && <button onClick={onReview}>Check it yourself</button>}
-            <button onClick={() => setReporting(true)}>Report a problem</button>
+            {item.state === 'ai' && <button onClick={onReview}>Check it</button>}
+            <button onClick={() => setReporting(true)}>Report it</button>
           </div>
         )}
       </section>

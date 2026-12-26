@@ -13,7 +13,9 @@ export const SAYS = {
   noOther: 'No other pin can do this.',
   battery: 'Motors need their own battery.',
   servoBattery: 'Servos need their own battery.',
+  oneServo: 'It runs the servo.',
   supply: 'This motor needs a 5 V supply of its own.',
+  unsaved: "The picture couldn't be made.",
   copyFailed: 'Select the lines and copy them.',
 } as const;
 export const HEADINGS = {
@@ -25,6 +27,8 @@ export const HEADINGS = {
   code: 'Pins for your code',
   move: 'Move to another pin',
   which: 'Which one?',
+  loose: 'Not connected',
+  wires: 'Your wires',
 } as const;
 export const BUTTONS = {
   add: 'Add',
@@ -38,6 +42,11 @@ export const BUTTONS = {
   draw: 'Draw it',
   move: 'Move wires',
   change: 'Change',
+  answer: 'Answer',
+  picture: 'Picture',
+  all: 'Show all',
+  show: 'Show wires',
+  edit: 'Edit parts',
   back: 'Back',
   other: 'Other',
   connect: 'Connect it',
@@ -52,3 +61,8 @@ export const resistorsSaid = (values: string[]): string => (values.length === 2 
 export const jumpersSaid = (count: number): string => `You need ${count} female-to-male ${count === 1 ? 'wire' : 'wires'}.`;
 export const addedSaid = (name: string, wires: number): string => (wires ? `${name} added, ${wires} ${wires === 1 ? 'wire' : 'wires'}.` : `${name} added.`);
 export const removedSaid = (name: string): string => `${name} removed.`;
+// Of a motor, whose wires go to its driver.
+export const goesToSaid = (name: string): string => `It goes to the ${name}, not to the board.`;
+export const showsSaid = (name: string): string => `Only the wires of ${name} are shown.`;
+// "Arduino Uno" and "3 modules".
+export const partsSaid = (board: string | undefined, count: number): string[] => [board ?? '', count ? `${count} ${count === 1 ? 'module' : 'modules'}` : ''].filter(Boolean);

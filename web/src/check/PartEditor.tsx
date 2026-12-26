@@ -165,7 +165,7 @@ export function PartEditor({ circuit, part, called, pins, drawn, draft, error, o
               if (e.key === 'Escape') setTyping(undefined);
             }}
           />
-          {typing.wrong && <div className="field-error">Enter a voltage like 5, 9 or -12.</div>}
+          {typing.wrong && <div className="field-error">Enter a voltage like 5 or -12.</div>}
         </div>
       )}
     </Fragment>
@@ -308,7 +308,7 @@ export function PartEditor({ circuit, part, called, pins, drawn, draft, error, o
       )}
 
       <button className="btn next" onClick={() => (typing ? addVolts() : onSave())}>
-        {fixing ? 'Save and continue' : onValue ? 'Done' : 'Save'}
+        {fixing ? 'Save' : onValue ? 'Done' : 'Save'}
       </button>
       <div className="editor-more">
         {swaps && (
@@ -325,11 +325,11 @@ export function PartEditor({ circuit, part, called, pins, drawn, draft, error, o
           </button>
         )}
         <button className="remove" title={keys ? `Remove ${called} (Del)` : undefined} onClick={onRemove}>
-          {fixing ? `My schematic has no ${called}: remove it` : 'Remove'}
+          {fixing ? 'Remove it' : 'Remove'}
         </button>
       </div>
       {entry?.module && <div className="editor-note">{pinsAre(entry)}</div>}
-      {part.kind === 'ic' && entry && !entry.module && checkedBy(entry) === 'ai' && <div className="editor-note">Its pins were compared with the datasheet by AI only so far.</div>}
+      {part.kind === 'ic' && entry && !entry.module && checkedBy(entry) === 'ai' && <div className="editor-note">Only AI has compared its pins with the datasheet so far.</div>}
       {keys && <div className="editor-note">{keys}</div>}
     </div>
   );

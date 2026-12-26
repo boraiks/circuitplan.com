@@ -392,14 +392,14 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
   // builds.
   const build = (skip = !end) => {
     if (questions.length) return setBlocked('Answer the question first.');
-    if (leftOut.length) return setBlocked('Add what was left out first, or choose to build without it.');
+    if (leftOut.length) return setBlocked('Add what was left out first, or skip it.');
     if (skip && (checks.length || issues.length)) {
       setSkipped(true);
       if (!issues.length && checks.some((x) => x.severity === 'danger')) arm();
       return;
     }
     if (issues.length) {
-      setBlocked('Fix the problems listed above first.');
+      setBlocked('Fix the problems above first.');
       return showFound('.values, .issues');
     }
     // Danger means a part could be damaged at power on: ask once more before building.
@@ -502,7 +502,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
     <div style={{ flex: 1 }}>
       {blocked && !onCard && <div className="field-error">{blocked}</div>}
       <button className={armed ? 'btn sure' : (allSame || (!compare && !waiting)) && !asked ? 'btn next' : 'btn skip'} style={{ width: '100%' }} onClick={() => build()}>
-        {armed ? 'Yes, build it anyway' : end ? 'Build it' : 'Skip and build'}
+        {armed ? 'Build anyway' : end ? 'Build it' : 'Skip checks'}
       </button>
     </div>
   );
@@ -550,7 +550,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           {/* On a phone, while a part is asked about, instead of the tools. */}
           {asked && (
             <button className="sch-skip" onClick={() => build()}>
-              Skip and build
+              Skip checks
             </button>
           )}
           {photo && (
@@ -596,7 +596,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
       </section>
       <section className="panel step-panel">
         <div className="check-head">
-          <h1 className="title">{example ? 'Check the circuit' : shared ? 'Check what you were sent' : file ? `Check what we read from your ${file === 'SPICE' ? 'netlist' : `${file} file`}` : 'Check what we read'}</h1>
+          <h1 className="title">{example ? 'Check the circuit' : shared ? 'Check this circuit' : file ? `Check your ${file === 'SPICE' ? 'netlist' : `${file} file`}` : 'Check what we read'}</h1>
           <div className="detail">
             {circuit.parts.length} {circuit.parts.length === 1 ? 'part' : 'parts'}, {connections} {connections === 1 ? 'connection' : 'connections'}
           </div>
@@ -605,7 +605,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
         {demo && (
           <div className="demo-note">
             <strong>Demo reading</strong>
-            <span>This is the example circuit, not your photo: no reading model is connected yet.</span>
+            <span>This is the example circuit, not your photo.</span>
           </div>
         )}
 
@@ -614,7 +614,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           <div className="choice" role="group" aria-label="Separate circuits">
             <div>
               <strong>{NUMBER[separate.length] ?? separate.length} separate circuits</strong>
-              <div>Nothing but the supply joins them. Which one are you building?</div>
+              <div>Which one are you building?</div>
             </div>
             {separate.map((refs, i) => (
               <button key={refs.join()} className="btn" onClick={() => edit(only(circuit, refs))}>
@@ -622,7 +622,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
               </button>
             ))}
             <button className="btn" onClick={() => setBoth(true)}>
-              All of them, on one board
+              All together
             </button>
           </div>
         )}
@@ -654,16 +654,16 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
             <div>
               <strong>{a.chip.partNumber} needs an adapter board</strong>
               <div>
-                It is made for soldering, so it doesn't fit a breadboard by itself.
-                {a.choices.length > 0 && ` ${a.choices.map((e) => e.id).join(' or ')} has the same pins and fits, but it is a different chip and may behave differently.`}
+                It is made for soldering.
+                {a.choices.length > 0 && ` ${a.choices.map((e) => e.id).join(' or ')} has the same pins and fits, but may behave differently.`}
               </div>
             </div>
             <button className="btn" onClick={() => setOnAdapter([...onAdapter, a.chip.id])}>
-              My {a.chip.partNumber} is on one
+              Have one
             </button>
             {a.choices.map((e) => (
               <button key={e.id} className="btn" onClick={() => edit(swapChip(circuit, a.refs, e.id))}>
-                Use {e.id} instead <span>{describeChoice(e)}</span>
+                Use {e.id} <span>{describeChoice(e)}</span>
               </button>
             ))}
           </div>
@@ -691,7 +691,7 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
           <div key={text} className="doubt" role="alert">
             <div>
               <strong>Not all of your file is here</strong>
-              <div>{text} The circuit is not complete without it.</div>
+              <div>{text}</div>
             </div>
             <div className="doubt-actions">
               <button
@@ -702,10 +702,10 @@ export function CheckScreen({ circuit, onChange, onBuild, photo, same, onSame, e
                   toDrawing();
                 }}
               >
-                Add a part
+                Add part
               </button>
               <button className="btn" onClick={() => leftDealt(text)}>
-                {added ? 'It is added' : 'Build without it'}
+                {added ? 'Added' : 'Skip it'}
               </button>
             </div>
           </div>

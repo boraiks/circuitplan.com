@@ -150,7 +150,7 @@ export function AskCard({ name, pins, at, done, total, board, mayOpen, onOpen, o
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M3 8.6L6.4 12L13 4.6" />
           </svg>
-          Same as mine
+          It matches
         </button>
         <button className="btn" title="F" onClick={onFix}>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">

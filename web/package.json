@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node build-pages.ts",
+    "build": "tsc --noEmit && vite build && node budget.ts && node build-pages.ts",
+    "stills": "node draw-stills.ts",
     "preview": "vite preview"
   },
   "dependencies": {

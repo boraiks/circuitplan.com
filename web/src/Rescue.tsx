@@ -16,7 +16,7 @@ export class Rescue extends Component<{ children: ReactNode }, { broken: boolean
     return (
       <main className="rescue" role="alert">
         <h1 className="title">Something went wrong</h1>
-        <p className="detail">Load the page again: your circuit is still here. If it happens again, start over.</p>
+        <p className="detail">Your circuit is still here. Load the page again.</p>
         <div className="rescue-actions">
           <button className="btn next" onClick={() => window.location.reload()}>
             Load again

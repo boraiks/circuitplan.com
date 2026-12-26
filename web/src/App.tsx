@@ -17,13 +17,12 @@ import { ConnectIcon } from './connect/ConnectIcon.tsx';
 import { Logo } from './Logo.tsx';
 import { CommunityIcon, DrawIcon, HowIcon, Menu, PartsIcon } from './Menu.tsx';
 import { ALL } from './parts/KindIcon.tsx';
-import { has3D } from './scene/has3d.ts';
 import { Stages } from './Stages.tsx';
 import { currentRoute, scrolledTo, useRoute } from './route.ts';
 import type { Screen } from './route.ts';
 import { asExample, forPartCards } from './check/cards.ts';
-import { keepAnswer, keepDrawing, keepGiven, keepPhoto, keepWires, keepWork, keptPhoto } from './work.ts';
-import type { Work } from './work.ts';
+import { keepAnswer, keepBuilt, keepDrawing, keepGiven, keepPhoto, keepWires, keepWork, keptPhoto } from './work.ts';
+import type { Handed, Work } from './work.ts';
 
 // Every screen but the start page loads when it is first opened, so that the start page waits for
 // none of them; and each is fetched once the start page is up, so that it opens at once later.
@@ -36,14 +35,31 @@ const PartsCatalog = lazily(() => import('./parts/PartsCatalog.tsx').then((m) =>
 const ConnectScreen = lazily(() => import('./connect/ConnectScreen.tsx').then((m) => m.ConnectScreen));
 const CommunityPage = lazily(() => import('./community/CommunityPage.tsx').then((m) => m.CommunityPage));
 const ReviewScreen = lazily(() => import('./ReviewScreen.tsx').then((m) => m.ReviewScreen));
-const SCREENS = [CheckScreen, SnapScreen, BuildScreen, DrawScreen, ConnectScreen, PartsCatalog, PartRoute, CommunityPage];
+const SCREENS = [ConnectScreen, BuildScreen, CheckScreen, SnapScreen, DrawScreen, PartsCatalog, PartRoute, CommunityPage];
+const PIECES: Partial<Record<Screen, { preload: () => Promise<unknown>; ready: () => boolean }>> = {
+  connect: ConnectScreen, build: BuildScreen, check: CheckScreen, snap: SnapScreen, paste: SnapScreen, draw: DrawScreen, parts: PartsCatalog, part: PartRoute, community: CommunityPage, review: ReviewScreen,
+};
 
-// Once the page and its board have loaded (the catalog, and the 3D where there is 3D), while the
-// browser has nothing else to do: on a slow network, nothing fetched ahead holds the board up.
-function whenIdle(then: () => void): void {
-  const idle = () => ('requestIdleCallback' in window ? requestIdleCallback(then, { timeout: 4000 }) : setTimeout(then, 1500));
+const idle = () => new Promise<void>((done) => void ('requestIdleCallback' in window ? requestIdleCallback(() => done(), { timeout: 4000 }) : setTimeout(done, 1500)));
+// What the boards of the start page and of Build are drawn with. Whether there really is 3D (has3d.ts) is not asked here:
+// that alone can take the browser longer than all else before the first look. Then Connect, which most go on to: it is
+// small, and the page's moving board leaves few idle moments.
+const forBoards = async () => {
+  await Promise.all([import('./data.ts'), 'WebGL2RenderingContext' in window ? import('./scene/BoardScene.ts') : null]);
+  await ConnectScreen.preload();
+};
+// Once the page has loaded and what it shows, while the browser has nothing else to do: on a slow network, nothing
+// fetched ahead holds that up.
+function whenIdle(then: () => void, shown: () => Promise<unknown> = forBoards): void {
   const loaded = new Promise((done) => (document.readyState === 'complete' ? done(null) : window.addEventListener('load', done, { once: true })));
-  Promise.all([loaded, import('./data.ts'), has3D ? import('./scene/BoardScene.ts') : null]).then(idle, () => {});
+  Promise.all([loaded, shown()]).then(idle).then(then, () => {});
+}
+// One at a time, so that a tap is never behind all of them.
+async function warmAll(): Promise<void> {
+  for (const s of SCREENS) {
+    await s.preload().catch(() => {});
+    await idle();
+  }
 }
 
 // Shown while a screen loads.
@@ -137,9 +153,13 @@ export function App({ saved }: { saved: Work | null }) {
   useEffect(() => {
     if (route.screen !== 'shared') return;
     let gone = false;
-    Promise.all([import('../../core/src/share.ts'), import('./data.ts')]).then(
-      ([{ fromShareCode, ShareError }, { catalog }]) =>
-        fromShareCode(route.code ?? '', catalog).catch((e: unknown) => {
+    let ours = false;
+    Promise.all([import('../../core/src/share.ts'), import('./data.ts'), import('../../core/src/called.ts')]).then(
+      ([{ fromShareCode, ShareError }, { catalog }, { fromConnect }]) =>
+        fromShareCode(route.code ?? '', catalog).then((sent) => {
+          ours = fromConnect(sent, catalog);
+          return sent;
+        }).catch((e: unknown) => {
           throw new Error(e instanceof ShareError ? e.message : "This link couldn't be opened.");
         }),
       () => {
@@ -150,7 +170,7 @@ export function App({ saved }: { saved: Work | null }) {
         if (gone) return;
         if (route.flat) keepWires('flat');
         forgetStep(sent);
-        openCircuit(sent, { notes: [], demo: false, shared: true });
+        openCircuit(sent, { notes: [], demo: false, shared: true, ...(ours ? { fromConnect: true } : {}) });
         setImageError('');
         go({ screen: 'check' }, true);
       },
@@ -186,7 +206,31 @@ export function App({ saved }: { saved: Work | null }) {
     document.title = on ? `${on} · CircuitPlan` : screen === 'start' ? START_TITLE : 'CircuitPlan';
   }, [screen, circuit?.title]);
 
-  useEffect(() => whenIdle(() => SCREENS.forEach((s) => void s.preload().catch(() => {}))), []);
+  // The Connect screen opened by itself needs neither the whole catalog nor the 3D: they come after it.
+  useEffect(() => whenIdle(() => void warmAll(), screen === 'connect' ? ConnectScreen.preload : undefined), []);
+  // A pointer or a finger on a button that leads to Connect: it starts to load before the click is done.
+  useEffect(() => {
+    const warm = (e: Event) => {
+      if (e.target instanceof Element && e.target.closest('[data-warm]')) ConnectScreen.preload().catch(() => {});
+    };
+    const on = ['pointerover', 'touchstart', 'focusin'] as const;
+    on.forEach((x) => window.addEventListener(x, warm, { passive: true }));
+    return () => on.forEach((x) => window.removeEventListener(x, warm));
+  }, []);
+  // A screen is shown the moment it has come. React's Suspense would hold it back until the empty page had been there
+  // for a third of a second. One that couldn't be loaded says so when it is drawn (Rescue.tsx).
+  const piece = PIECES[screen];
+  const [asked, setAsked] = useState<typeof piece>();
+  const coming = !!piece && !piece.ready() && asked !== piece;
+  useEffect(() => {
+    if (!coming) return;
+    let gone = false;
+    const done = () => gone || setAsked(piece);
+    piece.preload().then(done, done);
+    return () => {
+      gone = true;
+    };
+  }, [coming, piece]);
   // A student on Check is about to build: the worker that lays their board out (aside.ts) loads
   // meanwhile, so that a small board shows at once.
   useEffect(() => {
@@ -232,14 +276,16 @@ export function App({ saved }: { saved: Work | null }) {
   };
 
   // What was put together on the Connect screen. The same circuit again is where it was left.
-  const takeConnected = (c: Circuit) => {
-    if (connected && JSON.stringify(c) === JSON.stringify(circuit)) return;
+  const takeConnected = (c: Circuit, { moved, built }: Handed) => {
+    // What was said of it when it was built is still so.
+    if (connected && JSON.stringify(c) === JSON.stringify(circuit)) return setReading((r) => r && { ...r, moved: moved.length ? moved : r.moved, built });
     forgetStep(c);
-    openCircuit(c, { notes: [], demo: false, connected: true });
+    openCircuit(c, { notes: [], demo: false, connected: true, moved, built });
   };
   // The Connect screen has checked it, and said all there was to say.
-  const buildConnected = (c: Circuit) => {
-    takeConnected(c);
+  const buildConnected = (c: Circuit, handed: Handed) => {
+    takeConnected(c, handed);
+    keepBuilt(handed.built);
     counted('build', 'connect');
     setPassed(true);
     go({ screen: 'build' });
@@ -254,6 +300,7 @@ export function App({ saved }: { saved: Work | null }) {
     if (circuit && !passed) forgetStep(circuit);
     if (circuit && reading && !reading.demo && !reading.shared && !reading.drawn && !reading.connected && !reading.file) giveBuilt(circuit);
     counted('build', !reading ? 'example' : reading.shared ? 'link' : reading.drawn ? 'draw' : reading.connected ? 'connect' : reading.file ? 'file' : reading.demo ? 'example' : 'photo');
+    if (reading?.connected) keepBuilt(reading.built);
     setPassed(true);
     go({ screen: 'build' });
   };
@@ -360,7 +407,7 @@ export function App({ saved }: { saved: Work | null }) {
               </span>
               How it works
             </button>
-            <button className="nav-link" aria-current={screen === 'connect' ? 'page' : undefined} onClick={() => openConnect()}>
+            <button className="nav-link" aria-current={screen === 'connect' ? 'page' : undefined} data-warm onClick={() => openConnect()}>
               <span className="nav-dot">
                 <ConnectIcon />
               </span>
@@ -394,10 +441,10 @@ export function App({ saved }: { saved: Work | null }) {
             <Stages names={['Connect', 'Check', 'Build']} at={screen === 'build' ? 2 : 1} open={[true, true, ready]} onOpen={(i) => go({ screen: i === 2 ? 'build' : i === 1 ? 'check' : 'connect' })} />
           ) : (
             <Stages
-              names={['Snap', 'Check', 'Build']}
+              names={[reading?.fromConnect ? 'Connect' : 'Snap', 'Check', 'Build']}
               at={screen === 'check' || screen === 'shared' ? 1 : screen === 'build' ? 2 : 0}
               open={[true, !!circuit && !drawn, ready && !drawn]}
-              onOpen={(i) => go({ screen: i === 2 ? 'build' : i === 1 ? 'check' : photo ? 'snap' : 'start' })}
+              onOpen={(i) => go({ screen: i === 2 ? 'build' : i === 1 ? 'check' : reading?.fromConnect ? 'connect' : photo ? 'snap' : 'start' })}
             />
           )
         )}
@@ -409,7 +456,9 @@ export function App({ saved }: { saved: Work | null }) {
         )}
       </header>
       <Suspense fallback={loading}>
-        {(screen === 'snap' || screen === 'paste') && photo ? (
+        {coming ? (
+          loading
+        ) : (screen === 'snap' || screen === 'paste') && photo ? (
           <SnapScreen
             photo={photo}
             imageError={imageError}
@@ -427,8 +476,8 @@ export function App({ saved }: { saved: Work | null }) {
             have={route.have}
             onTaken={() => go({ screen: 'connect' }, true)}
             onBuild={buildConnected}
-            onCheck={(c) => {
-              takeConnected(c);
+            onCheck={(c, handed) => {
+              takeConnected(c, handed);
               go({ screen: 'check' });
             }}
             onDraw={openDrawing}
@@ -480,7 +529,7 @@ export function App({ saved }: { saved: Work | null }) {
         ) : screen === 'draw' ? (
           <DrawScreen circuit={circuit} onChange={changeCircuit} onBuild={openBuild} />
         ) : (
-          <BuildScreen circuit={circuit} from={drawn ? 'your drawing' : connected ? 'Connect' : 'Check'} shared={!!reading?.shared} connected={connected} onBack={() => goBack({ screen: connected ? 'connect' : before })} onNew={() => go({ screen: connected ? 'connect' : 'start' })} />
+          <BuildScreen circuit={circuit} from={drawn ? 'your drawing' : connected ? 'Connect' : 'Check'} shared={!!reading?.shared} connected={connected} moved={reading?.moved} onBack={() => goBack({ screen: connected ? 'connect' : before })} onNew={(toConnect) => go({ screen: toConnect ? 'connect' : 'start' })} />
         )}
       </Suspense>
       {PAGES.has(screen) && screen !== 'connect' && <ToTop />}
