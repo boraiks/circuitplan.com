@@ -807,9 +807,9 @@ export class BoardScene {
 
   // What the picture is about: what this step puts in or what is picked on the finished board. Nothing
   // when that is all of the board, as while the steps go by on their own: going to each would throw
-  // the picture about.
+  // the picture about. A wide screen has room for all of the board, so there it always shows it all.
   private about(): About | undefined {
-    if (this.demo || this.passing) return undefined;
+    if (this.demo || this.passing || !this.onPhone()) return undefined;
     return aboutOf(this.pointed ?? this.steps[this.lastIndex], {
       board: this.board,
       beside: this.besideBoard,
@@ -942,7 +942,7 @@ export class BoardScene {
 
     const besideOut = new Set([...this.beside.keys()].filter((k) => showAll || k === current || done.has(k)));
     const powerShown = current === POWER || done.has(POWER);
-    if (besideOut.size !== this.besideOut.size || powerShown !== this.powerShown || !this.demo) {
+    if (besideOut.size !== this.besideOut.size || powerShown !== this.powerShown || this.onPhone()) {
       this.besideOut = besideOut;
       this.powerShown = powerShown;
       this.reframe(was >= 0 && !reduceMotion);
@@ -976,7 +976,7 @@ export class BoardScene {
     if (this.around) this.lookBack();
     this.paint();
     this.mark(step ?? this.steps[this.lastIndex]);
-    if (!this.demo) this.reframe(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    if (this.onPhone()) this.reframe(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
     this.requestRender();
   }
 
