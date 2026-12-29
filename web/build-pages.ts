@@ -1,5 +1,6 @@
 // Writes the static pages (src/static-pages.ts) into dist after the app is built: one for every
-// part, one for every example circuit, the list of parts, the schematic checker and the sitemap. Run by `npm run build`.
+// part, one for every example circuit, the list of parts, the schematic checker, Connect and
+// the sitemap. Run by `npm run build`.
 // Node reads the catalog and the examples itself, as Vite's import.meta.glob is only there in Vite.
 
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -11,10 +12,11 @@ import { rulesChecked } from '../core/src/findings.ts';
 import { placeCircuit } from '../core/src/place.ts';
 import { toShareCode } from '../core/src/share.ts';
 import { buildSteps } from '../core/src/steps.ts';
+import { CONNECT_EXAMPLES, connectExample } from './src/connect-examples.ts';
 import type { Basic } from './src/data.ts';
 import { EXAMPLES, MISTAKES } from './src/examples.ts';
 import { groupsOf, libraryOf } from './src/parts/library.ts';
-import { checkerPage, examplePage, partPage, partsIndex, sitemap } from './src/static-pages.ts';
+import { checkerPage, connectPage, examplePage, partPage, partsIndex, sitemap } from './src/static-pages.ts';
 import type { ExamplePage, Page } from './src/static-pages.ts';
 
 const root = new URL('../', import.meta.url);
@@ -51,6 +53,7 @@ export async function collect(): Promise<{ pages: Page[]; sitemap: string; examp
     ...library.map((item) => partPage(item, examples.filter((e) => e.parts.includes(item.id)))),
     ...examples.map(examplePage),
     checkerPage(rulesChecked(), mistakes),
+    connectPage(CONNECT_EXAMPLES.map((e) => connectExample(e, catalog)), library),
   ];
   return { pages, sitemap: sitemap(['', 'about', 'sponsor', ...pages.map((p) => p.path)]), examples };
 }

@@ -26,6 +26,14 @@ th, td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: le
 th { color: var(--text-2); font-weight: 600; }
 td:first-child { font-variant-numeric: tabular-nums; width: 3em; }
 td small { color: var(--text-2); }
+/* The wires on the Connect page: the columns are the same in every table. */
+table.wires { table-layout: fixed; }
+.wires td, .wires thead th { overflow-wrap: anywhere; }
+.wires thead th:first-child { width: 22%; }
+.wires thead th:nth-child(2) { width: 32%; }
+.wires tbody th { padding-top: 12px; color: var(--text); }
+.wires td small { display: block; }
+@media (max-width: 480px) { .wires td, .wires th { padding-left: 6px; padding-right: 6px; } }
 ul.parts { list-style: none; padding: 0; }
 ul.parts span { margin-left: 6px; color: var(--text-2); }
 ol.steps { list-style: none; padding: 0; }

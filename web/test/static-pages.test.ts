@@ -3,14 +3,18 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createCatalog } from '../../core/src/catalog.ts';
 import type { Circuit } from '../../core/src/circuit.ts';
+import { connect } from '../../core/src/connect.ts';
+import { formatOhms, parseValue } from '../../core/src/values.ts';
 import { fromShareCode } from '../../core/src/share.ts';
 import { loadCatalogEntries, loadFixture } from '../../core/test/helpers.ts';
 import { rulesChecked } from '../../core/src/findings.ts';
 import { collect } from '../build-pages.ts';
+import { CONNECT_EXAMPLES } from '../src/connect-examples.ts';
+import { fromLink, nothing } from '../src/connect/state.ts';
 import { EXAMPLES, MISTAKES } from '../src/examples.ts';
 import { routeOf } from '../src/route.ts';
 import { MAIL } from '../src/repo.ts';
-import { CHECKER_DESCRIPTION, CHECKER_TITLE, esc, kitWords, LETTERED, otherNames, SITE, slugOf, sponsorRow } from '../src/static-pages.ts';
+import { CHECKER_DESCRIPTION, CHECKER_TITLE, CONNECT_DESCRIPTION, CONNECT_TITLE, esc, kitWords, LETTERED, otherNames, SITE, slugOf, sponsorRow } from '../src/static-pages.ts';
 import { inOrder, SPONSOR_PAGE, SPONSORS } from '../src/sponsors.ts';
 import type { LibraryItem } from '../src/parts/library.ts';
 
@@ -35,7 +39,7 @@ test('every part and every example has a page of its own, at an address no other
     paths.filter((p) => p.startsWith('examples/')),
     EXAMPLES.map((e) => `examples/${slugOf(e.name)}`),
   );
-  for (const p of paths) assert.match(p, /^((parts|examples)(\/[a-z0-9]+(-[a-z0-9]+)*)?|schematic-checker)$/, p);
+  for (const p of paths) assert.match(p, /^((parts|examples)(\/[a-z0-9]+(-[a-z0-9]+)*)?|schematic-checker|connect)$/, p);
   assert.ok(paths.includes('schematic-checker'));
   // A part that waits for its second reading has none, and is named on no page.
   assert.deepEqual(usable.awaitingReview(), ['MQ-2', 'SOIL-MOISTURE']);
@@ -224,4 +228,71 @@ test('the schematic checker page lists exactly the rules the app checks by, and 
   // The app and its start page lead to it.
   assert.ok(repoFile('web/src/Footer.tsx').includes('href="/schematic-checker"'));
   assert.ok(repoFile('web/index.html').includes('href="/schematic-checker"'));
+});
+
+test('the Connect page has a title, a heading and an address of its own, and one button that opens Connect', () => {
+  const html = page('connect');
+  assert.equal(CONNECT_TITLE, 'Arduino wiring diagram maker | CircuitPlan');
+  assert.ok(html.includes(`<title>${esc(CONNECT_TITLE)}</title>`));
+  assert.ok(html.includes(`<meta name="description" content="${esc(CONNECT_DESCRIPTION)}" />`));
+  assert.ok(CONNECT_DESCRIPTION.length <= 160, String(CONNECT_DESCRIPTION.length));
+  assert.deepEqual(html.match(/<h1>[^<]*<\/h1>/g), ['<h1>Arduino wiring diagram maker</h1>']);
+  assert.ok(html.includes(`<link rel="canonical" href="${SITE}/connect" />`));
+  assert.ok(sitemap.includes(`<loc>${SITE}/connect</loc>`));
+  const buttons = [...html.matchAll(/<a class="open" href="([^"]+)">([^<]+)<\/a>/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(buttons, [['/#/connect', 'Open Connect']]);
+  assert.equal(routeOf(buttons[0][0].slice(1)).screen, 'connect');
+  // As on the page of the schematic checker: no prices, and nothing tried that was not.
+  const own = plain(html.slice(html.indexOf('<h1>'), html.indexOf('<footer>')));
+  assert.doesNotMatch(own, /\$|€|\bprices?\b|\bcosts?\b|\bfree\b|sponsor|\btested\b|\btried\b|[\u2013\u2014]/i);
+  assert.ok(own.includes('Only AI has compared the labels with photos so far.'));
+});
+
+test('the wires on the Connect page are those connect() gives, and each example opens in Connect with its parts', () => {
+  const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
+  const sections = page('connect').split('<h2>Examples</h2>')[1].split('<h2>')[0].split('<h3>').slice(1);
+  assert.deepEqual(sections.map((s) => s.slice(0, s.indexOf('</h3>'))), CONNECT_EXAMPLES.map((e) => esc(e.name)));
+  for (const [i, { name, board, modules }] of CONNECT_EXAMPLES.entries()) {
+    const html = sections[i];
+    const link = /href="(\/#\/connect[^"]*)"/.exec(html)![1];
+    assert.equal(link, `/#/connect?have=${[board, ...modules].join(',')}`);
+    const opened = fromLink(nothing(catalog), routeOf(link.slice(1)).have!, catalog);
+    assert.equal(opened.said.board, board, name);
+    assert.deepEqual(opened.said.parts.map((p) => p.part), modules, name);
+    for (const id of [board, ...modules]) assert.ok(html.includes(`href="/parts/${slugOf(id)}"`), `${name}: ${id}`);
+
+    // Every question about labels gets its first answer, and the page says which that is.
+    const answers: Record<string, { labels: string }> = {};
+    for (const q of opened.result.questions) {
+      if (!('sets' in q)) continue;
+      answers[q.ref] = { labels: q.sets[0].id };
+      assert.ok(html.includes(`<strong>${esc(q.sets[0].labels)}</strong>. Connect asks about yours.`), name);
+    }
+    const result = connect({ board, parts: modules, answers }, catalog);
+    assert.deepEqual(result.problems, [], name);
+    const rows = [...html.matchAll(/<tr><td><strong>([^<]*)<\/strong><\/td><td><strong>([^<]*)<\/strong>(?: <small>([^<]*)<\/small>)?<\/td><td>([^<]*)<\/td><\/tr>/g)].map((m) => m.slice(1, 5));
+    const wires = result.wires.flatMap((g) => g.rows.map((r) => ({ ...r, key: `${g.ref}.${r.pin}` })));
+    assert.ok(wires.length >= 3, name);
+    for (const [k, w] of wires.entries()) {
+      const why = result.reasons.filter((x) => x.pin === w.key).map((x) => x.text).join(' ');
+      assert.deepEqual([rows[k][0], rows[k][1], rows[k][3]], [w.label, w.at, why].map(esc), name);
+      assert.equal(!!rows[k][2], !!w.by, `${name}: ${w.label}`);
+      for (const ref of w.by ?? []) assert.ok(rows[k][2].includes(`${formatOhms(parseValue(result.added.find((p) => p.ref === ref)!.value!)!)} resistor`), name);
+    }
+    // After them come the two wires of each battery.
+    const batteries = result.added.filter((p) => p.kind === 'battery');
+    assert.deepEqual(rows.slice(wires.length).map((r) => r[0]), batteries.flatMap(() => ['+', '-']), name);
+  }
+  // On an ESP32 the 5 V of Echo comes down through two resistors, the second one from the pin to ground.
+  const { circuit } = connect({ board: 'ESP32-DEVKITC', parts: ['HC-SR04'] }, catalog);
+  const netOf = (pin: string) => circuit.nets.find((n) => n.pins.includes(pin))!;
+  assert.ok(netOf('U1.GPIO26').pins.includes('R2.1') && netOf('R2.2').name === 'GND');
+  assert.ok(sections[1].includes('<small>1 kΩ resistor in this wire, 2 kΩ resistor from 26 to GND</small>'));
+});
+
+test('the start page, the parts list and the page of every board and module lead to the Connect page', () => {
+  const catalog = createCatalog(loadCatalogEntries(), { minReviews: 2 });
+  assert.ok(repoFile('web/index.html').includes('href="/connect"'));
+  assert.ok(page('parts').includes('href="/connect"'));
+  for (const e of catalog.entries()) assert.equal(page(`parts/${slugOf(e.id)}`).includes('href="/connect"'), !!e.module || e.family === 'controller', e.id);
 });

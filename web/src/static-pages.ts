@@ -3,13 +3,16 @@
 // and AI assistants never see. These say the same things in plain HTML at addresses of their own,
 // and each one opens the app. web/build-pages.ts writes them when the site is built.
 
-import { atPage } from '../../core/src/catalog.ts';
+import { atPage, canWire } from '../../core/src/catalog.ts';
 import { listed } from '../../core/src/naming.ts';
 import { sheetName } from '../../core/src/steps.ts';
 import type { BuildStep, KitItem } from '../../core/src/steps.ts';
 import { countOf, factsOf, MODULE_STATE, noDatasheet, pinsCalled, seenOn, supplyOfKinds, supplySaid } from './parts/library.ts';
 import type { LibraryItem } from './parts/library.ts';
+import type { ConnectExample } from './connect-examples.ts';
+import { SAYS } from './connect/texts.ts';
 import { MAIL, SOURCE_URL } from './repo.ts';
+import { hashOf } from './route.ts';
 import { inOrder, logoSrc, SPONSOR_PAGE, type Sponsor } from './sponsors.ts';
 
 export const SITE = 'https://circuitplan.com';
@@ -192,6 +195,7 @@ export function partPage(item: LibraryItem, usedIn: { name: string }[] = []): Pa
   const supply = supplyLine(item);
   const dip = chip?.package.type === 'DIP';
   const source = sourceOf(item);
+  const connects = chip?.module ? canWire(chip) : !!chip?.connect;
   const body = [
     `      <h1>${esc(item.name)}${chip && item.name !== chip.partNumber ? ` <span class="sub">${esc(chip.partNumber)}</span>` : ''}</h1>`,
     `      <p class="lead">${esc(item.about)}</p>`,
@@ -199,6 +203,7 @@ export function partPage(item: LibraryItem, usedIn: { name: string }[] = []): Pa
     supply ? `      <p>${supply}</p>` : '',
     item.note ? `      <p class="note">${esc(item.note)}</p>` : '',
     `      <a class="open" href="/#/parts/${encodeURIComponent(item.id)}">See it in 3D in CircuitPlan</a>`,
+    connects ? `      <p><a href="/${CONNECT_PATH}">${chip?.module ? 'See how it connects to an Arduino or another board' : 'See which wire goes where with your modules'}</a></p>` : '',
     `      <h2>${chip ? `All ${item.legs.length} ${pinsCalled(chip)}` : 'Its legs'}</h2>`,
     `      ${legsOf(item)}`,
     dip
@@ -226,6 +231,7 @@ export function partsIndex(groups: { name: string; items: LibraryItem[] }[]): Pa
   const body = [
     `      <h1>Parts</h1>`,
     `      <p class="lead">Everything CircuitPlan knows: ${count}. The pins of a part come from the maker's datasheet.${modules ? ' Those of a module are the labels on its board.' : ''}</p>`,
+    ...(modules ? [`      <p>Have a board and modules? <a href="/${CONNECT_PATH}">See which wire goes where</a>.</p>`] : []),
     ...groups.map((g) => `      <h2>${esc(g.name)}</h2>\n      <ul class="parts">\n${g.items.map((i) => `        <li><a href="/${partPath(i)}">${esc(i.name)}</a> <span>${esc(i.short)}</span></li>`).join('\n')}\n      </ul>`),
   ].join('\n');
   return {
@@ -326,6 +332,61 @@ export function checkerPage(rules: { title: string }[], mistakes: { name: string
   return {
     path: CHECKER_PATH,
     html: layout({ path: CHECKER_PATH, title: CHECKER_TITLE, description: CHECKER_DESCRIPTION, crumbs: [['CircuitPlan', '/'], ['Schematic check']], body }),
+  };
+}
+
+// --- Connect -------------------------------------------------------------------------------------
+
+const CONNECT_PATH = 'connect';
+export const CONNECT_TITLE = 'Arduino wiring diagram maker | CircuitPlan';
+export const CONNECT_DESCRIPTION =
+  'Pick an Arduino, ESP32 or Pico and your modules. See which wire goes where, then build it on the breadboard step by step. No account, no AI.';
+
+function connectExampleOf(e: ConnectExample, library: LibraryItem[]): string {
+  const items = e.have.map((id) => library.find((i) => i.id === id)!);
+  const rows = e.groups.map(
+    (g) => `        <tbody>
+          <tr><th colspan="3" scope="rowgroup">${esc(g.name)}</th></tr>
+${g.rows.map((r) => `          <tr><td><strong>${esc(r.label)}</strong></td><td><strong>${esc(r.at)}</strong>${r.through ? ` <small>${esc(r.through)}</small>` : ''}</td><td>${r.why.map(esc).join(' ')}</td></tr>`).join('\n')}
+        </tbody>`,
+  );
+  return [
+    `      <h3>${esc(e.name)}</h3>`,
+    ...e.asked.map((a) => `      <p>The ${esc(a.name)} here has ${a.colours ? 'the wire colours' : 'the labels'} <strong>${esc(a.labels)}</strong>. Connect asks about yours.</p>`),
+    `      <table class="wires">
+        <thead><tr><th>Label</th><th>Goes to</th><th>Why</th></tr></thead>
+${rows.join('\n')}
+      </table>`,
+    e.jumpers ? `      <p>${esc(e.jumpers)}</p>` : '',
+    `      <p><a href="/${esc(hashOf({ screen: 'connect', have: e.have }))}">Open this in Connect</a></p>`,
+    `      <p class="small">Parts: ${items.map((i) => `<a href="/${partPath(i)}">${esc(i.name)}</a>`).join(', ')}</p>`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+// The wires of the examples come from the same code as the Connect screen (connect-examples.ts), so the page can't say
+// others than the app does.
+export function connectPage(examples: ConnectExample[], library: LibraryItem[]): Page {
+  const wired = library.filter((i) => i.chip && canWire(i.chip));
+  const boards = library.filter((i) => i.chip?.connect);
+  const onlyAi = wired.every((i) => i.state === 'ai');
+  const body = [
+    `      <h1>Arduino wiring diagram maker</h1>`,
+    `      <p class="lead">Pick your board and modules. See which wire goes where. Then build it on the breadboard.</p>`,
+    `      <p>No account. No AI in Connect.</p>`,
+    `      <a class="open" href="/${hashOf({ screen: 'connect' })}">Open Connect</a>`,
+    `      <h2>How it works</h2>`,
+    `      <ol><li>Pick your board. Connect knows the ${listed(boards.map((i) => esc(i.name)))}.</li><li>Pick your modules. It knows <a href="/parts">${wired.length} of them</a>.</li><li>See the wires, by the labels printed on your parts.</li><li>Build it on the breadboard, one step at a time.</li></ol>`,
+    `      <h2>Examples</h2>`,
+    ...examples.map((e) => connectExampleOf(e, library)),
+    `      <h2>Where the wires come from</h2>`,
+    `      <p>The page of each module says where its labels were seen and where its voltages come from.${onlyAi ? ' Only AI has compared the labels with photos so far.' : ''}</p>`,
+    `      <p>${esc(SAYS.finish)} Something wrong? <a href="${SOURCE_URL}/issues">Report it</a>.</p>`,
+  ].join('\n');
+  return {
+    path: CONNECT_PATH,
+    html: layout({ path: CONNECT_PATH, title: CONNECT_TITLE, description: CONNECT_DESCRIPTION, crumbs: [['CircuitPlan', '/'], ['Connect']], body }),
   };
 }
 
