@@ -46,6 +46,9 @@ export type Way = (typeof WAYS)[number];
 //   basket     the can of a gas sensor: a cap of fine steel mesh on a wide steel collar
 //   trimmer    a block with a dial to turn with a screwdriver, on top or on its far side, or, one of
 //              many turns, with a small screw at the far end of its top
+//   transistor a small sensor or transistor standing on its three legs, round behind and flat towards the pins
+//   ldr        a photoresistor on its two legs, its face up
+//   bead       a small round thermistor on its two legs
 //   grille     a block with rows of slots in its top, as a DHT11 is
 //   fork       a light sensor with a gap across it, open at the far and the near side
 //   chip       a black one with its legs along its far and near sides, or, where it is square, along all four. How
@@ -78,7 +81,7 @@ export type Way = (typeof WAYS)[number];
 //   holder     an open battery holder with `count` cells side by side, or, a `block`, for one flat battery of 9 V
 // What can be read on an lcd or digits runs along the longer side: from left to right, or away from the
 // pins.
-const DEEP = { lcd: true, glass: true, digits: true, dots: true, pixel: true, buzzer: false, tube: true, cell: false, board: true, box: true, post: false, shaft: false, can: false, dome: false, lens: false, cap: false, mic: false, basket: false, crystal: true, capacitor: false, trimmer: true, grille: true, fork: true, chip: true, power: true, smd: true, led: true, lamp: false, radio: true, terminals: true, socket: true, columns: true, heatsink: true, jumper: true, servo: true, gearmotor: true, stepper: false, holder: true } as const;
+const DEEP = { lcd: true, glass: true, digits: true, dots: true, pixel: true, buzzer: false, tube: true, cell: false, board: true, box: true, post: false, shaft: false, can: false, dome: false, lens: false, cap: false, mic: false, basket: false, transistor: false, ldr: false, bead: false, crystal: true, capacitor: false, trimmer: true, grille: true, fork: true, chip: true, power: true, smd: true, led: true, lamp: false, radio: true, terminals: true, socket: true, columns: true, heatsink: true, jumper: true, servo: true, gearmotor: true, stepper: false, holder: true } as const;
 export type ThingShape = keyof typeof DEEP;
 // The things that hold pins, what those are, and what each is called.
 const HELD: Partial<Record<ThingShape, { end: PinEnd; said: string }>> = { terminals: { end: 'screw', said: 'screw terminals' }, socket: { end: 'socket', said: 'socket' }, columns: { end: 'column', said: 'columns of pins' } };

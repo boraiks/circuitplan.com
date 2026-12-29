@@ -47,7 +47,7 @@ anfängst, vergleichst du jedes Bauteil mit deinem Foto.
 
 - **466 Bauteile.** Jede Pinbelegung stammt aus dem Datenblatt des Herstellers und ist mindestens zweimal
   geprüft. Die Liste liegt in [`catalog/`](../../catalog/).
-- **36 Module** aus Starter-Kits und der Robotik, zum Beispiel der HC-SR04, ein Servo und ein Motortreiber. Ihre
+- **48 Module** aus Starter-Kits und der Robotik, zum Beispiel der HC-SR04, ein Servo und ein Motortreiber. Ihre
   Pins richten sich nach der Beschriftung auf deinem eigenen Modul, beim Servo nach den Kabelfarben.
 - **[Connect](https://circuitplan.com/#/connect).** Kein Schaltplan? Wähl dein Board und deine Module aus und sieh, welches Kabel wohin kommt. Ganz ohne
   KI. Danach baust du alles auf dem Steckbrett auf.

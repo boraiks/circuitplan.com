@@ -12,11 +12,11 @@ test('a part that waits for its second reading is in no list of the app, only on
   try {
     const { library, groups } = await vite.ssrLoadModule('/src/parts/list.ts') as { library: LibraryItem[]; groups: { items: LibraryItem[] }[] };
     const { catalog, awaitingPerson } = await vite.ssrLoadModule('/src/data.ts');
-    const waiting = ['MQ-2', 'SOIL-MOISTURE'];
+    const waiting = ['SOIL-MOISTURE'];
     assert.deepEqual(catalog.awaitingReview(), waiting);
-    for (const items of [library, groups.flatMap((g) => g.items), ...['MQ-2', 'gas', 'smoke', 'soil', 'moisture', 'plant', 'module'].map((q) => find(library, q, libraryFindable))]) assert.ok(!items.some((i) => waiting.includes(i.id)));
+    for (const items of [library, groups.flatMap((g) => g.items), ...['soil', 'moisture', 'plant', 'fork', 'module'].map((q) => find(library, q, libraryFindable))]) assert.ok(!items.some((i) => waiting.includes(i.id)));
     // The others are in the list of the Parts page and found by the search of Draw.
-    for (const [id, words] of Object.entries({ 'KY-026': 'flame', 'KY-037': 'clap', DHT11: 'humidity', 'LCD1602-I2C': 'lcd', 'OLED-SSD1306': 'oled', TM1637: 'four digits', DS3231: 'rtc', 'MPU-6050': 'gyro', 'LINE-SENSOR': 'line', TTP223: 'touch', SG90: 'servo', 'TT-MOTOR': 'motor', L298N: 'motor driver', L9110S: 'L9110S', 'ULN2003-BOARD': 'stepper', '28BYJ-48': '28BYJ-48', 'HC-05': 'bluetooth', 'HC-06': 'HC-06', 'SPEED-SENSOR': 'speed', PCA9685: 'servo driver' })) {
+    for (const [id, words] of Object.entries({ 'KY-026': 'flame', 'KY-037': 'clap', DHT11: 'humidity', 'LCD1602-I2C': 'lcd', 'OLED-SSD1306': 'oled', TM1637: 'four digits', DS3231: 'rtc', 'MPU-6050': 'gyro', 'LINE-SENSOR': 'line', TTP223: 'touch', SG90: 'servo', 'TT-MOTOR': 'motor', L298N: 'motor driver', L9110S: 'L9110S', 'ULN2003-BOARD': 'stepper', '28BYJ-48': '28BYJ-48', 'HC-05': 'bluetooth', 'HC-06': 'HC-06', 'SPEED-SENSOR': 'speed', PCA9685: 'servo driver', 'MQ-2': 'gas', 'SOIL-CAPACITIVE': 'soil', DS18B20: 'DS18B20', DS1307: 'DS1307' })) {
       for (const items of [library, groups.flatMap((g) => g.items)]) assert.ok(items.some((i) => i.id === id), id);
       assert.equal(find(library, words, libraryFindable)[0]?.id, id, words);
     }

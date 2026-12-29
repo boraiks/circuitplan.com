@@ -45,7 +45,7 @@ test('the others are found by the words people use for them', () => {
     'DS3231': ['ds3231', 'rtc', 'real time clock', 'date', 'calendar', 'zs-042'],
     'MPU-6050': ['mpu6050', 'gy-521', 'gyro', 'gyroscope', 'accelerometer'],
     'LINE-SENSOR': ['line', 'line sensor', 'line follower', 'tcrt5000', 'line tracking'],
-    'TTP223': ['touch', 'touch sensor', 'ttp223', 'capacitive'],
+    'TTP223': ['touch', 'touch sensor', 'ttp223'],
     'TT-MOTOR': ['motor', 'wheel', 'gear motor', 'dc motor', 'tt motor', 'tt', 'robot motor'],
     'SG90': ['servo', 'sg90', 'mg90', 'mg90s', 'servo motor', 'micro servo'],
     'L298N': ['l298n', 'l298', 'motor driver', 'h-bridge', 'driver'],
@@ -66,11 +66,22 @@ test('the others are found by the words people use for them', () => {
     'DS1302': ['ds1302'],
     'IR-RECEIVER': ['ir receiver', 'ky-022', 'remote control'],
     'KY-020': ['tilt', 'tilt switch', 'ky-020'],
+    'MQ-2': ['gas', 'smoke', 'MQ-2', 'mq2', 'gas sensor'],
+    'SOIL-CAPACITIVE': ['soil', 'moisture', 'plant', 'soil moisture', 'soil sensor', 'capacitive', 'capacitive soil moisture sensor', 'hw-390'],
+    'DS1307': ['ds1307', 'tiny rtc'],
+    'DS18B20': ['ds18b20', 'ky-001', 'one-wire'],
+    'KY-004': ['ky-004', 'push button module', 'key switch module'],
+    'KY-010': ['ky-010', 'photo interrupter', 'light barrier'],
+    'KY-018': ['ky-018', 'photoresistor module', 'ldr module'],
+    'KY-021': ['ky-021', 'mini reed switch'],
+    'KY-024': ['ky-024', 'hall', 'hall sensor'],
+    'KY-025': ['ky-025', 'reed switch', 'reed'],
+    'KY-028': ['ky-028', 'thermistor sensor'],
+    'KY-036': ['ky-036', 'metal touch'],
   };
   for (const [id, texts] of Object.entries(words)) for (const text of texts) assert.equal(find(library, text, libraryFindable)[0]?.id, id, text);
   const later: Record<string, string[]> = {
-    'MQ-2': ['gas', 'smoke', 'MQ-2', 'mq2', 'gas sensor'],
-    'SOIL-MOISTURE': ['soil', 'moisture', 'plant', 'soil moisture', 'soil sensor', 'YL-69'],
+    'SOIL-MOISTURE': ['soil moisture sensor', 'fork', 'YL-69'],
   };
   for (const [id, texts] of Object.entries(later)) for (const text of texts) {
     assert.ok(!find(library, text, libraryFindable).some((i) => i.id === id), text);
@@ -167,11 +178,11 @@ test('a kind of board with fewer pins is drawn with those, and with another only
 
 test('it is laid out in the worker, which gets the catalog entry from the page', () => {
   for (const wires of ['jumper', 'flat'] as const) {
-    for (const name of ['hcsr04-esp32', 'six-modules-arduino', 'eight-modules-arduino', 'flame-esp32', 'water-level-pico', 'dht11-arduino', 'dht11-esp32', 'oled-clock-arduino', 'line-three-arduino', 'lcd-arduino', 'four-digits-esp32', 'gyro-pico', 'touch-arduino']) {
+    for (const name of ['hcsr04-esp32', 'six-modules-arduino', 'eight-modules-arduino', 'flame-esp32', 'water-level-pico', 'dht11-arduino', 'dht11-esp32', 'oled-clock-arduino', 'line-three-arduino', 'lcd-arduino', 'four-digits-esp32', 'gyro-pico', 'touch-arduino', 'nine-modules-arduino', 'soil-capacitive-pico', 'ds1307-five-holes-arduino', 'hall-esp32']) {
       const laid = answerTo(structuredClone(askWith(catalog, loadFixture(name), wires)));
       assert.equal(laid.kind, 'fits', `${name}, ${wires}`);
     }
-    for (const name of ['nine-modules-arduino', 'soil-moisture-arduino', 'soil-moisture-esp32', 'fourteen-modules-arduino']) assert.equal(answerTo(structuredClone(askWith(early, loadWaiting(name), wires))).kind, 'fits', `${name}, ${wires}`);
+    for (const name of ['soil-moisture-arduino', 'soil-moisture-esp32', 'fourteen-modules-arduino']) assert.equal(answerTo(structuredClone(askWith(early, loadWaiting(name), wires))).kind, 'fits', `${name}, ${wires}`);
   }
 });
 

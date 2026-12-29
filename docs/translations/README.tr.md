@@ -47,7 +47,7 @@ geçmeden önce her parçayı fotoğrafınızla karşılaştırırsınız.
 
 - **466 parça.** Pin bilgilerinin tamamı üreticinin datasheet'inden alındı ve en az iki kez kontrol edildi.
   Liste [`catalog/`](../../catalog/) klasöründe.
-- **36 modül.** Başlangıç kitlerinden ve robotik setlerden: HC-SR04, servo, motor sürücü gibi. Pinler kendi
+- **48 modül.** Başlangıç kitlerinden ve robotik setlerden: HC-SR04, servo, motor sürücü gibi. Pinler kendi
   modülünüzün üzerinde yazan etiketlere göre, servonun kabloları renklerine göre belirtilir.
 - **[Connect](https://circuitplan.com/#/connect).** Şemanız yok mu? Kartınızı ve modüllerinizi seçin, hangi kablonun nereye gideceğini görün. Yapay zekâ
   kullanılmaz. Sonra breadboard üzerinde kurun.

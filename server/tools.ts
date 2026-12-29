@@ -496,9 +496,10 @@ function findPart(args: Obj, { catalog, basics }: Library) {
     const found = asked.filter((w) => text.includes(w) || bare.includes(w.replaceAll('-', ''))).length;
     if (found < asked.length) return 0;
     // Then a part number that is the asked number with a maker's letters around it (NE555P for 555),
-    // and the part used for a gate drawn without one.
+    // and the part used for a gate drawn without one. Of those that match as well, one whose name starts with it: a
+    // touch sensor before a metal touch sensor.
     const numbered = asked.filter((w) => /\d/.test(w) && names.some((n) => n.replace(/^[A-Z]+/, '').startsWith(code(w)))).length;
-    return (wanted.length >= 3 && names.some((n) => n.includes(wanted)) ? 500 : 0) + found * 2 + numbered + (e.usual ? 1 : 0);
+    return (wanted.length >= 3 && names.some((n) => n.includes(wanted)) ? 500 : 0) + found * 2 + numbered + (e.usual ? 1 : 0) + (code(e.partNumber).startsWith(wanted) ? 0.5 : 0);
   };
   const ranked = catalog
     .entries()

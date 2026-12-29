@@ -125,6 +125,57 @@ function ledRim(inner: number, outer: number, flat: number, height: number): THR
   return toCreasedNormals(geo, 0.5);
 }
 
+// The disc of a photoresistor, lying with its face up: a line of the sensitive material winds between two metal
+// halves (5.10 x 4.30 mm, 2.00 mm thick, legs 3.40 mm apart, PDV-P8103).
+export const LDR = { thick: 2 / 2.54, legs: 1.34 };
+export function photoresistorDisc(kit: ModelKit, materials: THREE.MeshStandardMaterial[]): THREE.Group {
+  const [rx, rz] = [5.1 / 2.54 / 2, 4.3 / 2.54 / 2];
+  // Cut straight on the two long sides.
+  const outline = new THREE.Shape();
+  const cut = Math.acos(rz / rx);
+  outline.moveTo(Math.sin(cut) * rx, rz);
+  outline.absarc(0, 0, rx, Math.PI / 2 - cut, -Math.PI / 2 + cut, true);
+  outline.lineTo(-Math.sin(cut) * rx, -rz);
+  outline.absarc(0, 0, rx, -Math.PI / 2 - cut, -Math.PI * 1.5 + cut, true);
+  const shell = kit.mat(0xd9c9a3, { roughness: 0.7 });
+  const face = kit.mat(0xffffff, {
+    map: kit.canvasTexture(400, 400, (ctx) => {
+      ctx.fillStyle = '#c9c4b4';
+      ctx.fillRect(0, 0, 400, 400);
+      // Where the legs come up.
+      ctx.fillStyle = '#8f9398';
+      for (const x of [66, 334]) {
+        ctx.beginPath();
+        ctx.arc(x, 200, 17, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = '#c2452f';
+      ctx.lineWidth = 17;
+      ctx.lineCap = ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(122, 92);
+      [128, 164, 200, 236, 272].forEach((y, i) => {
+        const [from, to] = i % 2 ? [268, 132] : [132, 268];
+        ctx.lineTo(from, y);
+        ctx.lineTo(to, y);
+      });
+      ctx.lineTo(278, 308);
+      ctx.stroke();
+    }),
+    roughness: 0.5,
+  });
+  materials.push(shell, face);
+  const top = new THREE.ShapeGeometry(outline, 48);
+  const uv = top.getAttribute('uv');
+  const at3 = top.getAttribute('position');
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 + at3.getX(i) / (2 * rx), 0.5 + at3.getY(i) / (2 * rx));
+  const body = new THREE.Mesh(kit.track(toCreasedNormals(new THREE.ExtrudeGeometry(outline, { depth: LDR.thick, bevelEnabled: false, curveSegments: 48 }), 0.5)), shell);
+  const cover = new THREE.Mesh(kit.track(top), face);
+  cover.position.y = LDR.thick + 0.004;
+  for (const mesh of [body, cover]) mesh.rotation.x = -Math.PI / 2;
+  return new THREE.Group().add(body, cover);
+}
+
 export function buildPart(kit: ModelKit, part: PartModel, materials: THREE.MeshStandardMaterial[], legMaterial: LegMaterial): THREE.Group {
   const g = new THREE.Group();
   // Legs are numbered from 1, in the order they are given.
@@ -344,61 +395,15 @@ export function buildPart(kit: ModelKit, part: PartModel, materials: THREE.MeshS
     bulb.position.copy(mid).setY(legTop);
     g.add(bulb);
   } else if (part.kind === 'photoresistor') {
-    // A flat disc with its face up: a line of the sensitive material winds between two metal
-    // halves (5.10 x 4.30 mm, 2.00 mm thick, legs 3.40 mm apart, PDV-P8103).
-    const [rx, rz] = [5.1 / 2.54 / 2, 4.3 / 2.54 / 2];
-    const thick = 2 / 2.54;
+    // Its disc lies on its two legs.
     for (const [hole, side, material] of [[a, -1, first], [b, 1, second]] as [THREE.Vector3, number, THREE.Material][]) {
-      const top = mid.clone().add(axis.clone().multiplyScalar(side * 0.67));
+      const top = mid.clone().add(axis.clone().multiplyScalar((side * LDR.legs) / 2));
       g.add(wire(kit, [hole.clone().setY(foot(part.legs[side < 0 ? 0 : 1])), hole.clone().setY(0.6), top.clone().setY(1.1), top.clone().setY(legTop + 0.1)], material));
     }
-    // Cut straight on the two long sides.
-    const outline = new THREE.Shape();
-    const cut = Math.acos(rz / rx);
-    outline.moveTo(Math.sin(cut) * rx, rz);
-    outline.absarc(0, 0, rx, Math.PI / 2 - cut, -Math.PI / 2 + cut, true);
-    outline.lineTo(-Math.sin(cut) * rx, -rz);
-    outline.absarc(0, 0, rx, -Math.PI / 2 - cut, -Math.PI * 1.5 + cut, true);
-    const shell = kit.mat(0xd9c9a3, { roughness: 0.7 });
-    const face = kit.mat(0xffffff, {
-      map: kit.canvasTexture(400, 400, (ctx) => {
-        ctx.fillStyle = '#c9c4b4';
-        ctx.fillRect(0, 0, 400, 400);
-        // Where the legs come up.
-        ctx.fillStyle = '#8f9398';
-        for (const x of [66, 334]) {
-          ctx.beginPath();
-          ctx.arc(x, 200, 17, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.strokeStyle = '#c2452f';
-        ctx.lineWidth = 17;
-        ctx.lineCap = ctx.lineJoin = 'round';
-        ctx.beginPath();
-        ctx.moveTo(122, 92);
-        [128, 164, 200, 236, 272].forEach((y, i) => {
-          const [from, to] = i % 2 ? [268, 132] : [132, 268];
-          ctx.lineTo(from, y);
-          ctx.lineTo(to, y);
-        });
-        ctx.lineTo(278, 308);
-        ctx.stroke();
-      }),
-      roughness: 0.5,
-    });
-    materials.push(shell, face);
-    const turn = Math.atan2(-axis.z, axis.x);
-    const body = new THREE.Mesh(kit.track(toCreasedNormals(new THREE.ExtrudeGeometry(outline, { depth: thick, bevelEnabled: false, curveSegments: 48 }), 0.5)), shell);
-    const top = new THREE.ShapeGeometry(outline, 48);
-    const uv = top.getAttribute('uv');
-    const at3 = top.getAttribute('position');
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 + at3.getX(i) / (2 * rx), 0.5 + at3.getY(i) / (2 * rx));
-    const cover = new THREE.Mesh(kit.track(top), face);
-    for (const [mesh, y] of [[body, legTop], [cover, legTop + thick + 0.004]] as [THREE.Mesh, number][]) {
-      mesh.rotation.set(-Math.PI / 2, 0, turn);
-      mesh.position.copy(mid).setY(y);
-      g.add(mesh);
-    }
+    const disc = photoresistorDisc(kit, materials);
+    disc.rotation.y = Math.atan2(-axis.z, axis.x);
+    disc.position.copy(mid).setY(legTop);
+    g.add(disc);
   } else {
     // Ceramic disc, or a thermistor's bead: the leads kink in to meet it, and the dipped coating
     // runs a little way down each of them.

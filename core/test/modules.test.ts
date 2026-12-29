@@ -91,7 +91,7 @@ test('a module is used once it was read twice, like any other part', () => {
   // However many publishers show its labels.
   assert.ok(!used((e) => (e.reviews = e.reviews.slice(0, 1))));
   assert.ok(!used((e) => (e.reviews = [])));
-  assert.deepEqual(modules.filter((e) => !catalog.entry(e.id)).map((e) => e.id), ['MQ-2', 'SOIL-MOISTURE']);
+  assert.deepEqual(modules.filter((e) => !catalog.entry(e.id)).map((e) => e.id), ['SOIL-MOISTURE']);
   // Whoever asks the app for a circuit with one is told it does not know the part.
   for (const name of waiting) assert.ok(validateCircuit(loadWaiting(name), catalog).length > 0, name);
 });
@@ -116,7 +116,7 @@ const OTHERS: Record<string, { pins: string[]; supply?: { min?: number; max: num
   // agrees on what that pin is.
   'DHT11': { pins: ['+ supply', 'out input-output by its supply', '- ground'], supply: { max: 5 }, by: ['Last Minute Engineers', 'SunFounder', 'Components101'], also: { labels: ['VCC', 'DATA', 'GND'], by: ['ProtoSupplies', 'City Tech OpenLab'] } },
   'SOIL-MOISTURE': { pins: ['VCC supply', 'GND ground', 'DO output by its supply', 'AO output by its supply'], supply: { min: 3.3, max: 5 }, by: ['Random Nerd Tutorials', 'Last Minute Engineers', 'ProtoSupplies', 'ShillehTek'] },
-  'MQ-2': { pins: ['VCC supply', 'GND ground', 'DO output by its supply', 'AO output by its supply'], supply: { min: 5, max: 5 }, by: ['Last Minute Engineers', 'Components101'] },
+  'MQ-2': { pins: ['VCC supply', 'GND ground', 'DO output by its supply', 'AO output by its supply'], supply: { min: 5, max: 5 }, by: ['Last Minute Engineers', 'Components101', 'ShillehTek', 'Circuit Digest'] },
   'LCD1602-I2C': { pins: ['GND ground', 'VCC supply', 'SDA input-output data by its supply', 'SCL input clock by its supply'], supply: { max: 5 }, by: ['ProtoSupplies', 'ShillehTek', 'Robocraze', 'Random Nerd Tutorials'] },
   // The board that prints VDD and SCK, seen from one publisher, is no set of it.
   'OLED-SSD1306': { pins: ['VCC supply', 'GND ground', 'SCL input clock by its supply', 'SDA input-output data by its supply'], supply: { min: 3.3, max: 5 }, by: ['ProtoSupplies', 'ShillehTek', 'Last Minute Engineers', 'SunFounder', 'Random Nerd Tutorials'] },
@@ -162,6 +162,24 @@ const OTHERS: Record<string, { pins: string[]; supply?: { min?: number; max: num
   'DS1302': { pins: ['VCC supply', 'GND ground', 'CLK input 5 V at most', 'DAT input-output unsaid', 'RST input 5 V at most'], supply: { min: 3.3, max: 5 }, by: ['SunFounder', 'PiShop'] },
   'IR-RECEIVER': { pins: ['S output by its supply', 'no label supply', '- ground'], supply: { min: 3.3, max: 5 }, by: ['Joy-IT', 'Robocraze', 'QuartzComponents', 'arduinomodules.info', 'ShillehTek'] },
   'KY-020': { pins: ['S output by its supply', 'no label supply', '- ground'], supply: { min: 3.3, max: 5 }, by: ['Joy-IT', 'ProtoSupplies', 'QuartzComponents', 'arduinomodules.info'] },
+  'KY-004': { pins: ['S output by its supply', 'no label supply', '- ground'], supply: { min: 3.3, max: 5 }, by: ['Joy-IT', 'arduinomodules.info', 'ProtoSupplies', 'SunFounder'] },
+  'KY-010': { pins: ['S output by its supply', 'no label supply', '- ground'], supply: { min: 3.3, max: 5 }, by: ['Joy-IT', 'ProtoSupplies', 'The Geek Pub'] },
+  'KY-018': { pins: ['S output by its supply', 'no label supply', '- ground'], supply: { min: 3.3, max: 5 }, by: ['Joy-IT', 'ProtoSupplies', 'arduinomodules.info'] },
+  'KY-021': { pins: ['S output by its supply', 'no label supply', '- ground'], supply: { min: 3.3, max: 5 }, by: ['Joy-IT', 'ProtoSupplies', 'arduinomodules.info'] },
+  'KY-024': { pins: ['AO output by its supply', 'G ground', '+ supply', 'DO output by its supply'], supply: { min: 3.3, max: 5 }, by: ['Joy-IT', 'ProtoSupplies', 'QuartzComponents'] },
+  // Its AO has two levels only.
+  'KY-025': { pins: ['AO output by its supply may stay open', 'G ground', '+ supply', 'DO output by its supply'], supply: { min: 3.3, max: 5 }, by: ['Joy-IT', 'ProtoSupplies', 'arduinomodules.info'] },
+  'KY-028': { pins: ['AO output by its supply', 'G ground', '+ supply', 'DO output by its supply'], supply: { min: 3.3, max: 5 }, by: ['Joy-IT', 'ProtoSupplies', 'arduinomodules.info'] },
+  // Its guides do not agree on the least.
+  'KY-036': { pins: ['AO output by its supply', 'G ground', '+ supply', 'DO output by its supply'], supply: { max: 5 }, by: ['Joy-IT', 'QuartzComponents', 'arduinomodules.info'] },
+  'DS18B20': { pins: ['S input-output by its supply', 'no label supply', '- ground'], supply: { min: 3, max: 5.5 }, by: ['Joy-IT', 'QuartzComponents', 'arduinomodules.info'] },
+  // The two rows of holes on one board.
+  'DS1307': {
+    pins: ['SQ output by its supply may stay open', 'DS input-output unsaid may stay open', 'SCL input clock by its supply', 'SDA input-output data by its supply', 'VCC supply', 'GND ground', 'BAT terminal may stay open'],
+    supply: { min: 4.5, max: 5.5 },
+    by: ['QuartzComponents', 'Robocraze', 'Microcontrollers Lab', 'Electropeak', 'Random Nerd Tutorials'],
+    also: { labels: ['SQ', 'DS', 'SCL', 'SDA', 'VCC', 'GND', 'BAT'], by: ['QuartzComponents', 'Robocraze', 'Microcontrollers Lab', 'Electropeak', 'Random Nerd Tutorials'] },
+  },
 };
 for (const [id, is] of Object.entries(OTHERS)) {
   test(`the ${id}: its labels, the boards they were seen on, and its supply`, () => {
@@ -563,6 +581,9 @@ const LAID: Record<string, { place: string; at: string[]; notes: string[]; wire:
   'bluetooth-hc06-arduino': { place: 'HC-06', notes: ['The labels are on the underside.', 'STATE and EN are printed there too, but have no pins.'], at: ['Above the breadboard'], wire: 'RXD', power: VCC_GND, fault: 'U2: VCC wire on +, GND wire on -.' },
   'speed-arduino': { place: 'Speed sensor', notes: ['Go by the labels, not by the order of the pins.', 'The labels may be under the pins.'], at: ['Above the breadboard'], wire: 'OUT', power: 'On U2, 5V goes to + and GND to -.', fault: 'U2: 5V wire on +, GND wire on -.' },
   'speed-esp32': { place: 'Speed sensor', notes: ['Go by the labels, not by the order of the pins.', 'The labels may be under the pins.'], at: ['Above the breadboard'], wire: 'OUT', power: 'On U2, 5V goes to + and GND to -.', fault: 'U2: 5V wire on +, GND wire on -.' },
+  'button-module-arduino': { place: 'Push button module', notes: ['Go by the labels, not by the order of the pins.', 'The pin with no label is the supply.'], at: ['Above the breadboard'], wire: 'S', power: 'On U2, the pin with no label goes to rail + and pin - to rail -.', fault: 'U2: the pin with no label on rail +, pin - on rail -.' },
+  'reed-arduino': { place: 'Reed switch', notes: ['Go by the labels, not by the order of the pins.', 'Leave AO without a wire.'], at: ['Above the breadboard'], wire: 'DO', wires: 3, power: 'On U2, pin + goes to rail + and pin G to rail -.', fault: 'U2: pin + on rail +, pin G on rail -.' },
+  'ds1307-arduino': { place: 'DS1307', notes: ['Its two rows of holes are joined, so use only one.', 'Leave SQ, DS and BAT without a wire.'], at: ['Above the breadboard'], wire: 'SDA', wires: 4, power: VCC_GND, fault: 'U2: VCC wire on +, GND wire on -.' },
   'touch-arduino': { place: 'Touch sensor', notes: ['Go by the labels, not by the order of the pins.', 'The labels are on the side with the chip.'], at: ['Above the breadboard'], wire: 'I/O', power: VCC_GND, fault: 'U2: VCC wire on +, GND wire on -.' },
 };
 for (const [name, is] of Object.entries(LAID)) {
@@ -833,17 +854,24 @@ const ONE_SET: Record<string, { fixture: string; labels: string }> = {
   'SW-420': { fixture: 'vibration-arduino', labels: 'VCC DO and a ground symbol' },
   'IR-RECEIVER': { fixture: 'ir-receiver-arduino', labels: 'S - and one blank' },
   'KY-020': { fixture: 'tilt-arduino', labels: 'S - and one blank' },
+  'KY-004': { fixture: 'button-module-arduino', labels: 'S - and one blank' },
+  'KY-010': { fixture: 'photo-interrupter-arduino', labels: 'S - and one blank' },
+  'KY-018': { fixture: 'photoresistor-module-arduino', labels: 'S - and one blank' },
+  'KY-021': { fixture: 'mini-reed-arduino', labels: 'S - and one blank' },
+  'KY-036': { fixture: 'metal-touch-arduino', labels: 'AO G + DO' },
+  'DS18B20': { fixture: 'ds18b20-module-arduino', labels: 'S - and one blank' },
+  'MQ-2': { fixture: 'gas-arduino', labels: 'VCC GND DO AO' },
 };
 // Where to look for them, said with the question.
 const LOOK: Record<string, string> = {
-  'HC-05': 'Look on the underside.', 'HC-SR501': 'Lift the white dome to see them.', TTP223: 'Look on the side with the chip.', DS3231: 'Look on both sides.', 'SPEED-SENSOR': 'They may be under the pins.',
+  'HC-05': 'Look on the underside.', 'HC-SR501': 'Lift the white dome to see them.', TTP223: 'Look on the side with the chip.', DS3231: 'Look on both sides.', 'KY-010': 'Look on both sides.', 'MQ-2': 'Look on the underside.', 'SPEED-SENSOR': 'They may be under the pins.',
 };
 
 test('a module with one set is asked about where boards with other labels are known, as one with several is', () => {
   const asking = modules.filter((e) => e.module!.others);
-  assert.deepEqual(asking.map((e) => e.id).sort(), [...Object.keys(ONE_SET), 'DHT11', 'KY-026', 'LINE-SENSOR', 'MQ-2', 'SOIL-MOISTURE'].sort());
+  assert.deepEqual(asking.map((e) => e.id).sort(), [...Object.keys(ONE_SET), 'DHT11', 'DS1307', 'KY-026', 'LINE-SENSOR', 'SOIL-MOISTURE'].sort());
   // None was seen of these.
-  for (const id of ['HC-SR04', 'LCD1602-I2C', 'TM1637', 'MPU-6050', 'HC-06', 'RC522', 'MAX7219-MATRIX']) assert.deepEqual(setsOf(catalog.entry(id)), [], id);
+  for (const id of ['HC-SR04', 'LCD1602-I2C', 'TM1637', 'MPU-6050', 'HC-06', 'RC522', 'MAX7219-MATRIX', 'KY-024', 'KY-025', 'KY-028']) assert.deepEqual(setsOf(catalog.entry(id)), [], id);
   for (const [part, { fixture, labels }] of Object.entries(ONE_SET)) {
     const c = loadFixture(fixture);
     const { id } = catalog.entry(part)!.module!.sets[0];
@@ -995,6 +1023,9 @@ test('which of the two is said of each module, or that its output needs a divide
     'KY-026': lower, 'SOIL-MOISTURE': lower,
     'LCD1602-I2C': keep, TM1637: keep, 'LINE-SENSOR': keep, DS3231: lower, 'MPU-6050': lower,
     'OLED-SSD1306': lower, TTP223: lower, 'SW-420': lower, 'IR-RECEIVER': lower, 'KY-020': lower, RC522: lower,
+    'KY-004': lower, 'KY-010': lower, 'KY-018': lower, 'KY-021': lower, 'KY-024': lower, 'KY-025': lower, 'KY-028': lower, DS18B20: lower,
+    // Not all of its guides say that it runs from 3.3 V, and the other never does.
+    'KY-036': keep, DS1307: keep,
     // No guide says how high it goes, so it is taken to go by the supply.
     'FC-51': lower,
     // This one is at 3.3 V by its guides.
@@ -1151,7 +1182,7 @@ test('more than any guide allows is found on every module, and less where they a
 });
 
 test('AO of an MQ-2 can reach 5 V: a divider into a 3.3 V board; a flame sensor goes to 3.3 V instead', () => {
-  const c = loadWaiting('gas-esp32');
+  const c = loadFixture('gas-esp32');
   assert.deepEqual(electricalChecks(c, early), []);
   const into: Circuit = { ...c, parts: c.parts.slice(0, 2), nets: [c.nets[0], { name: 'GAS', pins: ['U2.AO', 'U1.GPIO34'] }, { name: 'GND', pins: ['U2.GND', 'U1.GND'] }] };
   assert.deepEqual(electricalChecks(into, early).map((f) => [f.severity, f.message]), [['danger', 'U2 AO gives 5 V, too much for U1 pin GPIO34. Add a divider.']]);

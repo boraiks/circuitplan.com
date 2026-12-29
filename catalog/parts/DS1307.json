@@ -1,0 +1,174 @@
+{
+  "id": "DS1307",
+  "kind": "ic",
+  "description": "Real-time clock module, Tiny RTC type",
+  "manufacturer": "several makers",
+  "partNumber": "DS1307",
+  "printedAs": ["Tiny RTC", "DS1307 RTC", "RTC DS1307", "DS1307 module"],
+  "note": "It needs a 5 V board. A DS3231 suits a 3.3 V one.",
+  "family": "module",
+  "module": {
+    "does": "Keeps the time and the date.",
+    "words": "clock rtc real time real-time date calendar i2c iic tiny",
+    "connect": [["SDA", "SCL"]],
+    "addresses": ["0x68"],
+    "facts": "chip-datasheet",
+    "others": true,
+    "look": "Go by the row that has pins.",
+    "tell": ["Its two rows of holes are joined, so use only one."],
+    "sets": [
+      {
+        "id": "sq-ds-scl-sda-vcc-gnd-bat",
+        "labels": { "SQ": "SQ", "DS": "DS", "SCL": "SCL", "SDA": "SDA", "VCC": "VCC", "GND": "GND", "BAT": "BAT" },
+        "seen": [
+          {
+            "by": "QuartzComponents",
+            "url": "https://quartzcomponents.com/products/ds1307-real-time-clock",
+            "seen": "Two blue boards, HW-111 and MH, the side with the chips: SQ, DS, SCL, SDA, VCC, GND and BAT at one row of holes, and DS, SCL, SDA, VCC and GND at the other. On one the chip hides part of GND and BAT"
+          },
+          {
+            "by": "Robocraze",
+            "url": "https://robocraze.com/products/ds1307-real-time-clock-module",
+            "seen": "A blue board: the same labels at both rows"
+          },
+          {
+            "by": "Microcontrollers Lab",
+            "url": "https://microcontrollerslab.com/real-time-clock-ds1307-interfacing-arduino/",
+            "seen": "A blue board: the same labels at both rows"
+          },
+          {
+            "by": "Electropeak",
+            "url": "https://electropeak.com/learn/interfacing-ds1307-i2c-rtc-real-time-clock-module-with-arduino/",
+            "seen": "A blue board: the same labels at both rows. The coloured names the page adds have SDA and SCL the wrong way round"
+          },
+          {
+            "by": "Random Nerd Tutorials",
+            "url": "https://randomnerdtutorials.com/guide-for-real-time-clock-rtc-module-with-arduino-ds1307-and-ds3231/",
+            "seen": "A blue board: the same labels at both rows, in the third reading alone"
+          }
+        ]
+      },
+      {
+        "id": "ds-scl-sda-vcc-gnd",
+        "labels": { "DS": "DS", "SCL": "SCL", "SDA": "SDA", "VCC": "VCC", "GND": "GND" },
+        "seen": [
+          {
+            "by": "QuartzComponents",
+            "url": "https://quartzcomponents.com/products/ds1307-real-time-clock",
+            "seen": "The other row of holes on the same two boards: DS, SCL, SDA, VCC and GND"
+          },
+          {
+            "by": "Robocraze",
+            "url": "https://robocraze.com/products/ds1307-real-time-clock-module",
+            "seen": "The other row on the same board: the same five labels"
+          },
+          {
+            "by": "Microcontrollers Lab",
+            "url": "https://microcontrollerslab.com/real-time-clock-ds1307-interfacing-arduino/",
+            "seen": "The same"
+          },
+          {
+            "by": "Electropeak",
+            "url": "https://electropeak.com/learn/interfacing-ds1307-i2c-rtc-real-time-clock-module-with-arduino/",
+            "seen": "The same"
+          },
+          {
+            "by": "Random Nerd Tutorials",
+            "url": "https://randomnerdtutorials.com/guide-for-real-time-clock-rtc-module-with-arduino-ds1307-and-ds3231/",
+            "seen": "The same, in the third reading alone"
+          }
+        ],
+        "board": {
+          "across": 27,
+          "deep": 28,
+          "header": "upright",
+          "holes": [
+            { "x": 2, "y": 25.8, "across": 2.4, "ring": "metal" },
+            { "x": 25, "y": 25.8, "across": 2.4, "ring": "metal" }
+          ],
+          "print": [
+            { "draw": "pads", "x": 13.5, "y": 2.2, "across": 17.04, "deep": 1.8, "count": 7 },
+            { "draw": "text", "text": "DS1307", "x": 13.5, "y": 5.2, "size": 1.6 }
+          ],
+          "holds": [
+            { "shape": "chip", "x": 8, "y": 11.4, "across": 4.9, "deep": 3.9, "high": 1.6, "legs": 8, "text": "DS1307" },
+            { "shape": "chip", "x": 19, "y": 11.4, "across": 4.9, "deep": 3.9, "high": 1.6, "legs": 8, "text": "24C32" },
+            { "shape": "tube", "x": 13.5, "y": 17.4, "across": 6, "deep": 2.1, "high": 2.2, "tone": "metal" },
+            { "shape": "smd", "x": 4, "y": 17, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+            { "shape": "smd", "x": 6.4, "y": 17, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+            { "shape": "smd", "x": 20.6, "y": 17, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+            { "shape": "smd", "x": 23, "y": 17, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+            { "shape": "cell", "x": 13.5, "y": 14, "across": 21, "high": 5, "under": true }
+          ]
+        }
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 7,
+    "board": {
+      "across": 27,
+      "deep": 28,
+      "header": "upright",
+      "holes": [
+        { "x": 2.4, "y": 2.4, "across": 2.4, "ring": "metal" },
+        { "x": 24.6, "y": 2.4, "across": 2.4, "ring": "metal" }
+      ],
+      "print": [
+        { "draw": "pads", "x": 13.5, "y": 2.2, "across": 11.96, "deep": 1.8, "count": 5 },
+        { "draw": "text", "text": "DS1307", "x": 13.5, "y": 5.2, "size": 1.6 }
+      ],
+      "holds": [
+        { "shape": "chip", "x": 8, "y": 11.4, "across": 4.9, "deep": 3.9, "high": 1.6, "legs": 8, "text": "DS1307" },
+        { "shape": "chip", "x": 19, "y": 11.4, "across": 4.9, "deep": 3.9, "high": 1.6, "legs": 8, "text": "24C32" },
+        { "shape": "tube", "x": 13.5, "y": 17.4, "across": 6, "deep": 2.1, "high": 2.2, "tone": "metal" },
+        { "shape": "smd", "x": 4, "y": 17, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 6.4, "y": 17, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 20.6, "y": 17, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 23, "y": 17, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "cell", "x": 13.5, "y": 14, "across": 21, "high": 5, "under": true }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "SQ", "type": "output", "optional": true, "drive": "supply", "labels": ["SQ"], "also": ["SQW", "SQW/OUT"] },
+    { "name": "DS", "type": "input-output", "optional": true, "drive": "unsaid", "labels": ["DS"] },
+    { "name": "SCL", "type": "input", "i2c": "clock", "drive": "supply", "labels": ["SCL"] },
+    { "name": "SDA", "type": "input-output", "i2c": "data", "drive": "supply", "labels": ["SDA"] },
+    { "name": "VCC", "type": "supply", "labels": ["VCC"] },
+    { "name": "GND", "type": "ground", "labels": ["GND"] },
+    { "name": "BAT", "type": "terminal", "optional": true, "labels": ["BAT"] }
+  ],
+  "limits": { "supplyVolts": { "min": 4.5, "max": 5.5 } },
+  "source": {
+    "title": "DS1307 64 x 8 Serial Real-Time Clock",
+    "document": "Maxim's document on the chip",
+    "revision": "web page, read 29 December 2026",
+    "url": "https://ece-classes.usc.edu/ee459/library/datasheets/DS1307.pdf",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "VCC = supply, GND = ground, SDA = data, SCL = clock, SQ = square wave out, DS = the place for a DS18B20, BAT = its battery (both readings). The blue board has two rows of holes, and the names in both are joined (Electropeak). The student says which row has the pins. Boards with one row of five pins (Adafruit, SparkFun, YwRobot, Elegoo) have other labels: no two readings agree on those of an unbranded one, so they are no set here",
+    "openPinsReference": "SQ, DS and BAT are not needed to tell the time (the manual of the duinotech XC4450, first reading)",
+    "needsReference": "SDA and SCL are all it needs besides power. Its address is 0x68, 1101000 in the document of the chip (both readings)",
+    "alsoReference": "The maker of the chip prints SQW/OUT, and other boards SQW",
+    "limitsReference": "4.5 to 5.5 V, by the maker of the chip (both readings). SDA and SCL are held up to VCC by resistors on the board: 3.3K by a schematic in the Arduino forum, marked 332 or 472 in the photos. So on 5 V they are at 5 V, and it does not go on a 3.3 V board without a level shifter. Below 4.5 V the chip is out of its range. One manual says that VCC charges the battery, while sellers give a CR2032 with it: the sources are few, so it is not said",
+    "packageReference": "QuartzComponents gives 27 x 28 mm. Its battery is on the other side. The parts on it and their heights are estimated. Many blue boards come with holes and no pins, others have them on either side: here they are drawn standing up, for their labels to be read"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-29",
+      "method": "Read once: every label on the photos of the four publishers, and the supply, the levels and the address in the document of the chip."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-29",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. Both rows of labels were the same on all four. The document of the chip gives 4.5 to 5.5 V and the address 1101000."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-29",
+      "method": "Read a third time by another AI model that had not seen the other readings. Both rows of labels were the same on the board of Random Nerd Tutorials and on one in the Arduino forum. It found no photo of an unbranded board with one row of 5 pins, so that is no set here."
+    }
+  ]
+}

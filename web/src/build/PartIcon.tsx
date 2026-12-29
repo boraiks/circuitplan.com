@@ -231,7 +231,7 @@ export function PartIcon({ item, size = 56, tint }: { item: Pick<KitItem, 'kind'
                   </g>
                 );
               }
-              const rx = ['post', 'shaft', 'dome', 'lens', 'lamp', 'cap', 'capacitor', 'led', 'crystal', 'mic', 'basket', 'tube'].includes(t.shape) ? Math.min(wide, high) / 2 : 1;
+              const rx = ['post', 'shaft', 'dome', 'lens', 'lamp', 'cap', 'capacitor', 'led', 'crystal', 'mic', 'basket', 'tube', 'transistor', 'ldr', 'bead'].includes(t.shape) ? Math.min(wide, high) / 2 : 1;
               return <rect key={i} x={x} y={y} width={wide} height={high} rx={rx} fill={fill} stroke="#0003" strokeWidth={0.6} />;
             })}
           </>

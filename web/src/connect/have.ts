@@ -19,9 +19,9 @@ export const modulesIn = (library: LibraryItem[]): LibraryItem[] => inOrder(libr
 // Those Connect can pick the pins for: only they are offered.
 export const offeredIn = (library: LibraryItem[]): LibraryItem[] => modulesIn(library).filter((i) => canWire(i.chip!));
 
-// A motor, or what drives one: it has wires of its own, a plug, or places for those.
+// A motor, or what drives one: it has wires of its own, a plug, or places for those. A sensor on a cable is none.
 export function kindOf({ chip }: LibraryItem): Kind {
-  const moves = chip!.module!.wires || chip!.pins.some((p) => p.end === 'plug' || p.end === 'socket' || p.end === 'column' || (p.end === 'screw' && p.type === 'output'));
+  const moves = (chip!.module!.wires && chip!.pins.every((p) => p.type !== 'output')) || chip!.pins.some((p) => p.end === 'plug' || p.end === 'socket' || p.end === 'column' || (p.end === 'screw' && p.type === 'output'));
   if (moves) return 'Motors';
   if (/\b(display|LCD)\b/i.test(chip!.description)) return 'Displays';
   return /sensor|gyroscope|distance/i.test(chip!.description) ? 'Sensors' : 'Others';

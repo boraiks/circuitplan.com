@@ -1,0 +1,104 @@
+{
+  "id": "KY-025",
+  "kind": "ic",
+  "description": "Magnet sensor module with a reed switch, 4 pins (KY-025)",
+  "manufacturer": "several makers",
+  "partNumber": "Reed switch",
+  "printedAs": ["KY-025", "KY-025 module", "Reed switch module"],
+  "note": "It shows that a magnet is near, not how near.",
+  "family": "module",
+  "module": {
+    "does": "Tells when a magnet is near.",
+    "words": "magnet magnetic reed switch door window glass ky-025",
+    "connect": [["DO"]],
+    "facts": "seller-guide",
+    "sets": [
+      {
+        "id": "ao-g-plus-do",
+        "labels": { "AO": "AO", "G": "G", "+": "+", "DO": "DO" },
+        "seen": [
+          {
+            "by": "Joy-IT",
+            "url": "https://sensorkit.joy-it.net/en/sensors/ky-025",
+            "seen": "A black board from above: AO, G, + and DO, all four clear"
+          },
+          {
+            "by": "ProtoSupplies",
+            "url": "https://protosupplies.com/product/reed-switch-module/",
+            "seen": "A red board from above: the same four labels clear"
+          },
+          {
+            "by": "arduinomodules.info",
+            "url": "https://arduinomodules.info/ky-025-reed-switch-module/",
+            "seen": "A red board from above: the same four labels clear"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 4,
+    "board": {
+      "across": 15,
+      "deep": 36,
+      "colour": "red",
+      "header": "upright",
+      "holes": [
+        { "x": 7.5, "y": 26.4, "across": 3, "ring": "metal" }
+      ],
+      "print": [
+        { "draw": "frame", "x": 3.4, "y": 18.6, "across": 5.6, "deep": 10.3 }
+      ],
+      "holds": [
+        { "shape": "tube", "x": 7.5, "y": 3.4, "across": 14, "deep": 2.8, "high": 4.6, "tone": "clear" },
+        { "shape": "box", "x": 4.6, "y": 3.4, "across": 7, "deep": 1, "high": 0.25, "from": 3.2, "tone": "metal" },
+        { "shape": "box", "x": 10.4, "y": 3.4, "across": 7, "deep": 1, "high": 0.25, "from": 2.9, "tone": "metal" },
+        { "shape": "trimmer", "x": 3.4, "y": 18.6, "across": 4.8, "deep": 9.5, "high": 10, "tone": "blue", "dial": "brass", "screw": true },
+        { "shape": "chip", "x": 11.4, "y": 19.4, "across": 4.9, "deep": 3.9, "high": 1.6, "legs": 8, "text": "LM393" },
+        { "shape": "smd", "x": 9.4, "y": 14.6, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 11.4, "y": 14.6, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 13.4, "y": 14.6, "across": 1.25, "deep": 2, "high": 0.8, "tone": "tan" },
+        { "shape": "smd", "x": 2.4, "y": 26.6, "across": 1.25, "deep": 2, "high": 0.8, "tone": "amber" },
+        { "shape": "smd", "x": 12.6, "y": 26.6, "across": 1.25, "deep": 2, "high": 0.8, "tone": "amber" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "AO", "type": "output", "optional": true, "drive": "supply", "labels": ["AO"], "also": ["A0", "AOUT"] },
+    { "name": "G", "type": "ground", "labels": ["G"], "also": ["GND"] },
+    { "name": "+", "type": "supply", "labels": ["+"], "also": ["VCC"] },
+    { "name": "DO", "type": "output", "drive": "supply", "labels": ["DO"], "also": ["D0", "DOUT"], "needs": "digital-in" }
+  ],
+  "limits": { "supplyVolts": { "min": 3.3, "max": 5 } },
+  "source": {
+    "revision": "web page, read 29 December 2026",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "alsoReference": "On most boards the letter O and the digit 0 look the same, so A0 is AO and D0 is DO. Schematics may print GND and VCC for G and +",
+    "title": "Reed Switch Module",
+    "document": "ProtoSupplies' page on the board it sells",
+    "url": "https://protosupplies.com/product/reed-switch-module/",
+    "pinoutReference": "AO = analog output, G = ground, + = supply, DO = digital output (both readings). Boards of this shape with other sensors print the same four labels, so the sensor on it tells which it is",
+    "openPinsReference": "AO only goes between two levels, so DO by itself says all there is to know (ProtoSupplies, arduinomodules.info)",
+    "needsReference": "DO is a digital output, and AO has only two levels (ProtoSupplies, arduinomodules.info, both readings). Joy-IT calls AO an analog value",
+    "limitsReference": "3.3 to 5 V (ProtoSupplies, arduinomodules.info). Joy-IT gives no range, but wires it to 5 V and to 3.3 V. The outputs are listed as going by the supply, as on the boards of the same kind, so on a 3.3 V board, power it from 3.3 V",
+    "packageReference": "ProtoSupplies gives 36 x 15 mm without the switch, arduinomodules.info the same. The parts on it are placed as on the boards of the same kind, their heights by eye. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-29",
+      "method": "Read once: every label on the photos of the three publishers, and the supply and the outputs in their text."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-29",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. AO, G, + and DO were the same on all three publishers. "
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-29",
+      "method": "Read a third time by another AI model that had not seen the other readings. AO, G, + and DO were the same on all three publishers. Another page says that DO goes low near a magnet, so nothing is said of it."
+    }
+  ]
+}

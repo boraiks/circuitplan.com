@@ -1,0 +1,101 @@
+{
+  "id": "KY-004",
+  "kind": "ic",
+  "description": "Push button module (KY-004)",
+  "manufacturer": "several makers",
+  "partNumber": "Push button module",
+  "printedAs": ["KY-004", "KY-004 module", "Key switch module"],
+  "note": "Test first what S does when you press it.",
+  "family": "module",
+  "module": {
+    "does": "Tells when you press it.",
+    "words": "key switch press tactile",
+    "tell": ["The pin with no label is the supply."],
+    "connect": [["S"]],
+    "facts": "board-maker",
+    "others": true,
+    "blank": true,
+    "sets": [
+      {
+        "id": "s-blank-minus",
+        "labels": { "S": "S", "VCC": "no label", "-": "-" },
+        "seen": [
+          {
+            "by": "Joy-IT",
+            "url": "https://sensorkit.joy-it.net/en/sensors/ky-004",
+            "seen": "A black board from above: S and - at the outer pins, nothing at the third"
+          },
+          {
+            "by": "arduinomodules.info",
+            "url": "https://arduinomodules.info/ky-004-key-switch-module/",
+            "seen": "A black board from above: the same"
+          },
+          {
+            "by": "ProtoSupplies",
+            "url": "https://protosupplies.com/product/tactile-pushbutton-switch-module/",
+            "seen": "A black board from above: the same"
+          },
+          {
+            "by": "SunFounder",
+            "url": "https://docs.sunfounder.com/projects/umsk/en/latest/01_components_basic/01-component_button.html",
+            "seen": "A black board from above: the same"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 3,
+    "board": {
+      "across": 15,
+      "deep": 18.5,
+      "colour": "black",
+      "header": "upright",
+      "print": [
+        { "draw": "frame", "x": 2.6, "y": 11, "across": 2, "deep": 2.9 }
+      ],
+      "holds": [
+        { "shape": "box", "x": 7.5, "y": 6, "across": 6, "deep": 6, "high": 3.2, "tone": "dark" },
+        { "shape": "box", "x": 7.5, "y": 6, "across": 5.8, "deep": 5.8, "high": 0.3, "from": 3.2, "tone": "metal" },
+        { "shape": "post", "x": 7.5, "y": 6, "across": 3.5, "high": 1.5, "from": 3.5, "tone": "dark" },
+        { "shape": "smd", "x": 2.6, "y": 11, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "S", "type": "output", "drive": "supply", "labels": ["S"], "also": ["OUT", "SIG"], "needs": "digital-in" },
+    { "name": "VCC", "type": "supply", "labels": ["no label"], "also": ["+", "V", "+V"] },
+    { "name": "-", "type": "ground", "labels": ["-"], "also": ["GND"] }
+  ],
+  "limits": { "supplyVolts": { "min": 3.3, "max": 5 } },
+  "source": {
+    "title": "KY-004",
+    "document": "Joy-IT's page on the board it makes",
+    "revision": "web page, read 29 December 2026",
+    "url": "https://sensorkit.joy-it.net/en/sensors/ky-004",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "S = signal out, - = ground, and the one pin with no label = supply: every page that says what it is agrees (both readings). Another board prints S, + and - (Keyestudio), one publisher alone, so it is no set here. What S does when pressed is not the same on all: low in Joy-IT, ProtoSupplies and SunFounder, while arduinomodules.info knows two kinds, and calls the one that goes high the more common. So nothing is said of it",
+    "needsReference": "S is a digital output (both readings)",
+    "alsoReference": "Other boards of this kind print OUT, + or V, and GND, and schematics may too",
+    "limitsReference": "3.3 to 5 V (Joy-IT, ProtoSupplies, arduinomodules.info). A 10K on the board holds S to one side (ProtoSupplies, SunFounder, arduinomodules.info), so S is at the supply at the most: on a 3.3 V board, power it from 3.3 V. ProtoSupplies lets the supply pin stay open with the pull-up of the board on. That does not hold for the other kind, so it is always wired",
+    "packageReference": "arduinomodules.info gives 18.5 x 15 mm, Joy-IT 18 x 15 mm, ProtoSupplies 19 x 16 mm. The parts on it and their heights are estimated. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-29",
+      "method": "Read once: every label on the photos of Joy-IT and arduinomodules.info, what the pin without one is, and the supply in their text. The photos of ProtoSupplies and SunFounder had been read on 24 December 2026."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-29",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. S and -, with nothing at the third pin, were the same on all four publishers. The pages do not agree on what S does when pressed."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-29",
+      "method": "Read a third time by another AI model that had not seen the other readings. S and -, with nothing at the third pin, were the same on Joy-IT, arduinomodules.info and ProtoSupplies."
+    }
+  ]
+}

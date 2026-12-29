@@ -47,7 +47,7 @@ photo before you build.
 
 - **466 parts**, every pin from the maker's datasheet and read at least twice. The list is in
   [`catalog/`](catalog/).
-- **36 modules** from starter kits and robotics, such as the HC-SR04, a servo and a motor driver. Their pins go by
+- **48 modules** from starter kits and robotics, such as the HC-SR04, a servo and a motor driver. Their pins go by
   the labels on your own board, a servo's wires by their colours.
 - **[Connect](https://circuitplan.com/#/connect).** No schematic? Pick your board and modules, and see which wire
   goes where. No AI. Then build it on the breadboard.

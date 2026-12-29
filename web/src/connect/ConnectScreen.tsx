@@ -56,7 +56,7 @@ const DRIVER: Record<string, string> = { 'TT-MOTOR': 'L9110S', '28BYJ-48': 'ULN2
 // What our checks say of a circuit that must not be built, and what is only worth a look.
 const STOPS = new Set<ConnectProblem['code']>(['CIRCUIT', 'NO_ROOM']);
 // Nothing is wrong yet: there is more to pick, or something to look at first. Said as quietly as what the checks advise.
-const QUIET = new Set<ConnectProblem['code']>(['NO_DRIVER', 'NO_PIN_FOR_ALL', 'SAME_ADDRESS']);
+const QUIET = new Set<ConnectProblem['code']>(['NO_DRIVER', 'NO_PIN_FOR_ALL', 'LEFT_FREE', 'SAME_ADDRESS']);
 
 interface Props {
   // From a link, or a part's page: what to start from, or to add.

@@ -225,16 +225,16 @@ test('a relay module is for low voltage: one line says so, and mains on its term
 test('nothing said of the buzzer goes by which kind it is, and nothing of the switches by what they send', () => {
   const said = (id: string) => { const e = catalog.entry(id)!; return [e.note, e.module!.does, ...(e.module!.tell ?? [])].join(' '); };
   assert.doesNotMatch(said('BUZZER-MODULE'), /active|passive/i);
-  for (const id of ['SW-420', 'KY-020', 'FC-51', 'IR-RECEIVER']) assert.doesNotMatch(said(id), /\b(high|low)\b/i, id);
+  for (const id of ['SW-420', 'KY-020', 'FC-51', 'IR-RECEIVER', 'KY-004', 'KY-010', 'KY-018', 'KY-025', 'KY-028', 'KY-036', 'MQ-2', 'SOIL-CAPACITIVE']) assert.doesNotMatch(said(id), /\b(high|low)\b/i, id);
 });
 
 test('the modules with a pin that has no label: which they are, how that pin is told, and one switch for all', () => {
   const blank = (c: { entries(): CatalogEntry[] }) => c.entries().filter((e) => e.module?.blank).map((e) => e.id).sort();
   assert.equal(SHOW_BLANK_PINS, true);
-  assert.deepEqual([blank(catalog), blank(createCatalog(files, { minReviews: 2, blankPins: false }))], [['IR-RECEIVER', 'KY-020'], []]);
+  assert.deepEqual([blank(catalog), blank(createCatalog(files, { minReviews: 2, blankPins: false }))], [['DS18B20', 'IR-RECEIVER', 'KY-004', 'KY-010', 'KY-018', 'KY-020', 'KY-021'], []]);
   const without = createCatalog(files, { minReviews: 2, blankPins: false });
   assert.ok(validateCircuit(loadFixture('tilt-arduino'), without).length > 0);
-  for (const [id, name] of [['IR-RECEIVER', 'ir-receiver-arduino'], ['KY-020', 'tilt-arduino']]) {
+  for (const [id, name] of [['IR-RECEIVER', 'ir-receiver-arduino'], ['KY-020', 'tilt-arduino'], ['KY-004', 'button-module-arduino'], ['KY-010', 'photo-interrupter-arduino'], ['KY-018', 'photoresistor-module-esp32'], ['KY-021', 'mini-reed-arduino'], ['DS18B20', 'ds18b20-module-arduino']]) {
     const e = catalog.entry(id)!;
     assert.deepEqual(e.module!.sets.map((s) => Object.entries(s.labels).filter(([, l]) => l === NO_LABEL)), [[['VCC', NO_LABEL]]], id);
     const c = loadFixture(name);

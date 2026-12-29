@@ -604,27 +604,24 @@ test('the flame and sound sensors are found, checked and planned', async () => {
   assert.deepEqual((await openedFrom(await call('plan_breadboard', { circuit: digits }))).nets, sound.nets);
 });
 
-test('the MQ-2 is not offered while it waits for its second reading, and works once it has it', async () => {
-  for (const query of ['MQ-2', 'MQ2', 'gas', 'gas sensor', 'smoke']) assert.ok(!(await call('find_part', { query })).parts.some((p: { id: string }) => p.id === 'MQ-2'), query);
-  assert.equal((await call('check_circuit', { circuit: waitingOf('gas-arduino') })).ok, false);
-
-  for (const query of ['gas', 'smoke', 'MQ2']) assert.equal((await early('find_part', { query })).result.parts[0]?.id, 'MQ-2', query);
-  const [gas] = (await early('find_part', { query: 'MQ-2' })).result.parts;
+test('the MQ-2 is found, checked and planned', async () => {
+  for (const query of ['MQ-2', 'MQ2', 'gas', 'gas sensor', 'smoke']) assert.equal((await call('find_part', { query })).parts[0]?.id, 'MQ-2', query);
+  const [gas] = (await call('find_part', { query: 'MQ-2' })).parts;
   assert.equal(gas.tell, 'Do not touch the metal can, as it gets hot. The labels are on the underside. Its first warm-up can take up to 48 hours.');
   for (const name of ['gas-arduino', 'gas-esp32', 'nine-modules-arduino', 'fourteen-modules-arduino']) {
-    const circuit = waitingOf(name);
+    const circuit = name.startsWith('fourteen') ? waitingOf(name) : circuitOf(name);
     const { result } = await early('check_circuit', { circuit });
     assert.deepEqual([result.ok, result.checks], [true, []], name);
     assert.equal((await early('plan_breadboard', { circuit })).result.beside.length, circuit.parts.filter((p) => p.kind === 'ic').length, name);
   }
 });
 
-test('so is the soil sensor', async () => {
-  for (const query of ['soil', 'moisture', 'plant']) {
+test('the soil sensor with a fork is not offered while it waits for its second reading, and works once it has it', async () => {
+  for (const query of ['YL-69', 'soil moisture sensor fork']) {
     assert.ok(!(await call('find_part', { query })).parts.some((p: { id: string }) => p.id === 'SOIL-MOISTURE'), query);
     assert.equal((await early('find_part', { query })).result.parts[0]?.id, 'SOIL-MOISTURE', query);
   }
-  const [soil] = (await early('find_part', { query: 'soil' })).result.parts;
+  const [soil] = (await early('find_part', { query: 'YL-69' })).result.parts;
   assert.equal(soil.tell, 'Two wires join the fork to the other two pins, either way round. The labels may be under the pins.');
   for (const name of ['soil-moisture-arduino', 'soil-moisture-esp32']) {
     const circuit = waitingOf(name);

@@ -1,0 +1,20 @@
+{
+  "format": "circuitplan/circuit@0",
+  "title": "Photoresistor module on an ESP32",
+  "supplies": [],
+  "parts": [
+    { "ref": "U1", "kind": "ic", "part": "ESP32-DEVKITC" },
+    { "ref": "U2", "kind": "ic", "part": "KY-018", "labels": "s-blank-minus" }
+  ],
+  "nets": [
+    { "name": "3V3", "pins": ["U1.3V3", "U2.VCC"] },
+    { "name": "LIGHT", "pins": ["U2.S", "U1.GPIO34"] },
+    { "name": "GND", "pins": ["U1.GND", "U2.-"] }
+  ],
+  "layout": {
+    "parts": {
+      "U1": { "x": 320, "y": 200 },
+      "U2": { "x": 70, "y": 200 }
+    }
+  }
+}

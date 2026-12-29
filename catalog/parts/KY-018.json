@@ -1,0 +1,94 @@
+{
+  "id": "KY-018",
+  "kind": "ic",
+  "description": "Light sensor module with a photoresistor (KY-018)",
+  "manufacturer": "several makers",
+  "partNumber": "Photoresistor module",
+  "printedAs": ["KY-018", "KY-018 module", "LDR module"],
+  "note": "Test first which way its value goes in the light.",
+  "family": "module",
+  "module": {
+    "does": "Tells how bright it is.",
+    "words": "light bright dark photoresistor ldr brightness lamp day night ky-018",
+    "tell": ["The pin with no label is the supply."],
+    "connect": [["S"]],
+    "facts": "board-maker",
+    "others": true,
+    "blank": true,
+    "sets": [
+      {
+        "id": "s-blank-minus",
+        "labels": { "S": "S", "VCC": "no label", "-": "-" },
+        "seen": [
+          {
+            "by": "Joy-IT",
+            "url": "https://sensorkit.joy-it.net/en/sensors/ky-018",
+            "seen": "A black board from above: S and - at the outer pins, nothing at the third"
+          },
+          {
+            "by": "ProtoSupplies",
+            "url": "https://protosupplies.com/product/photoresistor-light-sensor-module/",
+            "seen": "A black board from above: the same"
+          },
+          {
+            "by": "arduinomodules.info",
+            "url": "https://arduinomodules.info/ky-018-photoresistor-module/",
+            "seen": "A black board from above: the same"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 3,
+    "board": {
+      "across": 15,
+      "deep": 20,
+      "colour": "black",
+      "header": "upright",
+      "print": [
+        { "draw": "frame", "x": 2.6, "y": 12, "across": 2, "deep": 2.9 }
+      ],
+      "holds": [
+        { "shape": "ldr", "x": 7.5, "y": 5, "across": 5.1, "high": 6 },
+        { "shape": "smd", "x": 2.6, "y": 12, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "S", "type": "output", "drive": "supply", "labels": ["S"], "also": ["OUT", "AO", "SIG"], "needs": "analog" },
+    { "name": "VCC", "type": "supply", "labels": ["no label"], "also": ["+", "V", "+V"] },
+    { "name": "-", "type": "ground", "labels": ["-"], "also": ["GND"] }
+  ],
+  "limits": { "supplyVolts": { "min": 3.3, "max": 5 } },
+  "source": {
+    "title": "KY-018",
+    "document": "Joy-IT's page on the board it makes",
+    "revision": "web page, read 29 December 2026",
+    "url": "https://sensorkit.joy-it.net/en/sensors/ky-018",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "S = signal out, - = ground, and the one pin with no label = supply: every page that says what it is agrees (both readings). Which way its value goes in more light is not the same in all pages, nor within that of ProtoSupplies, which says that supply and ground can be swapped to turn it round. So nothing is said of it",
+    "needsReference": "S gives a changing voltage (both readings)",
+    "alsoReference": "Other boards of this kind print OUT, + or V, and GND, and schematics may too",
+    "limitsReference": "3.3 to 5 V (Joy-IT, ProtoSupplies, arduinomodules.info). S is the middle of the photoresistor and a 10K between supply and ground (all three), so on a 3.3 V board, power it from 3.3 V",
+    "packageReference": "ProtoSupplies gives 20 x 16 mm, Joy-IT and arduinomodules.info 21 x 15 mm. The parts on it and their heights are estimated. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-29",
+      "method": "Read once: every label on the photos of the three publishers, what the pin without one is, and the supply in their text."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-29",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. S and -, with nothing at the third pin, were the same on all three. The pages do not agree on which way its value goes in the light."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-29",
+      "method": "Read a third time by another AI model that had not seen the other readings. S and -, with nothing at the third pin, were the same on all three publishers."
+    }
+  ]
+}

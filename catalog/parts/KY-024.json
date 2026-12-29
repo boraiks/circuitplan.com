@@ -1,0 +1,101 @@
+{
+  "id": "KY-024",
+  "kind": "ic",
+  "description": "Magnet sensor module with a hall sensor, 4 pins (KY-024)",
+  "manufacturer": "several makers",
+  "partNumber": "Hall sensor",
+  "printedAs": ["KY-024", "KY-024 module", "Linear hall module"],
+  "note": "With no magnet near, AO is about half the supply.",
+  "family": "module",
+  "module": {
+    "does": "Tells how near a magnet is.",
+    "words": "magnet magnetic field hall linear 49e ky-024",
+    "connect": [["AO", "DO"], ["DO"], ["AO"]],
+    "facts": "seller-guide",
+    "sets": [
+      {
+        "id": "ao-g-plus-do",
+        "labels": { "AO": "AO", "G": "G", "+": "+", "DO": "DO" },
+        "seen": [
+          {
+            "by": "Joy-IT",
+            "url": "https://sensorkit.joy-it.net/en/sensors/ky-024",
+            "seen": "A black board from above: AO, G, + and DO, all four clear"
+          },
+          {
+            "by": "ProtoSupplies",
+            "url": "https://protosupplies.com/product/linear-hall-effect-sensor-module/",
+            "seen": "A red board from above: the same four labels clear"
+          },
+          {
+            "by": "QuartzComponents",
+            "url": "https://quartzcomponents.com/products/ky-024-linear-magnetic-hall-module",
+            "seen": "Two red boards from above: the same four labels clear on both"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 4,
+    "board": {
+      "across": 15,
+      "deep": 36,
+      "colour": "red",
+      "header": "upright",
+      "holes": [
+        { "x": 7.5, "y": 26.4, "across": 3, "ring": "metal" }
+      ],
+      "print": [
+        { "draw": "frame", "x": 3.4, "y": 18.6, "across": 5.6, "deep": 10.3 }
+      ],
+      "holds": [
+        { "shape": "transistor", "x": 7.5, "y": 4.4, "across": 4.4, "high": 8 },
+        { "shape": "trimmer", "x": 3.4, "y": 18.6, "across": 4.8, "deep": 9.5, "high": 10, "tone": "blue", "dial": "brass", "screw": true },
+        { "shape": "chip", "x": 11.4, "y": 19.4, "across": 4.9, "deep": 3.9, "high": 1.6, "legs": 8, "text": "LM393" },
+        { "shape": "smd", "x": 9.4, "y": 14.6, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 11.4, "y": 14.6, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 13.4, "y": 14.6, "across": 1.25, "deep": 2, "high": 0.8, "tone": "tan" },
+        { "shape": "smd", "x": 2.4, "y": 26.6, "across": 1.25, "deep": 2, "high": 0.8, "tone": "amber" },
+        { "shape": "smd", "x": 12.6, "y": 26.6, "across": 1.25, "deep": 2, "high": 0.8, "tone": "amber" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "AO", "type": "output", "drive": "supply", "labels": ["AO"], "also": ["A0", "AOUT"], "needs": "analog" },
+    { "name": "G", "type": "ground", "labels": ["G"], "also": ["GND"] },
+    { "name": "+", "type": "supply", "labels": ["+"], "also": ["VCC"] },
+    { "name": "DO", "type": "output", "drive": "supply", "labels": ["DO"], "also": ["D0", "DOUT"], "needs": "digital-in" }
+  ],
+  "limits": { "supplyVolts": { "min": 3.3, "max": 5 } },
+  "source": {
+    "revision": "web page, read 29 December 2026",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "alsoReference": "On most boards the letter O and the digit 0 look the same, so A0 is AO and D0 is DO. Schematics may print GND and VCC for G and +",
+    "title": "Linear Hall Effect Sensor Module",
+    "document": "ProtoSupplies' page on the board it sells",
+    "url": "https://protosupplies.com/product/linear-hall-effect-sensor-module/",
+    "pinoutReference": "AO = analog output, G = ground, + = supply, DO = digital output (both readings). Boards of this shape with other sensors print the same four labels, so the sensor on it tells which it is",
+    "needsReference": "AO is an analog output and DO a digital one (both readings). Each says by itself that there is a magnet",
+    "limitsReference": "3.3 to 5 V (ProtoSupplies), 2.7 to 6.5 V (QuartzComponents, arduinomodules.info). Joy-IT names 5 V and wires it to 3.3 V too. With no magnet AO is at about half the supply (Joy-IT, ProtoSupplies, arduinomodules.info). DO is held up to the supply by 10K (ProtoSupplies), so on a 3.3 V board, power it from 3.3 V",
+    "packageReference": "ProtoSupplies and QuartzComponents give 36 x 15 mm. The parts on it are placed as on the boards of the same kind, their heights by eye. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-29",
+      "method": "Read once: every label on the photos of the three publishers, and the supply and the outputs in their text and in that of arduinomodules.info."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-29",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. AO, G, + and DO were the same on all three publishers."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-29",
+      "method": "Read a third time by another AI model that had not seen the other readings. AO, G, + and DO were the same on ProtoSupplies and Joy-IT. All pages allow 3.3 to 5 V."
+    }
+  ]
+}

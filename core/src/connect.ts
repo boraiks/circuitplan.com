@@ -98,7 +98,7 @@ export interface ConnectReason {
   text: string;
 }
 export type ConnectCode =
-  | 'NO_BOARD' | 'UNKNOWN_PART' | 'NOT_A_MODULE' | 'OTHER_LABELS' | 'NO_PIN' | 'NO_PIN_FOR_ALL' | 'NO_SUPPLY' | 'TOO_MANY_VOLTS'
+  | 'NO_BOARD' | 'UNKNOWN_PART' | 'NOT_A_MODULE' | 'OTHER_LABELS' | 'NO_PIN' | 'NO_PIN_FOR_ALL' | 'LEFT_FREE' | 'NO_SUPPLY' | 'TOO_MANY_VOLTS'
   | 'NOT_YET' | 'DATA_VOLTS' | 'SERVO_PWM' | 'NO_ROOM' | 'NO_DRIVER' | 'SAME_ADDRESS' | 'PIN_REFUSED' | 'CIRCUIT';
 export interface ConnectProblem {
   code: ConnectCode;
@@ -169,6 +169,8 @@ const RANK: Record<Signal['need'], number> = { sda: 0, scl: 0, analog: 1, pwm: 2
 const isSpi = (need: Signal['need']): boolean => need === 'sck' || need === 'mosi' || need === 'miso';
 const rankOf = (s: Signal): number => (s.pin.prefers === 'interrupt' ? 4 : RANK[s.need]);
 const byRank = (a: Signal, b: Signal): number => rankOf(a) - rankOf(b);
+// What a module sends back as high as its own supply, or no guide says how high, with no divider known for it.
+const tooHigh = ({ pin: p }: Signal): boolean => !!p.i2c || (p.type !== 'input' && (p.drive === 'unsaid' || (p.drive === 'supply' && !p.divider)));
 const hasKey = (set: readonly Signal[], { key }: Signal): boolean => set.some((s) => s.key === key);
 
 // Whether a pin of the board can do what a signal needs.
@@ -390,9 +392,7 @@ class Search {
     const order = [...new Set([...(feed !== undefined ? [feed] : []), ...all])].filter((v) => all.includes(v) && takes(v));
     if (!order.length) return { problem: noSupply(ref, range ?? { min: feed, max: feed ?? 0 }) };
     const shares = wired.some((s) => s.need === 'sda');
-    // What it sends back at more than the pins take, with no divider known for it.
-    const tooMuch = ({ pin: p }: Signal) => !!p.i2c || (p.type !== 'input' && (p.drive === 'unsaid' || (p.drive === 'supply' && !p.divider)));
-    const safe = order.filter((v) => this.most === undefined || v <= this.most || !wired.some(tooMuch));
+    const safe = order.filter((v) => this.most === undefined || v <= this.most || !wired.some(tooHigh));
     if (!safe.length) return { problem: { code: 'TOO_MANY_VOLTS', refs: [ref], message: `${ref} needs ${said(order[0])} V, and what it sends back may be too much for this board.` } };
     const kept = this.fresh ? undefined : this.ask.kept?.volts[ref];
     const pick = shares && bus !== undefined ? safe.find((v) => v === bus) : safe.find((v) => v === kept) ?? safe[0];
@@ -411,15 +411,25 @@ class Search {
     return kept !== undefined && fits(kept) ? kept : BATTERIES.find(fits) ?? (fits(OWN_FIVE) ? OWN_FIVE : undefined);
   }
 
+  // Whether it runs from a voltage of the board that its signal pins take too.
+  canRunLow(item: Item): boolean {
+    const main = this.boardSupply(item);
+    const range = main && (main.takes ?? item.own.limits?.supplyVolts);
+    return !range || this.most === undefined || this.volts().some((v) => v <= this.most! && within(v, range));
+  }
+
   // Which sets of signals to try for a part, the fullest first. Those of every kind of board it comes as: which
   // one it is may only be said later, and nothing else moves then.
   sets(item: Item): Signal[][] {
     const all = this.signalsOf(item);
     const units = unitsOf(item.whole);
     const of = (names: string[]) => all.filter((s) => names.includes(s.pin.name)).sort(byRank);
-    const sets = (item.whole.module!.connect ?? []).map(of);
+    const every = (item.whole.module!.connect ?? []).map(of);
+    // On a board that takes less than the module runs from, the sets without what is too high for it, if there are any.
+    const low = this.canRunLow(item) ? every : every.filter((set) => !set.some(tooHigh));
+    const sets = low.length ? low : every;
     // An optional signal the student gave a pin.
-    const more = all.filter((s) => this.choices.has(s.key));
+    const more = all.filter((s) => this.choices.has(s.key) && (sets === every || !tooHigh(s)));
     const full = sets.map((set) => [...set, ...more.filter((s) => !set.includes(s))].sort(byRank));
     if (!units.length) return full;
     // A driver for all its motors, or for the first alone. Pins are kept for one that may come later, but not
@@ -553,6 +563,9 @@ class Search {
     if (item.asks || isDriver(item.whole)) return;
     const gone = all.filter((s) => !hasKey(got, s) && item.own.pins.some((p) => p.name === s.pin.name));
     if (gone.length) this.say('NO_PIN_FOR_ALL', [item.ref], `No pin is left for ${item.ref} ${few(gone.map((s) => labelOn(item.own, s.pin.name, item.labels)))}. The rest works without.`);
+    // And those that are too high for this board (sets).
+    const high = this.signalsOf(item).filter((s) => item.whole.module!.connect![0].includes(s.pin.name) && !hasKey(all, s));
+    if (high.length) this.say('LEFT_FREE', [item.ref], `Leave ${few(high.map((s) => labelOn(item.own, s.pin.name, item.labels)))} on ${item.ref} free, as its ${said(this.keep.volts[item.ref])} V is too much for this board.`);
   }
   // A signal that has no wire yet, though its pin is kept for it.
   idle(item: Item, s: Signal): boolean {

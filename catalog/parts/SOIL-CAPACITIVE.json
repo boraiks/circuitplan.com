@@ -1,0 +1,152 @@
+{
+  "id": "SOIL-CAPACITIVE",
+  "kind": "ic",
+  "description": "Capacitive soil moisture sensor with a 3-wire cable",
+  "manufacturer": "several makers",
+  "partNumber": "Soil sensor",
+  "printedAs": ["Capacitive soil moisture sensor", "HW-390"],
+  "note": "Keep the chips at its wide end dry.",
+  "family": "module",
+  "module": {
+    "does": "Tells how wet the soil is.",
+    "words": "soil moisture plant pot garden water watering capacitive wet dry",
+    "tell": ["Its cable goes into the white socket on it."],
+    "connect": [["AUOT"]],
+    "facts": "seller-guide",
+    "wires": "labels",
+    "sets": [
+      {
+        "id": "gnd-vcc-auot",
+        "labels": { "GND": "GND", "VCC": "VCC", "AUOT": "AUOT" },
+        "seen": [
+          {
+            "by": "SunFounder",
+            "url": "https://docs.sunfounder.com/projects/umsk/en/latest/01_components_basic/02-component_soil.html",
+            "seen": "A black board marked v1.2, from above: GND, VCC and AUOT, all three clear at its white socket. The text says AUOT too"
+          },
+          {
+            "by": "ProtoSupplies",
+            "url": "https://protosupplies.com/product/capacitive-soil-moisture-sensor-module/",
+            "seen": "A black board marked v2.0 and HW-390, close up: the same three labels clear"
+          },
+          {
+            "by": "Last Minute Engineers",
+            "url": "https://lastminuteengineers.com/capacitive-soil-moisture-sensor-arduino/",
+            "seen": "A black board marked v2.0 and HW-390, the front: the same three labels clear"
+          }
+        ]
+      },
+      {
+        "id": "gnd-vcc-aout",
+        "labels": { "GND": "GND", "VCC": "VCC", "AUOT": "AOUT" },
+        "seen": [
+          {
+            "by": "Envistia",
+            "url": "https://envistiamall.com/products/capacitive-soil-moisture-sensor-analog-0-3v-output-v1-2-for-arduino-with-cable",
+            "seen": "A black board marked v1.2, two photos: GND, VCC and AOUT, all three clear"
+          },
+          {
+            "by": "ShillehTek",
+            "url": "https://shillehtek.com/products/capacitive-soil-moisture-sensor-v1-2",
+            "seen": "A black board marked v1.2: the same three labels clear"
+          }
+        ],
+        "board": {
+          "across": 23,
+          "deep": 98,
+          "colour": "black",
+          "outline": [[0, 98], [0, 10], [9, 0], [14, 0], [23, 10], [23, 98]],
+          "header": "none",
+          "wires": { "x": 11.5, "y": 94, "high": 4 },
+          "print": [
+            { "draw": "coil", "x": 11.5, "y": 39, "across": 16, "deep": 58, "count": 2 },
+            { "draw": "pads", "x": 11.5, "y": 94, "across": 7.08, "deep": 2, "count": 3 },
+            { "draw": "text", "text": "Capacitive Soil", "x": 11.5, "y": 36, "size": 1.6 },
+            { "draw": "text", "text": "Moisture Sensor", "x": 11.5, "y": 39.6, "size": 1.6 },
+            { "draw": "text", "text": "GND", "x": 8.2, "y": 87, "size": 1.1 },
+            { "draw": "text", "text": "VCC", "x": 11.5, "y": 87, "size": 1.1 },
+            { "draw": "text", "text": "AOUT", "x": 15, "y": 87, "size": 1.1 }
+          ],
+          "holds": [
+            { "shape": "box", "x": 11.5, "y": 94, "across": 9.9, "deep": 4.6, "high": 4.5, "tone": "white" },
+            { "shape": "chip", "x": 11.5, "y": 78, "across": 4.9, "deep": 3.9, "high": 1.6, "legs": 8, "text": "555" },
+            { "shape": "chip", "x": 5.4, "y": 85, "across": 2.9, "deep": 1.6, "high": 1.1, "legs": 3 },
+            { "shape": "smd", "x": 5.4, "y": 78, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+            { "shape": "smd", "x": 17.6, "y": 78, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+            { "shape": "smd", "x": 17.6, "y": 81.6, "across": 1.25, "deep": 2, "high": 0.8, "tone": "tan" },
+            { "shape": "smd", "x": 5.4, "y": 74.4, "across": 1.25, "deep": 2, "high": 0.8, "tone": "tan" },
+            { "shape": "smd", "x": 17.6, "y": 74.4, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+            { "shape": "smd", "x": 17.6, "y": 85.4, "across": 1.25, "deep": 2, "high": 0.8, "tone": "tan" }
+          ]
+        }
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 3,
+    "board": {
+      "across": 23,
+      "deep": 98,
+      "colour": "black",
+      "outline": [[0, 98], [0, 10], [9, 0], [14, 0], [23, 10], [23, 98]],
+      "header": "none",
+      "wires": { "x": 11.5, "y": 94, "high": 4 },
+      "print": [
+        { "draw": "coil", "x": 11.5, "y": 39, "across": 16, "deep": 58, "count": 2 },
+        { "draw": "pads", "x": 11.5, "y": 94, "across": 7.08, "deep": 2, "count": 3 },
+        { "draw": "text", "text": "Capacitive Soil", "x": 11.5, "y": 36, "size": 1.6 },
+        { "draw": "text", "text": "Moisture Sensor", "x": 11.5, "y": 39.6, "size": 1.6 },
+        { "draw": "text", "text": "GND", "x": 8.2, "y": 87, "size": 1.1 },
+        { "draw": "text", "text": "VCC", "x": 11.5, "y": 87, "size": 1.1 },
+        { "draw": "text", "text": "AUOT", "x": 15, "y": 87, "size": 1.1 }
+      ],
+      "holds": [
+        { "shape": "box", "x": 11.5, "y": 94, "across": 9.9, "deep": 4.6, "high": 4.5, "tone": "white" },
+        { "shape": "chip", "x": 11.5, "y": 78, "across": 4.9, "deep": 3.9, "high": 1.6, "legs": 8, "text": "555" },
+        { "shape": "chip", "x": 5.4, "y": 85, "across": 2.9, "deep": 1.6, "high": 1.1, "legs": 3 },
+        { "shape": "smd", "x": 5.4, "y": 78, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 17.6, "y": 78, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 17.6, "y": 81.6, "across": 1.25, "deep": 2, "high": 0.8, "tone": "tan" },
+        { "shape": "smd", "x": 5.4, "y": 74.4, "across": 1.25, "deep": 2, "high": 0.8, "tone": "tan" },
+        { "shape": "smd", "x": 17.6, "y": 74.4, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 17.6, "y": 85.4, "across": 1.25, "deep": 2, "high": 0.8, "tone": "tan" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "GND", "type": "ground", "end": "female", "labels": ["GND"] },
+    { "name": "VCC", "type": "supply", "end": "female", "labels": ["VCC"] },
+    { "name": "AUOT", "type": "output", "drive": "supply", "end": "female", "labels": ["AUOT", "AOUT"], "also": ["AO", "OUT"], "needs": "analog" }
+  ],
+  "limits": { "supplyVolts": { "min": 3.3, "max": 5.5 } },
+  "source": {
+    "title": "Capacitive Soil Moisture Sensor Module",
+    "document": "ProtoSupplies' page on the board it sells",
+    "revision": "web page, read 29 December 2026",
+    "url": "https://protosupplies.com/product/capacitive-soil-moisture-sensor-module/",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "GND = ground, VCC = supply, AUOT or AOUT = analog output (both readings). AUOT is what many boards print, a slip for AOUT. It has a white socket and comes with a cable of its own, whose other end is a black plug with a hole for each wire (Envistia, ProtoSupplies). The fork with a small board of 4 pins is another module",
+    "needsReference": "It has one output, which gives a changing voltage (both readings)",
+    "alsoReference": "Schematics may print AO or OUT for it",
+    "limitsReference": "3.3 to 5.5 V (Envistia, ProtoSupplies, SunFounder, Last Minute Engineers). Its output is at 3 V at the most in four pages, but can reach the supply by Core Electronics, so it is listed as going by the supply: on a 3.3 V board, power it from 3.3 V. Wetter soil gives less in three pages and more in Envistia, so nothing is said of it. Some copies have a chip that may not work well on 3.3 V (atomic14, first reading alone). The chips at its end have to stay dry (ProtoSupplies)",
+    "packageReference": "ProtoSupplies gives 98 x 23 mm, Envistia about 99 x 23 mm. The parts on it by its photos, their heights by eye. The colours of its cable differ between makers, so go by the labels. Only the end of the cable is drawn"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-29",
+      "method": "Read once: every label on the photos of Envistia and ShillehTek, and the supply and the output in the text of the guides. The photos of the other three had been read twice on 24 December 2026."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-29",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. GND, VCC and AOUT were the same on Envistia and ShillehTek, and GND, VCC and AUOT on ProtoSupplies and SunFounder."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-29",
+      "method": "Read a third time by another AI model that had not seen the other readings. GND, VCC and AUOT were the same on ProtoSupplies, SunFounder and Core Electronics, and AOUT was on ShillehTek. The pages do not agree on how high its output goes, so it is taken to go by the supply."
+    }
+  ]
+}

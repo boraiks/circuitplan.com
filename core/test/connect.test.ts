@@ -142,8 +142,10 @@ test('every module and robotics part on every board, with every set of labels', 
         holds(ask, r, what);
         assert.deepEqual(r.questions.filter((q) => !('optional' in q)), [], what);
         if (isWired(r)) builds(r, what);
-        assert.equal(isWired(r), !r.problems.length, what);
-        return r.problems.length ? WORDS[r.problems[0].code] ?? r.problems[0].code : 'connected';
+        // One output that is left free is no reason not to wire the rest.
+        const free = r.problems.every((p) => p.code === 'LEFT_FREE');
+        assert.equal(isWired(r), free, what);
+        return !free ? WORDS[r.problems[0].code] ?? r.problems[0].code : 'connected';
       });
       assert.equal(new Set(ends).size, 1, `${board} ${id}: ${ends.join()}`);
       count.set(ends[0], (count.get(ends[0]) ?? 0) + 1);
@@ -152,7 +154,7 @@ test('every module and robotics part on every board, with every set of labels', 
     table.push(`${id.padEnd(16)}${row.map((x) => x.padEnd(17)).join('')}`);
   }
   for (const line of table) t.diagnostic(line);
-  assert.deepEqual(Object.fromEntries(count), { connected: 159, 'needs a driver': 10, 'no 5 V pin': 7, 'too many volts': 4 });
+  assert.deepEqual(Object.fromEntries(count), { connected: 215, 'needs a driver': 10, 'no 5 V pin': 9, 'too many volts': 6 });
 });
 
 test('the voltage each gets: what it takes, and never more on a pin of the board than that takes', () => {
@@ -179,7 +181,7 @@ test('a board is said to have no steady 5 V pin only where none of its pins is s
       }
     }
   }
-  assert.equal(refused, 7);
+  assert.equal(refused, 9);
   // It has a VIN, which USB feeds, but no guide gives that a voltage.
   assert.equal(catalog.entry('ESP32-DEVKIT-V1')!.pins.find((p) => p.name === 'VIN')!.volts, undefined);
 });
@@ -279,7 +281,7 @@ test('one micro servo runs from the 5 V pin where two sources let it, or from a 
   // Beside one or two sensors, or one relay. A module no guide gives a current for counts as 30 mA, and all of them
   // together stay under 90.
   for (const beside of [['RELAY-MODULE'], ['HC-SR04'], ['LCD1602-I2C'], ['HC-SR04', 'DHT11'], ['OLED-SSD1306', 'HC-SR501'], ['HC-06', 'HC-SR04'], ['HC-SR04', 'WS2812-STRIP'], ['HC-SR04', 'DHT11', 'RC522']]) assert.equal(at(go('ARDUINO-UNO', 'SG90', ...beside), 'M1.VCC'), '5V', beside.join());
-  for (const beside of [['HC-SR04', 'DHT11', 'KY-026'], ['RELAY-MODULE', 'HC-SR04'], ['TM1637', 'DHT11'], ['MQ-2'].filter((x) => MODULES.includes(x)), ['RELAY-MODULE', 'HC-05', 'LCD1602-I2C', 'HC-SR04', 'RGB-LED', 'IR-RECEIVER', 'KY-037']]) if (beside.length) assert.equal(at(go('ARDUINO-UNO', 'SG90', ...beside), 'M1.VCC'), 'BT1.+', beside.join());
+  for (const beside of [['HC-SR04', 'DHT11', 'KY-026'], ['RELAY-MODULE', 'HC-SR04'], ['TM1637', 'DHT11'], ['MQ-2'], ['RELAY-MODULE', 'HC-05', 'LCD1602-I2C', 'HC-SR04', 'RGB-LED', 'IR-RECEIVER', 'KY-037']]) assert.equal(at(go('ARDUINO-UNO', 'SG90', ...beside), 'M1.VCC'), 'BT1.+', beside.join());
   // One that is on a battery stays there, also once it is the only one again.
   const two = connect(answered('ARDUINO-UNO', 'SG90', 'SG90'), catalog);
   const left = connect({ ...ask, kept: two.kept }, catalog);

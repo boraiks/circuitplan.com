@@ -81,6 +81,19 @@ export function buildDevice(
   return new THREE.Group().add(board);
 }
 
+// The body of a TO-92 part, seen from above: round at the back, flat towards row j. Its height is along z until it is
+// turned to stand.
+export const TO92 = { r: 0.98, flat: 0.42, high: 1.95 };
+export function to92Body(): THREE.BufferGeometry {
+  const { r, flat, high } = TO92;
+  const outline = new THREE.Shape();
+  const edge = Math.sqrt(r * r - flat * flat);
+  outline.moveTo(-edge, -flat);
+  outline.lineTo(edge, -flat);
+  outline.absarc(0, 0, r, -Math.asin(flat / r), Math.PI + Math.asin(flat / r), false);
+  return toCreasedNormals(new THREE.ExtrudeGeometry(outline, { depth: high, bevelEnabled: false, curveSegments: 64 }), 0.5);
+}
+
 function drawDevice(
   kit: ModelKit,
   device: Device,
@@ -110,20 +123,12 @@ function drawDevice(
 
   switch (device.pack) {
     case 'TO-92': {
-      // Seen from above: round at the back, flat towards row j.
-      const outline = new THREE.Shape();
-      const r = 0.98;
-      const flat = 0.42;
-      const edge = Math.sqrt(r * r - flat * flat);
-      outline.moveTo(-edge, -flat);
-      outline.lineTo(edge, -flat);
-      outline.absarc(0, 0, r, -Math.asin(flat / r), Math.PI + Math.asin(flat / r), false);
-      const body = add(new THREE.Mesh(kit.track(toCreasedNormals(new THREE.ExtrudeGeometry(outline, { depth: 1.95, bevelEnabled: false, curveSegments: 64 }), 0.5)), dark));
+      const body = add(new THREE.Mesh(kit.track(to92Body()), dark));
       // The shape's y points away from row j once it lies flat.
       body.rotation.x = -Math.PI / 2;
       body.position.set(x, 1.55, z);
       const label = kit.printedLabel(device.marking, 1.6, 0.8, '#c9ccd0', materials);
-      label.position.set(x, 2.6, z + flat + 0.01);
+      label.position.set(x, 2.6, z + TO92.flat + 0.01);
       g.add(label);
       device.legs.forEach((l, i) => {
         const near = x + (i - 1) * 0.5;

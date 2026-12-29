@@ -1,0 +1,94 @@
+{
+  "id": "KY-010",
+  "kind": "ic",
+  "description": "Light barrier sensor module with a gap (KY-010)",
+  "manufacturer": "several makers",
+  "partNumber": "Photo interrupter",
+  "printedAs": ["KY-010", "KY-010 module"],
+  "note": "Put a piece of card in the gap to test it.",
+  "family": "module",
+  "module": {
+    "does": "Tells when something is in its gap.",
+    "words": "light barrier light block gate beam slot gap optical ky-010",
+    "tell": ["The pin with no label is the supply."],
+    "connect": [["S"]],
+    "facts": "board-maker",
+    "others": true,
+    "look": "Look on both sides.",
+    "blank": true,
+    "sets": [
+      {
+        "id": "s-blank-minus",
+        "labels": { "S": "S", "VCC": "no label", "-": "-" },
+        "seen": [
+          {
+            "by": "Joy-IT",
+            "url": "https://sensorkit.joy-it.net/en/sensors/ky-010",
+            "seen": "A black board from above: S and - at the outer pins, nothing at the third"
+          },
+          {
+            "by": "ProtoSupplies",
+            "url": "https://protosupplies.com/product/light-block-sensor-module/",
+            "seen": "A black board from above: the same"
+          },
+          {
+            "by": "The Geek Pub",
+            "url": "https://www.thegeekpub.com/wiki/sensor-wiki-ky-010-light-barrier-module/",
+            "seen": "A black board: nothing at the pins on its face, and on the underside S and - at the outer pins, nothing at the third"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 3,
+    "board": {
+      "across": 15,
+      "deep": 18.5,
+      "colour": "black",
+      "header": "upright",
+      "print": [
+        { "draw": "frame", "x": 7.5, "y": 11.6, "across": 6, "deep": 1.8 }
+      ],
+      "holds": [
+        { "shape": "fork", "x": 7.5, "y": 5.2, "across": 12, "deep": 6.2, "high": 10 }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "S", "type": "output", "drive": "supply", "labels": ["S"], "also": ["OUT", "SIG"], "needs": "digital-in" },
+    { "name": "VCC", "type": "supply", "labels": ["no label"], "also": ["+", "V", "+V"] },
+    { "name": "-", "type": "ground", "labels": ["-"], "also": ["GND"] }
+  ],
+  "limits": { "supplyVolts": { "min": 3.3, "max": 5 } },
+  "source": {
+    "title": "KY-010",
+    "document": "Joy-IT's page on the board it makes",
+    "revision": "web page, read 29 December 2026",
+    "url": "https://sensorkit.joy-it.net/en/sensors/ky-010",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "S = signal out, - = ground, and the one pin with no label = supply: every page that says what it is agrees (both readings). On some boards the labels are on the underside alone (The Geek Pub), and one photo shows none on its face (arduinomodules.info)",
+    "needsReference": "S is a digital output (both readings)",
+    "alsoReference": "Other boards of this kind print OUT, + or V, and GND, and schematics may too",
+    "limitsReference": "3.3 to 5 V (Joy-IT, ProtoSupplies, The Geek Pub). A 10K on the board holds S up to the supply (The Geek Pub), so on a 3.3 V board, power it from 3.3 V. S is high while the light is blocked (ProtoSupplies, The Geek Pub), but the words of Joy-IT can be read the other way, so it is not said. The resistor of its lamp is 330 ohm in one page and 33 in another, so no current is given",
+    "packageReference": "The Geek Pub gives 18.5 x 15 mm, ProtoSupplies 19 x 16 mm. The sensor on it and its height are estimated. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-29",
+      "method": "Read once: every label on the photos of the three publishers, what the pin without one is, and the supply in their text."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-29",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. S and -, with nothing at the third pin, were the same on all three, on the underside alone at The Geek Pub."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-29",
+      "method": "Read a third time by another AI model that had not seen the other readings. S and -, with nothing at the third pin, were the same on Joy-IT and ProtoSupplies. It found no labels in the photos of The Geek Pub, whose drawing names the same three."
+    }
+  ]
+}

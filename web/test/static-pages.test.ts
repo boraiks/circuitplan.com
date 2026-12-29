@@ -42,10 +42,10 @@ test('every part and every example has a page of its own, at an address no other
   for (const p of paths) assert.match(p, /^((parts|examples)(\/[a-z0-9]+(-[a-z0-9]+)*)?|schematic-checker|connect)$/, p);
   assert.ok(paths.includes('schematic-checker'));
   // A part that waits for its second reading has none, and is named on no page.
-  assert.deepEqual(usable.awaitingReview(), ['MQ-2', 'SOIL-MOISTURE']);
-  for (const id of ['ky-026', 'dht11', 'ds3231', 'lcd1602-i2c', 'line-sensor', 'mpu-6050', 'oled-ssd1306', 'tm1637', 'ttp223']) assert.ok(paths.includes(`parts/${id}`), id);
-  for (const id of ['mq-2', 'soil-moisture']) assert.ok(!paths.includes(`parts/${id}`) && !sitemap.includes(id), id);
-  for (const p of pages) assert.doesNotMatch(p.html, /\bMQ-2\b|soil moisture/i, p.path);
+  assert.deepEqual(usable.awaitingReview(), ['SOIL-MOISTURE']);
+  for (const id of ['ky-026', 'dht11', 'ds3231', 'lcd1602-i2c', 'line-sensor', 'mpu-6050', 'oled-ssd1306', 'tm1637', 'ttp223', 'mq-2', 'soil-capacitive', 'ds18b20', 'ky-004']) assert.ok(paths.includes(`parts/${id}`), id);
+  assert.ok(!paths.includes('parts/soil-moisture') && !sitemap.includes('soil-moisture'));
+  for (const p of pages) assert.doesNotMatch(p.html, /YL-69|HL-69/i, p.path);
 });
 
 test('the schematic checker page links each circuit with a mistake, as a circuit someone shared', async () => {

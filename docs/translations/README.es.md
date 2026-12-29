@@ -47,7 +47,7 @@ comparas cada componente con tu foto.
 
 - **466 componentes.** Los pines de cada uno salen de la hoja de datos del fabricante y se revisaron al menos
   dos veces. La lista está en [`catalog/`](../../catalog/).
-- **36 módulos** de kits de inicio y de robótica, como el HC-SR04, un servo y un driver de motores. Sus pines se
+- **48 módulos** de kits de inicio y de robótica, como el HC-SR04, un servo y un driver de motores. Sus pines se
   identifican por las etiquetas de tu propia placa; los cables de un servo, por sus colores.
 - **[Connect](https://circuitplan.com/#/connect).** ¿No tienes esquema? Elige tu placa y tus módulos y mira dónde va cada cable. Sin IA. Después lo armas en
   la protoboard.

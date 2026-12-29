@@ -70,6 +70,8 @@ const PARTS: Record<string, { pins: string; by: string[][]; asks?: string[]; rea
   // Not of a robot, but with screw terminals, or wires of its own.
   'RELAY-MODULE': { pins: 'NO terminal, COM terminal, NC terminal, IN input, GND ground, VCC supply', by: [['QuartzComponents', 'ProtoSupplies']], asks: ['IN GND VCC NO COM NC'], read: '2026-12-25' },
   'WS2812-STRIP': { pins: '+5V supply, DIN input, GND ground', by: [['Last Minute Engineers', 'QuartzComponents', 'Adafruit', 'ProtoSupplies', 'ShillehTek']], asks: ['+5V DIN GND'], read: '2026-12-25' },
+  // It has a socket, and the cable that goes with it.
+  'SOIL-CAPACITIVE': { pins: 'GND ground, VCC supply, AUOT output', by: [['SunFounder', 'ProtoSupplies', 'Last Minute Engineers'], ['Envistia', 'ShillehTek']], asks: ['GND VCC AUOT', 'GND VCC AOUT'], read: '2026-12-29' },
 };
 test('the robotics parts: what is at each pin, who showed it, and what the student is asked', () => {
   assert.deepEqual(robots.map((e) => e.id).sort(), Object.keys(PARTS).sort());
@@ -78,7 +80,7 @@ test('the robotics parts: what is at each pin, who showed it, and what the stude
     assert.equal(e.pins.filter((p) => p.end !== 'socket').map((p) => `${labelOn(e, p.name, e.module!.sets[0].id)} ${p.type}`).join(', '), is.pins, id);
     assert.deepEqual(e.module!.sets.map((s) => s.seen.map((x) => x.by)), is.by, id);
     assert.deepEqual(setsOf(e).map((s) => s.labels), is.asks ?? [], id);
-    assert.deepEqual(e.reviews.map((r) => r.date), [is.read ?? '2026-12-24', '2026-12-25'], id);
+    assert.deepEqual(e.reviews.map((r) => r.date), is.read === '2026-12-29' ? [is.read, is.read, is.read] : [is.read ?? '2026-12-24', '2026-12-25'], id);
   }
 });
 
@@ -115,7 +117,7 @@ test('every line of theirs is one short sentence', () => {
 // --- the circuits ---
 
 test('every circuit with one is laid out and passes the second check, with jumper wires and flat ones', () => {
-  assert.deepEqual(used, ['led-strip-arduino', 'motors-l298n-arduino', 'motors-l9110s-arduino', 'relay-arduino', 'robot-car-arduino', 'servo-arduino', 'servos-pca9685-arduino', 'stepper-arduino']);
+  assert.deepEqual(used, ['led-strip-arduino', 'motors-l298n-arduino', 'motors-l9110s-arduino', 'relay-arduino', 'robot-car-arduino', 'servo-arduino', 'servos-pca9685-arduino', 'soil-capacitive-arduino', 'soil-capacitive-pico', 'stepper-arduino']);
   for (const c of [...used.map(loadFixture), fourAA]) {
     assert.deepEqual([issues(c), stillToDo(c, catalog)], [[], []], c.title);
     for (const wires of ['jumper', 'flat'] as const) assert.deepEqual(verifyPlacement(c, catalog, placeCircuit(c, catalog, undefined, { wires })), [], `${c.title}, ${wires}`);

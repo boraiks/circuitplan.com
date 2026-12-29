@@ -18,7 +18,7 @@ test('NE555P matches TI SLFS022K Table 4-1', () => {
 });
 
 // Entered with one reading each, and not in the app until there is a second one.
-const WAITING = ['MQ-2', 'SOIL-MOISTURE'];
+const WAITING = ['SOIL-MOISTURE'];
 
 test('every part in the catalog but those waiting has been read twice and is usable in production', () => {
   const production = createCatalog(entries, { minReviews: 2 });

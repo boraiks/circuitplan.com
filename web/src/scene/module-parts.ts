@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { canTop, CHIP_PRINT, GOLD, windingAntenna } from './board-look.ts';
+import { TO92, to92Body } from './device.ts';
 import type { ModelKit } from './kit.ts';
 import { wire } from './metal.ts';
 
@@ -209,6 +210,25 @@ export function standingLed(bench: Bench, r: number, h: number, tone: string): v
     add(same(`post ${r}`, () => new THREE.BoxGeometry(r * 0.2, h * 0.36, r * 0.16)), tin, r * 0.45, h * 0.34);
   }
   add(same(`lamp ${r} ${h}`, () => turnedShape(ledLine(r / 1.16, h), 28)), lensPaint(bench, tone));
+}
+
+// A sensor or a transistor in the plastic of one that goes in the breadboard (device.ts), standing on its three legs,
+// its flat side towards the pins.
+export function standingTransistor({ same, tin, label, add }: Bench, h: number, of: THREE.Material, text?: string): void {
+  const up = h - TO92.high;
+  const body = add(same('to92', () => to92Body().rotateX(-Math.PI / 2)), of, 0, up);
+  for (const x of [-0.5, 0, 0.5]) add(same(`to92 leg ${up}`, () => new THREE.BoxGeometry(0.18, up + 0.05, 0.16)), tin, x, up / 2);
+  if (!text) return;
+  const name = label(text, 1.4, 0.6, CHIP_PRINT);
+  name.rotation.set(0, 0, 0);
+  name.position.set(0, up + TO92.high * 0.55, TO92.flat + 0.01);
+  body.parent!.add(name);
+}
+
+// A round thermistor on its two thin legs.
+export function thermistorBead({ same, tin, add }: Bench, r: number, h: number, of: THREE.Material): void {
+  add(same(`bead ${r}`, () => new THREE.SphereGeometry(r, 28, 18)), of, 0, h - r);
+  for (const side of [-1, 1]) add(same(`bead leg ${h}`, () => new THREE.CylinderGeometry(0.08, 0.08, h - r, 10)), tin, side * r * 0.55, (h - r) / 2);
 }
 
 // An LED lying down: its feet at the origin, its rim and lens lying away from the pins, `legs` of its two wires

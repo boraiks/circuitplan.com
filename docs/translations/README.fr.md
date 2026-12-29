@@ -47,7 +47,7 @@ vous comparez chaque composant à votre photo avant de passer au montage.
 
 - **466 composants.** Tous les brochages viennent de la datasheet du fabricant et ont été vérifiés au moins
   deux fois. La liste est dans [`catalog/`](../../catalog/).
-- **36 modules** de kits de démarrage et de robotique, comme le HC-SR04, un servo et un driver de moteurs. Leurs
+- **48 modules** de kits de démarrage et de robotique, comme le HC-SR04, un servo et un driver de moteurs. Leurs
   broches sont repérées par les inscriptions de votre propre carte, les fils d'un servo par leurs couleurs.
 - **[Connect](https://circuitplan.com/#/connect).** Pas de schéma ? Choisissez votre carte et vos modules, et voyez où va chaque fil. Sans IA. Ensuite,
   vous montez le tout sur la plaque d'essai.

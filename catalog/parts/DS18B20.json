@@ -1,0 +1,95 @@
+{
+  "id": "DS18B20",
+  "kind": "ic",
+  "description": "Temperature sensor module with a DS18B20, 3 pins",
+  "manufacturer": "several makers",
+  "partNumber": "DS18B20",
+  "printedAs": ["KY-001", "KY-001 module", "DS18B20 module"],
+  "note": "The resistor it needs is on its board.",
+  "family": "module",
+  "module": {
+    "does": "Measures the temperature.",
+    "words": "temperature thermometer heat degrees one-wire 1-wire onewire dallas ky-001",
+    "connect": [["S"]],
+    "facts": "web-guide",
+    "others": true,
+    "blank": true,
+    "tell": ["The pin with no label is the supply."],
+    "sets": [
+      {
+        "id": "s-blank-minus",
+        "labels": { "S": "S", "VCC": "no label", "-": "-" },
+        "seen": [
+          {
+            "by": "Joy-IT",
+            "url": "https://sensorkit.joy-it.net/en/sensors/ky-001",
+            "seen": "A black board from above: S and - at the outer pins, nothing at the third"
+          },
+          {
+            "by": "QuartzComponents",
+            "url": "https://quartzcomponents.com/products/ds18b20-temperature-sensor-module",
+            "seen": "A black board from above: the same"
+          },
+          {
+            "by": "arduinomodules.info",
+            "url": "https://arduinomodules.info/ky-001-temperature-sensor-module/",
+            "seen": "A black board from above: the same"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 3,
+    "board": {
+      "across": 15,
+      "deep": 18.5,
+      "colour": "black",
+      "header": "upright",
+      "print": [
+        { "draw": "frame", "x": 2.6, "y": 11, "across": 2, "deep": 2.9 }
+      ],
+      "holds": [
+        { "shape": "transistor", "x": 7.5, "y": 5, "across": 4.8, "high": 8, "text": "18B20" },
+        { "shape": "smd", "x": 2.6, "y": 11, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" },
+        { "shape": "smd", "x": 12.4, "y": 11, "across": 1.25, "deep": 2, "high": 0.8, "tone": "red" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "S", "type": "input-output", "drive": "supply", "labels": ["S"], "also": ["OUT", "DQ", "DATA", "DAT", "SIG"], "needs": "digital" },
+    { "name": "VCC", "type": "supply", "labels": ["no label"], "also": ["+", "V", "VDD"] },
+    { "name": "-", "type": "ground", "labels": ["-"], "also": ["GND"] }
+  ],
+  "limits": { "supplyVolts": { "min": 3, "max": 5.5 } },
+  "source": {
+    "title": "KY-001 Temperature Sensor Module",
+    "document": "arduinomodules.info's page on the board",
+    "revision": "web page, read 29 December 2026",
+    "url": "https://arduinomodules.info/ky-001-temperature-sensor-module/",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "S = data, - = ground, and the one pin with no label = supply: every page that says what it is agrees. Boards with other labels were seen from one publisher each in one reading or another, so they are no sets here: +, out and - (SunFounder), G, R and Y (ProtoSupplies), G, V and S (Keyestudio) and VCC, DQ and GND (Easyelecmodule). An adapter with screw terminals for a probe prints DAT, VCC and GND",
+    "needsReference": "Its one data wire goes both ways (1-Wire, both readings)",
+    "alsoReference": "The maker of the chip calls the data pin DQ and the supply VDD. Schematics of the board print DATA, VCC and GND too",
+    "limitsReference": "3 to 5.5 V (QuartzComponents, arduinomodules.info). A resistor on the board holds the data pin up to the supply: 4.7K (arduinomodules.info, and 472 on the photos). So no other is needed, and on a 3.3 V board, power it from 3.3 V",
+    "packageReference": "arduinomodules.info gives 18.5 x 15 mm. The parts on it and their heights are estimated. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-29",
+      "method": "Read once: every label on the photos of the three publishers, what the pin without one is, and the supply and the resistor in their text."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-29",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. S and -, with nothing at the third pin, were the same on Joy-IT, QuartzComponents and arduinomodules.info."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-29",
+      "method": "Read a third time by another AI model that had not seen the other readings. S and -, with nothing at the third pin, were the same on Joy-IT and arduinomodules.info. It found every other set of a board like this at one publisher alone."
+    }
+  ]
+}

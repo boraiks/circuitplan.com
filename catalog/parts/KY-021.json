@@ -1,0 +1,96 @@
+{
+  "id": "KY-021",
+  "kind": "ic",
+  "description": "Magnet sensor module with a small reed switch, 3 pins (KY-021)",
+  "manufacturer": "several makers",
+  "partNumber": "Mini reed switch",
+  "printedAs": ["KY-021", "KY-021 module"],
+  "note": "S goes low near a magnet.",
+  "family": "module",
+  "module": {
+    "does": "Tells when a magnet is near.",
+    "words": "magnet magnetic reed switch door window glass ky-021",
+    "tell": ["The pin with no label is the supply."],
+    "connect": [["S"]],
+    "facts": "board-maker",
+    "others": true,
+    "blank": true,
+    "sets": [
+      {
+        "id": "s-blank-minus",
+        "labels": { "S": "S", "VCC": "no label", "-": "-" },
+        "seen": [
+          {
+            "by": "Joy-IT",
+            "url": "https://sensorkit.joy-it.net/en/sensors/ky-021",
+            "seen": "A black board from above: S and - at the outer pins, nothing at the third"
+          },
+          {
+            "by": "ProtoSupplies",
+            "url": "https://protosupplies.com/product/mini-reed-switch-module/",
+            "seen": "A black board from above: the same"
+          },
+          {
+            "by": "arduinomodules.info",
+            "url": "https://arduinomodules.info/ky-021-mini-magnetic-reed-switch-module/",
+            "seen": "A black board from above: the same"
+          }
+        ]
+      }
+    ]
+  },
+  "package": {
+    "type": "MODULE",
+    "pins": 3,
+    "board": {
+      "across": 15,
+      "deep": 18.5,
+      "colour": "black",
+      "header": "upright",
+      "print": [
+        { "draw": "frame", "x": 2.6, "y": 11, "across": 2, "deep": 2.9 }
+      ],
+      "holds": [
+        { "shape": "tube", "x": 7.5, "y": 5, "across": 10.5, "deep": 2.3, "high": 3.4, "tone": "clear" },
+        { "shape": "box", "x": 5.2, "y": 5, "across": 5.6, "deep": 0.8, "high": 0.25, "from": 2.2, "tone": "metal" },
+        { "shape": "box", "x": 9.8, "y": 5, "across": 5.6, "deep": 0.8, "high": 0.25, "from": 1.9, "tone": "metal" },
+        { "shape": "smd", "x": 2.6, "y": 11, "across": 1.25, "deep": 2, "high": 0.6, "tone": "dark" }
+      ]
+    }
+  },
+  "pins": [
+    { "name": "S", "type": "output", "drive": "supply", "labels": ["S"], "also": ["OUT", "DO", "SIG"], "needs": "digital-in" },
+    { "name": "VCC", "type": "supply", "labels": ["no label"], "also": ["+", "V", "+V"] },
+    { "name": "-", "type": "ground", "labels": ["-"], "also": ["GND"] }
+  ],
+  "limits": { "supplyVolts": { "min": 3.3, "max": 5 } },
+  "source": {
+    "title": "KY-021",
+    "document": "Joy-IT's page on the board it makes",
+    "revision": "web page, read 29 December 2026",
+    "url": "https://sensorkit.joy-it.net/en/sensors/ky-021",
+    "pinoutView": "LABELS_ON_THE_BOARD",
+    "pinoutReference": "S = signal out, - = ground, and the one pin with no label = supply: every page that says what it is agrees (both readings). S goes low near a magnet in all three pages",
+    "needsReference": "S is a digital output (both readings)",
+    "alsoReference": "Other boards of this kind print OUT, + or V, and GND, and schematics may too",
+    "limitsReference": "3.3 to 5 V (Joy-IT, ProtoSupplies, arduinomodules.info). A 10K on the board holds S up to the supply (ProtoSupplies), so on a 3.3 V board, power it from 3.3 V",
+    "packageReference": "arduinomodules.info gives 18.5 x 15 mm, ProtoSupplies 19 x 15 mm without the switch. The parts on it and their heights are estimated. On the real board the pins are bent over and stick out past the edge: here they are drawn standing up, for their labels to be read"
+  },
+  "reviews": [
+    {
+      "by": "claude",
+      "date": "2026-12-29",
+      "method": "Read once: every label on the photos of the three publishers, what the pin without one is, the supply, and what S does near a magnet in their text."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-29",
+      "method": "Read again from the pages by another AI model that had not seen the first reading. S and -, with nothing at the third pin, were the same on all three, and S goes low near a magnet in all three."
+    },
+    {
+      "by": "claude",
+      "date": "2026-12-29",
+      "method": "Read a third time by another AI model that had not seen the other readings. S and -, with nothing at the third pin, were the same on all three publishers."
+    }
+  ]
+}

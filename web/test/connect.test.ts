@@ -73,9 +73,9 @@ test('everyday words find the one part they mean, and ask where they fit several
   assert.ok('choices' in screen && screen.choices.includes('OLED-SSD1306') && screen.choices.includes('TM1637'));
   const [esp] = parse('esp32');
   assert.deepEqual('choices' in esp && [...esp.choices].sort(), ['ESP32-DEVKIT-V1', 'ESP32-DEVKITC']);
-  // The start of a word is no name: it is asked, though only one part fits.
+  // The start of a word is no name: it is asked, and other parts have it in their words too.
   const [flam] = parse('flam');
-  assert.deepEqual(flam, { text: 'flam', choices: ['KY-026'], count: 1 });
+  assert.deepEqual(flam, { text: 'flam', choices: ['KY-026', 'MQ-2'], count: 1 });
 });
 
 test('no word is dropped: what we do not know is said, and a part that is no module is told apart', () => {
@@ -751,7 +751,8 @@ test('the picture beside the board is as it was agreed on', () => {
   // One module alone, which was brought nearer after the others were agreed on. Recorded anew on 26 December: other pins
   // on the ESP32 boards, whose SPI pins are kept for last, and a battery for the servo next to three modules or more.
   // And once more that day: no wire has a kink, so some lanes are elsewhere, and the board up to 12 pixels higher or lower.
-  assert.deepEqual([print(said), print(alone)], ['c512d1dc2b210d28', 'c52681c609837109']);
+  // On 29 December twelve modules were added, and no picture of the others changed.
+  assert.deepEqual([print(said), print(alone)], ['c512d1dc2b210d28', '6e0517ccd19156f7']);
 });
 
 test('the wires cross far less than they did, and are no longer', () => {

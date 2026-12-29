@@ -19,7 +19,8 @@ import type { ModelKit } from './kit.ts';
 import { lensDome } from './lens-dome.ts';
 import { coinCell, digitsFace, dotsFace, glassFace, lcdFace, pixelFace } from './displays.ts';
 import type { Bench } from './module-parts.ts';
-import { lens, lyingLed, moduleChip, powerChip, radioBoard, slotSensor, slottedBlock, smallPart, standingCapacitor, standingLed, trimmer } from './module-parts.ts';
+import { lens, lyingLed, moduleChip, powerChip, radioBoard, slotSensor, slottedBlock, smallPart, standingCapacitor, standingLed, standingTransistor, thermistorBead, trimmer } from './module-parts.ts';
+import { LDR, photoresistorDisc } from './part.ts';
 import { gearMotor, heatsink, holderBox, jumperCap, PLUG_LONG, pinColumns, plugBody, plugSocket, screwTerminals, SERVO_PLUG, servoBody, stepperBody, STRIP_HIGH } from './robotics.ts';
 import type { HousingMaterial, LegMaterial } from './legs.ts';
 import { wire } from './metal.ts';
@@ -515,6 +516,20 @@ export function buildModule(
         break;
       case 'lens':
         lens(bench, r, h, of);
+        break;
+      case 'transistor':
+        standingTransistor(bench, h, of, t.text);
+        break;
+      case 'ldr': {
+        const legs = h - LDR.thick;
+        for (const side of [-1, 1]) add(same(`ldr leg ${h}`, () => new THREE.CylinderGeometry(0.1, 0.1, legs, 10)), tone('metal'), (side * LDR.legs) / 2, legs / 2);
+        const disc = photoresistorDisc(kit, materials);
+        disc.position.y = legs;
+        thing.add(disc);
+        break;
+      }
+      case 'bead':
+        thermistorBead(bench, r, h, of);
         break;
       case 'lamp':
         standingLed(bench, r, h, toneOf(t));

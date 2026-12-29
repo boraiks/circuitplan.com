@@ -47,7 +47,7 @@ componente com a sua foto antes de começar a montar.
 
 - **466 componentes.** A pinagem de todos vem do datasheet do fabricante e foi conferida pelo menos duas
   vezes. A lista está em [`catalog/`](../../catalog/).
-- **36 módulos** de kits para iniciantes e de robótica, como o HC-SR04, um servo e um driver de motores. Os pinos
+- **48 módulos** de kits para iniciantes e de robótica, como o HC-SR04, um servo e um driver de motores. Os pinos
   são identificados pelo que está impresso na sua própria placa; os fios de um servo, pelas cores.
 - **[Connect](https://circuitplan.com/#/connect).** Não tem esquema? Escolha sua placa e seus módulos e veja onde vai cada fio. Sem IA. Depois é só montar na
   protoboard.
