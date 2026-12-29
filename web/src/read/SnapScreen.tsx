@@ -225,7 +225,7 @@ export function SnapScreen({ photo, imageError, onFiles, pasting, onPasting, onR
               )}
               {error === FAILED.limit && (
                 <p className="snap-sponsor">
-                  Sponsors raise this limit.{' '}
+                  Free and open source: sponsors raise this limit.{' '}
                   <a href={SPONSOR_PAGE} target="_blank" rel="noopener">
                     Sponsor
                   </a>

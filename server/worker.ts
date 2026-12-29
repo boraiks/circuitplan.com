@@ -8,7 +8,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { keptIfFound } from './assets.ts';
 import { deleteOld, handleKeep, KEEP_CAPS } from './keep.ts';
 import type { Bucket } from './keep.ts';
-import { capsFrom, giveBack, nameFor, PRICE, spend } from './limits.ts';
+import { capsFrom, giveBack, nameFor, PRICE, READS_A_DAY, spend } from './limits.ts';
 import { handleCommunity, handleLink, handleMark, LINK_CAPS, MARK_CAPS, openLink } from './links.ts';
 import type { Database } from './links.ts';
 import type { Caps } from './limits.ts';
@@ -169,7 +169,14 @@ export default {
     return handleRead(request, env, {
       // The first look is one photo read; the closer look is the costly one.
       take: async (look) => {
+        // A photo is counted at its first look, and given back when there is no money left for it.
+        const counted = look === 1;
+        if (counted && !(await take(`reads ${day}`, { network: READS_A_DAY, everyone: Infinity }, 1))) return false;
         const taken = await take(day, capsFrom(env), PRICE[look]);
+        if (counted && !taken) {
+          const network = await networkName();
+          if (network) await env.READS.getByName(`reads ${day}`).giveBack(network, 1);
+        }
         if (taken && look === 1) used('read');
         if (taken && look === 3) used('closer');
         return taken;

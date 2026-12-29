@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CAPS, capsFrom, giveBack, nameFor, networkOf, PRICE, spend } from '../limits.ts';
+import { CAPS, capsFrom, giveBack, nameFor, networkOf, PRICE, READS_A_DAY, spend } from '../limits.ts';
 
 const counts = () => {
   const kept = new Map<string, number>();
@@ -74,4 +74,16 @@ test('an address is kept as a name that says nothing, and changes by the day', a
   assert.equal(await nameFor('203.0.113.7', '2026-12-04', 'k'), name);
   assert.notEqual(await nameFor('203.0.113.7', '2026-12-05', 'k'), name);
   assert.notEqual(await nameFor('203.0.113.8', '2026-12-04', 'k'), name);
+});
+
+test('a network has three photos read in a day, and one given back can be read again', async () => {
+  const day = counts();
+  const caps = { network: READS_A_DAY, everyone: Infinity };
+  assert.equal(READS_A_DAY, 3);
+  const taken: boolean[] = [];
+  for (let i = 0; i < 4; i++) taken.push(await spend(day, 'a', caps, 1));
+  assert.deepEqual(taken, [true, true, true, false]);
+  assert.equal(await spend(day, 'b', caps, 1), true);
+  assert.equal(await giveBack(day, 'a', 1), true);
+  assert.equal(await spend(day, 'a', caps, 1), true);
 });

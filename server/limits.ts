@@ -12,6 +12,9 @@ export interface Caps {
 
 export const CAPS: Caps = { network: 40, everyone: 200 };
 
+// Photos one network can have read in a day, whatever they cost.
+export const READS_A_DAY = 3;
+
 // What each look counts as, on the safe side.
 // The quick look at which way the page lies thinks little and says one number.
 export const PRICE: Record<Look, number> = { 0: 0.1, 1: 0.6, 2: 0.6, 3: 10 };
